@@ -810,3 +810,85 @@ it('omits foreign-layer and late-arrival diagnostics in production mode (DEV_DIA
     element.remove();
   }
 });
+
+it('synchronously adopts a reusable placeholder token sheet into application shadow roots before fallback loads', async () => {
+  const { element, doc, view } = frame();
+  try {
+    const tokensUrl = new URL('./document-tokens.ts', import.meta.url).href;
+    const result = new Promise<{
+      beforeAdopt: boolean;
+      nonShadowIgnored: boolean;
+      firstLen: number;
+      firstHas: boolean;
+      secondUnadoptedHas: boolean;
+      idempotentLen: number;
+      sharedSheet: boolean;
+      filledLen: number;
+      filledRules: number;
+      scopedSpace: string;
+    }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('fast-path shadow adoption test timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { adoptLyraTokens, hasLyraTokens, lyraTokenLayerPending } from ${JSON.stringify(tokensUrl)};
+      const host1 = document.createElement('div');
+      const root1 = host1.attachShadow({ mode: 'open' });
+      const host2 = document.createElement('div');
+      const root2 = host2.attachShadow({ mode: 'open' });
+      document.body.append(host1, host2);
+
+      // Non-shadow non-document target is ignored without adopting or throwing.
+      adoptLyraTokens(document.body);
+      const nonShadowIgnored = root1.adoptedStyleSheets.length === 0;
+      const beforeAdopt = hasLyraTokens(root1);
+
+      adoptLyraTokens(root1);
+      const firstLen = root1.adoptedStyleSheets.length;
+      const firstHas = hasLyraTokens(root1);
+      const secondUnadoptedHas = hasLyraTokens(root2);
+
+      // Repeating adoption on the same root stays idempotent and another root shares the sheet.
+      adoptLyraTokens(root1);
+      const idempotentLen = root1.adoptedStyleSheets.length;
+      adoptLyraTokens(root2);
+      const sharedSheet = root1.adoptedStyleSheets[0] === root2.adoptedStyleSheets[0];
+
+      await lyraTokenLayerPending();
+      const scoped = document.createElement('div');
+      scoped.setAttribute('data-lr-theme-scope', '');
+      root1.append(scoped);
+      const scopedSpace = getComputedStyle(scoped).getPropertyValue('--lr-space-m').trim();
+      window.postMessage({
+        beforeAdopt,
+        nonShadowIgnored,
+        firstLen,
+        firstHas,
+        secondUnadoptedHas,
+        idempotentLen,
+        sharedSheet,
+        filledLen: root1.adoptedStyleSheets.length,
+        filledRules: root1.adoptedStyleSheets[0]?.cssRules.length ?? 0,
+        scopedSpace,
+      });
+    `;
+    doc.head.append(script);
+    const data = await result;
+    expect({ ...data, filledRules: data.filledRules > 0 }).to.deep.equal({
+      beforeAdopt: false,
+      nonShadowIgnored: true,
+      firstLen: 1,
+      firstHas: true,
+      secondUnadoptedHas: false,
+      idempotentLen: 1,
+      sharedSheet: true,
+      filledLen: 1,
+      filledRules: true,
+      scopedSpace: '0.75rem',
+    });
+  } finally {
+    element.remove();
+  }
+});

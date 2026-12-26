@@ -188,4 +188,78 @@ describe('cloneSafeSvg', () => {
     )!;
     expect(valid.querySelectorAll('use').length).to.equal(1);
   });
+
+  it('handles uncreatable XML tag names, duplicate ids, nested/cached/deep/root/excess <use> graphs cleanly', () => {
+    // 1. Failing createElementNS(SVG_NAMESPACE, localName) returns null cleanly.
+    const failingDoc = {
+      createElementNS() {
+        throw new DOMException('Invalid tag name', 'InvalidCharacterError');
+      },
+    } as unknown as Document;
+    expect(cloneSafeSvg(document.createElement('g'), failingDoc) === null).to.equal(true);
+
+    // 2. Duplicate ids, bare <use> without href, and unreferenced <use href="#missing">.
+    const dupAndBare = cloneSafeSvg(
+      parse(
+        '<svg><defs><path id="dup" d="M0 0"></path><g id="dup"><rect></rect><circle></circle><use></use></g></defs>' +
+        '<use href="#dup"></use><use href="#missing"></use><use></use></svg>',
+      ),
+      document,
+    )!;
+    expect(dupAndBare.querySelectorAll('use').length).to.equal(4);
+
+    // 3. Top-level <use> before <defs> exercises deferred id-summary cache hit (nested <use> to same id),
+    //    deferred node-metrics cache hit (<use href="#inner"> before sibling <g id="inner">),
+    //    candidate node-metrics cache hit (<use href="#outer2"> then <use href="#inner2">),
+    //    and child node-metrics cache hit (<use href="#inner3"> then <use href="#outer3">).
+    const cachedGraph = cloneSafeSvg(
+      parse(
+        '<svg>' +
+        '<use href="#nested"></use><use href="#outer"></use>' +
+        '<use href="#outer2"></use><use href="#inner2"></use>' +
+        '<use href="#inner3"></use><use href="#outer3"></use>' +
+        '<defs>' +
+        '<g id="shared"><path d="M0 0"></path></g>' +
+        '<g id="nested"><use href="#shared"><use href="#shared"></use></use></g>' +
+        '<g id="outer"><use href="#inner"></use><g id="inner"><path d="M1 1"></path></g></g>' +
+        '<g id="outer2"><g id="inner2"><path d="M2 2"></path></g></g>' +
+        '<g id="outer3"><g id="inner3"><path d="M3 3"></path></g></g>' +
+        '</defs></svg>',
+      ),
+      document,
+    )!;
+    expect(cachedGraph.querySelectorAll(':scope > use').length).to.equal(6);
+
+    // 4. Descendant self-cycle reached via outer id BEFORE <defs> (<g id="a"><g id="b"><use href="#b"/></g></g>)
+    //    hits visitingNodes cycle detection even though "b" is not yet in visitingIds.
+    const innerCycle = cloneSafeSvg(
+      parse('<svg><use href="#a"></use><defs><g id="a"><g id="b"><use href="#b"></use></g></g></defs></svg>'),
+      document,
+    )!;
+    expect(innerCycle.querySelectorAll('use').length).to.equal(0);
+
+    // 5. Self-referencing <use> as the root element returns null from cloneSafeSvg.
+    expect(cloneSafeSvg(parse('<use id="self" href="#self"></use>'), document) === null).to.equal(true);
+
+    // 6. Depth boundary: chain of height 32 fails summary.height + 1 > MAX_SVG_CLONE_USE_DEPTH;
+    //    chain of height 34 fails visitingIds.size > MAX_SVG_CLONE_USE_DEPTH.
+    let chain32 = '<svg><defs><g id="c0"><path d="M0 0"></path></g>';
+    for (let i = 1; i <= 32; i += 1) chain32 += `<g id="c${i}"><use href="#c${i - 1}"></use></g>`;
+    chain32 += '</defs><use href="#c32"></use></svg>';
+    const copy32 = cloneSafeSvg(parse(chain32), document)!;
+    expect(copy32.querySelector(':scope > use') === null).to.equal(true);
+
+    let chain34 = '<svg><use href="#d34"></use><defs><g id="d0"><path d="M0 0"></path></g>';
+    for (let i = 1; i <= 34; i += 1) chain34 += `<g id="d${i}"><use href="#d${i - 1}"></use></g>`;
+    chain34 += '</defs></svg>';
+    const copy34 = cloneSafeSvg(parse(chain34), document)!;
+    expect(copy34.querySelector(':scope > use') === null).to.equal(true);
+
+    // 7. Cumulative rendered clones across sibling <use> elements exceeding MAX_SVG_CLONE_USE_CLONES
+    //    keeps references within budget and strips those that exceed it.
+    const paths = '<path d="M0 0"></path>'.repeat(1_000);
+    const siblings = '<use href="#chunk"></use>'.repeat(11);
+    const capped = cloneSafeSvg(parse(`<svg><defs><g id="chunk">${paths}</g></defs>${siblings}</svg>`), document)!;
+    expect(capped.querySelectorAll(':scope > use').length).to.equal(9);
+  });
 });

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { html, type TemplateResult } from 'lit';
+import { html, LitElement, type PropertyValues, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
 import { LyraElement } from './lyra-element.js';
@@ -139,5 +139,182 @@ describe('server control edits', () => {
       false,
     ]);
     expect(events).to.deep.equal([]);
+  });
+
+  it('preserves edits, handles app overrides, file picks, selects, empty textareas, and viewless documents during in-place hydration', async () => {
+    async function upgradeInPlace(
+      shadow: string,
+      applyDuringUpdate: (root: ShadowRoot) => void,
+      edit: (root: ShadowRoot) => void,
+      options: { hostValue?: string; shouldRender?: boolean; doc?: Document } = {},
+    ): Promise<{ root: ShadowRoot; events: string[] }> {
+      const name = tag(`demo-server-inplace-${++count}`);
+      const targetDoc = options.doc ?? document;
+      const container = targetDoc.createElement('div');
+      targetDoc.body.append(container);
+      if (targetDoc === document) after(() => container.remove());
+      const valueAttr = options.hostValue !== undefined ? ` value="${options.hostValue}"` : '';
+      (container as HTMLDivElement & { setHTMLUnsafe(html: string): void }).setHTMLUnsafe(
+        `<${name}${valueAttr}><template shadowrootmode="open">${shadow}</template></${name}>`,
+      );
+      const host = container.firstElementChild!;
+      edit(host.shadowRoot!);
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'blur', 'focusout']) {
+        host.shadowRoot!.addEventListener(type, (event) => {
+          const target = event.target as HTMLInputElement;
+          events.push(`${type} ${target.type === 'checkbox' || target.type === 'radio' ? target.checked : target.type === 'file' ? (target.files?.length ?? 0) : target.value}`);
+        }, true);
+      }
+      class InPlaceProbe extends LyraElement {
+        static override properties = {
+          value: { type: String },
+        };
+        value = '';
+        protected override shouldUpdate(): boolean {
+          return options.shouldRender ?? true;
+        }
+        protected override update(changed: PropertyValues): void {
+          applyDuringUpdate(this.shadowRoot!);
+          const reactiveUpdate = (Object.getPrototypeOf(LitElement.prototype) as { update(this: LitElement, changed: PropertyValues): void }).update;
+          reactiveUpdate.call(this, changed);
+        }
+      }
+      customElements.define(name, InPlaceProbe);
+      if (targetDoc !== document) customElements.upgrade(host);
+      await (host as LyraElement).updateComplete;
+      return { root: host.shadowRoot!, events };
+    }
+
+    // 1. In-place text/checkbox/textarea/select/file hydration:
+    //    - visitor edit on kept input replays; app write (including nullish) overrides; disabled/readonly restores held;
+    //    - checkbox setter accepts boolean; textarea inherits host value attr when empty;
+    //    - select with defaultSelected untouched vs edited in-place vs empty select;
+    //    - file input with picked file replays, empty file input stays silent.
+    const { root: r1, events: e1 } = await upgradeInPlace(
+      '<input id="kept" value="server"><input id="overridden" value="server"><input id="cleared" value="server">' +
+      '<input id="untouched" value="server"><input id="dis" value="server"><input id="ro" value="server">' +
+      '<input id="chk" type="checkbox"><textarea id="ta-host"></textarea><textarea id="ta-plain"></textarea>' +
+      '<select id="sel-same"><option value="a">A</option><option value="b" selected>B</option></select>' +
+      '<select id="sel-edit"><option value="x">X</option><option value="y">Y</option></select>' +
+      '<select id="sel-empty"></select><input id="file-picked" type="file"><input id="file-empty" type="file">',
+      (shadow) => {
+        const kept = shadow.querySelector<HTMLInputElement>('#kept')!;
+        expect(kept.value).to.equal('server');
+        kept.value = 'server';
+        shadow.querySelector<HTMLInputElement>('#overridden')!.value = 'app-wins';
+        (shadow.querySelector<HTMLInputElement>('#cleared') as unknown as { value: unknown }).value = undefined;
+        shadow.querySelector<HTMLInputElement>('#untouched')!.value = 'app-fresh';
+        const dis = shadow.querySelector<HTMLInputElement>('#dis')!;
+        dis.disabled = true;
+        const ro = shadow.querySelector<HTMLInputElement>('#ro')!;
+        ro.readOnly = true;
+        shadow.querySelector<HTMLInputElement>('#chk')!.checked = true;
+        shadow.querySelector<HTMLTextAreaElement>('#ta-host')!.value = 'from-host';
+        shadow.querySelector<HTMLTextAreaElement>('#ta-plain')!.value = '';
+        shadow.querySelector<HTMLSelectElement>('#sel-edit')!.value = 'x';
+      },
+      (shadow) => {
+        shadow.querySelector<HTMLInputElement>('#kept')!.value = 'typed';
+        shadow.querySelector<HTMLInputElement>('#overridden')!.value = 'stale';
+        shadow.querySelector<HTMLInputElement>('#cleared')!.value = 'stale';
+        shadow.querySelector<HTMLInputElement>('#dis')!.value = 'blocked';
+        shadow.querySelector<HTMLInputElement>('#ro')!.value = 'blocked';
+        shadow.querySelector<HTMLTextAreaElement>('#ta-host')!.value = 'visitor-ta';
+        shadow.querySelector<HTMLSelectElement>('#sel-edit')!.value = 'y';
+        const fileInput = shadow.querySelector<HTMLInputElement>('#file-picked')!;
+        const dt = new DataTransfer();
+        dt.items.add(new File(['hi'], 'note.txt', { type: 'text/plain' }));
+        fileInput.files = dt.files;
+      },
+      { hostValue: 'from-host' },
+    );
+    expect(r1.querySelector<HTMLInputElement>('#kept')!.value).to.equal('typed');
+    expect(r1.querySelector<HTMLInputElement>('#overridden')!.value).to.equal('app-wins');
+    expect(r1.querySelector<HTMLInputElement>('#cleared')!.value).to.equal('');
+    expect(r1.querySelector<HTMLInputElement>('#untouched')!.value).to.equal('app-fresh');
+    expect(r1.querySelector<HTMLInputElement>('#dis')!.value).to.equal('server');
+    expect(r1.querySelector<HTMLInputElement>('#ro')!.value).to.equal('server');
+    expect(r1.querySelector<HTMLInputElement>('#chk')!.checked).to.equal(true);
+    expect(r1.querySelector<HTMLTextAreaElement>('#ta-host')!.value).to.equal('visitor-ta');
+    expect(r1.querySelector<HTMLSelectElement>('#sel-edit')!.value).to.equal('y');
+    expect(e1).to.deep.equal([
+      'input typed', 'change typed', 'blur typed', 'focusout typed',
+      'input visitor-ta', 'change visitor-ta', 'blur visitor-ta', 'focusout visitor-ta',
+      'input y', 'change y',
+      'input 1', 'change 1',
+    ]);
+
+    // 2. In-place radio group: visitor picks sibling while app keeps server selection (a1 stays unchecked, a2 replays),
+    //    plus untouched checked/unchecked radios, an unnamed cleared radio whose app state also turns false,
+    //    and an empty textarea with no host value attribute.
+    const { root: r2, events: e2 } = await upgradeInPlace(
+      '<input id="a1" type="radio" name="grp" checked><input id="a2" type="radio" name="grp">' +
+      '<input id="a3" type="radio" name="grp"><input id="solo-on" type="radio" name="solo" checked>' +
+      '<input id="unnamed" type="radio" checked><textarea id="ta-nohost"></textarea>',
+      (shadow) => {
+        shadow.querySelector<HTMLInputElement>('#a1')!.checked = true;
+        shadow.querySelector<HTMLInputElement>('#a2')!.checked = false;
+        shadow.querySelector<HTMLInputElement>('#a3')!.checked = false;
+        shadow.querySelector<HTMLInputElement>('#solo-on')!.checked = true;
+        shadow.querySelector<HTMLInputElement>('#unnamed')!.checked = false;
+      },
+      (shadow) => {
+        shadow.querySelector<HTMLInputElement>('#a2')!.checked = true;
+        shadow.querySelector<HTMLInputElement>('#unnamed')!.checked = false;
+      },
+    );
+    expect([
+      r2.querySelector<HTMLInputElement>('#a1')!.checked,
+      r2.querySelector<HTMLInputElement>('#a2')!.checked,
+      r2.querySelector<HTMLInputElement>('#a3')!.checked,
+      r2.querySelector<HTMLInputElement>('#solo-on')!.checked,
+      r2.querySelector<HTMLInputElement>('#unnamed')!.checked,
+    ]).to.deep.equal([false, true, false, true, false]);
+    expect(e2).to.deep.equal(['input true', 'change true']);
+
+    // 3. In-place radio group overridden by application restores held radio states and suppresses replay.
+    const { root: r3, events: e3 } = await upgradeInPlace(
+      '<input id="b1" type="radio" name="grp2" checked><input id="b2" type="radio" name="grp2"><input id="b3" type="radio" name="grp2">',
+      (shadow) => {
+        shadow.querySelector<HTMLInputElement>('#b1')!.checked = false;
+        shadow.querySelector<HTMLInputElement>('#b2')!.checked = false;
+        shadow.querySelector<HTMLInputElement>('#b3')!.checked = true;
+      },
+      (shadow) => {
+        shadow.querySelector<HTMLInputElement>('#b2')!.checked = true;
+      },
+    );
+    expect([
+      r3.querySelector<HTMLInputElement>('#b1')!.checked,
+      r3.querySelector<HTMLInputElement>('#b2')!.checked,
+      r3.querySelector<HTMLInputElement>('#b3')!.checked,
+    ]).to.deep.equal([false, false, true]);
+    expect(e3).to.deep.equal([]);
+
+    // 4. Skipped render (`shouldUpdate() === false`) suppresses select/input/file replay.
+    const { events: e4 } = await upgradeInPlace(
+      '<select id="s"><option value="1">1</option><option value="2">2</option></select><input id="i" value="a">',
+      () => {},
+      (shadow) => {
+        shadow.querySelector<HTMLSelectElement>('#s')!.value = '2';
+        shadow.querySelector<HTMLInputElement>('#i')!.value = 'b';
+      },
+      { shouldRender: false },
+    );
+    expect(e4).to.deep.equal([]);
+
+    // 5. Viewless document (defaultView === null) at release time safely skips event dispatch in replay().
+    const inertDoc = document.implementation.createHTMLDocument('inert');
+    const { events: e5 } = await upgradeInPlace(
+      '<input id="v" value="server">',
+      (shadow) => {
+        const input = shadow.querySelector<HTMLInputElement>('#v')!;
+        input.value = 'server';
+        inertDoc.body.append(input);
+      },
+      (shadow) => { shadow.querySelector<HTMLInputElement>('#v')!.value = 'edited'; },
+    );
+    expect(e5).to.deep.equal([]);
   });
 });

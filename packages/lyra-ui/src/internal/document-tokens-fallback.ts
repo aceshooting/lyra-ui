@@ -303,13 +303,12 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   }
 
   function rootLayerSheet(doc: Document, state: DocumentLayerState): CSSStyleSheet {
-    if (!state.rootSheet) {
-      const sheet = new doc.defaultView!.CSSStyleSheet();
+    const sheet = (state.rootSheet ??= new doc.defaultView!.CSSStyleSheet());
+    if (!carrierCache.has(sheet)) {
       fillFromLayer(sheet, shadowRootLayerCss);
       carrierCache.set(sheet, true);
-      state.rootSheet = sheet;
     }
-    return state.rootSheet;
+    return sheet;
   }
 
   function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {

@@ -102,7 +102,6 @@ interface InheritedContextSubscription {
   directionBound: boolean;
   recheckLocale: boolean;
   recheckDirection: boolean;
-  rebindLocale: boolean;
   rebindDirection: boolean;
   ownerLifecycle?: OwnerDocumentLifecycle;
 }
@@ -132,12 +131,8 @@ export function directionStyleSignature(raw: string | null): string {
   return raw && (raw.includes('/*') || raw.includes('\\') || DIRECTION_STYLE_HINT.test(raw)) ? raw : '';
 }
 
-function readStyleSignature(el: Element): string | undefined {
-  try {
-    return directionStyleSignature(attributeOf(el, 'style'));
-  } catch {
-    return undefined;
-  }
+function readStyleSignature(el: Element): string {
+  return directionStyleSignature(attributeOf(el, 'style'));
 }
 
 function observationTarget(root: Node): Node | null {
@@ -155,7 +150,6 @@ function queueSubscription(
   if (!subscription.active || !isConnectedOf(subscription.host)) return;
   if (locale && subscription.state.localeSensitive) {
     subscription.recheckLocale = true;
-    subscription.rebindLocale ||= rebind;
   }
   if (direction && subscription.state.directionSensitive) {
     subscription.recheckDirection = true;
@@ -249,10 +243,12 @@ function ensureObservationChannel(
           const attribute = record.attributeName;
           if (attribute === 'style') {
             const subs = observation.directionSubscribers.get(mutationTarget);
-            const next = subs?.size ? readStyleSignature(mutationTarget) : '';
-            if (subs?.size && (next === undefined || observation.styleSignatures.get(mutationTarget) !== next)) {
-              if (next !== undefined) observation.styleSignatures.set(mutationTarget, next);
-              for (const subscription of subs) queueSubscription(subscription, false, true, false);
+            if (subs?.size) {
+              const next = readStyleSignature(mutationTarget);
+              if (observation.styleSignatures.get(mutationTarget) !== next) {
+                observation.styleSignatures.set(mutationTarget, next);
+                for (const subscription of subs) queueSubscription(subscription, false, true, false);
+              }
             }
             continue;
           }
@@ -301,13 +297,7 @@ function ensureObservationChannel(
 }
 
 function openShadowRoot(element: Element | null): Node | null {
-  if (!element) return null;
-  try {
-    const root = shadowRootOf(element);
-    return safeNodeType(root) === 11 ? root : null;
-  } catch {
-    return null;
-  }
+  return element ? shadowRootOf(element) : null;
 }
 
 function groupedAncestors(
@@ -468,8 +458,7 @@ function attachBindings(
         : observation.directionSubscribers;
     for (const ancestor of ancestors) {
       if (kind === 'direction' && !map.has(ancestor)) {
-        const sig = readStyleSignature(ancestor);
-        if (sig !== undefined) observation.styleSignatures.set(ancestor, sig);
+        observation.styleSignatures.set(ancestor, readStyleSignature(ancestor));
       }
       addAncestorSubscriber(map, ancestor, subscription);
     }
@@ -499,15 +488,6 @@ function detachBindings(
   }
 }
 
-function currentBindings(
-  subscription: InheritedContextSubscription,
-  kind: InheritedContextKind
-): readonly RootBinding[] {
-  return kind === 'locale'
-    ? subscription.localeBindings
-    : subscription.directionBindings;
-}
-
 function setCurrentBindings(
   subscription: InheritedContextSubscription,
   kind: InheritedContextKind,
@@ -525,12 +505,7 @@ function setCurrentBindings(
 function acquireDocumentLocaleObservation(
   host: InheritedContextHost,
 ): RootObservation | null | undefined {
-  let root: Node;
-  try {
-    root = getRootNodeOf(host);
-  } catch {
-    return undefined;
-  }
+  const root = getRootNodeOf(host);
   if (safeNodeType(root) !== 9) return null;
   const view = ownerView(host);
   if (view === undefined) return undefined;
@@ -605,25 +580,21 @@ function sameBindings(
   );
 }
 
-function rebind(
-  subscription: InheritedContextSubscription,
-  kind: InheritedContextKind
-): boolean {
+function rebindDirection(subscription: InheritedContextSubscription): boolean {
   ensureOwnerLifecycle(subscription);
-  const next = acquireRootBindings(subscription.host, kind);
+  const next = acquireRootBindings(subscription.host, 'direction');
   if (!next) return false;
-  if (kind === 'locale') detachDocumentLocaleObservation(subscription);
-  const previous = currentBindings(subscription, kind);
+  const previous = subscription.directionBindings;
   if (sameBindings(previous, next)) {
     // Unchanged ancestry (the common case after an unrelated slot change): keep the attached
     // maps and just return the root references the probe acquired.
-    releaseUnattachedBindings(next, kind);
+    releaseUnattachedBindings(next, 'direction');
     return true;
   }
-  detachBindings(subscription, kind, previous);
-  releaseUnattachedBindings(previous, kind);
-  attachBindings(subscription, kind, next);
-  setCurrentBindings(subscription, kind, next);
+  detachBindings(subscription, 'direction', previous);
+  releaseUnattachedBindings(previous, 'direction');
+  attachBindings(subscription, 'direction', next);
+  setCurrentBindings(subscription, 'direction', next);
   return true;
 }
 
@@ -656,16 +627,13 @@ function flushInheritedContextChanges(): void {
   for (const subscription of pending) {
     const checkLocale = subscription.recheckLocale;
     const checkDirection = subscription.recheckDirection;
-    const rebindLocale = subscription.rebindLocale;
-    const rebindDirection = subscription.rebindDirection;
+    const shouldRebindDirection = subscription.rebindDirection;
     subscription.recheckLocale = false;
     subscription.recheckDirection = false;
-    subscription.rebindLocale = false;
     subscription.rebindDirection = false;
     if (!subscription.active || !isConnectedOf(subscription.host)) continue;
 
-    if (rebindLocale) rebind(subscription, 'locale');
-    if (rebindDirection) rebind(subscription, 'direction');
+    if (shouldRebindDirection) rebindDirection(subscription);
     // The memoized values are the fallback baseline below, so read them before invalidating.
     const memoizedLocale = peekLyraLocale(subscription.host);
     const memoizedDirection = peekLyraDirection(subscription.host);
@@ -679,12 +647,8 @@ function flushInheritedContextChanges(): void {
       }
     }
     if (checkDirection) {
-      try {
-        const direction = resolveLyraDirection(subscription.host);
-        if (deliverContextValue(subscription.state.direction, memoizedDirection, direction)) changed = true;
-      } catch {
-        // Keep the previous rendered baseline so a later mutation can retry.
-      }
+      const direction = resolveLyraDirection(subscription.host);
+      if (deliverContextValue(subscription.state.direction, memoizedDirection, direction)) changed = true;
     }
     if (changed) requestContextUpdate(subscription.host);
   }
@@ -720,7 +684,6 @@ export function observeInheritedContext(
     directionBound: false,
     recheckLocale: false,
     recheckDirection: false,
-    rebindLocale: false,
     rebindDirection: false,
   };
   hostSubscriptions.set(host, subscription);
@@ -895,10 +858,8 @@ export function enrollDeferredInheritedHost(
           if (resolveLyraLocaleWithHostOverride(host, host.locale ?? '') !== baseline.locale) changed = true;
         } catch { /* hostile owner */ }
       }
-      if (baseline.direction !== undefined) {
-        try {
-          if (resolveLyraDirection(host) !== baseline.direction) changed = true;
-        } catch { /* hostile owner */ }
+      if (baseline.direction !== undefined && resolveLyraDirection(host) !== baseline.direction) {
+        changed = true;
       }
       if (changed) requestContextUpdate(host);
     }

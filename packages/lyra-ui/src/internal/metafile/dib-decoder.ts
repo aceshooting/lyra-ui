@@ -4,8 +4,6 @@ import { LyraResourceLimitError } from '../resource-loader.js';
 import { MAX_BITMAP_PIXELS, type MetafileBudget } from './metafile-budget.js';
 import { encodePng, type PixelImage } from './png-encoder.js';
 
-const MAX_JPEG_SEGMENTS = 4_096;
-
 const CORE_HEADER_BYTES = 12;
 const INFO_HEADER_BYTES = 40;
 /** From this size on, the header itself holds the colour masks. */
@@ -55,43 +53,17 @@ function field(mask: number): (pixel: number) => number {
   return (pixel) => Math.round(((pixel & mask) >>> shift) * 255 / largest);
 }
 
-/** Decoded pixel count declared by a validated PNG or JPEG picture. */
-function rasterPicturePixels(picture: RasterPicture): number {
-  const { bytes } = picture;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (picture.mimeType === 'image/png') {
-    return bytes.length >= 24 ? view.getUint32(16) * view.getUint32(20) : 0;
-  }
-  let offset = 2;
-  for (let step = 0; step < MAX_JPEG_SEGMENTS && offset + 9 <= bytes.length; step += 1) {
-    if (bytes[offset] !== 0xff) return 0;
-    const marker = bytes[offset + 1]!;
-    if (marker === 0xff) {
-      offset += 1;
-      continue;
-    }
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return view.getUint16(offset + 5) * view.getUint16(offset + 7);
-    }
-    const length = view.getUint16(offset + 2);
-    if (length < 2) return 0;
-    offset += 2 + length;
-  }
-  return 0;
-}
-
 /** Validates an embedded PNG or JPEG against the bitmap pixel ceiling and charges the shared metafile budget. */
 export function budgetedRasterPicture(
   bytes: Uint8Array,
   budget: MetafileBudget,
   declaredPixels = 0,
 ): RasterPicture | null {
-  const picture = rasterPicture(bytes);
+  let pixels = 0;
+  const picture = rasterPicture(bytes, MAX_BITMAP_PIXELS, (count) => { pixels = count; });
   if (!picture) return null;
-  const actualPixels = rasterPicturePixels(picture);
-  if (!(actualPixels > 0) || actualPixels > MAX_BITMAP_PIXELS) return null;
   budget.bitmaps.spend();
-  budget.pixels.spend(Math.max(declaredPixels, actualPixels));
+  budget.pixels.spend(Math.max(declaredPixels, pixels));
   return picture;
 }
 

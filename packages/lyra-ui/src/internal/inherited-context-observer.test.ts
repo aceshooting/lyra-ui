@@ -1,12 +1,15 @@
-import { aTimeout, expect } from '@open-wc/testing';
+import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import {
   beginInheritedContextUpdate,
+  enrollDeferredInheritedHost,
   finishInheritedContextUpdate,
   observeInheritedContext,
+  observedInheritedChannels,
   queueInheritedDirectionChange,
   recordInheritedDirectionRead,
   recordInheritedLocaleRead,
 } from './inherited-context-observer.js';
+import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 
 // This module's ordinary reconnect/adoption/hostile-accessor/coalescing paths are already
 // exercised at length, indirectly, through every direction/locale-sensitive test in
@@ -518,6 +521,7 @@ describe('reads outside an update', () => {
       expect(field.validationMessage).to.equal('Required field');
       for (const [lang, message] of [['x-late-read-fr', 'Champ obligatoire'], ['x-late-read-en', 'Required field'], ['x-late-read-fr', 'Champ obligatoire']]) {
         container.lang = lang!;
+        await waitUntil(() => field.validationMessage === message, lang);
         await settled();
         expect(field.validationMessage, lang).to.equal(message);
       }
@@ -603,4 +607,307 @@ describe('reads outside an update', () => {
       }
     });
   }
+});
+
+describe('hostile realms, inert documents, rollback edges, and deferred enrollment', () => {
+  it('ignores non-attribute/non-element records and survives throwing contains() and getComputedStyle()', async () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const foreignWindow = frame.contentWindow!;
+    const foreignDocument = frame.contentDocument!;
+    const NativeObserver = foreignWindow.MutationObserver;
+    let deliveredCallback: MutationCallback | undefined;
+    class ControllableObserver extends NativeObserver {
+      constructor(cb: MutationCallback) {
+        super(cb);
+        deliveredCallback = cb;
+      }
+    }
+    Object.defineProperty(foreignWindow, 'MutationObserver', {
+      configurable: true,
+      value: ControllableObserver,
+    });
+    const host = foreignHost(foreignDocument);
+    foreignDocument.documentElement.lang = 'en';
+    const other = foreignDocument.body.appendChild(foreignDocument.createElement('div'));
+    let updates = 0;
+    host.requestUpdate = () => { updates += 1; };
+    const stop = observeInheritedContext(host);
+    try {
+      recordInheritedLocaleRead(host, 'en');
+      // Deliver characterData and non-element attribute records directly to exercise guards.
+      deliveredCallback!(
+        [
+          { type: 'characterData', target: foreignDocument.body } as unknown as MutationRecord,
+          { type: 'attributes', target: foreignDocument.createTextNode('txt'), attributeName: 'lang' } as unknown as MutationRecord,
+        ],
+        {} as MutationObserver,
+      );
+      // Hostile contains() on a sibling falls back to affected = true without throwing.
+      other.contains = () => { throw new Error('contains denied'); };
+      other.setAttribute('lang', 'fr');
+      await flushObserverDelivery();
+
+      // Hostile getComputedStyle during direction flush is contained.
+      recordInheritedDirectionRead(host, 'ltr');
+      const origGcs = foreignWindow.getComputedStyle;
+      foreignWindow.getComputedStyle = () => { throw new Error('style denied'); };
+      try {
+        foreignDocument.body.setAttribute('dir', 'rtl');
+        await flushObserverDelivery();
+      } finally {
+        foreignWindow.getComputedStyle = origGcs;
+      }
+      expect(updates).to.equal(1);
+
+      // Disconnected host skipped when pending flush runs, and nested beginUpdate / inactive channels no-op.
+      beginInheritedContextUpdate(host);
+      beginInheritedContextUpdate(host);
+      finishInheritedContextUpdate(host);
+      expect(observedInheritedChannels(host)).to.equal(3);
+      queueInheritedDirectionChange(host);
+      host.remove();
+      await flushObserverDelivery();
+      expect(updates).to.equal(1);
+    } finally {
+      stop();
+      expect(observedInheritedChannels(host)).to.equal(0);
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: NativeObserver,
+      });
+      frame.remove();
+    }
+  });
+
+  it('contains hub release failures during setup rollback and teardown', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const foreignWindow = frame.contentWindow!;
+    const foreignDocument = frame.contentDocument!;
+    const shell = foreignDocument.body.appendChild(foreignDocument.createElement('div'));
+    const root = shell.attachShadow({ mode: 'open' });
+    const inner = root.appendChild(foreignDocument.createElement('div'));
+    const host = inner.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+    host.requestUpdate = () => {};
+    let emitPending = false;
+    class PendingRecordObserver implements MutationObserver {
+      disconnect(): void {}
+      observe(): void {}
+      takeRecords(): MutationRecord[] {
+        return emitPending
+          ? [{ type: 'attributes', attributeName: 'dir', target: host } as unknown as MutationRecord]
+          : [];
+      }
+    }
+    const origObserver = foreignWindow.MutationObserver;
+    const origAdd = root.addEventListener;
+    Object.defineProperty(foreignWindow, 'MutationObserver', {
+      configurable: true,
+      value: PendingRecordObserver,
+    });
+    const peerRelease = subscribeInheritedAttributes(root, PendingRecordObserver, {
+      attributes: ['dir'],
+      changed: () => { throw new Error('peer subscriber failed'); },
+    });
+    try {
+      // 1. Setup failure triggers rollback release?.() whose pending flush throws -> caught cleanly.
+      root.addEventListener = (() => { throw new Error('slotchange install failed'); }) as typeof root.addEventListener;
+      emitPending = true;
+      const stopFailed = observeInheritedContext(host);
+      expect(() => recordInheritedDirectionRead(host, 'ltr')).not.to.throw();
+      stopFailed();
+
+      // 2. Normal setup followed by teardown release?.() whose pending flush throws -> caught cleanly.
+      root.addEventListener = origAdd;
+      emitPending = false;
+      const stopOk = observeInheritedContext(host);
+      recordInheritedDirectionRead(host, 'ltr');
+      emitPending = true;
+      expect(() => stopOk()).not.to.throw();
+    } finally {
+      emitPending = false;
+      peerRelease?.();
+      root.addEventListener = origAdd;
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: origObserver,
+      });
+      frame.remove();
+    }
+  });
+
+  it('handles inert documents, missing/throwing observers, missing documentElement, non-Node hosts, and rebind failure', async () => {
+    // 1. Inert document (defaultView === null) binds cleanly for both locale and direction.
+    const inertDoc = document.implementation.createHTMLDocument('inert');
+    const inertHost = inertDoc.body.appendChild(inertDoc.createElement('div')) as unknown as TestHost;
+    inertHost.requestUpdate = () => {};
+    const stopInert = observeInheritedContext(inertHost);
+    recordInheritedLocaleRead(inertHost, 'en');
+    recordInheritedDirectionRead(inertHost, 'ltr');
+    stopInert();
+
+    // 2. Throwing defaultView, throwing MutationObserver, absent MutationObserver, null documentElement,
+    //    throwing MutationObserver.observe, and rebindDirection failure after observer disappears.
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const foreignWindow = frame.contentWindow!;
+    const foreignDocument = frame.contentDocument!;
+    const origObserver = foreignWindow.MutationObserver;
+    const host = foreignHost(foreignDocument);
+    try {
+      // Throwing defaultView getter -> ownerView === undefined.
+      Object.defineProperty(foreignDocument, 'defaultView', {
+        configurable: true,
+        get() { throw new Error('view denied'); },
+      });
+      let stop = observeInheritedContext(host);
+      recordInheritedLocaleRead(host, 'en');
+      stop();
+      Reflect.deleteProperty(foreignDocument, 'defaultView');
+
+      // Throwing MutationObserver getter -> catch in acquireDocumentLocaleObservation.
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        get() { throw new Error('observer getter denied'); },
+      });
+      stop = observeInheritedContext(host);
+      recordInheritedLocaleRead(host, 'en');
+      stop();
+
+      // Absent MutationObserver -> !Observer in both locale and direction paths.
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: undefined,
+      });
+      stop = observeInheritedContext(host);
+      recordInheritedLocaleRead(host, 'en');
+      recordInheritedDirectionRead(host, 'ltr');
+      stop();
+
+      // Null documentElement -> !observation in acquireDocumentLocaleObservation.
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: origObserver,
+      });
+      Object.defineProperty(foreignDocument, 'documentElement', {
+        configurable: true,
+        get: () => null,
+      });
+      stop = observeInheritedContext(host);
+      recordInheritedLocaleRead(host, 'en');
+      stop();
+      Reflect.deleteProperty(foreignDocument, 'documentElement');
+
+      // Throwing observe() -> rollback delete in acquireDocumentLocaleObservation.
+      class FailingObserver implements MutationObserver {
+        disconnect(): void {}
+        observe(): void { throw new Error('observe denied'); }
+        takeRecords(): MutationRecord[] { return []; }
+      }
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: FailingObserver,
+      });
+      stop = observeInheritedContext(host);
+      recordInheritedLocaleRead(host, 'en');
+      stop();
+
+      // Rebind failure when MutationObserver becomes unavailable before a flattened-tree change flushes.
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: origObserver,
+      });
+      stop = observeInheritedContext(host);
+      recordInheritedDirectionRead(host, 'ltr');
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: undefined,
+      });
+      queueInheritedDirectionChange(host, true);
+      await flushObserverDelivery();
+      stop();
+    } finally {
+      Reflect.deleteProperty(foreignDocument, 'defaultView');
+      Reflect.deleteProperty(foreignDocument, 'documentElement');
+      Object.defineProperty(foreignWindow, 'MutationObserver', {
+        configurable: true,
+        value: origObserver,
+      });
+      frame.remove();
+    }
+  });
+
+  it('enrolls deferred hosts across in-update, rendered, hostDirChanged, changed, and hostile resolution states', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const foreignDocument = frame.contentDocument!;
+    try {
+      const container = foreignDocument.body.appendChild(foreignDocument.createElement('div'));
+      container.lang = 'fr';
+      container.dir = 'rtl';
+
+      // 1. Baseline with locale & direction that drifted before chunk load, inside rendered performUpdate.
+      let updates1 = 0;
+      const h1 = container.appendChild(foreignDocument.createElement('div')) as unknown as TestHost & { hasUpdated?: boolean; locale?: string };
+      h1.hasUpdated = true;
+      h1.requestUpdate = () => { updates1 += 1; };
+      const stop1 = enrollDeferredInheritedHost(h1, { locale: 'en', direction: 'ltr' }, true, true, true);
+      finishInheritedContextUpdate(h1);
+      expect(updates1).to.equal(1);
+      stop1();
+
+      // 2. Baseline unchanged, unrendered performUpdate, and no cache invalidation.
+      let updates2 = 0;
+      const h2 = container.appendChild(foreignDocument.createElement('div')) as unknown as TestHost & { hasUpdated?: boolean; locale?: string };
+      h2.hasUpdated = false;
+      h2.locale = 'fr';
+      h2.requestUpdate = () => { updates2 += 1; };
+      const stop2 = enrollDeferredInheritedHost(h2, { locale: 'fr', direction: 'rtl' }, true, false, false);
+      finishInheritedContextUpdate(h2);
+      expect(updates2).to.equal(0);
+      stop2();
+
+      // 3. Baseline with only hostDirChanged (neither locale nor direction set), not in performUpdate.
+      const h3 = container.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+      h3.requestUpdate = () => {};
+      const stop3 = enrollDeferredInheritedHost(h3, { hostDirChanged: true }, false, false, false);
+      stop3();
+
+      // 4. Undefined baseline with inPerformUpdate true (rendered and unrendered) and false.
+      const h4 = container.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+      h4.requestUpdate = () => {};
+      const stop4a = enrollDeferredInheritedHost(h4, undefined, true, true, false);
+      finishInheritedContextUpdate(h4);
+      stop4a();
+      const stop4b = enrollDeferredInheritedHost(h4, undefined, true, false, false);
+      finishInheritedContextUpdate(h4);
+      stop4b();
+      const stop4c = enrollDeferredInheritedHost(h4, undefined, false, false, false);
+      stop4c();
+
+      // 5. Hostile owner document throws inside deferred locale comparison catch once enrollment succeeds.
+      const h5 = container.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+      h5.requestUpdate = () => {};
+      const realDocElement = foreignDocument.documentElement;
+      // Pre-warm root observation with h1 so acquireDocumentLocaleObservation hits existing,
+      // then throw on documentElement when resolveLyraLocaleWithHostOverride reads it.
+      let rootReads = 0;
+      const keepAlive = observeInheritedContext(h1);
+      recordInheritedLocaleRead(h1, 'fr');
+      Object.defineProperty(foreignDocument, 'documentElement', {
+        configurable: true,
+        get() {
+          rootReads += 1;
+          if (rootReads >= 1) throw new Error('root denied');
+          return realDocElement;
+        },
+      });
+      try {
+        const stop5 = enrollDeferredInheritedHost(h5, { locale: 'en', direction: 'ltr' }, false, false, true);
+        stop5();
+      } finally {
+        Reflect.deleteProperty(foreignDocument, 'documentElement');
+        keepAlive();
+      }
+    } finally {
+      frame.remove();
+    }
+  });
 });

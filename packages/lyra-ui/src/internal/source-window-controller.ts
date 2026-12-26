@@ -163,7 +163,6 @@ export class SourceWindowController<T> implements ReactiveController {
     this.authority.refresh();
     if (transaction !== this.bindingVersion) return;
     this.authority.setSource(candidate?.owner, candidate?.revision);
-    if (transaction !== this.bindingVersion) return;
     this.binding = candidate;
     this.count = nextCount;
   }
@@ -254,7 +253,7 @@ export class SourceWindowController<T> implements ReactiveController {
     // One physical lookup and one latest logical request; ignored abort cannot grow this queue.
     this.lookupRunning = lookup;
     const lease = this.authority.begin('lookup', lookup.binding.locale);
-    if (!lease || !current() || !lease.isCurrent()) {
+    if (!lease) {
       lookup.settle(null);
       if (this.lookupCurrent === lookup) this.lookupCurrent = undefined;
       this.lookupRunning = undefined;
@@ -273,7 +272,7 @@ export class SourceWindowController<T> implements ReactiveController {
       lookup.settle(current() && lease.isCurrent() && typeof index === 'number' && this.validIndex(index) ? index : null);
     }).catch(() => lookup.settle(null)).finally(() => {
       if (this.lookupCurrent === lookup) this.lookupCurrent = undefined;
-      if (this.lookupRunning === lookup) this.lookupRunning = undefined;
+      this.lookupRunning = undefined;
       this.scheduleLookup();
     });
   }
@@ -460,10 +459,9 @@ export class SourceWindowController<T> implements ReactiveController {
   }
 
   private page(start: number, retry: boolean, transaction = ++this.windowVersion): Page<T> | undefined {
-    const binding = this.binding;
+    const binding = this.binding!;
     const generation = this.generation;
     const owner = this.host.ownerDocument;
-    if (!binding || !this.usable() || !this.validIndex(start)) return undefined;
     const existing = this.pages.get(start);
     if (existing && !(retry && existing.state === 'error')) {
       this.pages.delete(start); this.pages.set(start, existing);
@@ -578,7 +576,6 @@ export class SourceWindowController<T> implements ReactiveController {
           this.totalWeight += weight;
           seen.add(key); keys.push(key); slots.push({ state: 'ready', index, value });
         }
-        if (!accepting()) throw new Error('Source demand changed');
         // A range is indivisible. Weighted callers retain demanded pages and expose a
         // stable error when the complete requested payload cannot fit its shared budget.
         for (const cached of this.pages.values()) {

@@ -153,7 +153,6 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
       // replaying any edit, so a stale radio edit cannot overwrite a later sibling's app choice.
       const overriddenRadioGroups = new Map<HTMLFormElement | null, Set<string>>();
       const markRadioGroupOverridden = (form: HTMLFormElement | null, name: string): void => {
-        if (!name) return;
         let names = overriddenRadioGroups.get(form);
         if (!names) overriddenRadioGroups.set(form, (names = new Set()));
         names.add(name);
@@ -185,7 +184,7 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
       }
 
       // Phase 1b: commit all application writes and collect surviving visitor edits.
-      const pendingReplays: InspectedValueEntry[] = [];
+      const pendingReplays: Array<InspectedValueEntry & { readonly target: NativeControl }> = [];
       for (const item of inspected) {
         const { entry, edited, wanted, expected, target } = item;
         const { node, shown } = entry;
@@ -210,13 +209,12 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
           continue;
         }
         if (!rendered || edited === shown) continue;
-        pendingReplays.push(item);
+        pendingReplays.push({ ...item, target });
       }
 
       // Phase 2: replay visitor edits only after every control's DOM state has settled.
       for (const { entry, edited, expected, target } of pendingReplays) {
         const { node } = entry;
-        if (!target) continue;
         if (target !== node) {
           if (readState(target) !== expected || target.disabled || (target as HTMLInputElement).readOnly) continue;
           writeState(target, edited);

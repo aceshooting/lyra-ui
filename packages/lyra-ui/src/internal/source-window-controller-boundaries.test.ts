@@ -263,3 +263,271 @@ it('drops a reply received while briefly detached once another range is wanted',
     expect(offsets).to.include(20);
   } finally { move.out(); }
 });
+
+describe('SourceWindowController boundary & lifecycle edges', () => {
+  it('ignores requestRange while unbound or disconnected, rejects out-of-range itemAt, and reads cached ranged keyAt', async () => {
+    const test = setup({ pageSize: 2, maxRows: 4, maxPages: 2 });
+    try {
+      // Unbound requestRange is a no-op; out-of-range itemAt returns an error slot.
+      test.control.requestRange(0, 2);
+      expect(test.control.source.itemAt(-1).state).to.equal('error');
+      expect(test.control.source.itemAt(0).state).to.equal('error');
+
+      test.bind({ count: 4, read: async ({ offset, limit }) => Array.from({ length: limit }, (_, i) => ({ key: `rk-${offset + i}` })) });
+      expect(test.control.source.keyAt!(0)).to.equal(0);
+      expect(await test.control.ensure(0)).to.equal(true);
+      expect(test.control.source.keyAt!(0)).to.equal('rk-0');
+      expect(test.control.source.keyAt!(1)).to.equal('rk-1');
+
+      // Disconnected requestRange is a no-op.
+      test.host.remove();
+      test.control.requestRange(2, 4);
+      expect(test.control.source.itemAt(2).state).to.equal('loading');
+    } finally { test.cleanup(); }
+  });
+
+  it('handles lookup lease denial, throwing rebind during indexed itemAt, and weighted eviction past error slots', async () => {
+    // 1. Lookup lease denial when authority was never connected after detached host creation.
+    const controllers = new Set<ReactiveController>();
+    const detachedHost = Object.assign(document.createElement('div'), {
+      addController: (c: ReactiveController) => controllers.add(c),
+      removeController: (c: ReactiveController) => controllers.delete(c),
+      requestUpdate: () => {},
+      updateComplete: Promise.resolve(true),
+    }) satisfies HTMLElement & ReactiveControllerHost;
+    const detachedControl = new SourceWindowController<Row>(detachedHost, {
+      pageSize: 1, maxRows: 2, maxPages: 2, maxConcurrent: 1,
+      normalize: (v) => v as Row, keyOf: (v) => v.key, onChange: () => {},
+    });
+    document.body.append(detachedHost);
+    try {
+      // Connect only the outer controller so authority.begin() returns undefined.
+      detachedControl.hostConnected();
+      detachedControl.bind({ owner: {}, revision: 1, epoch: 0, locale: 'en', view: { count: 1, itemAt: () => ({ key: 'a' }), indexOfKey: () => 0 } });
+      expect(await detachedControl.resolveKey('a')).to.equal(null);
+    } finally {
+      detachedHost.remove();
+      controllers.forEach((c) => c.hostDisconnected?.());
+    }
+
+    // 2. Indexed itemAt that replaces its binding and then throws returns loading rather than poisoning the replacement.
+    const test = setup();
+    try {
+      let thrown = false;
+      test.bind({
+        count: 2,
+        itemAt: () => {
+          if (!thrown) {
+            thrown = true;
+            test.bind({ count: 2, itemAt: (index) => ({ key: `fresh-${index}` }) });
+            throw new Error('aborted old read');
+          }
+          return { key: 'unused' };
+        },
+      });
+      expect(test.control.source.itemAt(0).state).to.equal('loading');
+      const slot = test.control.source.itemAt(0);
+      expect(slot.state === 'ready' && slot.value.key).to.equal('fresh-0');
+    } finally { test.cleanup(); }
+
+    // 3. Weighted eviction skips local error slots (weight undefined) and evicts weighted rows instead.
+    const weighted = setup({ maxRows: 4, maxPages: 4, maxWeight: 3, weightOf: () => 2 });
+    try {
+      weighted.bind({
+        count: 4,
+        itemAt: (index) => {
+          if (index === 0) throw new Error('bad row');
+          return { key: `w-${index}` };
+        },
+      });
+      expect(weighted.control.source.itemAt(0).state).to.equal('error');
+      weighted.control.requestRange(1, 2);
+      expect(weighted.control.source.itemAt(1).state).to.equal('ready');
+      weighted.control.requestRange(2, 3);
+      expect(weighted.control.source.itemAt(2).state).to.equal('ready');
+      expect(weighted.control.source.indexOfKey!('w-1')).to.equal(-1);
+      expect(weighted.control.source.indexOfKey!('w-2')).to.equal(2);
+    } finally { weighted.cleanup(); }
+  });
+
+  it('drops undemanded abandoned pages, flushes deferred teardown on adoption, and resumes queued pages after a same-task move', async () => {
+    const controllers = new Set<ReactiveController>();
+    const host = Object.assign(document.createElement('div'), {
+      addController: (c: ReactiveController) => controllers.add(c),
+      removeController: (c: ReactiveController) => controllers.delete(c),
+      requestUpdate: () => {},
+      updateComplete: Promise.resolve(true),
+    }) satisfies HTMLElement & ReactiveControllerHost;
+    document.body.append(host);
+    const control = new SourceWindowController<Row>(host, {
+      pageSize: 10, maxRows: 50, maxPages: 5, maxConcurrent: 1, deferDisconnect: true,
+      normalize: (v) => v as Row, keyOf: (v) => v.key, onChange: () => {},
+    });
+    const out = () => { host.remove(); controllers.forEach((c) => c.hostDisconnected?.()); };
+    const back = () => { document.body.append(host); controllers.forEach((c) => c.hostConnected?.()); };
+    let reads = 0;
+    control.bind({
+      owner: {}, revision: 1, epoch: 0, locale: 'en',
+      view: {
+        count: 40,
+        read: ({ offset, limit }) => {
+          reads += 1;
+          if (offset === 0 && reads === 1) {
+            // Move demand onto index 20 (without dropping page 0), then detach right before
+            // the synchronous reply settles and reattach before DeferredTeardown clears pages.
+            queueMicrotask(() => {
+              control.source.itemAt(20);
+              queueMicrotask(back);
+              out();
+            });
+          }
+          return Array.from({ length: limit }, (_, i) => ({ key: `m-${offset + i}` })) as unknown as Promise<Row[]>;
+        },
+      },
+    });
+    try {
+      // 1. Same-task move while a second page is queued resumes pumping queued pages, and page 0
+      //    arriving while detached (no longer demanded) is dropped in finally.
+      control.requestRange(0, 20);
+      out();
+      back();
+      for (let i = 0; i < 30; i += 1) await Promise.resolve();
+      expect(control.source.indexOfKey!('m-0')).to.equal(-1);
+      expect(control.source.itemAt(20).state).to.equal('ready');
+      // 2. adopted() flushes deferred teardown cleanly.
+      out();
+      control.adopted();
+      back();
+      expect(control.source.indexOfKey!('m-20')).to.equal(-1);
+    } finally { out(); }
+  });
+
+  it('handles abort-triggered rebind during weighted eviction, error-page retry drop, and key-budget eviction', async () => {
+    // 1. Concurrent weighted eviction triggers page 0's abort callback before page 0's finally clears its channel.
+    const wTest2 = setup({ pageSize: 1, maxRows: 3, maxPages: 3, maxConcurrent: 2, maxWeight: 3, weightOf: () => 2 });
+    let r0!: (rows: Row[]) => void;
+    let r1!: (rows: Row[]) => void;
+    let wAborted = false;
+    try {
+      wTest2.bind({
+        count: 3,
+        read: ({ offset, signal }) => {
+          if (offset === 0) {
+            signal.addEventListener('abort', () => {
+              wAborted = true;
+              wTest2.bind({ count: 1, itemAt: () => ({ key: 'after-weight-abort' }) });
+            }, { once: true });
+            return new Promise<Row[]>((resolve) => { r0 = resolve; });
+          }
+          return new Promise<Row[]>((resolve) => { r1 = resolve; });
+        },
+      });
+      const p0 = wTest2.control.ensure(0);
+      const p1 = wTest2.control.ensure(1);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      // Demand is now on index 1 only (from ensure(1)), while both pages 0 and 1 are loading.
+      r0([{ key: 'p0' }]);
+      r1([{ key: 'p1' }]);
+      await Promise.all([p0, p1]);
+      expect(wAborted).to.equal(true);
+      const slot = wTest2.control.source.itemAt(0);
+      expect(slot.state === 'ready' && slot.value.key).to.equal('after-weight-abort');
+    } finally { wTest2.cleanup(); }
+
+    // 2. Retrying an errored page inside onChange (which runs before finally clears channel)
+    //    aborts the errored page's channel and respects a rebind or disconnect from its abort listener.
+    let eReject!: (err: unknown) => void;
+    let retryResult: Promise<boolean> | undefined;
+    let retriedOnce = false;
+    const eTest = setup({
+      pageSize: 1, maxRows: 2, maxPages: 2, maxConcurrent: 1,
+      onChange: () => {
+        if (!retriedOnce) {
+          retriedOnce = true;
+          retryResult = eTest.control.ensure(0);
+        }
+      },
+    });
+    try {
+      eTest.bind({
+        count: 2,
+        read: ({ signal }) => {
+          signal.addEventListener('abort', () => {
+            eTest.bind({ count: 1, itemAt: () => ({ key: 'after-retry-abort' }) });
+          }, { once: true });
+          return new Promise<Row[]>((_resolve, reject) => { eReject = reject; });
+        },
+      });
+      const failed = eTest.control.ensure(0);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      eReject(new Error('transient'));
+      await failed;
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      expect(await retryResult).to.equal(false);
+      const slot = eTest.control.source.itemAt(0);
+      expect(slot.state === 'ready' && slot.value.key).to.equal('after-retry-abort');
+    } finally { eTest.cleanup(); }
+
+    // 2b. Same error-page retry drop inside onChange when the abort listener removes the host without changing windowVersion.
+    let eReject2!: (err: unknown) => void;
+    let retry2: Promise<boolean> | undefined;
+    let retried2 = false;
+    const eTest2 = setup({
+      pageSize: 1, maxRows: 2, maxPages: 2, maxConcurrent: 1,
+      onChange: () => {
+        if (!retried2) {
+          retried2 = true;
+          retry2 = eTest2.control.ensure(0);
+        }
+      },
+    });
+    try {
+      eTest2.bind({
+        count: 2,
+        read: ({ signal }) => {
+          signal.addEventListener('abort', () => {
+            eTest2.host.remove();
+          }, { once: true });
+          return new Promise<Row[]>((_resolve, reject) => { eReject2 = reject; });
+        },
+      });
+      const failed2 = eTest2.control.ensure(0);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      eReject2(new Error('transient-2'));
+      await failed2;
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      expect(await retry2).to.equal(false);
+    } finally { eTest2.cleanup(); }
+
+    // 3. Key-budget eviction of a just-completed concurrent page aborts its channel and stops acceptance on rebind.
+    const kTest = setup({ pageSize: 30, maxRows: 60, maxPages: 2, maxConcurrent: 2 });
+    let k0!: (rows: Row[]) => void;
+    let k1!: (rows: Row[]) => void;
+    let kAborted = false;
+    const bigKey = (index: number) => String(index).padEnd(40_000, 'k');
+    try {
+      kTest.bind({
+        count: 60,
+        read: ({ offset, signal }) => {
+          if (offset === 0) {
+            signal.addEventListener('abort', () => {
+              kAborted = true;
+              kTest.bind({ count: 1, itemAt: () => ({ key: 'after-key-abort' }) });
+            }, { once: true });
+            return new Promise<Row[]>((resolve) => { k0 = resolve; });
+          }
+          return new Promise<Row[]>((resolve) => { k1 = resolve; });
+        },
+      });
+      const kp0 = kTest.control.ensure(0);
+      const kp1 = kTest.control.ensure(30);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      k0(Array.from({ length: 30 }, (_, i) => ({ key: bigKey(i) })));
+      k1(Array.from({ length: 30 }, (_, i) => ({ key: bigKey(30 + i) })));
+      await Promise.all([kp0, kp1]);
+      expect(kAborted).to.equal(true);
+      const slot = kTest.control.source.itemAt(0);
+      expect(slot.state === 'ready' && slot.value.key).to.equal('after-key-abort');
+    } finally { kTest.cleanup(); }
+  });
+});

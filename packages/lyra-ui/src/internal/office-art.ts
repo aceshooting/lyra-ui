@@ -97,11 +97,16 @@ function jpegPixels(bytes: Uint8Array): number {
 }
 
 /** The bytes as a PNG or JPEG picture of a plausible size, by their own signature; `null` for anything else. */
-export function rasterPicture(bytes: Uint8Array): RasterPicture | null {
+export function rasterPicture(
+  bytes: Uint8Array,
+  maxPixels = MAX_PICTURE_PIXELS,
+  onPixels?: (pixels: number) => void,
+): RasterPicture | null {
   if (bytes.length === 0 || bytes.length > MAX_PICTURE_BYTES) return null;
   const png = bytes[0] === PNG_SIGNATURE[0];
   const pixels = png ? pngPixels(bytes) : jpegPixels(bytes);
-  if (pixels <= 0 || pixels > MAX_PICTURE_PIXELS) return null;
+  if (pixels <= 0 || pixels > maxPixels) return null;
+  onPixels?.(pixels);
   return { mimeType: png ? 'image/png' : 'image/jpeg', bytes };
 }
 

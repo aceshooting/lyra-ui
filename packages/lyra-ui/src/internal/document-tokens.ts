@@ -362,8 +362,7 @@ export function hasLyraTokens(root: Document | ShadowRoot): boolean {
     if (state.unreadableProvider) return true;
     return !!state.sheet && doc.adoptedStyleSheets.includes(state.sheet);
   }
-  // Shadow-root copies are adopted only by the fallback runtime, which returns on the line above.
-  return false;
+  return !!state.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet);
 }
 
 /**
@@ -385,6 +384,9 @@ export function adoptLyraTokens(root: Document | ShadowRoot): void {
     }
     return;
   }
+  if (!isShadowRootNode(root)) return;
+  const sheet = (state.rootSheet ??= new doc.defaultView!.CSSStyleSheet());
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
   schedulePending(true, (rt) => rt.adoptLyraTokens(root));
 }
 

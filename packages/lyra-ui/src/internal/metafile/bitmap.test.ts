@@ -6,7 +6,7 @@ import {
 import { buildDib, COLOR_DIB, emfCopy, emfStretch, pngRows, type DibSpec } from '../../../test/metafile-fixtures.js';
 import { propertyRuns } from '../../../test/property-options.js';
 import { BinaryReader } from '../binary-reader.js';
-import { decodeDib, restoreAlpha } from './dib-decoder.js';
+import { budgetedRasterPicture, decodeDib, restoreAlpha } from './dib-decoder.js';
 import { parseEmf } from './emf-parser.js';
 import { MetafileBudget } from './metafile-budget.js';
 import { encodePng } from './png-encoder.js';
@@ -382,5 +382,76 @@ describe('bitmap and PNG hardening regressions', () => {
     tight.output.spend(64 * 1024 * 1024 - 120);
     expect(failureOf(() => encodePng({ width, height, rgba }, tight))).to.equal('LyraResourceLimitError');
     expect(failureOf(() => encodePng({ width, height, rgba }, new MetafileBudget(-1)))).to.equal('LyraResourceLimitError');
+  });
+
+  it('decodes monochrome 1-bit bitmaps, checks time on long valid RLE streams, and validates padded/malformed embedded JPEGs and PNGs', async () => {
+    // 1. Monochrome option overrides 1-bit palette (including paletteIndexes) and leaves 8-bit bitmaps indexed.
+    const red = [0, 0, 255, 0] as const;
+    const blue = [255, 0, 0, 0] as const;
+    const monoDib = buildDib({ width: 2, height: 1, depth: 1, palette: [red, blue], bits: [0b01000000, 0, 0, 0] });
+    const monoDecoded = decodeDib(
+      new BinaryReader(monoDib),
+      { header: 0, bits: null },
+      new MetafileBudget(),
+      { monochrome: true },
+    );
+    expect(monoDecoded !== null && 'rgba' in monoDecoded.content).to.equal(true);
+    const monoUrl = `data:image/png;base64,${btoa(String.fromCharCode(...encodePng(monoDecoded!.content as { width: number; height: number; rgba: Uint8Array })))}`;
+    expect(await pngRows(monoUrl)).to.deep.equal(['000000 ffffff']);
+
+    const monoIndexedDib = concat(longs(40, 2, 1), words(1, 1), longs(0, 4, 0, 0, 2, 0), words(0, 1), [0b01000000, 0, 0, 0]);
+    const monoIndexedDecoded = decodeDib(
+      new BinaryReader(monoIndexedDib),
+      { header: 0, bits: null, paletteIndexes: true },
+      new MetafileBudget(),
+      { monochrome: true },
+    );
+    expect(monoIndexedDecoded !== null && 'rgba' in monoIndexedDecoded.content).to.equal(true);
+
+    // Direct budgetedRasterPicture call with default declaredPixels covers the default parameter.
+    expect(budgetedRasterPicture(TINY_PNG, new MetafileBudget())?.mimeType).to.equal('image/png');
+
+    const eightBit = buildDib({ width: 2, height: 1, depth: 8, palette: [red, blue], bits: [0, 1, 0, 0] });
+    const eightDecoded = decodeDib(
+      new BinaryReader(eightBit),
+      { header: 0, bits: null },
+      new MetafileBudget(),
+      { monochrome: true },
+    );
+    expect(eightDecoded !== null && 'rgba' in eightDecoded.content).to.equal(true);
+
+    // 2. Long valid RLE8 stream crosses the 4096-step periodic time-budget check cleanly.
+    const palette = [[0, 0, 0, 0], [0, 255, 0, 0]] as const;
+    const rows64: number[] = [];
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) rows64.push(1, (x + y) & 1);
+      rows64.push(0, 0);
+    }
+    rows64.push(0, 1);
+    const longRle = buildDib({ width: 64, height: 64, depth: 8, compression: 1, palette, bits: rows64 });
+    const longDecoded = decodeDib(new BinaryReader(longRle), { header: 0, bits: null }, new MetafileBudget());
+    expect(longDecoded !== null && longDecoded.width === 64 && longDecoded.height === 64).to.equal(true);
+
+    // 3. Embedded JPEG with fill bytes + APP0 segment succeeds; malformed JPEGs and truncated PNGs fail closed.
+    const paddedJpeg = concat(
+      [0xff, 0xd8],
+      [0xff, 0xff, 0xe0, 0x00, 0x06, 0x4a, 0x46, 0x49, 0x46],
+      [0xff, 0xc0, 0x00, 0x09, 0x08, 0x00, 0x02, 0x00, 0x03, 0x00],
+    );
+    const validJpegDib = buildDib({ width: 3, height: 2, depth: 0, compression: 4, bits: paddedJpeg });
+    const jpegDecoded = decodeDib(new BinaryReader(validJpegDib), { header: 0, bits: null }, new MetafileBudget());
+    expect(jpegDecoded !== null && !('rgba' in jpegDecoded.content) && jpegDecoded.content.mimeType === 'image/jpeg').to.equal(true);
+
+    const malformedPictures = [
+      concat([0xff, 0xd8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+      concat([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]),
+      concat([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+      TINY_PNG.slice(0, 16),
+    ];
+    for (const bad of malformedPictures) {
+      const compression = bad[0] === 0x89 ? 5 : 4;
+      const badDib = buildDib({ width: 1, height: 1, depth: 0, compression, bits: bad });
+      expect(decodeDib(new BinaryReader(badDib), { header: 0, bits: null }, new MetafileBudget())).to.equal(null);
+    }
   });
 });

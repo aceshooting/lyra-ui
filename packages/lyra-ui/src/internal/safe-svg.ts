@@ -143,6 +143,12 @@ function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElem
 function pruneUnsafeSvgUses(root: SVGElement): boolean {
   const byId = new Map<string, Element[]>();
   const uses: Array<{ readonly node: Element; readonly targetId: string; readonly inDefs: boolean }> = [];
+  // `cloneSafeSvgElement` already validated every surviving `<use href>` via `isLocalSvgFragment`.
+  const targetIdOf = (element: Element): string | null => {
+    if (asciiLower(element.localName) !== 'use') return null;
+    const href = element.getAttribute('href');
+    return href ? href.trim().slice(1) : null;
+  };
   const walk: Array<{ readonly node: Element; readonly inDefs: boolean }> = [{ node: root, inDefs: false }];
   while (walk.length > 0) {
     const { node, inDefs } = walk.pop()!;
@@ -153,12 +159,8 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
       if (list) list.push(node);
       else byId.set(id, [node]);
     }
-    if (local === 'use') {
-      const href = (node.getAttribute('href') ?? '').trim();
-      if (href.startsWith('#') && href.length > 1) {
-        uses.push({ node, targetId: href.slice(1), inDefs });
-      }
-    }
+    const targetId = targetIdOf(node);
+    if (targetId) uses.push({ node, targetId, inDefs });
     const childInDefs = inDefs || local === 'defs' || local === 'symbol';
     for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
       walk.push({ node: child, inDefs: childInDefs });
@@ -176,15 +178,8 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
     | { readonly kind: 'id'; readonly id: string; entered: boolean }
     | { readonly kind: 'node'; readonly node: Element; entered: boolean };
 
-  const targetIdOf = (element: Element): string | null => {
-    if (asciiLower(element.localName) !== 'use') return null;
-    const href = (element.getAttribute('href') ?? '').trim();
-    return href.startsWith('#') && href.length > 1 ? href.slice(1) : null;
-  };
-
   const measureId = (startId: string): Metrics | null => {
     if (idSummaries.has(startId)) return idSummaries.get(startId)!;
-    if (!byId.has(startId)) return { size: 1, height: 0 };
     const frames: Frame[] = [{ kind: 'id', id: startId, entered: false }];
     const abort = (): null => {
       visitingNodes.clear();
@@ -197,14 +192,11 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
       if (frame.kind === 'id') {
         const { id } = frame;
         if (!frame.entered) {
-          if (idSummaries.has(id)) {
-            if (idSummaries.get(id) === null) return abort();
-            continue;
-          }
-          if (visitingIds.has(id) || visitingIds.size > MAX_SVG_CLONE_USE_DEPTH) return abort();
+          if (idSummaries.has(id)) continue;
+          if (visitingIds.size > MAX_SVG_CLONE_USE_DEPTH) return abort();
           visitingIds.add(id);
           frames.push({ kind: 'id', id, entered: true });
-          for (const candidate of byId.get(id) ?? []) {
+          for (const candidate of byId.get(id)!) {
             if (nodeMetrics.has(candidate)) continue;
             if (visitingNodes.has(candidate)) return abort();
             frames.push({ kind: 'node', node: candidate, entered: false });
@@ -214,7 +206,7 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
         visitingIds.delete(id);
         let size = 0;
         let height = 0;
-        for (const candidate of byId.get(id) ?? []) {
+        for (const candidate of byId.get(id)!) {
           const own = nodeMetrics.get(candidate)!;
           if (own.size > size) size = own.size;
           if (own.height > height) height = own.height;
@@ -225,7 +217,6 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
       const { node } = frame;
       if (!frame.entered) {
         if (nodeMetrics.has(node)) continue;
-        if (visitingNodes.has(node)) return abort();
         visitingNodes.add(node);
         frames.push({ kind: 'node', node, entered: true });
         const refId = targetIdOf(node);
@@ -239,7 +230,6 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
         }
         for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
           if (nodeMetrics.has(child)) continue;
-          if (visitingNodes.has(child)) return abort();
           frames.push({ kind: 'node', node: child, entered: false });
         }
         continue;
@@ -249,8 +239,7 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
       let height = 0;
       const refId = targetIdOf(node);
       if (refId && byId.has(refId)) {
-        const refSummary = idSummaries.get(refId);
-        if (!refSummary) return abort();
+        const refSummary = idSummaries.get(refId)!;
         size += refSummary.size;
         if (refSummary.height + 1 > height) height = refSummary.height + 1;
       }
@@ -262,7 +251,7 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
       if (!(size <= MAX_SVG_CLONE_USE_CLONES) || height > MAX_SVG_CLONE_USE_DEPTH) return abort();
       nodeMetrics.set(node, { size, height });
     }
-    return idSummaries.get(startId) ?? null;
+    return idSummaries.get(startId)!;
   };
 
   const toRemove: Element[] = [];
@@ -278,7 +267,6 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
     if (!inDefs) {
       renderedClones += summary.size;
       if (renderedClones > MAX_SVG_CLONE_USE_CLONES) {
-        if (node === root) return false;
         toRemove.push(node);
       }
     }

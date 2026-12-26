@@ -160,7 +160,7 @@ export function hasPrecedingLitNodeMarker(host: Element): boolean {
   for (let node = host.previousSibling; node; node = node.previousSibling) {
     if (node.nodeType === 8 && (node as Comment).data.startsWith('lit-node')) return true;
     if (node.nodeType === 1) return false;
-    if (node.nodeType === 3 && (node.nodeValue ?? '').trim() !== '') return false;
+    if (node.nodeType === 3 && (node as Text).data.trim() !== '') return false;
   }
   return false;
 }

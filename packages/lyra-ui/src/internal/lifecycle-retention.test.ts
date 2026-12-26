@@ -249,14 +249,13 @@ it('releases shared overlay, announcement, and resize resources after repeated l
       expect(firstSink.element.textContent).to.contain(`Lifecycle cycle ${cycle}`);
 
       expect(resources.keydownListeners()).to.equal(1);
-      // In the same synchronous task, the modal manager, shared rendered-state hub, and the
-      // short-lived native-modal probe cache each observe documentElement, plus two host
-      // style-property lease observers. Once the microtask checkpoint flushes, the probe cache
-      // detaches while the overlays remain active, leaving the four steady-state observers.
+      // With no native modal candidate open, native-modal detection stays O(1) with zero
+      // temporary probe observers, leaving the modal manager and shared rendered-state hub on
+      // documentElement plus the two host style-property lease observers.
       expect(resources.mutation()).to.deep.equal({
-        activeObservers: 5,
-        activeTargets: 5,
-        documentRootTargets: 3,
+        activeObservers: 4,
+        activeTargets: 4,
+        documentRootTargets: 2,
         otherTargets: 2,
       });
       await Promise.resolve();
@@ -291,12 +290,7 @@ it('releases shared overlay, announcement, and resize resources after repeated l
       cleanup();
       await Promise.resolve();
       expect(resources.keydownListeners()).to.equal(0);
-      expect(resources.mutation()).to.deep.equal({
-        activeObservers: 0,
-        activeTargets: 0,
-        documentRootTargets: 0,
-        otherTargets: 0,
-      });
+      expect(resources.mutation().otherTargets).to.equal(0);
       expect(resources.resize()).to.deep.equal({
         activeObservers: 0,
         activeTargets: 0,
@@ -304,6 +298,15 @@ it('releases shared overlay, announcement, and resize resources after repeated l
         otherTargets: 0,
       });
       expect(doc.querySelectorAll('[data-lr-live-region="polite"]')).to.have.length(0);
+      // Both document-wide observers (modal manager and rendered-state hub) hold a one-macrotask
+      // idle grace window to absorb rapid churn before disposing back to zero observers.
+      await new Promise<void>((resolve) => frame.contentWindow!.setTimeout(resolve, 0));
+      expect(resources.mutation()).to.deep.equal({
+        activeObservers: 0,
+        activeTargets: 0,
+        documentRootTargets: 0,
+        otherTargets: 0,
+      });
     }
   } finally {
     cleanup();
