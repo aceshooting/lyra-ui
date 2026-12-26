@@ -66,7 +66,6 @@ export interface StatRow {
   readonly exactValue?: string;
 }
 
-
 /**
  * `<lr-stat>` — a KPI/stat card. First-party invention consolidating the
  * "metric row" / "KPI card" pattern common to dashboard UIs.
@@ -247,16 +246,10 @@ export class LyraStat extends LyraElement {
   @property() value = '';
   /** Optional unit displayed beside the headline value. */
   @property() unit = '';
-  private _variant: LyraVariant = 'neutral';
   /** Semantic color of the headline value. Unsupported values, `null` and attribute removal
    *  normalize to `neutral`. */
   @property({ reflect: true, converter: VARIANT })
-  get variant(): LyraVariant { return this._variant; }
-  set variant(value: LyraVariant) {
-    const previous = this._variant;
-    this._variant = VARIANT.normalizeReflected(this, 'variant', value);
-    if (this._variant !== previous) this.requestUpdate('variant', previous);
-  }
+  variant: LyraVariant = 'neutral';
   /** When set to a safe URL, renders the whole stat as a real anchor instead of a static div. */
   @property() href?: string;
   /** Native anchor target, used only while `href` resolves to a link. Any target adds
@@ -354,7 +347,6 @@ export class LyraStat extends LyraElement {
   set size(next: LyraSize | undefined) {
     writeOptionalSize(this, this._size, next, (value) => { this._size = value; });
   }
-  private _frame: LyraFrame = 'card';
   /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
    *  the bordered, filled, padded box that stretches to fill its parent; `'plain'` removes the
    *  border, background, padding, corner radius and the `block-size: 100%` stretch so the stat can
@@ -365,54 +357,31 @@ export class LyraStat extends LyraElement {
    *  for an underline on `[part='value']`. Unsupported values, `null` and attribute removal
    *  normalize to `card`. */
   @property({ reflect: true, converter: FRAME })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(value: LyraFrame) {
-    const previous = this._frame;
-    this._frame = FRAME.normalizeReflected(this, 'frame', value);
-    if (this._frame !== previous) this.requestUpdate('frame', previous);
-  }
-  private _orientation: StatOrientation = 'vertical';
+  frame: LyraFrame = 'card';
   /** Layout axis. `'vertical'` (the default) stacks label, value, trend, sub and caption.
    *  `'horizontal'` lays label, value+unit, trend, sub and caption out on a single wrapping
    *  baseline row; `[part='spark']` and `[part='rows']` have no sensible place on a text baseline
    *  and stay stacked on their own full-width line beneath that row. Unsupported values, `null`
    *  and attribute removal normalize to `vertical`. */
   @property({ reflect: true, converter: ORIENTATION })
-  get orientation(): StatOrientation { return this._orientation; }
-  set orientation(value: StatOrientation) {
-    const previous = this._orientation;
-    this._orientation = ORIENTATION.normalizeReflected(this, 'orientation', value);
-    if (this._orientation !== previous) this.requestUpdate('orientation', previous);
-  }
+  orientation: StatOrientation = 'vertical';
   /** Fills the parent's block size: the host and `[part='base']` take `block-size: 100%` and, in
    *  the vertical orientation, pushes the chosen `fillAnchor` region (by default the caption, or
    *  the value row and caption together when `fill-anchor="value"`) to the block end, so tiles in
    *  a grid row share one height and alignment. Also stretches a `frame='plain'` stat. */
   @property({ type: Boolean, reflect: true }) fill = false;
-  private _fillAnchor: StatFillAnchor = 'caption';
   /** Which part drops to the block end under vertical `fill`: `'caption'` (default) pushes only
    *  the caption and trailing breakdown rows; `'value'` anchors the value row, trend, sub, spark,
    *  caption and rows together at the block end while keeping the label at the block start.
    *  Unsupported values, `null` and attribute removal normalize to `'caption'`. */
   @property({ attribute: 'fill-anchor', reflect: true, converter: FILL_ANCHOR })
-  get fillAnchor(): StatFillAnchor { return this._fillAnchor; }
-  set fillAnchor(value: StatFillAnchor) {
-    const previous = this._fillAnchor;
-    this._fillAnchor = FILL_ANCHOR.normalizeReflected(this, 'fill-anchor', value);
-    if (this._fillAnchor !== previous) this.requestUpdate('fillAnchor', previous);
-  }
-  private _rowWrap: StatRowWrap = 'wrap';
+  fillAnchor: StatFillAnchor = 'caption';
   /** Breakdown row wrapping mode: `'wrap'` (default) wraps label and value onto additional lines,
    *  `'nowrap'` keeps each breakdown row on one line (ellipsizing an overflowing label and keeping
    *  the value intact), and `'stack'` places each breakdown value on its own line beneath its label.
    *  Unsupported values, `null` and attribute removal normalize to `'wrap'`. */
   @property({ attribute: 'row-wrap', reflect: true, converter: ROW_WRAP })
-  get rowWrap(): StatRowWrap { return this._rowWrap; }
-  set rowWrap(value: StatRowWrap) {
-    const previous = this._rowWrap;
-    this._rowWrap = ROW_WRAP.normalizeReflected(this, 'row-wrap', value);
-    if (this._rowWrap !== previous) this.requestUpdate('rowWrap', previous);
-  }
+  rowWrap: StatRowWrap = 'wrap';
   /** Keeps the headline `value` on one line, ending it with an ellipsis when it does not fit. The
    *  full text stays in the accessibility tree, and `exact-value` still describes it. Off by
    *  default, so a long value wraps. Reflects as the `truncate` attribute. */

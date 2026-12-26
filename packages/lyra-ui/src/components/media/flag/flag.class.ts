@@ -284,20 +284,9 @@ export class LyraFlag extends LyraElement {
    */
   @property() label?: string;
 
-  private _shape: LyraFlagShape = 'rect';
-
   /** Flag crop geometry. Invalid runtime values normalize to `rect`. */
   @property({ reflect: true, converter: FLAG_SHAPE })
-  get shape(): LyraFlagShape {
-    return this._shape;
-  }
-  set shape(value: LyraFlagShape) {
-    const old = this._shape;
-    this._shape = FLAG_SHAPE.normalizeReflected(this, 'shape', value);
-    this.requestUpdate('shape', old);
-  }
-
-  private _fidelity: LyraFlagFidelity = 'standard';
+  shape: LyraFlagShape = 'rect';
 
   /**
    * Which fidelity tier to load, for the ~65 `country`/`language` codes whose source art embeds a
@@ -312,14 +301,7 @@ export class LyraFlag extends LyraElement {
    * Has no effect when `src` is set — a pre-resolved URL is used as-is regardless.
    */
   @property({ reflect: true, converter: FLAG_FIDELITY })
-  get fidelity(): LyraFlagFidelity {
-    return this._fidelity;
-  }
-  set fidelity(value: LyraFlagFidelity) {
-    const old = this._fidelity;
-    this._fidelity = FLAG_FIDELITY.normalizeReflected(this, 'fidelity', value);
-    this.requestUpdate('fidelity', old);
-  }
+  fidelity: LyraFlagFidelity = 'standard';
 
   @state() private sourceState: LyraFlagSourceState = Object.freeze({
     status: 'idle',
@@ -666,7 +648,6 @@ export class LyraFlag extends LyraElement {
         : null}${state.status === 'loaded' ? html`<span class="ring" aria-hidden="true"></span>` : null}`;
   }
 }
-
 
 declare global {
   interface HTMLElementTagNameMap {

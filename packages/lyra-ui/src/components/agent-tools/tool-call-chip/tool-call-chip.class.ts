@@ -176,15 +176,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
    * normalize and reflect as `pending`.
    */
   @property({ reflect: true, converter: TOOL_CALL_CHIP_STATUS })
-  get status(): ToolStatus {
-    return this.statusValue;
-  }
-  set status(next: ToolStatus) {
-    const old = this.statusValue;
-    this.statusValue = TOOL_CALL_CHIP_STATUS.normalizeReflected(this, 'status', next);
-    this.requestUpdate('status', old);
-  }
-  private statusValue: ToolStatus = 'pending';
+  status: ToolStatus = 'pending';
 
   /** Short human-readable status text, e.g. `Searching web…`. Removing the attribute clears its displayed text. */
   @property() summary = '';

@@ -187,9 +187,6 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
    *  default; any supplied string, including `''`, is rendered verbatim. */
   @property() label?: string;
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens run-row
    * padding/gaps and shrinks the task/model text -- same convention as
@@ -199,16 +196,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome for each run row, in the library's shared container-frame vocabulary. `'card'`
    *  (the default) keeps each row's own border/radius; `'plain'` drops it, for a transcript or
@@ -217,22 +205,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
    *  rule in `--lr-subagent-panel-selected-border-color` so the selection stays visible.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   /** Roving-tabindex focus target. `null` defaults the first rendered row to `tabindex="0"`. */
   @state() private focusedId: string | null = null;

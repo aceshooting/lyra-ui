@@ -44,8 +44,6 @@ import { LYRA_DEFAULT_codeBlockActiveLine, LYRA_DEFAULT_codeBlockHighlightLimit,
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
-
 const CODE_BLOCK_COPY_APPEARANCE = literalSetConverter<LyraCodeBlockCopyAppearance>(
   ['text', 'icon'],
   'text',
@@ -131,8 +129,6 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   @property({ type: Boolean, attribute: 'without-copy-button' })
   withoutCopyButton = false;
 
-  private _copyAppearance: LyraCodeBlockCopyAppearance = 'text';
-
   /** How the header's copy control presents itself. `'text'` (the default) is the labelled button
    *  this component has always rendered -- unset, nothing about the header changes. `'icon'` swaps
    *  the visible label for a compact glyph and promotes the same localized Copy/Copied/failure
@@ -140,16 +136,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
    *  a language chip and slotted `header-actions`.
    *  @default 'text' */
   @property({ attribute: 'copy-appearance', reflect: true, converter: CODE_BLOCK_COPY_APPEARANCE })
-  get copyAppearance(): LyraCodeBlockCopyAppearance {
-    return this._copyAppearance;
-  }
-  set copyAppearance(next: LyraCodeBlockCopyAppearance) {
-    const normalized = CODE_BLOCK_COPY_APPEARANCE.normalizeReflected(this, 'copy-appearance', next);
-    const previous = this._copyAppearance;
-    if (previous === normalized) return;
-    this._copyAppearance = normalized;
-    this.requestUpdate('copyAppearance', previous);
-  }
+  copyAppearance: LyraCodeBlockCopyAppearance = 'text';
 
   /** A CSS length (e.g. `"20rem"`); once set, the code scrolls internally
    *  past this height instead of growing the page. */
@@ -357,7 +344,6 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   constructor() {
     super();
-    this.requestUpdate('copyAppearance', undefined);
     new ThemeWatcher(this, () => this.refreshTheme());
   }
 

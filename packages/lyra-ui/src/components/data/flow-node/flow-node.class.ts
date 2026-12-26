@@ -210,21 +210,11 @@ export class LyraFlowNode extends LyraElement {
   set outputs(value: readonly FlowHandle[]) {
     this.outputsSnapshot.assign(this, 'outputs', value);
   }
-  private _orientation: LyraOrientation = 'horizontal';
   /** Additive: which physical edge handles render on, mirroring the canvas's own `orientation` when
    *  this card is canvas-adopted; a standalone card defaults to `"horizontal"`.
    * @default 'horizontal' */
   @property({ reflect: true, converter: horizontalOrientationConverter })
-  get orientation(): LyraOrientation {
-    return this._orientation;
-  }
-  set orientation(value: LyraOrientation) {
-    const previous = this._orientation;
-    const next = horizontalOrientationConverter.normalizeReflected(this, 'orientation', value);
-    if (previous === next) return;
-    this._orientation = next;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: LyraOrientation = 'horizontal';
 
   private readonly slotPresence = new SlotPresenceController(this);
   @state() private pulsesRing = false;

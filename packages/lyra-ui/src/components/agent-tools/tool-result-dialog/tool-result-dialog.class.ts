@@ -223,15 +223,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
    * assignment from an untyped caller) normalizes and reflects as `'pending'`.
    */
   @property({ reflect: true, converter: TOOL_RESULT_DIALOG_STATUS })
-  get status(): ToolStatus {
-    return this.statusValue;
-  }
-  set status(next: ToolStatus) {
-    const old = this.statusValue;
-    this.statusValue = TOOL_RESULT_DIALOG_STATUS.normalizeReflected(this, 'status', next);
-    this.requestUpdate('status', old);
-  }
-  private statusValue: ToolStatus = 'pending';
+  status: ToolStatus = 'pending';
 
   /** How long the call took, in milliseconds. Omitted from the header entirely when unset. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.

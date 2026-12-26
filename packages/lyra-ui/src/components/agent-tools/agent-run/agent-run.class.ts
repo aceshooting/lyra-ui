@@ -35,7 +35,6 @@ import { LYRA_DEFAULT_agentRunCurrentStepLabel, LYRA_DEFAULT_agentRunStatusAnnou
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 /** Statuses for which the live elapsed-time ticker (and the built-in Cancel button) apply -- a
  *  run is still genuinely "going" while waiting on the user or an approval gate, not just while
  *  actively `running`. */
@@ -323,9 +322,6 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  retryable (`error`/`cancelled`). */
   @property({ type: Boolean, attribute: 'without-retry' }) withoutRetry = false;
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and header/body gap for dense contexts (a run rendered as a row in a list, a side panel); `m`
@@ -334,16 +330,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
@@ -353,22 +340,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  either way.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   private get safeRun(): AgentRun | null {
     return isSafeNonArrayObject(this.run) ? (this.run as AgentRun) : null;

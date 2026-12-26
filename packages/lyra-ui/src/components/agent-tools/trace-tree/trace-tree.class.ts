@@ -37,7 +37,6 @@ import { LYRA_DEFAULT_cost, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmb
 import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_duration, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 const TRACE_TREE_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
 export type { LyraSpan } from '../../../internal/trace-span.js';
 
@@ -277,42 +276,16 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  private _frame: LyraFrame = 'plain';
-  private _size: LyraSize = 'm';
-
   /** Outer frame. Defaults to `plain`.
    *  @default 'plain' */
   @property({ reflect: true, converter: TRACE_TREE_FRAME })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = TRACE_TREE_FRAME.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'plain';
 
   /** Layout density. Small sizes use compact spacing.
    *  @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
-  constructor() {
-    super();
-    this.requestUpdate('frame', undefined);
-    this.requestUpdate('size', undefined);
-  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['spans', 'hiddenKinds']);
@@ -497,7 +470,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       ${this.renderMetricCells(span, this.formatDuration(span.endMs === undefined ? undefined : span.endMs - span.startMs))}
     </span>`;
   }
-
 
   /**
    * Flat span array. Hierarchy is derived from `parentId`; siblings order by `startMs`.

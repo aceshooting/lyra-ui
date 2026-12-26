@@ -398,11 +398,17 @@ it("releases and re-acquires its opt-in announcement sink after cross-document a
 });
 
 it("rebinds observers, animation frames, reduced motion, and drag listeners to its adopted owner realm", async () => {
+  // Use a regional English tag so LyraElement activates its inherited-context observer instead of
+  // taking the zero-observer default-English fast path, exercising both base and content rebinding.
   const el = (await fixture(
-    html`<lr-chat-viewport live="polite"
+    html`<lr-chat-viewport lang="en-US" live="polite"
       ><div>Existing message</div></lr-chat-viewport
     >`
   )) as LyraChatViewport;
+  await waitUntil(
+    () => typeof (el as unknown as { _stopCtx?: () => void })._stopCtx === "function",
+    "lazy inherited-context observer resolves"
+  );
   el.remove();
   const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
   const ownerDocument = iframe.contentDocument!;

@@ -256,17 +256,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   /** Events to show. Assign a new array to update: mutating an assigned array does not. */
   @property({ attribute: false }) events: readonly LyraSchedulerEvent[] = [];
-  private _view: LyraSchedulerView = 'week';
   /** Presentation: `'week'` (default), `'work-week'` (the locale's working days of that week) or `'day'`. */
   @property({ reflect: true, converter: SCHEDULER_VIEW })
-  get view(): LyraSchedulerView { return this._view; }
-  set view(value: LyraSchedulerView) {
-    const normalized = SCHEDULER_VIEW.normalizeReflected(this, 'view', value);
-    const previous = this._view;
-    if (previous === normalized) return;
-    this._view = normalized;
-    this.requestUpdate('view', previous);
-  }
+  view: LyraSchedulerView = 'week';
   /** ISO day (attribute `view-date`) the view shows or contains; empty or invalid means today in `timeZone`. */
   @property({ attribute: 'view-date', converter: declaredDefaultConverter('') }) viewDate = '';
   /** First day of the week: `'auto'` (default) derives it from the effective locale; `'sun'` through `'sat'` pin it. */

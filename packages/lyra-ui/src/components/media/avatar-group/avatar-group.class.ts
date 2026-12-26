@@ -157,47 +157,21 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
   // Normalized synchronously in the setters: slot changes, reconnects and child attribute
   // observers hand these values to assigned avatars outside the update cycle, so an unsupported
   // value must never be readable, even for one task.
-  constructor() {
-    super();
-    // The defaults live in private storage, so record them as changed once: the first update
-    // reflects them for the host attribute selectors.
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('shape', undefined);
-    this.requestUpdate('variant', undefined);
-  }
 
-  private _size: LyraSize = 'm';
   /** Shared size default for the badge and avatars that omit their own `size`. Unsupported values
    *  (including a removed attribute) read as `'m'`. */
   @property({ reflect: true, converter: GROUP_SIZE })
-  get size(): LyraSize { return this._size; }
-  set size(value: LyraSize) {
-    const old = this._size;
-    this._size = GROUP_SIZE.normalizeReflected(this, 'size', value);
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
-  private _shape: LyraAvatarShape = 'circle';
   /** `'circle'` (the default), `'rounded'`, or `'square'`. Also provides the default to assigned
    * avatars that omit their own `shape`. Unsupported values read as `'circle'`. */
   @property({ reflect: true, converter: GROUP_SHAPE })
-  get shape(): LyraAvatarShape { return this._shape; }
-  set shape(value: LyraAvatarShape) {
-    const old = this._shape;
-    this._shape = GROUP_SHAPE.normalizeReflected(this, 'shape', value);
-    this.requestUpdate('shape', old);
-  }
+  shape: LyraAvatarShape = 'circle';
 
-  private _variant: LyraVariant = 'neutral';
   /** Recolors the overflow badge and defaults avatars that omit their own `variant`.
    * `'neutral'` (the default) reads as a plain, unaccented badge; unsupported values read as it. */
   @property({ reflect: true, converter: GROUP_VARIANT })
-  get variant(): LyraVariant { return this._variant; }
-  set variant(value: LyraVariant) {
-    const old = this._variant;
-    this._variant = GROUP_VARIANT.normalizeReflected(this, 'variant', value);
-    this.requestUpdate('variant', old);
-  }
+  variant: LyraVariant = 'neutral';
 
   /** The group's own accessible name (`role="group"`'s `aria-label`). A host-level `aria-label`
    *  wins if both are set. Unset (the default) renders no `aria-label` at all — a screen reader

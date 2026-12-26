@@ -192,22 +192,11 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   /** Invocation id, echoed in `lr-toggle` and `lr-render-error` details. */
   @property({ attribute: 'call-id' }) callId = '';
 
-  private statusValue: ToolStatus = 'pending';
-
   /** Call status. `incomplete` is a call that ended without a result (an interrupted stream, a
    *  cancelled run). Values outside `pending | running | success | error | denied | incomplete`
    *  normalize and reflect as `pending`. */
   @property({ reflect: true, converter: TOOL_CALL_BLOCK_STATUS })
-  get status(): ToolStatus {
-    return this.statusValue;
-  }
-  set status(next: ToolStatus) {
-    const normalized = TOOL_CALL_BLOCK_STATUS.normalizeReflected(this, 'status', next);
-    const old = this.statusValue;
-    if (old === normalized) return;
-    this.statusValue = normalized;
-    this.requestUpdate('status', old);
-  }
+  status: ToolStatus = 'pending';
 
   /** Whether the details are shown. Starts collapsed. */
   @property({ type: Boolean, reflect: true })

@@ -17,7 +17,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_audioVisualizerIdle, LYRA_DEFAULT_audioVisualizerLabel, LYRA_DEFAULT_audioVisualizerListening, LYRA_DEFAULT_audioVisualizerSpeaking, LYRA_DEFAULT_audioVisualizerThinking } from '../../../internal/default-strings/conversation.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type AudioVisualizerMode = 'bars' | 'waveform';
 export type AudioVisualizerState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -105,32 +104,12 @@ export class LyraAudioVisualizer extends LyraElement {
    *  (e.g. `lr-push-to-talk`'s `lr-level`). `null` (the default) means "no external signal" --
    *  see `effectiveLevel` for how a non-null value is clamped/NaN-guarded before it feeds `draw()`. */
   @property({ converter: blankNumberConverter(null) }) level: number | null = null;
-  private _state: AudioVisualizerState = 'idle';
   /** Activity state: `idle`, `listening`, `thinking` or `speaking`; unrecognized values fall back to `idle`. Reflects to the `state` attribute. */
   @property({ reflect: true, converter: AUDIO_VISUALIZER_STATE })
-  get state(): AudioVisualizerState {
-    return this._state;
-  }
-  set state(next: AudioVisualizerState) {
-    const normalized = AUDIO_VISUALIZER_STATE.normalizeReflected(this, 'state', next);
-    const old = this._state;
-    if (old === normalized) return;
-    this._state = normalized;
-    this.requestUpdate('state', old);
-  }
-  private _mode: AudioVisualizerMode = 'bars';
+  state: AudioVisualizerState = 'idle';
   /** Drawing vocabulary: discrete `bars` or a continuous `waveform`. */
   @property({ reflect: true, converter: AUDIO_VISUALIZER_MODE })
-  get mode(): AudioVisualizerMode {
-    return this._mode;
-  }
-  set mode(next: AudioVisualizerMode) {
-    const normalized = AUDIO_VISUALIZER_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: AudioVisualizerMode = 'bars';
   /** Number of bars drawn in `bars` mode (default `5`). */
   @property({ attribute: 'bar-count', converter: blankNumberConverter(5) }) barCount = 5;
   /** Amplitude multiplier applied in `draw()`. NaN/non-finite falls back to `1` via `effectiveGain`. */
@@ -190,8 +169,6 @@ export class LyraAudioVisualizer extends LyraElement {
 
   constructor() {
     super();
-    this.requestUpdate('state', undefined);
-    this.requestUpdate('mode', undefined);
     // Redraws when prefers-color-scheme flips or an ancestor's theme attribute mutates. The
     // controller registers itself with the host via addController().
     new ThemeWatcher(this, () => this.refreshTheme());

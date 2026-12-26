@@ -432,26 +432,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   /** Stable source-run identity used to correlate lifecycle announcements. */
   @property({ attribute: 'run-id' }) runId: string | null = null;
 
-  private _runState: TestRunState = 'idle';
-
   /** Explicit source-run lifecycle; only a same-id running -> complete transition announces.
    *  @default 'idle' */
   @property({ attribute: 'run-state', reflect: true, converter: TEST_RUN_STATE })
-  get runState(): TestRunState {
-    return this._runState;
-  }
-  set runState(next: TestRunState) {
-    const normalized = TEST_RUN_STATE.normalizeReflected(this, 'run-state', next);
-    const previous = this._runState;
-    if (previous === normalized) return;
-    this._runState = normalized;
-    this.requestUpdate('runState', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('runState', undefined);
-  }
+  runState: TestRunState = 'idle';
 
   /** Keeps a failed test's detail collapsed until the user expands it, instead of auto-expanding
    *  it. A row the user has manually toggled always keeps its own explicit state regardless of this

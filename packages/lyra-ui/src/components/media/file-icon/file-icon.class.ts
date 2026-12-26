@@ -22,7 +22,6 @@ import { LYRA_DEFAULT_fileTypeArchive, LYRA_DEFAULT_fileTypeCode, LYRA_DEFAULT_f
 import { LYRA_DEFAULT_fileTypeAudio } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 const ICON_LABELS: Record<LyraFileTypeIcon, LyraMessageKey> = {
   file: 'fileTypeFile',
   pdf: 'fileTypePdf',
@@ -149,20 +148,10 @@ export class LyraFileIcon extends LyraElement {
   @property({ converter: blankNumberConverter(0) }) bytes = 0;
   /** Whether the badge is decorative and hidden from assistive technology. */
   @property({ type: Boolean, reflect: true }) decorative = false;
-  private _mode: LyraFileIconMode = 'icon';
 
   /** Shows only the icon or the icon together with its label and optional description. */
   @property({ reflect: true, converter: FILE_ICON_MODE })
-  get mode(): LyraFileIconMode {
-    return this._mode;
-  }
-  set mode(next: LyraFileIconMode) {
-    const normalized = FILE_ICON_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraFileIconMode = 'icon';
   /** Optional visible/accessibility label override. Explicit empty text is preserved for the
    *  visible `mode="label"` text, but never leaves a non-decorative `role="img"` unnamed -- the
    *  computed accessible name falls back to the resolved file-type metadata label instead. */

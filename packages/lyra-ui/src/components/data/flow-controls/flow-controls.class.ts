@@ -100,40 +100,20 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   @property() for = '';
   /** Accessible name of the control group when the host has no aria-label. */
   @property() label = '';
-  private _orientation: LyraOrientation = 'vertical';
   /** Layout axis of the button cluster. */
   @property({ reflect: true, converter: verticalOrientationConverter })
-  get orientation(): LyraOrientation {
-    return this._orientation;
-  }
-  set orientation(value: LyraOrientation) {
-    const normalized = verticalOrientationConverter.normalizeReflected(this, 'orientation', value);
-    const previous = this._orientation;
-    if (previous === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: LyraOrientation = 'vertical';
   /** Omits the lock/unlock toggle button entirely, for canvases that never expose an interaction
    *  lock. */
   @property({ type: Boolean, attribute: 'without-lock' }) withoutLock = false;
 
-  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, shadowed floating cluster. `'plain'` removes the border, background, shadow,
    *  padding and corner radius, so a cluster placed in a host toolbar or panel that already draws
    *  its own surface doesn't double the frame. The buttons keep their shared minimum hit area and
    *  their own hover/focus affordances either way. */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(value: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   @state() private atMinZoom = false;
   @state() private atMaxZoom = false;

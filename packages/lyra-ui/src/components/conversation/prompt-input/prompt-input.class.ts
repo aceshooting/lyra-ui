@@ -453,22 +453,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ type: Boolean, attribute: 'submit-disabled' }) submitDisabled = false;
   /** Forwarded to the composed composer: a busy composer shows a disabled Send instead of Stop. */
   @property({ type: Boolean, attribute: 'without-stop' }) withoutStop = false;
-  private _frame: ChatComposerFrame = 'card';
   /** Forwarded to the composed composer: `'plain'` removes its border, background and padding.
    * @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): ChatComposerFrame {
-    return this._frame;
-  }
-  set frame(next: ChatComposerFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: ChatComposerFrame = 'card';
 
-  private _actionsLayout: ChatComposerActionsLayout = 'inline';
   /** Forwarded to the composed composer: `'stacked'` arranges `start` above `end` beside the textarea;
    *  `'below'` puts both on one row under a full-width textarea.
    * @default 'inline' */
@@ -477,16 +466,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     attribute: 'actions-layout',
     converter: PROMPT_INPUT_ACTIONS_LAYOUT,
   })
-  get actionsLayout(): ChatComposerActionsLayout {
-    return this._actionsLayout;
-  }
-  set actionsLayout(next: ChatComposerActionsLayout) {
-    const normalized = PROMPT_INPUT_ACTIONS_LAYOUT.normalizeReflected(this, 'actions-layout', next);
-    const previous = this._actionsLayout;
-    if (previous === normalized) return;
-    this._actionsLayout = normalized;
-    this.requestUpdate('actionsLayout', previous);
-  }
+  actionsLayout: ChatComposerActionsLayout = 'inline';
 
   private _toolbarPlacement: ChatComposerToolbarPlacement = 'above';
   /** Forwarded toolbar position; data-driven model/voice/source controls remain above the composer.

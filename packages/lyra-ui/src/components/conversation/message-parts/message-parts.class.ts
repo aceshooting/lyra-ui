@@ -308,38 +308,16 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   /** Disables built-in retry and resume requests. Custom-rendered controls remain host-owned. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  private contentModeValue: MessagePartsContentMode = 'markdown';
-
   /** Text/reasoning rendering mode. Unsupported direct or attribute values normalize and reflect
    * as `markdown`, including when the current value is already `markdown`. */
   @property({ reflect: true, attribute: 'content-mode', converter: MESSAGE_PARTS_CONTENT_MODE })
-  get contentMode(): MessagePartsContentMode {
-    return this.contentModeValue;
-  }
-  set contentMode(value: MessagePartsContentMode) {
-    const normalized = MESSAGE_PARTS_CONTENT_MODE.normalizeReflected(this, 'content-mode', value);
-    const previous = this.contentModeValue;
-    if (previous === normalized) return;
-    this.contentModeValue = normalized;
-    this.requestUpdate('contentMode', previous);
-  }
-
-  private toolDisplayValue: MessagePartsToolDisplay = 'chip';
+  contentMode: MessagePartsContentMode = 'markdown';
 
   /** How tool parts render. `chip` (the default) keeps a tool-call chip plus a separate result
    *  view; `block` pairs each call with its result in one collapsed `<lr-tool-call-block>`.
    *  Unsupported values normalize and reflect as `chip`, and the default reflects too. */
   @property({ reflect: true, attribute: 'tool-display', converter: MESSAGE_PARTS_TOOL_DISPLAY })
-  get toolDisplay(): MessagePartsToolDisplay {
-    return this.toolDisplayValue;
-  }
-  set toolDisplay(value: MessagePartsToolDisplay) {
-    const normalized = MESSAGE_PARTS_TOOL_DISPLAY.normalizeReflected(this, 'tool-display', value);
-    const previous = this.toolDisplayValue;
-    if (previous === normalized) return;
-    this.toolDisplayValue = normalized;
-    this.requestUpdate('toolDisplay', previous);
-  }
+  toolDisplay: MessagePartsToolDisplay = 'chip';
 
   /** Omits reasoning parts. */
   @property({ type: Boolean, attribute: 'without-reasoning', reflect: true }) withoutReasoning = false;

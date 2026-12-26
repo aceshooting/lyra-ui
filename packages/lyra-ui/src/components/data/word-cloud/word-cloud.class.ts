@@ -526,31 +526,13 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   })
   domain?: [number, number];
 
-  private _scale: WordCloudScale = 'linear';
   /** `sqrt` compresses the weight->font-size mapping so one heavy word doesn't dwarf the rest. */
   @property({ reflect: true, converter: SCALE })
-  get scale(): WordCloudScale { return this._scale; }
-  set scale(value: WordCloudScale) {
-    const previous = this._scale;
-    // Repairs an unsupported authored attribute directly: Lit neither reflects an unchanged value
-    // nor reflects during the attribute's own change callback.
-    const normalized = SCALE.normalizeReflected(this, 'scale', value);
-    if (previous === normalized) return;
-    this._scale = normalized;
-    this.requestUpdate('scale', previous);
-  }
+  scale: WordCloudScale = 'linear';
 
-  private _wordRotation: WordCloudRotation = 'none';
   /** `mixed` lets some words render rotated 90° for denser packing; `none` keeps text horizontal. */
   @property({ attribute: 'word-rotation', reflect: true, converter: WORD_ROTATION })
-  get wordRotation(): WordCloudRotation { return this._wordRotation; }
-  set wordRotation(value: WordCloudRotation) {
-    const previous = this._wordRotation;
-    const normalized = WORD_ROTATION.normalizeReflected(this, 'word-rotation', value);
-    if (previous === normalized) return;
-    this._wordRotation = normalized;
-    this.requestUpdate('wordRotation', previous);
-  }
+  wordRotation: WordCloudRotation = 'none';
 
   private _palette?: readonly string[];
   /** Custom CSS-color palette, cycled by word index (or by `group`, see `words`). Invalid entries

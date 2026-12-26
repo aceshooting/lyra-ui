@@ -48,7 +48,6 @@ import { LYRA_DEFAULT_calendarDayEvents, LYRA_DEFAULT_calendarEmpty, LYRA_DEFAUL
 import { LYRA_DEFAULT_calendarWeekLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export interface CalendarEvent {
   readonly id?: string;
   readonly date: string | number | Date;
@@ -427,31 +426,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   @property({ attribute: 'with-week-numbers', type: Boolean, reflect: true }) withWeekNumbers = false;
   /** Shows week numbers. @deprecated Use `with-week-numbers` (`withWeekNumbers`). */
   @property({ attribute: 'show-week-numbers', type: Boolean }) showWeekNumbers = false;
-  private _view: CalendarView = 'month';
   /** Presentation: `'month'` (default) renders a day grid, `'agenda'` a chronological event list, and `'year'` a compact grid of twelve months. */
   @property({ reflect: true, converter: CALENDAR_VIEW })
-  get view(): CalendarView { return this._view; }
-  set view(value: CalendarView) {
-    const normalized = CALENDAR_VIEW.normalizeReflected(this, 'view', value);
-    const previous = this._view;
-    if (previous === normalized) return;
-    this._view = normalized;
-    this.requestUpdate('view', previous);
-  }
-  private _yearDayMode: LyraCalendarYearDayMode = 'default';
+  view: CalendarView = 'month';
   /** Year-view day rendering mode: `'default'` shows the day number, optional `dayContent` and event count;
    *  `'custom'` lets `dayContent` occupy the entire year-day cell without the built-in day number or visible
    *  event count while keeping the visually hidden full date and event count for assistive technology.
    *  Falls back to the default layout on days where `dayContent` is unset or returns nothing. */
   @property({ attribute: 'year-day-mode', reflect: true, converter: CALENDAR_YEAR_DAY_MODE })
-  get yearDayMode(): LyraCalendarYearDayMode { return this._yearDayMode; }
-  set yearDayMode(value: LyraCalendarYearDayMode) {
-    const normalized = CALENDAR_YEAR_DAY_MODE.normalizeReflected(this, 'year-day-mode', value);
-    const previous = this._yearDayMode;
-    if (previous === normalized) return;
-    this._yearDayMode = normalized;
-    this.requestUpdate('yearDayMode', previous);
-  }
+  yearDayMode: LyraCalendarYearDayMode = 'default';
   /** First day of the week: `'auto'` (default) derives it from the effective locale; `'sun'` through `'sat'` pins it explicitly. */
   @property({ attribute: 'first-day-of-week' })
   firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto';

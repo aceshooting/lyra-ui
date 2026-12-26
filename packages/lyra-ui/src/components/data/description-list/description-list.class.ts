@@ -101,8 +101,6 @@ export class LyraDescriptionList extends LyraElement {
     EMPTY_ITEMS,
     (value) => projectFrozenRows(value, projectDescriptionListItem, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_ITEMS),
   );
-  private _columns: LyraDescriptionListColumns = 'auto';
-  private _size: LyraSize = 'm';
 
   /** Plain label/value pairs shown when the default slot is empty. Read when assigned: reassign a
    *  new array to change them. At most the first 10,000 entries render.
@@ -119,30 +117,12 @@ export class LyraDescriptionList extends LyraElement {
    *  Auto switches according to the width allocated to the list.
    * @default 'auto' */
   @property({ reflect: true, converter: DESCRIPTION_LIST_COLUMNS })
-  get columns(): LyraDescriptionListColumns {
-    return this._columns;
-  }
-  set columns(next: LyraDescriptionListColumns) {
-    const normalized = DESCRIPTION_LIST_COLUMNS.normalizeReflected(this, 'columns', next);
-    const old = this._columns;
-    if (old === normalized) return;
-    this._columns = normalized;
-    this.requestUpdate('columns', old);
-  }
+  columns: LyraDescriptionListColumns = 'auto';
 
   /** Row density on the shared size scale.
    * @default 'm' */
   @property({ reflect: true, converter: DESCRIPTION_LIST_SIZE })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = DESCRIPTION_LIST_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** Icon library handed to every generated lead icon. Omit for the default library. */
   @property({ attribute: 'icon-library' }) iconLibrary?: string;

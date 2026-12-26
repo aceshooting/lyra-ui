@@ -208,9 +208,6 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button' }) withoutCopyButton = false;
 
-  private _frame: LyraFrame = 'card';
-  private _size: LyraSize = 'm';
-
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
    *  corner radius so a trace nested inside an `lr-result-card`/`lr-agent-run` (which already draws
@@ -218,16 +215,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
    *  (nothing left to tighten). The `max-height` scroll cap and the copy/stack-frame affordances are unaffected.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding and
@@ -238,16 +226,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Caps the rendered block size and enables an internal scrollbar once content exceeds it
    *  (any valid CSS length, e.g. `'20rem'`). Empty string (the default) grows with content. */
@@ -377,8 +356,6 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
 
   constructor() {
     super();
-    this.requestUpdate('frame', undefined);
-    this.requestUpdate('size', undefined);
     // A capped raw trace (no copy button, no selectable frames) has nothing else to scroll it by.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="base"]');

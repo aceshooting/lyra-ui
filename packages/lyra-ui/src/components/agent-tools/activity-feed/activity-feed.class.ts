@@ -243,21 +243,10 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  virtualization, and rendering. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) entries: readonly ActivityEntry[] = [];
 
-  private _mode: ActivityFeedMode = 'live';
-
   /** `'live'` follows the tail (per `follow`) and pulses; `'post-hoc'` shows the completed-count
    *  summary and never scrolls. */
   @property({ reflect: true, converter: ACTIVITY_FEED_MODE })
-  get mode(): ActivityFeedMode {
-    return this._mode;
-  }
-  set mode(next: ActivityFeedMode) {
-    const normalized = ACTIVITY_FEED_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: ActivityFeedMode = 'live';
 
   /** Component-managed, host-assignable stick-to-bottom flag — released on user scroll-up,
    *  re-engaged at the bottom. Only drives scrolling in `'live'` mode. */
@@ -278,9 +267,6 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  `activityFeedLabel` fallback, while this remains the visible header text. */
   @property() label?: string;
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and
    * entry-row padding and gap for dense transcript contexts; `m` (the default) and larger keep the
@@ -289,16 +275,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
@@ -306,16 +283,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  preserves the header/body divider and whichever regular or dense padding applies.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   /** Trailing `<time datetime>` per entry, default `hour:minute` in `effectiveLocale`. */
   @property({ type: Boolean, attribute: 'with-timestamps' }) withTimestamps = false;
@@ -885,8 +853,6 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   constructor() {
     super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
     // The plain list keeps its own `role="list"` and name; it only gains a tab stop while it
     // overflows. The virtual list is its own scroller and keyboard target.
     trackScrollRegions(this, () => {

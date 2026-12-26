@@ -113,7 +113,6 @@ import { LYRA_DEFAULT_ganttBlocks, LYRA_DEFAULT_ganttCancelled, LYRA_DEFAULT_gan
 import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_duration, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type {
   LyraGanttColumn,
   LyraGanttColumnField,
@@ -382,28 +381,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   @property({ attribute: false }) resources: readonly LyraGanttResource[] = [];
   /** Table columns from a fixed field set (at most six, duplicates dropped); the title column is always first. */
   @property({ attribute: false }) columns: readonly LyraGanttColumn[] = DEFAULT_COLUMNS;
-  private _view: LyraGanttView = 'tasks';
   /** `'tasks'` (default) shows the task tree; `'resources'` shows one row per resource. */
   @property({ reflect: true, converter: VIEW })
-  get view(): LyraGanttView { return this._view; }
-  set view(value: LyraGanttView) {
-    const normalized = VIEW.normalizeReflected(this, 'view', value);
-    const previous = this._view;
-    if (previous === normalized) return;
-    this._view = normalized;
-    this.requestUpdate('view', previous);
-  }
-  private _scale: LyraGanttScale = 'day';
+  view: LyraGanttView = 'tasks';
   /** Time-axis unit: `'hour'`, `'day'` (default), `'week'`, `'month'`, `'quarter'` or `'year'`. */
   @property({ reflect: true, converter: SCALE })
-  get scale(): LyraGanttScale { return this._scale; }
-  set scale(value: LyraGanttScale) {
-    const normalized = SCALE.normalizeReflected(this, 'scale', value);
-    const previous = this._scale;
-    if (previous === normalized) return;
-    this._scale = normalized;
-    this.requestUpdate('scale', previous);
-  }
+  scale: LyraGanttScale = 'day';
   /** First shown time (attribute `range-start`), ISO day or date-time; empty: one unit before the unit containing the earliest task. */
   @property({ attribute: 'range-start', converter: declaredDefaultConverter('') }) rangeStart = '';
   /** End of the shown time (attribute `range-end`); empty or not after the start: two units after the unit containing the latest task. */

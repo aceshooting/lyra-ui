@@ -22,7 +22,6 @@ import { LYRA_DEFAULT_selectModel, LYRA_DEFAULT_temperature } from '../../../int
 import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_model, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type ModelSettingsPanelLayout = 'vertical' | 'compact';
 
 const MODEL_SETTINGS_PANEL_LAYOUT = literalSetConverter<ModelSettingsPanelLayout>(
@@ -130,26 +129,11 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
 
   /** Locks the model and temperature controls while leaving their values readable. */
   @property({ type: Boolean, reflect: true }) readonly = false;
-  private _size: LyraSize = 'm';
 
   /** Shared size of the model picker and temperature slider.
    *  @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-  }
+  size: LyraSize = 'm';
 
   /** Informational provider badge, passed straight through to the internal `lr-model-select`. */
   @property() provider = '';
@@ -169,22 +153,12 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   @property({ attribute: 'temperature-max', converter: blankNumberConverter(DEFAULT_TEMPERATURE_MAX), useDefault: true }) temperatureMax = DEFAULT_TEMPERATURE_MAX;
   /** Slider increment for the temperature (default `0.1`). */
   @property({ attribute: 'temperature-step', converter: blankNumberConverter(DEFAULT_TEMPERATURE_STEP), useDefault: true }) temperatureStep = DEFAULT_TEMPERATURE_STEP;
-  private _layout: ModelSettingsPanelLayout = 'vertical';
 
   /** `vertical` stacks full-width rows with visible labels; `compact` runs
    *  the same two rows side by side with a smaller temperature caption, for
    *  toolbars/sidebars where the vertical layout's height doesn't fit. */
   @property({ reflect: true, converter: MODEL_SETTINGS_PANEL_LAYOUT })
-  get layout(): ModelSettingsPanelLayout {
-    return this._layout;
-  }
-  set layout(next: ModelSettingsPanelLayout) {
-    const normalized = MODEL_SETTINGS_PANEL_LAYOUT.normalizeReflected(this, 'layout', next);
-    const old = this._layout;
-    if (old === normalized) return;
-    this._layout = normalized;
-    this.requestUpdate('layout', old);
-  }
+  layout: ModelSettingsPanelLayout = 'vertical';
   /** Disables the panel as a unit by forwarding to both the internal
    *  `lr-model-select` and `lr-slider` — a wrapping `<fieldset disabled>`
    *  alone would not reach either, since a form-associated control's own
@@ -354,7 +328,6 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
     `;
   }
 }
-
 
 declare global {
   interface HTMLElementTagNameMap {

@@ -247,8 +247,6 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
    *  brand-quiet background treatment. */
   @property({ type: Boolean, reflect: true }) active = false;
 
-  private _size: LyraSize = 'm';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) gives the tighter row
    * padding and gaps of the dense history sidebars these rows usually render in; `m` (the default)
@@ -261,21 +259,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-  }
+  size: LyraSize = 'm';
 
   /** Turns off inline rename: the rename button never renders and the row can never enter its
    *  editing state. Set while a rename is already open, the in-progress edit is cancelled

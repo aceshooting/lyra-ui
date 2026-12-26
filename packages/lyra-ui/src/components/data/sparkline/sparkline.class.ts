@@ -459,18 +459,9 @@ export class LyraSparkline extends LyraElement {
     this.requestUpdate('appearance', previous);
   }
 
-  private _curve: LyraSparklineCurve = 'linear';
-
   /** Interpolation used to connect adjacent samples. */
   @property({ reflect: true, converter: SPARKLINE_CURVE })
-  get curve(): LyraSparklineCurve { return this._curve; }
-  set curve(value: LyraSparklineCurve) {
-    const normalized = SPARKLINE_CURVE.normalizeReflected(this, 'curve', value);
-    const previous = this._curve;
-    if (previous === normalized) return;
-    this._curve = normalized;
-    this.requestUpdate('curve', previous);
-  }
+  curve: LyraSparklineCurve = 'linear';
 
   /** Space-separated finite numeric samples. At least two are required. An empty or removed
    * data attribute uses values instead; removal retains null property readback. */

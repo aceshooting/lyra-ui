@@ -263,8 +263,13 @@ it('keeps server-only header and pulse state for the first hydrating update, the
   expect(card.hasAttribute('data-pulse')).to.be.false;
   expect((el.shadowRoot!.querySelector('[part="header"]') as HTMLElement).hidden).to.equal(false);
 
-  // Firefox can settle the first update promise before the deferred seed queues its correction.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Hydration recovery loads lazily on the first hydrating mount, so its post-update drain task
+  // can queue after an immediate setTimeout(0). Wait for the drain itself, then the follow-up update.
+  await waitUntil(
+    () => (el as unknown as { hydratingServerShadow?: boolean }).hydratingServerShadow === false,
+    'post-hydration seed drain ran',
+    { timeout: 2000 },
+  );
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part~="card"]') === card).to.be.true;
   expect(card.hasAttribute('data-pulse')).to.be.true;

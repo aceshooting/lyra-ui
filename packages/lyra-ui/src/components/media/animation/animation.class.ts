@@ -373,25 +373,10 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   @property({ converter: blankNumberConverter(0), attribute: 'iteration-start' }) iterationStart = 0;
   /** Playback speed multiplier (default 1); a non-finite value reads as 1. */
   @property({ converter: blankNumberConverter(1), attribute: 'playback-rate' }) playbackRate = 1;
-  private _timingPreset: LyraAnimationTimingPreset = 'custom';
   /** Takes `duration` and `easing` from the `--lr-transition-fast`, `-base` or `-ambient` token (`fast`, `base`, `ambient`); `custom` (default) uses the `duration` and `easing` properties. Any other value, and removing the attribute, reads as `custom`. */
   @property({ attribute: 'timing-preset', reflect: true, converter: TIMING_PRESET })
-  get timingPreset(): LyraAnimationTimingPreset {
-    return this._timingPreset;
-  }
-  set timingPreset(next: LyraAnimationTimingPreset) {
-    const normalized = TIMING_PRESET.normalizeReflected(this, 'timing-preset', next);
-    const old = this._timingPreset;
-    if (old === normalized) return;
-    this._timingPreset = normalized;
-    this.requestUpdate('timingPreset', old);
-  }
+  timingPreset: LyraAnimationTimingPreset = 'custom';
 
-  constructor() {
-    super();
-    // An accessor's initial value is no write: record it so the default still reflects.
-    this.requestUpdate('timingPreset', undefined);
-  }
   /** Plays normally even under `prefers-reduced-motion: reduce` instead of instantly finishing.
    *  Reserve it for genuine user-triggered feedback; see the class doc. */
   @property({ type: Boolean, attribute: 'ignore-reduced-motion', reflect: true })
@@ -469,7 +454,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     return FILL_MODES.has(this.fill) ? this.fill : 'auto';
   }
   private get safeTimingPreset(): LyraAnimationTimingPreset {
-    return this._timingPreset;
+    return this.timingPreset;
   }
   private safeEasing(value: unknown): string {
     if (typeof value !== 'string') return 'linear';

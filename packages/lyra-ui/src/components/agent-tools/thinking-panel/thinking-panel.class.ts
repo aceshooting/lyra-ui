@@ -41,7 +41,6 @@ export interface LyraThinkingPanelEventMap {
   'lr-follow-change': CustomEvent<{ following: boolean }>;
 }
 
-
 /**
  * `<lr-thinking-panel>` — a collapsible panel for an AI agent's
  * intermediate reasoning/"thinking" transcript, kept visually and
@@ -184,9 +183,6 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
    *  including `'Thinking'` or `''`, is rendered verbatim. */
   @property() label?: string;
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header/body
    * padding, header gap, and header/body font size for dense transcript contexts; `m` (the default)
@@ -195,16 +191,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
@@ -212,38 +199,18 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
    *  it. Plain preserves the header/body divider and whichever regular or dense padding applies.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   /** Whether the reasoning transcript is currently shown. Starts collapsed,
    *  matching `<lr-source-list>`'s default -- a consumer running `'live'`
    *  reasoning sets this `true` itself to stream it in view as it arrives. */
   @property({ type: Boolean, reflect: true }) expanded = false;
 
-  private _mode: ThinkingPanelMode = 'live';
-
   /** `'live'` while reasoning is actively streaming in right now; `'post-hoc'`
    *  once it's complete and being reviewed after the fact. See the class doc
    *  for the concrete behavior differences this drives. */
   @property({ reflect: true, converter: THINKING_PANEL_MODE })
-  get mode(): ThinkingPanelMode {
-    return this._mode;
-  }
-  set mode(next: ThinkingPanelMode) {
-    const normalized = THINKING_PANEL_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: ThinkingPanelMode = 'live';
 
   /** Whether live, expanded content follows the transcript tail. User scrolling updates this
    *  property and emits `lr-follow-change`; direct assignments are controlled input and do not
@@ -413,8 +380,6 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   // structurally, just one part of a larger message, so the region keeps that role.
   constructor() {
     super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
       return [el && { el, role: false }];

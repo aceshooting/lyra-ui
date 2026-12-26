@@ -122,22 +122,12 @@ export class LyraFlowRunStatus extends LyraElement {
 
   /** Accessible name of the summary strip; defaults to a localized label. */
   @property() label = '';
-  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, shadowed floating strip. `'plain'` removes the border, background, shadow,
    *  padding and corner radius, so a summary strip dropped directly into a host toolbar that
    *  already draws its own frame doesn't double it. */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(value: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   @state() private liveText = '';
   /** Handle on the shared light-DOM live region every announcement goes through -- a region

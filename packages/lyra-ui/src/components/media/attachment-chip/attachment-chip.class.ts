@@ -31,7 +31,6 @@ import { LYRA_DEFAULT_attachmentPreviewFile, LYRA_DEFAULT_attachmentPreviewName,
 import { LYRA_DEFAULT_attachmentUntitledFile, LYRA_DEFAULT_removeWithContext } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type LyraAttachmentUploadStatus =
   | 'pending'
   | 'uploading'
@@ -285,23 +284,12 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   @property({ type: Boolean, reflect: true, attribute: 'without-preview' })
   withoutPreview = false;
 
-  private _status: LyraAttachmentUploadStatus = 'pending';
-
   /** Lifecycle state — drives the accent tint and which of `progress`/`spinner`/`retry-button` renders.
    * Failures already present on reconnect render silently; new connected failures announce once.
    * An unsupported value or a removed attribute reads back as `pending` immediately, and a foreign
    * reflected attribute is repaired in place. */
   @property({ reflect: true, converter: ATTACHMENT_STATUS })
-  get status(): LyraAttachmentUploadStatus {
-    return this._status;
-  }
-  set status(next: LyraAttachmentUploadStatus) {
-    const normalized = ATTACHMENT_STATUS.normalizeReflected(this, 'status', next);
-    const old = this._status;
-    if (old === normalized) return;
-    this._status = normalized;
-    this.requestUpdate('status', old);
-  }
+  status: LyraAttachmentUploadStatus = 'pending';
 
   /** Upload completion, 0-100. Only meaningful while `status="uploading"`;
    *  a value of 0 (the default), `NaN`, or negative falls back to the indeterminate spinner
@@ -378,12 +366,6 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   private objectUrlFile?: File;
   private objectUrlOwner?: typeof URL;
   private fileFactsCache?: FileFacts;
-
-  constructor() {
-    super();
-    // Reflect the initial `pending` state.
-    this.requestUpdate('status', undefined);
-  }
 
   /** Metadata for the current `file`, read once per assigned object. A `File` is immutable, and a
    *  non-file, getter-throwing or revoked value degrades to empty metadata rather than throwing. */

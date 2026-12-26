@@ -108,29 +108,13 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   /** Disables every available decision action. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  private _frame: LyraFrame = 'card';
-
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded panel; `'plain'` removes the border, fill, padding and
    *  corner radius, so a panel nested in a container that already draws a border (a transcript
    *  bubble, a card) does not double it.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   private dispatchingDecision = false;
   private moveDecisionFocusToStatus = false;
@@ -156,7 +140,6 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
     this.moveDecisionFocusToStatus = false;
     if (shouldMoveFocus) focusFirstAvailable([this.statusEl]);
   }
-
 
   private get identifiedRequestId(): string | null {
     return typeof this.requestId === 'string' && this.requestId.trim().length > 0

@@ -146,8 +146,6 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
 
   constructor() {
     super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
     new InputLimitAnnouncement(this, {
       limited: () => this.filesExpanded && this.normalizedFiles.length > MAX_RENDERED_FILES,
       announce: () => this.limitAnnouncements.announcePolite(this.localize('commitCardFilesLimit', undefined, {
@@ -196,9 +194,6 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button' }) withoutCopyButton = false;
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * for dense contexts (a commit rendered as a row in a list or PR timeline) -- same convention as
@@ -207,16 +202,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary (the same `frame` property
    *  `<lr-agent-run>` carries). `'card'` (the default) keeps the bordered, padded box. `'plain'`
@@ -225,16 +211,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
    *  both are set (nothing left to tighten).
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   private readonly copyFeedback = new RecordCopyFeedback(this, () => this.safeHash, outcome => {
     reportCopyOutcome(

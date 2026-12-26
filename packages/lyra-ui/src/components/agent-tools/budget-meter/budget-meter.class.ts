@@ -83,7 +83,6 @@ export class LyraBudgetMeter extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: END
 
   private _frame: LyraFrame = 'card';
-  private _size: LyraSize = 'm';
 
   /** Outer frame. Defaults to `card`.
    *  @default 'card' */
@@ -105,21 +104,11 @@ export class LyraBudgetMeter extends LyraElement {
   /** Layout density. Small sizes use compact spacing.
    *  @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   constructor() {
     super();
     this.requestUpdate('frame', undefined);
-    this.requestUpdate('size', undefined);
   }
 
   static override styles = [LyraElement.styles, styles];

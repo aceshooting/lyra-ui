@@ -224,15 +224,9 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _controls: LyraVideoControls = 'full';
   /** Controls preset forwarded to every direct child video. */
   @property({ reflect: true, converter: PLAYLIST_CONTROLS })
-  get controls(): LyraVideoControls { return this._controls; }
-  set controls(value: LyraVideoControls) {
-    const old = this._controls;
-    this._controls = PLAYLIST_CONTROLS.normalizeReflected(this, 'controls', value);
-    this.requestUpdate('controls', old);
-  }
+  controls: LyraVideoControls = 'full';
 
   /** Icon library forwarded to every direct child video. */
   @property({ attribute: 'icon-library' }) iconLibrary = 'system';

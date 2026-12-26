@@ -200,13 +200,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  unrecognized `kind` value also auto-detects, reads back as `undefined` and removes a stale
    *  `kind` attribute. */
   @property({ converter: kindConverter, reflect: true })
-  get kind(): LyraMediaCardKind | undefined { return this._kind; }
-  set kind(value: LyraMediaCardKind | undefined) {
-    const old = this._kind;
-    this._kind = kindConverter.normalizeReflected(this, 'kind', value);
-    this.requestUpdate('kind', old);
-  }
-  private _kind?: LyraMediaCardKind;
+  kind?: LyraMediaCardKind;
 
   /** Drives auto-detection when `kind` is unset. Attribute removal is consumed as an absent hint. */
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
@@ -276,20 +270,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  between attachments) doesn't double the frame. Unsupported values read as `'card'` and a
    *  stale `frame` attribute is repaired to match. */
   @property({ converter: frameConverter, reflect: true })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(value: LyraFrame) {
-    const old = this._frame;
-    this._frame = frameConverter.normalizeReflected(this, 'frame', value);
-    this.requestUpdate('frame', old);
-  }
-  private _frame: LyraFrame = 'card';
-
-  constructor() {
-    super();
-    // The default lives in private storage; record it as changed so the first update still
-    // reflects `frame="card"`.
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   /** Effective kind used for rendering — `kind` if explicitly set,
    *  otherwise detected from `mime-type`. */

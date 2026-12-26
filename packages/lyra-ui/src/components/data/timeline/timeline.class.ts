@@ -48,8 +48,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_timeline, LYRA_DEFAULT_timelineClusterCount } from '../../../internal/default-strings/data.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
-
 /** Layout axis of a timeline. `auto` runs it as a row while its measured inline size gives every
  *  item about 10em, and as a column otherwise. */
 export type LyraTimelineOrientation = LyraOrientation | 'auto';
@@ -276,7 +274,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
 
   static override styles = [LyraElement.styles, scrollOverflowFadeStyles, styles];
 
-  private _orientation: LyraTimelineOrientation = 'vertical';
   /** `'vertical'` (the default) lays items out in a column, the primary/most-common use case — an
    *  audit trail or agent history reads top-to-bottom. `'horizontal'` lays them out in a row.
    *  `'auto'` picks between the two from the timeline's own measured inline size: a row while
@@ -287,16 +284,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    *  Deliberately differs from `<lr-stepper>`'s `'horizontal'` default — don't copy that default by
    *  habit. */
   @property({ reflect: true, converter: TIMELINE_ORIENTATION })
-  get orientation(): LyraTimelineOrientation {
-    return this._orientation;
-  }
-  set orientation(value: LyraTimelineOrientation) {
-    const normalized = TIMELINE_ORIENTATION.normalizeReflected(this, 'orientation', value);
-    const previous = this._orientation;
-    if (previous === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: LyraTimelineOrientation = 'vertical';
 
   /** The axis an `auto` timeline currently runs along; equal to `orientation` otherwise. */
   @state() private _effectiveOrientation: LyraOrientation = 'vertical';
@@ -323,7 +311,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     });
   });
 
-  private _markerPlacement: LyraTimelineMarkerPlacement = 'start';
   /** Which side of its content each item's marker sits on while the timeline runs as a column.
    *  `'start'` (the default) puts the marker before the content, `'end'` after it, and `'alternate'`
    *  switches sides on every other item so the rail runs down the middle, with an item's
@@ -331,40 +318,20 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    *  RTL. An alternating timeline narrower than 30em lays every item out like `start`. Ignored
    *  while the timeline runs as a row. */
   @property({ attribute: 'marker-placement', reflect: true, converter: TIMELINE_MARKER_PLACEMENT })
-  get markerPlacement(): LyraTimelineMarkerPlacement {
-    return this._markerPlacement;
-  }
-  set markerPlacement(value: LyraTimelineMarkerPlacement) {
-    const normalized = TIMELINE_MARKER_PLACEMENT.normalizeReflected(this, 'marker-placement', value);
-    const previous = this._markerPlacement;
-    if (previous === normalized) return;
-    this._markerPlacement = normalized;
-    this.requestUpdate('markerPlacement', previous);
-  }
+  markerPlacement: LyraTimelineMarkerPlacement = 'start';
 
-  private _markerAlignment: LyraTimelineMarkerAlignment = 'start';
   /** Where the marker sits along its item while the timeline runs as a column. `'start'` (the
    *  default) pins it to the item's first line; `'center'` centers it on the item's full height and
    *  runs the rail through it as one line, which suits cards. Ignored while the timeline runs as a
    *  row. */
   @property({ attribute: 'marker-alignment', reflect: true, converter: TIMELINE_MARKER_ALIGNMENT })
-  get markerAlignment(): LyraTimelineMarkerAlignment {
-    return this._markerAlignment;
-  }
-  set markerAlignment(value: LyraTimelineMarkerAlignment) {
-    const normalized = TIMELINE_MARKER_ALIGNMENT.normalizeReflected(this, 'marker-alignment', value);
-    const previous = this._markerAlignment;
-    if (previous === normalized) return;
-    this._markerAlignment = normalized;
-    this.requestUpdate('markerAlignment', previous);
-  }
+  markerAlignment: LyraTimelineMarkerAlignment = 'start';
 
   /** The timeline's accessible name, for assistive technology. Especially useful when more than one
    *  timeline is on the page. A host `aria-label` wins over it; both win over the localized
    *  default `"Timeline"`. Whitespace-only text is ignored. */
   @property() label = '';
 
-  private _scale: LyraTimelineScale = 'flow';
   /**
    * How items are distributed along the main axis.
    *
@@ -383,18 +350,8 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    * is distributed evenly, so a partially-timestamped list degrades rather than collapsing.
    */
   @property({ reflect: true, converter: TIMELINE_SCALE })
-  get scale(): LyraTimelineScale {
-    return this._scale;
-  }
-  set scale(value: LyraTimelineScale) {
-    const normalized = TIMELINE_SCALE.normalizeReflected(this, 'scale', value);
-    const previous = this._scale;
-    if (previous === normalized) return;
-    this._scale = normalized;
-    this.requestUpdate('scale', previous);
-  }
+  scale: LyraTimelineScale = 'flow';
 
-  private _collision: LyraTimelineCollision = 'overlap';
   /**
    * What `scale="time"` does with items that land on (nearly) the same position.
    *
@@ -409,16 +366,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    * unless `scale="time"`.
    */
   @property({ reflect: true, converter: TIMELINE_COLLISION })
-  get collision(): LyraTimelineCollision {
-    return this._collision;
-  }
-  set collision(value: LyraTimelineCollision) {
-    const normalized = TIMELINE_COLLISION.normalizeReflected(this, 'collision', value);
-    const previous = this._collision;
-    if (previous === normalized) return;
-    this._collision = normalized;
-    this.requestUpdate('collision', previous);
-  }
+  collision: LyraTimelineCollision = 'overlap';
 
   /**
    * Presents the items as an ordered sequence of steps. `[part~='base']` becomes a native `<ol>`

@@ -485,8 +485,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     return Object.freeze({ id, label, status, ...(detail === undefined ? {} : { detail: hierarchyText(detail) }) });
   }
 
-
-
   /** The plan. Controlled and never mutated by this component -- pass a new array to update it.
    *  Runtime non-record rows and rows without a nonempty string id are omitted before rendering,
    *  summaries, announcements, and reorder validation. Assign a new array to update: mutating an array and assigning it again does not. */
@@ -550,24 +548,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    *  including `'Tasks'` or `''`, is rendered verbatim. */
   @property() heading?: string;
 
-  private _headingLevel: LyraHeadingLevel = 'none';
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /** Semantic level of the visible header. Use `none` to keep the visual header without exposing
    *  it to heading navigation. Invalid untyped values resolve to that default `none`.
    *  @default 'none' */
   @property({ attribute: 'heading-level', reflect: true, converter: TASK_LIST_HEADING_LEVEL })
-  get headingLevel(): LyraHeadingLevel {
-    return this._headingLevel;
-  }
-  set headingLevel(next: LyraHeadingLevel) {
-    const normalized = TASK_LIST_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
-    const previous = this._headingLevel;
-    if (previous === normalized) return;
-    this._headingLevel = normalized;
-    this.requestUpdate('headingLevel', previous);
-  }
+  headingLevel: LyraHeadingLevel = 'none';
 
   /** Hides the body (item list). The list starts shown -- this is a progress surface, not a
    *  details disclosure a reader opts into. */
@@ -586,16 +571,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled box. `'plain'` removes `[part="base"]`'s border, background, and
@@ -603,23 +579,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    *  border (an agent-run panel, a message bubble) doesn't double it.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('headingLevel', undefined);
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   @query(`${tag('live-region')}[mode="polite"]`) private politeLiveRegion?: LyraLiveRegion;
   @query(`${tag('live-region')}[mode="assertive"]`) private assertiveLiveRegion?: LyraLiveRegion;

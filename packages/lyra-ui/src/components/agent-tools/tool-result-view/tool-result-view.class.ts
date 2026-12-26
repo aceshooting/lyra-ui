@@ -121,10 +121,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  static override properties = {
-    fallback: { reflect: true, noAccessor: true, converter: RESULT_FALLBACK },
-  };
-
   /** Custom registry to dispatch against instead of the module-level default one (see `registry.ts`). */
   @property({ attribute: false }) registry?: ToolRendererRegistry;
 
@@ -137,17 +133,9 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   /** The tool call's original arguments, if available — handed to the matched renderer's `render()` alongside `result`. */
   @property({ attribute: false }) args: unknown;
 
-  private _fallback: ToolResultFallback = 'json';
-
   /** Fallback-kind selector — see the class doc's `fallback` paragraph for the full "json" vs "text" behavior. */
-  get fallback(): ToolResultFallback {
-    return this._fallback;
-  }
-  set fallback(next: ToolResultFallback) {
-    const old = this._fallback;
-    this._fallback = RESULT_FALLBACK.normalizeReflected(this, 'fallback', next);
-    this.requestUpdate('fallback', old);
-  }
+  @property({ reflect: true, converter: RESULT_FALLBACK })
+  fallback: ToolResultFallback = 'json';
 
   /** Shows a copy-to-clipboard affordance alongside the fallback view (both `"json"` and `"text"` kinds) — forwarded to `<lr-json-viewer>`'s own `copyable`, or renders a `<lr-copy-button>` next to the text fallback. */
   @property({ type: Boolean, reflect: true }) copyable = false;
@@ -161,13 +149,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
    * same vocabulary as `<lr-tool-result-dialog>`'s own `status` property.
    */
   @property({ reflect: true, converter: RESULT_STATUS })
-  get status(): ToolStatus { return this.statusValue; }
-  set status(value: ToolStatus) {
-    const previous = this.statusValue;
-    this.statusValue = RESULT_STATUS.normalizeReflected(this, 'status', value);
-    this.requestUpdate('status', previous);
-  }
-  private statusValue: ToolStatus = 'success';
+  status: ToolStatus = 'success';
 
   @state() private renderState: RenderState = FALLBACK_STATE;
 
@@ -375,7 +357,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     ></lr-json-viewer>`;
   }
 }
-
 
 declare global {
   interface HTMLElementTagNameMap {

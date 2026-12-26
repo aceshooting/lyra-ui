@@ -247,19 +247,9 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     return root;
   }
 
-  private _state: RealtimeConnectionState = 'disconnected';
   /** Connection state shown by the status badge and gating the connect/disconnect actions; unrecognized values fall back to `disconnected`. Reflects to the `state` attribute. */
   @property({ reflect: true, converter: CONNECTION_STATE })
-  get state(): RealtimeConnectionState {
-    return this._state;
-  }
-  set state(next: RealtimeConnectionState) {
-    const normalized = CONNECTION_STATE.normalizeReflected(this, 'state', next);
-    const old = this._state;
-    if (old === normalized) return;
-    this._state = normalized;
-    this.requestUpdate('state', old);
-  }
+  state: RealtimeConnectionState = 'disconnected';
 
   private _voiceState: AudioVisualizerState = 'idle';
   /** Assistant activity (`idle`, `listening`, `thinking`, `speaking`) forwarded to the activity visualizer; unrecognized values fall back to `idle`. */
@@ -315,9 +305,8 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
 
   constructor() {
     super();
-    // Schedule both closed-set defaults so invalid pre-upgrade attributes are normalized and
-    // reflected through the same converter path as later attribute/property writes.
-    this.requestUpdate('state', undefined);
+    // Schedule the closed-set default so invalid pre-upgrade attributes are normalized through
+    // the same converter path as later attribute/property writes.
     this.requestUpdate('voiceState', undefined);
   }
 

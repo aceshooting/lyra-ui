@@ -156,21 +156,10 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   /** Ordered waterfall steps. Assigned arrays are detached, bounded, and frozen on admission. */
   @property({ attribute: false }) steps: readonly LyraWaterfallStep[] = [];
 
-  private _orientation: LyraWaterfallOrientation = 'vertical';
-
   /** Chart axis orientation: vertical columns or horizontal rows.
    * @default 'vertical' */
   @property({ reflect: true, converter: ORIENTATION_CONVERTER })
-  get orientation(): LyraWaterfallOrientation {
-    return this._orientation;
-  }
-  set orientation(next: LyraWaterfallOrientation) {
-    const normalized = ORIENTATION_CONVERTER.normalizeReflected(this, 'orientation', next);
-    const previous = this._orientation;
-    if (previous === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: LyraWaterfallOrientation = 'vertical';
 
   /** Leaves out the dashed bridge connectors linking each bar's ending total to the next bar. */
   @property({ type: Boolean, reflect: true, attribute: 'without-connectors' })

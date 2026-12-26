@@ -875,20 +875,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
   /** Uses server/event-driven loading and skips client processing. */
   @property({ type: Boolean, reflect: true }) server = false;
-  #size: DataGridSize = 'm';
   /** Density on the shared Lyra size ladder.
    * @default 'm' */
   @property({ reflect: true, converter: DATA_GRID_SIZE })
-  get size(): DataGridSize {
-    return this.#size;
-  }
-  set size(value: DataGridSize) {
-    const previous = this.#size;
-    const next = DATA_GRID_SIZE.normalizeReflected(this, 'size', value);
-    if (previous === next) return;
-    this.#size = next;
-    this.requestUpdate('size', previous);
-  }
+  size: DataGridSize = 'm';
   #sort: SortingState = Object.freeze([]);
   #sortAssignment = 0;
   /** Clone-owned controlled multi-column sorting state. Like `filters`, re-binding an equal value

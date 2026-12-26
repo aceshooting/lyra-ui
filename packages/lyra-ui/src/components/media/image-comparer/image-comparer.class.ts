@@ -25,7 +25,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel } from '../../../internal/default-strings/media.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type LyraImageComparerOrientation = LyraOrientation;
 
 export interface LyraImageComparerEventMap {
@@ -120,17 +119,9 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     this.requestUpdate('position', old);
   }
 
-  private _orientation: LyraImageComparerOrientation = 'horizontal';
   /** Divider axis: `horizontal` (default) or `vertical`; other values read as `horizontal`. Reflects to the `orientation` attribute. */
   @property({ reflect: true, converter: IMAGE_COMPARER_ORIENTATION })
-  get orientation(): LyraImageComparerOrientation {
-    return this._orientation;
-  }
-  set orientation(value: LyraImageComparerOrientation) {
-    const old = this._orientation;
-    this._orientation = IMAGE_COMPARER_ORIENTATION.normalizeReflected(this, 'orientation', value);
-    this.requestUpdate('orientation', old);
-  }
+  orientation: LyraImageComparerOrientation = 'horizontal';
   /** Text shown for the before side when the `before` slot is empty. */
   @property({ attribute: 'before-label' }) beforeLabel = '';
   /** Text shown for the after side when the `after` slot is empty. */

@@ -45,7 +45,6 @@ import { LYRA_DEFAULT_chatViewportLabel, LYRA_DEFAULT_newMessages, LYRA_DEFAULT_
 import { LYRA_DEFAULT_jumpToLatest } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 export type ChatViewportLive = 'off' | 'polite' | 'assertive';
 
 const CHAT_VIEWPORT_LIVE = literalSetConverter<ChatViewportLive>(
@@ -235,29 +234,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    * action name and, when present, announces the unread count as its accessible description. */
   @property({ type: Boolean, attribute: 'jump-icon-only' }) jumpIconOnly = false;
 
-  private _live: ChatViewportLive = 'off';
-
   /** Live-region policy for newly appended direct children. Keep `off` for token-by-token
    * streaming; use `polite` or `assertive` only when messages are appended at an announcement-safe
    * cadence. Only accessibility-exposed text is copied. The shadow `role="log"` remains non-live;
    * announcements use a shared light-DOM sink.
    * @default 'off' */
   @property({ reflect: true, converter: CHAT_VIEWPORT_LIVE })
-  get live(): ChatViewportLive {
-    return this._live;
-  }
-  set live(next: ChatViewportLive) {
-    const normalized = CHAT_VIEWPORT_LIVE.normalizeReflected(this, 'live', next);
-    const previous = this._live;
-    if (previous === normalized) return;
-    this._live = normalized;
-    this.requestUpdate('live', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('live', undefined);
-  }
+  live: ChatViewportLive = 'off';
 
   /** Announce-when-settled delay in ms for streamed messages, or `null` (the default) to announce
    *  each appended direct child once, at append time. When set and `live` is `polite` or

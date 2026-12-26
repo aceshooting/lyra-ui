@@ -186,19 +186,9 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _mode: PushToTalkMode = 'hold';
   /** Interaction model: `hold` records while pressed, `toggle` starts and stops on successive presses; unrecognized values fall back to `hold`. Reflects to the `mode` attribute. */
   @property({ reflect: true, converter: PUSH_TO_TALK_MODE })
-  get mode(): PushToTalkMode {
-    return this._mode;
-  }
-  set mode(next: PushToTalkMode) {
-    const normalized = PUSH_TO_TALK_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: PushToTalkMode = 'hold';
   /** `> 0` requests periodic `lr-record-chunk` slices from `MediaRecorder` every this-many
    *  milliseconds; `0` requests one slice at stop, or one-second slices in stream-only mode. Clamped to
    *  `[1, MAX_TIMEOUT_MS]` at the point it's handed to `MediaRecorder.start()` -- see `start()` --

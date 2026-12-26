@@ -168,20 +168,9 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   /** Hierarchical root frame node. Reassign `data` to update the graph. */
   @property({ attribute: false }) data?: LyraFlameNode;
 
-  private _mode: LyraFlameGraphMode = 'flame';
-
   /** Display orientation: `'flame'` (root at bottom) or `'icicle'` (root at top). */
   @property({ reflect: true, converter: flameGraphModeConverter })
-  get mode(): LyraFlameGraphMode {
-    return this._mode;
-  }
-  set mode(value: LyraFlameGraphMode) {
-    const normalized = flameGraphModeConverter.normalizeReflected(this, 'mode', value);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraFlameGraphMode = 'flame';
 
   /** Unit label appended to frame values (for example `'ms'`, `'tokens'`, or `'samples'`). */
   @property({ converter: unitAttributeConverter }) unit = 'ms';

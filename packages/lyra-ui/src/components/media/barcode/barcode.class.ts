@@ -167,21 +167,9 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     this.requestUpdate('value', oldValue);
   }
 
-  private _format: LyraBarcodeFormat = 'code128';
-
   /** Symbology used to encode `value`. Invalid values normalize to `'code128'`. */
   @property({ reflect: true, converter: FORMAT_CONVERTER })
-  get format(): LyraBarcodeFormat {
-    return this._format;
-  }
-
-  set format(value: LyraBarcodeFormat) {
-    const normalized = FORMAT_CONVERTER.normalizeReflected(this, 'format', value);
-    const oldValue = this._format;
-    if (oldValue === normalized) return;
-    this._format = normalized;
-    this.requestUpdate('format', oldValue);
-  }
+  format: LyraBarcodeFormat = 'code128';
 
   private _label = '';
 
@@ -320,7 +308,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
       changed.has('format') ||
       changed.has('checkDigit')
     ) {
-      this.encodeResult = encodeBarcode(this._value, this._format, {
+      this.encodeResult = encodeBarcode(this._value, this.format, {
         checkDigit: this.checkDigit,
       });
     }

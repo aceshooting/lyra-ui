@@ -239,30 +239,14 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   @property({ type: Boolean, attribute: 'click-to-zoom', reflect: true }) clickToZoom = false;
   /** Omits the built-in zoom controls while preserving viewport keyboard zoom and scrolling. */
   @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
-  private _frame: LyraFrame = 'card';
   /** Viewport treatment. Plain removes the background, border, and rounding. An unsupported value
    *  falls back to `card`, and a stale reflected attribute is repaired. */
   @property({ converter: frameConverter, reflect: true })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(value: LyraFrame) {
-    const old = this._frame;
-    this._frame = frameConverter.normalizeReflected(this, 'frame', value);
-    this.requestUpdate('frame', old);
-  }
-  private _fit: LyraImageFit = 'actual';
+  frame: LyraFrame = 'card';
   /** Base image sizing policy. The default preserves the natural-size behavior of this frame. An
    *  unsupported value falls back to `actual`, and a stale reflected attribute is repaired. */
   @property({ converter: fitConverter, reflect: true })
-  get fit(): LyraImageFit {
-    return this._fit;
-  }
-  set fit(value: LyraImageFit) {
-    const old = this._fit;
-    this._fit = fitConverter.normalizeReflected(this, 'fit', value);
-    this.requestUpdate('fit', old);
-  }
+  fit: LyraImageFit = 'actual';
   /** URL of an image to inspect inside the frame; empty (default) shows only the slotted content. */
   @property() src = '';
   /** Alternative text for the `src` image. Empty (default) marks it decorative. */

@@ -29,7 +29,6 @@ import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_sequenceStripCategoryCount, L
 import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 const MIN_AUTO_THIN_TICK_GAP_PX = 56;
 const DEFAULT_MIN_AUTO_THIN_TICK_FRACTION = 0.12;
 const MIN_AUTO_THIN_ANNOTATION_PX = 36;
@@ -301,19 +300,11 @@ export class LyraTimeStrip extends LyraElement {
   @property() label = '';
   /** Caller-supplied summary replacing the localized axis and count. */
   @property() summary = '';
-  private _summaryDisplay: LyraLabelDisplay = 'visible';
   /** Whether the summary renders on screen (`'visible'`, default) or is visually hidden while
    *  remaining available to assistive technology (`'hidden'`). Unsupported values, `null` and
    *  attribute removal normalize to `'visible'`. */
   @property({ attribute: 'summary-display', reflect: true, converter: labelDisplayConverter })
-  get summaryDisplay(): LyraLabelDisplay { return this._summaryDisplay; }
-  set summaryDisplay(value: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'summary-display', value);
-    const previous = this._summaryDisplay;
-    if (previous === normalized) return;
-    this._summaryDisplay = normalized;
-    this.requestUpdate('summaryDisplay', previous);
-  }
+  summaryDisplay: LyraLabelDisplay = 'visible';
   /** Thins crowded axis ticks and overlapping/narrow visual annotations to fit the measured track
    *  width; all annotations remain in the accessible data table. Defaults to `false`. */
   @property({ type: Boolean, attribute: 'auto-thin', reflect: true }) autoThin = false;

@@ -368,7 +368,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    *  530-week default span scale with this budget. Accessible DOM cells remain windowed at 400. */
   @property({ converter: blankNumberConverter(10000), attribute: 'max-cells' }) maxCells = 10000;
 
-
   private readonly cells = new HeatmapCells(this);
   private readonly layout: HeatmapLayout;
   private readonly selection: HeatmapSelection;
@@ -388,20 +387,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Matrix column-label rotation in degrees, clamped to `[0, 90]`; non-finite values normalize to `0`. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'col-label-rotation' }) colLabelRotation?: number;
 
-  private _stickyLabels: LyraHeatmapStickyLabels = 'none';
-
   /** Freezes matrix label bands against `[part="grid"]` scrolling: `'none'` (default), `'rows'`, `'cols'`, or `'both'`. Matrix mode only. */
   @property({ converter: STICKY_LABELS, attribute: 'sticky-labels', reflect: true })
-  get stickyLabels(): LyraHeatmapStickyLabels {
-    return this._stickyLabels;
-  }
-  set stickyLabels(next: LyraHeatmapStickyLabels) {
-    const normalized = STICKY_LABELS.normalizeReflected(this, 'sticky-labels', next);
-    const old = this._stickyLabels;
-    if (old === normalized) return;
-    this._stickyLabels = normalized;
-    this.requestUpdate('stickyLabels', old);
-  }
+  stickyLabels: LyraHeatmapStickyLabels = 'none';
 
   /** Normalized rotation in degrees: finite, clamped to `[0, 90]`. */
   private get effectiveColLabelRotation(): number {
@@ -502,19 +490,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Omits the visible legend caption while retaining the value label in the accessible summary. */
   @property({ type: Boolean, attribute: 'without-legend-caption', reflect: true }) withoutLegendCaption = false;
 
-  private _legendPlacement: LyraHeatmapLegendPlacement = 'bottom';
   /** Legend position in DOM and layout order: `'bottom'` (default) or `'top'`. Unsupported values normalize to `'bottom'`. */
   @property({ converter: LEGEND_PLACEMENT, attribute: 'legend-placement', reflect: true })
-  get legendPlacement(): LyraHeatmapLegendPlacement {
-    return this._legendPlacement;
-  }
-  set legendPlacement(next: LyraHeatmapLegendPlacement) {
-    const normalized = LEGEND_PLACEMENT.normalizeReflected(this, 'legend-placement', next);
-    const old = this._legendPlacement;
-    if (old === normalized) return;
-    this._legendPlacement = normalized;
-    this.requestUpdate('legendPlacement', old);
-  }
+  legendPlacement: LyraHeatmapLegendPlacement = 'bottom';
 
   /** Fills a definite-height parent by giving `[part="base"]` 100% block size and scrolling the matrix inside `[part="grid"]`. */
   @property({ type: Boolean, reflect: true }) fill = false;
@@ -522,19 +500,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Caps the heatmap to the host's own `max-block-size` and scrolls the matrix inside `[part="grid"]` without needing a definite parent height. */
   @property({ type: Boolean, attribute: 'fit-block', reflect: true }) fitBlock = false;
 
-  private _axisSelection: LyraHeatmapAxisSelection = 'none';
   /** Turns matrix axis labels into roving toggle buttons in `multiple` mode: `'none'` (default), `'rows'`, `'cols'`, or `'both'`. */
   @property({ converter: AXIS_SELECTION, attribute: 'axis-selection', reflect: true })
-  get axisSelection(): LyraHeatmapAxisSelection {
-    return this._axisSelection;
-  }
-  set axisSelection(next: LyraHeatmapAxisSelection) {
-    const normalized = AXIS_SELECTION.normalizeReflected(this, 'axis-selection', next);
-    const old = this._axisSelection;
-    if (old === normalized) return;
-    this._axisSelection = normalized;
-    this.requestUpdate('axisSelection', old);
-  }
+  axisSelection: LyraHeatmapAxisSelection = 'none';
 
   /** Roving tab stop of each axis-label group. */
   @state() private axisFocus = { row: 0, col: 0 };

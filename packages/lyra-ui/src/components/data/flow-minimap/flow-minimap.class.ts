@@ -25,7 +25,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_flowMinimapInstructions, LYRA_DEFAULT_flowMinimapLabel, LYRA_DEFAULT_flowMinimapSourceUnavailable, LYRA_DEFAULT_flowMinimapViewport, LYRA_DEFAULT_flowMinimapViewportChanged } from '../../../internal/default-strings/data.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-
 /** The subset of `LyraFlowCanvas`'s public surface this companion drives — a structural type so
  *  this module never imports `LyraFlowCanvas` as a value (only its types, elsewhere), keeping
  *  registration order between the two components irrelevant. */
@@ -159,7 +158,6 @@ export class LyraFlowMinimap extends LyraElement {
   /** Accessible name for the map region when the host has no `aria-label`; falls back to
    *  `flowMinimapLabel`. */
   @property() label = '';
-  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled corner surface. `'plain'` removes the border, background and corner radius,
    *  for a minimap placed in a host panel or toolbar that already draws its own surface, so the
@@ -167,16 +165,7 @@ export class LyraFlowMinimap extends LyraElement {
    *  way -- only the outer `[part="base"]` decoration goes. Mirrors `lr-flow-controls`'/
    *  `lr-flow-run-status`'s identical `frame`. */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(value: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: LyraFrame = 'card';
 
   @state() private snapshot: FlowStructureSnapshot | null = null;
   @state() private liveText = '';

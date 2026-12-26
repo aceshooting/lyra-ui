@@ -538,54 +538,24 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     );
   }
 
-  private _stack: TableStackMode = 'never';
   /** Responsive card layout mode (`'never'`, `'auto'`, `'always'`). */
   @property({ reflect: true, converter: TABLE_STACK })
-  get stack(): TableStackMode {
-    return this._stack;
-  }
-  set stack(next: TableStackMode) {
-    const normalized = TABLE_STACK.normalizeReflected(this, 'stack', next);
-    const old = this._stack;
-    if (old === normalized) return;
-    this._stack = normalized;
-    this.requestUpdate('stack', old);
-  }
+  stack: TableStackMode = 'never';
 
-  private _stackLayout: TableStackLayout = 'lines';
   /** Cell flow while stacked (`'lines'` or `'wrap'`). */
   @property({ attribute: 'stack-layout', reflect: true, converter: TABLE_STACK_LAYOUT })
-  get stackLayout(): TableStackLayout {
-    return this._stackLayout;
-  }
-  set stackLayout(next: TableStackLayout) {
-    const normalized = TABLE_STACK_LAYOUT.normalizeReflected(this, 'stack-layout', next);
-    const old = this._stackLayout;
-    if (normalized === old) return;
-    this._stackLayout = normalized;
-    this.requestUpdate('stackLayout', old);
-  }
+  stackLayout: TableStackLayout = 'lines';
 
-  private _stackHeader: TableStackHeader = 'visible';
   /** Header strip visibility while stacked (`'visible'`, `'sortable'`, `'hidden'`). */
   @property({ attribute: 'stack-header', reflect: true, converter: TABLE_STACK_HEADER })
-  get stackHeader(): TableStackHeader {
-    return this._stackHeader;
-  }
-  set stackHeader(next: TableStackHeader) {
-    const normalized = TABLE_STACK_HEADER.normalizeReflected(this, 'stack-header', next);
-    const old = this._stackHeader;
-    if (old === normalized) return;
-    this._stackHeader = normalized;
-    this.requestUpdate('stackHeader', old);
-  }
+  stackHeader: TableStackHeader = 'visible';
 
   /** Omits the `<thead>` column header row entirely. */
   @property({ type: Boolean, attribute: 'without-header-row', reflect: true }) withoutHeaderRow = false;
 
   @state() private autoStacked = false;
   private get stacked(): boolean {
-    return this._stack === 'always' || (this._stack === 'auto' && this.autoStacked);
+    return this.stack === 'always' || (this.stack === 'auto' && this.autoStacked);
   }
 
   /** Column key identifying the active sort. */
@@ -609,19 +579,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: 'sort-indicators', converter: literalSetConverter<TableSortIndicators>(['active', 'all'], 'active') })
   sortIndicators: TableSortIndicators = 'active';
 
-  private _sortMode: TableSortMode = 'client';
   /** `'client'` orders rows locally; `'server'` preserves caller ordering. */
   @property({ reflect: true, attribute: 'sort-mode', converter: TABLE_SORT_MODE })
-  get sortMode(): TableSortMode {
-    return this._sortMode;
-  }
-  set sortMode(next: TableSortMode) {
-    const normalized = TABLE_SORT_MODE.normalizeReflected(this, 'sort-mode', next);
-    const old = this._sortMode;
-    if (old === normalized) return;
-    this._sortMode = normalized;
-    this.requestUpdate('sortMode', old);
-  }
+  sortMode: TableSortMode = 'client';
 
   private _defaultSortDir: TableSortDirection = 'asc';
   /** Default sort direction applied when activating a different column without its own `defaultSortDir`. */
@@ -643,39 +603,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Optional visible or visually hidden `<caption>` naming the grid. Consumer-supplied text, not localized. */
   @property() caption = '';
 
-  private _captionDisplay: LyraLabelDisplay = 'visible';
   /** Whether the `caption` renders on screen (`'visible'` or `'hidden'`).
    *  @attr caption-display */
   @property({ attribute: 'caption-display', reflect: true, converter: TABLE_CAPTION_DISPLAY })
-  get captionDisplay(): LyraLabelDisplay {
-    return this._captionDisplay;
-  }
-  set captionDisplay(next: LyraLabelDisplay) {
-    const normalized = TABLE_CAPTION_DISPLAY.normalizeReflected(this, 'caption-display', next);
-    const old = this._captionDisplay;
-    if (old === normalized) return;
-    this._captionDisplay = normalized;
-    this.requestUpdate('captionDisplay', old);
-  }
+  captionDisplay: LyraLabelDisplay = 'visible';
 
   private readonly captionId = nextId('lr-table-caption');
 
   /** Stable row identity callback used for DOM reconciliation, selection, expansion, focus, and events. */
   @property({ attribute: false }) rowKey?: ((row: T) => K) | undefined;
 
-  private _selectionMode: TableSelectionMode = 'none';
   /** Row selection mode (`'none'`, `'single'`, `'multiple'`). */
   @property({ reflect: true, attribute: 'selection-mode', converter: TABLE_SELECTION_MODE })
-  get selectionMode(): TableSelectionMode {
-    return this._selectionMode;
-  }
-  set selectionMode(next: TableSelectionMode) {
-    const normalized = TABLE_SELECTION_MODE.normalizeReflected(this, 'selection-mode', next);
-    const old = this._selectionMode;
-    if (old === normalized) return;
-    this._selectionMode = normalized;
-    this.requestUpdate('selectionMode', old);
-  }
+  selectionMode: TableSelectionMode = 'none';
 
   /** Maximum number of selected keys in multiple mode (nonnegative integer; zero allows no selection). */
   @property({ attribute: 'max-selected', converter: blankNumberConverter(undefined) }) maxSelected?: number;
@@ -688,33 +628,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Enables pointer cursor, hover/focus styling, and `aria-keyshortcuts` when rows handle `lr-row-activate`. */
   @property({ type: Boolean, attribute: 'row-activation', reflect: true }) rowActivation = false;
 
-  private _expansionMode: TableExpansionMode = 'none';
   /** Row expansion ownership (`'none'` controlled, `'single'`, or `'multiple'`). */
   @property({ reflect: true, attribute: 'expansion-mode', converter: TABLE_EXPANSION_MODE })
-  get expansionMode(): TableExpansionMode {
-    return this._expansionMode;
-  }
-  set expansionMode(next: TableExpansionMode) {
-    const normalized = TABLE_EXPANSION_MODE.normalizeReflected(this, 'expansion-mode', next);
-    const old = this._expansionMode;
-    if (old === normalized) return;
-    this._expansionMode = normalized;
-    this.requestUpdate('expansionMode', old);
-  }
+  expansionMode: TableExpansionMode = 'none';
 
-  private _scrollMode: TableScrollMode = 'self';
   /** Which container scrolls on overflow (`'self'`, `'page'`, `'auto'`). */
   @property({ reflect: true, attribute: 'scroll-mode', converter: TABLE_SCROLL_MODE })
-  get scrollMode(): TableScrollMode {
-    return this._scrollMode;
-  }
-  set scrollMode(next: TableScrollMode) {
-    const normalized = TABLE_SCROLL_MODE.normalizeReflected(this, 'scroll-mode', next);
-    const old = this._scrollMode;
-    if (old === normalized) return;
-    this._scrollMode = normalized;
-    this.requestUpdate('scrollMode', old);
-  }
+  scrollMode: TableScrollMode = 'self';
 
   private _selectedKeys = new Set<string | number>();
   private selectedKeysAssignment = 0;
@@ -785,19 +705,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Optional loading text override (verbatim when supplied). */
   @property({ attribute: 'loading-label' }) loadingLabel?: string;
 
-  private _loadingAppearance: TableLoadingAppearance = 'spinner';
   /** How `loading` renders (`'spinner'`, `'skeleton'`, or `'refresh'`). */
   @property({ reflect: true, attribute: 'loading-appearance', converter: TABLE_LOADING_APPEARANCE })
-  get loadingAppearance(): TableLoadingAppearance {
-    return this._loadingAppearance;
-  }
-  set loadingAppearance(next: TableLoadingAppearance) {
-    const normalized = TABLE_LOADING_APPEARANCE.normalizeReflected(this, 'loading-appearance', next);
-    const old = this._loadingAppearance;
-    if (old === normalized) return;
-    this._loadingAppearance = normalized;
-    this.requestUpdate('loadingAppearance', old);
-  }
+  loadingAppearance: TableLoadingAppearance = 'spinner';
 
   /** Placeholder row count under `loadingAppearance="skeleton"` (`0` derives a bounded default; capped at 20). */
   @property({ converter: blankNumberConverter(0), attribute: 'skeleton-rows' }) skeletonRows = 0;
@@ -840,19 +750,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Server-side total item count; `-1` derives it from filtered rows. */
   @property({ converter: blankNumberConverter(-1), attribute: 'total-items' }) totalItems = -1;
 
-  private _paginationMode: 'client' | 'server' = 'client';
   /** Client mode slices rows locally; server mode renders one supplied page. */
   @property({ reflect: true, attribute: 'pagination-mode', converter: TABLE_PAGINATION_MODE })
-  get paginationMode(): 'client' | 'server' {
-    return this._paginationMode;
-  }
-  set paginationMode(next: 'client' | 'server') {
-    const normalized = TABLE_PAGINATION_MODE.normalizeReflected(this, 'pagination-mode', next);
-    const old = this._paginationMode;
-    if (old === normalized) return;
-    this._paginationMode = normalized;
-    this.requestUpdate('paginationMode', old);
-  }
+  paginationMode: 'client' | 'server' = 'client';
 
   /** Enables indeterminate server pagination when only `hasNext` is known. */
   @property({ type: Boolean, attribute: 'unknown-total', reflect: true }) unknownTotal = false;
