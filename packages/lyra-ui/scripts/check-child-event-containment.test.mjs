@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { analyzeChildEventContainment } from './check-child-event-containment.mjs';
 import {
   cemEventsByTagFromManifest,
   findUncontainedChildEvents,
@@ -166,4 +170,95 @@ test('ignores recursive self-renders and checks sibling render helper modules', 
     ],
   });
   assert.deepEqual(helperFindings.map((f) => f.event).sort(), ['lr-hide', 'lr-show']);
+});
+
+test('analyzeChildEventContainment loads shared containment constants, scans sibling helpers, and tracks baseline entries', (t) => {
+  const packageDir = mkdtempSync(path.join(os.tmpdir(), 'lyra-child-containment-'));
+  t.after(() => rmSync(packageDir, { recursive: true, force: true }));
+  mkdirSync(path.join(packageDir, 'src', 'internal'), { recursive: true });
+  mkdirSync(path.join(packageDir, 'src', 'demo'), { recursive: true });
+
+  writeFileSync(
+    path.join(packageDir, 'src', 'internal', 'child-event-containment.ts'),
+    "export const SHARED_INPUT_EVENTS = ['lr-input', 'lr-change'] as const;\n",
+  );
+  writeFileSync(
+    path.join(packageDir, 'src', 'demo', 'input.class.ts'),
+    'export class LyraDemoInput {}\n',
+  );
+  writeFileSync(
+    path.join(packageDir, 'src', 'demo', 'host.class.ts'),
+    [
+      "import { html } from 'lit';",
+      'export class LyraDemoHost {',
+      '  override createRenderRoot() {',
+      '    const root = super.createRenderRoot();',
+      '    containShadowChildEvents(root, SHARED_INPUT_EVENTS);',
+      '    return root;',
+      '  }',
+      '  render() {',
+      '    return html`<lr-demo-input></lr-demo-input>`;',
+      '  }',
+      '}',
+    ].join('\n'),
+  );
+  writeFileSync(
+    path.join(packageDir, 'src', 'demo', 'host-render.ts'),
+    "import { html } from 'lit';\nexport const renderExtra = () => html`<lr-demo-input></lr-demo-input>`;\n",
+  );
+
+  const fixtureManifest = {
+    schemaVersion: '1.0.0',
+    modules: [
+      {
+        path: 'src/demo/input.class.ts',
+        declarations: [
+          {
+            kind: 'class',
+            name: 'LyraDemoInput',
+            customElement: true,
+            tagName: 'lr-demo-input',
+            events: [{ name: 'lr-input' }, { name: 'lr-change' }, { name: 'lr-clear' }],
+          },
+        ],
+      },
+      {
+        path: 'src/demo/host.class.ts',
+        declarations: [
+          {
+            kind: 'class',
+            name: 'LyraDemoHost',
+            customElement: true,
+            tagName: 'lr-demo-host',
+            events: [],
+          },
+        ],
+      },
+    ],
+  };
+  const manifestPath = path.join(packageDir, 'custom-elements.json');
+  writeFileSync(manifestPath, `${JSON.stringify(fixtureManifest, null, 2)}\n`);
+
+  const baselinePath = path.join(packageDir, 'baseline.json');
+  writeFileSync(
+    baselinePath,
+    `${JSON.stringify([
+      'child-event-uncontained:src/demo/host.class.ts:lr-demo-input:lr-clear',
+      'child-event-uncontained:src/demo/host.class.ts:lr-demo-input:lr-stale',
+    ], null, 2)}\n`,
+  );
+
+  const result = analyzeChildEventContainment({ packageDir, manifestPath, baselinePath });
+  assert.equal(result.stats.components, 2);
+  assert.deepEqual(
+    result.allFindings.map((item) => `${item.file}:${item.event}`).sort(),
+    ['src/demo/host-render.ts:lr-clear', 'src/demo/host.class.ts:lr-clear'],
+  );
+  assert.deepEqual(
+    result.findings.map((item) => `${item.file}:${item.event}`),
+    ['src/demo/host-render.ts:lr-clear'],
+  );
+  assert.deepEqual(result.staleBaseline, [
+    'child-event-uncontained:src/demo/host.class.ts:lr-demo-input:lr-stale',
+  ]);
 });

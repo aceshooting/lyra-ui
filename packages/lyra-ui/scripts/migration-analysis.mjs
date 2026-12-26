@@ -1034,7 +1034,7 @@ export function scanApiTagReferences(text, ignoredRanges, suppliedFactoryBinding
   return [...unique.values()].sort((left, right) => left.start - right.start || left.end - right.end);
 }
 
-export function skipBalanced(text, start, open, close) {
+function skipBalanced(text, start, open, close) {
   let depth = 0;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];

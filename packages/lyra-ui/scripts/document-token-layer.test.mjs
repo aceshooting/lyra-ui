@@ -9,7 +9,6 @@ import {
   DOCUMENT_LAYER_SENTINEL,
   HOST_LOCAL_TOKENS,
   IN_TREE_SCOPE_SELECTOR,
-  STATIC_DOCUMENT_LAYER_SCOPES,
   buildDocumentLayerCss,
   buildHostLocalRules,
   buildHostPreferenceCss,
@@ -215,9 +214,8 @@ test('every scope rule uses the full closed scope list so non-color inputs re-de
       .map((declaration) => declaration.selector),
   );
   assert.deepEqual([...selectors], [DOCUMENT_LAYER_SCOPES.join(',')]);
-  assert.equal(STATIC_DOCUMENT_LAYER_SCOPES, DOCUMENT_LAYER_SCOPES);
   for (const scope of ['.lr-light', '.lr-dark', '[data-lr-mode]', '[data-lr-theme]', '[data-lr-accent]', '[data-lr-contrast]', '[data-lr-elevation]']) {
-    assert.equal(STATIC_DOCUMENT_LAYER_SCOPES.includes(scope), true, `scope list includes ${scope}`);
+    assert.equal(DOCUMENT_LAYER_SCOPES.includes(scope), true, `scope list includes ${scope}`);
   }
   const byProp = new Map(
     readDeclarations(layerCss)

@@ -108,9 +108,8 @@ export default {
       ],
       // bin/templates/ are files `lyra-live init` copies into a new app, not modules of this package.
       project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/*.mjs', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}'],
-      // The browser suites run on web-test-runner
-      // with esbuild (no tsc pass), so their mocha globals and the Playwright launcher are never imported by name.
-      ignoreDependencies: ['@types/mocha', 'playwright'],
+      // web-test-runner loads the Playwright launcher by configuration rather than a direct import.
+      ignoreDependencies: ['playwright'],
     },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.
@@ -135,7 +134,7 @@ export default {
     },
     'packages/lyra-cdn': {
       // Bundler receives these entry paths in scripts/build.mjs.
-      entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-gen.entry,lyra-live.entry,phone-numbers.entry}.mjs!'],
+      entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-docs-xlsx.entry,lyra-gen.entry,lyra-live.entry,phone-numbers.entry}.mjs!'],
       project: ['scripts/**/*.mjs'],
       // The build reads these workspace outputs by relative path. Their devDependencies also
       // order recursive builds. Flags are copied as vendor files.
@@ -144,6 +143,7 @@ export default {
         '@aceshooting/lyra-docs',
         '@aceshooting/lyra-flags',
         '@aceshooting/lyra-gen',
+        '@aceshooting/lyra-live',
         '@aceshooting/lyra-map',
         '@aceshooting/lyra-translations',
         '@aceshooting/lyra-ui',

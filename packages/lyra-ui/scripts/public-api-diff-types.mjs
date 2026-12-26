@@ -6,7 +6,7 @@ export function normalizeWhitespace(value) {
     .replace(/\s*([{}()[\],;:?<>])\s*/g, '$1');
 }
 
-export const PAIRS = Object.freeze({ '(': ')', '[': ']', '{': '}', '<': '>' });
+const PAIRS = Object.freeze({ '(': ')', '[': ']', '{': '}', '<': '>' });
 
 /** Whether the character at `index` is the `>` of an arrow, which closes no type argument list. */
 const isArrowHead = (text, index) => text[index] === '>' && text[index - 1] === '=';

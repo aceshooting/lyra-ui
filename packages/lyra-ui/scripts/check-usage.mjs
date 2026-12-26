@@ -386,7 +386,7 @@ function addMetadataDeprecations(metadata, elements, { override = false } = {}) 
  * Extracts enhancement-only peers declared in a component's generated `llms/components/<tag>.md`
  * header (`... only for extra features`).
  */
-export function parseComponentEnhancementPeers(markdown) {
+function parseComponentEnhancementPeers(markdown) {
   const match = /^-\s+\*\*Optional peers\*\*\s+(.+?)(?:\s+—\s+see\s+`llms\/peers\.md`)?$/mu.exec(markdown);
   if (!match) return [];
   const enhancements = new Set();
@@ -404,7 +404,7 @@ export function parseComponentEnhancementPeers(markdown) {
  * Extracts extra-feature (enhancement-only) peers from `llms/peers.md`, matching rows marked
  * `(optional)`, `(enhancement)`, or `(extra feature(s))` or classified in `enhancementPeers`.
  */
-export function parseEnhancementPeersMarkdown(
+function parseEnhancementPeersMarkdown(
   markdown,
   allowedOptionalPeers,
   enhancementPeers = OPTIONAL_PEER_ENHANCEMENTS,

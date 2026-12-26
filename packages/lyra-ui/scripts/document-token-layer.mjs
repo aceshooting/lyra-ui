@@ -45,12 +45,6 @@ export const DOCUMENT_LAYER_SCOPES = Object.freeze([
   ':where([data-lr-look]) .dark',
 ]);
 
-/**
- * Every scope re-derives all document-layer outputs, including non-color `--lr-theme-*` inputs
- * set on mode, accent, contrast, or elevation boundaries.
- */
-export const STATIC_DOCUMENT_LAYER_SCOPES = DOCUMENT_LAYER_SCOPES;
-
 /** Every in-tree scope selector (all but :root), for `Element.closest()` in a shadow root. */
 export const IN_TREE_SCOPE_SELECTOR = DOCUMENT_LAYER_SCOPES.filter((selector) => selector !== ':root').join(',');
 
@@ -116,7 +110,7 @@ export const CONTRAST_SWITCHES = Object.freeze([
 ]);
 
 /** Reduced motion sets six private switches consumed by shared transition/duration tokens and components. */
-export const MOTION_SWITCHES = Object.freeze([
+const MOTION_SWITCHES = Object.freeze([
   ['--_lr-motion-duration', '0.001ms'],
   ['--_lr-motion-easing', 'linear'],
   ['--_lr-motion-transition', '0.001ms linear'],
@@ -507,7 +501,7 @@ export function buildHostPreferenceCss(source) {
 }
 
 /** Per-host declarations for the host-local layer names, in canonical order. */
-export function buildHostLocalDeclarations(source) {
+function buildHostLocalDeclarations(source) {
   const { hostLocal } = classifySharedTokens(source);
   return hostLocal.map((name) => [name, rampReference(source, source.tokens[name].values.light)]);
 }

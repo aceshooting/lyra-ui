@@ -71,7 +71,7 @@ export function descendants(node) {
 }
 
 /** Whether an abrupt statement prevents later statements in its sequence from running. */
-export function statementAlwaysStopsFollowingStatements(statement) {
+function statementAlwaysStopsFollowingStatements(statement) {
   if (
     statement.type === 'ReturnStatement' ||
     statement.type === 'ThrowStatement' ||
@@ -115,7 +115,7 @@ const CONDITIONAL_OR_NESTED_SCOPE_TYPES = new Set([
  * Nodes inside callbacks, nested declarations, branches, loops, ternaries, or logical
  * short-circuits are excluded.
  */
-export function statementUnconditionallyReaches(statement, predicate) {
+function statementUnconditionallyReaches(statement, predicate) {
   const visit = (node) => {
     if (!node || typeof node !== 'object') return false;
     if (predicate(node)) return true;

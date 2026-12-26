@@ -3,7 +3,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
-export const STORYBOOK_MIME_TYPES = Object.freeze({
+const STORYBOOK_MIME_TYPES = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.gif': 'image/gif',
   '.html': 'text/html; charset=utf-8',

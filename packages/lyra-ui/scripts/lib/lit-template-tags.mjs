@@ -2,12 +2,12 @@ import { htmlCommentEnd } from '../html-comments.mjs';
 import { lineAtOffset, parseProgram, visitAst } from './ast.mjs';
 
 /** Tagged template function names whose literal content is Lit HTML markup. */
-export const MARKUP_TEMPLATE_TAGS = new Set(['html', 'staticHtml']);
+const MARKUP_TEMPLATE_TAGS = new Set(['html', 'staticHtml']);
 
 const EXPR_PLACEHOLDER_RE = /^__LYRA_EXPR_(\d+)__$/;
 
 /** Extract the simple identifier or property name of a tagged template's tag expression. */
-export function templateTagName(tag) {
+function templateTagName(tag) {
   if (tag?.type === 'Identifier') return tag.name;
   if (tag?.type === 'MemberExpression' && !tag.computed && tag.property?.type === 'Identifier') {
     return tag.property.name;
@@ -24,7 +24,7 @@ function lineOffsetInMarkup(markup, offset) {
 }
 
 /** Join template quasis with indexed placeholder markers for each `${...}` interpolation. */
-export function buildTemplateMarkup(quasi) {
+function buildTemplateMarkup(quasi) {
   return quasi.quasis
     .map((part, index) => {
       const text = part.value?.cooked ?? part.value?.raw ?? '';
@@ -34,7 +34,7 @@ export function buildTemplateMarkup(quasi) {
 }
 
 /** Find the closing `>` of an HTML opening tag starting after its tag name, honouring quoted values. */
-export function findTagEnd(markup, start) {
+function findTagEnd(markup, start) {
   let quote = '';
   for (let index = start; index < markup.length; index += 1) {
     const ch = markup[index];
