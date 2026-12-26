@@ -147,8 +147,9 @@ function formatCellWith(value: unknown, formatters: LocaleCellFormatters): strin
   if (isDateObject(value)) {
     // An unparseable date cell has no time to format.
     if (!Number.isFinite(value.getTime())) return '';
-    // Date cells carry their wall-clock time in UTC fields; a time-only value precedes 1900.
-    const dated = value.getUTCFullYear() >= 1900;
+    // Date cells carry their wall-clock time in UTC fields. A time-only value falls on day zero,
+    // which readers place on 30 or 31 December 1899; any other early day is a real date.
+    const dated = value.getUTCFullYear() !== 1899 || value.getUTCMonth() !== 11 || value.getUTCDate() < 30;
     const seconds = value.getUTCSeconds() > 0;
     const timed = !dated || seconds || value.getUTCHours() + value.getUTCMinutes() > 0;
     const mask = (dated ? 4 : 0) | (timed ? 2 : 0) | (seconds ? 1 : 0);
@@ -235,7 +236,7 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
  *   complete cell-value and annotation message through separate `{value}` and `{label}`
  *   placeholders.
  * @csspart spinner - Visible ordinary loading content with a motion-safe progress indicator.
- * @csspart error - The error message region.
+ * @csspart error - The error message region, and the notice, above the content, that a part of the viewer could not be loaded.
  * @cssprop --lr-spreadsheet-viewer-bg - Background of the viewer frame.
  * @cssprop --lr-spreadsheet-viewer-border - Border of the viewer frame.
  * @cssprop --lr-spreadsheet-viewer-radius - Corner radius of the viewer frame.
@@ -488,7 +489,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     super.updated(changed);
     if (this.dataSource !== undefined || this.fetchState.kind === 'loaded') {
       void this.lazyParts.children('spreadsheet-viewer');
-    }
+    } else if (this.fetchState.kind !== 'loading') this.lazyParts.forget('children');
     this.table.updated(changed, this.fetchState);
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }

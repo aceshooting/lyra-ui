@@ -57,7 +57,7 @@ import { styles } from './message-parts.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_messagePartError, LYRA_DEFAULT_messagePartRetry, LYRA_DEFAULT_messagePartsLabel, LYRA_DEFAULT_messagePartsWindowNotice, LYRA_DEFAULT_streamInterrupted, LYRA_DEFAULT_streamResume } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /**
@@ -274,6 +274,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     conversationActionWithTitle: LYRA_DEFAULT_conversationActionWithTitle,
     envListValueHidden: LYRA_DEFAULT_envListValueHidden,
     fileTypeAudio: LYRA_DEFAULT_fileTypeAudio,
@@ -342,8 +343,9 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode = 'sanitize';
   /** Renders every image in built-in text and reasoning Markdown parts as its alt text, so model
    *  output never makes the page load an image, and shows an image widget (`<lr-media-card>` in the
-   *  widget registry) as its file name. Set it for untrusted message content. Other elements in your
-   *  own `widgetRegistry` stay your responsibility. */
+   *  widget registry) as its file name. Set it for untrusted message content. A media card type of
+   *  your own keeps its source only when its `forcedProps` set `kind` to `'video'` or `'file'`.
+   *  Other elements in your own `widgetRegistry` stay your responsibility. */
   @property({ type: Boolean, attribute: 'without-images' }) withoutImages = false;
   /** `target` forwarded to every link in built-in Markdown parts; `'_blank'` (the default) matches
    *  `<lr-markdown>`. `null` or the empty string opens links in the same tab. */
@@ -370,18 +372,24 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   private readonly rendererLoads = new Map<PartRenderer, Promise<void>>();
   private readonly failedRendererLoads = new Set<PartRenderer>();
 
+  /** Renderers whose elements the server already rendered: they stay while their module loads. */
+  private readonly serverRenderers = new Set<PartRenderer>();
+
   private rendererReady(name: PartRenderer): boolean {
     if (typeof customElements === 'undefined' || customElements.get(tag(name))) return true;
+    if (this.hydratingServerShadow && !this.hasUpdated) this.serverRenderers.add(name);
     if (!this.rendererLoads.has(name) && !this.failedRendererLoads.has(name)) {
       const loading: Promise<void> = PART_RENDERER_LOADERS[name]()
         .then(() => {
           if (typeof customElements !== 'undefined' && !customElements.get(tag(name))) {
             this.failedRendererLoads.add(name);
+            this.serverRenderers.delete(name);
           }
           if (this.isConnected) this.requestUpdate();
         })
         .catch((error: unknown) => {
           this.failedRendererLoads.add(name);
+          this.serverRenderers.delete(name);
           if (this.isConnected) {
             this.requestUpdate();
             this.emit('lr-render-error', { error });
@@ -394,7 +402,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         });
       this.rendererLoads.set(name, loading);
     }
-    return false;
+    return this.serverRenderers.has(name);
   }
 
   /** Settles after every renderer registration in flight and the render it requested. */
@@ -503,6 +511,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    const knownParts = this.projectedParts;
     if ((changed.has('parts') || changed.has('maxRenderedParts')) && this.widgetDocuments.size) {
       const widgetIds = new Set(this.renderWindow.items.filter(part => part.type === 'data' && part.widget).map(part => part.id));
       for (const id of this.widgetDocuments.keys()) {
@@ -511,6 +520,8 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     }
     // The `parts` initializer marks it changed for the first update too.
     if (!changed.has('parts')) return;
+    // A new part retries a renderer that did not load; a streamed token of a known part does not.
+    if (this.failedRendererLoads.size && this.effectiveParts.some(({ id }) => !knownParts.has(id))) this.failedRendererLoads.clear();
     this.citationRanks.clear();
     for (const part of this.effectiveParts) {
       if (part.type === 'citation') this.citationRanks.set(part.id, this.citationRanks.size + 1);

@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
@@ -652,7 +653,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    *  first render of a browser-only mount, or right after a hydrating first render. */
   private readonly restoreFirstRenderState = (): void => {
     const labelChildren = Array.from(this.children).filter(
-      (el) => el.getAttribute('slot') === 'label'
+      (el) => attributeOf(el, 'slot') === 'label'
     );
     this.labelSlotText = this.readLabelSlotText(labelChildren);
     this.labelSlotHasHeading = labelChildren.some(hasHeadingSemantics);

@@ -29,7 +29,6 @@ import {
   createNativeBarcodeDetector,
   formatsAttributeConverter,
   inferFacingFromTrackOrLabel,
-  isAbortError,
   isNativeBarcodeDetectorSupported,
   isVideoFrameReady,
   loadImageFromBlob,
@@ -395,7 +394,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   }
 
   private announce(politeness: 'polite' | 'assertive', message: string): void {
-    if (!this.hasCompletedInitialUpdate) return;
+    if (!this.hasCompletedInitialUpdate || !this.isConnected) return;
     if (politeness === 'polite') this.announcements.announcePolite(message);
     else this.announcements.announceAssertive(message);
   }
@@ -529,7 +528,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.isTorchEnabled = false;
     this.isTorchSupported = false;
     this.setScannerState('paused');
-    this.announce('polite', this.localize('barcodeScannerPaused'));
+    // A listener of the state change may have stopped or resumed the scanner.
+    if ((this.scannerState as LyraBarcodeScannerState) === 'paused') this.announce('polite', this.localize('barcodeScannerPaused'));
   }
 
   /** Resumes live camera scanning after `pause()`. */
@@ -595,7 +595,9 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
   /**
    * Decodes a static image (`Blob`, `File`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`,
-   * or `HTMLVideoElement`) through the configured `decoder` or native `BarcodeDetector`.
+   * or `HTMLVideoElement`) through the configured `decoder` or native `BarcodeDetector`. Resolves
+   * with an empty list when `stop()`, removal or another `scanImage()` ends the scan, also from an
+   * event listener; the remaining codes of the image are then not reported.
    */
   async scanImage(
     source: Blob | File | LyraBarcodeScannerDecodeSource,
@@ -604,6 +606,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.activeImageController?.abort();
     const controller = new AbortController();
     this.activeImageController = controller;
+    const isCurrent = (): boolean =>
+      generation === this.imageGeneration && this.isConnected && !controller.signal.aborted;
     this.noBarcodeFoundNotice = false;
 
     const ownerWin = this.ownerDocument.defaultView;
@@ -626,13 +630,12 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       }
 
       const detections = await this.decodeSource(decodeTarget, controller.signal);
-      if (generation !== this.imageGeneration || !this.isConnected || controller.signal.aborted) {
-        return Object.freeze([]);
-      }
+      if (!isCurrent()) return Object.freeze([]);
 
       // The image was read, so an earlier failure is over whatever the image holds.
       this.currentErrorCode = null;
       if (this.scannerState === 'error') this.setScannerState('idle');
+      if (!isCurrent()) return Object.freeze([]);
       if (detections.length === 0) {
         this.noBarcodeFoundNotice = true;
         this.announce('polite', this.localize('barcodeScannerNoBarcodeFound'));
@@ -642,10 +645,11 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       this.noBarcodeFoundNotice = false;
       for (const detection of detections) {
         this.publishDetection(detection);
+        if (!isCurrent()) return Object.freeze([]);
       }
       return detections;
     } catch (error) {
-      if (!isAbortError(error) && generation === this.imageGeneration && this.isConnected) {
+      if (isCurrent()) {
         const code: LyraBarcodeScannerErrorCode =
           isBlob(source) && !revokeUrl ? 'image-load-failed' : 'decode-failed';
         this.reportError(code, error, false);
@@ -660,6 +664,21 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       }
     }
     return Object.freeze([]);
+  }
+
+  /** Whether the session `generation` still runs after an event. A listener that wrote `active` or
+   *  `paused` is served here: the update that applies those properties comes too late for the caller. */
+  private ownsCamera(generation: number): boolean {
+    if (generation !== this.cameraGeneration || !this.isConnected) return false;
+    if (!this.active) {
+      this.stop();
+      return false;
+    }
+    if (this.paused) {
+      this.pause();
+      return false;
+    }
+    return true;
   }
 
   private async startCameraSession(deviceId?: string): Promise<boolean> {
@@ -689,6 +708,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
 
     this.setScannerState('starting');
+    if (!this.ownsCamera(generation)) return false;
 
     let stream: MediaStream;
     try {
@@ -752,11 +772,13 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.facing = resolvedFacing;
 
     this.setScannerState('scanning');
+    if (!this.ownsCamera(generation)) return false;
     this.emit('lr-camera-change', {
       deviceId: resolvedDeviceId,
       label: resolvedLabel,
       facing: resolvedFacing,
     });
+    if (!this.ownsCamera(generation)) return false;
     this.announce('polite', this.localize('barcodeScannerScanning'));
 
     this.scheduleScanTick();
@@ -857,10 +879,11 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         this.currentErrorCode = null;
         if (shouldEmitDetection(this.recentDetections, detection, nowMs, cooldownMs)) {
           this.publishDetection(detection);
+          if (!this.ownsCamera(generation)) return;
         }
       }
     } catch (error) {
-      if (isAbortError(error) || generation !== this.cameraGeneration || !this.isConnected) {
+      if (controller.signal.aborted || generation !== this.cameraGeneration || !this.isConnected) {
         return;
       }
       if (!frameReady && (error as { name?: unknown } | null)?.name === 'InvalidStateError') {
@@ -950,7 +973,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     const detail: LyraBarcodeScannerErrorDetail =
       error === undefined ? { code } : { code, error };
     this.emit('lr-error', detail);
-    this.announce('assertive', this.localizedError(code));
+    // A listener may have started a new session, which is not in error.
+    if (this.currentErrorCode === code) this.announce('assertive', this.localizedError(code));
   }
 
   private setScannerState(next: LyraBarcodeScannerState): void {

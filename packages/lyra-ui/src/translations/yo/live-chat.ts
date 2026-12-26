@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Kò ṣàṣeyọrí',
   liveToolSteps: 'Àwọn irinṣẹ́ tí a lò: {tools}',
   liveMetrics: 'A ṣàfihàn rẹ̀ láàárín {ms} ms',
+  liveTableRowLimit: 'Ó ń fi ìlà {shown} hàn nínú {total}.',
+  liveTableColumnLimit: 'Ó ń fi ọ̀wọ̀n iye {shown} hàn nínú {total}.',
   liveDashboardReady: 'A ti ṣe àtúnṣe pátákó àfihàn: {title}',
   livePanelsUpdated: 'A ti ṣe àtúnṣe sí àwọn abala pátákó àfihàn',
   liveProvisional: 'Àkọ́kọ́: àwòṣe náà ṣì ń ṣe àtúnṣe sí pátákó àfihàn yìí.',

@@ -61,7 +61,8 @@ export class LazyPartFailures {
 
   /** Forgets a failure that no longer matters because its part is not wanted any more. */
   forget(part: string): void {
-    this.settle(part, true);
+    // Hosts call this from `updated()`, where a direct request would be an update right after an update.
+    if (this.#failed.delete(part)) queueMicrotask(() => { this.#changed(); });
   }
 
   /** `loadLazyChildren()` with its result recorded and awaited by the host's `updateComplete`. */
@@ -86,7 +87,11 @@ export class LazyPartFailures {
     this.host.requestUpdate('lazyPartFailures', null);
   }
 
-  render(part = 'error'): TemplateResult | typeof nothing {
-    return this.any ? html`<div part=${part}>${this.message()}</div>` : nothing;
+  /** The notice under one of the part names the hosts document. */
+  render(part: 'error' | 'annotation-error' | 'configuration-error' = 'error'): TemplateResult | typeof nothing {
+    if (!this.any) return nothing;
+    if (part === 'annotation-error') return html`<div part="annotation-error">${this.message()}</div>`;
+    if (part === 'configuration-error') return html`<div part="configuration-error">${this.message()}</div>`;
+    return html`<div part="error">${this.message()}</div>`;
   }
 }

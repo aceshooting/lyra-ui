@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isConnectedOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
@@ -176,7 +177,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   private matchesExclude(element: Element, selector: string): boolean {
     try {
-      return element.matches(selector);
+      return matchesOf(element, selector);
     } catch {
       return false;
     }
@@ -229,7 +230,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   private setHighlight(element: Element | null, source: HighlightSource): void {
     if (element === this.highlighted) return;
     this.highlighted = element;
-    this.rect = element ? element.getBoundingClientRect() : null;
+    this.rect = element ? Element.prototype.getBoundingClientRect.call(element) : null;
     this.highlightedLabel = '';
     if (!element || !this.rect) return;
     const label = describePickedElement(element);
@@ -286,7 +287,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     event.stopPropagation();
     this.pressed = false;
     const element = this.hitAt(event.clientX, event.clientY) ?? this.highlighted;
-    if (element?.isConnected) this.pick(element);
+    if (element && isConnectedOf(element)) this.pick(element);
   };
 
   private readonly onWindowBlur = (): void => {
@@ -296,11 +297,11 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   private readonly onViewportChange = (): void => {
     const element = this.highlighted;
     if (!element) return;
-    if (!element.isConnected) {
+    if (!isConnectedOf(element)) {
       this.setHighlight(null, 'pointer');
       return;
     }
-    this.rect = element.getBoundingClientRect();
+    this.rect = Element.prototype.getBoundingClientRect.call(element);
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -312,7 +313,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (key === 'Enter') {
       const element = this.highlighted;
       if (!element) return;
-      if (!element.isConnected) {
+      if (!isConnectedOf(element)) {
         this.setHighlight(null, 'keyboard');
         return;
       }
@@ -324,7 +325,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
     event.preventDefault();
     event.stopPropagation();
-    const current = this.highlighted?.isConnected ? this.highlighted : null;
+    const current = this.highlighted && isConnectedOf(this.highlighted) ? this.highlighted : null;
     if (!current) {
       this.setHighlight(this.keyboardStart(), 'keyboard');
       return;
@@ -352,7 +353,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   }
 
   private pick(element: Element): void {
-    const rect = element.getBoundingClientRect();
+    const rect = Element.prototype.getBoundingClientRect.call(element);
     const label = describePickedElement(element);
     this.announce(this.localize('elementPickerPicked', undefined, { label }));
     // Ending the session before dispatch lets a listener start a new one by setting `active`.

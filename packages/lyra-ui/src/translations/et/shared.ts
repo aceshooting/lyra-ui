@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} on nähtav',
   legendTypeHidden: '{label} on peidetud',
   jumpToLatest: 'Mine uusimale',
+  schemaViewerIssueLimit: 'Kuvatakse ainult esimesed {count} valideerimisprobleemi.',
   toolParamBooleanUnset: 'Määramata',
   loadMore: 'Laadi veel',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Eiratud',
   envListLimit: 'Kuvatakse esimesed {count} kirjet; veel {omitted} ei kuvata.',
   envListValueHidden: 'Väärtus peidetud',
+  entityCardPropertiesLimit: 'Kuvatakse ainult esimesed {count} omadust.',
   provenanceEntities: 'Olemid',
   flowItemAnnouncement: '{item} ({index}/{total})',
   neighborDirectionIn: 'Sissetulevad',

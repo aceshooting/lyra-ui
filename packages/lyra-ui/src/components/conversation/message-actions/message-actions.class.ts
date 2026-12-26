@@ -1,5 +1,6 @@
 export type {} from '../../utility/copy-button/copy-button.class.js';
 import type { LyraCopyButtonTooltip } from '../../utility/copy-button/copy-button.class.js';
+import { attributeOf, childrenOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -62,6 +63,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_editMessage, LYRA_DEFAULT_messageActionsLabel, LYRA_DEFAULT_regenerateResponse } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type MessageActionControl = 'copy' | 'regenerate' | 'edit' | 'feedback';
@@ -100,7 +102,7 @@ const COMPOSITE_ROLES = new Set(['menu', 'menubar', 'listbox', 'tree', 'treegrid
 /** Whether `element` belongs to a composite widget (an open menu, a listbox…) that owns its own roving focus. */
 function insideComposite(element: Element, root: Element): boolean {
   for (let node = composedParentElement(element); node && node !== root; node = composedParentElement(node)) {
-    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+    if (COMPOSITE_ROLES.has(attributeOf(node, 'role') ?? '')) return true;
   }
   return false;
 }
@@ -288,6 +290,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     editMessage: LYRA_DEFAULT_editMessage,
     messageActionsLabel: LYRA_DEFAULT_messageActionsLabel,
     regenerateResponse: LYRA_DEFAULT_regenerateResponse,
@@ -868,7 +871,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
       const knownAction = this.directActions.get(element);
       if (
         isSemanticActionElement(element) ||
-        (knownAction?.hasAuthoredTabIndex() ?? element.hasAttribute('tabindex'))
+        (knownAction?.hasAuthoredTabIndex() ?? hasAttributeOf(element, 'tabindex'))
       ) {
         const action = this.directActionFor(element);
         if (this.isAvailable(action)) {
@@ -877,7 +880,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         return;
       }
       if (this.isSubtreeExcluded(element)) return;
-      if (element.localName === 'details' && !element.hasAttribute('open')) {
+      if (localNameOf(element) === 'details' && !hasAttributeOf(element, 'open')) {
         for (const child of element.children) {
           if (child.localName === 'summary') {
             visit(child);
@@ -886,7 +889,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         }
         return;
       }
-      for (const child of element.children) visit(child);
+      for (const child of childrenOf(element)) visit(child);
     };
     for (const root of this.actionRoots()) visit(root);
     return actions;

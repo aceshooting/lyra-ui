@@ -1,3 +1,5 @@
+import { attributeOf } from './safe-dom-read.js';
+
 /**
  * Option-catalog bookkeeping shared by the pickers that project slotted `<lr-option>` children
  * into their own rows: keyed render memos, cloned row adornments, batched live `selected` writes
@@ -70,7 +72,7 @@ export class OptionAdornmentCache<T extends Element = Element> {
 
 function adornmentMarkup(option: Element): string {
   return Array.from(option.children)
-    .filter(child => ADORNMENT_SLOTS.includes(child.getAttribute('slot') ?? ''))
+    .filter(child => ADORNMENT_SLOTS.includes(attributeOf(child, 'slot') ?? ''))
     .map(child => child.outerHTML)
     .join('');
 }

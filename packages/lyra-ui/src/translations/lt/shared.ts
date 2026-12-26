@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} rodoma',
   legendTypeHidden: '{label} paslėpta',
   jumpToLatest: 'Pereiti prie naujausių',
+  schemaViewerIssueLimit: 'Rodomos tik pirmosios tikrinimo problemos: {count}.',
   toolParamBooleanUnset: 'Nenustatyta',
   loadMore: 'Įkelti daugiau',
   viewerSearchMatchCount: {
@@ -204,6 +205,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignoruojama',
   envListLimit: 'Rodomi pirmieji įrašai ({count}); dar {omitted} nerodoma.',
   envListValueHidden: 'Reikšmė paslėpta',
+  entityCardPropertiesLimit: 'Rodomos tik pirmosios savybės: {count}.',
   provenanceEntities: 'Esybės',
   flowItemAnnouncement: '{item} ({index} iš {total})',
   neighborDirectionIn: 'Įeinančios',

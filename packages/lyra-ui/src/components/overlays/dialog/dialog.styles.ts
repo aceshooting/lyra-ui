@@ -11,6 +11,12 @@ import { activeFill, focusRingInwardOffset } from '../../../internal/interactive
 
 export const styles: CSSResultGroup = [css`
   :host {
+    /* lr-drawer sets these on its own host; a dialog inside a drawer must not inherit them. */
+    --_lr-dialog-close-background-hover: initial;
+    --_lr-dialog-close-background-active: initial;
+    --_lr-dialog-close-color: initial;
+    --_lr-dialog-close-color-hover: initial;
+    --_lr-dialog-close-color-active: initial;
     --_lr-dialog-overlay-color: var(--lr-color-overlay);
     --_lr-dialog-max-width: var(--lr-size-32rem);
     --_lr-dialog-inset: var(--lr-dialog-viewport-inset, var(--lr-space-l));

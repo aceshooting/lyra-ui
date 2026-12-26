@@ -158,6 +158,13 @@ describe('tree-select-model properties', () => {
     expect(findNextRowIndex(rows, 2, 1)).to.equal(2);
     expect(findFirstChildRowIndex(rows, 0)).to.equal(1);
     expect(findFirstChildRowIndex(rows, 2)).to.equal(-1);
+    // A filter can hide the first child; the next visible one is reached instead.
+    const siblings = normalizeTreeSelectNodes([
+      { id: 'root', label: 'Root', children: [{ id: 'alpha', label: 'Alpha' }, { id: 'beta', label: 'Beta' }] },
+    ]);
+    const filtered = projectVisibleRows(siblings, new Set(), 'beta', 'en', new Set(), new Set()).rows;
+    expect(filtered.map((row) => row.node.id)).to.deep.equal(['root', 'beta']);
+    expect(findFirstChildRowIndex(filtered, 0)).to.equal(1);
     expect(findParentRowIndex(rows, 1)).to.equal(0);
     expect(findParentRowIndex(rows, 0)).to.equal(-1);
 

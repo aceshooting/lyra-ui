@@ -7,6 +7,7 @@ import { formControlPresetButton } from '../../../internal/form-control/preset-b
 export const styles: CSSResultGroup = [
   css`
   :host {
+    --_lr-preset-pressed-base: initial;
     --_lr-preset-hover-bg: var(--lr-date-picker-preset-hover-bg);
     --_lr-preset-hover-border-color: var(--lr-date-picker-preset-hover-border-color);
     --_lr-preset-pressed-bg: var(--lr-date-picker-preset-pressed-bg);

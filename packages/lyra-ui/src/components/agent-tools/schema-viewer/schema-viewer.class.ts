@@ -39,8 +39,8 @@ import { overallSemanticLabel } from '../semantic-owner.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerOmittedKeywords, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_showMoreCollapsed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerOmittedKeywords, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_showMoreCollapsed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { JsonSchemaNode } from './schema-viewer-types.js';

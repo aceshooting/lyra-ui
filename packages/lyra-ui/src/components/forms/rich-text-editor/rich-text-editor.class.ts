@@ -697,8 +697,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   override formResetCallback(): void {
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -778,6 +778,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   protected override publishCustomStates(): void {
     super.publishCustomStates();
+    setCustomState(this.internals, 'blank', this.value === '');
     this.syncInvalidAttribute();
   }
 
@@ -831,7 +832,6 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
     if (changed.has('readonly') || !changed.size) setCustomState(this.internals, 'readonly', this.readonly);
     if (changed.has('engineState' as keyof LyraRichTextEditor) || !this.internals.states.has('loading') === (this.engineState === 'loading' || this.engineState === 'idle')) {
       setCustomState(this.internals, 'loading', this.engineState === 'loading' || this.engineState === 'idle');
@@ -951,6 +951,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       }
       this.skipNextEngineRefresh = true;
       this.engineState = 'ready';
+      this.unavailableAnnounced = false;
       this.updateValidity();
       if (removed > 0) this.emit('lr-content-filtered', { source: 'value', removed });
       if (generation !== this.engineGeneration || !this.isConnected || this.engine !== engine) {
@@ -995,10 +996,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       this.detachContentListeners(engine.dom);
       engine.destroy();
     }
-    if (this.engineState !== 'unavailable') {
-      this.engineState = 'idle';
-      this.readyPromise = this.freshReadyPromise();
-    }
+    // Also after a failed load: its loaders retry, so the next connection may succeed.
+    this.engineState = 'idle';
+    this.readyPromise = this.freshReadyPromise();
   }
 
   private failEngine(error: unknown): void {

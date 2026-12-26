@@ -14,6 +14,12 @@ export const styles = css`
        stack. */
     --_lr-tool-result-view-font: var(--lr-font-mono);
   }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
   [part="base"] {
     display: block;
     min-inline-size: 0;

@@ -134,6 +134,10 @@ announces and settles nothing — it never transitioned.
 Read the fields rather than comparing the whole detail object.
 
 
+Approve stays disabled until the arguments are visible. When the JSON viewer cannot be loaded they
+appear as plain text; arguments without a text form (a circular object, for example) keep Approve
+disabled and show a notice. Deny always works.
+
 **CSS parts:** `base` (`role="group"`), `heading`/`tool-name`, `body`, `args` (the
 details/json-viewer wrapper, only rendered when `args` is defined), `footer`, `deny-button`,
 `approve-button` (each an `<lr-button>` host, named identically to the dialog's parts),

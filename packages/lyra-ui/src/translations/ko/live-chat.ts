@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: '실패',
   liveToolSteps: '사용한 도구: {tools}',
   liveMetrics: '렌더링 시간: {ms} ms',
+  liveTableRowLimit: '{total}개 행 중 {shown}개를 표시합니다.',
+  liveTableColumnLimit: '{total}개 값 열 중 {shown}개를 표시합니다.',
   liveDashboardReady: '대시보드 업데이트 완료: {title}',
   livePanelsUpdated: '패널이 업데이트되었습니다',
   liveProvisional: '초안: 모델이 이 대시보드를 수정하고 있습니다.',

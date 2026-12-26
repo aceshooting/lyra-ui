@@ -1,22 +1,15 @@
-import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { CanvasHitResult, LiteChartCanvasFast, LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 import { canDirectStreamLiteCanvas, isLiteChartCanvasEligible } from './lite-chart-eligibility.js';
 import type { LiteChartHost } from './lite-chart-host.js';
-import { loadLiteChartStreamBuffer, type LiteChartInputs } from './lite-chart-inputs.js';
+import type { LiteChartInputs } from './lite-chart-inputs.js';
 import type { LiteChartModel } from './lite-chart-model.js';
-import { pointerSvgPosition } from './lite-chart-plot.js';
+import { liteChartParts, pointerSvgPosition, type LiteChartPlot } from './lite-chart-plot.js';
 import type { LiteChartTable } from './lite-chart-table.js';
 import type { LiteChartZoom } from './lite-chart-zoom.js';
 
 const BAR_GROUP_GAP = 0.2;
-
-// The ring buffer comes along: a canvas chart paints an appended point straight from it.
-const loadCanvasFast = /* @__PURE__ */ mapFeatureLoader(async () => {
-  const [canvas] = await Promise.all([import('./lite-chart-canvas-fast.js'), loadLiteChartStreamBuffer()]);
-  return canvas;
-});
 
 /** `requestUpdate()` arguments for a streamed point. Without the new value Lit reads `datasets`, which copies every point. */
 export const LITE_CHART_STREAM_UPDATE = ['datasets', undefined, undefined, true, true] as const;
@@ -30,7 +23,6 @@ export interface LiteChartCanvasControllerHooks {
   readonly dataTableVisible: () => boolean;
   readonly effectiveMaxBarWidth: () => number | undefined;
   readonly effectiveMinBarHeight: () => number | undefined;
-  readonly resolvedDirection: () => 'ltr' | 'rtl';
   readonly effectiveLocale: () => string;
   readonly localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string;
   readonly emitPoint: (datasetIndex: number, index: number) => void;
@@ -51,7 +43,6 @@ export type LiteChartCanvasHost = LiteChartHost & {
 export class LiteChartCanvasController {
   #canvasFast?: LiteChartCanvasFast;
   #geometry?: LiteChartCanvasGeometry;
-  #pendingPaint?: Promise<void>;
   #lastHit?: CanvasHitResult;
   #cursorIndex = 0;
   readonly #streamFrame: OwnedFrame;
@@ -60,6 +51,7 @@ export class LiteChartCanvasController {
   constructor(
     private readonly host: LiteChartCanvasHost,
     private readonly model: LiteChartModel,
+    private readonly plot: LiteChartPlot,
     private readonly inputs: LiteChartInputs,
     private readonly table: LiteChartTable,
     private readonly hooks: LiteChartCanvasControllerHooks,
@@ -75,15 +67,16 @@ export class LiteChartCanvasController {
     this.#geometry = value;
   }
 
-  get pendingPaint(): Promise<void> | undefined {
-    return this.#pendingPaint;
-  }
-
   get streamPending(): boolean {
     return this.#streamFrame.pending;
   }
 
+  /** Whether to paint on the canvas. The marks stay SVG while the canvas code cannot be fetched. */
   isEligible(): boolean {
+    return !this.plot.partFailed('canvas') && this.#wantsCanvas();
+  }
+
+  #wantsCanvas(): boolean {
     return isLiteChartCanvasEligible(
       this.host,
       this.model,
@@ -93,7 +86,11 @@ export class LiteChartCanvasController {
   }
 
   preloadIfEligible(): void {
-    if (this.isEligible()) void loadCanvasFast().catch(() => {});
+    if (this.#wantsCanvas()) this.#loadPainter();
+  }
+
+  #loadPainter(): void {
+    this.plot.ensurePart('canvas', () => this.syncPaint());
   }
 
   canDirectStream(): boolean {
@@ -182,20 +179,12 @@ export class LiteChartCanvasController {
       this.paint();
       return;
     }
-    if (loadCanvasFast.loaded) {
-      this.#canvasFast = new loadCanvasFast.loaded.LiteChartCanvasFast(this.host);
+    if (liteChartParts.canvas.loaded) {
+      this.#canvasFast = new liteChartParts.canvas.loaded.LiteChartCanvasFast(this.host);
       this.paint();
       return;
     }
-    const pending = loadCanvasFast().then(({ LiteChartCanvasFast: Ctor }) => {
-      if (!this.host.isConnected || !this.#geometry || !this.hooks.canvasEl()) return;
-      this.#canvasFast ??= new Ctor(this.host);
-      this.paint();
-    }, () => {});
-    const settled = pending.finally(() => {
-      if (this.#pendingPaint === settled) this.#pendingPaint = undefined;
-    });
-    this.#pendingPaint = settled;
+    this.#loadPainter();
   }
 
   hasThemeChanged(): boolean {
@@ -257,7 +246,6 @@ export class LiteChartCanvasController {
     const next = this.#canvasFast.handleKeyDown(event, geom, this.model, this.hooks.crosshairEl(), {
       cursorIndex: this.#cursorIndex,
       lastHit: this.#lastHit,
-      effectiveDirection: this.hooks.resolvedDirection(),
       locale: this.hooks.effectiveLocale(),
       emitPoint: this.hooks.emitPoint,
       announce: this.hooks.announce,

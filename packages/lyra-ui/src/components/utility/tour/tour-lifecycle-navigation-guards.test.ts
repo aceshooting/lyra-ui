@@ -99,6 +99,20 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     await waitUntil(() => document.activeElement === opener, 'focus returns to the original opener');
   });
 
+  it('reports no close or end when an lr-hide listener restarts it', async () => {
+    const root = await fixture<HTMLElement>(html`<div><button id="tour-target-0">Target</button><lr-tour .steps=${makeSteps(1)}></lr-tour></div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    tour.start();
+    await tour.updateComplete;
+    const ended: string[] = [];
+    for (const name of ['lr-close', 'lr-tour-end']) tour.addEventListener(name, () => ended.push(name));
+    tour.addEventListener('lr-hide', () => tour.start(), { once: true });
+    tour.end('api');
+    expect([tour.open, ended.length]).to.deep.equal([true, 0]);
+    tour.end('api');
+    expect(ended).to.deep.equal(['lr-close', 'lr-tour-end']);
+  });
+
   it('keeps the default spotlight padding for a blank or removed attribute', async () => {
     const tour = await fixture<LyraTour>(html`<lr-tour spotlight-padding="   "></lr-tour>`);
     expect(tour.spotlightPadding).to.equal(4);

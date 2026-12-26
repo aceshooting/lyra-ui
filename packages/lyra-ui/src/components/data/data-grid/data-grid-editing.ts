@@ -10,8 +10,7 @@ import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPoin
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import {
   isDateValue,
-  parseHtmlTable,
-  parseTsv,
+  readPastedCells,
   serializeHtmlTable,
   serializeTsv,
   setPathValue,
@@ -137,6 +136,8 @@ export interface DataGridEditingAccess<Row> {
   /** Writes text to the clipboard and reports it; resolves whether the write succeeded. */
   readonly copyText: (text: string) => Promise<boolean>;
   readonly announce: (text: string) => void;
+  /** Shows and announces that a paste was refused because it exceeds `limit`; `undefined` removes the notice. */
+  readonly setPasteLimit: (limit: number | undefined) => void;
   readonly isMounting: () => boolean;
   readonly invalidMessage: () => string;
   readonly emptyChoiceLabel: () => string;
@@ -1363,7 +1364,15 @@ export class DataGridEditingController<Row> {
   }
 
   pasteText(text: string): number {
-    return this.pasteMatrix(parseTsv(typeof text === 'string' ? text : ''), 'paste');
+    return this.pasteClipboard(typeof text === 'string' ? text : '', '');
+  }
+
+  private pasteClipboard(text: string, markup: string): number {
+    if (!this.host.editable || !this.cellRectangle) return 0;
+    const pasted = readPastedCells(text, markup, this.host.ownerDocument);
+    const refused = typeof pasted === 'number';
+    this.access.setPasteLimit(refused ? pasted : undefined);
+    return refused ? 0 : this.pasteMatrix(pasted, 'paste');
   }
 
   /** Strips the apostrophe a formula-escaping copy put before a formula-leading character. */
@@ -1413,9 +1422,9 @@ export class DataGridEditingController<Row> {
     if (!this.ownsClipboardEvent(event, event.type === 'paste')) return;
     if (event.type === 'paste') {
       const text = event.clipboardData.getData('text/plain');
-      const matrix = text ? parseTsv(text) : parseHtmlTable(event.clipboardData.getData('text/html'), this.host.ownerDocument);
+      const markup = text ? '' : event.clipboardData.getData('text/html');
       event.preventDefault();
-      this.pasteMatrix(matrix, 'paste');
+      this.pasteClipboard(text, markup);
       return;
     }
     const currentCut = event.type === 'cut' && this.host.editable ? this.captureCutModel() : undefined;

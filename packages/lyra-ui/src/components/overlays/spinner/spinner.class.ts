@@ -1,4 +1,5 @@
 import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property } from 'lit/decorators.js';
 import {
   composedAccessibilityText,
@@ -98,7 +99,7 @@ export class LyraSpinner extends LyraElement {
     const lightDomNodes = (this as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
     const assigned = slot?.assignedNodes({ flatten: true }) ?? [];
     const direct = Array.from(lightDomNodes ?? []).filter(
-          (node) => node.nodeType !== 1 || ((node as Element).getAttribute('slot') ?? '') === '',
+          (node) => node.nodeType !== 1 || (attributeOf(node, 'slot') ?? '') === '',
         );
     const nodes = !preferLightDom && assigned.length > 0 ? assigned : direct;
     if (nodes.length === 0) return '';

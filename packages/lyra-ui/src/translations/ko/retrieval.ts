@@ -82,7 +82,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: '입력 한도에 도달하여 일부 마인드맵 주제가 생략되었습니다.',
   entityDegree: '연결 수',
   entityCommunity: '커뮤니티',
-  entityCardPropertiesLimit: '처음 {count}개의 속성만 표시됩니다.',
   focusInGraph: '그래프에서 보기',
   focusInGraphWithContext: '그래프에서 보기: {label}',
   untitledEntity: '이름 없는 엔터티',

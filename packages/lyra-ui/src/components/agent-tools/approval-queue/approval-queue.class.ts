@@ -1,5 +1,6 @@
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
@@ -25,8 +26,8 @@ import { sameApprovalArgs } from '../../../internal/approval-args.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_approvalQueueEmpty, LYRA_DEFAULT_approvalQueueLabel, LYRA_DEFAULT_approvalQueueLimit, LYRA_DEFAULT_approvalQueueOpen, LYRA_DEFAULT_approvalQueuePending, LYRA_DEFAULT_approvalQueuePendingCount, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_approvalQueueEmpty, LYRA_DEFAULT_approvalQueueLabel, LYRA_DEFAULT_approvalQueueLimit, LYRA_DEFAULT_approvalQueueOpen, LYRA_DEFAULT_approvalQueuePending, LYRA_DEFAULT_approvalQueuePendingCount, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type ApprovalRequestStatus = 'pending' | ApprovalDecision;
@@ -83,7 +84,8 @@ export interface LyraApprovalQueueEventMap {
  *   resolves the request or calls `finalizePendingApproval()`/`revertPendingApproval()`.
  * @event lr-approval-close - The nested decision dialog closed, or controlled requests invalidated
  *   its formerly pending selection. `detail: { invocationId, reason }`; invalidation uses
- *   `reason: 'request-invalidated'` after selection and open state are cleared. Non-cancelable.
+ *   `reason: 'request-invalidated'` after selection and open state are cleared, and a dialog that
+ *   could not be loaded uses `reason: 'load-failed'`. Non-cancelable.
  * @csspart base - The root queue wrapper.
  * @csspart heading-row - The heading and pending-count row.
  * @csspart heading - The visible queue heading.
@@ -95,6 +97,7 @@ export interface LyraApprovalQueueEventMap {
  * @csspart request-id - The stable request id.
  * @csspart status - The request status badge.
  * @csspart empty - The empty state.
+ * @csspart load-error - Notice that the review dialog could not be loaded; open the request again to retry.
  * @csspart limit - Localized notice shown when `requests` exceeds the 500-row render ceiling.
  * @cssprop [--lr-approval-queue-selected-border-color=var(--lr-color-brand)] - Selected request border.
  * @cssprop [--lr-approval-queue-row-hover-bg=var(--lr-color-surface-raised)] - Hover background of a `[part="request"]` row.
@@ -107,6 +110,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     approvalQueueEmpty: LYRA_DEFAULT_approvalQueueEmpty,
     approvalQueueLabel: LYRA_DEFAULT_approvalQueueLabel,
     approvalQueueLimit: LYRA_DEFAULT_approvalQueueLimit,
@@ -116,6 +120,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     confirmApproved: LYRA_DEFAULT_confirmApproved,
     confirmDenied: LYRA_DEFAULT_confirmDenied,
     statusUnknown: LYRA_DEFAULT_statusUnknown,
+    toolTimelineLoadError: LYRA_DEFAULT_toolTimelineLoadError,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -160,6 +165,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   @query('[part="count"]') private countEl?: HTMLElement;
 
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly lazyParts = new LazyPartFailures(this, () => this.sink, () => this.localize('toolTimelineLoadError'));
   /** Decisions awaiting the host's resolved request: the dialog proposing one, then `'committed'`
    *  once that dialog closed with it. */
   private readonly decisions = new Map<string, LyraToolApprovalDialog | 'committed'>();
@@ -261,7 +267,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.selectedRequest) ensureLazyChildren(this, 'approval-queue');
+    this.loadDialog();
     this.nestedCloseInvocationId = null;
     const anchorId = this.focusAnchorId;
     const anchorIndex = this.focusAnchorIndex;
@@ -281,6 +287,29 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       focusFirstAvailable([...rows.slice(startAfter), ...rows.slice(0, beforeCount).reverse(), this.countEl]);
     }
     for (const text of this.settledAnnouncements.splice(0)) this.sink.announcePolite(text);
+  }
+
+  /** Registers the dialog for an open review. A failed load closes the review again, so that the
+   *  next activation of the request is a new attempt. */
+  private loadDialog(): void {
+    const request = this.open ? this.selectedRequest : undefined;
+    if (!request) {
+      if (this.selectedInvocationId === null) this.lazyParts.forget('dialog');
+      return;
+    }
+    const work = loadLazyChildren('approval-queue', this.renderRoot);
+    if (!work) {
+      this.lazyParts.forget('dialog');
+      return;
+    }
+    trackLazyChildLoad(this, work.then((loaded) => {
+      if (loaded) this.lazyParts.forget('dialog');
+      if (loaded || !this.isConnected || !this.open || this.selectedInvocationId !== request.id) return;
+      // Closed before the notice requests its update: an open review would load again at once.
+      this.open = false;
+      this.lazyParts.settle('dialog', false, true);
+      this.emit('lr-approval-close', { invocationId: request.id, reason: 'load-failed' });
+    }));
   }
 
   /** Remembers the focused request (or the dialog's) and queues decided requests this update resolves. */
@@ -446,6 +475,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       ${requests.length > 0
         ? html`<div part="list" role="list">${repeat(requests.slice(0, MAX_RENDERED_REQUESTS), (item) => item.id, (item, index) => this.renderRequest(item, index))}</div>`
         : html`<p part="empty">${this.localize('approvalQueueEmpty')}</p>`}
+      ${this.lazyParts.any ? html`<p part="load-error">${this.localize('toolTimelineLoadError')}</p>` : nothing}
       ${truncated
         ? html`<p part="limit">${this.localize('approvalQueueLimit', undefined, {
               count: this.formatLocaleNumber(MAX_RENDERED_REQUESTS),

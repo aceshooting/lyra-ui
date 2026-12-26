@@ -2,6 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { roundedCenterOf } from '../../../../test/geometry.js';
+import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type {
@@ -723,4 +724,32 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     const politeSink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
     expect(politeSink?.textContent ?? '').to.include(expectedDigit);
   });
+});
+
+it('drops suggestions that cannot be placed, so Enter searches instead of picking an unseen one', async () => {
+  const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input label="Search" .facets=${[{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }]}></lr-search-query-input>`);
+  let failLoad = (): void => {};
+  __setAnchoredOverlayRuntimeLoaderForTesting(() => new Promise((_resolve, reject) => {
+    failLoad = () => reject(new Error('Positioning chunk unavailable'));
+  }));
+  try {
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    input.focus();
+    input.value = 'sta';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await waitUntil(() => input.getAttribute('aria-expanded') === 'true');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+    failLoad();
+    await waitUntil(() => input.getAttribute('aria-expanded') === 'false', 'the unplaced popup closes');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.value).to.equal('sta');
+  } finally {
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+});
+
+it('keeps an explicitly empty host aria-label instead of a computed name', async () => {
+  const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input aria-label=""></lr-search-query-input>`);
+  expect(el.shadowRoot!.querySelector('[part="input"]')!.getAttribute('aria-label')).to.equal('');
 });

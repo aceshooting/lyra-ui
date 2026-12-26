@@ -254,7 +254,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerPaused: 'اسکیننگ روکی گئی ہے۔',
   barcodeScannerDetected: '{format} شناخت ہوا: {value}',
   barcodeScannerNoBarcodeFound: 'منتخب تصویر میں کوئی بارکوڈ نہیں ملا۔',
-  barcodeScannerErrorPermissionDenied: 'کیمرہ تک رسائی مسترد کر دی گئی۔ کیمرہ کی اجازت دیں یا تصویر سے اسکین کریں۔',
+  barcodeScannerErrorPermissionDenied: 'کیمرے تک رسائی مسترد کر دی گئی۔ کیمرے کی اجازت دیں یا تصویر سے اسکین کریں۔',
   barcodeScannerErrorNotFound: 'اس ڈیوائس پر کوئی کیمرہ نہیں ملا۔',
   barcodeScannerErrorNotReadable: 'کیمرہ پہلے سے استعمال میں ہے یا کھولا نہیں جا سکا۔',
   barcodeScannerErrorOverconstrained: 'مطلوبہ کیمرہ ترتیبات اس ڈیوائس پر معاونت یافتہ نہیں ہیں۔',

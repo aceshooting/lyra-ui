@@ -223,6 +223,8 @@ export const styles: CSSResultGroup = [css`
   }
 
 `, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet, css`
+  /* The layer has no size; take back the flex gap after it. */
+  .glass-scroll-layer { margin-inline-end: calc(-1 * var(--lr-space-s)); }
   @media (forced-colors: active) {
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;

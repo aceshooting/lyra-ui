@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} מוצג',
   legendTypeHidden: '{label} מוסתר',
   jumpToLatest: 'עבור אל העדכנית ביותר',
+  schemaViewerIssueLimit: 'מוצגות רק {count} בעיות האימות הראשונות.',
   toolParamBooleanUnset: 'לא מוגדר',
   loadMore: 'טען עוד',
   viewerSearchMatchCount: {
@@ -196,6 +197,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'מוחרג ממעקב',
   envListLimit: 'מוצגות {count} הרשומות הראשונות; עוד {omitted} אינן מוצגות.',
   envListValueHidden: 'ערך מוסתר',
+  entityCardPropertiesLimit: 'מוצגים רק {count} המאפיינים הראשונים.',
   provenanceEntities: 'ישויות',
   flowItemAnnouncement: '{item} ({index} מתוך {total})',
   neighborDirectionIn: 'נכנס',

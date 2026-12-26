@@ -125,7 +125,7 @@ guides and in the component reference uses.
 ### The explicit all-components entry — for exploring
 
 ```js
-import "@aceshooting/lyra-ui/all.js"; // registers every root-included component
+import "@aceshooting/lyra-ui/all.js"; // registers every component
 ```
 
 Convenient in a scratch file, a REPL, or while you are still deciding which components you need.
@@ -136,11 +136,9 @@ Two things to know before you ship it:
 - **It defeats tree-shaking.** The barrel's entire purpose is the side effect of registering every
   tag, so a bundler cannot drop any of it. Importing the barrel to use three components pulls in all
   of them.
-- **It is not actually complete.** `all.js` deliberately skips 15 inventory-designated
-  optional-peer-family tags — the whole chart family (`<lr-chart>` and its typed subclasses, `<lr-box-plot>`,
-  `<lr-histogram>`), plus `<lr-map>`, `<lr-graph>`, `<lr-knowledge-graph-explorer>` and
-  `<lr-geojson-viewer>`. Their peers still load lazily, but those tags are intentionally outside the
-  broad root registration surface and always need their own subpath import.
+- **It includes the chart, map and graph components.** Their optional peers (Chart.js, MapLibre, d3)
+  do not have to be installed: each is imported only when an element first needs it, and without it
+  the element shows its documented localized fallback.
 
 The package root exports library helpers and types without registering components; component
 classes come from their own registration-free `.class.js` subpaths. Import a tag registration entry
@@ -161,15 +159,12 @@ The eleven keys are `agent-tools`, `charts`, `conversation`, `data`, `forms`, `l
 entry registers _and_ re-exports the complete family.
 
 A family barrel is **side-effectful by design**: importing it registers every tag in that family,
-just as `all.js` registers its root-included set. Reach for one when you genuinely use most of a
+just as `all.js` registers every tag in the library. Reach for one when you genuinely use most of a
 family and want a single import; reach for the granular
 `@aceshooting/lyra-ui/components/<lr-tag>.js` path — which is what every example in
 these guides uses — when you do not, **because a barrel cannot be tree-shaken down to the two
 elements you actually render**. Granular entries remain the recommendation for production.
 
-One difference from the root barrel: a family entry **does** register the peer-gated tags its family
-owns — the whole chart family under `charts`, `<lr-map>` under `media`, `<lr-graph>` and
-`<lr-knowledge-graph-explorer>` under `retrieval`, and `<lr-geojson-viewer>` under `viewers`.
 Peers load through dynamic imports when needed; registering a tag does not eagerly load Chart.js,
 MapLibre or d3. When a needed peer is unavailable, components show their documented localized
 fallback.

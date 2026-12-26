@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { attributeOf, closestOf, getRootNodeOf, matchesOf, parentElementOf, querySelectorAllOf, querySelectorOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -196,13 +197,13 @@ export class LyraSectionNav extends LyraElement {
     const scope = this.container;
     if (scope) {
       let matches: NodeListOf<HTMLElement> | undefined;
-      try { matches = scope.querySelectorAll<HTMLElement>(this.effectiveSelector()); } catch { /* Invalid selectors match nothing. */ }
-      const root = scope.getRootNode() as Document | ShadowRoot;
+      try { matches = querySelectorAllOf(scope, this.effectiveSelector()) as NodeListOf<HTMLElement>; } catch { /* Invalid selectors match nothing. */ }
+      const root = getRootNodeOf(scope) as Document | ShadowRoot;
       for (const target of matches ?? []) {
-        if (!isHtmlElement(target) || target === this || target.closest('[hidden],[inert]')) continue;
-        const summary = target.matches('details') ? target.querySelector(':scope > summary') : null;
-        const heading = target.matches(headings) ? target : (summary ?? target).querySelector(headings) ?? summary;
-        const label = target.getAttribute('aria-label')?.trim() || heading?.textContent?.trim();
+        if (!isHtmlElement(target) || target === this || closestOf(target, '[hidden],[inert]')) continue;
+        const summary = matchesOf(target, 'details') ? target.querySelector(':scope > summary') : null;
+        const heading = matchesOf(target, headings) ? target : querySelectorOf(summary ?? target, headings) ?? summary;
+        const label = attributeOf(target, 'aria-label')?.trim() || heading?.textContent?.trim();
         if (!label) continue;
         if (!target.id) {
           let id = nextId('section');
@@ -264,8 +265,10 @@ export class LyraSectionNav extends LyraElement {
     event.preventDefault();
     if (!this.container?.contains(target)) return;
     if (!this.withoutOpenDetails) {
-      for (let details = target.closest('details'); details; details = details.parentElement?.closest('details') ?? null) {
-        details.open = true;
+      for (let details = closestOf(target, 'details'); details;) {
+        (details as HTMLDetailsElement).open = true;
+        const parent = parentElementOf(details);
+        details = parent && closestOf(parent, 'details');
       }
     }
     this.focusLease.release();

@@ -125,6 +125,8 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       const runtime = new GraphSourceRuntime(this.host, this.messages, this.options, this);
       this.#runtime = runtime;
       this.#runtimeFailed = false;
+      // The runtime's navigator replaces this one, and with it a focused retry button.
+      runtime.captureSourceActionFocus();
       if (this.#compositionDirty) {
         this.#compositionDirty = false;
         runtime.onCompositionChanged();

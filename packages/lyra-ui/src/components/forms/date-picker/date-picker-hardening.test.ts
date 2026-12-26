@@ -174,6 +174,13 @@ describe('lr-date-picker keyboard paging and caption selects', () => {
     expect(rovingDay(el)).to.equal('2026-06-20');
   });
 
+  it('PageDown lands on the latest enabled day when nothing after the target is enabled', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-05-25" max="2026-06-15"></lr-date-picker>`);
+    pressGridKey(el, 'PageDown');
+    await el.updateComplete;
+    expect(rovingDay(el)).to.equal('2026-06-15');
+  });
+
   it('restores a caption select whose pick leaves the view unchanged', async () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown" months="2"
       value="9999-11-15"></lr-date-picker>`);

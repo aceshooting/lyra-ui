@@ -114,6 +114,14 @@ const LENGTH_CONSTRAINED_TYPES: readonly LyraInputType[] = [
  *  the layout's side. */
 const AUTO_DIRECTION_TYPES = new Set<string>(LENGTH_CONSTRAINED_TYPES);
 
+/** What an uncommitted edit goes back to when it is rejected. */
+interface EditCheckpoint {
+  readonly value: string;
+  readonly dirty: boolean;
+  /** Whether `value` was still waiting for `lr-input-settled` when the edit began. */
+  readonly settling?: boolean;
+}
+
 export interface LyraInputEventMap {
   input: InputEvent;
   change: Event;
@@ -517,7 +525,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return this.defaultValue;
   }
   set defaultValueAlias(next: string) {
-    this.defaultValue = next ?? '';
+    // `null` (a removed attribute) also removes the reflected `value`.
+    this.defaultValue = next;
   }
 
   @state() private touched = false;
@@ -527,10 +536,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   // cancels a pending debounce for.
   private settlingValueFromInput = false;
   private inputGeneration = 0;
-  private editCheckpoint?: { readonly value: string; readonly dirty: boolean };
+  private editCheckpoint?: EditCheckpoint;
   private readonly valueWriteGuard = new VetoWriteGuard();
   private nativeEdit = false;
   private handledNativeValue?: string;
+  /** Composing text was relayed without parsing; `compositionend` still has to commit it. */
+  private compositionPending = false;
+  /** `compositionend` committed the shown text, which some engines report in one more `input`. */
+  private compositionCommitted = false;
   /** Whether the last render had error content (`error-text` or the `error` slot). */
   private renderedSupportingError = false;
 
@@ -538,6 +551,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.editCheckpoint = undefined;
     this.nativeEdit = false;
     this.handledNativeValue = undefined;
+    this.compositionPending = false;
+    this.compositionCommitted = false;
   }
 
   /**
@@ -561,14 +576,21 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return this.editCheckpoint?.value;
   }
 
-  protected writeUserEdit(write: () => void) {
-    const checkpoint = this.editCheckpoint ??= this.captureLiveValueCheckpoint();
+  protected writeUserEdit(write: () => void): EditCheckpoint {
+    const checkpoint = this.editCheckpoint ??= {
+      ...this.captureLiveValueCheckpoint(),
+      settling: this.settledDebounce?.pendingValue === this.value,
+    };
     this.settlingValueFromInput = true;
     try { write(); } finally { this.settlingValueFromInput = false; }
     return checkpoint;
   }
 
-  protected commitUserEdit(value: string, checkpoint = this.editCheckpoint ?? this.captureLiveValueCheckpoint(), event?: Event): boolean {
+  protected commitUserEdit(
+    value: string,
+    checkpoint: EditCheckpoint = this.editCheckpoint ?? this.captureLiveValueCheckpoint(),
+    event?: Event,
+  ): boolean {
     const ownedCheckpoint = this.editCheckpoint === checkpoint;
     const wasConnected = this.isConnected;
     const initialDocument = this.ownerDocument;
@@ -591,8 +613,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       } finally {
         this.settlingValueFromInput = false;
       }
-      // The rollback owns the value now, so the rejected one must not settle later.
-      this.settledDebounce?.cancel();
+      // The rejected value must not settle later; an accepted one that it replaced still does.
+      if (checkpoint.settling && !invalidated) this.feedSettledDebounce(checkpoint.value);
+      else this.settledDebounce?.cancel();
       if (this.inputEl) this.inputEl.value = this.nativeInputText;
     }
     if (!accepted) {
@@ -704,8 +727,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.cleanTextValid = false;
     this.clearEditCheckpoint();
     this.nativeText.invalidate();
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
   }
 
   /** @internal The `type` the internal native `<input>` renders with. A subclass rendering a
@@ -718,6 +741,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   /** @internal The text the internal native `<input>` shows for the current `value`. */
   protected get nativeInputText(): string {
     return this.value;
+  }
+
+  /** @internal Whether an edit rewrites the native text, which must then wait for a composition. */
+  protected get rewritesNativeText(): boolean {
+    return false;
   }
 
   /** @internal Converts the internal native `<input>`'s text into the `value` it edits. */
@@ -1227,6 +1255,34 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   private onInput = (event: InputEvent): void => {
     const input = this.editableInput(event);
     if (!input) return;
+    if (this.rewritesNativeText) {
+      // Rewriting the text mid-composition breaks the IME; `compositionend` commits it.
+      if (event.isComposing) {
+        this.compositionPending = true;
+        relayNativeEvent(this, event);
+        return;
+      }
+      const committed = this.compositionCommitted && input.value === this.nativeInputText;
+      this.compositionPending = false;
+      this.compositionCommitted = false;
+      if (committed) {
+        relayNativeEvent(this, event);
+        return;
+      }
+    }
+    this.commitNativeEdit(input, event);
+  };
+
+  private onCompositionEnd = (event: CompositionEvent): void => {
+    if (!this.compositionPending) return;
+    this.compositionPending = false;
+    const input = this.editableInput(event);
+    if (!input) return;
+    this.commitNativeEdit(input);
+    this.compositionCommitted = true;
+  };
+
+  private commitNativeEdit(input: HTMLInputElement, event?: InputEvent): void {
     const generation = ++this.inputGeneration;
     const text = input.value;
     let caret: number | null = null;
@@ -1240,11 +1296,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
     this.afterNativeInput(text, caret);
     const value = this.value;
-    relayNativeEvent(this, event);
+    if (event) relayNativeEvent(this, event);
     this.emit('lr-input', { value });
     if (generation !== this.inputGeneration) return;
     this.feedSettledDebounce(value);
-  };
+  }
 
   protected changeDetail(value: string): { value: string } {
     return { value };
@@ -1523,6 +1579,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             @focus=${this.onFocus}
             @blur=${this.onBlur}
             @keydown=${this.onKeyDown}
+            @compositionend=${this.onCompositionEnd}
           />${this.renderBuiltInActions()}${canClear
             ? html`<span class="clear-action"><button
                 part="clear-button"

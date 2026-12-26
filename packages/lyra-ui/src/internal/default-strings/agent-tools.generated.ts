@@ -215,7 +215,6 @@ export const LYRA_DEFAULT_schemaViewerEmpty: LyraMessage = 'No schema available'
 export const LYRA_DEFAULT_schemaViewerIncomplete: LyraMessage = 'Some parts of this schema were too large or could not be read, and are not shown.';
 export const LYRA_DEFAULT_schemaViewerIssueError: LyraMessage = 'Error:';
 export const LYRA_DEFAULT_schemaViewerIssueInfo: LyraMessage = 'Note:';
-export const LYRA_DEFAULT_schemaViewerIssueLimit: LyraMessage = 'Only the first {count} validation issues are shown.';
 export const LYRA_DEFAULT_schemaViewerIssueWarning: LyraMessage = 'Warning:';
 export const LYRA_DEFAULT_schemaViewerLabel: LyraMessage = 'Schema viewer';
 export const LYRA_DEFAULT_schemaViewerLimit: LyraMessage = 'Only the first {count} schema nodes are shown.';

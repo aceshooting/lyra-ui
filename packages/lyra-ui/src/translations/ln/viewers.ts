@@ -175,7 +175,7 @@ const strings: LyraLocaleStrings = {
     one: 'Eloko {count}',
     other: 'Biloko {count}',
   },
-  geojsonViewMissingMapLibrary: 'Installer peer maplibre-gl mpo na kolakisa fichier oyo na carte. GeoJSON brut nde ezali kolakisama na esika na yango.',
+  geojsonViewMissingMapLibrary: 'Tyá paquet maplibre-gl ya option mpo na kolakisa fichier oyo na carte. GeoJSON brut nde ezali kolakisama na esika na yango.',
   documentCompareNoVersion: 'Version moko te epesami.',
   documentCompareLabel: 'Kokokanisa mikanda',
   documentCompareOldVersion: 'Version ya kala',

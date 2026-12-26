@@ -43,6 +43,23 @@ describe('log-viewer-model properties', () => {
     );
   });
 
+  it('every admitted search finishes quickly on a line built to make it backtrack', () => {
+    const atom = fc.constantFrom('a', 'A', 'aA', 'AAAAAAAA', 'aAaAaAaA', '[ab]', '\\w', '.', '(a|aA)', '(?:A|b)', '(a)');
+    const quantifier = fc.constantFrom('', '', '?', '{0,5}', '{0,25}', '{1,40}', '{0,99}', '+', '*');
+    const searches = fc.array(fc.tuple(atom, quantifier), { minLength: 1, maxLength: 12 })
+      .map((parts) => `${parts.map(([text, suffix]) => text + suffix).join('')}!`);
+    const line = 'a'.repeat(400);
+    fc.assert(
+      fc.property(searches, (search) => {
+        const matcher = compileLogMatcher(search, true);
+        const start = performance.now();
+        expect(findTextMatches(line, matcher).length).to.equal(0);
+        expect(performance.now() - start, search).to.be.lessThan(1_000);
+      }),
+      propertyRuns(1_000),
+    );
+  });
+
   it('normalizeLogLevels always returns unique canonical LyraLogLevel values', () => {
     fc.assert(
       fc.property(fc.array(fc.oneof(fc.constantFrom(...LOG_LEVELS), fc.string({ maxLength: 12 })), { maxLength: 20 }), (raw) => {

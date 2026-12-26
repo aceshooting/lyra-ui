@@ -463,6 +463,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private baseElement: HTMLElement | null = null;
   private virtualList: LyraVirtualList | null = null;
   private virtualListLoad?: Promise<void>;
+  /** The comparison for which the list element could not be loaded; all its lines are rendered. */
+  private virtualListFailedFor?: LyraDiffOp[];
   private virtualRowIndexByOpIndex?: Map<number, number>;
   private virtualScroller: Element | undefined;
   private hostHadExternalBlockSize = false;
@@ -485,15 +487,22 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private loadVirtualList: () => Promise<unknown> = () => import('../../lr-virtual-list.js');
 
+  private get virtualListUnavailable(): boolean {
+    return this.virtualListFailedFor === this.diffOps && !customElements.get(tag('virtual-list'));
+  }
+
   private ensureVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.virtualListLoad) return;
     let load!: Promise<void>;
+    const ops = this.diffOps;
     load = (async () => {
       try {
         await this.loadVirtualList();
         if (this.isConnected) this.requestUpdate();
       } catch {
-        // Chunk load failure falls back cleanly; a later render may retry.
+        // A list that never upgrades would stay empty; the next comparison tries again.
+        this.virtualListFailedFor = ops;
+        if (this.isConnected) this.requestUpdate();
       } finally {
         if (this.virtualListLoad === load) this.virtualListLoad = undefined;
       }
@@ -960,7 +969,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private async scrollOpIndexIntoView(index: number, isCurrent = this.scrollAuthority(), end = index): Promise<boolean> {
     await this.revealOps(this.diffOps.slice(index, Math.max(index, end) + 1));
     if (!isCurrent()) return false;
-    if (this.virtualList && this.virtualRowIndexByOpIndex) {
+    if (typeof this.virtualList?.scrollToIndex === 'function' && this.virtualRowIndexByOpIndex) {
       const rowIndex = this.virtualRowIndexByOpIndex.get(index);
       if (rowIndex !== undefined) {
         this.virtualList.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
@@ -1381,7 +1390,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           this.unifiedVirtualCache = undefined;
         }
       }
-      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD) {
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.virtualListUnavailable) {
         this.ensureVirtualList();
         this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
         if (this.lastRenderedVirtualSource === cached.source) {
@@ -1510,7 +1519,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           this.splitVirtualCache = undefined;
         }
       }
-      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD) {
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.virtualListUnavailable) {
         this.ensureVirtualList();
         this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
         if (this.lastRenderedVirtualSource === cached.source) {

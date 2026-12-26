@@ -320,8 +320,16 @@ function parseOneLocalizedDate(raw: string, locale: string): Date | null {
   const groups = text.match(/\d+/g) ?? [];
   if (!hasForeignLetters(text, patterns.letters, locale)) return numericDate(groups, locale);
   if (groups.length === 3) return null;
-  const timestamp = Date.parse(text);
-  return Number.isNaN(timestamp) ? null : new Date(timestamp);
+  // A timestamp names the calendar day it is written with; its time and zone must not move that day.
+  const isoDay = /^(\d{4}-\d{2}-\d{2})T\d/.exec(text)?.[1];
+  if (isoDay) return parseISO(isoDay);
+  const dayText = text.replace(/(\d{4}\D*?)\s\d{1,2}:\d{2}.*$/, '$1');
+  const timestamp = Date.parse(dayText);
+  if (Number.isNaN(timestamp)) return null;
+  const date = new Date(timestamp);
+  // `Date.parse()` turns "Feb 30" into March 2: the written day has to survive.
+  const day = groups.find((group) => group.length <= 2);
+  return day === undefined || Number(day) === date.getDate() ? date : null;
 }
 
 function parseExplicitDate(text: string, dateFormat: LyraDateInputFormat): string | null {

@@ -1408,8 +1408,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   override formResetCallback(): void {
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
     this.partial = false;
     this.resetDigitBuffer();
   }

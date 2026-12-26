@@ -50,8 +50,8 @@ instead of guessing.
 
 - **Register one stable tag path per tag**:
   `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. Root `@aceshooting/lyra-ui`
-  registers nothing; `all.js` omits optional-peer tags (charts, maps, graphs;
-  `references/shared/imports-and-registration.md`).
+  registers nothing; `all.js` registers every tag, so keep it out of production bundles
+  (`references/shared/imports-and-registration.md`).
 - **Style via tokens and the style API.** Compose look, surface, density, mode and accent via the
   style API or `data-lr-*`; tune components via documented `--lr-*` tokens
   (`references/shared/styles-and-tokens.md`, `references/tokens.md`).

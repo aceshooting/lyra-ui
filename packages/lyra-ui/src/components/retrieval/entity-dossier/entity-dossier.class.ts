@@ -41,7 +41,7 @@ import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../int
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_provenancePanelLabel } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`name` values, so a
@@ -166,6 +166,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     details: LYRA_DEFAULT_details,
     neighborListLabel: LYRA_DEFAULT_neighborListLabel,

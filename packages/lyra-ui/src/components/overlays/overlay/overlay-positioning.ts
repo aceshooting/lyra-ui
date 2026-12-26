@@ -1,3 +1,5 @@
+import { attributeOf, childrenOf, localNameOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
+
 /** Bounded node walk budget when checking slotted content for pending custom-element updates. */
 const MAX_CONTENT_SCAN_NODES = 64;
 /** Maximum number of follow-up passes for nested custom elements mounted by an outer update. */
@@ -28,14 +30,15 @@ function collectPendingContentUpdates(host: Element): PendingContentUpdates {
   let needsMicrotask = false;
   const queue: Element[] = [];
   for (const child of host.children) {
-    if (child.getAttribute('slot') === 'trigger') continue;
+    if (attributeOf(child, 'slot') === 'trigger') continue;
     queue.push(child);
   }
   let visited = 0;
   while (queue.length > 0 && visited < MAX_CONTENT_SCAN_NODES) {
     const element = queue.shift()!;
     visited += 1;
-    if (element.localName.includes('-')) {
+    if (localNameOf(element).includes('-')) {
+      const shadow = shadowRootOf(element);
       const candidate = element as UpdateAwareElement;
       if ('isUpdatePending' in candidate) {
         if (candidate.isUpdatePending === true && isThenable(candidate.updateComplete)) {
@@ -43,19 +46,19 @@ function collectPendingContentUpdates(host: Element): PendingContentUpdates {
         }
       } else if (isThenable(candidate.updateComplete)) {
         promises.push(Promise.resolve(candidate.updateComplete).catch(() => {}));
-      } else if (!element.shadowRoot && element.childNodes.length === 0) {
+      } else if (!shadow && element.childNodes.length === 0) {
         // An empty custom element without `updateComplete` may populate asynchronously on a
         // microtask right after being appended before `showAt()`.
         needsMicrotask = true;
       }
-      if (element.shadowRoot) {
-        for (const shadowChild of element.shadowRoot.children) {
+      if (shadow) {
+        for (const shadowChild of shadow.children) {
           if (visited + queue.length >= MAX_CONTENT_SCAN_NODES) break;
           queue.push(shadowChild);
         }
       }
     }
-    for (const child of element.children) {
+    for (const child of childrenOf(element)) {
       if (visited + queue.length >= MAX_CONTENT_SCAN_NODES) break;
       queue.push(child);
     }

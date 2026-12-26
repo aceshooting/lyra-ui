@@ -172,7 +172,7 @@ const strings: LyraLocaleStrings = {
   geojsonViewFeatureCount: {
     other: 'feature {count} ခု',
   },
-  geojsonViewMissingMapLibrary: 'ဤဖိုင်ကို မြေပုံပေါ်တွင်ပြရန် ရွေးချယ်နိုင်သော maplibre-gl peer ကို ထည့်သွင်းပါ။ ယခုအစား မူရင်း GeoJSON ကို ပြနေသည်။',
+  geojsonViewMissingMapLibrary: 'ဤဖိုင်ကို မြေပုံပေါ်တွင်ပြရန် ရွေးချယ်နိုင်သော maplibre-gl ပက်ကေ့ဂျ် ကို ထည့်သွင်းပါ။ ယခုအစား မူရင်း GeoJSON ကို ပြနေသည်။',
   documentCompareNoVersion: 'ဗားရှင်း မပေးထားပါ။',
   documentCompareLabel: 'စာတမ်း နှိုင်းယှဉ်မှု',
   documentCompareOldVersion: 'ဗားရှင်းဟောင်း',

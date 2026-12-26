@@ -5,7 +5,13 @@ import {
   createXmlComplexityInspectorFactory,
   type ZipEntryInspector,
 } from '../../../internal/zip-resource-guard.js';
-import { admitDelimitedSpreadsheet, isMarkupSpreadsheet, isTextBehindMarkup } from './spreadsheet-text-guard.js';
+import {
+  admitDelimitedSpreadsheet,
+  admitTextBehindMarkup,
+  decodeMarkupSpreadsheet,
+  isMarkupSpreadsheet,
+  isTextBehindMarkup,
+} from './spreadsheet-text-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
 const DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -536,6 +542,53 @@ function createOdsComplexityInspector(
   };
 }
 
+/**
+ * SheetJS decodes any part that opens with a UTF-16 byte order mark, so such a part is counted as
+ * one byte per character. A part without the mark passes through unchanged.
+ */
+function countUtf16Markup(inspector: ZipEntryInspector): ZipEntryInspector {
+  const head: number[] = [];
+  let encoding: 'pending' | 'bytes' | 'le' | 'be' = 'pending';
+  let low: number | undefined;
+  const narrow = (chunk: Uint8Array): Uint8Array => {
+    const characters = new Uint8Array((chunk.length + 1) >> 1);
+    let length = 0;
+    for (const byte of chunk) {
+      if (low === undefined) {
+        low = byte;
+        continue;
+      }
+      const code = encoding === 'le' ? low | (byte << 8) : (low << 8) | byte;
+      characters[length++] = code < 0x80 ? code : 0x80;
+      low = undefined;
+    }
+    return characters.subarray(0, length);
+  };
+  const forward = (chunk: Uint8Array): void => inspector.write(encoding === 'bytes' ? chunk : narrow(chunk));
+  return {
+    write(chunk) {
+      if (encoding !== 'pending') {
+        forward(chunk);
+        return;
+      }
+      let index = 0;
+      while (head.length < 2 && index < chunk.length) head.push(chunk[index++]!);
+      if (head.length < 2) return;
+      if (head[0] === 0xff && head[1] === 0xfe) encoding = 'le';
+      else if (head[0] === 0xfe && head[1] === 0xff) encoding = 'be';
+      else {
+        encoding = 'bytes';
+        inspector.write(Uint8Array.from(head));
+      }
+      if (index < chunk.length) forward(chunk.subarray(index));
+    },
+    close() {
+      if (encoding === 'pending' && head.length > 0) inspector.write(Uint8Array.from(head));
+      inspector.close();
+    },
+  };
+}
+
 export interface XlsxResourceGuardOptions {
   signal?: AbortSignal;
   maxXmlNodes?: number;
@@ -614,7 +667,8 @@ export async function assertXlsxArchiveWithinLimits(
       if (name === 'meta-inf/manifest.xml') hasManifest = true;
       else if (name === 'content.xml') hasOdsContent = true;
       else if (name === 'xl/workbook.xml' || name === 'xl/workbook.bin') hasOoxmlWorkbook = true;
-      const inspector = inspectXml(entry)!;
+      const counter = inspectXml(entry)!;
+      const inspector = BINARY_PACKAGE_PART.test(name) ? countUtf16Markup(counter) : counter;
       if (name === 'mimetype') {
         if (entry.uncompressedBytes > MAX_ODS_MIMETYPE_BYTES) return inspector;
         const chunks: Uint8Array[] = [];
@@ -679,23 +733,26 @@ export async function assertXlsxArchiveWithinLimits(
   const bytes = new Uint8Array(source);
   if (isBoundedLegacyBinaryXls(bytes)) return;
   if (isMarkupSpreadsheet(bytes)) {
+    // Counted as SheetJS decodes it: invalid UTF-8 could otherwise hide markup from the counters.
+    const markup = decodeMarkupSpreadsheet(bytes);
     const xmlInspector = inspectXml({
       name: 'workbook.xml',
       compressedBytes: bytes.byteLength,
       uncompressedBytes: bytes.byteLength,
     })!;
     const markupInspector = createOdsComplexityInspector(maxRows, maxCells, true);
-    for (let offset = 0; offset < bytes.byteLength; offset += NON_ZIP_SLICE_BYTES) {
+    for (let offset = 0; offset < markup.bytes.byteLength; offset += NON_ZIP_SLICE_BYTES) {
       if (options.signal?.aborted) {
         throw new DOMException('The operation was aborted.', 'AbortError');
       }
-      const slice = bytes.subarray(offset, Math.min(offset + NON_ZIP_SLICE_BYTES, bytes.byteLength));
+      const slice = markup.bytes.subarray(offset, offset + NON_ZIP_SLICE_BYTES);
       xmlInspector.write(slice);
       markupInspector.write(slice);
     }
     xmlInspector.close();
     markupInspector.close();
-    if (!isTextBehindMarkup(bytes)) return;
+    if (isTextBehindMarkup(markup.text)) admitTextBehindMarkup(markup.text, maxRows, maxCells);
+    return;
   }
   if (!admitDelimitedSpreadsheet(bytes, maxRows, maxCells)) throw new Error('The spreadsheet format is not supported.');
 }

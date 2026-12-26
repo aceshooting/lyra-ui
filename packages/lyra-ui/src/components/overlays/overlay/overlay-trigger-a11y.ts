@@ -1,4 +1,5 @@
 import { composedParentElement } from '../../../internal/active-element.js';
+import { getRootNodeOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 
 // WAI-ARIA 1.2 aria-expanded roles, including inherited support. A semantic role alone does not
@@ -125,10 +126,11 @@ export class OverlayTriggerObserver {
     };
     if (this.mode === 'popover') {
       const roots = new Set<Node>([trigger]);
-      if (trigger.shadowRoot) roots.add(trigger.shadowRoot);
+      const triggerRoot = shadowRootOf(trigger);
+      if (triggerRoot) roots.add(triggerRoot);
       let current: Node | null = control;
       while (current && current !== trigger) {
-        const root: Node = current.getRootNode();
+        const root: Node = getRootNodeOf(current);
         if (root.nodeType !== 11 || !('host' in root)) break;
         roots.add(root);
         current = (root as ShadowRoot).host;
@@ -137,7 +139,8 @@ export class OverlayTriggerObserver {
     } else {
       this.observer.observe(trigger, options);
       for (let node: Element | null = control; node; node = composedParentElement(node)) {
-        if (node.shadowRoot) this.observer.observe(node.shadowRoot, options);
+        const shadow = shadowRootOf(node);
+        if (shadow) this.observer.observe(shadow, options);
         if (node === trigger) break;
       }
     }

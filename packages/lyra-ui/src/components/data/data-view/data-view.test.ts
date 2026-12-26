@@ -757,6 +757,20 @@ describe('<lr-data-view>', () => {
     expect(parsed.querySelector('[part="bar"]')!.getAttribute('fill')).to.equal(getComputedStyle(bar).fill);
   });
 
+  it('still exports the visible chart after a move in the document', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    await waitUntil(() => chart(el)!.shadowRoot?.querySelector('[part="bar"]') != null, 'bars rendered');
+    await chart(el)!.updateComplete;
+    const next = document.createElement('div');
+    el.parentElement!.append(next);
+    next.append(el);
+    await el.updateComplete;
+    await waitUntil(() => chart(el)?.shadowRoot?.querySelector('[part="bar"]') != null, 'the chart is still shown');
+    await chart(el)!.updateComplete;
+    expect(el.exportData('svg').startsWith('<svg')).to.equal(true);
+  });
+
   it('returns standalone SVG from exportData(\'svg\') by default and raw markup when standalone is false', async () => {
     const el = await mount();
     await showView(el, 'bar');

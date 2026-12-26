@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Не вдалося виконати',
   liveToolSteps: 'Використані інструменти: {tools}',
   liveMetrics: 'Відображено за {ms} мс',
+  liveTableRowLimit: 'Показано рядків: {shown} з {total}.',
+  liveTableColumnLimit: 'Показано стовпців значень: {shown} з {total}.',
   liveDashboardReady: 'Інформаційну панель оновлено: {title}',
   livePanelsUpdated: 'Панелі оновлено',
   liveProvisional: 'Чернетка: модель доопрацьовує цю інформаційну панель.',

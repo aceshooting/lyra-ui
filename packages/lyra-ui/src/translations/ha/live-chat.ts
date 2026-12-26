@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'An gaza',
   liveToolSteps: 'Kayan aikin da aka yi amfani da su: {tools}',
   liveMetrics: 'An nuna shi cikin {ms} ms',
+  liveTableRowLimit: 'Ana nuna layuka {shown} cikin {total}.',
+  liveTableColumnLimit: 'Ana nuna ginshiƙan ƙima {shown} cikin {total}.',
   liveDashboardReady: 'An sabunta allon bayanai: {title}',
   livePanelsUpdated: 'An sabunta sassan allon bayanai',
   liveProvisional: 'Daftari: samfurin yana gyara wannan allon bayanai.',

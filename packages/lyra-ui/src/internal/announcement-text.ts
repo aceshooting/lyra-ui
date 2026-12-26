@@ -13,7 +13,7 @@ import {
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 import { afterFrameOrHidden } from './owner-animation-frame.js';
-import { parentNodeOf } from './safe-dom-read.js';
+import { childNodesOf, hasAttributeOf, localNameOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
 
 /** Collects announcement text and follows definitions that can introduce new shadow roots. */
 class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
@@ -72,12 +72,12 @@ export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undef
     if (node.nodeType === 8) return true;
     if (node.nodeType !== 1) return false;
     const element = node as Element;
-    const name = element.localName;
-    if (element.shadowRoot || name.includes('-') || NON_SIMPLE_TEXT_TAGS.has(name)) return false;
+    const name = localNameOf(element);
+    if (shadowRootOf(element) || name.includes('-') || NON_SIMPLE_TEXT_TAGS.has(name)) return false;
     for (let index = 0; index < STYLE_OR_A11Y_ATTRIBUTES.length; index += 1) {
-      if (element.hasAttribute(STYLE_OR_A11Y_ATTRIBUTES[index]!)) return false;
+      if (hasAttributeOf(element, STYLE_OR_A11Y_ATTRIBUTES[index]!)) return false;
     }
-    return walkList(element.childNodes, depth + 1);
+    return walkList(childNodesOf(element), depth + 1);
   };
   return walkList(nodes, 0) ? text.replace(/\s+/g, ' ').trim() : undefined;
 }

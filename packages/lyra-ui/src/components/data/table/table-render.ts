@@ -39,6 +39,7 @@ export interface TableRenderHost<T> {
   readonly sortIndicators: TableSortIndicators;
   readonly selectionMode: TableSelectionMode;
   readonly rowActivation: boolean;
+  readonly stack: TableStackMode;
   readonly stackLayout: TableStackLayout;
   readonly error: boolean;
   readonly groupBy?: ((row: T) => string | number) | undefined;
@@ -266,7 +267,8 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
               ? state.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, multipleRows ? getRowName() : undefined)
               : renderCellContent(col, row);
             const cellBody = editing || !hasBar ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
-            const body = state.stacked && !editing && meta.align === 'end' ? html`<span class="numeric-value">${cellBody}</span>` : cellBody;
+            // Wrapped in both layouts of a table that can stack, so a switch keeps the content and its focus.
+            const body = host.stack !== 'never' && !editing && meta.align === 'end' ? html`<span class="numeric-value">${cellBody}</span>` : cellBody;
             if (col.rowHeader === true) {
               return html`<th
               part="cell"

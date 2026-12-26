@@ -1303,7 +1303,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(),
       barPx: readUntransformedInlineSize(element) || element.getBoundingClientRect().width / scaleX, moved: false,
     };
-    capturePointer(grid, event.pointerId);
+    // Capture waits for the drag threshold: a captured press sends its click to the grid, never to the bar.
+  }
+
+  /** A press that leaves before the threshold keeps its drag, so its release is never missed. */
+  private onPointerLeave(event: PointerEvent): void {
+    if (this.gesture?.pointerId === event.pointerId) capturePointer(this.gesture.element, event.pointerId);
   }
 
   private onLostCapture(event: PointerEvent): void {
@@ -1316,7 +1321,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     gesture.lastX = event.clientX;
     gesture.lastY = event.clientY;
     if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < DRAG_THRESHOLD) return;
-    gesture.moved = true;
+    if (!gesture.moved) {
+      gesture.moved = true;
+      capturePointer(gesture.element, gesture.pointerId);
+    }
     this.updateDrag();
     this.autoscroll();
   }
@@ -1610,6 +1618,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         onPointerDown: event => this.onPointerDown(event),
         onPointerMove: event => this.onPointerMove(event),
         onPointerUp: event => this.onPointerUp(event),
+        onPointerLeave: event => this.onPointerLeave(event),
         onPointerCancel: event => this.onPointerCancel(event),
         onLostCapture: event => this.onLostCapture(event),
         onSplitterDown: event => this.onSplitterDown(event),

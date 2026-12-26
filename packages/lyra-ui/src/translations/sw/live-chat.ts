@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Imeshindwa',
   liveToolSteps: 'Zana zilizotumika: {tools}',
   liveMetrics: 'Imeonyeshwa kwa muda wa {ms} ms',
+  liveTableRowLimit: 'Inaonyesha safu mlalo {shown} kati ya {total}.',
+  liveTableColumnLimit: 'Inaonyesha safu wima za thamani {shown} kati ya {total}.',
   liveDashboardReady: 'Dashibodi imesasishwa: {title}',
   livePanelsUpdated: 'Vidirisha vimesasishwa',
   liveProvisional: 'Rasimu: modeli inarekebisha dashibodi hii.',

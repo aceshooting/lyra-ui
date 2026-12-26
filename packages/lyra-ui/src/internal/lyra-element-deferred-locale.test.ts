@@ -63,6 +63,29 @@ describe('default-English locale fast path', () => {
     expect(hasHydratedLitAncestor(probe)).to.equal(true);
   });
 
+  it('observes nothing for elements in a shadow tree or a page in regional English', async () => {
+    for (const lang of ['en', 'en-GB', 'de']) {
+      const result = await inNewPage<unknown[]>(`
+        document.documentElement.lang = '${lang}';
+        ${PROBE}
+        const outer = document.createElement('div');
+        document.body.append(outer);
+        const inner = create('inner');
+        outer.attachShadow({ mode: 'open' }).append(inner);
+        const probe = create('light');
+        document.body.append(probe);
+        await settle(inner);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        registerLyraLocale('de', { close: 'Schliessen' });
+        outer.lang = probe.lang = 'de';
+        await settle(inner);
+        return [observer, text(inner), text(probe)];
+      `);
+      expect(result, lang).to.deep.equal([lang === 'de', 'Schliessen', 'Schliessen']);
+    }
+  });
+
   it('does not hold an element that was changed and removed in one task', async () => {
     const enrolled = await inNewPage<string[]>(`
       ${PROBE}
@@ -183,6 +206,33 @@ describe('LyraElement when an on-demand chunk cannot be loaded', () => {
       };
     `, { blocked: ['internal/lyra-element-hydration'] });
     expect(result).to.deep.equal({ seeds: ['connect', 'update'], text: 'client', hydrating: false, padding: '7px' });
+  });
+
+  it('replaces the server render when neither Lit nor the hydration chunk can hydrate it', async () => {
+    const result = await inNewPage<Record<string, unknown>>(`
+      ${PROBE}
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(':host { display: block; padding-top: 7px; }');
+      class Served extends LyraElement {
+        static styles = [LyraElement.styles, sheet];
+        static properties = { word: {} };
+        render() { return this.word ?? 'client'; }
+      }
+      customElements.define('served-probe', Served);
+      const served = document.createElement('served-probe');
+      served.attachShadow({ mode: 'open' }).innerHTML =
+        '<style>:host { padding-top: 7px; }</style><!--lit-part--><b>server</b><!--/lit-part-->';
+      document.body.append(served);
+      await settle(served);
+      const first = served.shadowRoot.textContent.trim();
+      served.word = 'changed';
+      await settle(served);
+      return {
+        first, later: served.shadowRoot.textContent.trim(), elements: served.shadowRoot.childElementCount,
+        hydrating: served.hydratingServerShadow, padding: getComputedStyle(served).paddingTop,
+      };
+    `, { blocked: ['internal/lyra-element-hydration'] });
+    expect(result).to.deep.equal({ first: 'client', later: 'changed', elements: 0, hydrating: false, padding: '7px' });
   });
 
   for (const blocked of [[], ['internal/lyra-cross-document-styles']]) {

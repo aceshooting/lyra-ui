@@ -43,7 +43,7 @@ import { tag } from '../../../internal/prefix.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_provenanceChunks, LYRA_DEFAULT_provenanceCommunities, LYRA_DEFAULT_provenanceEmpty, LYRA_DEFAULT_provenancePanelLabel, LYRA_DEFAULT_provenancePanelLimit, LYRA_DEFAULT_provenanceRelationships } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraProvenance {
@@ -178,6 +178,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     provenanceChunks: LYRA_DEFAULT_provenanceChunks,
     provenanceCommunities: LYRA_DEFAULT_provenanceCommunities,
     provenanceEmpty: LYRA_DEFAULT_provenanceEmpty,

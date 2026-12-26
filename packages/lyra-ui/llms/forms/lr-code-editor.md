@@ -81,7 +81,8 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   standard and `forced-colors` palettes) and an accessible list (`part="diagnostics"`) wired into
   the textarea's `aria-describedby`. Entries with invalid lines, unsupported severities, or blank
   messages are ignored. Reassigning the same array reference after mutating it in place is ignored;
-  assign a new array to update diagnostics.
+  assign a new array to update diagnostics. The list shows the first 50; a last row
+  (`diagnostics-limit`) says so when there are more.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width
   shared by the native textarea and text measurement. Explicit property/attribute assignment wins
   over `--lr-code-editor-tab-size`; otherwise the token controls the rendered tab width. Sanitized
@@ -156,7 +157,8 @@ in this family uses), `editor` (the bordered frame and the single scroll viewpor
 numbers, `aria-hidden`, omitted while `withoutLineNumbers`), `diagnostic-marker` /
 `diagnostic-marker-error` / `diagnostic-marker-warning` / `diagnostic-marker-info` (gutter
 markers), `diagnostics` / `diagnostic` / `diagnostic-error` / `diagnostic-warning` /
-`diagnostic-info` / `diagnostic-line` / `diagnostic-message` (accessible diagnostic list),
+`diagnostic-info` / `diagnostic-line` / `diagnostic-message` / `diagnostics-limit` (accessible
+diagnostic list),
 `textarea`, `hint`, `error`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on

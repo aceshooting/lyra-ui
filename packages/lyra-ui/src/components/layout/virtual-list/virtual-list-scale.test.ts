@@ -329,3 +329,26 @@ it('recycles shadow row wrappers in FIFO order across distant jumps without keep
   await settle(keyed);
   expect(targetBtn.isConnected, 'deleted focused button is not kept connected under a recycled slot').to.equal(false);
 });
+
+it('gives a row with its own key new content instead of the state of a row that left', async () => {
+  type Row = { id: string };
+  const rows: Row[] = Array.from({ length: 200 }, (_, index) => ({ id: `id-${index}` }));
+  const renderRow = (row: Row) => html`<details data-id=${row.id}><summary>${row.id}</summary></details>`;
+  for (const keyed of [
+    { items: rows, keyFunction: (row: Row) => row.id },
+    { source: { count: rows.length, itemAt: (index: number) => rows[index]!, keyAt: (index: number) => rows[index]!.id } },
+  ]) {
+    const el = document.createElement('lr-virtual-list') as LyraVirtualList<Row>;
+    Object.assign(el, { ...keyed, renderItem: renderRow, rowHeight: 40 });
+    el.style.setProperty('--lr-virtual-list-height', '200px');
+    (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+    await settle(el);
+    el.shadowRoot!.querySelector<HTMLDetailsElement>('[data-id="id-0"]')!.open = true;
+    const base = el.scrollContainer!;
+    base.scrollTop = 4000;
+    base.dispatchEvent(new Event('scroll'));
+    await settle(el);
+    expect(el.shadowRoot!.querySelectorAll('[data-id="id-100"]').length).to.equal(1);
+    expect(el.shadowRoot!.querySelectorAll('details[open]').length).to.equal(0);
+  }
+});

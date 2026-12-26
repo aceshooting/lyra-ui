@@ -1,4 +1,5 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -169,7 +170,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     for (const record of records) {
       const element = record.target as Element;
       const isItem = element.parentElement === this
-        ? !element.getAttribute('slot')
+        ? !attributeOf(element, 'slot')
         : (assigned ??= new Set(this.assignedItems())).has(element);
       if (!isItem) continue;
       if (record.attributeName === 'role' && this.previousRoles.has(element)) {
@@ -290,7 +291,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
       // slot algorithm, so check the attribute's value rather than its mere
       // presence.
       const elements = Array.from(this.children).filter(
-        (el) => !el.getAttribute('slot')
+        (el) => !attributeOf(el, 'slot')
       );
       this.slottedCount = elements.length;
     }

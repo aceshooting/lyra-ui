@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
     other: 'Unesite najmanje {count} vrijednosti.',
   },
   tokenInputTooMany: {
-    one: 'Ne unosite više od {count} vrijednost.',
+    one: 'Ne unosite više od {count} vrijednosti.',
     few: 'Ne unosite više od {count} vrijednosti.',
     other: 'Ne unosite više od {count} vrijednosti.',
   },

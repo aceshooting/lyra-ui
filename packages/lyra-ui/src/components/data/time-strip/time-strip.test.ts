@@ -688,3 +688,21 @@ it('thins ticks and annotations against the measured track and renders unlabeled
   await strip.updateComplete;
   expect(allParts(strip, 'tick')).to.have.lengthOf(0);
 });
+
+it('thins against its new container after a move', async () => {
+  const parents = await fixture<HTMLDivElement>(html`<div><div style="inline-size: 900px"><lr-time-strip auto-thin max="100"
+    .segments=${segments} .ticks=${Array.from({ length: 21 }, (_, index) => ({ value: index * 5, label: `Tick ${index * 5}` }))}></lr-time-strip></div>
+    <div style="inline-size: 900px"></div></div>`);
+  const strip = parents.querySelector<LyraTimeStrip>('lr-time-strip')!;
+  await strip.updateComplete;
+  await nextFrame();
+  await nextFrame();
+  await strip.updateComplete;
+  const roomy = allParts(strip, 'tick').length;
+  const next = parents.lastElementChild as HTMLElement;
+  next.append(strip);
+  await nextFrame();
+  await nextFrame();
+  next.style.inlineSize = '200px';
+  await waitUntil(() => allParts(strip, 'tick').length < roomy, 'the narrower container thins the ticks');
+});

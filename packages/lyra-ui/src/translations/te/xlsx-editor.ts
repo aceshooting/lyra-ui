@@ -11,7 +11,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorOpen: 'వర్క్‌బుక్ తెరవండి',
   xlsxEditorSave: 'వర్క్‌బుక్ సేవ్ చేయండి',
   xlsxEditorDownload: 'వర్క్‌బుక్ డౌన్‌లోడ్ చేయండి',
-  xlsxEditorUndo: 'రద్దు చేయండి',
+  xlsxEditorUndo: 'చర్యను రద్దు చేయండి',
   xlsxEditorRedo: 'మళ్లీ చేయండి',
   xlsxEditorGrid: '{sheet} లోని గడులు',
   xlsxEditorRow: 'వరుస',
@@ -54,7 +54,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorUnsafeFormula: 'ఈ సూత్రం వర్క్‌బుక్ వెలుపల ఉన్నదాన్ని సూచిస్తుంది, దీనికి అనుమతి లేదు.',
   xlsxEditorUnsupportedFormula: 'ఈ రకమైన సూత్రాన్ని ఇక్కడ రాయలేరు.',
   xlsxEditorTooMuch: 'ఒకేసారి గరిష్ఠంగా {cells} గడులను, ఒక్కో గడిలో గరిష్ఠంగా {characters} అక్షరాలతో మార్చండి.',
-  xlsxEditorNothingToUndo: 'రద్దు చేయడానికి ఏమీ లేదు.',
+  xlsxEditorNothingToUndo: 'రద్దు చేయడానికి చర్యలేవీ లేవు.',
   xlsxEditorNothingToRedo: 'మళ్లీ చేయడానికి ఏమీ లేదు.',
 };
 

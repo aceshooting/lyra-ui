@@ -15,14 +15,17 @@ const isContributorText = (path) =>
   path.startsWith('skills/') ||
   isRootMarkdown(path);
 
-export const FULL_SCOPE = Object.freeze({ runtime: true, packages: true, docsSite: true });
+export const FULL_SCOPE = Object.freeze({ runtime: true, packages: true, docsSite: true, publicApi: true });
 
 export function changeScope(paths) {
   if (!Array.isArray(paths) || paths.length === 0) return FULL_SCOPE;
+  const runtime = paths.some((path) => !isDocsPackageSource(path) && !isContributorText(path));
   return {
-    runtime: paths.some((path) => !isDocsPackageSource(path) && !isContributorText(path)),
+    runtime,
     packages: paths.some((path) => !isContributorText(path)),
     docsSite: paths.some((path) => !isDocsPackageSource(path) && !path.startsWith('.changeset/')),
+    // The public API check compares the change with the version bump that the changesets ask for.
+    publicApi: runtime || paths.some((path) => path.startsWith('.changeset/')),
   };
 }
 
@@ -46,6 +49,6 @@ if (isMainModule(import.meta.url)) {
   const scope = paths === null ? FULL_SCOPE : changeScope(paths);
   console.error(paths === null
     ? 'Change set unavailable: every lane runs.'
-    : `${paths.length} changed path(s): runtime=${scope.runtime} packages=${scope.packages} docs_site=${scope.docsSite}`);
-  process.stdout.write(`runtime=${scope.runtime}\npackages=${scope.packages}\ndocs_site=${scope.docsSite}\n`);
+    : `${paths.length} changed path(s): runtime=${scope.runtime} packages=${scope.packages} docs_site=${scope.docsSite} public_api=${scope.publicApi}`);
+  process.stdout.write(`runtime=${scope.runtime}\npackages=${scope.packages}\ndocs_site=${scope.docsSite}\npublic_api=${scope.publicApi}\n`);
 }

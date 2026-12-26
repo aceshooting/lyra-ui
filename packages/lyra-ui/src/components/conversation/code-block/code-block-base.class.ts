@@ -1,4 +1,5 @@
 import { reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import { hasAttributeOf, localNameOf, nodeTypeOf, parentNodeOf, textContentOf } from '../../../internal/safe-dom-read.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -235,16 +236,17 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   private readSlottedCode(): string {
     let text = '';
     for (const node of this.childNodes) {
-      if (node.nodeType === 3) {
+      const type = nodeTypeOf(node);
+      if (type === 3) {
         // Text nodes, template fragments and elements always report string text.
         text += node.nodeValue!;
-      } else if (node.nodeType === 1) {
+      } else if (type === 1) {
         const element = node as Element;
-        if (element.hasAttribute('slot')) continue;
-        if (element.localName === 'template') {
+        if (hasAttributeOf(element, 'slot')) continue;
+        if (localNameOf(element) === 'template') {
           text += (element as HTMLTemplateElement).content.textContent!;
         } else {
-          text += element.textContent!;
+          text += textContentOf(element)!;
         }
       }
     }
@@ -254,10 +256,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   private isInsideNamedSlotChild(node: Node): boolean {
     let current: Node | null = node;
     while (current && current !== this) {
-      if (current.parentNode === this) {
-        return current.nodeType === 1 && (current as Element).hasAttribute('slot');
-      }
-      current = current.parentNode;
+      const parent: Node | null = parentNodeOf(current);
+      if (parent === this) return nodeTypeOf(current) === 1 && hasAttributeOf(current, 'slot');
+      current = parent;
     }
     return false;
   }
@@ -266,7 +267,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     if (record.target === this) {
       if (record.type !== 'childList') return false;
       const isSlottedElement = (node: Node): boolean =>
-        node.nodeType === 1 && (node as Element).hasAttribute('slot');
+        nodeTypeOf(node) === 1 && hasAttributeOf(node, 'slot');
       return (
         Array.from(record.addedNodes).every(isSlottedElement) &&
         Array.from(record.removedNodes).every(isSlottedElement)

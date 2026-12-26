@@ -1,16 +1,14 @@
+import { hasParquetMagic } from '../../../internal/file-signatures.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { utf8ByteLength } from '../../../internal/utf8.js';
-
-const PARQUET_MAGIC_0 = 0x50; // P
-const PARQUET_MAGIC_1 = 0x41; // A
-const PARQUET_MAGIC_2 = 0x52; // R
-const PARQUET_MAGIC_3 = 0x31; // 1
 
 const MAX_PARQUET_FOOTER_BYTES = 8 * 1024 * 1024;
 const MAX_PARQUET_ROW_GROUPS = 10_000;
 const MAX_PARQUET_PAGES_PER_COLUMN = 10_000;
 const MAX_THRIFT_DEPTH = 32;
 const MAX_THRIFT_COLLECTION = 100_000;
+/** Lists, sets, maps and structs in one metadata stream; each can take a single byte and much more memory. */
+const MAX_THRIFT_CONTAINERS = 1_000_000;
 const MAX_SCHEMA_DEPTH = 64;
 const MAX_DECIMAL_SCALE = 76;
 const MAX_DECIMAL_BINARY_BYTES = 32;
@@ -69,21 +67,13 @@ export interface ParquetTableResult {
 interface ThriftReaderState {
   offset: number;
   readonly end: number;
+  containers?: number;
 }
 
 type ThriftObject = Record<number, unknown>;
 
 function malformed(message = 'The Parquet file is malformed.'): Error {
   return new Error(message);
-}
-
-/** @internal True when `bytes` begins with the 4-byte `PAR1` Parquet magic signature. */
-export function hasParquetMagic(bytes: Uint8Array): boolean {
-  return bytes.length >= 4
-    && bytes[0] === PARQUET_MAGIC_0
-    && bytes[1] === PARQUET_MAGIC_1
-    && bytes[2] === PARQUET_MAGIC_2
-    && bytes[3] === PARQUET_MAGIC_3;
 }
 
 function readVarint(bytes: Uint8Array, state: ThriftReaderState): bigint {
@@ -110,6 +100,20 @@ function zigzagToNumber(value: bigint): number {
   const num = Number(decoded);
   if (!Number.isSafeInteger(num)) throw malformed();
   return num;
+}
+
+function countThriftContainer(state: ThriftReaderState): void {
+  state.containers = (state.containers ?? 0) + 1;
+  if (state.containers > MAX_THRIFT_CONTAINERS) {
+    throw new LyraResourceLimitError('The Parquet metadata contains too many values.');
+  }
+}
+
+/** A collection element. A boolean takes one byte here; only a struct field keeps it in its type. */
+function readThriftElement(bytes: Uint8Array, view: DataView, state: ThriftReaderState, type: number, depth: number): unknown {
+  if (type !== 1 && type !== 2) return readThriftValue(bytes, view, state, type, depth);
+  if (state.offset >= state.end) throw malformed();
+  return bytes[state.offset++] === 1;
 }
 
 function readThriftValue(bytes: Uint8Array, view: DataView, state: ThriftReaderState, type: number, depth: number): unknown {
@@ -140,6 +144,7 @@ function readThriftValue(bytes: Uint8Array, view: DataView, state: ThriftReaderS
     }
     case 9:
     case 10: {
+      countThriftContainer(state);
       if (state.offset >= state.end) throw malformed();
       const header = bytes[state.offset++]!;
       const elemType = header & 0x0f;
@@ -148,11 +153,12 @@ function readThriftValue(bytes: Uint8Array, view: DataView, state: ThriftReaderS
       if (size > MAX_THRIFT_COLLECTION) throw new LyraResourceLimitError('The Parquet metadata collection is too large.');
       const list: unknown[] = [];
       for (let i = 0; i < size; i += 1) {
-        list.push(readThriftValue(bytes, view, state, elemType, depth + 1));
+        list.push(readThriftElement(bytes, view, state, elemType, depth + 1));
       }
       return list;
     }
     case 11: {
+      countThriftContainer(state);
       const size = readVarintNumber(bytes, state);
       if (size > MAX_THRIFT_COLLECTION) throw new LyraResourceLimitError('The Parquet metadata map is too large.');
       if (size === 0) return {};
@@ -161,8 +167,8 @@ function readThriftValue(bytes: Uint8Array, view: DataView, state: ThriftReaderS
       const keyType = kv >>> 4;
       const valType = kv & 0x0f;
       for (let i = 0; i < size; i += 1) {
-        readThriftValue(bytes, view, state, keyType, depth + 1);
-        readThriftValue(bytes, view, state, valType, depth + 1);
+        readThriftElement(bytes, view, state, keyType, depth + 1);
+        readThriftElement(bytes, view, state, valType, depth + 1);
       }
       return {};
     }
@@ -175,6 +181,7 @@ function readThriftValue(bytes: Uint8Array, view: DataView, state: ThriftReaderS
 
 function readThriftStruct(bytes: Uint8Array, view: DataView, state: ThriftReaderState, depth = 0): ThriftObject {
   if (depth > MAX_THRIFT_DEPTH) throw new LyraResourceLimitError('The Parquet metadata is too deeply nested.');
+  countThriftContainer(state);
   const struct: ThriftObject = Object.create(null) as ThriftObject;
   let fieldId = 0;
   while (true) {
@@ -878,7 +885,11 @@ export async function parseParquetBuffer(
           }
           chargedDuringDecode = true;
         } else if (encoding === ENCODING_RLE && col.type === TYPE_BOOLEAN) {
-          const rleStart = pageType === PAGE_DATA_V1 ? valueOffset + 4 : valueOffset;
+          // Both page versions put the run length first; a V2 page from a writer that omits it is still read.
+          const prefixed = pageType === PAGE_DATA_V1 || (valueBytes.length >= valueOffset + 4
+            && new DataView(valueBytes.buffer, valueBytes.byteOffset, valueBytes.byteLength).getUint32(valueOffset, true)
+              === valueBytes.length - valueOffset - 4);
+          const rleStart = prefixed ? valueOffset + 4 : valueOffset;
           if (rleStart > valueBytes.length) throw malformed();
           const bits = decodeRleHybrid(valueBytes, rleStart, valueBytes.length, 1, presentCount).values;
           decodedValues = new Array<string>(presentCount);
@@ -896,7 +907,7 @@ export async function parseParquetBuffer(
           const isPresent = !defLevels || defLevels[i] === col.maxDefLevel;
           const text = isPresent ? decodedValues[presentIndex++]! : '';
           if (!chargedDuringDecode) chargeTextBudget(textBudget, text);
-          rows[rowBase + i]![fieldName] = text;
+          rows[rowBase + valuesRead + i]![fieldName] = text;
         }
         valuesRead += numValues;
       }

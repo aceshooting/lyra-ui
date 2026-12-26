@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} muri',
   legendTypeHidden: '{label} moħbi',
   jumpToLatest: 'Aqbeż għall-aħħar',
+  schemaViewerIssueLimit: 'Qed jintwerew biss l-ewwel {count} problemi ta’ validazzjoni.',
   toolParamBooleanUnset: 'Mhux issettjat',
   loadMore: 'Għabbi aktar',
   viewerSearchMatchCount: {
@@ -212,6 +213,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Injorat',
   envListLimit: 'Qed jintwerew l-ewwel {count} entrati; {omitted} oħra ma jintwerewx.',
   envListValueHidden: 'Valur moħbi',
+  entityCardPropertiesLimit: 'Qed jintwerew biss l-ewwel {count} proprjetajiet.',
   provenanceEntities: 'Entitajiet',
   flowItemAnnouncement: '{item} ({index} minn {total})',
   neighborDirectionIn: 'Deħlin',

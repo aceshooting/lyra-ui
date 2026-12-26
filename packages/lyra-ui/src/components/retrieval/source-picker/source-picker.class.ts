@@ -35,7 +35,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectAllSources, LYRA_DEFAULT_sourcePickerLimit, LYRA_DEFAULT_sourcePickerMatches, LYRA_DEFAULT_sourcePickerReadonlyDescription, LYRA_DEFAULT_sourcePickerSelection } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraSourceEntry {
@@ -154,6 +154,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     noData: LYRA_DEFAULT_noData,
     noMatches: LYRA_DEFAULT_noMatches,
     search: LYRA_DEFAULT_search,

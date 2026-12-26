@@ -81,7 +81,8 @@ absolutely positioned player, set both block insets to reserve space above and b
 canonical upstream-compatible authoring type.
 `getVideoElement(): HTMLVideoElement | undefined` returns the private native element after mount;
 `play(): Promise<void>` applies a pending source assignment before starting native playback and
-returns the native promise, including any rejection. It also applies pending media when called
+returns the native promise, including any rejection. While the player is not in a document it resolves
+without playing. It also applies pending media when called
 on a connected player before its first render settles. Call `player.play()` immediately after
 assigning `player.src` from a click handler and handle rejection as usual. `pause()`,
 `togglePlay()` (alias `toggle()`, matching `lr-av-player`), `toggleMute()`, `seek(time)`, `setPlaybackRate(rate)`, and `setVolume(volume)` proxy

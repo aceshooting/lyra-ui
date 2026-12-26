@@ -21,7 +21,7 @@ import { styles } from './notification-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_notificationListEmpty, LYRA_DEFAULT_notificationListMarkAllRead, LYRA_DEFAULT_notificationListMarkRead, LYRA_DEFAULT_notificationListMarkReadFor, LYRA_DEFAULT_notificationListUnread, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -145,6 +145,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     mediaCardOpenName: LYRA_DEFAULT_mediaCardOpenName,
     notificationListEmpty: LYRA_DEFAULT_notificationListEmpty,
     notificationListMarkAllRead: LYRA_DEFAULT_notificationListMarkAllRead,

@@ -781,8 +781,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   override formResetCallback(): void {
     this.autosubmitToken += 1;
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
     this.segmentEditPendingChange = false;
   }
 

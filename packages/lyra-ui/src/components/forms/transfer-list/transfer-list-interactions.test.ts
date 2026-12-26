@@ -67,6 +67,9 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
     const firstMidPos = Number(midRendered[0]?.getAttribute('aria-posinset'));
     expect(firstMidPos >= 240 && firstMidPos <= 255).to.equal(true);
 
+    // The active row scrolled out of the rendered window, so nothing may point at it.
+    expect(availList.hasAttribute('aria-activedescendant')).to.equal(false);
+
     // Sub-row scroll within same window is a clean no-op
     availViewport.scrollTop += 1;
     availViewport.dispatchEvent(new Event('scroll'));

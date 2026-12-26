@@ -110,6 +110,10 @@ finalize with `close('approve'|'deny')` or bounce back by clearing `.pendingActi
 rendered before the built-in Deny/Edit/Approve buttons.
 
 
+Approve stays disabled until the arguments are visible. When the JSON viewer cannot be loaded they
+appear as plain text; arguments without a text form (a circular object, for example) keep Approve
+disabled and show a notice. Deny always works.
+
 **CSS parts:** `backdrop`, `panel`, `header`, `tool-name`, `body`, `args-view`, `args-editor`, `error`,
 `footer`, `deny-button`, `edit-button`, `approve-button`,
 `deny-button-base`, `deny-button-label`, `deny-button-start`, `deny-button-end`,

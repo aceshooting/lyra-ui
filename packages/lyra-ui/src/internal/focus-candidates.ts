@@ -1,6 +1,6 @@
 import { isAriaTrue } from './aria-values.js';
 import { isSvgElement } from './dom-guards.js';
-import { attributeOf, hasAttributeOf, parentElementOf } from './safe-dom-read.js';
+import { attributeOf, hasAttributeOf, localNameOf, matchesOf, parentElementOf } from './safe-dom-read.js';
 
 /** Ancestor steps searched for the `<map>` that makes an `<area href>` a navigation target. */
 const MAX_MAP_ANCESTOR_DEPTH = 256;
@@ -14,26 +14,26 @@ const MAX_MAP_ANCESTOR_DEPTH = 256;
  */
 export function isNativeAction(element: HTMLElement | SVGElement): boolean {
   if (isSvgElement(element)) {
-    return element.localName === 'a' && (
-      element.hasAttribute('href') ||
+    return localNameOf(element) === 'a' && (
+      hasAttributeOf(element, 'href') ||
       element.hasAttributeNS('http://www.w3.org/1999/xlink', 'href')
     );
   }
-  switch (element.localName) {
+  switch (localNameOf(element)) {
     case 'a':
-      return element.hasAttribute('href');
+      return hasAttributeOf(element, 'href');
     case 'area': {
-      if (!element.hasAttribute('href')) return false;
+      if (!hasAttributeOf(element, 'href')) return false;
       let ancestor = parentElementOf(element);
       for (let depth = 0; ancestor && depth <= MAX_MAP_ANCESTOR_DEPTH; depth += 1) {
-        if (ancestor.localName === 'map') return true;
+        if (localNameOf(ancestor) === 'map') return true;
         ancestor = parentElementOf(ancestor);
       }
       return false;
     }
     case 'audio':
     case 'video':
-      return element.hasAttribute('controls');
+      return hasAttributeOf(element, 'controls');
     case 'button':
     case 'embed':
     case 'iframe':
@@ -41,18 +41,18 @@ export function isNativeAction(element: HTMLElement | SVGElement): boolean {
     case 'textarea':
       return true;
     case 'object': {
-      const data = element.getAttribute('data');
+      const data = attributeOf(element, 'data');
       return data !== null && data.trim() !== '';
     }
     case 'input':
       return (element as HTMLInputElement).type !== 'hidden';
     case 'summary':
-      return element.matches('details > summary:first-of-type');
+      return matchesOf(element, 'details > summary:first-of-type');
     default: {
       // `isContentEditable` is inherited. Only an element that explicitly establishes an editing
       // host is an independent semantic action; ordinary descendants belong to that same action.
       const editable = element as HTMLElement;
-      return editable.hasAttribute('contenteditable') &&
+      return hasAttributeOf(editable, 'contenteditable') &&
         editable.isContentEditable &&
         !editable.parentElement?.isContentEditable;
     }

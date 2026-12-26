@@ -18,7 +18,7 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import { styles } from './context-menu.styles.js';
-import { parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -364,7 +364,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
         const node = path[inner];
         if (isElementNode(node) && node.parentElement === entry) child = node;
       }
-      if (!child || child.getAttribute('slot') !== 'trigger') return true;
+      if (!child || attributeOf(child, 'slot') !== 'trigger') return true;
     }
     return false;
   }
@@ -388,7 +388,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     let current: Element | null = contextElement;
     while (current) {
       elements.push(current);
-      if (current.parentElement === this && current.getAttribute('slot') === 'trigger') {
+      if (current.parentElement === this && attributeOf(current, 'slot') === 'trigger') {
         return elements;
       }
       if (current === this) break;

@@ -295,6 +295,17 @@ describe('diagnoseLyraHydration', () => {
     }
   });
 
+  it('reads a form whose control is named like a query method', async () => {
+    const form = document.createElement('form');
+    form.innerHTML = '<input name="querySelectorAll"><lr-button>Save</lr-button>';
+    document.body.append(form);
+    try {
+      expect((await diagnoseLyraHydration(form)).map(({ tag }) => tag)).to.deep.equal(['lr-button']);
+    } finally {
+      form.remove();
+    }
+  });
+
   it('does not borrow the ambient registry for an inert foreign owner document', async () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);

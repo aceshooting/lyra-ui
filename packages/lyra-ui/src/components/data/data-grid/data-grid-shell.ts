@@ -447,6 +447,7 @@ export function renderDataGridShell<Row>(
             })}
           </div>`
         : nothing}
+      ${deps.editing.pasteNotice ? html`<div part="paste-limit">${deps.editing.pasteNotice}</div>` : nothing}
       ${host.loading
         ? html`
             <div part="loading-overlay">

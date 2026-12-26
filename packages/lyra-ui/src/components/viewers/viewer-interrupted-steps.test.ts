@@ -113,9 +113,17 @@ describe('a table that is searched while it loads', () => {
       viewer.withoutHeaderRow = true;
       viewer.src = 'https://example.test/a.csv';
       await waitUntil(() => shownText(viewer).includes('alpha'));
-      await viewer.scrollToAnchor({ kind: 'cell-range', range: 'A1' });
-      viewer.withoutHeaderRow = false;
-      await viewer.updateComplete;
+      const active = (): unknown => viewer.shadowRoot!.querySelector<HTMLElement & { activeItemId: unknown }>('lr-virtual-list')!.activeItemId;
+      for (const [range, row, below] of [['A2', 1, 0], ['A1', 0, '']] as const) {
+        viewer.withoutHeaderRow = true;
+        await viewer.updateComplete;
+        expect(await viewer.scrollToAnchor({ kind: 'cell-range', range })).to.equal(true);
+        await viewer.updateComplete;
+        expect(active(), range).to.equal(row);
+        viewer.withoutHeaderRow = false;
+        await viewer.updateComplete;
+        expect(active(), `${range} under a header`).to.equal(below);
+      }
       expect(viewer.shadowRoot!.querySelectorAll('[part~="header-cell"], [role="columnheader"]').length).to.equal(2);
     });
   });
@@ -152,17 +160,31 @@ describe('API links that change while the page settles', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await viewer.updateComplete;
     expect(open()).to.equal(0);
-    for (let step = 0; step < 8; step += 1) {
+    const native = Element.prototype.scrollIntoView;
+    let late = 0, placed = (): void => {};
+    Element.prototype.scrollIntoView = function (this: Element, ...args) { if (!this.isConnected) late += 1; native.apply(this, args); placed(); };
+    const intents = new Set(['wheel', 'touchmove', 'keydown', 'pointerdown']), waiting: unknown[] = [];
+    const { addEventListener: add, removeEventListener: remove } = window;
+    window.addEventListener = ((...args: Parameters<typeof add>) => { if (intents.has(args[0]) && (args[2] === true || (args[2] as AddEventListenerOptions | undefined)?.capture)) waiting.push(args[1]); add.apply(window, args); }) as typeof add;
+    window.removeEventListener = ((...args: Parameters<typeof remove>) => { const at = waiting.indexOf(args[1]); if (intents.has(args[0]) && at >= 0) waiting.splice(at, 1); remove.apply(window, args); }) as typeof remove;
+    let settling = 0;
+    try { for (let step = 0; step < 8; step += 1) {
       history.replaceState(null, '', operations[0]!);
       const next = await fixture<LyraOpenapiViewer>(litHtml`<lr-openapi-viewer hash-prefix="api"></lr-openapi-viewer>`);
-      next.addEventListener('lr-load', () => { void microtasks(step).then(() => { next.remove(); }); });
+      placed = () => { placed = () => {}; void microtasks(step).then(() => { settling = Math.max(settling, waiting.length); next.remove(); }); };
       next.spec = { ...spec };
       await next.updateComplete;
       await aTimeout(0);
       next.remove();
-      window.dispatchEvent(new KeyboardEvent('keydown'));
-      expect(next.isConnected).to.equal(false);
+      await nextFrame();
+      await nextFrame();
+      expect([late, waiting.length], `step ${step}`).to.deep.equal([0, 0]);
+    } } finally {
+      Element.prototype.scrollIntoView = native;
+      window.addEventListener = add;
+      window.removeEventListener = remove;
     }
+    expect(settling, 'one was removed while it settled').to.be.greaterThan(0);
   });
 });
 
@@ -297,11 +319,17 @@ describe('diagrams', () => {
 it('compares documents with more languages than it reads, and settles only the last jump', async () => {
   const compare = await create<LyraDocumentCompare>('lr-document-compare');
   compare.languages = Object.fromEntries(Array.from({ length: 10_050 }, (_, index) => [`language-${index}`, 'text'])) as never;
+  Object.assign(compare, { oldVersion: { id: 'old', name: 'a.txt', text: 'one\ntwo' }, newVersion: { id: 'new', name: 'a.txt', text: 'one\nthree' } });
   await compare.updateComplete;
-  expect(compare.shadowRoot!.childElementCount).to.be.greaterThan(0);
+  expect(Object.keys(compare.languages!).length).to.equal(10_000);
   for (const view of ['diff', 'side-by-side'] as const) {
     compare.view = view;
     await compare.updateComplete;
+    if (view === 'diff') {
+      const line = { kind: 'line-range', start: 1, end: 1 } as const;
+      await waitUntil(async () => compare.scrollToAnchor(line), 'the difference is shown');
+      expect(await Promise.all([compare.scrollToAnchor(line), compare.scrollToAnchor(line)])).to.deep.equal([false, true]);
+    }
     const older = compare.scrollToAnchor({ kind: 'page', page: 1 });
     const newer = compare.scrollToAnchor('none');
     compare.remove();
@@ -329,7 +357,7 @@ describe('PDF pages of unusual size', () => {
   });
 
   it('comes back to its page after being hidden, also when it is removed on the way', async () => {
-    for (let step = 0; step < 5; step += 1) {
+    for (let step = -1; step < 5; step += 1) {
       const viewer = await create<LyraPdfViewer>('lr-pdf-viewer');
       installFakeLoader(viewer, fakeDocumentWithText(Array.from({ length: 12 }, (_, index) => `page ${index}`)) as never);
       viewer.src = 'https://example.test/a.pdf';
@@ -340,6 +368,15 @@ describe('PDF pages of unusual size', () => {
       await nextFrame();
       await nextFrame();
       viewer.style.display = 'block';
+      if (step < 0) {
+        await waitUntil(() => {
+          const row = listShadowRoot(viewer).querySelector('[data-row-index="5"]')?.getBoundingClientRect(), box = viewer.getBoundingClientRect();
+          return row !== undefined && row.height > 0 && row.top < box.bottom && row.bottom > box.top;
+        }, 'page 6 is in view again');
+        expect(viewer.page).to.equal(6);
+        viewer.remove();
+        continue;
+      }
       for (let frame = 0; frame < step; frame += 1) await nextFrame();
       if (step % 2 === 0) viewer.remove();
       else viewer.src = 'https://example.test/b.pdf';

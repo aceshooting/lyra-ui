@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Đang hiển thị {label}',
   legendTypeHidden: 'Đã ẩn {label}',
   jumpToLatest: 'Đi đến mục mới nhất',
+  schemaViewerIssueLimit: 'Chỉ hiển thị {count} vấn đề xác thực đầu tiên.',
   toolParamBooleanUnset: 'Chưa đặt',
   loadMore: 'Tải thêm',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Đã bỏ qua',
   envListLimit: 'Đang hiển thị {count} mục đầu tiên; {omitted} mục khác không được hiển thị.',
   envListValueHidden: 'Giá trị đã ẩn',
+  entityCardPropertiesLimit: 'Chỉ hiển thị {count} thuộc tính đầu tiên.',
   provenanceEntities: 'Thực thể',
   flowItemAnnouncement: '{item} ({index} trên {total})',
   neighborDirectionIn: 'Hướng vào',

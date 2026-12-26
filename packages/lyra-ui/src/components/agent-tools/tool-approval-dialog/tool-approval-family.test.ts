@@ -35,6 +35,8 @@ describe('tool approval interactions', () => {
       host.addEventListener('lr-approval-decision-request', e => {
         (e as CustomEvent).detail.waitUntil(done);
       });
+      // Approve waits for the viewer that shows the arguments.
+      await waitUntil(() => !(part(dialog, 'approve-button') as HTMLElement & { disabled: boolean }).disabled);
       part(dialog, 'approve-button').click();
       await dialog.updateComplete;
       expect(dialog.pendingAction).to.equal('approve');

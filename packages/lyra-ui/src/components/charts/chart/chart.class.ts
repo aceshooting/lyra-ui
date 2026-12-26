@@ -68,7 +68,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartAxisTotal, LYRA_DEFAULT_chartBandRange, LYRA_DEFAULT_chartBubblePointCoordinates, LYRA_DEFAULT_chartDataLabelsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartLabeledPoint, LYRA_DEFAULT_chartMissingLibrary, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartPointLabel, LYRA_DEFAULT_chartPreparedSummaryZoom, LYRA_DEFAULT_chartPrimaryAxis, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSecondaryAxis, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartSeriesNoData, LYRA_DEFAULT_chartSpatialBin, LYRA_DEFAULT_chartSpatialDensityLegend, LYRA_DEFAULT_chartSpatialHidden, LYRA_DEFAULT_chartSpatialPoint, LYRA_DEFAULT_chartSpatialRadiusDomain, LYRA_DEFAULT_chartSpatialSummary, LYRA_DEFAULT_chartStackTotalsUnavailable, LYRA_DEFAULT_chartSummaryEmpty, LYRA_DEFAULT_chartSummaryWithData, LYRA_DEFAULT_chartTypeBar, LYRA_DEFAULT_chartTypeBubble, LYRA_DEFAULT_chartTypeDoughnut, LYRA_DEFAULT_chartTypeLine, LYRA_DEFAULT_chartTypePie, LYRA_DEFAULT_chartTypePolarArea, LYRA_DEFAULT_chartTypeRadar, LYRA_DEFAULT_chartTypeScatter, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_chartZoomUnavailable, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -224,6 +224,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chart: LYRA_DEFAULT_chart,
     chartAnnotationsUnavailable: LYRA_DEFAULT_chartAnnotationsUnavailable,
     chartAxisTotal: LYRA_DEFAULT_chartAxisTotal,
@@ -436,8 +437,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   #ensureSpatialPlot(): Promise<ChartSpatialPlot> {
     if (this.spatialPlot) return Promise.resolve(this.spatialPlot);
-    if (spatialPlotCtor) return Promise.resolve(this.spatialPlot = this.#createSpatialPlot(spatialPlotCtor));
-    return this.#spatialPlotLoad ??= this.loadSpatialPlot().then(({ ChartSpatialPlot: Loaded }) => {
+    const ready = this.#syncSpatialPlot();
+    if (ready) return Promise.resolve(ready);
+    // The plot is built from the canvas runtime, which can arrive after the spatial code.
+    return this.#spatialPlotLoad ??= Promise.all([
+      this.loadSpatialPlot(), this.lifecycle.withCanvasRuntime(() => Promise.resolve()),
+    ]).then(([{ ChartSpatialPlot: Loaded }]) => {
       spatialPlotCtor = Loaded;
       this.#spatialPlotLoad = undefined;
       return this.spatialPlot ??= this.#createSpatialPlot(Loaded);
@@ -449,7 +454,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   #syncSpatialPlot(): ChartSpatialPlot | undefined {
     if (this.spatialPlot) return this.spatialPlot;
-    if (!spatialPlotCtor) return undefined;
+    if (!spatialPlotCtor || !this.lifecycle.getCanvasRuntime()) return undefined;
     return this.spatialPlot = this.#createSpatialPlot(spatialPlotCtor);
   }
 

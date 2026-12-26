@@ -1,3 +1,4 @@
+import { attributeOf, hasAttributeOf, localNameOf } from './safe-dom-read.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import {
   getActiveNativeModal,
@@ -400,14 +401,14 @@ function isSourceAccessibilityVisible(source: Element, doc: Document): boolean {
   while (current) {
     if (depth > VISIBILITY_FAST_PATH_MAX_DEPTH) return false;
     if (
-      current.hasAttribute('hidden') ||
-      current.hasAttribute('inert') ||
-      isAriaTrue(current.getAttribute('aria-hidden'))
+      hasAttributeOf(current, 'hidden') ||
+      hasAttributeOf(current, 'inert') ||
+      isAriaTrue(attributeOf(current, 'aria-hidden'))
     ) {
       return false;
     }
-    const name = current.localName;
-    if (name === 'area' || name === 'map' || (name === 'details' && !current.hasAttribute('open'))) {
+    const name = localNameOf(current);
+    if (name === 'area' || name === 'map' || (name === 'details' && !hasAttributeOf(current, 'open'))) {
       needsFullWalk = true;
     }
     current = composedParentElement(current);
@@ -486,9 +487,14 @@ function enqueueBatchedAnnouncement(doc: Document, item: BatchedAnnouncementItem
     const eligible = queue.map((entry) => entry.canDeliver(modal));
     // Phase 2 (write-only): commit all eligible DOM additions together.
     const results = queue.map((entry, index) => (eligible[index] ? entry.deliver(modal) : false));
-    // Phase 3: notify callers after all DOM writes have settled.
+    // Phase 3: notify callers after all DOM writes have settled. One throwing callback is reported
+    // and does not keep the others from their result.
     for (let index = 0; index < queue.length; index += 1) {
-      queue[index]!.onResult?.(results[index]!);
+      try {
+        queue[index]!.onResult?.(results[index]!);
+      } catch (error) {
+        if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
+      }
     }
   });
 }

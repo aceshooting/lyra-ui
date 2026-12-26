@@ -13,7 +13,7 @@ const strings: LyraLocaleStrings = {
   chartSecondaryAxis: 'Mhimili wa pili',
   chartPointLabel: 'Nukta {n}',
   chartPointCoordinates: 'x {x}, y {y}',
-  chartBubblePointCoordinates: 'x {x}, y {y}, radius {radius}',
+  chartBubblePointCoordinates: 'x {x}, y {y}, nusu kipenyo {radius}',
   chartBandRange: '{lower} hadi {upper}',
   chartLabeledPoint: '{label}: {coordinates}',
   scatterColorScale: 'Kipimo cha rangi',

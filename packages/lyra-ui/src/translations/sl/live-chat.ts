@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Ni uspelo',
   liveToolSteps: 'Uporabljena orodja: {tools}',
   liveMetrics: 'Izrisano v {ms} ms',
+  liveTableRowLimit: 'Prikazanih je {shown} od {total} vrstic.',
+  liveTableColumnLimit: 'Prikazanih je {shown} od {total} stolpcev vrednosti.',
   liveDashboardReady: 'Nadzorna plošča je posodobljena: {title}',
   livePanelsUpdated: 'Podokna so posodobljena',
   liveProvisional: 'Osnutek: model popravlja to nadzorno ploščo.',

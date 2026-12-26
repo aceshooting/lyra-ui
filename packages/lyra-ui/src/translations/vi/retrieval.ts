@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Một số chủ đề của sơ đồ tư duy đã bị bỏ qua vì đã đạt giới hạn đầu vào.',
   entityDegree: 'Kết nối',
   entityCommunity: 'Cộng đồng',
-  entityCardPropertiesLimit: 'Chỉ hiển thị {count} thuộc tính đầu tiên.',
   focusInGraph: 'Tập trung trong đồ thị',
   focusInGraphWithContext: 'Tập trung trong đồ thị: {label}',
   untitledEntity: 'Thực thể chưa có tên',

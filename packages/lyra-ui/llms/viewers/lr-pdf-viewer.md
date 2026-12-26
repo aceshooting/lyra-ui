@@ -157,7 +157,8 @@ inside a page's text layer — PDF.js creates these imperatively, and they carry
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's
 text layer around one search match), `search-match-active` (the currently active match, also carries
 `search-match`), `page-error` (names the failed page with `pdfViewerPageFailed`, announced politely
-once per page and document), `page-error-visible`, `spinner`, `error`, and `anchor-live-region` (an
+once per page and document), `page-error-visible`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), and `anchor-live-region` (an
 aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is appended
 to the shared document-level polite sink only while the viewer and its composed ancestors are
 exposed to the accessibility tree). The annotation and form parts are `annotation-toolbar`,

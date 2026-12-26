@@ -4,6 +4,8 @@ export function sideEffectsCover(entries, file) {
   if (file.startsWith('./src/translations/') && file.endsWith('.ts') && entries.has('./src/translations/**/*.ts')) return true;
   if (/^\.\/src\/components\/lr-[^/]+\.ts$/u.test(file) && entries.has('./src/components/lr-*.ts')) return true;
   if (/^\.\/dist\/components\/lr-[^/]+\.js$/u.test(file) && entries.has('./dist/components/lr-*.js')) return true;
+  if (/^\.\/src\/ssr\/[^/]+\.ts$/u.test(file) && entries.has('./src/ssr/*.ts')) return true;
+  if (/^\.\/dist\/ssr\/[^/]+\.js$/u.test(file) && entries.has('./dist/ssr/*.js')) return true;
   return false;
 }
 

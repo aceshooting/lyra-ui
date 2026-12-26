@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Sauke tarihin ayyuka',
   terminalHighlightLine: 'Layi {line}',
   terminalOutputTruncated: 'An tsallake wani ɓangare na fitarwa saboda ya wuce iyakar girma.',
-  schemaViewerIssueLimit: 'Ana nuna matsalolin tabbatarwa {count} na farko kawai.',
   schemaViewerIssueError: 'Kuskure:',
   schemaViewerIssueWarning: 'Gargaɗi:',
   schemaViewerIssueInfo: 'Bayani:',

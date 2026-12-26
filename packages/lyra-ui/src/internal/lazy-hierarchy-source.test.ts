@@ -161,6 +161,43 @@ describe('HierarchySourceHostController', () => {
     return { host, cleanup: () => el.remove() };
   }
 
+  it('reports a failed runtime load once and retries it on a forced sync, a new source or an invalidation', async () => {
+    const { host, cleanup } = hostElement();
+    try {
+      let source: object | undefined = {};
+      let attempts = 0;
+      let failures = 0;
+      const sourceHost = new HierarchySourceHostController<string, object>(host, {
+        registerElements: () => { attempts += 1; return Promise.reject(new Error('offline')); },
+        source: () => source,
+        locale: () => 'en',
+        controller: () => ({ normalize: (value) => String(value), onChange: () => {}, accepted: () => {} }),
+        // As a component does: the failure renders, and that render syncs again.
+        loadFailed: () => { failures += 1; sourceHost.sync(); },
+      });
+      const settle = () => sourceHost.settled(() => Promise.resolve(true));
+      sourceHost.sync();
+      await settle();
+      expect([attempts, failures]).to.deep.equal([1, 1]);
+      sourceHost.sync();
+      await settle();
+      expect([attempts, failures]).to.deep.equal([1, 1]);
+      sourceHost.sync(true);
+      await settle();
+      expect([attempts, failures]).to.deep.equal([2, 2]);
+      source = {};
+      sourceHost.sync();
+      await settle();
+      expect([attempts, failures]).to.deep.equal([3, 3]);
+      sourceHost.invalidate();
+      sourceHost.sync();
+      await settle();
+      expect([attempts, failures]).to.deep.equal([4, 4]);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('defers runtime loading until sync with a defined source, wraps lazily, and exposes summary/effects/reveal', async () => {
     const { host, cleanup } = hostElement();
     try {

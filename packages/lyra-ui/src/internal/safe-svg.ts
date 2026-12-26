@@ -136,6 +136,20 @@ function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElem
 }
 
 /**
+ * The id a fragment reaches. Browsers percent-decode it, so `#%61` finds `a`; `null` when the escapes
+ * are not UTF-8, which engines resolve differently.
+ */
+function decodedFragmentId(fragment: string): string | null {
+  try {
+    return fragment
+      .replace(/(?:%[\da-f]{2})+/gi, (escapes) => decodeURIComponent(escapes))
+      .replace(/[\ud800-\udfff]/gu, '\ufffd');
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Strips any `<use>` inside `root` whose same-document reference forms a cycle, exceeds
  * `MAX_SVG_CLONE_USE_DEPTH`, or expands past `MAX_SVG_CLONE_USE_CLONES`. Runs iteratively in
  * O(N + references) and returns `false` if `root` itself is a self-referencing `<use>`.
@@ -143,29 +157,34 @@ function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElem
 function pruneUnsafeSvgUses(root: SVGElement): boolean {
   const byId = new Map<string, Element[]>();
   const uses: Array<{ readonly node: Element; readonly targetId: string; readonly inDefs: boolean }> = [];
+  const toRemove: Element[] = [];
   // `cloneSafeSvgElement` already validated every surviving `<use href>` via `isLocalSvgFragment`.
   const targetIdOf = (element: Element): string | null => {
     if (asciiLower(element.localName) !== 'use') return null;
     const href = element.getAttribute('href');
-    return href ? href.trim().slice(1) : null;
+    return href ? decodedFragmentId(href.trim().slice(1)) : null;
   };
   const walk: Array<{ readonly node: Element; readonly inDefs: boolean }> = [{ node: root, inDefs: false }];
   while (walk.length > 0) {
     const { node, inDefs } = walk.pop()!;
     const local = asciiLower(node.localName);
     const id = node.getAttribute('id');
-    if (id) {
-      const list = byId.get(id);
+    // An id that itself looks escaped can be reached by either spelling.
+    for (const key of new Set(id ? [id, decodedFragmentId(id) ?? id] : [])) {
+      const list = byId.get(key);
       if (list) list.push(node);
-      else byId.set(id, [node]);
+      else byId.set(key, [node]);
     }
     const targetId = targetIdOf(node);
     if (targetId) uses.push({ node, targetId, inDefs });
+    else if (local === 'use' && node.hasAttribute('href')) toRemove.push(node);
     const childInDefs = inDefs || local === 'defs' || local === 'symbol';
     for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
       walk.push({ node: child, inDefs: childInDefs });
     }
   }
+  if (toRemove.includes(root)) return false;
+  for (const node of toRemove.splice(0)) node.remove();
   if (uses.length === 0) return true;
 
   interface Metrics { readonly size: number; readonly height: number }
@@ -254,7 +273,6 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
     return idSummaries.get(startId)!;
   };
 
-  const toRemove: Element[] = [];
   let renderedClones = 0;
   for (const { node, targetId, inDefs } of uses) {
     if (!byId.has(targetId)) continue;

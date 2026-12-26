@@ -40,10 +40,23 @@ export interface TreeItemOwnerContext {
   readonly eagerIconBudget?: { remaining: number };
   /** Present on a row of a windowed tree: its child rows are siblings of it, not rendered inside. */
   readonly childRows?: (item: HTMLElement) => HTMLElement[];
+  /** Present with `childRows`: acts for a row of the data that is not in the document. */
+  readonly rowHost?: TreeRowHost;
   /** Asks the owning tree to push context to child rows this item just rendered or revealed. */
   readonly syncOwner?: (closedBy?: HTMLElement) => void;
   /** Reports local item focus when shadow retargeting prevents the tree from receiving focusin. */
   readonly focusOwner?: (item: HTMLElement) => void;
+}
+
+/** The windowed tree as the stand-in for its unmounted rows. @internal */
+export interface TreeRowHost {
+  readonly element: HTMLElement;
+  /** Whether `item` still represents a row of the data, mounted or not. */
+  current(item: HTMLElement): boolean;
+  /** Dispatches a row event from the tree and applies what the tree does on hearing it. */
+  emit(item: HTMLElement, name: string, detail: unknown): CustomEvent | undefined;
+  /** Scrolls the row into the window and focuses it. */
+  focus(item: HTMLElement): void;
 }
 
 /** An expand or collapse whose after-event is still to come. @internal */
@@ -145,6 +158,7 @@ export function configureTreeItemOwner(
     previous.largeTree === next.largeTree &&
     previous.eagerIconBudget === next.eagerIconBudget &&
     previous.childRows === next.childRows &&
+    previous.rowHost === next.rowHost &&
     previous.syncOwner === next.syncOwner &&
     previous.focusOwner === next.focusOwner &&
     sameAncestry(previous.ancestry, next.ancestry)
@@ -253,6 +267,9 @@ export const TREE_ITEM_OWN_UPDATE_COMPLETE = Symbol('lr-tree-item-own-update-com
 
 /** Drops the rendered content of a row the window left; its next connection renders it again. @internal */
 export const TREE_ITEM_RELEASE = Symbol('lr-tree-item-release');
+
+/** Ends the pending request of a row that left the data or whose tree left the document, without an event. @internal */
+export const TREE_ITEM_CANCEL_REQUEST = Symbol('lr-tree-item-cancel-request');
 
 /** Synchronizes a windowed row's internal expanded state without emitting or calling `syncOwner`. @internal */
 export const TREE_ITEM_SYNC_EXPANDED = Symbol('lr-tree-item-sync-expanded');

@@ -294,7 +294,7 @@ export const styles: CSSResultGroup = [css`
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
   }
   [part~='column-item'] {
-    flex: 0 0 var(--_lr-time-input-column-item-height);
+    flex: 0 0 var(--column-item-height, calc(var(--lr-size-1em) * 2.25));
     display: flex;
     align-items: center;
     justify-content: center;

@@ -82,7 +82,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Sebahagian topik peta minda telah digugurkan kerana had input dicapai.',
   entityDegree: 'Sambungan',
   entityCommunity: 'Komuniti',
-  entityCardPropertiesLimit: 'Hanya {count} sifat pertama dipaparkan.',
   focusInGraph: 'Fokus dalam graf',
   focusInGraphWithContext: 'Fokus dalam graf: {label}',
   untitledEntity: 'Entiti tanpa tajuk',

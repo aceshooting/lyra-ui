@@ -8,6 +8,12 @@ export const styles = css`
     display: block;
     --_lr-agent-run-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
   }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
   [part="base"] {
     display: flex;
     flex-direction: column;

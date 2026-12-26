@@ -1,3 +1,12 @@
+import {
+  attributeOf,
+  childNodesOf,
+  getRootNodeOf,
+  localNameOf,
+  nodeTypeOf,
+  ownerDocumentOf,
+  shadowRootOf,
+} from './safe-dom-read.js';
 import { isAriaTrue } from './aria-values.js';
 import { hasFocusExcludingAttributes, styleExcludesFocusSubtree } from './focus-candidates.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
@@ -12,14 +21,14 @@ const MAX_NODES = 4_096;
 const NON_CONTENT_ELEMENTS = /* @__PURE__ */ new Set(['script', 'style', 'template']);
 
 const computedStyleOf = (element: Element): CSSStyleDeclaration | undefined =>
-  element.ownerDocument.defaultView?.getComputedStyle(element);
+  ownerDocumentOf(element)?.defaultView?.getComputedStyle(element);
 const isHidden = (style: CSSStyleDeclaration | undefined): boolean =>
   style?.visibility === 'hidden' || style?.visibility === 'collapse';
 
 function excludes(element: Element, style: CSSStyleDeclaration | undefined): boolean {
   // The browser-order variant leaves ARIA to the explicit check.
   return hasFocusExcludingAttributes(element, true) ||
-    isAriaTrue(element.getAttribute('aria-hidden')) ||
+    isAriaTrue(attributeOf(element, 'aria-hidden')) ||
     styleExcludesFocusSubtree(style);
 }
 
@@ -42,30 +51,31 @@ export function visibleText(root: Element, exclude?: Node): string {
   let rootHidden: boolean | undefined;
   const read = (node: Node, depth: number, shown: boolean): string => {
     if (node === exclude || depth > MAX_DEPTH || --remaining < 0) return '';
-    if (node.nodeType === Node.TEXT_NODE) return shown ? node.textContent! : '';
-    let children: ArrayLike<Node> = node.childNodes;
+    if (nodeTypeOf(node) === Node.TEXT_NODE) return shown ? node.textContent! : '';
+    let children: ArrayLike<Node> = childNodesOf(node);
     let separator = '';
-    if (node.nodeType === Node.ELEMENT_NODE) {
+    if (nodeTypeOf(node) === Node.ELEMENT_NODE) {
       const element = node as Element;
-      if (NON_CONTENT_ELEMENTS.has(element.localName)) return '';
+      if (NON_CONTENT_ELEMENTS.has(localNameOf(element))) return '';
       if (element !== root) {
         const style = computedStyleOf(element);
         if (excludes(element, style)) return '';
         shown = !isHidden(style) || (rootHidden ??= isHidden(computedStyleOf(root)));
         if (style?.display === 'block') separator = ' ';
-        const ariaLabel = element.getAttribute('aria-label')?.trim();
+        const ariaLabel = attributeOf(element, 'aria-label')?.trim();
         if (shown && ariaLabel) return ariaLabel;
-        const alternative = shown && (element.localName === 'img' || element.localName === 'area')
-          ? element.getAttribute('alt')?.trim()
+        const alternative = shown && (localNameOf(element) === 'img' || localNameOf(element) === 'area')
+          ? attributeOf(element, 'alt')?.trim()
           : undefined;
         if (alternative) return alternative;
       }
-      if (element.shadowRoot) children = element.shadowRoot.childNodes;
-      else if (element.localName === 'slot') {
+      const shadow = shadowRootOf(element);
+      if (shadow) children = shadow.childNodes;
+      else if (localNameOf(element) === 'slot') {
         const assigned = (element as HTMLSlotElement).assignedNodes({ flatten: true });
         if (assigned.length > 0) children = assigned;
       }
-    } else if (node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
+    } else if (nodeTypeOf(node) !== Node.DOCUMENT_FRAGMENT_NODE) {
       return '';
     }
     let text = separator;
@@ -77,8 +87,8 @@ export function visibleText(root: Element, exclude?: Node): string {
 
 /** The elements `aria-labelledby` names on `element`, as id tokens or reflected elements. */
 export function labelledByReferences(element: Element): { ids: Set<string>; elements: Element[] } {
-  const ids = new Set(asciiWhitespaceTokens(element.getAttribute('aria-labelledby') ?? ''));
-  const root = element.getRootNode() as Partial<Document>;
+  const ids = new Set(asciiWhitespaceTokens(attributeOf(element, 'aria-labelledby') ?? ''));
+  const root = getRootNodeOf(element) as Partial<Document>;
   const elements = ids.size
     ? [...ids].flatMap((id) => root.getElementById?.(id) ?? [])
     : [...((element as Element & { ariaLabelledByElements?: readonly Element[] | null }).ariaLabelledByElements ?? [])];
@@ -89,7 +99,7 @@ export function labelledByReferences(element: Element): { ids: Set<string>; elem
 export function headingText(heading: Element): string {
   const { elements } = labelledByReferences(heading);
   const text = elements.length
-    ? elements.map((element) => element.getAttribute('aria-label')?.trim() || visibleText(element)).join(' ')
+    ? elements.map((element) => attributeOf(element, 'aria-label')?.trim() || visibleText(element)).join(' ')
     : visibleText(heading);
   return text.trim();
 }

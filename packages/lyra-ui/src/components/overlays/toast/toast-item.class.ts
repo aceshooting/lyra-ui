@@ -1,4 +1,5 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -934,12 +935,12 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       ? slot.assignedNodes({ flatten: true })
       : Array.from(lightDomNodes ?? []).filter(
           (node) =>
-            node.nodeType !== 1 || !(node as Element).getAttribute('slot')
+            node.nodeType !== 1 || !attributeOf(node, 'slot')
         );
     const result = composedAccessibilityTextResult(messageNodes, {
       requireRendered: false,
       shouldPrune: (element) => {
-        const slotName = element.getAttribute('slot');
+        const slotName = attributeOf(element, 'slot');
         if (slotName !== null && slotName !== '') return true;
         if (isActionableElement(element)) return true;
         this.messageUpgrades.observeElement(element);

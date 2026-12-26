@@ -786,7 +786,7 @@ export class LyraRadioGroup extends FormAssociated(
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     // Toolbar controls share this keydown path; only an owned option moves the selection.
     const target = event.target as Partial<Node> | null;
     if (target?.nodeType !== 1 || !this.ownsRadio(target as Element)) return;

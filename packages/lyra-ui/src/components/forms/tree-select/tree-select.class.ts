@@ -373,7 +373,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
 
   /** Optional multi-select reset default used by `formResetCallback()`. While set, it takes
-   *  precedence over the `value` attribute and `defaultValue`. */
+   *  precedence over the `value` attribute; a later `defaultValue` assignment replaces it. */
   @property({ attribute: false })
   get defaultValues(): readonly string[] | undefined {
     return this._defaultValues;
@@ -404,17 +404,25 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
    */
   override get defaultValue(): string | string[] {
     return this.shapeSelection(
-      (this._multiple ? this._defaultValues : undefined) ?? readTreeSelectSelection(super.defaultValue),
+      this._defaultValues ?? readTreeSelectSelection(super.defaultValue),
     );
   }
   override set defaultValue(next: string | readonly string[] | null) {
-    if (typeof next === 'string' || next == null) {
-      super.defaultValue = next;
-      return;
+    if (this._defaultValues !== undefined && !this.readingAttribute) this.defaultValues = readTreeSelectSelection(next);
+    super.defaultValue = typeof next === 'string' || next == null ? next : [...normalizeTreeSelectValues(next)];
+  }
+
+  /** Set while an attribute is applied: the `value` attribute never replaces `defaultValues`. */
+  private readingAttribute = false;
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    const outer = this.readingAttribute;
+    this.readingAttribute = true;
+    try {
+      super.attributeChangedCallback(name, old, value);
+    } finally {
+      this.readingAttribute = outer;
     }
-    const values = normalizeTreeSelectValues(next);
-    if (this._defaultValues !== undefined) this.defaultValues = values;
-    super.defaultValue = [...values];
   }
 
   /** The public shape of a selection in the current mode. */
@@ -628,7 +636,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     this.adornmentObserver.disconnect();
     this.releaseExternalDescription();
     this.teardownPopup(false);
-    this.popupController.cancel();
+    this.cancelTransition();
     this._popupHidden = true;
     this._popupPositioned = false;
     if (this._open) {
@@ -643,7 +651,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     this.releaseExternalDescription();
     if (this.hasUpdated) this.syncExternalDescription();
     this.teardownPopup(false);
-    this.popupController.cancel();
+    this.cancelTransition();
     this._popupPositioned = false;
   }
 
@@ -795,6 +803,12 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     });
   }
 
+  /** Stops a running transition and releases every show() and hide() caller. */
+  private cancelTransition(): void {
+    this.settling = undefined;
+    this.popupController.cancel();
+  }
+
   private hasFocusInside(): boolean {
     const active = deepActiveElementIn(this.ownerDocument);
     return active !== null && composedContains(this, active);
@@ -818,7 +832,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     this._popupHidden = true;
     this._popupPositioned = false;
     this.teardownPopup(shouldRestore);
-    this.popupController.cancel();
+    this.cancelTransition();
     if (!this._open) {
       if (isClosing) this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
       if (this.hasAttribute('open')) this.removeAttribute('open');
@@ -841,7 +855,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
       // running in this direction releases the callers itself.
       this.openVetoed = true;
-      if (!this.settling) this.popupController.cancel();
+      if (!this.settling) this.cancelTransition();
       return;
     }
     const opening = this._open;
@@ -867,7 +881,11 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     }
     if (!this.isConnected || this.openStateGeneration !== generation || opening !== this._open) {
       this.openVetoed = this._open === changed.get('open');
-      if (this.openVetoed) this.popupController.cancel();
+      if (!this.openVetoed) return;
+      // A listener reversed the request. A transition still running the other way is the result, so
+      // it finishes and releases its callers itself.
+      if (this.settling) this.popupController.release(opening ? 'lr-after-show' : 'lr-after-hide');
+      else this.cancelTransition();
       return;
     }
     if (this.openVetoed && this.isInteractionBlocked() && !this._open) {
@@ -897,7 +915,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const anchor = this.triggerElement;
     const popup = this.popupElement;
     if (anchor && popup) {
-      this.stopPlacement = deferredPlaceReady(anchor, popup, {
+      const operation = deferredPlaceReady(anchor, popup, {
         placement: rtlAwarePlacement('bottom-start', this),
         strategy: 'fixed',
         sync: 'width',
@@ -910,6 +928,17 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
             }
           }
         },
+      });
+      this.stopPlacement = operation;
+      void operation.ready.then((positioned) => {
+        if (positioned || this.stopPlacement !== operation || !this._open || !this.isConnected) return;
+        // The popup stays concealed without a position, so it closes instead of staying open unseen.
+        const generation = this.openStateGeneration + 1;
+        this.forceCloseOpenState();
+        emitPopupEvent(this, 'lr-hide', false);
+        void this.updateComplete.then(() => {
+          if (!this._open && this.openStateGeneration === generation) emitPopupEvent(this, 'lr-after-hide', false);
+        });
       });
     }
   }
@@ -1401,6 +1430,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
           : nothing}
       </div>
       ${renderTreeSelectPopup({
+        disabled: this.effectiveDisabled,
         popupId: this.popupId,
         treeId: this.treeId,
         rowIdPrefix: this.rowIdPrefix,

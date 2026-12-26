@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Nokre emne i tankekartet vart utelatne fordi ei inndatagrense vart nådd.',
   entityDegree: 'Koplingar',
   entityCommunity: 'Fellesskap',
-  entityCardPropertiesLimit: 'Berre dei første {count} eigenskapane blir viste.',
   focusInGraph: 'Fokuser i grafen',
   focusInGraphWithContext: 'Fokuser i grafen: {label}',
   untitledEntity: 'Entitet utan namn',

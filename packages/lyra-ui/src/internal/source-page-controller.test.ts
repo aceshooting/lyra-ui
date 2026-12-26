@@ -813,6 +813,24 @@ it('asks for page 1 first and throws when a provider reads the removed zero-base
   } finally { test.disconnect(); }
 });
 
+it('does not blame a provider for the same rows after a new revision, another callback, or a query without a text', async () => {
+  const test = setup(); const source = provider(8); test.bind(source);
+  source.query = async () => ({ total: 8, rows: [record(0), record(1)] });
+  const ask = (query: object, page: number) => test.control.request(query as { search: string }, page, 2);
+  try {
+    const warnings = await captureKeyedWarnings({ captures: (key) => key.startsWith('lyra-repeated-source-page') }, async () => {
+      await ask({ search: 'rev' }, 1);
+      test.bind(source, 2);
+      expect(await ask({ search: 'rev' }, 2)).to.equal(true);
+      await ask({ search: 'filter', filter: () => true }, 1);
+      await ask({ search: 'filter', filter: () => false }, 2);
+      expect(await ask({ search: 'big', size: 1n }, 1)).to.equal(true);
+      expect(await ask({ search: 'big', size: 1n }, 2)).to.equal(true);
+    });
+    expect(warnings.length).to.equal(0);
+  } finally { test.disconnect(); }
+});
+
 it('reports a provider that answers two pages with the same rows', async () => {
   const test = setup(); const source = provider(8); test.bind(source);
   const captures = (key: string) => key === 'lyra-repeated-source-page:div';

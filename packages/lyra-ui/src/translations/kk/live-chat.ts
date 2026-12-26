@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Сәтсіз аяқталды',
   liveToolSteps: 'Қолданылған құралдар: {tools}',
   liveMetrics: 'Көрсету уақыты: {ms} ms',
+  liveTableRowLimit: '{total} жолдың {shown} жолы көрсетілген.',
+  liveTableColumnLimit: '{total} мән бағанының {shown} бағаны көрсетілген.',
   liveDashboardReady: 'Деректер тақтасы жаңартылды: {title}',
   livePanelsUpdated: 'Панельдер жаңартылды',
   liveProvisional: 'Нобай: модель осы деректер тақтасын әлі түзетіп жатыр.',

@@ -93,7 +93,9 @@ describe('a jump or a search that a newer request overtakes', () => {
         if (tag === 'lr-pdf-viewer') installFakeLoader(viewer as never, fakeDocumentWithText(rows(version)) as never);
         viewer.src = `https://example.test/${version.toLowerCase()}/${name}`;
         await viewer.updateComplete;
-        await waitUntil(() => shownText(viewer).includes(`${version} `), `${version} shown`, { timeout: 8_000, interval: 5 });
+        // Text can show while the viewer is still opening, when it does not search yet.
+        const ready = (): boolean => viewer.shadowRoot!.querySelector('[part="base"][aria-busy="true"]') === null;
+        await waitUntil(() => ready() && shownText(viewer).includes(`${version} `), `${version} shown`, { timeout: 8_000, interval: 5 });
         item.prepare?.(viewer);
         await viewer.updateComplete;
       };

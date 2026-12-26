@@ -239,7 +239,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerControls: 'স্ক্যানার নিয়ন্ত্রণ',
   barcodeScannerStart: 'ক্যামেরা চালু করুন',
   barcodeScannerStop: 'ক্যামেরা বন্ধ করুন',
-  barcodeScannerPause: 'স্ক্যানিং বিরতি দিন',
+  barcodeScannerPause: 'স্ক্যানিংয়ে বিরতি দিন',
   barcodeScannerResume: 'স্ক্যানিং আবার শুরু করুন',
   barcodeScannerSwitchCamera: 'ক্যামেরা পরিবর্তন করুন',
   barcodeScannerCameraSelect: 'ক্যামেরা',

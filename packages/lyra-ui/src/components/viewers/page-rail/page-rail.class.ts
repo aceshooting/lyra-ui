@@ -38,6 +38,7 @@ function highlightPage(anchor: unknown): number | undefined {
 }
 import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from '../../../internal/page-viewer-snapshot.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -380,7 +381,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (target) {
       observer.observe(target, { attributeFilter: ['id'] });
       // Removing or moving any ancestor can change the binding, including a move within this root.
-      for (let ancestor = target.parentNode; ancestor; ancestor = ancestor.parentNode) {
+      for (let ancestor = parentNodeOf(target); ancestor; ancestor = parentNodeOf(ancestor)) {
         observer.observe(ancestor, { childList: true });
       }
     } else {

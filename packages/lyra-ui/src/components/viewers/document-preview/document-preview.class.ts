@@ -246,7 +246,7 @@ export interface LyraDocumentPreviewEventMap {
  * @csspart filename - The filename text.
  * @csspart body - The wrapper around whichever content is currently showing (text/image preview, the generic fallback, the spinner, or the error message).
  * @csspart spinner - The converting/loading indicator — ordinary content while indeterminate or, once numeric progress is known, a determinate `role="progressbar"`. Used both for `status="converting"` and for this component's own in-flight text fetch.
- * @csspart error - The visible ordinary-text error region, used both for `status="error"` and for a failed text fetch; transitions announce through the shared assertive sink.
+ * @csspart error - The visible ordinary-text error region, used both for `status="error"` and for a failed text fetch, and the notice that the zoom control could not be loaded; transitions announce through the shared assertive sink.
  * @csspart download-link - The `<a download>` affordance in the generic fallback. Rendered for local data or a safe download URL.
  * @csspart frame-viewport - Forwarded from the internal `<lr-pan-zoom>` when `zoomable` (image format only).
  * @csspart frame-content - Forwarded from the internal `<lr-pan-zoom>` when `zoomable` (image format only).
@@ -552,7 +552,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
           }),
         );
       }
-    }
+    } else this.lazyParts.forget('children');
     this.syncAnnouncementState();
     if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.regionTargets.sync();

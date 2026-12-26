@@ -19,6 +19,29 @@ function gateFor(el: LyraDetails): HTMLElement {
 }
 
 describe('lr-accordion-item edges', () => {
+  it('shows its own label while a forwarded label slot receives nothing', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    wrapper.attachShadow({ mode: 'open' }).innerHTML =
+      '<lr-accordion-item label="Shipping"><slot name="label" slot="label">Inner default</slot>Body</lr-accordion-item>';
+    const item = wrapper.shadowRoot!.querySelector<LyraAccordionItem>('lr-accordion-item')!;
+    await item.updateComplete;
+    const label = item.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    const own = (): string => [...label.childNodes].map((node) => (node.nodeType === 3 ? node.textContent!.trim() : '')).join('');
+    const slotted = label.querySelector<HTMLElement>('#label')!;
+    await waitUntil(() => own() === 'Shipping', 'the label of the item is shown');
+    expect(slotted.getClientRects().length).to.equal(0);
+
+    const returns = document.createElement('b');
+    returns.slot = 'label';
+    returns.textContent = 'Returns';
+    wrapper.append(returns);
+    await waitUntil(() => own() === '', 'the forwarded label replaces it');
+    expect(returns.getClientRects().length).to.be.greaterThan(0);
+
+    returns.remove();
+    await waitUntil(() => own() === 'Shipping', 'the label of the item returns');
+  });
+
   it('ignores a same-value expanded write without emitting a toggle request', async () => {
     const accordion = await fixture<LyraAccordion>(html`<lr-accordion>
       <lr-accordion-item label="One" style=${quickMotion}>First</lr-accordion-item>

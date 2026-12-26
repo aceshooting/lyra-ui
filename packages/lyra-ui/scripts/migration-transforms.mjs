@@ -834,6 +834,7 @@ export function migrateText(original, contract, options = {}) {
     if (mapping.upstream !== 'shoelace') return;
     const states = documentedStates(mapping);
     for (const found of compoundValidationAttributes(original, tagEnd, limit)) {
+      if (insideRanges(found.start, ignoredRanges) || insideRanges(found.start, cssTemplateComments)) continue;
       const state = SHOELACE_VALIDATION_STATES[found.attribute];
       if (states.has(state)) {
         addEdit(found.start, found.end, `:state(${state})`, {
@@ -1228,7 +1229,7 @@ export function migrateText(original, contract, options = {}) {
         const pattern = new RegExp(`(?<=::part\\()${rule.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\))`, 'g');
         for (const partMatch of match.groups.selector.matchAll(pattern)) {
           const offset = selectorStart + partMatch.index;
-          if (insideRanges(offset, ignoredRanges)) continue;
+          if (insideRanges(offset, ignoredRanges) || insideRanges(offset, cssTemplateComments)) continue;
           addEdit(offset, offset + rule.from.length, rule.to, {
             upstreamTag: mapping.upstreamTag,
             upstreamMember: rule.from,
@@ -1242,7 +1243,7 @@ export function migrateText(original, contract, options = {}) {
         const pattern = new RegExp(`${rule.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9-])`, 'g');
         for (const propertyMatch of match.groups.body.matchAll(pattern)) {
           const offset = bodyStart + propertyMatch.index;
-          if (insideRanges(offset, ignoredRanges)) continue;
+          if (insideRanges(offset, ignoredRanges) || insideRanges(offset, cssTemplateComments)) continue;
           addEdit(offset, offset + rule.from.length, rule.to, {
             upstreamTag: mapping.upstreamTag,
             upstreamMember: rule.from,

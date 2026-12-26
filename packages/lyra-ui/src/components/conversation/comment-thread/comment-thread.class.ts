@@ -2,6 +2,7 @@ import { installServerControlSupport } from '../../../internal/server-control-ed
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, normalizeLabel } from '../../../internal/accessible-name.js';
@@ -723,7 +724,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       part="reactions"
       role="group"
       aria-label=${this.localize('commentThreadReactionsLabel')}
-    >${comment.reactions.map((reaction) => {
+    >${repeat(comment.reactions, (reaction) => reaction.emoji, (reaction) => {
       const reactionCount = this.formatLocaleNumber(reaction.count);
       const reactionAria = this.localize('commentThreadReactionLabel', undefined, {
         label: reaction.label,
@@ -919,7 +920,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       <div class="thread-body" id=${this.bodyId} ?hidden=${isCollapsed}>
         ${truncated ? html`<p class="limit-notice">${this.localize('commentThreadInputLimit')}</p>` : nothing}
         <div part="list" role="list" ?hidden=${entries.length === 0}>
-          ${entries.map((entry, index) => this.renderComment(entry, index, entries))}
+          ${repeat(entries, (entry) => entry.comment.id, (entry, index) => this.renderComment(entry, index, entries))}
         </div>
         <div class="empty-state" ?hidden=${entries.length > 0}>
           <slot name="empty"><p class="empty-fallback">${this.localize('commentThreadEmpty')}</p></slot>

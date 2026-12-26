@@ -233,8 +233,8 @@ The first five cannot coexist with the old form. The last four can, and are remo
 cycle as an exception to the standing policy, recorded with `direct: true`.
 
 1. **Close veto.** `lr-sheet`, `lr-tool-approval-dialog`, `lr-tool-result-dialog` and `lr-tool-select-dialog`
-   dispatch `lr-close-request { reason }` in place of `lr-request-close { source }`. Dialog and drawer keep the
-   mirrored event.
+   dispatch `lr-close-request { reason }` in place of `lr-request-close { source }`. Dialog and drawer
+   keep only `lr-close-request` too; their `lr-request-close` and the veto on `lr-hide` are removed.
 2. **Choice-control veto.** Checkbox, switch, radio, checkbox group, toggle, toggle group and chip dispatch
    `lr-change-request`, as 22 other controls do. Groups contain the event of their children.
 3. **Scheduler range.** `lr-range-change` carries `Date` values with an exclusive end, as in `lr-gantt`.

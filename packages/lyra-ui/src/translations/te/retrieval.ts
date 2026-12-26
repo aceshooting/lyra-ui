@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'ఇన్‌పుట్ పరిమితి చేరుకోవడంతో కొన్ని మైండ్ మ్యాప్ అంశాలు వదిలివేయబడ్డాయి.',
   entityDegree: 'కనెక్షన్‌లు',
   entityCommunity: 'సమూహం',
-  entityCardPropertiesLimit: 'మొదటి {count} లక్షణాలు మాత్రమే చూపబడుతున్నాయి.',
   focusInGraph: 'గ్రాఫ్‌లో కేంద్రీకరించండి',
   focusInGraphWithContext: 'గ్రాఫ్‌లో కేంద్రీకరించండి: {label}',
   untitledEntity: 'పేరు లేని ఎంటిటీ',

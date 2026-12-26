@@ -32,7 +32,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_drilldownDocuments, LYRA_DEFAULT_drilldownEmpty, LYRA_DEFAULT_drilldownRuns, LYRA_DEFAULT_drilldownUntitledNode } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_items, LYRA_DEFAULT_next, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_paginationSummary, LYRA_DEFAULT_previous, LYRA_DEFAULT_provenanceEntities, LYRA_DEFAULT_sourceListDefaultLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_entityCardPropertiesLimit, LYRA_DEFAULT_items, LYRA_DEFAULT_next, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_paginationSummary, LYRA_DEFAULT_previous, LYRA_DEFAULT_provenanceEntities, LYRA_DEFAULT_sourceListDefaultLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraDrilldownCategory =
@@ -178,6 +178,8 @@ const MAX_PATH_NODES = 256;
 const MAX_CATEGORY_ITEMS = 1_000;
 const MAX_NODE_TYPES = 256;
 const MAX_ENTITY_PROPERTIES = 128;
+/** Admitted property records that are shorter than the assigned ones. */
+const LIMITED_PROPERTIES = new WeakSet<object>();
 const MAX_ID_LENGTH = 256;
 const MAX_LABEL_LENGTH = 4_096;
 const MAX_TEXT_LENGTH = 65_536;
@@ -300,8 +302,11 @@ function normalizeProperties(
 ): Readonly<Record<string, string | number>> | undefined {
   if (!isCrossRealmPlainRecord(value)) return undefined;
   let keys: string[];
+  let limited: boolean;
   try {
-    keys = Object.getOwnPropertyNames(value).slice(0, MAX_ENTITY_PROPERTIES);
+    const names = Object.getOwnPropertyNames(value);
+    limited = names.length > MAX_ENTITY_PROPERTIES;
+    keys = names.slice(0, MAX_ENTITY_PROPERTIES);
   } catch {
     return undefined;
   }
@@ -330,9 +335,9 @@ function normalizeProperties(
       if (text !== undefined) define(key, text);
     }
   }
-  return Object.keys(properties).length > 0
-    ? Object.freeze(properties)
-    : undefined;
+  if (Object.keys(properties).length === 0) return undefined;
+  if (limited) LIMITED_PROPERTIES.add(properties);
+  return Object.freeze(properties);
 }
 
 function normalizeEntity(
@@ -542,10 +547,12 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     drilldownDocuments: LYRA_DEFAULT_drilldownDocuments,
     drilldownEmpty: LYRA_DEFAULT_drilldownEmpty,
     drilldownRuns: LYRA_DEFAULT_drilldownRuns,
     drilldownUntitledNode: LYRA_DEFAULT_drilldownUntitledNode,
+    entityCardPropertiesLimit: LYRA_DEFAULT_entityCardPropertiesLimit,
     items: LYRA_DEFAULT_items,
     next: LYRA_DEFAULT_next,
     noData: LYRA_DEFAULT_noData,
@@ -981,7 +988,11 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           .withoutFocus=${this.withoutFocusButton}
           @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) =>
             this.onEntityActivate(nodeId, entity.entityId, event)}
-        ></lr-entity-card>`
+        ></lr-entity-card>${entity.properties && LIMITED_PROPERTIES.has(entity.properties)
+          ? html`<p part="limit">${this.localize('entityCardPropertiesLimit', undefined, {
+              count: this.formatLocaleNumber(MAX_ENTITY_PROPERTIES),
+            })}</p>`
+          : nothing}`
     )}`;
   }
 

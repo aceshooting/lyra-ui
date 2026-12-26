@@ -1,6 +1,7 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
@@ -26,7 +27,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -107,6 +108,7 @@ export interface LyraEvalResultEventMap {
  * @event lr-review-submit - The selected run's rubric form was submitted. `detail: { runId, value }`.
  * @event lr-review-skip - The selected run's rubric form was skipped (`reviewSkippable` only). `detail: { runId }`.
  * @csspart base - The outer wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart empty - The message shown when `runs` has no entries.
  * @csspart grid - The `<lr-table>` comparison table.
  * @csspart source-status - Localized initial source loading status.
@@ -126,6 +128,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     evaluationDashboardRunsLabel: LYRA_DEFAULT_evaluationDashboardRunsLabel,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
@@ -255,13 +258,18 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       if (current()) this.pairFailure = error;
     }
   }
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'eval-result');
+    this.lazyParts.children('eval-result');
     const state = this.sourcePages.state;
     const failed = this.sourceMode && !!(this.pairFailure || state.selectionError);
     if (this.failureInitialized && failed && !this.previousFailure) this.announcements.announcePolite(this.localize('sourceSelectionFailed'));
@@ -568,6 +576,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     const selectionLoading = source && (state.selectionPending || ((this.selectedRunId === null || this.baselineRunId === null) && this.fallbackId === undefined));
     return html`
       <div part="base" tabindex="-1">
+        ${this.loadNotice()}
         <lr-table
           part="grid"
           .columns=${source ? this.sourceColumns() : this.normalizedColumns}

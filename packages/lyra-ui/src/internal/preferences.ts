@@ -1,12 +1,14 @@
 import { flattenedThemeParent } from './theme-observation.js';
+import { attributeOf, safeNodeType } from './safe-dom-read.js';
 
 /** Reads the nearest valid preference along the same inheritance path as CSS custom properties. */
 export function inheritedPreference(element: Element | undefined, attribute: string, enhanced: string): string {
   for (let current = element; current;) {
-    const value = current.getAttribute(attribute);
-    if (value === enhanced || value === 'system') return value;
     // Lit's server element shim has attributes without a browser-owned tree.
-    current = (typeof current.getRootNode === 'function' ? flattenedThemeParent(current) : current.parentElement) ?? undefined;
+    const inTree = safeNodeType(current) === 1;
+    const value = inTree ? attributeOf(current, attribute) : current.getAttribute(attribute);
+    if (value === enhanced || value === 'system') return value;
+    current = (inTree ? flattenedThemeParent(current) : current.parentElement) ?? undefined;
   }
   return 'system';
 }

@@ -58,7 +58,7 @@ import { styles } from './data-view.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataViewBarChart, LYRA_DEFAULT_dataViewExportCsv, LYRA_DEFAULT_dataViewExportPng, LYRA_DEFAULT_dataViewExportSvg, LYRA_DEFAULT_dataViewExportXlsx, LYRA_DEFAULT_dataViewOthers, LYRA_DEFAULT_dataViewPieChart, LYRA_DEFAULT_dataViewTable, LYRA_DEFAULT_dataViewValueColumn, LYRA_DEFAULT_dataViewViewChanged } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_download, LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_download, LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -242,6 +242,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     dataViewBarChart: LYRA_DEFAULT_dataViewBarChart,
     dataViewExportCsv: LYRA_DEFAULT_dataViewExportCsv,
     dataViewExportPng: LYRA_DEFAULT_dataViewExportPng,
@@ -457,6 +458,12 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     readonly datasets: readonly LyraLiteChartSeries[];
     readonly formatter: LyraChartFormatter | undefined;
   }>> = {};
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // The disconnect released the chart inputs that an export needs.
+    if (this.hasUpdated) this.requestUpdate();
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();

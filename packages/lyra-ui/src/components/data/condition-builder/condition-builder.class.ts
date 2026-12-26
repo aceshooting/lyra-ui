@@ -11,7 +11,6 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraCombobox } from '../../forms/combobox/combobox.class.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
@@ -60,7 +59,8 @@ import {
 } from './condition-builder-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_contextMeterUsedOfTotal, LYRA_DEFAULT_queryBuilderAddCondition, LYRA_DEFAULT_queryBuilderBooleanFalse, LYRA_DEFAULT_queryBuilderBooleanTrue, LYRA_DEFAULT_queryBuilderCombinatorAnd, LYRA_DEFAULT_queryBuilderCombinatorLabel, LYRA_DEFAULT_queryBuilderCombinatorOr, LYRA_DEFAULT_queryBuilderConditionAdded, LYRA_DEFAULT_queryBuilderConditionInvalid, LYRA_DEFAULT_queryBuilderConditionRemoved, LYRA_DEFAULT_queryBuilderEmpty, LYRA_DEFAULT_queryBuilderFieldLabel, LYRA_DEFAULT_queryBuilderFieldPlaceholder, LYRA_DEFAULT_queryBuilderLabel, LYRA_DEFAULT_queryBuilderNoFields, LYRA_DEFAULT_queryBuilderOperatorAfter, LYRA_DEFAULT_queryBuilderOperatorBefore, LYRA_DEFAULT_queryBuilderOperatorContains, LYRA_DEFAULT_queryBuilderOperatorEndsWith, LYRA_DEFAULT_queryBuilderOperatorEquals, LYRA_DEFAULT_queryBuilderOperatorGreaterThan, LYRA_DEFAULT_queryBuilderOperatorGreaterThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorIn, LYRA_DEFAULT_queryBuilderOperatorIsEmpty, LYRA_DEFAULT_queryBuilderOperatorIsNotEmpty, LYRA_DEFAULT_queryBuilderOperatorLabel, LYRA_DEFAULT_queryBuilderOperatorLessThan, LYRA_DEFAULT_queryBuilderOperatorLessThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorNotEquals, LYRA_DEFAULT_queryBuilderOperatorNotIn, LYRA_DEFAULT_queryBuilderOperatorOnOrAfter, LYRA_DEFAULT_queryBuilderOperatorOnOrBefore, LYRA_DEFAULT_queryBuilderOperatorPlaceholder, LYRA_DEFAULT_queryBuilderOperatorStartsWith, LYRA_DEFAULT_queryBuilderRemoveCondition, LYRA_DEFAULT_queryBuilderRowControlName, LYRA_DEFAULT_queryBuilderValueLabel, LYRA_DEFAULT_queryBuilderValuePlaceholder } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_contextMeterUsedOfTotal, LYRA_DEFAULT_queryBuilderAddCondition, LYRA_DEFAULT_queryBuilderAddGroup, LYRA_DEFAULT_queryBuilderBooleanFalse, LYRA_DEFAULT_queryBuilderBooleanTrue, LYRA_DEFAULT_queryBuilderCombinatorAnd, LYRA_DEFAULT_queryBuilderCombinatorLabel, LYRA_DEFAULT_queryBuilderCombinatorOr, LYRA_DEFAULT_queryBuilderConditionAdded, LYRA_DEFAULT_queryBuilderConditionInvalid, LYRA_DEFAULT_queryBuilderConditionRemoved, LYRA_DEFAULT_queryBuilderEmpty, LYRA_DEFAULT_queryBuilderFieldLabel, LYRA_DEFAULT_queryBuilderFieldPlaceholder, LYRA_DEFAULT_queryBuilderGroupAdded, LYRA_DEFAULT_queryBuilderGroupLabel, LYRA_DEFAULT_queryBuilderGroupRemoved, LYRA_DEFAULT_queryBuilderLabel, LYRA_DEFAULT_queryBuilderNoFields, LYRA_DEFAULT_queryBuilderOperatorAfter, LYRA_DEFAULT_queryBuilderOperatorBefore, LYRA_DEFAULT_queryBuilderOperatorContains, LYRA_DEFAULT_queryBuilderOperatorEndsWith, LYRA_DEFAULT_queryBuilderOperatorEquals, LYRA_DEFAULT_queryBuilderOperatorGreaterThan, LYRA_DEFAULT_queryBuilderOperatorGreaterThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorIn, LYRA_DEFAULT_queryBuilderOperatorIsEmpty, LYRA_DEFAULT_queryBuilderOperatorIsNotEmpty, LYRA_DEFAULT_queryBuilderOperatorLabel, LYRA_DEFAULT_queryBuilderOperatorLessThan, LYRA_DEFAULT_queryBuilderOperatorLessThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorNotEquals, LYRA_DEFAULT_queryBuilderOperatorNotIn, LYRA_DEFAULT_queryBuilderOperatorOnOrAfter, LYRA_DEFAULT_queryBuilderOperatorOnOrBefore, LYRA_DEFAULT_queryBuilderOperatorPlaceholder, LYRA_DEFAULT_queryBuilderOperatorStartsWith, LYRA_DEFAULT_queryBuilderRemoveCondition, LYRA_DEFAULT_queryBuilderRemoveGroup, LYRA_DEFAULT_queryBuilderRowControlName, LYRA_DEFAULT_queryBuilderValueLabel, LYRA_DEFAULT_queryBuilderValuePlaceholder } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -75,13 +75,6 @@ export type {
   ConditionBuilderValidationIssueCode,
   ConditionBuilderValue,
 } from './condition-builder-model.js';
-const GROUP_FALLBACK_STRINGS: Readonly<Record<string, string>> = Object.freeze({
-  queryBuilderAddGroup: 'Add group',
-  queryBuilderRemoveGroup: 'Remove group',
-  queryBuilderGroupLabel: 'Condition group',
-  queryBuilderGroupAdded: 'Group added',
-  queryBuilderGroupRemoved: 'Group removed',
-});
 
 /** `<lr-select>`'s `value` widened to `string | string[]` when it gained `multiple`. Every select
  *  this component renders is single-select, so narrow at the boundary rather than threading a
@@ -175,7 +168,7 @@ export interface LyraConditionBuilderEventMap {
  * @csspart group-header - Header row of a nested group containing its combinator and remove control.
  * @csspart add-group-button - The "Add group" `lr-button`, rendered while below `maxDepth`.
  * @csspart remove-group-button - A nested group's remove `lr-icon-button`.
- * @csspart limit - The localized row-count note shown while `maxConditions` is reached.
+ * @csspart limit - The localized row-count note shown while `maxConditions` (200 when unset) or the limit of 50 groups is reached.
  * @csspart empty - The message shown when there are no fields, or no conditions yet.
  * @status stable
  * @since 9.0.0
@@ -185,8 +178,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     contextMeterUsedOfTotal: LYRA_DEFAULT_contextMeterUsedOfTotal,
     queryBuilderAddCondition: LYRA_DEFAULT_queryBuilderAddCondition,
+    queryBuilderAddGroup: LYRA_DEFAULT_queryBuilderAddGroup,
     queryBuilderBooleanFalse: LYRA_DEFAULT_queryBuilderBooleanFalse,
     queryBuilderBooleanTrue: LYRA_DEFAULT_queryBuilderBooleanTrue,
     queryBuilderCombinatorAnd: LYRA_DEFAULT_queryBuilderCombinatorAnd,
@@ -198,6 +193,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     queryBuilderEmpty: LYRA_DEFAULT_queryBuilderEmpty,
     queryBuilderFieldLabel: LYRA_DEFAULT_queryBuilderFieldLabel,
     queryBuilderFieldPlaceholder: LYRA_DEFAULT_queryBuilderFieldPlaceholder,
+    queryBuilderGroupAdded: LYRA_DEFAULT_queryBuilderGroupAdded,
+    queryBuilderGroupLabel: LYRA_DEFAULT_queryBuilderGroupLabel,
+    queryBuilderGroupRemoved: LYRA_DEFAULT_queryBuilderGroupRemoved,
     queryBuilderLabel: LYRA_DEFAULT_queryBuilderLabel,
     queryBuilderNoFields: LYRA_DEFAULT_queryBuilderNoFields,
     queryBuilderOperatorAfter: LYRA_DEFAULT_queryBuilderOperatorAfter,
@@ -220,6 +218,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     queryBuilderOperatorPlaceholder: LYRA_DEFAULT_queryBuilderOperatorPlaceholder,
     queryBuilderOperatorStartsWith: LYRA_DEFAULT_queryBuilderOperatorStartsWith,
     queryBuilderRemoveCondition: LYRA_DEFAULT_queryBuilderRemoveCondition,
+    queryBuilderRemoveGroup: LYRA_DEFAULT_queryBuilderRemoveGroup,
     queryBuilderRowControlName: LYRA_DEFAULT_queryBuilderRowControlName,
     queryBuilderValueLabel: LYRA_DEFAULT_queryBuilderValueLabel,
     queryBuilderValuePlaceholder: LYRA_DEFAULT_queryBuilderValuePlaceholder,
@@ -299,9 +298,13 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   private get conditionLimit(): number { return this._maxConditions ?? MAX_CONDITIONS; }
 
+  /** Why Add is disabled: the reached condition or, before that, group limit; empty below both. */
   private limitText(): string {
-    return this.localize('contextMeterUsedOfTotal', undefined, {
-      used: this.formatLocaleNumber(countTreeConditions(this._value)), total: this.formatLocaleNumber(this.conditionLimit),
+    const conditions = countTreeConditions(this._value);
+    const [used, total] = conditions >= this.conditionLimit
+      ? [conditions, this.conditionLimit] : [countTreeGroups(this._value), MAX_GROUPS];
+    return used < total ? '' : this.localize('contextMeterUsedOfTotal', undefined, {
+      used: this.formatLocaleNumber(used), total: this.formatLocaleNumber(total),
     });
   }
   private _disabled = false;
@@ -500,20 +503,6 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     return '';
   }
 
-  private groupMessage(
-    key: keyof typeof GROUP_FALLBACK_STRINGS,
-    values?: Record<string, string | number>,
-  ): string {
-    return resolveLyraStringWithLocale(
-      () => this.effectiveMessageLocale,
-      key,
-      this.strings,
-      undefined,
-      values,
-      GROUP_FALLBACK_STRINGS,
-    );
-  }
-
   private commit(next: ConditionBuilderValue): void {
     this.value = next;
     this.emit('lr-input', Object.freeze({ value: this._value }));
@@ -561,7 +550,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     });
     this.commit(appendGroupToTree(this._value, group, parentGroupId));
     if (!this.isConnected || !hasGroupById(this._value, group.id)) return;
-    this.announcements.announcePolite(this.groupMessage('queryBuilderGroupAdded'));
+    this.announcements.announcePolite(this.localize('queryBuilderGroupAdded'));
   }
 
   /** Removes the nested condition group with the given `groupId`, if present. */
@@ -575,7 +564,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this.commit(removeGroupFromTree(this._value, groupId));
     if (!this.isConnected || hasGroupById(this._value, groupId)) return;
     if (continuity) this.pendingFocusAdd = { retains: continuity, groupId: parentGroupId };
-    this.announcements.announcePolite(this.groupMessage('queryBuilderGroupRemoved'));
+    this.announcements.announcePolite(this.localize('queryBuilderGroupRemoved'));
   }
 
   private queryByDataId(part: 'condition' | 'group', id: string): HTMLElement | null {
@@ -682,9 +671,8 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const totalConditions = countTreeConditions(this._value);
-    const atLimit = this.maxConditions !== undefined && totalConditions >= this.conditionLimit;
-    this.announcements.transition('condition-limit', atLimit ? 'limited' : 'ready', atLimit ? this.limitText() : '', 'polite', true);
+    const limit = this.limitText();
+    this.announcements.transition('condition-limit', limit ? 'limited' : 'ready', limit, 'polite', true);
     ensureLazyChildren(this, 'condition-builder');
     const pendingFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
@@ -996,7 +984,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       <div
         part="group"
         role="group"
-        aria-label=${this.groupMessage('queryBuilderGroupLabel')}
+        aria-label=${this.localize('queryBuilderGroupLabel')}
         data-group-id=${group.id}
         data-depth=${depth}
       >
@@ -1005,7 +993,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           <lr-icon-button
             .strings=${this.strings}
             part="remove-group-button"
-            aria-label=${this.groupMessage('queryBuilderRemoveGroup')}
+            aria-label=${this.localize('queryBuilderRemoveGroup')}
             ?disabled=${this.disabled}
             @click=${(event: Event) => this.consumeChildEvent(event, () => this.removeGroup(group.id))}
           >${trashIcon()}</lr-icon-button>
@@ -1050,7 +1038,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                   ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
                   @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup(group.id))}
                 >
-                  ${this.groupMessage('queryBuilderAddGroup')}
+                  ${this.localize('queryBuilderAddGroup')}
                 </lr-button>
               `
             : nothing}
@@ -1072,6 +1060,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const rootGroups = value.groups ?? [];
     const rootBranchCount = value.conditions.length + rootGroups.length;
     const atConditionLimit = totalConditions >= this.conditionLimit;
+    const limit = this.limitText();
     return html`
       <div
         part="base"
@@ -1123,13 +1112,12 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                         ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
                         @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup())}
                       >
-                        ${this.groupMessage('queryBuilderAddGroup')}
+                        ${this.localize('queryBuilderAddGroup')}
                       </lr-button>
                     `
                   : nothing}
               </div>
-              ${this.maxConditions !== undefined && atConditionLimit
-                ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing}
+              ${limit ? html`<p part="limit" role="note">${limit}</p>` : nothing}
             `}
       </div>
     `;

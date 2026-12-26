@@ -8,8 +8,6 @@ export const styles: CSSResultGroup = [css`
     position: relative;
     inline-size: 100%;
     block-size: var(--lr-map-height, var(--lr-size-24rem));
-    --_lr-map-control-gap: var(--lr-map-control-gap, var(--lr-space-xs));
-    --_lr-map-control-size: var(--lr-map-control-size, var(--lr-icon-button-size));
   }
   [part='initialization-placeholder'] { position: absolute; inset: 0; pointer-events: none; background: var(--lr-map-initialization-placeholder-bg, transparent); }
   /* lr-skeleton's own host display is inline-block; the token only takes it out of the layout. */
@@ -73,6 +71,8 @@ export const styles: CSSResultGroup = [css`
   .activate-label { display: var(--lr-map-initialization-activate-label-display, inline); position: relative; padding: var(--lr-space-xs) var(--lr-space-s); border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); }
   /* The fill comes from the shared control material below, so loading and installed controls match. */
   [part~='initialization-control'] {
+    --_lr-map-control-gap: var(--lr-map-control-gap, var(--lr-space-xs));
+    --_lr-map-control-size: var(--lr-map-control-size, var(--lr-icon-button-size));
     position: relative; flex-shrink: 0; margin: var(--_lr-map-control-gap);
     inline-size: var(--_lr-map-control-size); block-size: var(--_lr-map-control-size);
     border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));

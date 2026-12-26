@@ -36,7 +36,7 @@ import { TabGroupOverflowController } from './tab-group-overflow-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious, LYRA_DEFAULT_tabCloseAction, LYRA_DEFAULT_tabGroupMore } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Which edge the tab strip sits on. `start`/`end` are logical, so they mirror under RTL. */
@@ -282,6 +282,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     navigation: LYRA_DEFAULT_navigation,
     scrollNext: LYRA_DEFAULT_scrollNext,
     scrollPrevious: LYRA_DEFAULT_scrollPrevious,

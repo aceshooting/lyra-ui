@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Non riuscito',
   liveToolSteps: 'Strumenti utilizzati: {tools}',
   liveMetrics: 'Rendering completato in {ms} ms',
+  liveTableRowLimit: 'Visualizzazione di {shown} righe su {total}.',
+  liveTableColumnLimit: 'Visualizzazione di {shown} colonne di valori su {total}.',
   liveDashboardReady: 'Dashboard aggiornata: {title}',
   livePanelsUpdated: 'Pannelli aggiornati',
   liveProvisional: 'Bozza: il modello sta rivedendo questa dashboard.',

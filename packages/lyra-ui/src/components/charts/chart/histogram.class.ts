@@ -41,7 +41,7 @@ import { bidiStyles } from './chart-bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit, LYRA_DEFAULT_liteChartBarLabel } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -82,6 +82,7 @@ export class LyraHistogram extends LyraChart {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chartRenderUnavailable: LYRA_DEFAULT_chartRenderUnavailable,
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
     histogramDistributionRange: LYRA_DEFAULT_histogramDistributionRange,

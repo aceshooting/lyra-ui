@@ -83,7 +83,9 @@ export class MapMarkerCollection {
     const map = this.session.map;
     const mod = this.session.library;
     if (!map || !mod) return;
-    if (this.instances.size === 0 && this.session.model.canonicalMarkers.length === 0) return;
+    const unused = this.instances.size === 0 && this.session.model.canonicalMarkers.length === 0;
+    if (unused || markerRuntimeModule) this.session.view.lazyParts.forget('markers');
+    if (unused) return;
     if (markerRuntimeModule) {
       (this.runtime ??= new markerRuntimeModule.MapMarkerRuntime(this, this.session, this.host)).apply();
       return;

@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} redzams',
   legendTypeHidden: '{label} paslēpts',
   jumpToLatest: 'Pāriet uz jaunāko',
+  schemaViewerIssueLimit: 'Tiek rādītas tikai pirmās {count} validācijas problēmas.',
   toolParamBooleanUnset: 'Nav iestatīts',
   loadMore: 'Ielādēt vairāk',
   viewerSearchMatchCount: {
@@ -196,6 +197,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignorēts',
   envListLimit: 'Rāda pirmos {count} ierakstus; vēl {omitted} netiek rādīti.',
   envListValueHidden: 'Vērtība paslēpta',
+  entityCardPropertiesLimit: 'Tiek rādītas tikai pirmās {count} īpašības.',
   provenanceEntities: 'Entītijas',
   flowItemAnnouncement: '{item} ({index} no {total})',
   neighborDirectionIn: 'Ienākošās',

@@ -1,3 +1,4 @@
+import { matchesOf, shadowRootOf } from './safe-dom-read.js';
 import { DOCUMENT_TOKEN_SCOPE_SELECTOR, LAYER_CONSUMED_INPUTS } from './document-tokens.generated.js';
 
 const THEME_SCOPE_LIST = `:root,${DOCUMENT_TOKEN_SCOPE_SELECTOR}`;
@@ -31,8 +32,9 @@ export function findUnscopedThemeInputs(root?: Document | DocumentFragment | Ele
     for (const element of current.querySelectorAll('*')) check(element);
   };
   const check = (element: Element) => {
-    if (setsLayerInput(element) && !element.matches(THEME_SCOPE_LIST)) found.push(element);
-    if (element.shadowRoot) visit(element.shadowRoot);
+    if (setsLayerInput(element) && !matchesOf(element, THEME_SCOPE_LIST)) found.push(element);
+    const shadow = shadowRootOf(element);
+    if (shadow) visit(shadow);
   };
   visit(scope);
   return found;

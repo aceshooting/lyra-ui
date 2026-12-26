@@ -122,6 +122,9 @@ when `spans` is empty), `limit` (the actual shown/source count for projection or
 The painted bar follows the visible span duration, with a one-border-width floor. Its transparent
 pointer target extends to the shared icon-button size inside the track (36px by default).
 
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
+
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
 or retry button), `source-status` (loading, full-source count or empty text), and `source-error`

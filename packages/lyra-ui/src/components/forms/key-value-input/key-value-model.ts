@@ -7,18 +7,14 @@ import {
   isPlainDataRecord,
 } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { compileSafePattern, type SafePattern } from '../../../internal/safe-pattern.js';
 
 /** Maximum entries retained from a single assignment or paste. */
 const MAX_SAFE_ENTRIES = 10_000;
 /** Maximum characters inspected from a single serialized or `.env` input string. */
 const MAX_TEXT_LENGTH = 512 * 1024;
-/** Maximum `keyPattern` source length compiled into a regular expression. */
-const MAX_PATTERN_LENGTH = 512;
 /** Maximum cached compiled patterns. */
 const MAX_COMPILED_PATTERNS = 128;
-
-/** Rejects nested quantifiers and backreferences to prevent catastrophic backtracking. */
-const UNSAFE_PATTERN_RE = /\([^()]*[+*][^()]*\)[+*?{]|\\[1-9]/;
 
 /** Serialization format for the form-submitted `value` string. */
 export type LyraKeyValueValueFormat = 'json' | 'env';
@@ -90,7 +86,7 @@ export interface KeyValueValidation {
 export const EMPTY_ROWS: readonly KeyValueRow[] = Object.freeze([]);
 const EMPTY_PUBLIC_ENTRIES: readonly LyraKeyValueEntry[] = Object.freeze([]);
 
-const compiledPatternCache = new Map<string, RegExp | null>();
+const compiledPatternCache = new Map<string, SafePattern | null>();
 
 /** Creates a frozen internal row record. */
 export function createKeyValueRow(
@@ -378,25 +374,16 @@ export function parseSerializedValue(
 }
 
 /**
- * Compiles a bounded, ReDoS-guarded full-string regular expression for `keyPattern`, or returns
- * `null` when unset, empty, over-length, unsafe, or syntactically invalid.
+ * Compiles `keyPattern` into a matcher for the complete key whose cost stays proportional to the key,
+ * or returns `null` when unset, empty, over-length, unsafe, or syntactically invalid.
  * @internal
  */
-export function compileKeyPattern(pattern: string | null | undefined): RegExp | null {
-  if (typeof pattern !== 'string' || pattern.length === 0 || pattern.length > MAX_PATTERN_LENGTH) {
-    return null;
-  }
+export function compileKeyPattern(pattern: string | null | undefined): SafePattern | null {
+  if (!pattern) return null;
   if (compiledPatternCache.has(pattern)) {
     return compiledPatternCache.get(pattern)!;
   }
-  let compiled: RegExp | null = null;
-  if (!UNSAFE_PATTERN_RE.test(pattern)) {
-    try {
-      compiled = new RegExp(`^(?:${pattern})$`, 'u');
-    } catch {
-      compiled = null;
-    }
-  }
+  const compiled = compileSafePattern(pattern, true);
   if (compiledPatternCache.size >= MAX_COMPILED_PATTERNS) {
     const oldest = compiledPatternCache.keys().next().value;
     if (oldest !== undefined) compiledPatternCache.delete(oldest);

@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
+import { clipboardWriteFailure, clipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { resolveCsvTextOptions } from '../../../internal/csv.js';
 import { downloadBlob } from '../../../internal/download.js';
 import {
@@ -490,6 +491,7 @@ export class DataGridClipboardController<Row> {
     private readonly services: GridServices<Row>,
     private readonly isMounting: () => boolean,
     private readonly announce: (message: string) => void,
+    private readonly loadExport = () => import('./data-grid-export.js'),
   ) {}
 
   invalidate(): void {
@@ -519,8 +521,20 @@ export class DataGridClipboardController<Row> {
         directAttempt = Promise.resolve({ ok: false as const, error });
       }
     }
-    const { finalizeClipboardCopy } = await import('./data-grid-export.js');
-    return finalizeClipboardCopy(
+    let exporting: typeof import('./data-grid-export.js');
+    try {
+      exporting = await this.loadExport();
+    } catch (cause) {
+      // Without the module there is no legacy fallback: report what the browser did with the text.
+      const attempt = await directAttempt;
+      if (!current()) return false;
+      const ok = attempt?.ok === true;
+      if (ok) this.services.emit('lr-copy', clipboardWriteSuccess(text));
+      else this.services.emit('lr-copy-error', clipboardWriteFailure(text, attempt?.ok === false ? attempt.error : cause));
+      if (!this.isMounting()) this.announce(this.services.localize(ok ? 'copied' : 'copyFailed'));
+      return ok;
+    }
+    return exporting.finalizeClipboardCopy(
       {
         host: this.host,
         services: this.services,
@@ -559,7 +573,24 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
     private readonly host: GridHost<Row>,
     private readonly services: GridServices<Row>,
     private readonly model: DataGridProjection<Row>,
+    private readonly loadSelection = () => import('./data-grid-selection.js'),
   ) {}
+
+  /** Runs a user action, after the module arrives when it is still loading. An action on rows that
+   *  changed meanwhile, or whose module failed, is dropped and the controls show their real state. */
+  #run(action: (impl: DataGridSelection<Row>) => void): void {
+    if (this.#impl) {
+      action(this.#impl);
+      return;
+    }
+    const version = this.model.displayVersion;
+    this.ensure();
+    void this.#pendingLoad?.then(() => {
+      if (!this.host.isConnected) return;
+      if (this.#impl && this.model.displayVersion === version) action(this.#impl);
+      else this.services.requestRender();
+    });
+  }
 
   get pendingLoad(): Promise<void> | undefined {
     return this.#pendingLoad;
@@ -576,7 +607,7 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
 
   ensure(): void {
     if (!this.#needed || this.#impl || this.#pendingLoad || !this.host.isConnected) return;
-    const load: Promise<void> = import('./data-grid-selection.js')
+    const load: Promise<void> = this.loadSelection()
       .then(
         ({ DataGridSelection }) => {
           this.#impl ??= new DataGridSelection<Row>(this.host, this.services, this.model);
@@ -599,11 +630,11 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
   }
 
   setRowSelected(item: DataDisplayRow<Row>, selected: boolean, event?: MouseEvent): void {
-    this.#impl?.setRowSelected(item, selected, event);
+    this.#run((impl) => impl.setRowSelected(item, selected, event));
   }
 
   selectCurrentPage(selected: boolean): void {
-    this.#impl?.selectCurrentPage(selected);
+    this.#run((impl) => impl.selectCurrentPage(selected));
   }
 
   stateFor(item: DataDisplayRow<Row>): { checked: boolean; indeterminate: boolean } {
@@ -613,15 +644,15 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
   }
 
   toggleRowExpanded(item: DataDisplayRow<Row>, emitUserEvent: boolean): void {
-    this.#impl?.toggleRowExpanded(item, emitUserEvent);
+    this.#run((impl) => impl.toggleRowExpanded(item, emitUserEvent));
   }
 
   toggleGroupExpanded(item: DataDisplayGroup<Row>): void {
-    this.#impl?.toggleGroupExpanded(item);
+    this.#run((impl) => impl.toggleGroupExpanded(item));
   }
 
   setGroupSelected(group: DataDisplayGroup<Row>, selected: boolean): void {
-    this.#impl?.setGroupSelected(group, selected);
+    this.#run((impl) => impl.setGroupSelected(group, selected));
   }
 
   reconcile(changed: PropertyValues): void {

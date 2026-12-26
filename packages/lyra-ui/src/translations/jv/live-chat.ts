@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Gagal',
   liveToolSteps: 'Piranti sing dienggo: {tools}',
   liveMetrics: 'Wektu kanggo nampilake: {ms} ms',
+  liveTableRowLimit: 'Nampilake {shown} saka {total} baris.',
+  liveTableColumnLimit: 'Nampilake {shown} saka {total} kolom nilai.',
   liveDashboardReady: 'Dasbor wis dianyari: {title}',
   livePanelsUpdated: 'Panel wis dianyari',
   liveProvisional: 'Draf: model isih mbenerake dasbor iki.',

@@ -982,6 +982,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
           { queued: false },
         );
         if (result.immediate !== undefined) reportHover(result.immediate);
+        // Both readbacks are still on their way: ask again, or a pointer that now rests is never looked up.
+        else if (!result.queued && !failed && picker.hasPendingHover()) pendingHoverCoords ??= coords;
       }
       if (!failed && picker.hasPendingHover()) scheduleFrame();
     }
@@ -1111,6 +1113,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     if (disposed || contextLost || failed || !options.wheelZoom || !event.deltaY) return;
     if (!options.wheelZoom(event)) return;
     event.preventDefault();
+    // The callback may have disposed this engine.
+    if (disposed) return;
     const delta = Math.max(-300, Math.min(300, event.deltaY));
     camera = zoomBy(camera, Math.exp(delta * 0.002));
     pendingCameraNotify = true;
@@ -1133,7 +1137,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   };
 
   const onContextRestored = (): void => {
-    if (disposed || failed || !gl) return;
+    if (disposed || failed || !contextLost || !gl) return;
     try {
       maxBackingAxis = backingStoreAxisLimit(gl);
       gpu = initGpu(gl);
@@ -1144,6 +1148,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       host?.restored?.();
     } catch {
       contextLost = true;
+      disposeGpu(gl);
       host?.lost('error', 'Unable to restore WebGL2 graph shaders');
     }
   };

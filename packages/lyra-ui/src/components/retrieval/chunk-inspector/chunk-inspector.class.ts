@@ -38,7 +38,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
@@ -190,6 +190,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chunkInspectorEmpty: LYRA_DEFAULT_chunkInspectorEmpty,
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     chunkInspectorOpenOrdinal: LYRA_DEFAULT_chunkInspectorOpenOrdinal,
@@ -407,7 +408,8 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     if (target && isRovingTargetAvailable(target, this)) target.focus({ preventScroll: Boolean(list) });
     if (!list) return;
     if (!target) this.pendingChunkFocus = { chunks, index: nextIndex, action: nextAction, from };
-    list.scrollToIndex(nextIndex, { behavior: 'auto' });
+    // The list element may still be loading, or its code may be missing.
+    if (typeof list.scrollToIndex === 'function') list.scrollToIndex(nextIndex, { behavior: 'auto' });
   }
 
   private chunkAction(root: ParentNode, index: number, action: ChunkAction): HTMLButtonElement | null {

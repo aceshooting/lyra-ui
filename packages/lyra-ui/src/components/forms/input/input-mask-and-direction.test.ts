@@ -195,3 +195,62 @@ describe('input mask helpers', () => {
     expect(invokeInputAdapter(() => { throw new Error('no'); }, 'a', 'b')).to.equal('b');
   });
 });
+
+describe('lr-input masks whose literal text contains letters or digits', () => {
+  for (const [mask, typed, value, shown] of [
+    ['+1 (999) 999-9999', '1415', '1415', '+1 (141) 5'],
+    ['2026-99-99', '2012', '2012', '2026-20-12'],
+    ['ID-aaa', 'IDx', 'IDx', 'ID-IDx'],
+    ['1999', '112', '112', '1112'],
+    ['99-20-99', '1224', '1224', '12-20-24'],
+  ] as const) {
+    it(`keeps every character typed into ${mask}`, async () => {
+      const el = await fixture<LyraInput>(html`<lr-input label="Code" mask=${mask}></lr-input>`);
+      const native = el.input!;
+      for (const ch of typed) {
+        const caret = native.selectionStart ?? native.value.length;
+        native.value = native.value.slice(0, caret) + ch + native.value.slice(caret);
+        native.setSelectionRange(caret + 1, caret + 1);
+        native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: ch }));
+        await el.updateComplete;
+      }
+      expect(el.value).to.equal(value);
+      expect(native.value).to.equal(shown);
+      expect(native.selectionStart).to.equal(shown.length);
+      expect(parseMaskedValue(formatMaskedValue(value, mask), mask)).to.equal(value);
+    });
+  }
+
+  it('still drops a pasted or partly deleted prefix', () => {
+    expect(parseMaskedValue('14155551234', '+1 (999) 999-9999')).to.equal('4155551234');
+    expect(parseMaskedValue('+14155551234', '+1 (999) 999-9999')).to.equal('4155551234');
+    expect(parseMaskedValue('+1 415', '+1 (999) 999-9999')).to.equal('415');
+    expect(parseMaskedValue('2026-', '2026-99-99')).to.equal('');
+    expect(parseMaskedValue('ID-ab', 'ID-aaa')).to.equal('ab');
+  });
+});
+
+for (const finalInput of ['none', 'after', 'before'] as const) {
+  it(`leaves composing text alone and formats it once composition ends (final input: ${finalInput})`, async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Code"></lr-input>`);
+    el.formatValue = (value: string) => value.toUpperCase();
+    el.parseValue = (text: string) => text.normalize('NFKC').toLowerCase();
+    await el.updateComplete;
+    const native = el.input!;
+    const values: string[] = [];
+    el.addEventListener('lr-input', (event) => values.push(event.detail.value));
+    const send = (isComposing: boolean) => native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, isComposing }));
+    for (const text of ['ａ', 'ａｂ']) {
+      native.value = text;
+      send(true);
+      await el.updateComplete;
+    }
+    expect([native.value, el.value]).to.deep.equal(['ａｂ', '']);
+    if (finalInput === 'before') send(false);
+    native.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true, data: 'ａｂ' }));
+    if (finalInput === 'after') send(false);
+    await el.updateComplete;
+    expect([native.value, el.value]).to.deep.equal(['AB', 'ab']);
+    expect(values).to.deep.equal(['ab']);
+  });
+}

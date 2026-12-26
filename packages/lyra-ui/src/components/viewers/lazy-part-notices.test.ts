@@ -3,9 +3,12 @@ import '../lr-document-compare.js';
 import '../lr-document-viewer.js';
 import '../lr-pdf-viewer.js';
 import '../lr-docx-viewer.js';
+import '../lr-openapi-viewer.js';
 import type { LyraDocxViewer } from '../lr-docx-viewer.js';
+import type { LyraOpenapiViewer } from '../lr-openapi-viewer.js';
 import type { LyraPdfViewer } from '../lr-pdf-viewer.js';
 import { setDocxTextRuntimeLoaderForTest } from './docx-viewer/docx-lazy-bridge.js';
+import { setOpenapiLazyBridgeLoadersForTest } from './openapi-viewer/openapi-lazy-bridges.js';
 import { setPdfLazyBridgeLoadersForTest } from './pdf-viewer/pdf-lazy-bridges.js';
 import { defineLazyChildren } from '../../internal/lazy-children.js';
 import { sinkTexts } from '../../../test/announcements.js';
@@ -16,10 +19,13 @@ const offline = (): Promise<never> => Promise.reject(new Error('chunk unavailabl
 const notice = (host: HTMLElement, part = 'error'): string | undefined =>
   host.shadowRoot!.querySelector(`[part="${part}"]`)?.textContent ?? undefined;
 
+const spec = { openapi: '3.1.0', paths: { '/pets': { get: { tags: ['Pets'], responses: {} } } } };
+
 describe('a part of a viewer that cannot be loaded', () => {
   afterEach(() => {
     setDocxTextRuntimeLoaderForTest();
     setPdfLazyBridgeLoadersForTest();
+    setOpenapiLazyBridgeLoadersForTest();
   });
 
   for (const [owner, child, load, template] of [
@@ -72,5 +78,56 @@ describe('a part of a viewer that cannot be loaded', () => {
     const pdf = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer forms></lr-pdf-viewer>`);
     await waitUntil(() => notice(pdf, 'annotation-error') !== undefined, 'the notice');
     expect(notice(pdf, 'annotation-error')).to.equal('Annotation and form tools could not be loaded.');
+  });
+
+  it('drops the notice when the part was loaded for another viewer', async () => {
+    setDocxTextRuntimeLoaderForTest(offline);
+    setPdfLazyBridgeLoadersForTest({ search: offline });
+    setOpenapiLazyBridgeLoadersForTest({ navigation: offline });
+    const viewers = () => fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer>
+      <lr-openapi-viewer with-navigation .spec=${spec}></lr-openapi-viewer></div>`);
+    const use = async (wrapper: HTMLElement): Promise<Host[]> => {
+      const docx = wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!;
+      const pdf = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+      const openapi = wrapper.querySelector<LyraOpenapiViewer>('lr-openapi-viewer')!;
+      await docx.search('needle');
+      await pdf.search('needle');
+      openapi.requestUpdate();
+      for (const host of [docx, pdf, openapi]) await host.updateComplete;
+      return [docx, pdf, openapi];
+    };
+    const first = await viewers();
+    for (const host of await use(first)) {
+      await waitUntil(() => notice(host) !== undefined, `${host.localName} shows the notice`);
+    }
+    setDocxTextRuntimeLoaderForTest();
+    setPdfLazyBridgeLoadersForTest();
+    setOpenapiLazyBridgeLoadersForTest();
+    const second = await use(await viewers());
+    await waitUntil(() => second[2]!.shadowRoot!.querySelector('[part~="navigation"]') !== null, 'the navigation');
+    for (const host of await use(first)) expect(notice(host), host.localName).to.equal(undefined);
+  });
+
+  it('drops the notice when the part is no longer wanted', async () => {
+    defineLazyChildren('document-preview', { 'pan-zoom': offline });
+    setPdfLazyBridgeLoadersForTest({ annotations: offline });
+    setOpenapiLazyBridgeLoadersForTest({ navigation: offline });
+    const image = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+    await captureConsoleWarnings(async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-document-preview zoomable name="a.gif" src=${image} mime-type="image/gif"></lr-document-preview>
+        <lr-pdf-viewer annotate></lr-pdf-viewer>
+        <lr-openapi-viewer with-navigation .spec=${spec}></lr-openapi-viewer></div>`);
+      for (const [tag, option, part] of [
+        ['lr-document-preview', 'zoomable', 'error'],
+        ['lr-pdf-viewer', 'annotate', 'annotation-error'],
+        ['lr-openapi-viewer', 'withNavigation', 'error'],
+      ] as const) {
+        const host = wrapper.querySelector<Host>(tag)!;
+        await waitUntil(() => notice(host, part) !== undefined, `${tag} shows the notice`);
+        (host as unknown as Record<string, boolean>)[option] = false;
+        await waitUntil(() => notice(host, part) === undefined, `${tag} drops the notice`);
+      }
+    });
   });
 });

@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Jurnalni yuklab olish',
   terminalHighlightLine: '{line}-qator',
   terminalOutputTruncated: 'Hajm chegarasidan oshgani uchun chiqishning bir qismi tashlab ketildi.',
-  schemaViewerIssueLimit: 'Faqat dastlabki {count} ta tekshiruv muammosi koʻrsatilmoqda.',
   schemaViewerIssueError: 'Xato:',
   schemaViewerIssueWarning: 'Ogohlantirish:',
   schemaViewerIssueInfo: 'Eslatma:',

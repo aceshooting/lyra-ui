@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} agarsiifame',
   legendTypeHidden: '{label} dhokate',
   jumpToLatest: 'Isa dhumaa bira ga\'i',
+  schemaViewerIssueLimit: 'Rakkoolee mirkaneessaa jalqabaa {count} qofa agarsiifameera.',
   toolParamBooleanUnset: 'Hin qindaa\'in',
   loadMore: 'Dabalataan fe\'i',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Tuffatame',
   envListLimit: 'Galmeewwan jalqabaa {count} agarsiisaa jira; kan biroo {omitted} hin agarsiifamne.',
   envListValueHidden: 'Gatiin dhokfame',
+  entityCardPropertiesLimit: 'Amaloota jalqabaa {count} qofa agarsiifameera.',
   provenanceEntities: 'Qaamolee',
   flowItemAnnouncement: '{item} ({index} / {total})',
   neighborDirectionIn: 'Seenaa jira',

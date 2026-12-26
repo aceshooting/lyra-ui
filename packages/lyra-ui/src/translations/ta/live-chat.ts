@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'தோல்வியடைந்தது',
   liveToolSteps: 'பயன்படுத்திய கருவிகள்: {tools}',
   liveMetrics: '{ms} ms நேரத்தில் காட்சிப்படுத்தப்பட்டது',
+  liveTableRowLimit: '{total} வரிசைகளில் {shown} காட்டப்படுகின்றன.',
+  liveTableColumnLimit: '{total} மதிப்பு நெடுவரிசைகளில் {shown} காட்டப்படுகின்றன.',
   liveDashboardReady: 'தரவுப் பலகை புதுப்பிக்கப்பட்டது: {title}',
   livePanelsUpdated: 'பலகைகள் புதுப்பிக்கப்பட்டன',
   liveProvisional: 'வரைவு: மாதிரி இந்தத் தரவுப் பலகையைத் திருத்திக்கொண்டிருக்கிறது.',

@@ -470,6 +470,7 @@ export function buildFlameZoomView(
   const query = search.trim().toLowerCase();
   const matches = new Set<number>();
   let matchedFraction = 0;
+  let matchCount = 0;
   let matchedValue = 0;
 
   if (query.length > 0) {
@@ -486,7 +487,8 @@ export function buildFlameZoomView(
         }
       }
     }
-    if (intervals.length > 0) {
+    matchCount = intervals.length;
+    if (matchCount > 0) {
       intervals.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
       let mergedSpan = 0;
       let currentStart = intervals[0]![0];
@@ -517,7 +519,7 @@ export function buildFlameZoomView(
     matches,
     matchedValue,
     matchedFraction,
-    matchCount: matches.size,
+    matchCount,
   });
 }
 

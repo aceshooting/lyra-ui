@@ -22,7 +22,7 @@ import {
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
-import { childrenOf } from './safe-dom-read.js';
+import { childrenOf, localNameOf, shadowRootOf } from './safe-dom-read.js';
 import {
   leaseInlineStyleProperty,
   type InlineStylePropertyLease,
@@ -279,12 +279,12 @@ function composedCustomElements(panel: HTMLElement): HTMLElement[] {
     if (visited.has(element)) continue;
     visited.add(element);
     budget -= 1;
-    if (element.localName.includes('-') && isHtmlElement(element)) found.push(element);
-    if (element.localName === 'slot' && 'assignedElements' in element) {
+    if (localNameOf(element).includes('-') && isHtmlElement(element)) found.push(element);
+    if (localNameOf(element) === 'slot' && 'assignedElements' in element) {
       const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
       pending.push(...(assigned.length > 0 ? assigned : childrenOf(element)));
     } else {
-      if (element.shadowRoot) pending.push(...element.shadowRoot.children);
+      pending.push(...(shadowRootOf(element)?.children ?? []));
       pending.push(...childrenOf(element));
     }
   }
@@ -299,7 +299,7 @@ function retryPendingAutofocus(
   candidates: readonly HTMLElement[],
   requireTopmost = true,
 ): void {
-  const pending = candidates.filter(candidate => candidate.localName.includes('-'));
+  const pending = candidates.filter(candidate => localNameOf(candidate).includes('-'));
   const scanAll = pending.length === 0 && candidates.length === 0;
   if (!pending.length && !scanAll) return;
   const doc = entry.state.document;

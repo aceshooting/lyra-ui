@@ -90,8 +90,8 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * The host owns persistence and model execution. Opting into message reordering exposes native,
  * keyboard-operable move controls; every proposed move is cancelable before the editor state changes.
  * Unsupported message roles and empty/blank message and version ids are omitted; duplicates
- * use deterministic first-wins semantics. Variable rows are
- * occurrence-addressed because their names are editable and may temporarily be empty or repeated;
+ * use deterministic first-wins semantics. A variable row keeps its focus and text when rows
+ * around it change. Variable names are editable and may temporarily be empty or repeated;
  * duplicate names remain independently editable while placeholder resolution uses the first one.
  * Variable values resolve recursively; undefined and cyclic placeholders remain intact within
  * preview bounds. One preview projection allows at most 64 nested variable resolutions, 10,000
@@ -344,6 +344,38 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       this.normalizedVariableCache = variables;
     }
     return variables;
+  }
+
+  private variableKeys: { readonly variables: readonly PromptStudioVariable[]; readonly keys: readonly number[] } = { variables: [], keys: [] };
+  private nextVariableKey = 0;
+
+  /** One key per variable row that follows the variable when rows around it come and go: the same
+   *  object, else the same name, else (a renamed variable) the same position. */
+  private keysForVariables(variables: readonly PromptStudioVariable[]): readonly number[] {
+    const previous = this.variableKeys;
+    if (previous.variables === variables) return previous.keys;
+    const byIdentity = new Map<unknown, number[]>();
+    previous.variables.forEach((variable, index) => {
+      for (const identity of [variable, variable.name]) {
+        const indexes = byIdentity.get(identity);
+        if (indexes) indexes.push(index);
+        else byIdentity.set(identity, [index]);
+      }
+    });
+    const free = new Set(previous.keys.keys());
+    const keys: Array<number | undefined> = variables.map(() => undefined);
+    const claim = (candidates: (variable: PromptStudioVariable, index: number) => readonly number[]): void => {
+      variables.forEach((variable, index) => {
+        if (keys[index] !== undefined) return;
+        const match = candidates(variable, index).find((candidate) => free.delete(candidate));
+        if (match !== undefined) keys[index] = previous.keys[match];
+      });
+    };
+    claim((variable) => byIdentity.get(variable) ?? []);
+    claim((variable) => byIdentity.get(variable.name) ?? []);
+    claim((_, index) => [index]);
+    this.variableKeys = { variables, keys: keys.map((key) => key ?? this.nextVariableKey++) };
+    return this.variableKeys.keys;
   }
 
   private uniqueMessages(source: unknown = this.messages): PromptStudioMessage[] {
@@ -808,6 +840,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const label = this.label ?? heading;
     const messages = this.uniqueMessages();
     const variables = this.variableItems();
+    const variableKeys = this.keysForVariables(variables);
     const versions = this.uniqueVersions();
     const size = messages.length + variables.length + versions.length;
     const previews = this.resolvePreviews(messages, variables);
@@ -854,7 +887,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
           ${variables.length
             ? html`<section part="variables" aria-label=${this.localize('promptStudioVariables')}>
                 ${this.renderSubheading(this.localize('promptStudioVariables'))}
-                ${variables.map((variable, index) => {
+                ${repeat(variables, (_, index) => variableKeys[index], (variable, index) => {
                   const displayIndex = numberFormat.format(index + 1);
                   return html`<div part="variable">
                     <input
@@ -887,7 +920,9 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             : nothing}
           ${versions.length
             ? html`<nav part="versions" aria-label=${this.localize('promptStudioVersions')}>
-                ${versions.map(
+                ${repeat(
+                  versions,
+                  (version) => version.id,
                   (version) => html`<button
                     part="version"
                     type="button"

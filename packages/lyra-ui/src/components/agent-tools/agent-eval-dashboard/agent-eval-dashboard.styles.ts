@@ -21,6 +21,12 @@ export const styles = css`
     cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
   }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
   [part='metric']:hover { background: var(--lr-color-surface-raised); }
   [part='metric']:where(:not([aria-pressed='true'])):active {
     background: ${activeFill('var(--lr-color-surface-raised)')};

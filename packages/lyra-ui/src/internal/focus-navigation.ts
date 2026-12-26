@@ -14,7 +14,17 @@ import {
   rendersAsFocusTarget,
   styleExcludesFocusSubtree,
 } from './focus-candidates.js';
-import { childrenOf, matchesOf } from './safe-dom-read.js';
+import {
+  attributeOf,
+  childrenOf,
+  hasAttributeOf,
+  isConnectedOf,
+  localNameOf,
+  matchesOf,
+  ownerDocumentOf,
+  parentElementOf,
+  shadowRootOf,
+} from './safe-dom-read.js';
 import { isActionableElement, isSemanticActionElement } from './actionable-element.js';
 
 export { isActionableElement, isSemanticActionElement };
@@ -190,7 +200,7 @@ function renderedElementState(
   }
   let style: CSSStyleDeclaration | undefined;
   try {
-    style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    style = ownerDocumentOf(element)?.defaultView?.getComputedStyle(element);
   } catch {
     // An adopted/detached node can temporarily have no style realm. Authored state still applies.
   }
@@ -219,7 +229,7 @@ function cachedImageMapImage(context: FocusTraversalContext, element: Element): 
 
 function hasRenderedBoxViaCheckVisibility(context: FocusTraversalContext, element: Element): boolean {
   if (context.renderedElements.has(element)) return true;
-  if (!element.isConnected || element.localName === 'area' || element.localName === 'map') return false;
+  if (!isConnectedOf(element) || localNameOf(element) === 'area' || localNameOf(element) === 'map') return false;
   const candidate = element as Element & {
     checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
   };
@@ -284,14 +294,14 @@ function isRenderedFocusCandidate(
   state: RenderedElementState,
 ): boolean {
   const imageMapImage = cachedImageMapImage(context, element);
-  if (isHtmlElement(element) && element.localName === 'area' && !imageMapImage) return false;
+  if (isHtmlElement(element) && localNameOf(element) === 'area' && !imageMapImage) return false;
   if (imageMapImage) {
     const imageState = cachedRenderedElementState(context, imageMapImage);
     return composedAncestorsAvailable(imageMapImage, context) &&
       !imageState.subtreeUnavailable &&
       isRenderedFocusCandidate(context, imageMapImage, imageState);
   }
-  if (!element.isConnected) return false;
+  if (!isConnectedOf(element)) return false;
   return rendersInTraversal(context, element, state.visibility);
 }
 
@@ -303,7 +313,7 @@ function isRenderedComposedBox(
   element: Element,
   context: FocusTraversalContext,
 ): boolean {
-  if (!element.isConnected) return false;
+  if (!isConnectedOf(element)) return false;
   const state = cachedRenderedElementState(context, element);
   if (state.visibility === 'hidden' || state.visibility === 'collapse') return false;
   if (state.display !== 'contents') {
@@ -312,7 +322,8 @@ function isRenderedComposedBox(
   let branch: Element = element;
   let depth = 0;
   for (;;) {
-    if (branch.parentElement?.shadowRoot && !assignedSlotOf(branch)) return false;
+    const parent = parentElementOf(branch);
+    if (parent && shadowRootOf(parent) && !assignedSlotOf(branch)) return false;
     const ancestor = composedParentElement(branch);
     if (!ancestor) return true;
     if (!consumeFocusWork(context)) return false;
@@ -756,21 +767,21 @@ function traverseComposedElements(
     ancestorsAvailable: boolean,
     scope: NavigationScope,
   ): void => {
-    if (element.localName === 'slot' && isHtmlElement(element)) {
+    if (localNameOf(element) === 'slot' && isHtmlElement(element)) {
       scheduleSlotChildren(element as HTMLSlotElement, depth, ancestorsAvailable, scope);
       return;
     }
-    if (element.localName === 'details' && !element.hasAttribute('open')) {
+    if (localNameOf(element) === 'details' && !hasAttributeOf(element, 'open')) {
       for (const child of childrenOf(element)) {
         if (!consumeFocusWork(context)) return;
-        if (child.localName === 'summary') {
+        if (localNameOf(child) === 'summary') {
           schedule(child, depth, ancestorsAvailable, scope, true);
           return;
         }
       }
       return;
     }
-    scheduleChildren(element.shadowRoot?.children ?? childrenOf(element), depth, ancestorsAvailable, scope);
+    scheduleChildren(shadowRootOf(element)?.children ?? childrenOf(element), depth, ancestorsAvailable, scope);
   };
 
   if (isShadowRootNode(root)) {
@@ -837,20 +848,20 @@ function traverseComposedElements(
     const included = include(work.element, available, state, context);
     if (included) {
       elements.push(work.element);
-      if (stopAfterFirst && !work.element.shadowRoot?.delegatesFocus) break;
+      if (stopAfterFirst && !shadowRootOf(work.element)?.delegatesFocus) break;
     }
     if (!available) continue;
 
-    const childScopeOwner = work.element.shadowRoot ||
-      (work.element.localName === 'slot' && isHtmlElement(work.element));
+    const childScopeOwner = shadowRootOf(work.element) ||
+      (localNameOf(work.element) === 'slot' && isHtmlElement(work.element));
     if (childScopeOwner) {
       const childScope: NavigationScope = { entries: [], nextOrder: 0 };
       work.scope.entries.push({
         childScope,
-        delegatesFocus: Boolean(work.element.shadowRoot?.delegatesFocus),
+        delegatesFocus: Boolean(shadowRootOf(work.element)?.delegatesFocus),
         order: work.scope.nextOrder++,
         suppressSequentialDescendants:
-          work.element.hasAttribute('tabindex') && (work.element as HTMLElement | SVGElement).tabIndex < 0,
+          hasAttributeOf(work.element, 'tabindex') && (work.element as HTMLElement | SVGElement).tabIndex < 0,
         target: included && isBrowserFocusElement(work.element) ? work.element : undefined,
       });
       scheduleComposedChildren(work.element, work.depth + 1, true, childScope);
@@ -874,7 +885,7 @@ function traverseComposedElements(
 }
 
 function isOverflowingTabStop(element: HTMLElement): boolean {
-  const view = element.ownerDocument.defaultView;
+  const view = ownerDocumentOf(element)?.defaultView;
   if (!view) return false;
   const { overflowX, overflowY } = view.getComputedStyle(element);
   if (overflowX === 'scroll' || overflowY === 'scroll') return true;
@@ -886,14 +897,14 @@ function isOverflowingTabStop(element: HTMLElement): boolean {
 function insideTooltip(element: Element): boolean {
   let depth = 0;
   for (let node: Element | null = element; node && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
-    if (node.getAttribute('role') === 'tooltip') return true;
+    if (attributeOf(node, 'role') === 'tooltip') return true;
     node = composedParentElement(node);
   }
   return false;
 }
 
 function isTabbableCandidate(element: BrowserFocusElement): boolean {
-  if (element.hasAttribute('tabindex')) {
+  if (hasAttributeOf(element, 'tabindex')) {
     if (element.tabIndex >= 0) return true;
     // A passive tooltip can scroll without contributing a keyboard stop. Its body deliberately
     // has a negative tabindex, so the managed order must not promote it when content overflows.
@@ -904,10 +915,10 @@ function isTabbableCandidate(element: BrowserFocusElement): boolean {
   // navigation. A nested editing host is omitted unless it opts in with an authored tabindex.
   if (
     isHtmlElement(element) &&
-    element.hasAttribute('contenteditable') &&
+    hasAttributeOf(element, 'contenteditable') &&
     element.isContentEditable
   ) {
-    return !element.parentElement?.isContentEditable;
+    return !parentElementOf(element)?.isContentEditable;
   }
   return isNativeAction(element);
 }
@@ -919,7 +930,7 @@ function collapseRadioGroups(elements: BrowserFocusElement[]): BrowserFocusEleme
   }
   const byRoot = new Map<Node, Map<HTMLFormElement | null, Map<string, RadioGroup>>>();
   for (const element of elements) {
-    if (!isHtmlElement(element) || element.localName !== 'input') continue;
+    if (!isHtmlElement(element) || localNameOf(element) !== 'input') continue;
     const input = element as HTMLInputElement;
     if (input.type !== 'radio' || input.name === '') continue;
     const root = input.getRootNode();
@@ -947,7 +958,7 @@ function collapseRadioGroups(elements: BrowserFocusElement[]): BrowserFocusEleme
     }
   }
   return elements.filter((element) => {
-    if (!isHtmlElement(element) || element.localName !== 'input') return true;
+    if (!isHtmlElement(element) || localNameOf(element) !== 'input') return true;
     const input = element as HTMLInputElement;
     return input.type !== 'radio' || input.name === '' || tabStops.has(input);
   });
@@ -1020,8 +1031,8 @@ export function collectComposedFocusTargets(
   const traversed = traverseComposedElements(root, options, (candidate, available, state, context) => {
     if (!available || !isBrowserFocusElement(candidate) || matchesOf(candidate, ':disabled')) return false;
     if (!isRenderedFocusCandidate(context, candidate, state)) return false;
-    if (mode === 'programmatic') return candidate.hasAttribute('tabindex') || isActionableElement(candidate);
-    return (candidate.hasAttribute('tabindex') || isActionableElement(candidate)) && isTabbableCandidate(candidate);
+    if (mode === 'programmatic') return hasAttributeOf(candidate, 'tabindex') || isActionableElement(candidate);
+    return (hasAttributeOf(candidate, 'tabindex') || isActionableElement(candidate)) && isTabbableCandidate(candidate);
   });
   const included = traversed.elements.filter(isBrowserFocusElement);
   const retained = new Set(included);
@@ -1058,12 +1069,12 @@ export function firstComposedFocusTarget(
     (candidate, available, state, context) => {
       if (!available || !isBrowserFocusElement(candidate) || matchesOf(candidate, ':disabled')) return false;
       if (!isRenderedFocusCandidate(context, candidate, state)) return false;
-      return candidate.hasAttribute('tabindex') || isActionableElement(candidate);
+      return hasAttributeOf(candidate, 'tabindex') || isActionableElement(candidate);
     },
     true,
   );
   for (const element of traversed.elements) {
-    if (isBrowserFocusElement(element) && !element.shadowRoot?.delegatesFocus) {
+    if (isBrowserFocusElement(element) && !shadowRootOf(element)?.delegatesFocus) {
       return element as HTMLElement;
     }
   }
@@ -1081,7 +1092,7 @@ export function collectComposedAutofocusElements(
   options: Omit<ComposedFocusCollectionOptions, 'mode'> = {},
 ): ComposedFocusCollectionResult {
   const traversed = traverseComposedElements(root, options, (element, available) =>
-    available && isHtmlElement(element) && element.hasAttribute('autofocus'));
+    available && isHtmlElement(element) && hasAttributeOf(element, 'autofocus'));
   return {
     elements: traversed.elements as HTMLElement[],
     truncated: traversed.reasons.size > 0,

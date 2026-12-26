@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'ई तालिका के शीर्षक भा जोड़ के खाना ह आ इहाँ ना बदलल जा सके।',
   xlsxEditorPivotCell: 'ई खाना एगो पिवट तालिका के ह।',
   xlsxEditorLockedCell: 'ई खाना शीट के सुरक्षा से बंद बा।',
-  xlsxEditorInvalidFormula: 'ई सूत्र पूरा नइखे। अंग्रेजी फंक्शन के नाँव आ मान के बीच अल्पविराम के इस्तेमाल करीं।',
+  xlsxEditorInvalidFormula: 'ई सूत्र पूरा नइखे। अंग्रेजी फंक्शन के नाँव इस्तेमाल करीं आ मान के बीच अल्पविराम लगाईं।',
   xlsxEditorUnsafeFormula: 'ई सूत्र वर्कबुक के बाहर के कवनो चीज के हवाला देत बा आ एकर अनुमति नइखे।',
   xlsxEditorUnsupportedFormula: 'एह तरह के सूत्र इहाँ ना लिखल जा सके।',
   xlsxEditorTooMuch: 'एक बेर में बेसी से बेसी {cells} खाना बदलीं, हर खाना में बेसी से बेसी {characters} अक्षर के साथ।',

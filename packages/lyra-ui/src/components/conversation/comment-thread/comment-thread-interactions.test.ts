@@ -469,7 +469,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     `);
     const parent = el.parentElement!;
 
-    // Disconnecting inside lr-thread-resolve prevents stale commit.
+    // Disconnecting inside lr-thread-resolve-request prevents stale commit.
     el.addEventListener(
       'lr-thread-resolve-request',
       () => {
@@ -757,4 +757,36 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     expect(el.shadowRoot!.querySelector('[part="edit-form"]') !== null).to.equal(true);
     expect(edits).to.equal(0);
   });
+});
+
+it('keeps focus and an open edit on their own comment when another comment arrives before it', async () => {
+  const [first, second] = THREAD_COMMENTS as [LyraComment, LyraComment];
+  const later: LyraComment = { ...second, parentId: undefined };
+  const reply: LyraComment = { id: 'reply', parentId: 'c1', author: 'Alan Turing', body: 'New reply', editable: true, deletable: true };
+  const el = await fixture<LyraCommentThread>(html`<lr-comment-thread .comments=${[first, later]}></lr-comment-thread>`);
+  const focusedComment = (): string | undefined =>
+    (deepActiveElementIn(document) as HTMLElement | null)?.closest<HTMLElement>('[part="comment"]')?.dataset['commentId'];
+  const control = (action: string): HTMLElement =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-comment-id="c2"] [data-action="${action}"]`)!;
+  await focusByKeyboard(control('delete'));
+  el.comments = [first, reply, later];
+  await el.updateComplete;
+  expect(focusedComment()).to.equal('c2');
+
+  control('edit').click();
+  await el.updateComplete;
+  const editor = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[data-comment-id="c2"] textarea')!;
+  await focusByKeyboard(editor);
+  editor.setSelectionRange(3, 6);
+  el.comments = [first, later];
+  await el.updateComplete;
+  expect([editor.isConnected, editor.selectionStart, editor.selectionEnd]).to.deep.equal([true, 3, 6]);
+  expect(focusedComment()).to.equal('c2');
+
+  const reactions = first.reactions!;
+  const heart = el.shadowRoot!.querySelectorAll<HTMLElement>('[data-comment-id="c1"] [part="reaction"]')[1]!;
+  await focusByKeyboard(heart);
+  el.comments = [{ ...first, reactions: [{ emoji: '🎉', label: 'Party', count: 1, reacted: false }, ...reactions] }, later];
+  await el.updateComplete;
+  expect(deepActiveElementIn(document)?.getAttribute('aria-label')).to.include('Heart');
 });

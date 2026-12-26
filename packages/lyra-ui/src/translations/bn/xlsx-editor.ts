@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'এটি টেবিলের শিরোনাম বা যোগফলের ঘর, এখানে বদলানো যায় না।',
   xlsxEditorPivotCell: 'এই ঘরটি একটি পিভট টেবিলের।',
   xlsxEditorLockedCell: 'শিটের সুরক্ষা এই ঘরটি লক করে রেখেছে।',
-  xlsxEditorInvalidFormula: 'এই সূত্রটি সম্পূর্ণ নয়। ইংরেজি ফাংশনের নাম এবং আর্গুমেন্টের মধ্যে কমা ব্যবহার করুন।',
+  xlsxEditorInvalidFormula: 'এই সূত্রটি সম্পূর্ণ নয়। ইংরেজি ফাংশনের নাম ব্যবহার করুন এবং আর্গুমেন্টগুলোর মধ্যে কমা দিন।',
   xlsxEditorUnsafeFormula: 'এই সূত্রটি ওয়ার্কবুকের বাইরের কিছুর উল্লেখ করে এবং এটি অনুমোদিত নয়।',
   xlsxEditorUnsupportedFormula: 'এই ধরনের সূত্র এখানে লেখা যায় না।',
   xlsxEditorTooMuch: 'একবারে সর্বোচ্চ {cells}টি ঘর বদলান, প্রতি ঘরে সর্বোচ্চ {characters}টি অক্ষর।',

@@ -1047,3 +1047,23 @@ it('batches announceBatched visibility checks ahead of live-region DOM appends a
     for (const controller of controllers) controller.disconnect();
   }
 });
+
+it('gives every batched caller its result when the callback of one throws', async () => {
+  const host = await fixture<HTMLElement>(html`<div>Source</div>`);
+  const controller = new AnnouncementSinkController(host, { register: false });
+  const reported: unknown[] = [];
+  const results: boolean[] = [];
+  const originalReport = window.reportError;
+  try {
+    window.reportError = (error) => { reported.push(error); };
+    controller.connect();
+    controller.announceBatched('First', 'polite', () => { throw new Error('callback failed'); });
+    controller.announceBatched('Second', 'polite', (accepted) => results.push(accepted));
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(results).to.deep.equal([true]);
+    expect(reported.map(String)).to.deep.equal(['Error: callback failed']);
+  } finally {
+    window.reportError = originalReport;
+    controller.disconnect();
+  }
+});

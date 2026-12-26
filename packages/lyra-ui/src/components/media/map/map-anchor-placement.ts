@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -36,16 +36,24 @@ type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleG
 export class MapAnchorPlacement {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
 
+  /** Whether the shared avoidance module is loaded; otherwise loads it and calls `sync` again. */
+  #avoidanceReady(sync: () => void): boolean {
+    const { session } = this;
+    if (anchorAvoidModule) {
+      session.view.lazyParts.forget('anchor-avoid');
+      return true;
+    }
+    const { connection } = session;
+    session.trackUiLoad(session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
+      if (mod && this.host.isConnected && session.connection === connection) sync();
+    }));
+    return false;
+  }
+
   controlsAvoidance?: MapAnchorAvoidance;
   syncControlsAvoidance(): void {
     if (!ownListLength(this.host.controlsAvoid) && !this.controlsAvoidance) return;
-    if (!this.controlsAvoidance && !anchorAvoidModule) {
-      const connection = this.session.connection;
-      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
-        if (mod && this.host.isConnected && this.session.connection === connection) this.syncControlsAvoidance();
-      }));
-      return;
-    }
+    if (!this.controlsAvoidance && !this.#avoidanceReady(() => { this.syncControlsAvoidance(); })) return;
     this.controlsAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
     this.controlsAvoidance.observe(this.host.isConnected ? this.host.controlsAvoid : undefined);
     this.applyControlsAvoid();
@@ -53,13 +61,7 @@ export class MapAnchorPlacement {
   legendAvoidance?: MapAnchorAvoidance;
   syncLegendAvoidance(): void {
     if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) return;
-    if (!this.legendAvoidance && !anchorAvoidModule) {
-      const connection = this.session.connection;
-      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
-        if (mod && this.host.isConnected && this.session.connection === connection) this.syncLegendAvoidance();
-      }));
-      return;
-    }
+    if (!this.legendAvoidance && !this.#avoidanceReady(() => { this.syncLegendAvoidance(); })) return;
     this.legendAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyLegendAvoid(); } });
     this.legendAvoidance.observeTargets(this.host.isConnected ? this.host.legendAvoidElements : undefined);
     this.applyLegendAvoid();
@@ -78,13 +80,7 @@ export class MapAnchorPlacement {
     const host = this.host;
     const { view } = this.session;
     if (!ownListLength(host.anchorAvoid) && !ownListLength(host.anchorAvoidSides) && !this.anchorAvoidance) return;
-    if (!this.anchorAvoidance && !anchorAvoidModule) {
-      const connection = this.session.connection;
-      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
-        if (mod && host.isConnected && this.session.connection === connection) this.syncAnchorAvoidance();
-      }));
-      return;
-    }
+    if (!this.anchorAvoidance && !this.#avoidanceReady(() => { this.syncAnchorAvoidance(); })) return;
     this.anchorAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: host, direction: () => view.effectiveDirection, changed: () => { this.scheduleSync(); }, gap: () => view.safeAnchorGap });
     if (host.isConnected) this.anchorAvoidance.observe(host.anchorAvoid, host.anchorAvoidSides);
     else this.anchorAvoidance.observe(undefined);
@@ -166,10 +162,13 @@ export class MapAnchorPlacement {
     const { view } = this.session;
     const onClick = (): void => { this.controller?.close('close-button'); };
     // icon-centring-exempt: mapAnchorSurfaceStyles in map-anchor-controller.ts applies iconCentring to [part='anchor-close'][data-appearance='icon']
-    return this.host.anchorCloseAppearance === 'icon'
-      ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClick}
-          ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
-      : html`<button type="button" part="anchor-close" @click=${onClick}>${view.localize('close')}</button>`;
+    const label = view.localize('close');
+    const icon = this.host.anchorCloseAppearance === 'icon';
+    // One button for both appearances, so a change keeps the keyboard focus on it.
+    return html`<button type="button" part="anchor-close" data-appearance=${icon ? 'icon' : nothing} aria-label=${icon ? label : nothing} @click=${onClick}
+      >${icon
+        ? html`<span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span>`
+        : label}</button>`;
   }
 
   get safeAnchorGap(): number {

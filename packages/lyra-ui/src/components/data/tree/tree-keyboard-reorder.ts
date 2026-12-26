@@ -27,7 +27,7 @@ export interface TreeKeyboardReorderHost {
   rootNodes(): readonly TreeNode[];
   visibleNodes(): readonly TreeNode[];
   siblingsOf(node: TreeNode): TreeSiblings<TreeNode> | undefined;
-  attachedItem(node: TreeNode): LyraTreeItem;
+  actionItem(node: TreeNode): LyraTreeItem;
   focusNode(node: TreeNode): boolean | Promise<boolean>;
   emitReorder(detail: { nodeId: string; parentNodeId: string | null; fromIndex: number; toIndex: number }): void;
   formatMovedMessage(label: string, index: number, total: number): string;
@@ -148,7 +148,7 @@ export function handleTreeKeyDown(host: TreeKeyboardReorderHost, e: KeyboardEven
       e.preventDefault();
       if (!current.hasChildren) break;
       if (!current.expanded) {
-        host.attachedItem(current).expand(); // focus stays put; a 2nd press steps into the first child
+        host.actionItem(current).expand(); // focus stays put; a 2nd press steps into the first child
       } else {
         const child = visible[currentIndex + 1];
         if (child && treeNodeDepth(child) > treeNodeDepth(current)) {
@@ -159,7 +159,7 @@ export function handleTreeKeyDown(host: TreeKeyboardReorderHost, e: KeyboardEven
     case collapseKey:
       e.preventDefault();
       if (current.hasChildren && current.expanded) {
-        host.attachedItem(current).collapse();
+        host.actionItem(current).collapse();
       } else {
         for (let i = currentIndex - 1; i >= 0; i--) {
           const sibling = visible[i];
@@ -173,7 +173,7 @@ export function handleTreeKeyDown(host: TreeKeyboardReorderHost, e: KeyboardEven
     case 'Enter':
     case ' ':
       e.preventDefault();
-      if (!isRepeatedActivationKey(e)) host.attachedItem(current).select();
+      if (!isRepeatedActivationKey(e)) host.actionItem(current).select();
       break;
     default:
       return;

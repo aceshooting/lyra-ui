@@ -1,3 +1,4 @@
+import { localNameOf } from './safe-dom-read.js';
 import { registryForRoot } from './definition-registry.js';
 
 /** Tracks definitions that can introduce a shadow root without a DOM mutation. Pending registry
@@ -16,7 +17,7 @@ export class CustomElementUpgradeObserver {
 
   /** Registers a visited element when another text consumer owns its extraction options. */
   observeElement(element: Element): void {
-    const name = element.localName;
+    const name = localNameOf(element);
     if (!name.includes('-')) return;
     const registry = registryForRoot(element);
     if (!registry || registry.get(name)) return;

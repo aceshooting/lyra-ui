@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'I-download ang log',
   terminalHighlightLine: 'Linya {line}',
   terminalOutputTruncated: 'May bahagi ng output na inalis dahil lumampas ito sa limitasyon ng laki.',
-  schemaViewerIssueLimit: 'Ang unang {count} isyu lang sa beripikasyon ang ipinapakita.',
   schemaViewerIssueError: 'Error:',
   schemaViewerIssueWarning: 'Babala:',
   schemaViewerIssueInfo: 'Tala:',

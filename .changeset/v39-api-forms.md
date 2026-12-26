@@ -42,3 +42,5 @@ Clearer values and events in the form controls.
   // after
   field.min = '09:00';
   ```
+
+- **`lr-known-date`: the native `input` and `change` events have a `detail`.** It is the same `{ value, day, month, year, field }` as on `lr-input` and `lr-change`; before, it was missing although it was documented.

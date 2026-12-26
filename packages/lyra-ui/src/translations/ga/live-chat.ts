@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Theip air',
   liveToolSteps: 'Uirlisí a úsáideadh: {tools}',
   liveMetrics: 'Rindreáladh i gceann {ms} ms',
+  liveTableRowLimit: 'Ag taispeáint {shown} as {total} ró.',
+  liveTableColumnLimit: 'Ag taispeáint {shown} as {total} colún luacha.',
   liveDashboardReady: 'Nuashonraíodh an deais: {title}',
   livePanelsUpdated: 'Nuashonraíodh na painéil',
   liveProvisional: 'Dréacht: tá an tsamhail ag leasú na deaise seo.',

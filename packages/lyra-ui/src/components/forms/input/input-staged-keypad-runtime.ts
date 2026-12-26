@@ -7,6 +7,7 @@ import { buildKeypadCssText } from './keypad.styles.js';
 export {
   formatMaskedValue,
   invokeInputAdapter,
+  maskPrefixLength,
   parseMaskedValue,
   projectCaretAfterFormat,
 } from './input-mask.js';

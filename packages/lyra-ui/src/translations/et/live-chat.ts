@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Nurjus',
   liveToolSteps: 'Kasutatud tööriistad: {tools}',
   liveMetrics: 'Renderdamiseks kulus {ms} ms',
+  liveTableRowLimit: 'Kuvatakse {shown} rida {total}-st.',
+  liveTableColumnLimit: 'Kuvatakse {shown} väärtuseveergu {total}-st.',
   liveDashboardReady: 'Töölaud on värskendatud: {title}',
   livePanelsUpdated: 'Paneelid on uuendatud',
   liveProvisional: 'Mustand: mudel teeb sellel töölaual veel parandusi.',

@@ -1,4 +1,4 @@
-import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -11,6 +11,7 @@ import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { tag } from '../../../internal/prefix.js';
 import { serverSlotOwner } from '../../../internal/server-ancestor.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { styles } from './accordion-item.styles.js';
@@ -415,7 +416,13 @@ export class LyraAccordionItem extends LyraElement {
     const hostLabel = hostAriaLabel(this);
     const hasResolvedLabel = this.slots.hasResolved('label');
     // The fallback is the slot's own, so the browser shows it exactly when nothing is slotted. That
-    // also holds for server markup, which is rendered before the slotted content is known.
+    // also holds for server markup, which is rendered before the slotted content is known. A forwarding
+    // `<slot slot="label">` that received nothing still counts as slotted there, so the label is then
+    // rendered beside it.
+    const forwardsNothing =
+      !isServer && !hasResolvedLabel && Array.from(this.children).some((child) => attributeOf(child, 'slot') === 'label');
+    const showFallbackLabel = forwardsNothing && !this.hydratingRender;
+    if (forwardsNothing && !showFallbackLabel) this.updateBrowserDerivedState(() => this.requestUpdate());
     const liveLevel = resolveHeadingLevel(this.effectiveHeadingLevel);
     const renderedLevel = servedRoot ? servedHeadingLevel(servedRoot.querySelector('[part="heading"]')) : liveLevel;
     const liveAppearance = this.effectiveAppearance;
@@ -450,8 +457,10 @@ export class LyraAccordionItem extends LyraElement {
           id="label"
           aria-hidden=${hasResolvedLabel ? 'true' : nothing}
           ?inert=${hasResolvedLabel}
+          ?hidden=${showFallbackLabel}
           ><slot name="label">${fallbackLabel}</slot
-        ></span></span
+        ></span
+        >${showFallbackLabel ? fallbackLabel : nothing}</span
       >${renderInertPresentation(
         html`<slot name="icon"><span class="default-icon"></span></slot>`,
         { part: 'icon' }

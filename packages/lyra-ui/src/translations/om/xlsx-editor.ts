@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'Kun man\'ee mata duree ykn ida\'ama gabatee ti, asitti jijjiiramuu hin danda\'u.',
   xlsxEditorPivotCell: 'Man\'een kun kan gabatee piivootii ti.',
   xlsxEditorLockedCell: 'Man\'een kun eegumsa baafataan cufameera.',
-  xlsxEditorInvalidFormula: 'Foormulaan kun guutuu miti. Maqaa faankishinii Afaan Ingiliffaa fi qooduu gidduutti fayyadami.',
+  xlsxEditorInvalidFormula: 'Foormulaan kun guutuu miti. Maqaa faankishinii Afaan Ingiliffaa fayyadami, paaraameetiroota gidduuttis qoodduu (,) kaa’i.',
   xlsxEditorUnsafeFormula: 'Foormulaan kun waan kitaaba hojiitiin ala jiru agarsiisa, hin hayyamamus.',
   xlsxEditorUnsupportedFormula: 'Foormulaan akkasii asitti barreeffamuu hin danda\'u.',
   xlsxEditorTooMuch: 'Yeroo tokkotti man\'eewwan hanga {cells}, man\'ee tokkotti arfiilee hanga {characters} jijjiiri.',

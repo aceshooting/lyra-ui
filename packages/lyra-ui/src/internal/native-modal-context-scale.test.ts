@@ -69,6 +69,22 @@ it('notices a modal opening and closing within the same task', async () => {
   expect(getActiveNativeModal(document) === null, 'gone again, in the same task').to.equal(true);
 });
 
+it('notices a modal that takes focus from its own shadow tree', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = '<button>Outside</button><dialog><button>Inside</button></dialog>';
+  const dialog = root.querySelector('dialog')!;
+  root.querySelector('button')!.focus();
+  await new Promise<void>((resolve) => setTimeout(resolve));
+  expect(getActiveNativeModal(document) === null, 'no modal yet').to.equal(true);
+  dialog.showModal();
+  try {
+    expect(getActiveNativeModal(document) === dialog, 'the opened modal, in the same task').to.equal(true);
+  } finally {
+    dialog.close();
+  }
+});
+
 it('notices a library carrier that opens without moving focus', async () => {
   const root = await fixture<HTMLElement>(html`
     <div><button id="outside">Outside</button><dialog><button>Inside</button></dialog><span></span></div>

@@ -5,7 +5,7 @@ import { OwnedTimeout } from './owned-timer.js';
 import { authoredOverlayInert } from './overlay-manager.js';
 import { composedContains } from './composed-tree.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
-import { parentNodeOf } from './safe-dom-read.js';
+import { localNameOf, matchesOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
 
 export interface NativeModalCarrierOptions {
   onCancel: (event: Event) => void;
@@ -166,8 +166,9 @@ export class NativeModalCarrier {
       let node: Node | null;
       while ((node = walker.nextNode())) {
         const element = node as Element;
-        if (element.localName === 'dialog' && element.matches(':modal')) predecessors.add(element as HTMLDialogElement);
-        if (element.shadowRoot) roots.push(element.shadowRoot);
+        if (localNameOf(element) === 'dialog' && matchesOf(element, ':modal')) predecessors.add(element as HTMLDialogElement);
+        const shadow = shadowRootOf(element);
+        if (shadow) roots.push(shadow);
       }
     }
     this.predecessorDocument = document;

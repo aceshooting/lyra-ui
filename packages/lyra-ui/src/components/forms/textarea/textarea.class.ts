@@ -438,7 +438,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     return this.defaultValue;
   }
   set defaultValueAlias(next: string) {
-    this.defaultValue = next ?? '';
+    // `null` (a removed attribute) also removes the reflected `value`.
+    this.defaultValue = next;
   }
   /** Minimum text length, forwarded to the native `<textarea>`'s own `minlength` and reported as
    *  `tooShort` by `updateValidity()`. Defaults to `undefined` (no lower bound). Like native
@@ -693,6 +694,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   protected override publishCustomStates(): void {
     super.publishCustomStates();
+    setCustomState(this.internals, 'blank', this.value === '');
     this.syncInvalidPresentation();
   }
 
@@ -712,7 +714,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   protected override updated(changed: PropertyValues): void {
     this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
-    if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native textarea only on this render, so validity has to be recomputed after it.
     if (
@@ -745,11 +746,11 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // A restore of an identical value never reaches the setter's bump, yet still ends the edit.
     this.inputGeneration++;
     this.nativeText.invalidate();
+    this.touched = false;
     super.formResetCallback();
     this.settledDebounce.cancel();
     this.countAnnounceTimer.cancel();
     this.announcedCountText = '';
-    this.touched = false;
   }
 
   private fitToContent(): void {
@@ -768,16 +769,23 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     return this.effectiveDebounceMs > 0;
   }
 
+  /** The textarea an edit event may commit from; a barred edit is undone and stays inside. */
+  private editableTextarea(event: Event): HTMLTextAreaElement | undefined {
+    const textarea = this.textareaEl;
+    if (!textarea) return undefined;
+    if (!isLiveDisabled(this) && !this.readonly) return textarea;
+    event.stopPropagation();
+    if (textarea.value !== this.value) textarea.value = this.value;
+    return undefined;
+  }
+
   private onInput = (event: InputEvent): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
-    if (!this.textareaEl) return;
+    const textarea = this.editableTextarea(event);
+    if (!textarea) return;
     const generation = ++this.inputGeneration;
     this.settlingValueFromInput = true;
     try {
-      this.value = this.textareaEl.value;
+      this.value = textarea.value;
     } finally {
       this.settlingValueFromInput = false;
     }
@@ -800,16 +808,13 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   };
 
   private onChange = (event: Event): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
-    if (!this.textareaEl) return;
+    const textarea = this.editableTextarea(event);
+    if (!textarea) return;
     // Flush BEFORE reassigning `value`: the native textarea already carries the same string
     // `onInput` last pushed, so this settles that pending value first and the reassignment right
     // after finds nothing left pending to cancel.
     this.settledDebounce.flush();
-    this.value = this.textareaEl.value;
+    this.value = textarea.value;
     // Snapshot before relaying, so a native `change` listener's rewrite never reaches `lr-change`.
     const value = this.value;
     relayNativeEvent(this, event);

@@ -1,9 +1,11 @@
 import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -344,6 +346,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private pendingZoomEmit?: number;
   private pendingFocusKey: string | null = null;
   private focusGeneration = 0;
+  /** The card that holds focus as a render starts, and the element in it that has it. */
+  private focusedBefore?: { readonly card: HTMLElement; readonly target: HTMLElement };
   private dragPan?: {
     readonly pointerId: number;
     readonly startClientX: number;
@@ -519,6 +523,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       if (!selected.disabled) this.activeKey = selected.id;
     }
 
+    // The keys act on the focused person, so the tab stop stays there whatever changes around it.
+    this.focusedBefore = this.pendingFocusKey ? undefined : this.focusedCard();
+    const focusedKey = this.focusedBefore?.card.dataset['nodeId'];
+    if (focusedKey && model.byId.get(focusedKey)?.disabled === false) this.activeKey = focusedKey;
+
     this.ensureValidActiveKey();
     this.keepView();
 
@@ -546,6 +555,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
 
     if (!this.viewPlaced) this.scheduleAfterUpdate(() => this.placeInitialView(), 'initial-view');
+
+    this.restoreCardFocus();
 
     const pendingFocus = this.pendingFocusKey;
     if (pendingFocus) {
@@ -725,6 +736,30 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       if (card.dataset['nodeId'] === id) return card;
     }
     return null;
+  }
+
+  private focusedCard(): { readonly card: HTMLElement; readonly target: HTMLElement } | undefined {
+    if (!this.hasUpdated) return undefined;
+    const target = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
+    const card = target?.closest<HTMLElement>('[role="treeitem"][data-node-id]');
+    return target && card ? { card, target } : undefined;
+  }
+
+  /** Moving a card in the document drops its focus. A removed or disabled card passes it to the tab stop. */
+  private restoreCardFocus(): void {
+    const before = this.focusedBefore;
+    this.focusedBefore = undefined;
+    if (!before || this.pendingFocusKey || !this.isConnected) return;
+    const { card, target } = before;
+    const { body, documentElement } = this.ownerDocument;
+    const active = deepActiveElementIn(this.ownerDocument);
+    const lost = active === null || active === body || active === documentElement;
+    if (card.isConnected && card.getAttribute('aria-disabled') !== 'true') {
+      if (lost) (target.isConnected ? target : card).focus({ preventScroll: true });
+    } else if (lost || active === card) {
+      if (this.activeKey) this.focusCardElement(this.activeKey);
+      else this.renderRoot.querySelector<HTMLElement>('[part="search-input"]')?.focus({ preventScroll: true });
+    }
   }
 
   private focusCardElement(id: string): void {
@@ -941,7 +976,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (scrollLeft === 0 && scrollTop === 0) return;
     viewport.scrollLeft = 0;
     viewport.scrollTop = 0;
-    const focused = (this.renderRoot as ShadowRoot).activeElement?.closest<HTMLElement>('[role="treeitem"][data-node-id]');
+    const focused = this.focusedCard()?.card;
     const placed = focused && this.layout.byId.get(focused.dataset['nodeId']!);
     if (!placed) this.setPan(this.panX - scrollLeft * (this.effectiveDirection === 'rtl' ? -1 : 1), this.panY - scrollTop);
     else if (!this.isInView(placed, true)) this.centerOnNode(placed.entry.id);
@@ -978,7 +1013,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       return;
     }
 
-    const currentId = this.activeKey;
+    const card = (event.target as Element).closest<HTMLElement>('[role="treeitem"][data-node-id]');
+    const currentId = card?.dataset['nodeId'] ?? this.activeKey;
     if (!currentId) return;
     const visible = collectVisibleEntries(this.model, this.searchState.effectiveCollapsed);
     const action = resolveOrgChartTreeKey({
@@ -1498,7 +1534,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
                         >${bdi(connector.label)}</span>`
                       : nothing,
                   )}
-                  ${layout.nodes.map((placed) => this.renderCard(placed))}
+                  ${repeat(layout.nodes, (placed) => placed.entry.id, (placed) => this.renderCard(placed))}
                 </div>
               </div>
               ${this.renderMinimap(layout)}

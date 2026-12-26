@@ -15,7 +15,7 @@ const strings: LyraLocaleStrings = {
   genViewInvalidState: 'Nilai kolom iki ora bisa digunakake.',
   genViewActionDenied: 'Tumindak iki ora kasedhiya.',
   genViewConfirmationRequired: 'Tumindak iki mbutuhake konfirmasi saka aplikasi.',
-  genViewEditToolbar: 'Tindakan panel',
+  genViewEditToolbar: 'Tumindak panel',
   genViewEditToolbarNamed: '{label}: {title}',
   genViewEditMoveEarlier: 'Pindhah panel luwih dhisik',
   genViewEditMoveLater: 'Pindhah panel luwih mburi',

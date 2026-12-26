@@ -21,6 +21,7 @@ import {
 } from '../../../internal/tabular-viewer-host.js';
 import { TabularInputSnapshot, tabularInputLimits, type TabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { parseDelimitedRecordsYielding, snapshotViewerRows, ownTableValue } from '../../../internal/delimited-data.js';
+import { hasParquetMagic } from '../../../internal/file-signatures.js';
 import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -574,9 +575,11 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    if (isParquetSource(response, this.src, this.name)) {
-      const buffer = await this.transport.readArrayBuffer(response, this.limits.bytes);
-      if (this.transport.isStale(token)) return;
+    // An object URL or a plain download endpoint announces no format, so the bytes decide it.
+    const buffer = await this.transport.readArrayBuffer(response, this.limits.bytes);
+    if (this.transport.isStale(token)) return;
+    const bytes = new Uint8Array(buffer);
+    if (isParquetSource(response, this.src, this.name) || (hasParquetMagic(bytes) && hasParquetMagic(bytes.subarray(-4)))) {
       const { parseParquetBuffer } = await import('./parquet-reader.js');
       if (this.transport.isStale(token)) return;
       const { fields, rows } = await parseParquetBuffer(
@@ -594,8 +597,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     const papa = await loadPapaParseCached();
     if (this.transport.isStale(token)) return;
     if (!papa) throw new LyraUserFacingError(this.localize('datasetViewerMissingParser'), localize => localize('datasetViewerMissingParser'));
-    const source = await this.transport.readText(response, this.limits.bytes);
-    if (this.transport.isStale(token)) return;
+    const source = new TextDecoder().decode(bytes);
     const result = await parseDelimitedRecordsYielding(papa, source, this.parseLimits, () =>
       yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));
     if (this.transport.isStale(token)) return;

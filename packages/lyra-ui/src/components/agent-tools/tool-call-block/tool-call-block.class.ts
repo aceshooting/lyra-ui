@@ -1,3 +1,5 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveAccessibleName, labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
@@ -9,7 +11,7 @@ import { literalSetConverter, blankNumberConverter } from '../../../internal/con
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -31,7 +33,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_toolCall, LYRA_DEFAULT_toolCallBlockArgumentsLabel, LYRA_DEFAULT_toolCallBlockErrorLabel, LYRA_DEFAULT_toolCallBlockHeaderDenied, LYRA_DEFAULT_toolCallBlockHeaderError, LYRA_DEFAULT_toolCallBlockHeaderIncomplete, LYRA_DEFAULT_toolCallBlockHeaderPending, LYRA_DEFAULT_toolCallBlockHeaderRunning, LYRA_DEFAULT_toolCallBlockHeaderSuccess, LYRA_DEFAULT_toolCallBlockResultLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_noData, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_noData, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** `detail` for `lr-toggle`: the new expanded state, and the call it belongs to. */
@@ -126,6 +128,7 @@ function argsPresent(args: unknown): boolean {
  * @event lr-copy-error - Passthrough from the composed arguments JSON viewer.
  * @event lr-search-change - Passthrough from the composed arguments JSON viewer.
  * @csspart base - The card.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart header - The disclosure button.
  * @csspart toggle - The chevron, first in the header.
  * @csspart icon - The status glyph wrapper.
@@ -155,6 +158,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
     envListValueHidden: LYRA_DEFAULT_envListValueHidden,
@@ -330,13 +334,19 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
     }
   }
 
+  private readonly loadAnnouncements = new AnnouncementSinkController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.loadAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.expanded) ensureLazyChildren(this, 'tool-call-block');
+    if (this.expanded) this.lazyParts.children('tool-call-block');
     const view = this.renderRoot.querySelector(tag('tool-result-view'));
     if (view) this.resultOverflow.observeExtra([view]);
     this.syncResultScrollStop();
@@ -505,7 +515,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
           role="group"
           aria-labelledby=${this.labelId}
           ?hidden=${!this.expanded}
-        >${this.expanded ? this.bodyTemplate() : nothing}</div>
+        >${this.expanded ? html`${this.loadNotice()}${this.bodyTemplate()}` : nothing}</div>
       </div>
     `;
   }

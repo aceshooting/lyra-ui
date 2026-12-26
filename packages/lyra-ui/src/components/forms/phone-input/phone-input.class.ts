@@ -896,8 +896,8 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   override formResetCallback(): void {
     this.explicitCountry = '';
     this.reconcileCountryCatalog();
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
     this.compositionPending = false;
     this.compositionCommitted = false;
   }

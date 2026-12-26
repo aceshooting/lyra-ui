@@ -312,8 +312,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    *  a refused `src` is rendered, so displaying the document never loads an image element.
    *  It covers Markdown images and, after sanitization, raw HTML: `<img>` and
    *  `<input type="image">` become their alt text, `<picture>` sources and SVG `<image>`/`<feImage>`
-   *  are removed, and `<video>` loses its `poster`, a table its `background`, and an SVG shape any
-   *  attribute that names an external resource. In `sanitize` mode authored `<style>` elements
+   *  are removed, MathML `<mglyph>` becomes its alt text, `<audio>` and `<video>` lose their sources,
+   *  tracks and `poster`, a table its `background`, and an SVG shape any attribute that names an
+   *  external resource. In `sanitize` mode authored `<style>` elements
    *  are removed too; `trusted` mode does not inspect authored CSS. Set it for language-model output
    *  or other content that should not trigger requests to arbitrary URLs. */
   @property({ type: Boolean, attribute: 'without-images' }) withoutImages = false;
@@ -334,7 +335,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    *  no recognised token (including the empty string) allows no link at all. A refused link fails
    *  closed: it renders as its plain text, never as an anchor. When set, it applies in every
    *  `htmlMode` (`trusted` included) to Markdown links, autolinks and, after sanitization, raw HTML
-   *  `<a>`/`<area>` elements. Images are governed separately by `withoutImages`. */
+   *  `<a>`/`<area>` elements and MathML references. Images are governed separately by `withoutImages`. */
   @property({ attribute: 'link-schemes' }) linkSchemes?: string;
 
   /** When set, a rendered link whose `href` starts with this prefix is
@@ -629,10 +630,12 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       } else {
         this.renderMarkdown();
       }
-    }, () => {
+    }, (error: unknown) => {
       this.fencesPending = undefined;
       this.fencesLoadFailed = true;
-      if (this.isConnected && this.deps) this.renderMarkdown();
+      if (!this.isConnected) return;
+      this.reportRenderError(error);
+      if (this.deps) this.renderMarkdown();
     });
   }
 
@@ -721,6 +724,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.requestUpdate();
     }
     const moved = this.teardown.cancel();
+    this.fencesLoadFailed = false;
     // willUpdate() finds no difference any more, so carry the change to it.
     if (this.syncFenceRenderers()) this.fenceLanguagesPending = true;
     if (this.codeBlockHeader) this.ensureCodeHeader();
@@ -854,6 +858,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.rememberedFocus = { node: active, index: [...this.renderRoot.querySelectorAll(selector)].indexOf(active), selector };
     }
     if (this.hasUpdated && changed.has('math')) this.mathFailureReported = false;
+    // Not for every streamed token: a missing chunk would be requested again for each.
+    if (changed.has('fenceRenderers') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.fencesLoadFailed = false;
     const fenceLanguagesChanged = (changed.has('fenceRenderers') && this.syncFenceRenderers()) || this.fenceLanguagesPending;
     this.fenceLanguagesPending = false;
     const connectedInputs = this.connectedRenderInputs;
@@ -1256,7 +1262,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   /** Between frames only what needs no parsing follows the source. */
   private syncProgressiveMarkdown(session: MarkdownProgressiveSession, runtime?: MarkdownProgressiveRuntime): void {
-    const start = session.takeChangedFrom();
+    // A rebuilt session that settles nothing reports no change, but earlier blocks are still shown.
+    const start = session.takeChangedFrom() ??
+      (this.renderedBlocks.length > session.blocks.length ? session.blocks.length : undefined);
     if (start !== undefined) {
       this.progressiveChangedFrom = Math.min(this.progressiveChangedFrom, start);
       for (let index = start; index < session.blocks.length; index++) {

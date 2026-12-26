@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'പരാജയപ്പെട്ടു',
   liveToolSteps: 'ഉപയോഗിച്ച ടൂളുകൾ: {tools}',
   liveMetrics: 'പ്രദർശിപ്പിക്കാൻ എടുത്ത സമയം: {ms} ms',
+  liveTableRowLimit: '{total} വരികളിൽ {shown} എണ്ണം കാണിക്കുന്നു.',
+  liveTableColumnLimit: '{total} മൂല്യ കോളങ്ങളിൽ {shown} എണ്ണം കാണിക്കുന്നു.',
   liveDashboardReady: 'ഡാഷ്‌ബോർഡ് പുതുക്കി: {title}',
   livePanelsUpdated: 'പാനലുകൾ പുതുക്കി',
   liveProvisional: 'കരട്: മോഡൽ ഈ ഡാഷ്‌ബോർഡ് പരിഷ്‌കരിച്ചുകൊണ്ടിരിക്കുകയാണ്.',

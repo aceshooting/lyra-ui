@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   filterBarReset: '重設篩選條件',
   filterBarActiveFilters: '使用中的篩選條件',
   drilldownDocuments: '文件',
-  drilldownRuns: '智慧體執行',
+  drilldownRuns: '代理程式執行',
   drilldownEmpty: '未選擇任何項',
   drilldownUntitledNode: '未命名步驟',
   reorderMovePending: '重新排序待處理。',

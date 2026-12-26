@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Tải nhật ký xuống',
   terminalHighlightLine: 'Dòng {line}',
   terminalOutputTruncated: 'Một phần đầu ra đã bị lược bỏ vì vượt quá giới hạn kích thước.',
-  schemaViewerIssueLimit: 'Chỉ hiển thị {count} vấn đề xác thực đầu tiên.',
   schemaViewerIssueError: 'Lỗi:',
   schemaViewerIssueWarning: 'Cảnh báo:',
   schemaViewerIssueInfo: 'Ghi chú:',

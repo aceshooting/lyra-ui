@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorUnsupportedFormula: 'Tokios formulės čia rašyti negalima.',
   xlsxEditorTooMuch: 'Vienu metu keiskite ne daugiau kaip {cells} langelių, langelyje – ne daugiau kaip {characters} simbolių.',
   xlsxEditorNothingToUndo: 'Nėra ko anuliuoti.',
-  xlsxEditorNothingToRedo: 'Nėra ko perdaryti.',
+  xlsxEditorNothingToRedo: 'Nėra ko pakartoti.',
 };
 
 registerLyraLocale('lt', strings);

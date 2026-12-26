@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} gösteriliyor',
   legendTypeHidden: '{label} gizlendi',
   jumpToLatest: 'En yeniye git',
+  schemaViewerIssueLimit: 'Yalnızca ilk {count} doğrulama sorunu gösteriliyor.',
   toolParamBooleanUnset: 'Ayarlanmadı',
   loadMore: 'Daha fazla yükle',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Yoksayıldı',
   envListLimit: 'İlk {count} girdi gösteriliyor; {omitted} tane daha gösterilmiyor.',
   envListValueHidden: 'Değer gizli',
+  entityCardPropertiesLimit: 'Yalnızca ilk {count} özellik gösteriliyor.',
   provenanceEntities: 'Varlıklar',
   flowItemAnnouncement: '{item} ({total} öğe içinden {index}.)',
   neighborDirectionIn: 'Gelen',

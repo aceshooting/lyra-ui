@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Baadhi ya mada za ramani ya mawazo zimeachwa kwa sababu kikomo cha ingizo kimefikiwa.',
   entityDegree: 'Miunganisho',
   entityCommunity: 'Jumuiya',
-  entityCardPropertiesLimit: 'Sifa {count} za kwanza pekee ndizo zinazoonyeshwa.',
   focusInGraph: 'Lenga kwenye grafu',
   focusInGraphWithContext: 'Lenga kwenye grafu: {label}',
   untitledEntity: 'Huluki isiyo na jina',

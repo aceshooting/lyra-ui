@@ -47,7 +47,9 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 - `orientation: LyraOrgChartOrientation = 'vertical'` (reflected) — `'vertical'` (top-down) or
   `'horizontal'` (inline-start to inline-end, mirrored automatically under RTL).
 - `frame: LyraFrame = 'card'` (reflected) — `'card'` or `'plain'`.
-- `selectedKey: string = ''` (attribute `selected-key`, reflected) — selected node id.
+- `selectedKey: string = ''` (attribute `selected-key`, reflected) — selected node id. Setting it moves
+  the tab stop to that card unless a card has focus: focus, and what Enter selects, stay with the
+  same person when `selectedKey` or `nodes` change.
 - `query: string = ''` — case-insensitive substring query matching name, title, department, badge,
   statusLabel, or id; highlights matches, dims non-matches, and temporarily reveals ancestors of
   matched nodes. A branch closed while the query is active stays closed until the query changes.

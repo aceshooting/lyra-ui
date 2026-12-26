@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'આ કોષ્ટકનો મથાળા અથવા સરવાળાનો કોષ છે અને અહીં બદલી શકાતો નથી.',
   xlsxEditorPivotCell: 'આ કોષ પિવટ કોષ્ટકનો છે.',
   xlsxEditorLockedCell: 'આ કોષ શીટના રક્ષણથી લૉક થયેલો છે.',
-  xlsxEditorInvalidFormula: 'આ સૂત્ર પૂરું નથી. અંગ્રેજી ફંક્શન નામો અને દલીલો વચ્ચે અલ્પવિરામ વાપરો.',
+  xlsxEditorInvalidFormula: 'આ સૂત્ર પૂરું નથી. અંગ્રેજી ફંક્શન નામો વાપરો અને આર્ગ્યુમેન્ટ વચ્ચે અલ્પવિરામ મૂકો.',
   xlsxEditorUnsafeFormula: 'આ સૂત્ર વર્કબુકની બહારની વસ્તુનો સંદર્ભ આપે છે અને તેની મંજૂરી નથી.',
   xlsxEditorUnsupportedFormula: 'આ પ્રકારનું સૂત્ર અહીં લખી શકાતું નથી.',
   xlsxEditorTooMuch: 'એક સમયે વધુમાં વધુ {cells} કોષો બદલો, કોષ દીઠ વધુમાં વધુ {characters} અક્ષરો સાથે.',

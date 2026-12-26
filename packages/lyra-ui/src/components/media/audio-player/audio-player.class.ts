@@ -535,6 +535,9 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private loadFailureFromPlay = -1;
   private hasCompletedInitialUpdate = false;
   private applyingUpdate = false;
+  /** Events an update has to report. They wait until it is applied: a source that a listener sets
+   *  while Lit collects changes would never reach the audio element. */
+  private readonly updateNotices: (() => void)[] = [];
 
   /** True while the active track is currently playing. */
   get playing(): boolean {
@@ -623,6 +626,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     } finally {
       this.applyingUpdate = false;
     }
+    for (const notice of this.updateNotices.splice(0)) notice();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -682,10 +686,12 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   /** Starts or resumes playback of the active track. Called right after a source change it plays the
-   *  new source; after a load failure it loads the source again. */
+   *  new source; after a load failure it loads the source again. Resolves without playing while the
+   *  player is not in a document. */
   play(): Promise<void> {
+    if (!this.isConnected) return Promise.resolve();
     // Commit a new source in the caller's task, which keeps the user activation play() may need.
-    if (this.isConnected && !this.applyingUpdate && this.sourceChangePending) this.performUpdate();
+    if (!this.applyingUpdate && this.sourceChangePending) this.performUpdate();
     const audio = this.getAudioElement();
     if (!audio || !this.resolvedSafeSrc || this.errorCode === 'unsafe-src') {
       return Promise.resolve();
@@ -868,8 +874,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       const wasUnsafe = this.errorCode === 'unsafe-src';
       this.errorCode = 'unsafe-src';
       if (notify && !wasUnsafe) {
-        this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
-        this.announce('assertive', this.localize('audioPlayerErrorLoad'));
+        this.updateNotices.push(() => this.reportUnsafeSource());
       }
       return;
     }
@@ -877,6 +882,11 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (this.errorCode === 'unsafe-src') {
       this.errorCode = null;
     }
+  }
+
+  private reportUnsafeSource(): void {
+    this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
+    this.announce('assertive', this.localize('audioPlayerErrorLoad'));
   }
 
   private prepareAudioSourceState(keepPendingResume: boolean): void {
@@ -899,7 +909,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this.errorCode = null;
     }
     // The native pause arrives late, or not at all for a replaced URL.
-    if (wasPlaying) this.emit('lr-pause');
+    if (wasPlaying) this.updateNotices.push(() => this.emit('lr-pause'));
   }
 
   private syncAudioElementSource(audio: HTMLAudioElement): void {
@@ -1022,6 +1032,11 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.announce('assertive', this.localize('audioPlayerErrorPlayback'));
   }
 
+  /** Whether no event listener selected another track or source since `generation`. */
+  private isTrackCurrent(index: number, generation: number): boolean {
+    return generation === this.sourceGeneration && index === this.activeIndex && !this.sourceChangePending;
+  }
+
   private switchTrack(previousIndex: number, nextIndex: number, shouldPlay: boolean): void {
     const wasPlaying = this.isPlaying;
     const nextItem = this.items[nextIndex]!;
@@ -1036,55 +1051,36 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
     const rawSrc = nextItem.src.trim();
     const safeSrc = rawSrc === '' ? null : safeMediaSrcFor(this, rawSrc);
+    const unsafe = safeSrc === null && rawSrc !== '';
 
-    if (safeSrc === null) {
-      this.resolvedSafeSrc = null;
-      this.isPlaying = false;
-      if (audio) this.clearAudioSource(audio);
-      if (rawSrc !== '') {
-        this.errorCode = 'unsafe-src';
-        this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
-        this.announce('assertive', this.localize('audioPlayerErrorLoad'));
-      } else {
-        this.errorCode = null;
-      }
-      this.syncCustomStates();
-      this.mediaSessionController.handlePause();
-      this.mediaSessionController.syncTrack();
-      if (wasPlaying) this.emit('lr-pause');
-      this.emit('lr-track-change', {
-        previousIndex,
-        currentIndex: nextIndex,
-        item: cloneFrozenAudioItem(nextItem),
-      });
-      this.requestUpdate('activeIndex', previousIndex);
-      return;
-    }
-
-    this.errorCode = null;
     this.resolvedSafeSrc = safeSrc;
-    if (audio) {
+    this.errorCode = unsafe ? 'unsafe-src' : null;
+    if (safeSrc === null || !shouldPlay) this.isPlaying = false;
+    // Everything is settled before the first event: a listener may select yet another track.
+    this.requestUpdate('activeIndex', previousIndex);
+    if (audio && safeSrc === null) {
+      this.clearAudioSource(audio);
+    } else if (audio) {
       this.appliedAudioSrc = safeSrc;
-      audio.src = safeSrc;
+      audio.src = safeSrc!;
       this.applyAudioPreferences(audio);
-      if (shouldPlay) {
-        void this.invokeNativePlay(audio, generation);
-      } else {
-        this.isPlaying = false;
-      }
+      if (shouldPlay) void this.invokeNativePlay(audio, generation);
     }
     this.syncCustomStates();
     if (!this.isPlaying) this.mediaSessionController.handlePause();
     this.mediaSessionController.syncTrack();
-    if (wasPlaying && !shouldPlay) this.emit('lr-pause');
+
+    if (wasPlaying && !this.isPlaying) this.emit('lr-pause');
+    if (unsafe && this.isTrackCurrent(nextIndex, generation)) this.reportUnsafeSource();
+    if (!this.isTrackCurrent(nextIndex, generation)) return;
     this.emit('lr-track-change', {
       previousIndex,
       currentIndex: nextIndex,
       item: cloneFrozenAudioItem(nextItem),
     });
+    if (safeSrc === null || !this.isTrackCurrent(nextIndex, generation)) return;
     const title = this.resolveItemTitle(nextItem, nextIndex);
     this.announce('polite', this.localize('audioPlayerNowPlaying', undefined, { title }));
-    this.requestUpdate('activeIndex', previousIndex);
   }
 
   private readonly onNativePlay = (): void => {
@@ -1114,8 +1110,10 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.mediaSessionController.handlePause();
 
     const generation = this.sourceGeneration;
+    const endedIndex = this.activeIndex;
     this.emit('lr-ended');
-    if (!this.isConnected || generation !== this.sourceGeneration) return;
+    // A track the listener chose wins over the automatic one, also when it is not applied yet.
+    if (!this.isConnected || !this.isTrackCurrent(endedIndex, generation)) return;
     if (this.withoutAutoAdvance) return;
 
     const transition = resolveEndedTransition(this.items.length, this.activeIndex, this.repeat);

@@ -293,6 +293,12 @@ it('reads a diagram from its text and elements, not from comments', async () => 
   line.textContent = 'not a diagram';
   viewer.append(document.createComment('flowchart TD'), line);
   expect(await error).to.equal('error');
+  const commented = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer></lr-diagram-viewer>`);
+  const outcome = Promise.race(['lr-render-error', 'lr-load'].map((type) => oneEvent(commented, type).then(() => type)));
+  const source = document.createElement('span');
+  source.textContent = 'flowchart TD\nA-->B';
+  commented.append(document.createComment('not a diagram'), source);
+  expect(await outcome).to.equal('lr-load');
 });
 
 it('treats a PowerPoint peer of the wrong shape as missing', async () => {

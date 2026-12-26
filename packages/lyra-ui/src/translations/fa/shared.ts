@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} نشان داده شده است',
   legendTypeHidden: '{label} پنهان است',
   jumpToLatest: 'رفتن به جدیدترین',
+  schemaViewerIssueLimit: 'فقط {count} مشکل نخستِ اعتبارسنجی نمایش داده می‌شود.',
   toolParamBooleanUnset: 'تنظیم نشده',
   loadMore: 'بارگیری بیشتر',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'نادیده‌گرفته‌شده',
   envListLimit: 'نمایش {count} ورودی نخست؛ {omitted} مورد دیگر نمایش داده نمی‌شود.',
   envListValueHidden: 'مقدار پنهان است',
+  entityCardPropertiesLimit: 'فقط {count} ویژگی نخست نمایش داده می‌شود.',
   provenanceEntities: 'موجودیت‌ها',
   flowItemAnnouncement: '{item} ({index} از {total})',
   neighborDirectionIn: 'ورودی',

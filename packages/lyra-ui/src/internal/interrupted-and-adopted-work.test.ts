@@ -204,14 +204,14 @@ describe('work that is interrupted or moved to another document', () => {
       return { hooks, controller, writes: () => writes, close() { controller.dispose(); unregisterCamera(); unregisterScene(); facade.close(); } };
     }
 
-    for (const step of ['capture', 'prepare'] as const) {
+    for (const [step, outcome] of [['capture', 'unavailable'], ['prepare', 'returned']] as const) {
       it(`moves nothing when the session ends in ${step}`, () => {
         const test = setup();
         try {
           test.hooks[step] = () => { test.controller.dispose(); };
-          let code: unknown;
-          try { test.controller.follow({ objectId: 'target', mode: 'ground' }); } catch (error) { ({ code } = error as { code?: unknown }); }
-          expect([undefined, 'unavailable', 'disposed'].includes(code as string)).to.equal(true);
+          let ended: unknown = 'returned';
+          try { test.controller.follow({ objectId: 'target', mode: 'ground' }); } catch (error) { ended = (error as { code?: unknown }).code ?? String(error); }
+          expect(ended).to.equal(outcome);
           expect(test.writes()).to.equal(0);
           expect(test.controller.snapshot).to.deep.equal({ mode: 'idle', active: false, reason: 'disposed' });
         } finally { test.close(); }

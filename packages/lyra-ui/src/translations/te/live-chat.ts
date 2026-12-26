@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'విఫలమైంది',
   liveToolSteps: 'ఉపయోగించిన టూల్‌లు: {tools}',
   liveMetrics: '{ms} msలో ప్రదర్శించబడింది',
+  liveTableRowLimit: '{total} వరుసలలో {shown} చూపబడుతున్నాయి.',
+  liveTableColumnLimit: '{total} విలువ కాలమ్‌లలో {shown} చూపబడుతున్నాయి.',
   liveDashboardReady: 'డాష్‌బోర్డ్ నవీకరించబడింది: {title}',
   livePanelsUpdated: 'ప్యానెల్‌లు నవీకరించబడ్డాయి',
   liveProvisional: 'ముసాయిదా: మోడల్ ఈ డాష్‌బోర్డ్‌ను సవరిస్తోంది.',

@@ -3,6 +3,11 @@ import { unsafeStatic } from 'lit/static-html.js';
 import { tag } from '../../../internal/prefix.js';
 import { property } from 'lit/decorators.js';
 import { StreamingTextRuntimeBase } from './streaming-text-base.class.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 const markdownElement = unsafeStatic(tag('markdown'));
 
@@ -94,7 +99,9 @@ export {
  * (forced or auto-detected) this element does not emit the event itself -- the composed
  * `<lr-markdown>` it delegates rendering to already emits its own `lr-content-settled` at its own
  * settle point, and that event is composed, so it bubbles out through this element unmodified;
- * emitting a second one here would double-fire every listener.
+ * emitting a second one here would double-fire every listener. Only while the Markdown element is
+ * still loading does this element show the text and emit the event itself; the Markdown element
+ * emits again once it takes over.
  *
  * Direction: Markdown mode inherits the composed Markdown element's code direction (code reads
  * left-to-right inside a right-to-left document; see that element's docs), and the forwarded
@@ -103,7 +110,7 @@ export {
  *
  * @customElement lr-streaming-text
  * @event lr-content-settled - Fired after newly-coalesced content actually reaches the rendered
- *   DOM (plain-text mode only -- see the class doc). `detail: null`.
+ *   DOM (in Markdown mode from the composed element -- see the class doc). `detail: null`.
  * @event lr-link-activate - Passthrough from composed Markdown when a rendered link matches
  *   `internal-link-prefix`; navigation is prevented and `detail: { href }` carries the raw URL.
  * @csspart base - The root container.
@@ -152,6 +159,14 @@ export {
  * @since 4.0.0
  */
 export class LyraStreamingText extends StreamingTextRuntimeBase {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   protected readonly lazyChildrenOwner = 'streaming-text';
 
   /** Enables source-copy headers in the composed `<lr-markdown>`. */

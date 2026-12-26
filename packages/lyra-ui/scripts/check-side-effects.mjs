@@ -149,7 +149,7 @@ for (const [route, target] of Object.entries(pkg.exports)) {
 // NOT listed: from 8.0.0 it is registration-free, and declaring a pure re-export barrel as
 // side-effectful would force bundlers to evaluate every module it re-exports from.
 for (const barrelEntry of ['./src/all.ts', './dist/all.js', './src/ssr/all.ts', './dist/ssr/all.js']) {
-  if (!sideEffects.has(barrelEntry)) errors.push(`package.json#sideEffects is missing "${barrelEntry}"`);
+  if (!sideEffectsCover(sideEffects, barrelEntry)) errors.push(`package.json#sideEffects is missing "${barrelEntry}"`);
 }
 
 // The reverse direction: every declared entry must still resolve to a real module. A stale entry

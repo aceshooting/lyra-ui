@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'Leli yiseli lesihloko noma lesamba sethebula futhi alikwazi ukushintshwa lapha.',
   xlsxEditorPivotCell: 'Leli seli lingelethebula le-pivot.',
   xlsxEditorLockedCell: 'Leli seli likhiywe ukuvikelwa kweshidi.',
-  xlsxEditorInvalidFormula: 'Le fomula ayiphelele. Sebenzisa amagama emisebenzi esiNgisi nokhefana phakathi kwezimpikiswano.',
+  xlsxEditorInvalidFormula: 'Le fomula ayiphelele. Sebenzisa amagama emisebenzi esiNgisi nokhefana phakathi kwama-agumenti.',
   xlsxEditorUnsafeFormula: 'Le fomula ibhekisela entweni engaphandle kwencwadi yokusebenza futhi ayivunyelwe.',
   xlsxEditorUnsupportedFormula: 'Lolu hlobo lwefomula alukwazi ukubhalwa lapha.',
   xlsxEditorTooMuch: 'Shintsha amaseli angafiki ngaphezu kuka-{cells} ngesikhathi, anezinhlamvu ezingeqi ku-{characters} iseli ngalinye.',

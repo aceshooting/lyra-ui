@@ -65,7 +65,7 @@ const strings: LyraLocaleStrings = {
   docxEditorCommandInsert: 'አስገባ',
   docxEditorCommandNavigate: 'ዳሰሳ',
   docxEditorCommandNew: 'ባዶ ሰነድ ፍጠር።',
-  docxEditorCommandOpen: 'ከመሣሪያዎ የDOCX ፋይል ምረጥ።',
+  docxEditorCommandOpen: 'ከመሣሪያዎ የDOCX ፋይል ይምረጡ።',
   docxEditorCommandSave: 'የአሁኑን ሰነድ ለማስቀመጥ ወደ ውጭ ላክ።',
   docxEditorCommandUndo: 'የመጨረሻውን እርማት ቀልብስ።',
   docxEditorCommandRedo: 'የተቀለበሰውን የመጨረሻ እርማት ዳግም አድርግ።',

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Feelgeschloen',
   liveToolSteps: 'Benotzt Tools: {tools}',
   liveMetrics: 'A {ms} ms ugewisen',
+  liveTableRowLimit: '{shown} vun {total} Zeile gi gewisen.',
+  liveTableColumnLimit: '{shown} vun {total} Wäertekolonne gi gewisen.',
   liveDashboardReady: 'Dashboard aktualiséiert: {title}',
   livePanelsUpdated: 'D’Beräicher goufen aktualiséiert',
   liveProvisional: 'Entworf: De Modell iwwerschafft dësen Dashboard nach.',

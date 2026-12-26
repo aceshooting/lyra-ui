@@ -10,6 +10,7 @@ import {
   selectionWeekEnd,
   type LyraDateFirstDayOfWeek,
   type LyraDatePickerGranularity,
+  SYNC_DAY_SLOTS,
 } from './date-selection-period.js';
 export type { LyraDatePickerGranularity } from './date-selection-period.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -89,7 +90,6 @@ import {
   renderDatePickerPresets,
   renderDatePickerTimes,
   renderDatePickerView,
-  SYNC_DAY_SLOTS,
   type WeekRenderContext,
 } from './date-picker-templates.js';
 import {
@@ -119,7 +119,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface DateRange {
@@ -388,6 +388,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     datePickerTitleDescription: LYRA_DEFAULT_datePickerTitleDescription,
     knownDateMonth: LYRA_DEFAULT_knownDateMonth,
     knownDateYear: LYRA_DEFAULT_knownDateYear,
@@ -886,9 +887,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     if (!this.hasUpdated) {
       this.adoptServerToday();
       this.seedFirstRenderState(() => {
-        this.daySlots.sync();
-        // After hydration, drop the slots the server offered for days without content.
-        if (this.hasUpdated) this.requestUpdate();
+        if (this.daySlots.sync() && this.hasUpdated) this.requestUpdate();
       });
     }
     if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
@@ -1315,7 +1314,6 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         rangePreview: this.rangePreview,
         focusedDateValue: this.focusedDateValue,
         daySlotNames: this.daySlots.mountedDays,
-        daySlotsUnresolved: this.renderSlotPresence(false),
         slottedDays: this.daySlots.slottedDays,
         dayContent: this.dayContent,
         isDisabled: (d, lo, hi, td) => this.availability.isDisabled(d, lo, hi, td),

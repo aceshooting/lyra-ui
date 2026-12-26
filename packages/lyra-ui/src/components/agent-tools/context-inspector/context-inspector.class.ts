@@ -1,5 +1,6 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -26,7 +27,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextInspectorCopyLabel, LYRA_DEFAULT_contextInspectorEmpty, LYRA_DEFAULT_contextInspectorLabel, LYRA_DEFAULT_contextInspectorLimit, LYRA_DEFAULT_contextInspectorRedacted, LYRA_DEFAULT_contextInspectorSegmentTokens, LYRA_DEFAULT_contextInspectorTruncatedCount } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_contextInspectorTruncated } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_contextInspectorTruncated } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -154,6 +155,7 @@ export interface LyraContextInspectorEventMap
  * @event lr-citation-open - `detail: { sourceId, index, href }`, this component's "full preview"
  *   signal, surfaced the same way.
  * @csspart base - The `role="group"` wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart meter - The embedded `lr-context-meter`. Omitted (replaced by `empty`) when `segments` is empty.
  * @csspart toolbar - The wrapper around the copy/export affordances. Omitted when `segments` is empty.
  * @csspart copy-button - The embedded `lr-copy-button`.
@@ -177,6 +179,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     contextInspectorCopyLabel: LYRA_DEFAULT_contextInspectorCopyLabel,
     contextInspectorEmpty: LYRA_DEFAULT_contextInspectorEmpty,
     contextInspectorLabel: LYRA_DEFAULT_contextInspectorLabel,
@@ -208,13 +211,18 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
       : '';
   }
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.limitAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'context-inspector');
+    this.lazyParts.children('context-inspector');
     const text = this.limitText();
     this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
   }
@@ -384,6 +392,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     if (segments.length === 0) {
       return html`
         <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
+          ${this.loadNotice()}
           <lr-empty part="empty" heading=${this.localize('contextInspectorEmpty')}></lr-empty>
         </div>
       `;
@@ -394,6 +403,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     const limit = this.limitText(numberFormat);
     return html`
       <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
+          ${this.loadNotice()}
         <lr-context-meter .strings=${this.strings} part="meter" .segments=${this.derivedViews.meter} .total=${this.safeTotal} label=${this.label ?? ''}></lr-context-meter>
         <div part="toolbar">
           <lr-copy-button .strings=${this.strings}

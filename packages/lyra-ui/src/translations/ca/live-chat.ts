@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Ha fallat',
   liveToolSteps: 'Eines utilitzades: {tools}',
   liveMetrics: 'Renderitzat en {ms} ms',
+  liveTableRowLimit: 'Es mostren {shown} de {total} files.',
+  liveTableColumnLimit: 'Es mostren {shown} de {total} columnes de valors.',
   liveDashboardReady: 'S’ha actualitzat el tauler: {title}',
   livePanelsUpdated: 'S’han actualitzat els panells',
   liveProvisional: 'Esborrany: el model està revisant aquest tauler.',

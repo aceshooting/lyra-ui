@@ -94,7 +94,9 @@ export class MapControlInstallation {
     const { view, engine } = session;
     const map = session.map;
     if (!map || !session.styleLoaded || view.failure) return;
-    if (!this.sceneConfiguration && host.projection === undefined && host.terrain === undefined && !this.terrainInvalid) return;
+    const unused = !this.sceneConfiguration && host.projection === undefined && host.terrain === undefined && !this.terrainInvalid;
+    if (unused || sceneConfigModule) view.lazyParts.forget('scene-configuration');
+    if (unused) return;
     const apply = (mod: SceneConfigModule): void => {
       if (!host.isConnected || session.map !== map || !session.styleLoaded || view.failure) return;
       this.sceneConfiguration ??= new mod.MapSceneConfigurationController({
@@ -200,6 +202,7 @@ export class MapControlInstallation {
     const source = isSafeNonArrayObject(this.host.controls)
       ? readOwnDataValue(this.host.controls, 'layers')
       : undefined;
+    if (!source || loadedLayersControlModule()) view.lazyParts.forget('layers-control');
     if (!source && !this.#layersControl) return undefined;
     const apply = (mod: LayersControlModule): void => {
       if (!this.host.isConnected || this.session.map !== map) return;
@@ -275,6 +278,7 @@ export class MapControlInstallation {
     const layersLoad = this.syncLayersControl();
     const input = host.controls;
     const trivial = isTrivialControlsInput(input);
+    if (trivial.trivial || controlOptionsModule) session.view.lazyParts.forget('controls');
     if (!trivial.trivial && !controlOptionsModule) {
       const ready = session.controlsReadiness.begin();
       const connection = session.connection;

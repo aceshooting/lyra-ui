@@ -146,3 +146,18 @@ it('preserves updateComplete identity while idle and pending, clears settled loa
     customElements.define = original;
   }
 });
+
+it('retries a renderer for a new part, not for each token of a part that is already there', async () => {
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain"></lr-message-parts>`);
+  const failed = (el as unknown as { failedRendererLoads: Set<string> }).failedRendererLoads;
+  const answer = { id: 'answer', type: 'text' as const, text: 'A' };
+  const source = { id: 'one', type: 'tool-call', invocation: { id: 'run', name: 'search', args: {}, status: 'success' } } as LyraMessageParts['parts'][number];
+  failed.add('tool-call-chip');
+  el.parts = [answer, source];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('lr-tool-call-chip').length, 'a new part loads its renderer').to.equal(1);
+  failed.add('json-viewer');
+  el.parts = [{ ...answer, text: 'AB' }, source];
+  await el.updateComplete;
+  expect([...failed]).to.deep.equal(['json-viewer']);
+});

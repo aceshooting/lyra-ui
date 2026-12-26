@@ -1,11 +1,11 @@
 import {
   getLyraLocale,
-  getRegisteredLyraLocaleKeys,
-  getRegisteredLyraLocales,
+  peekLocaleRegistry,
   subscribeLyraLocale,
   subscribeLyraLocaleRegistry,
-} from './localization-runtime.js';
-import { attributeOf, parentElementOf } from './safe-dom-read.js';
+} from './localization-runtime-core.js';
+import { domParentElement } from './composed-tree.js';
+import { attributeOf, isConnectedOf } from './safe-dom-read.js';
 
 /** Minimal contract for connected hosts enrolled in the deferred default-English locale fast path. */
 export interface DeferredLocaleHost {
@@ -24,10 +24,11 @@ let localeRegistryHasActivity = false;
 export function isDefaultLocaleRegistryIdle(): boolean {
   if (localeRegistryHasActivity) return false;
   if (sharedLocaleListenersInstalled) return true;
+  const locales = peekLocaleRegistry()?.locales;
   const active =
     getLyraLocale() !== '' ||
-    getRegisteredLyraLocales().length > 1 ||
-    getRegisteredLyraLocaleKeys('en').length > 0;
+    [...(locales?.keys() ?? [])].some((key) => key !== 'en') ||
+    Object.keys(locales?.get('en') ?? {}).length > 0;
   if (active) localeRegistryHasActivity = true;
   return !active;
 }
@@ -61,21 +62,21 @@ export function removeDeferredLocaleHost(host: DeferredLocaleHost): void {
 }
 
 /**
- * True when `host` sits inside a shadow tree (where an outer host may carry `locale`/`lang`) or
- * has any ancestor with a non-empty `locale` or non-English `lang` attribute.
+ * True when `host` or an ancestor, across shadow roots, has a non-empty `locale` or a non-English
+ * `lang`, and for a detached host, whose ancestors are not known yet. While no catalog is registered a regional English resolves to the same built-in strings.
  */
 export function hasNonDefaultLocaleAncestor(host: Element): boolean {
   if (typeof Node === 'undefined') return false;
   try {
-    if (host.getRootNode() !== host.ownerDocument) return true;
-    for (let current: Element | null = host; current; current = parentElementOf(current)) {
+    if (!isConnectedOf(host)) return true;
+    for (let current: Element | null = host; current; current = domParentElement(current)) {
       const explicitLocale = attributeOf(current, 'locale');
       if (explicitLocale && explicitLocale.trim() !== '') return true;
       const lang = attributeOf(current, 'lang');
       if (lang !== null) {
         const trimmed = lang.trim();
         if (trimmed === '') return false;
-        if (trimmed.toLowerCase() !== 'en') return true;
+        if (!/^en(?:-|$)/i.test(trimmed)) return true;
       }
     }
     return false;

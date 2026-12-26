@@ -78,4 +78,4 @@ is announced when it first appears.
 `example-label`, `example-status`, `example-status-message`, `input-section`, `input`, `output-section`, `output`,
 `grounding-section`, `grounding-summary`, `tool-trace-section`, `tool-trace`, `section-heading`,
 `live-region`, `empty`, `limit` (localized notice shown when `examples` exceeds the 500-row render
-ceiling). Also `load-error` (the localized notice in an expanded example whose detail views failed to load).
+ceiling). Also `load-error` (the localized notice for views that failed to load, above the examples or in an expanded example).

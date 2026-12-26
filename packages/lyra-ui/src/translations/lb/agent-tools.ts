@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Log eroflueden',
   terminalHighlightLine: 'Linn {line}',
   terminalOutputTruncated: 'En Deel vun der Ausgab gouf ewechgelooss, well en d’Gréisstlimitt iwwerschratt huet.',
-  schemaViewerIssueLimit: 'Nëmmen déi éischt {count} Validatiounsproblemer ginn ugewisen.',
   schemaViewerIssueError: 'Feeler:',
   schemaViewerIssueWarning: 'Warnung:',
   schemaViewerIssueInfo: 'Hiweis:',

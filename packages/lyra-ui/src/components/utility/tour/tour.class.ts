@@ -797,6 +797,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
   private emitCloseNotifications(reason: LyraTourEndReason): void {
     this.emit('lr-hide', { reason });
+    // An lr-hide listener may have restarted it.
+    if (this.open) return;
     this.emit('lr-close', { reason });
     this.emit('lr-tour-end', { reason });
   }

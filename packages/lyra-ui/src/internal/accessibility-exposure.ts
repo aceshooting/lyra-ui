@@ -3,6 +3,7 @@
  * `accessibility-visibility.ts`: announcements need only these predicates, and a bundler that splits
  * by module would otherwise place the text walk in the first download of every announcing component.
  */
+import { attributeOf, hasAttributeOf, isConnectedOf, localNameOf, ownerDocumentOf } from './safe-dom-read.js';
 import { composedParentElement } from './active-element.js';
 import { isAriaTrue } from './aria-values.js';
 import { imageMapImageFor, isClosedDetailsBranchBounded } from './dom-guards.js';
@@ -18,8 +19,8 @@ export interface AccessibilityElementState {
 }
 
 export function hasAuthoredExclusion(element: Element): boolean {
-  return element.hasAttribute('hidden') || element.hasAttribute('inert') ||
-    isAriaTrue(element.getAttribute('aria-hidden'));
+  return hasAttributeOf(element, 'hidden') || hasAttributeOf(element, 'inert') ||
+    isAriaTrue(attributeOf(element, 'aria-hidden'));
 }
 
 let skippedContentAccepted: boolean | undefined;
@@ -33,8 +34,8 @@ function acceptsSkippedContent(): boolean {
  *  `content-visibility: hidden`. False also means unknown (`display: contents`, older engines). */
 export function ancestorsAreRendered(element: Element): boolean {
   const candidate = element as Element & { checkVisibility?: () => boolean };
-  if (!element.isConnected || typeof candidate.checkVisibility !== 'function' || acceptsSkippedContent() ||
-    element.localName === 'area' || element.localName === 'map') return false;
+  if (!isConnectedOf(element) || typeof candidate.checkVisibility !== 'function' || acceptsSkippedContent() ||
+    localNameOf(element) === 'area' || localNameOf(element) === 'map') return false;
   try {
     return candidate.checkVisibility();
   } catch {
@@ -49,7 +50,7 @@ export function accessibilityElementState(
 ): AccessibilityElementState {
   let rendered: CSSStyleDeclaration | undefined;
   try {
-    rendered = element.ownerDocument.defaultView?.getComputedStyle(element);
+    rendered = ownerDocumentOf(element)?.defaultView?.getComputedStyle(element);
   } catch {
     // Detached/server realms may not expose computed style. Authored state remains authoritative.
   }
@@ -57,9 +58,9 @@ export function accessibilityElementState(
   return {
     display: rendered?.display,
     subtreeExcluded:
-      element.hasAttribute('hidden') ||
-      (!ignoreSemanticExclusion && (element.hasAttribute('inert') ||
-        isAriaTrue(element.getAttribute('aria-hidden')))) ||
+      hasAttributeOf(element, 'hidden') ||
+      (!ignoreSemanticExclusion && (hasAttributeOf(element, 'inert') ||
+        isAriaTrue(attributeOf(element, 'aria-hidden')))) ||
       (!imageMapImage && (rendered?.display === 'none' || rendered?.contentVisibility === 'hidden')),
     visibilityHidden: visibility === 'hidden' || visibility === 'collapse',
   };
@@ -123,7 +124,7 @@ export function isAccessibilityVisible(
     maxNodes?: number;
   } = {},
 ): boolean {
-  if (!element.isConnected) return false;
+  if (!isConnectedOf(element)) return false;
 
   const maxDepth = finiteTextLimit(options.maxDepth, DEFAULT_ACCESSIBILITY_TEXT_MAX_DEPTH);
   const maxNodes = finiteTextLimit(options.maxNodes, DEFAULT_ACCESSIBILITY_VISIBILITY_MAX_NODES);

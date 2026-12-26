@@ -1212,7 +1212,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
         !canCommit(this.liveVisibleChildSteps())) return;
     const live = this.readChildSteps();
     this.childSteps = live;
-    this.childCount = live.length;
+    this.childCount = this.visibleChildSteps.length;
     this.active = name;
     const committedVersion = ++this.stepChangeVersion;
     void this.updateComplete.then(() => {

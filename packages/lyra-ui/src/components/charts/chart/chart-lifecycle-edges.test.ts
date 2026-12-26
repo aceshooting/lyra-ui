@@ -180,6 +180,7 @@ describe('lr-chart cold runtime, spatial plot recovery, and lifecycle boundaries
       await new Promise((resolve) => setTimeout(resolve, 50));
       // Each genuine update (a size report, for example) may retry once; showing the error does not.
       expect(preparedAttempts, 'a failure does not retry in a loop').to.be.lessThan(6);
+      expect(await failingPrepared.revealSourcePoint('missing'), 'a reveal without its code').to.equal(false);
       preparedLoader.importer = origPreparedImporter;
       failingPrepared.requestUpdate();
       await waitUntil(() => preparedRoot.querySelector('canvas') !== null, 'prepared chart recovered', { timeout: 5000 });

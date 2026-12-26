@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Журналды жүктеп алу',
   terminalHighlightLine: 'Жол {line}',
   terminalOutputTruncated: 'Өлшем шегінен асқандықтан, шығыстың бір бөлігі өткізіліп жіберілді.',
-  schemaViewerIssueLimit: 'Тек алғашқы {count} тексеру мәселесі көрсетіледі.',
   schemaViewerIssueError: 'Қате:',
   schemaViewerIssueWarning: 'Ескерту:',
   schemaViewerIssueInfo: 'Ескертпе:',

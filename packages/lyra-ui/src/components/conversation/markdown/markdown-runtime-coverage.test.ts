@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import javascriptGrammar from 'shiki/langs/javascript.mjs';
 import jsonGrammar from 'shiki/langs/json.mjs';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
@@ -188,6 +188,44 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     await fenceProgressive.updateComplete;
     await waitUntil(() => rootOf(fenceProgressive).querySelector('[data-lr-fence-output]') !== null);
     expect(rootOf(fenceProgressive).querySelector('[data-lr-fence-output]') !== null).to.equal(true);
+  });
+
+  it('reports a fence module that did not load and tries it again for new renderers, a new answer and a reconnect', async () => {
+    await preloadMarkdown();
+    const real = await import('./markdown-fence-controller.js');
+    const mount = async (): Promise<{ el: LyraMarkdownCore; errors: unknown[] }> => {
+      setMarkdownRuntimeLoadersForTest({ fenceController: () => Promise.reject(new Error('fence module unavailable')) });
+      const errors: unknown[] = [];
+      const el = document.createElement('lr-markdown-core') as LyraMarkdownCore;
+      el.addEventListener('lr-render-error', (event) => errors.push(event.detail.error));
+      Object.assign(el, { withoutSyntaxHighlighting: true, content: '```demo\none\n```', fenceRenderers: { demo: () => html`<b>drawn</b>` } });
+      (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+      await waitUntil(() => errors.length > 0 && rootOf(el)?.querySelector('pre') !== null);
+      setMarkdownRuntimeLoadersForTest({ fenceController: () => Promise.resolve(real) });
+      return { el, errors };
+    };
+    for (const recover of [
+      (el: LyraMarkdownCore) => { el.fenceRenderers = { demo: () => html`<b>drawn</b>` }; },
+      (el: LyraMarkdownCore) => { el.content = '```demo\ntwo\n```'; },
+    ]) {
+      const { el, errors } = await mount();
+      expect(errors.length).to.equal(1);
+      recover(el);
+      await waitUntil(() => rootOf(el).querySelector('[data-lr-fence-output]') !== null, 'the fence renders after the recovery');
+      expect(errors.length).to.equal(1);
+    }
+  });
+
+  it('drops settled blocks when new options leave no settled block during streaming', async () => {
+    const el = await mountCore({ streaming: true, streamingRender: 'progressive', htmlMode: 'escape', withoutSyntaxHighlighting: true });
+    el.content = '<details><summary>Step 1</summary>\n\nWorking on it\n\n# Later heading\n\nTail';
+    const text = (): string => rootOf(el).textContent ?? '';
+    await waitUntil(() => rootOf(el).querySelectorAll('h1').length === 1 && text().includes('Working on it'));
+    el.htmlMode = 'sanitize';
+    await waitUntil(() => rootOf(el).querySelector('details') !== null, 'the new options are applied');
+    await nextFrame();
+    expect(text().split('Working on it').length - 1).to.equal(1);
+    expect(rootOf(el).querySelectorAll('h1').length).to.equal(1);
   });
 
   it('guards deferred quote-runtime anchors when the content root changes or the host disconnects', async () => {

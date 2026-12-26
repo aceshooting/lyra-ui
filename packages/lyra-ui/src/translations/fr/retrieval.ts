@@ -84,7 +84,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Certains thèmes ont été omis car une limite d’entrée a été atteinte.',
   entityDegree: 'Connexions',
   entityCommunity: 'Communauté',
-  entityCardPropertiesLimit: 'Seules les {count} premières propriétés sont affichées.',
   focusInGraph: 'Centrer dans le graphe',
   focusInGraphWithContext: 'Centrer dans le graphe : {label}',
   untitledEntity: 'Entité sans titre',

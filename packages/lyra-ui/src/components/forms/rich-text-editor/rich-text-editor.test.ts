@@ -291,6 +291,27 @@ describe('<lr-rich-text-editor>', () => {
     }
   });
 
+  it('loads again after a failed load when it reconnects', async () => {
+    expectDevWarning('lyra-prosemirror-unavailable');
+    __setProseMirrorImporterForTesting(() => Promise.reject(new Error('offline')));
+    clearProseMirrorCache();
+    let el: LyraRichTextEditor;
+    try {
+      el = await fixture<LyraRichTextEditor>(html`<lr-rich-text-editor label="Notes" value="<p>Back</p>"></lr-rich-text-editor>`);
+      expect(await el.editorReady).to.equal(false);
+    } finally {
+      __setProseMirrorImporterForTesting(undefined);
+      clearProseMirrorCache();
+    }
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    expect(await el.editorReady).to.equal(true);
+    await el.updateComplete;
+    expect(el.matches(':state(unavailable)')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="content"]') !== null).to.equal(true);
+  });
+
   it('fails closed when the sanitizer peer is missing, keeps validity, and a later editor recovers', async () => {
     expectDevWarning('lyra-dompurify-unavailable');
     __setDompurifyImporterForTesting(() => Promise.reject(new Error('missing peer')));

@@ -667,7 +667,7 @@ const viewerSection = (tag) => viewersReference
   .split(`## \`${tag}\``)[1]
   ?.split('\n## `')[0] ?? '';
 for (const [tag, contract] of [
-  ['lr-docx-viewer', /passive-document[\s\S]*anchors, form controls, and\s+custom elements are unwrapped[\s\S]*remote navigation\/resource\s+attributes are removed/u],
+  ['lr-docx-viewer', /passive-document[\s\S]*form controls, custom elements and,\s+with `links="off"`, links are unwrapped[\s\S]*remote navigation\/resource\s+attributes\s+are removed, and a kept link has no `href`/u],
   ['lr-email-viewer', /passive-document[\s\S]*anchors, form controls, and custom elements are\s+unwrapped[\s\S]*remote navigation\/resource attributes are removed/u],
   ['lr-html-viewer', /passive-document[\s\S]*links, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation and resource\s+attributes are removed/u],
   ['lr-include', /network-silent and non-interactive[\s\S]*only resolvable same-document `#fragment` links[^.]{0,40}survive[\s\S]*Form controls and custom elements[\s\S]*unwrapped/u],

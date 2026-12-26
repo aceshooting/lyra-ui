@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   openCalendar: 'पात्रो खोल्नुहोस्',
   comboboxLoadError: 'विकल्पहरू लोड गर्न सकिएन।',
-  comboboxRichContentUnavailable: 'ढाँचा मिलाइएको विकल्प सामग्री उपलब्ध छैन। सादा लेबलहरू देखाइँदै छ।',
+  comboboxRichContentUnavailable: 'ढाँचा मिलाइएको विकल्प सामग्री उपलब्ध छैन। सादा लेबलहरू देखाइँदै छन्।',
   comboboxSelectedOverflow: '+{n} थप',
   checkboxRequired: 'जारी राख्न चाहनुहुन्छ भने यो बाकसमा चिनो लगाउनुहोस्।',
   checkboxGroupRequired: 'कम्तीमा एउटा विकल्प छान्नुहोस्।',

@@ -11,3 +11,4 @@
 - TileJSON is checked when a source loads: tile addresses with a script, `file:` or remote `data:` scheme, malformed fields and bounds far outside the world make the source fail. Other private schemes are kept for `transformRequest` or `addProtocol()`.
 - A style is limited to 100,000 values, without the inline `data` of its GeoJSON sources, which may hold 5,000,000.
 - The code that reports completed frames loads only when a scene uses it.
+- The size limit of TileJSON applies before its tile addresses are checked.

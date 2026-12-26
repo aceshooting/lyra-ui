@@ -4,6 +4,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { VirtualListCompositionController } from '../../../internal/virtual-list-composition.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -277,7 +278,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /** Renders one row's content inside this component's shadow root, or into light DOM under `row-projection="light"`. */
   @property({ attribute: false }) renderItem: (item: T, index: number) => unknown = () => nothing;
 
-  /** Derives a row's stable `repeat()` key. Falls back to the item's index when omitted. */
+  /** Derives a row's stable `repeat()` key. Falls back to the item's index when omitted. Rows with
+   *  different keys never share content elements, so the state of one row cannot appear in another. */
   @property({ attribute: false }) keyFunction?:
     | ((item: T, index: number) => string | number)
     | undefined;
@@ -497,6 +499,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  return their slot for immediate reuse by entering rows so scrolling never churns DOM nodes. */
   #identityToSlot = new Map<string, number>();
   #slotPoolFree: number[] = [];
+  /** Rows have keys of their own: a recycled wrapper then gets new content for another key. */
+  #keyedContent = false;
   #nextSlotId = 0;
   #slotRefs: Array<(element: Element | undefined) => void> = [];
   #slotElements: Array<HTMLElement | undefined> = [];
@@ -1600,7 +1604,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         style=${styleMap(rowStyle)}
       >${projectionActive
           ? html`<slot ?data-gallery-cell=${gridColumns > 0} name=${this.#projection.rowSlotName(identity)}></slot>`
-          : this.renderItem?.(item, index)}</div>`;
+          : this.#keyedContent ? keyed(identity, this.renderItem?.(item, index)) : this.renderItem?.(item, index)}</div>`;
   }
 
   override render(): TemplateResult {
@@ -1616,7 +1620,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       );
     }
     const projectionActive = this.#projection.active;
-    const indexed = isIndexedSource(this.#effectiveSource);
+    const source = this.#effectiveSource;
+    const indexed = isIndexedSource(source);
+    this.#keyedContent = Boolean(this.keyFunction || (isIndexedSource(source) && source.keyAt));
     const uniformUnkeyed = this.#measurements.uniformUnkeyed;
     const pinned = (this.#pinnedRow = this.#projection.focusedRowOutsideWindow());
     this.#composition.profile?.beforeRender?.(

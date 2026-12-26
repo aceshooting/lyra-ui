@@ -9,6 +9,7 @@ import { callerFormatted } from '../../../internal/caller-format.js';
 import { formatCsvNumber, localeDecimalMark, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { activeTint, focusRingOffsetInsetOffset } from '../../../internal/interactive-control.styles.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
@@ -83,6 +84,8 @@ export interface EditingBridgeHooks<Row> {
 export class DataGridEditingBridge<Row> {
   controller?: DataGridEditingController<Row>;
   pendingLoad?: Promise<void>;
+  /** The limit that the last paste exceeded, until another paste is accepted. */
+  private pasteLimit?: number;
   /** Report a failed import once. Retry after both editable and cell-selection turn off and one turns on again. */
   #attempted = false;
 
@@ -115,6 +118,17 @@ export class DataGridEditingBridge<Row> {
     return this.active?.editingCell ?? null;
   }
 
+  /** Why the last paste was refused, or an empty string. */
+  get pasteNotice(): string {
+    return this.active && this.pasteLimit !== undefined ? this.pasteLimitText(this.pasteLimit) : '';
+  }
+
+  private pasteLimitText(limit: number): string {
+    return this.services.localize('largeDataLimit', undefined, {
+      limit: getNumberFormat(this.services.effectiveLocale).format(limit),
+    });
+  }
+
   loadDefaultModule(): Promise<typeof import('./data-grid-editing.js')> {
     return import('./data-grid-editing.js');
   }
@@ -137,6 +151,8 @@ export class DataGridEditingBridge<Row> {
         if (this.host.isConnected && this.enabled) this.services.requestRender();
       },
       () => {
+        // Nothing was reported for a detached grid, so its reconnect may try again.
+        if (this.pendingLoad === load && !this.host.isConnected) this.#attempted = false;
         // Suppress stale failures and raw import errors. Another load may already have installed editing.
         if (this.pendingLoad === load && !this.controller && this.host.isConnected && this.enabled) {
           this.services.emit('lr-editing-error', null);
@@ -222,6 +238,13 @@ export class DataGridEditingBridge<Row> {
       hasTextSelection: () => this.cells.hasTextSelection(),
       copyText: (text) => this.hooks.copyText(text),
       announce: (text) => this.hooks.announce(text),
+      setPasteLimit: (limit) => {
+        if (limit !== this.pasteLimit) {
+          this.pasteLimit = limit;
+          this.services.requestRender();
+        }
+        if (limit !== undefined) this.hooks.announce(this.pasteLimitText(limit));
+      },
       isMounting: () => this.hooks.isMounting(),
       invalidMessage: () => this.services.localize('valueInvalid'),
       emptyChoiceLabel: () => this.services.localize('dataGridEditorNoValue'),

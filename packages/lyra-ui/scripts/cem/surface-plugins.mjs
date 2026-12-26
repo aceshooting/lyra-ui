@@ -352,6 +352,12 @@ export function formAssociatedMixinMembersPlugin() {
           reflects: true,
           default: 'false',
         },
+        effectiveDisabled: {
+          type: 'boolean',
+          readonly: true,
+          description:
+            'Whether the control is disabled explicitly, by an ancestor fieldset, or by an owning group.',
+        },
         // The public accessor intentionally has a split native-like contract: reads return the
         // resolved owner element, while writes accept an element or id string and reflect the
         // `form` content attribute. CEM's effective member type is the write vocabulary;
@@ -447,12 +453,6 @@ export function formAssociatedMixinMembersPlugin() {
           default: "'on'",
           description: 'Native alias of `value`, the value submitted while checked.',
         },
-        effectiveDisabled: {
-          type: 'boolean',
-          readonly: true,
-          description:
-            'Whether the control is disabled explicitly, by an ancestor fieldset, or by an owning group.',
-        },
         value: {
           type: 'string',
           attribute: 'value',
@@ -485,8 +485,8 @@ export function formAssociatedMixinMembersPlugin() {
       // synthesized mixin contract through subclasses here as well, otherwise a class such as
       // LyraNativeTimeInput inherits LyraInput at runtime but loses the form surface in CEM.
       const formAssociated = new Map();
-      // `CheckedFormAssociated` wraps `FormAssociated` and adds the checked state, the
-      // attribute-backed `value` (default `'on'`) and `effectiveDisabled`.
+      // `CheckedFormAssociated` wraps `FormAssociated` and adds the checked state and the
+      // attribute-backed `value` (default `'on'`).
       const checkedFamily = new Set();
       for (const { declaration, module } of declarationEntries) {
         const composedBase = composedFormAssociatedBases.get(

@@ -507,6 +507,55 @@ describe('<lr-log-viewer>', () => {
     expect(followBtn.textContent?.trim()).to.equal('Suivre');
   });
 
+  it('gives up a regular expression that takes too long and matches its text instead', async () => {
+    const now = performance.now;
+    const test = RegExp.prototype.test;
+    let skew = 0;
+    let tests = 0;
+    performance.now = () => now.call(performance) + skew;
+    RegExp.prototype.test = function (this: RegExp, text: string) {
+      if (this.source === 'slow+') { tests += 1; skew += 400; }
+      return test.call(this, text);
+    };
+    const shown = (el: LyraLogViewer) => [
+      el.shadowRoot!.querySelector('[part="regex-warning"]') !== null, el.shadowRoot!.querySelectorAll('[part~="message"]').length];
+    try {
+      const entries = Array.from({ length: 50 }, (_, index) => ({ message: index === 40 ? 'slow+ text' : `slow ${index}` }));
+      const el = await fixture<LyraLogViewer>(html`<lr-log-viewer regex search="slow+" .entries=${entries}></lr-log-viewer>`);
+      expect(tests, 'lines tested before the search gave up').to.be.at.most(3);
+      expect(shown(el)).to.deep.equal([true, 1]);
+
+      el.search = 'slow';
+      await el.updateComplete;
+      expect(shown(el)[0]).to.equal(false);
+      el.search = 'slow+';
+      el.entries = [];
+      await el.updateComplete;
+      tests = 0;
+      el.append(entries);
+      await el.updateComplete;
+      expect(tests).to.be.at.most(3);
+      expect(shown(el)).to.deep.equal([true, 1]);
+    } finally {
+      performance.now = now;
+      RegExp.prototype.test = test;
+    }
+  });
+
+  it('stops highlighting with a regular expression whose lines take too long', () => {
+    const now = performance.now;
+    let skew = 0;
+    performance.now = () => (skew += 200);
+    try {
+      const matcher = compileLogMatcher('a+', true);
+      const highlighted = Array.from({ length: 20 }, () => findTextMatches('caat', matcher).length);
+      expect(highlighted.filter(Boolean).length).to.equal(6);
+      expect(highlighted.at(-1)).to.equal(0);
+    } finally {
+      performance.now = now;
+    }
+  });
+
   it('covers model edge cases for regex safety, field extraction, and timestamp formatting', () => {
     // Regex safety checks: backrefs, lookarounds, huge quantifiers, chained wildcards, char classes, trailing slash.
     expect(isSafeRegexPattern('')).to.equal(false);
@@ -548,7 +597,9 @@ describe('<lr-log-viewer>', () => {
     for (const slow of [
       '(\\w|a)'.repeat(42) + '!', '(\u00b5|\u03bc)'.repeat(42) + '!', '(a|ab)'.repeat(42) + '!',
       'a{0,99}a{0,99}a+!', 'a{0,99}a+!', 'a{0,99}(a{0,99})a{0,99}!', '[^\\d]{0,99}\\w{0,99}a+!',
-      '\\x2e{0,99}\\.{0,99}\\.+!', '(\\d{1,40})?\\d{1,40}\\d+!', '.*\\w{0,99}!', 'a+a{0,90}!', '.*aaa\\w{0,60}!',
+      '\\x2e{0,99}\\.{0,99}\\.+!', '(\\d{1,40})?\\d{1,40}\\d+!', '.*\\w{0,99}!', '.*\\w{1,40}', 'a+a{0,90}!', '.*aaa\\w{0,60}!',
+      // Searches ignore case, so a mixed-case run overlaps itself like `aaaa`.
+      `${`a{0,25}a${'A'.repeat(24)}`.repeat(4)}!`, `${`a{0,25}a${'A'.repeat(24)}`.repeat(7)}!`, 'b{0,99}bBb{0,99}BbB{0,99}!',
     ]) expect(isSafeRegexPattern(slow), slow).to.equal(false);
     for (const search of [
       '\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}.*error', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3}).*error',

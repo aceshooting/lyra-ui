@@ -392,6 +392,10 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
   candidateTileJson = { tilejson: '3.0.0', tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}'], note: 'x'.repeat(200) };
   await assert.rejects(fromTileJson(archiveUrl), { code: 'byte-limit' });
 
+  // The size is checked before any address, so a huge list costs no address checks.
+  candidateTileJson = { tilejson: '3.0.0', tiles: Array.from({ length: 40 }, () => 'pmtiles://https://evil.example/a.pmtiles/{z}/{x}/{y}') };
+  await assert.rejects(fromTileJson(archiveUrl), { code: 'byte-limit' });
+
   // Disallowed origin in TileJSON tiles array is rejected.
   candidateTileJson = { tilejson: '3.0.0', tiles: ['pmtiles://https://evil.example/a.pmtiles/{z}/{x}/{y}'] };
   await assert.rejects(fromTileJson(archiveUrl), { code: 'disallowed-origin' });

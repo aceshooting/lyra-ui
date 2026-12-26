@@ -45,6 +45,7 @@ export type {
   LyraMediaSessionConfig,
   LyraMediaSessionInput,
 } from '../../../internal/media-session.js';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -909,8 +910,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (this.sourceSignature(['source']) !== this.lastMediaSignature) this.syncSources();
   }
 
-  /** Applies pending media and playback preferences before returning the exact native play promise. */
+  /** Applies pending media and playback preferences before returning the exact native play promise.
+   *  Resolves without playing while the player is not in a document. */
   play(): Promise<void> {
+    if (!this.isConnected) return Promise.resolve();
     this.preparePlayback();
     return this.mediaController.play();
   }
@@ -1176,6 +1179,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Plays for an internal control. Nobody else holds this promise, so a rejection for the current
    *  media is reported like a failed source; an interrupted request (`AbortError`) is not a failure. */
   private playFromControl(): void {
+    if (!this.isConnected) return;
     const media = this.videoEl;
     const generation = this.mediaController.generation;
     void this.mediaController.play().catch((error: unknown) => {
@@ -1620,7 +1624,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
           playsinline
           ?autoplay=${this.autoplay || (this.autoplayMuted && !prefersReducedMotion(this))}
           ?loop=${this.loop}
-          .muted=${this.mediaController.muted}
+          .muted=${booleanProperty(this.mediaController.muted)}
           .volume=${finiteRange(this.volume, 1, 0, 1)}
           preload=${this.preload}
           poster=${safePoster ?? nothing}

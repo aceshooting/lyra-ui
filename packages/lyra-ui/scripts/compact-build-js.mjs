@@ -45,7 +45,8 @@ const pureInitializers = new Map([
 // consumer bundler drop every call, and the warning text passed to it, from production output.
 const sideEffectFreeFunctions = new Map([
   ['internal/dev-warning.production.js', ['litDevWarnings', 'devWarn', 'devWarnOnce', 'warnLocaleFallback', 'warnDeprecatedUsage']],
-  ['internal/dev-mode-attribute-warning.production.js', ['warnUnknownAttributes', 'warnThemeScopeUsage', 'warnRetiredListener', 'watchRetiredProperties']],
+  ['internal/dev-mode-attribute-warning.production.js', ['warnUnknownAttributes', 'warnThemeScopeUsage', 'warnRetiredListener', 'watchRetiredProperties',
+    'flushAliasWarnings', 'settleAliasDefault', 'supersedeAliasDefault', 'warnAliasAttribute', 'warnAliasWrite']],
 ]);
 const NO_SIDE_EFFECTS = '/* @__NO_SIDE_EFFECTS__ */';
 

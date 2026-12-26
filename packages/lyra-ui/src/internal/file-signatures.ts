@@ -12,6 +12,11 @@ export function hasZipMagic(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 }
 
+/** True when `bytes` opens with the `PAR1` signature of an Apache Parquet file. */
+export function hasParquetMagic(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x41 && bytes[2] === 0x52 && bytes[3] === 0x31;
+}
+
 /** Which Windows metafile `bytes` holds, judged by its header fields. */
 export function metafileKind(bytes: Uint8Array): 'emf' | 'wmf' | null {
   if (bytes.length < 18) return null;

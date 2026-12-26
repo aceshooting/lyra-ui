@@ -15,6 +15,7 @@ import {
   type Placement,
   type SideObject,
 } from '@floating-ui/dom';
+import { appendOf, ownerDocumentOf, shadowRootOf } from './safe-dom-read.js';
 import {
   literalSetConverter,
   optionalLiteralSetConverter,
@@ -494,11 +495,13 @@ function fixedInlineCoordinates(containingBlock: HTMLElement): {
   origin: { left: number; top: number };
   scale: { x: number; y: number };
 } | undefined {
-  const probe = containingBlock.ownerDocument.createElement('span');
+  const probe = ownerDocumentOf(containingBlock)!.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'all:initial!important;position:fixed!important;left:0!important;top:0!important;width:0!important;height:0!important;visibility:hidden!important';
   try {
-    (containingBlock.shadowRoot ?? containingBlock).appendChild(probe);
+    const shadow = shadowRootOf(containingBlock);
+    if (shadow) shadow.append(probe);
+    else appendOf(containingBlock, probe);
     if (probe.getClientRects().length === 0) return undefined;
     const origin = validatedClientRect(probe.getBoundingClientRect(), 'place() fixed origin');
     // A fixed box has definite dimensions, unlike the inline's font box. Its viewport size

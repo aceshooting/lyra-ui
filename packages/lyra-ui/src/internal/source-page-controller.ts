@@ -216,14 +216,21 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
   }
 
   /** @internal The last answered page: a provider that ignores `pageNumber` answers every page alike. */
-  private answered?: { readonly query: string; readonly pageNumber: number; readonly pageSize: number; readonly keys: string };
+  private answered?: { readonly query: string; readonly pageNumber: number; readonly pageSize: number; readonly keys: string;
+    /** The callbacks inside the query, which its text leaves out. */ readonly callbacks: readonly unknown[] };
 
   private warnRepeatedPage(query: Q, pageNumber: number, pageSize: number, result: LyraPageResult<T, S>): void {
     if (!result.rows.length) return;
-    const answered = { query: JSON.stringify(query), pageNumber, pageSize, keys: JSON.stringify(result.rows.map((row) => row.key)) };
+    const callbacks: unknown[] = [];
+    let text: string;
+    try {
+      text = JSON.stringify(query, (_key, value: unknown) => (typeof value === 'function' && callbacks.push(value), value));
+    } catch { return; }
+    const answered = { query: text, callbacks, pageNumber, pageSize, keys: JSON.stringify(result.rows.map((row) => row.key)) };
     const last = this.answered;
     this.answered = answered;
-    if (!last || last.pageNumber === pageNumber || last.pageSize !== pageSize || last.query !== answered.query || last.keys !== answered.keys) return;
+    if (!last || last.pageNumber === pageNumber || last.pageSize !== pageSize || last.query !== answered.query || last.keys !== answered.keys ||
+      last.callbacks.length !== callbacks.length || last.callbacks.some((callback, index) => callback !== callbacks[index])) return;
     devWarnOnce(`lyra-repeated-source-page:${this.host.localName}`,
       `<${this.host.localName}>: the provider returned the same rows for pages ${last.pageNumber} and ${pageNumber}; ` +
         'read `pageNumber`, which starts at 1, from the query request.');
@@ -406,7 +413,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     this.intact = false;
     this.pageVersion++; this.selectionVersion++; this.locateVersion++;
     this.stop(this.pageLane, false); this.stop(this.selectionLane, false); this.stop(this.locateLane, false);
-    this.cache.clear(); this.notification = undefined; this.snapshot = initialState<T, S>();
+    this.cache.clear(); this.answered = undefined; this.notification = undefined; this.snapshot = initialState<T, S>();
   }
 
   adopted(): void { this.authority.adopted(); }

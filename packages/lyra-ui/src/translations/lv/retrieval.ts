@@ -84,7 +84,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Dažas tēmas tika izlaistas, jo tika sasniegts ievades ierobežojums.',
   entityDegree: 'Savienojumi',
   entityCommunity: 'Kopiena',
-  entityCardPropertiesLimit: 'Tiek rādītas tikai pirmās {count} īpašības.',
   focusInGraph: 'Fokusēt grafā',
   focusInGraphWithContext: 'Fokusēt grafā: {label}',
   untitledEntity: 'Nenosaukta entītija',

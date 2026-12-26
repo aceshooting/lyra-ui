@@ -60,6 +60,7 @@ export interface TreeSelectTagsProps {
 }
 
 export interface TreeSelectPopupProps {
+  readonly disabled: boolean;
   readonly popupId: string;
   readonly treeId: string;
   readonly rowIdPrefix: string;
@@ -286,6 +287,7 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
             aria-label=${props.searchAriaLabel}
             autocomplete="off"
             spellcheck="false"
+            ?disabled=${props.disabled}
             @input=${props.onSearchInput}
             @change=${(event: Event) => event.stopPropagation()}
             @keydown=${props.onSearchKeyDown}
@@ -297,6 +299,7 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
                 part="search-clear"
                 type="button"
                 aria-label=${props.clearLabel}
+                ?disabled=${props.disabled}
                 @click=${props.onSearchClear}
                 @focus=${props.onFocus}
                 @blur=${props.onBlur}
@@ -311,6 +314,7 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
           <button
             part="retry-button"
             type="button"
+            ?disabled=${props.disabled}
             @click=${(event: Event) => props.onRetryLoad(props.loadErrorNodeId!, event)}
             @focus=${props.onFocus}
             @blur=${props.onBlur}

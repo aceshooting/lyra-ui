@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} kuyaboniswa',
   legendTypeHidden: '{label} kufihliwe',
   jumpToLatest: 'Yeqela kokwakamuva',
+  schemaViewerIssueLimit: 'Kuboniswa kuphela izinkinga zokuqinisekisa eziyi-{count} zokuqala.',
   toolParamBooleanUnset: 'Akusethiwe',
   loadMore: 'Layisha okwengeziwe',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Kuzitshiwe',
   envListLimit: 'Kuboniswa okufakiwe okungu-{count} kokuqala; okunye okungu-{omitted} akubonisiwe.',
   envListValueHidden: 'Inani lifihliwe',
+  entityCardPropertiesLimit: 'Kuboniswa izici zokuqala ezingu-{count} kuphela.',
   provenanceEntities: 'Izinto',
   flowItemAnnouncement: '{item} ({index} kokungu-{total})',
   neighborDirectionIn: 'Okungenayo',

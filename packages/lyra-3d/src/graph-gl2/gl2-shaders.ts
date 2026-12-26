@@ -354,7 +354,7 @@ void main() {
     vec3 worldNext = t < 0.99 ? samplePos : (worldPos + (worldPos - samplePos));
     clipP = uViewProj * vec4(worldPos, 1.0);
     vec4 clipN = uViewProj * vec4(worldNext, 1.0);
-    if (clipP.w <= 0.0) {
+    if (clipP.w <= 0.0 || clipN.w <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }

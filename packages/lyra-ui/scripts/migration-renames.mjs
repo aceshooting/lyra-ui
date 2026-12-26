@@ -129,8 +129,8 @@ function taggedTemplateRanges(text, tags, inComment) {
 /**
  * Comment ranges for the rename profile: the shared scanner's, plus HTML comments it cannot see --
  * every `<!-- -->` in a markup file, and those inside template literals (Lit `html` templates,
- * inline Angular templates) in a script. Names inside them are never rewritten, and they can carry
- * acknowledgements.
+ * inline Angular templates) in a script, and the CSS comments of its `css` templates and `<style>`
+ * blocks. Names inside them are never rewritten, and they can carry acknowledgements.
  */
 function renameIgnoredRanges(text, file) {
   const base = mergeRanges(commentRanges(text));
@@ -140,7 +140,14 @@ function renameIgnoredRanges(text, file) {
     extra.push(...htmlCommentRanges(text, start, end).filter(([offset]) => !inBase(offset)));
   };
   if (MARKUP_FILE.test(file)) addHtmlComments(0, text.length);
-  else if (!STYLESHEET_FILE.test(file)) for (const [start, end] of templateLiteralRanges(text, inBase)) addHtmlComments(start, end);
+  else if (!STYLESHEET_FILE.test(file)) {
+    for (const [start, end] of templateLiteralRanges(text, inBase)) addHtmlComments(start, end);
+    for (const [start, end] of stylesheetRanges(text, file, inBase)) {
+      for (const match of text.slice(start, end).matchAll(/\/\*[\s\S]*?(?:\*\/|$)/g)) {
+        if (!inBase(start + match.index)) extra.push([start + match.index, start + match.index + match[0].length]);
+      }
+    }
+  }
   return mergeRanges([...base, ...extra]);
 }
 
@@ -346,6 +353,19 @@ function markupMemberBinding(attribute) {
   return { form: /[A-Z]/.test(raw) ? 'property' : 'attribute', offset: 0, name: raw, dynamic };
 }
 
+/**
+ * The surface members a binding can reach, as [kind, name] pairs. JSX (and Svelte) `name={value}` sets
+ * the property when the element has one and the attribute otherwise, like Vue's `:name`; in HTML and
+ * in a Lit template the same spelling only ever sets the attribute.
+ */
+function bindingForms(binding, attribute, assignsProperties) {
+  if (binding.form === 'member') return [['property', camelCase(binding.name)], ['attribute', kebabCase(binding.name)]];
+  const own = [binding.form, binding.name];
+  return assignsProperties && binding.form === 'attribute' && binding.offset === 0 && attribute.value?.startsWith('{')
+    ? [own, ['property', binding.name]]
+    : [own];
+}
+
 function attributeEnd(text, attribute) {
   if (attribute.valueEnd === null) return attribute.nameEnd;
   const quote = text[attribute.valueStart - 1];
@@ -383,7 +403,8 @@ function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn
     target: review.replacement,
     message: `${context}${review.kind} ${review.module ? `${review.module}#` : ''}${review.name} ${review.removedIn ? `was removed in ${review.removedIn}` : `is deprecated and scheduled for removal in ${review.removalNotBefore}`}; review ${review.replacement}.`,
   });
-  const namedFor = (specifier) => named.filter((entry) => specifier === packageName || specifier === specifierOf(entry.module));
+  const namedFor = (specifier) => named.filter((entry) => specifier === packageName || specifier === specifierOf(entry.module) ||
+    (entry.reexportedBy ?? []).some((subpath) => specifier === specifierOf(subpath)));
   const strings = quotedStringRanges(text, inComment);
   const templates = templateLiteralRanges(text, inComment);
   const stringStarts = new Set([...strings, ...templates.filter(([start, end]) => !text.slice(start, end).includes('${'))].map(([start]) => start));
@@ -435,7 +456,11 @@ function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn
       }
     }
     if (handledSpecifiers.has(match.index) || !context || context.sideEffect) continue;
-    const available = namedFor(specifier);
+    // A registration entry is mostly loaded with import() for its side effect. A type is reachable
+    // there only by naming it, `import('...').Name`.
+    const typeQuery = context.kind === 'binding' ? null : /^\s*\)\s*\.\s*([$\w]+)/.exec(text.slice(match.index + match[0].length));
+    const available = namedFor(specifier).filter((entry) => context.kind === 'binding' || entry.kind !== 'type' ||
+      !(entry.reexportedBy ?? []).some((subpath) => specifier === specifierOf(subpath)) || typeQuery?.[1] === entry.name);
     if (context.kind === 'binding' && /\bexport\s+(?:type\s+)?\*\s*(?:as\s+[$A-Z_a-z][$\w]*\s*)?from\s*$/.test(before)) {
       for (const review of available) report(match.index + 1, review, 'This re-export includes ');
     } else {
@@ -525,6 +550,8 @@ export function migrateRenameText(original, contract, options) {
   ]));
   const inCss = rangeTester(stylesheetRanges(original, file, inComment));
   const attributeSemantics = (offset) => ATTRIBUTE_SEMANTICS_FILE.test(file) || litTemplates(offset);
+  const formsOf = (binding, attribute, token) =>
+    bindingForms(binding, attribute, !attributeSemantics(token.start));
   const release = `Lyra ${profile.toMajor}`;
   const removal = `${profile.aliasRemovalMajor}.0.0`;
   for (const match of original.matchAll(EVENT_CONSTRUCTION)) {
@@ -609,7 +636,7 @@ export function migrateRenameText(original, contract, options) {
     warn(offset, { tag: review.tag, member: review.name, code: DEPRECATED_MEMBER_REVIEW, target: review.replacement, message: reviewMessage(review) });
   const reportPropertyChange = (offset, entry) => warn(offset, {
     tag: entry.tag, member: entry.property, code: 'PROPERTY_CHANGE_REVIEW', target: entry.property,
-    message: `Review ${entry.tag}.${entry.property} for ${release}: ${entry.summary}`,
+    message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
   reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, warn);
   applyGlobals(original, file, profile.data.globals, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn });
@@ -895,7 +922,7 @@ export function migrateRenameText(original, contract, options) {
     ...profile.data.renames.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.from),
     ...profile.data.reviews.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.name),
     ...profile.data.retiredEvents.filter((entry) => entry.tag === owner).map((entry) => entry.event),
-    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner).flatMap((entry) => [
+    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner && !entry.method).flatMap((entry) => [
       entry.property,
       ...(entry.attribute ? [entry.attribute] : []),
       ...formerNames(entry),
@@ -922,7 +949,8 @@ export function migrateRenameText(original, contract, options) {
         if (to) finalRaw = attribute.rawName.slice(0, event.offset) + to + attribute.rawName.slice(event.offset + event.name.length);
       } else if (lyraOwner) {
         const binding = markupMemberBinding(attribute);
-        const rule = binding && !binding.form.startsWith('member') && profile.renameFor(owner, binding.form, binding.name);
+        const rule = binding && binding.form !== 'member' &&
+          formsOf(binding, attribute, token).map(([kind, name]) => profile.renameFor(owner, kind, name)).find(Boolean);
         if (rule && !rule.polarity) finalRaw = attribute.rawName.slice(0, binding.offset) + rule.to + attribute.rawName.slice(binding.offset + binding.name.length);
       }
       const key = finalRaw.toLowerCase();
@@ -1012,9 +1040,7 @@ export function migrateRenameText(original, contract, options) {
       }
       const binding = markupMemberBinding(attribute);
       if (!binding) continue;
-      const forms = binding.form === 'member'
-        ? [['property', camelCase(binding.name)], ['attribute', kebabCase(binding.name)]]
-        : [[binding.form, binding.name]];
+      const forms = formsOf(binding, attribute, token);
       const start = attribute.nameStart + binding.offset;
       const staticAttribute = binding.form === 'attribute' && binding.offset === 0 && !binding.dynamic;
       const rule = memberSite({
@@ -1123,8 +1149,9 @@ export function migrateRenameText(original, contract, options) {
 
   // --- Slots: named-slot renames and reviews, default-slot reviews and deprecated slot content,
   // on the direct children of the owning element.
-  const slotTags = [...profile.tags].filter((tag) =>
-    profile.slotContentFor(tag).length ||
+  const retiredSlots = profile.data.globals.filter((entry) => entry.kind === 'slot');
+  const slotTags = [...new Set([...profile.tags, ...retiredSlots.map((entry) => entry.tag)])].filter((tag) =>
+    profile.slotContentFor(tag).length || retiredSlots.some((entry) => entry.tag === tag) ||
     [...profile.data.renames, ...profile.data.reviews].some((entry) => entry.tag === tag && entry.kind === 'slot'));
   for (const tag of slotTags) {
     for (const pair of elementPairs(original, tag, inComment)) {
@@ -1149,6 +1176,13 @@ export function migrateRenameText(original, contract, options) {
         if (slot === null) continue;
         const review = profile.reviewFor(tag, 'slot', slot);
         if (review) reportReview(start, review);
+        const retired = retiredSlots.find((entry) => entry.tag === tag && entry.from === slot);
+        if (retired) {
+          warn(start, {
+            tag, member: slot, code: 'GLOBAL_REVIEW', target: retired.to,
+            message: `${tag} no longer has the slot ${slot}: ${retired.summary} ${retired.to}`,
+          });
+        }
         const rule = slot === '' ? null : profile.renameFor(tag, 'slot', slot);
         if (rule) {
           rewrite(start, start + slot.length, rule.to, {
@@ -1366,6 +1400,8 @@ export function migrateRenameText(original, contract, options) {
     if (/^\s*\(/.test(original.slice(after, after + 64))) {
       const review = profile.reviewFor(owner, 'method', member);
       if (review) reportReview(start, review);
+      const change = profile.propertyChangeFor(owner, member);
+      if (change?.method) reportPropertyChange(start, change);
       continue;
     }
     const rule = memberSite({ owner, kind: 'property', name: member, start, forms: [['property', member]], dynamic: true });
@@ -1417,7 +1453,7 @@ export function migrateRenameText(original, contract, options) {
   }
   for (const entry of profile.data.propertyChanges) {
     if (!mentioned.has(entry.tag)) continue;
-    for (const name of [entry.property, ...formerNames(entry)]) addAccess(name, { tag: entry.tag, propertyChange: entry, call: false });
+    for (const name of [entry.property, ...formerNames(entry)]) addAccess(name, { tag: entry.tag, propertyChange: entry, call: entry.method === true });
   }
   if (accessRules.size) {
     const inString = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
@@ -1435,6 +1471,8 @@ export function migrateRenameText(original, contract, options) {
       for (const candidate of candidates) {
         if (candidate.call !== call) continue;
         if (candidate.propertyChange) {
+          // `this.setState()` is the method of the class around it, such as a React component.
+          if (call && /(?<![\w$.])this$/.test(original.slice(0, match.index))) continue;
           reportPropertyChange(start, candidate.propertyChange);
           continue;
         }
@@ -1480,15 +1518,30 @@ export function migrateRenameText(original, contract, options) {
   }
 
   // --- Defaults that changed in the target release: insert the previous value when absent,
-  // exactly as the Lyra 7 profile does, blocked by the same alias and spread hazards.
-  if (profile.data.defaults.length) {
+  // exactly as the Lyra 7 profile does, blocked by the same alias and spread hazards. A default with a
+  // summary is a safer one, so its old value is never inserted, only reported.
+  const absent = (owner, bound, entry) => !profile.defaultAliasesFor(owner, entry.attribute).some((name) => bound.has(name));
+  for (const { token, owner, bound } of defaultTokens) {
+    for (const entry of profile.defaultsFor(owner)) {
+      if (!entry.summary || !absent(owner, bound, entry)) continue;
+      warn(token.nameStart, {
+        tag: owner,
+        member: entry.attribute,
+        code: 'DEFAULT_CHANGE_REVIEW',
+        target: `${entry.attribute}=${String(entry.value)}`,
+        message: `The default of ${owner} ${entry.attribute} changed in ${release}: ${entry.summary}`,
+      });
+    }
+  }
+  const insertedDefaults = (tag) => profile.defaultsFor(tag).filter((entry) => !entry.summary);
+  if (profile.data.defaults.some((entry) => !entry.summary)) {
     const defaultProfiles = new Map(
-      [...new Set(profile.data.defaults.map((entry) => entry.tag))].map((tag) => [
+      [...new Set(profile.data.defaults.filter((entry) => !entry.summary).map((entry) => entry.tag))].map((tag) => [
         tag,
         {
           origin,
           tag,
-          defaults: profile.defaultsFor(tag).map((entry) => ({ member: entry.attribute, value: entry.value })),
+          defaults: insertedDefaults(tag).map((entry) => ({ member: entry.attribute, value: entry.value })),
         },
       ]),
     );
@@ -1504,9 +1557,7 @@ export function migrateRenameText(original, contract, options) {
       warn(use.offset, { tag: use.tag, member: use.tag, code: use.warningCode, target: use.tag, message: use.message });
     }
     for (const { token, owner, bound } of defaultTokens) {
-      const missing = profile.defaultsFor(owner).filter((entry) =>
-        !profile.defaultAliasesFor(owner, entry.attribute).some((name) => bound.has(name)),
-      );
+      const missing = insertedDefaults(owner).filter((entry) => absent(owner, bound, entry));
       if (!missing.length) continue;
       if (blocked.has(localMigrationKey(origin, owner))) {
         warn(token.nameStart, {

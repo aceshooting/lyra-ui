@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Íoslódáil an logchomhad',
   terminalHighlightLine: 'Líne {line}',
   terminalOutputTruncated: 'Fágadh cuid den aschur ar lár toisc gur sháraigh sé an teorainn mhéide.',
-  schemaViewerIssueLimit: 'Ní thaispeántar ach an chéad {count} fadhb bhailíochtaithe.',
   schemaViewerIssueError: 'Earráid:',
   schemaViewerIssueWarning: 'Rabhadh:',
   schemaViewerIssueInfo: 'Nóta:',
@@ -181,8 +180,8 @@ const strings: LyraLocaleStrings = {
   compareVoteTie: 'Comhionann',
   compareVoteBothBad: 'Tá an dá cheann go dona',
   compareVoteRecorded: 'Vóta taifeadta: {label}',
-  commitCardLabel: 'Tiomantas',
-  commitCardCopyHash: 'Cóipeáil haiseáil an tiomantais',
+  commitCardLabel: 'Taifead athruithe',
+  commitCardCopyHash: 'Cóipeáil haiseáil an taifid athruithe',
   commitCardDiffSummary: {
     one: '+{additions} -{deletions} i {files} chomhad',
     two: '+{additions} -{deletions} i {files} chomhad',

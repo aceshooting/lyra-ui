@@ -15,7 +15,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
+import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
 import {
   finiteInterpolate,
   finiteNumber,
@@ -432,6 +432,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       hasInteracted: this.hasInteracted,
       barred: isBarredFromValidation(this, this.internals),
     });
+    setCustomState(this.internals, 'disabled', this.effectiveDisabled);
   }
 
   /** @internal The start handle: a real, focusable shadow descendant, so the browser can anchor

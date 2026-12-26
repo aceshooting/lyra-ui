@@ -498,6 +498,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    * @renderController HierarchySourceHostController */
   private readonly sourceHost = new HierarchySourceHostController<LyraInspectionNode>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => { this.searchAnnouncementSink.announceAssertive(this.localize('treeSourceError')); },
     source: () => this.treeSource,
     locale: () => this.effectiveLocale,
     query: () => ({ search: this.query ?? '', hiddenKinds: [] }),
@@ -684,7 +685,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     const search = this.sourceSearch;
-    if (!runtime || !control || !search) return html``;
+    if (!runtime || !control || !search) return this.sourceHost.loadNotice(this.localize('treeSourceError'), this.localize('retry'));
     const partial = !search.exact && Boolean(this.query);
     const count = search.count;
     const maxHeight = sanitizeCssLength(this.maxHeight);
@@ -1505,7 +1506,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       Boolean(maxHeight),
       '--lr-json-viewer-max-height',
     );
-    const capped = viewport.bounded;
+    // Without the list element the whole tree is rendered instead, up to the same node limit.
+    const capped = viewport.bounded && !this.legacyVirtual.unavailableFor(this.dataSnapshot);
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
       this.renderMessageLocale,
@@ -1582,7 +1584,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         }
         if (cached && cached.source !== null) {
           virtualized = true;
-          this.legacyVirtual.ensure();
+          this.legacyVirtual.ensure(this.dataSnapshot);
           this.virtualRowIndexByPath = cached.rowIndexByPath;
           if (previousSource !== cached.source) {
             this.matchElements.clear();

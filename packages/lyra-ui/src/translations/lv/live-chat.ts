@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Neizdevās',
   liveToolSteps: 'Izmantotie rīki: {tools}',
   liveMetrics: 'Attēlošanas laiks: {ms} ms',
+  liveTableRowLimit: 'Tiek rādītas {shown} no {total} rindām.',
+  liveTableColumnLimit: 'Tiek rādītas {shown} no {total} vērtību kolonnām.',
   liveDashboardReady: 'Informācijas panelis atjaunināts: {title}',
   livePanelsUpdated: 'Paneļi ir atjaunināti',
   liveProvisional: 'Melnraksts: modelis vēl precizē šo informācijas paneli.',

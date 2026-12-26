@@ -1,4 +1,5 @@
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -214,7 +215,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
-      this.hasDefaultSlotContent = Array.from(this.children).some((el) => !el.getAttribute('slot'));
+      this.hasDefaultSlotContent = Array.from(this.children).some((el) => !attributeOf(el, 'slot'));
     });
     // The status shown at mount or connect is context, not a user-triggered change. Later
     // connected lifecycle transitions announce as light-DOM additions.
@@ -286,7 +287,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private collectDefaultSlotContent(): void {
     this.updateBrowserDerivedState(() => {
-      const next = Array.from(this.children).some((el) => !el.getAttribute('slot'));
+      const next = Array.from(this.children).some((el) => !attributeOf(el, 'slot'));
       if (next !== this.hasDefaultSlotContent) {
         this.hasDefaultSlotContent = next;
         this.contentRect = null;

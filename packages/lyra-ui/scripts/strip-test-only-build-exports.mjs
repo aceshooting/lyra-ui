@@ -11,6 +11,7 @@ export const TEST_ONLY_EXPORTS = Object.freeze({
   'components/media/map/map-hit-test': ['selectMapHit'],
   'components/media/map/map-scene-line-encoding': ['decodeTileVertex'],
   'components/media/qr-code/qr-code-loader': ['clearQrCodeCache'],
+  'components/utility/icon/icon.class': ['__setIconChunkLoadersForTesting'],
   'components/utility/icon/icon-resource': ['__clearIconResourceCacheForTesting'],
   'components/viewers/ebook-viewer/ebook-loader': ['__setEpubJsForTesting'],
   'components/viewers/include/include-resource': ['__clearIncludeResourceCacheForTesting'],

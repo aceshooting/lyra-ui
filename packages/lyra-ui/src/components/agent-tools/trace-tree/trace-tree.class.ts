@@ -31,6 +31,7 @@ import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } 
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
+import { sourceLoadError } from '../source-load-error.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -300,8 +301,14 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceHostController */
+  @state() private sourceFailed = false;
+  private readonly retrySource = (): void => { this.sourceHost.sync(true); };
   private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => {
+      this.sourceFailed = true;
+      this.announcements.announceAssertive(this.localize('treeSourceError'));
+    },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => ({ search: '', hiddenKinds: Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS }),
@@ -337,6 +344,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const previous = this._treeSource;
     if (value === undefined && previous === undefined) return;
     this._treeSource = value;
+    this.sourceFailed = false;
     this.sourceHost.invalidate({ clearWrapper: true, clearReveal: true });
     this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
@@ -1121,8 +1129,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       if (!this.virtualRowHeightMeasured) {
         const firstRow = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
         if (firstRow && firstRow.offsetHeight > 0) {
+          const resized = this.virtualRowHeight !== firstRow.offsetHeight;
           this.virtualRowHeight = firstRow.offsetHeight;
           this.virtualRowHeightMeasured = true;
+          // The spacers were sized with the default row height; correct the scroll range at once.
+          if (resized) void this.updateComplete.then(() => { this.requestUpdate('virtualRowHeight', null); });
         }
       }
     } else if (this.virtualScrollTarget) {
@@ -1254,7 +1265,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   override render(): TemplateResult | typeof nothing {
     const control = this.treeSource === undefined ? undefined : this.sourceControl;
-    if (this.treeSource !== undefined && !control) return nothing;
+    if (this.treeSource !== undefined && !control) {
+      return this.sourceFailed ? sourceLoadError(this.localize('treeSourceError'), this.localize('retry'), this.retrySource) : nothing;
+    }
     if (control) return this.sourceHost.renderView({
       label: hostAriaLabel(this) ?? this.label ?? this.localize('traceTree'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),

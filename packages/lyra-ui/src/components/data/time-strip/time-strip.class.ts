@@ -322,6 +322,11 @@ export class LyraTimeStrip extends LyraElement {
     if (rounded > 0 && rounded !== this.measuredTrackWidth) this.measuredTrackWidth = rounded;
   });
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.observeTrack();
+  }
+
   override disconnectedCallback(): void {
     this.trackObserver.clear();
     this.hideTooltip();
@@ -332,6 +337,15 @@ export class LyraTimeStrip extends LyraElement {
     super.adoptedCallback();
     this.trackObserver.clear();
     this.hideTooltip();
+  }
+
+  private observeTrack(): void {
+    if (!this.autoThin) {
+      this.trackObserver.clear();
+      return;
+    }
+    const track = this.renderRoot.querySelector<HTMLElement>('[part="track"]');
+    if (track) this.trackObserver.observe(track);
   }
 
   private hideTooltip(): void {
@@ -374,12 +388,7 @@ export class LyraTimeStrip extends LyraElement {
       });
     }
     this.restoreSegmentFocus = undefined;
-    if (this.autoThin) {
-      const track = this.renderRoot.querySelector<HTMLElement>('[part="track"]');
-      if (track) this.trackObserver.observe(track);
-    } else {
-      this.trackObserver.clear();
-    }
+    this.observeTrack();
     const tip = () => this.renderRoot.querySelector<HTMLElement>('[role="tooltip"]');
     if (tip()) {
       this.overlay ??= activateNonmodalOverlay({ host: this, panel: tip, onEscape: () => this.hideTooltip() });

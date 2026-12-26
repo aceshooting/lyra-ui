@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Dem show {label}',
   legendTypeHidden: 'Dem hide {label}',
   jumpToLatest: 'Go reach di latest one',
+  schemaViewerIssueLimit: 'Na only di first {count} validation issues dem show.',
   toolParamBooleanUnset: 'Dem never set am',
   loadMore: 'Make am load more',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Dem ignore am',
   envListLimit: 'We dey show di first {count} entries; {omitted} more no dey show.',
   envListValueHidden: 'Dem hide di value',
+  entityCardPropertiesLimit: 'Na only di first {count} properties e dey show.',
   provenanceEntities: 'Things wey di sources talk about',
   flowItemAnnouncement: '{item} ({index} out of {total})',
   neighborDirectionIn: 'E dey come in',

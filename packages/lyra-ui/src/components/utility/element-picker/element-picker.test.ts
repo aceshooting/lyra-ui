@@ -675,3 +675,40 @@ it('keeps the highlight where the tree ends and treats an exclusion that is not 
   expect((await picked as CustomEvent<LyraElementPickDetail>).detail.element.id).to.equal('para');
   await resetMouse();
 });
+
+it('reads the tag, root and children of a form through its prototype', async () => {
+  const form = document.createElement('form');
+  for (const name of ['children', 'localName', 'shadowRoot']) form.append(Object.assign(document.createElement('input'), { name }));
+  document.body.append(form);
+  try {
+    expect(pickableChildren(form, () => false).length).to.equal(3);
+    expect(describePickedElement(form)).to.equal('form');
+  } finally {
+    form.remove();
+  }
+});
+
+it('describes and walks a form whose controls are named like DOM members', async () => {
+  const names = ['children', 'getClientRects', 'getBoundingClientRect', 'isConnected', 'matches'];
+  const root = await fixture<HTMLElement>(html`<div>
+    <form id="form" title="Account">${names.map((name) => html`<input name=${name}>`)}<button id="inside" type="button">Save</button></form>
+    <lr-element-picker exclude=".none"></lr-element-picker></div>`);
+  const picker = root.querySelector<LyraElementPicker>('lr-element-picker')!;
+  await activate(picker);
+  try {
+    await moveTo(root.querySelector('#inside')!);
+    await waitUntil(() => highlightedId(picker) === 'inside');
+    await sendKeys({ press: 'ArrowUp' });
+    await picker.updateComplete;
+    expect(picker.highlightedElement === root.querySelector('#form')).to.equal(true);
+    expect(tooltipText(picker).startsWith('form ')).to.equal(true);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(picker.highlightedElement?.getAttribute('name')).to.equal('children');
+    await sendKeys({ press: 'ArrowUp' });
+    const pick = oneEvent(picker, 'lr-element-pick');
+    await sendKeys({ press: 'Enter' });
+    expect(((await pick).detail as LyraElementPickDetail).rect.width).to.be.greaterThan(0);
+  } finally {
+    await resetMouse();
+  }
+});

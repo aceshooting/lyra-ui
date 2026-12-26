@@ -247,6 +247,44 @@ describe('<lr-scheduler> pointer details', () => {
     expect(starts()).to.deep.equal(['16:00', '16:00']);
   });
 
+  it('selects a timed and an all-day event with a real mouse click while editable', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const selects = countEvents(el, ['lr-event-select']);
+    const requests = countEvents(el, ['lr-event-move-request', 'lr-event-create-request']);
+    try {
+      for (const id of ['thu', 'offsite']) {
+        const rect = eventButton(el, id).getBoundingClientRect();
+        await sendMouse({ type: 'click', position: [rect.left + rect.width / 2, rect.top + 6] });
+        await el.updateComplete;
+      }
+    } finally {
+      await resetMouse();
+    }
+    expect(selects.map(event => (event as CustomEvent<{ event: SchedulerEvent }>).detail.event.id)).to.deep.equal(['thu', 'offsite']);
+    expect(requests).to.have.length(0);
+  });
+
+  it('ends a press that leaves the grid before it became a drag, so the next click still selects', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const selects = countEvents(el, ['lr-event-select']);
+    const rect = eventButton(el, 'thu').getBoundingClientRect();
+    const inside: [number, number] = [rect.left + rect.width / 2, rect.top + 6];
+    const outside = root(el).querySelector('[part~="today-button"]')!.getBoundingClientRect();
+    try {
+      await sendMouse({ type: 'move', position: inside });
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'move', position: [outside.left + 4, outside.top + 4] });
+      await sendMouse({ type: 'up' });
+      await sendMouse({ type: 'move', position: [inside[0], inside[1] + 60] });
+      await el.updateComplete;
+      expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+      await sendMouse({ type: 'click', position: inside });
+      await waitUntil(() => selects.length === 1, 'the click selects');
+    } finally {
+      await resetMouse();
+    }
+  });
+
   it('does not select the event a real mouse drag just moved', async () => {
     const el = await mount(EVENTS, { editable: true });
     const selects = countEvents(el, ['lr-event-select']);

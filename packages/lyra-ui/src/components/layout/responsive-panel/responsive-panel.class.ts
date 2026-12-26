@@ -36,7 +36,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
-import { parentElementOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/layout.generated.js';
@@ -621,7 +621,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   private headerChildren(): Element[] {
-    return Array.from(this.children).filter(el => el.getAttribute('slot') === 'header');
+    return Array.from(this.children).filter(el => attributeOf(el, 'slot') === 'header');
   }
 
   /** A slotted heading names the panel, whether it is a header element itself or sits inside a

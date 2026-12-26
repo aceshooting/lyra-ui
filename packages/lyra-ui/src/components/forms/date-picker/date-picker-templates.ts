@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { isoWeekNumber } from '../../../internal/calendar-date.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -174,9 +175,6 @@ export function installDatePickerDelegation(
   });
 }
 
-/** Internal hook allowing `<lr-date-input>` to sync dynamic day slots synchronously before awaiting updateComplete. */
-export const SYNC_DAY_SLOTS = Symbol('lyra.datePicker.syncDaySlots');
-
 const DAY_SLOT_RE = /^day-\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -199,7 +197,7 @@ export class DatePickerDaySlotTracker {
     const children = this.host.children;
     if (children) {
       for (let i = 0; i < children.length; i += 1) {
-        const slotName = children[i]!.getAttribute('slot') ?? '';
+        const slotName = attributeOf(children[i]!, 'slot') ?? '';
         if (DAY_SLOT_RE.test(slotName)) next.add(slotName.slice(4));
       }
     }
@@ -277,8 +275,6 @@ interface DatePickerDayTemplateHost {
   readonly rangePreview: Date | null;
   readonly focusedDateValue: Date | null;
   readonly daySlotNames: ReadonlySet<string>;
-  /** Server and hydrating renders cannot see the light-DOM children, so they offer every day slot. */
-  readonly daySlotsUnresolved: boolean;
   readonly slottedDays: ReadonlySet<string>;
   readonly dayContent?: (date: Date) => unknown;
   readonly isDisabled: (date: Date, min: Date | null, max: Date | null, today: Date) => boolean;
@@ -425,7 +421,7 @@ function renderDatePickerDay(
     // Keep the localized built-in digit projection when caller content fails.
   }
   const iso = formatISO(date);
-  const hasDaySlot = host.daySlotsUnresolved || host.daySlotNames.has(iso);
+  const hasDaySlot = host.daySlotNames.has(iso);
   customContent ||= hasDaySlot && host.slottedDays.has(iso);
   const fullDate = dayLabelFmt.format(date);
 

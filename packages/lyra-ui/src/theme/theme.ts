@@ -1109,7 +1109,8 @@ export async function selectLyraStyleDefaults(fields: readonly LyraStyleField[] 
  * configured, loads the optional stylesheet first; without a sheet loader the look applies before
  * this function returns. Rejects, with `axis: 'look'` on the error, when the stylesheet fails to
  * load, and the previous look stays. When a newer choice replaces this one during the load, the
- * promise resolves with that newer style, so its `look` differs from the requested one.
+ * promise still resolves with the style in effect: the newer look, or the previous one while the
+ * newer stylesheet loads. Its `look` then differs from the requested one.
  */
 export async function selectLyraLook(look: LyraLookId): Promise<Readonly<LyraStyle>> {
   let failed = false;

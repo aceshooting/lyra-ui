@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'แสดง {label} แล้ว',
   legendTypeHidden: 'ซ่อน {label} แล้ว',
   jumpToLatest: 'ไปยังรายการล่าสุด',
+  schemaViewerIssueLimit: 'แสดงเฉพาะปัญหาการตรวจสอบ {count} รายการแรก',
   toolParamBooleanUnset: 'ยังไม่ได้ตั้งค่า',
   loadMore: 'โหลดเพิ่มเติม',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'ละเว้นแล้ว',
   envListLimit: 'กำลังแสดง {count} รายการแรก และอีก {omitted} รายการไม่ได้แสดง',
   envListValueHidden: 'ซ่อนค่าแล้ว',
+  entityCardPropertiesLimit: 'แสดงเฉพาะคุณสมบัติ {count} รายการแรก',
   provenanceEntities: 'เอนทิตี',
   flowItemAnnouncement: '{item} ({index} จาก {total})',
   neighborDirectionIn: 'ขาเข้า',

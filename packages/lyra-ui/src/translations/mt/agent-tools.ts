@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Niżżel il-log',
   terminalHighlightLine: 'Linja {line}',
   terminalOutputTruncated: 'Parti mill-output ġiet maqbuża għax qabżet il-limitu tad-daqs.',
-  schemaViewerIssueLimit: 'Qed jintwerew biss l-ewwel {count} problemi ta’ validazzjoni.',
   schemaViewerIssueError: 'Żball:',
   schemaViewerIssueWarning: 'Twissija:',
   schemaViewerIssueInfo: 'Nota:',

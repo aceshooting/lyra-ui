@@ -36,6 +36,7 @@ import {
   LOG_LEVELS,
   MAX_FIELD_LENGTH,
   MAX_FIELD_ROWS,
+  MAX_REGEX_PASS_MS,
   MAX_RETAINED_ENTRIES,
   SNAPSHOT_DEPTH_LIMIT,
   SNAPSHOT_NODE_CEILING,
@@ -44,6 +45,7 @@ import {
   exportRecordsToJsonl,
   formatLogEntryCopyText,
   getLogTimestampFormatter,
+  literalFallbackMatcher,
   matchesLogRecord,
   normalizeLogEntry,
   normalizeLogLevels,
@@ -284,7 +286,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property() search = '';
 
   /** Enables regular-expression matching for `search`; unsafe or invalid patterns fail closed to literal matching.
-   *  A pattern may hold one open-ended quantifier (`+`, `*`, `{n,}`); bound the others, as in `\w{1,40}`. */
+   *  A pattern may hold one open-ended quantifier (`+`, `*`, `{n,}`); bound the others, as in `\w{1,40}`.
+   *  A pattern that can split the same text in too many ways, such as `.*\w{1,40}`, is refused too. */
   @property({ type: Boolean, reflect: true }) regex = false;
 
   /** Enables live-tail auto-scroll; pauses automatically when the user scrolls away from the latest entry. */
@@ -556,14 +559,17 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     }
 
     let appendedMatches = 0;
+    const deadline = this.regexDeadline();
+    let overrun = false;
     for (let index = 0; index < added.length; index += 1) {
       const record = added[index]!;
       this.records.push(record);
       if (record.level) this.levelCounts[record.level] += 1;
-      if (matchesLogRecord(record, this.activeLevelsSet, this.matcher)) {
+      if (!overrun && matchesLogRecord(record, this.activeLevelsSet, this.matcher)) {
         this.filteredRecords.push(record);
         appendedMatches += 1;
       }
+      overrun ||= performance.now() > deadline;
     }
 
     const excess = this.retainedCount - cap;
@@ -580,6 +586,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (evicted > 0) {
       this.totalDroppedCount += evicted;
       evictedFiltered = this.evictFilteredRecords();
+    }
+    if (overrun) {
+      this.matcher = literalFallbackMatcher(this.matcher.query);
+      this.rebuildFilterState();
+      this.revision += 1;
+      if (this.follow) this.scroller.pinToTail();
+      return;
     }
 
     const rowsChanged = appendedMatches > 0 || evictedFiltered > 0;
@@ -800,6 +813,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.rebuildFilterState(canNarrow);
   }
 
+  /** When a pass with a regular expression stops the page for too long and gives way to plain text. */
+  private regexDeadline(): number {
+    return this.matcher.testPattern ? performance.now() + MAX_REGEX_PASS_MS : Infinity;
+  }
+
   private rebuildFilteredOnly(fromCurrentFiltered = false): void {
     if (this.activeLevelsSet.size === 0 && !this.matcher.active) {
       this.filteredRecords = this.records.slice(this.recordHead);
@@ -811,9 +829,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const next: NormalizedLogRecord[] = [];
     const activeLevels = this.activeLevelsSet;
     const matcher = this.matcher;
+    const deadline = this.regexDeadline();
     for (let index = start; index < source.length; index += 1) {
       const record = source[index]!;
       if (matchesLogRecord(record, activeLevels, matcher)) next.push(record);
+      if (performance.now() > deadline) {
+        this.matcher = literalFallbackMatcher(matcher.query);
+        this.rebuildFilteredOnly();
+        return;
+      }
     }
     this.filteredRecords = next;
     this.filteredHead = 0;

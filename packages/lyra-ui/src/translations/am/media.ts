@@ -82,7 +82,7 @@ const strings: LyraLocaleStrings = {
   videoPlayerLabel: 'የቪዲዮ ማጫወቻ',
   videoMute: 'ድምጽ አጥፋ',
   videoUnmute: 'ድምጽ አብራ',
-  videoVolume: 'ድምጽ መጠን',
+  videoVolume: 'የድምጽ መጠን',
   videoCaptions: 'መግለጫ ጽሑፎች',
   videoCaptionsOff: 'ጠፍቷል',
   videoPictureInPicture: 'ወደ ሥዕል ውስጥ ሥዕል ሁነታ ግባ',
@@ -239,7 +239,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerControls: 'የስካነር መቆጣጠሪያዎች',
   barcodeScannerStart: 'ካሜራ ጀምር',
   barcodeScannerStop: 'ካሜራ አቁም',
-  barcodeScannerPause: 'ስካን ማድረግን አቁም',
+  barcodeScannerPause: 'ስካን ማድረግን ለጊዜው አቁም',
   barcodeScannerResume: 'ስካን ማድረግን ቀጥል',
   barcodeScannerSwitchCamera: 'ካሜራ ቀይር',
   barcodeScannerCameraSelect: 'ካሜራ',
@@ -251,7 +251,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerIdleNoFallback: 'ካሜራ ጠፍቷል። ስካን ለማድረግ ካሜራውን ይጀምሩ።',
   barcodeScannerStarting: 'ካሜራ በመጀመር ላይ…',
   barcodeScannerScanning: 'ባርኮዶችን በመፈተሽ ላይ…',
-  barcodeScannerPaused: 'ስካን ማድረግ ቆሟል።',
+  barcodeScannerPaused: 'ስካን ማድረግ ለጊዜው ቆሟል።',
   barcodeScannerDetected: '{format} ተገኝቷል፦ {value}',
   barcodeScannerNoBarcodeFound: 'በተመረጠው ምስል ውስጥ ምንም ባርኮድ አልተገኘም።',
   barcodeScannerErrorPermissionDenied: 'የካሜራ ፈቃድ ተከልክሏል። የካሜራ ፈቃድ ይስጡ ወይም ከምስል ስካን ያድርጉ።',
@@ -281,7 +281,7 @@ const strings: LyraLocaleStrings = {
   audioPlayerTimePosition: 'ከ{duration} {current}',
   audioPlayerUnmute: 'ድምጽ አብራ',
   audioPlayerUntitledTrack: 'ትራክ {position}',
-  audioPlayerVolume: 'ድምጽ መጠን',
+  audioPlayerVolume: 'የድምጽ መጠን',
 };
 
 registerLyraLocale('am', strings);

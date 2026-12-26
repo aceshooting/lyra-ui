@@ -92,7 +92,7 @@ describe('shared helpers in unusual pages and engines', () => {
         for (const unitDisplay of ['short', 'long', 'narrow'] as const) {
           for (const value of [0, 1, 2, 3, 11, 1500, 2_000_000]) {
             const text = formatByteSize(value, locale, { display: unitDisplay } as never);
-            expect(/\p{Nd}|\p{L}/u.test(text), `${locale} ${unitDisplay} ${value}`).to.equal(true);
+            expect([/\p{Nd}/u.test(text), /\p{L}/u.test(text)], `${locale} ${unitDisplay} ${value}: ${text}`).to.deep.equal([true, true]);
           }
         }
       }
@@ -312,15 +312,18 @@ describe('shared helpers in unusual pages and engines', () => {
       const host = await fixture<HTMLElement>(html`<div></div>`);
       const capture = new PngSnapshotController();
       let ready!: (value: object) => void;
-      const failed = capture.capture(host, {} as never, { ready: () => new Promise((resolve) => { ready = resolve as never; }) } as never)
+      let drawn = 0;
+      const request = { allocation: () => ({ width: 4, height: 4 }), draw: (_renderer: object, _canvas: HTMLCanvasElement, encode: () => string) => { drawn += 1; return encode(); } };
+      const failed = capture.capture(host, {}, { ...request, ready: () => new Promise<object>((resolve) => { ready = resolve; }) })
         .then(() => 'picture', (error: Error) => error.name);
       host.remove();
       ready({});
-      expect(await failed).to.not.equal('picture');
+      expect([await failed, drawn]).to.deep.equal(['InvalidStateError', 0]);
       const shown = await fixture<HTMLElement>(html`<div></div>`);
       const colour = await capture.capture(shown, { background: 7 } as never, { ready: () => Promise.resolve({}) } as never)
         .then(() => 'picture', (error: Error) => error.message);
       expect(colour).to.contain('background');
+      expect(await capture.capture(shown, {}, { ...request, ready: () => Promise.resolve({}) })).to.match(/^data:image\/png/u);
     });
 
     it('waits for the end of a pointer selection before it reports the text', async () => {

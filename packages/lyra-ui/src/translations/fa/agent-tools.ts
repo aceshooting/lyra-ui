@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'دانلود گزارش',
   terminalHighlightLine: 'خط {line}',
   terminalOutputTruncated: 'بخشی از خروجی حذف شد، زیرا از حد مجاز اندازه فراتر رفت.',
-  schemaViewerIssueLimit: 'فقط {count} مشکل نخستِ اعتبارسنجی نمایش داده می‌شود.',
   schemaViewerIssueError: 'خطا:',
   schemaViewerIssueWarning: 'هشدار:',
   schemaViewerIssueInfo: 'یادداشت:',

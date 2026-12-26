@@ -1,3 +1,4 @@
+import { hasAttributeOf, localNameOf, matchesOf, shadowRootOf } from './safe-dom-read.js';
 import { composedParentElement, deepActiveElementIn } from './active-element.js';
 import { tag } from './prefix.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
@@ -13,7 +14,7 @@ export const SHARED_LIVE_REGION_ATTRIBUTE = `data-${tag('live-region')}`;
  * source behind the modal is inert, so it is not accessibility-visible and announces nothing.
  */
 export function isPageHelperRegion(element: Element): boolean {
-  return element.localName === tag('toast') || element.hasAttribute(SHARED_LIVE_REGION_ATTRIBUTE);
+  return localNameOf(element) === tag('toast') || hasAttributeOf(element, SHARED_LIVE_REGION_ATTRIBUTE);
 }
 
 interface NativeModalContext {
@@ -62,6 +63,8 @@ export function registerNativeModalContext(
 
 interface NativeModalProbe {
   readonly modal: HTMLDialogElement | null;
+  /** Focus moving inside one shadow tree sends the document no event, so it is compared instead. */
+  readonly active: Element | null;
   readonly observer: MutationObserver | undefined;
   readonly cleanup: () => void;
 }
@@ -96,9 +99,9 @@ export function getNativeModalMountTarget(modal: HTMLDialogElement): HTMLElement
 /** The open native modal whose composed content holds `element`, without any geometry read. */
 export function modalAncestor(element: Element | null): HTMLDialogElement | null {
   for (let current = element; current; current = composedParentElement(current)) {
-    if (current.localName !== 'dialog') continue;
+    if (localNameOf(current) !== 'dialog') continue;
     try {
-      if (current.matches(':modal')) return current as HTMLDialogElement;
+      if (matchesOf(current, ':modal')) return current as HTMLDialogElement;
     } catch {
       return null;
     }
@@ -136,7 +139,7 @@ function hasCandidateNativeModal(doc: Document): boolean {
       const element = elements[index];
       // Every library modal registers its carrier above; only an external open shadow root can
       // hold an unregistered native `<dialog>` that is blurred out of `deepActiveElementIn(doc)`.
-      if (element && element.shadowRoot !== null && !element.localName.startsWith(LYRA_TAG_PREFIX)) {
+      if (element && shadowRootOf(element) !== null && !localNameOf(element).startsWith(LYRA_TAG_PREFIX)) {
         return true;
       }
     }
@@ -158,6 +161,7 @@ function hasCandidateNativeModal(doc: Document): boolean {
 export function getActiveNativeModal(doc: Document | null | undefined): HTMLDialogElement | null {
   if (!doc) return null;
   claimDocumentRuntime(doc);
+  const active = deepActiveElementIn(doc);
   const remembered = probes.get(doc);
   if (remembered) {
     let mutated = false;
@@ -166,12 +170,12 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
     } catch {
       mutated = true;
     }
-    if (!mutated && (remembered.modal === null || isNativeModal(remembered.modal))) {
+    if (!mutated && remembered.active === active && (remembered.modal === null || isNativeModal(remembered.modal))) {
       return remembered.modal;
     }
     forgetNativeModalProbe(doc);
   }
-  const focused = modalAncestor(deepActiveElementIn(doc));
+  const focused = modalAncestor(active);
   if (!focused && !hasCandidateNativeModal(doc)) return null;
   const modal = probeActiveNativeModal(doc, focused);
   // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
@@ -199,6 +203,7 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   doc.addEventListener('focusout', forget, true);
   const probe: NativeModalProbe = {
     modal,
+    active,
     observer,
     cleanup: () => {
       doc.removeEventListener('focusin', forget, true);
@@ -225,9 +230,9 @@ function probeActiveNativeModal(doc: Document, focused: HTMLDialogElement | null
   for (const [x, y] of points) {
     let hit = doc.elementFromPoint(x, y);
     const visited = new Set<Element>();
-    while (hit?.shadowRoot && !visited.has(hit)) {
+    while (hit && !visited.has(hit)) {
       visited.add(hit);
-      const inner = hit.shadowRoot.elementFromPoint?.(x, y);
+      const inner: Element | null | undefined = shadowRootOf(hit)?.elementFromPoint?.(x, y);
       if (!inner || inner === hit) break;
       hit = inner;
     }

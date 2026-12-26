@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} dipintonkeun',
   legendTypeHidden: '{label} disumputkeun',
   jumpToLatest: 'Lompat ka nu panganyarna',
+  schemaViewerIssueLimit: 'Ngan {count} masalah validasi munggaran nu dipintonkeun.',
   toolParamBooleanUnset: 'Teu disetél',
   loadMore: 'Muat leuwih loba',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Teu dipaliré',
   envListLimit: 'Némbongkeun {count} éntri kahiji; {omitted} deui teu dipidangkeun.',
   envListValueHidden: 'Nilaina disumputkeun',
+  entityCardPropertiesLimit: 'Ngan {count} sipat munggaran nu dipintonkeun.',
   provenanceEntities: 'Éntitas',
   flowItemAnnouncement: '{item} ({index} tina {total})',
   neighborDirectionIn: 'Asup',

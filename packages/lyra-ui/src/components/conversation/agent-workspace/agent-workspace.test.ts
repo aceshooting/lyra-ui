@@ -1557,3 +1557,14 @@ it('bubbles lr-render-error from throwing fenceRenderers consistently on message
     expect(errors).to.include(nextBoom);
   }
 });
+
+it('streams a message that has only text while its status is streaming', async () => {
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace streaming-render="plain" .messages=${[
+    { id: 'answer', role: 'assistant', status: 'streaming', text: 'Partial' },
+  ]}></lr-agent-workspace>`);
+  const body = () => el.shadowRoot!.querySelector('lr-markdown') as HTMLElement & { streaming: boolean; streamingRender: string };
+  expect([body().streaming, body().streamingRender]).to.deep.equal([true, 'plain']);
+  el.messages = [{ id: 'answer', role: 'assistant', status: 'sent', text: 'Complete' }];
+  await el.updateComplete;
+  expect(body().streaming).to.equal(false);
+});

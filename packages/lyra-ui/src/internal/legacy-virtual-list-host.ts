@@ -48,6 +48,8 @@ export class LegacyVirtualListHost {
   #base: HTMLElement | null = null;
   #list: LegacyVirtualListElement | null = null;
   #load?: Promise<void>;
+  /** The content for which the list element could not be loaded. */
+  #failed?: { readonly content: unknown };
   #scroller: Element | undefined;
   #hostHadExternalBlockSize = false;
 
@@ -66,20 +68,28 @@ export class LegacyVirtualListHost {
     return this.#list;
   }
 
-  /** Registers `<lr-virtual-list>` lazily once; a rejected load clears itself so a retry succeeds. */
-  ensure(): void {
+  /** Whether the list element failed to load for this content, so the host renders all of it
+   *  without a list. Other content, or a list that another component loaded, is virtualized again. */
+  unavailableFor(content: unknown): boolean {
+    return this.#failed !== undefined && Object.is(this.#failed.content, content) && !customElements.get(tag('virtual-list'));
+  }
+
+  /** Registers `<lr-virtual-list>` lazily once; a rejected load renders the host without it. */
+  ensure(content?: unknown): void {
     if (customElements.get(tag('virtual-list')) || this.#load) return;
     let registration: Promise<unknown>;
     try {
       registration = Promise.resolve(this.options.registerElement());
-    } catch {
-      return;
+    } catch (error) {
+      registration = Promise.reject(error);
     }
     const load = registration.then(() => {
       if (this.#load === load) this.#load = undefined;
       if (this.host.isConnected) this.host.requestUpdate();
     }, () => {
       if (this.#load === load) this.#load = undefined;
+      this.#failed = { content };
+      if (this.host.isConnected) this.host.requestUpdate();
     });
     this.#load = load;
   }

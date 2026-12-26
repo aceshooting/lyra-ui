@@ -1062,3 +1062,64 @@ describe('lr-image-viewer TIFF and multi-page navigation', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="highlight"]').length).to.equal(1);
   });
 });
+
+describe('TIFF resource limits', () => {
+  const gray = { bitsPerSample: [8], photometric: 1, samplesPerPixel: 1 };
+  const rejection = async (work: () => Promise<unknown>): Promise<unknown> => {
+    try { await work(); } catch (error) { return error; }
+    return undefined;
+  };
+
+  it('refuses a tile far larger than any real one, and keeps an ordinary tile larger than its page', async () => {
+    for (const [tileWidth, tileLength] of [[1_000_000, 1_000_000], [16_384, 16_384], [16_385, 1]] as const) {
+      expect(() => parseTiffDocument(buildTiff([{ ...gray, width: 1, height: 1, compression: 1, tileWidth, tileLength, tiles: [new Uint8Array(1)] }])))
+        .to.throw(LyraResourceLimitError);
+    }
+    const tile = new Uint8Array(256 * 256).fill(9);
+    const page = await decodeTiffPage(parseTiffDocument(buildTiff([{ ...gray, width: 1, height: 1, compression: 1, tileWidth: 256, tileLength: 256, tiles: [tile] }])), 0);
+    expect(page.rgba[0]).to.equal(9);
+  });
+
+  it('reads only the values a tag can use, whatever count it claims', async () => {
+    const doc = parseTiffDocument(buildTiff([{
+      ...gray, width: 1, height: 1, compression: 1, strips: [new Uint8Array([7])], omitBitsPerSample: true,
+      extraTags: [{ tag: 258, type: 1, values: new Array<number>(5_000).fill(8) }],
+    }]));
+    expect(doc.pages[0]!.bitsPerSample.length).to.equal(8);
+    expect((await decodeTiffPage(doc, 0)).rgba[0]).to.equal(7);
+  });
+
+  it('refuses pages that together claim millions of strip offsets', () => {
+    const strips = Array.from({ length: 65_536 }, () => new Uint8Array(0));
+    const page = { ...gray, width: 1, height: 1, compression: 1, strips };
+    const one = buildTiff([page]);
+    expect(() => parseTiffDocument(one)).to.not.throw();
+    // Every IFD names the same offset table, so forty pages cost only a few bytes each.
+    const source = new Uint8Array(one);
+    const view = new DataView(one);
+    const start = view.getUint32(4, true);
+    const size = 2 + view.getUint16(start, true) * 12 + 4;
+    const copies = 40;
+    const bytes = new Uint8Array(source.length + size * copies);
+    bytes.set(source);
+    const out = new DataView(bytes.buffer);
+    out.setUint32(start + size - 4, source.length, true);
+    for (let index = 0; index < copies; index += 1) {
+      const at = source.length + size * index;
+      bytes.set(source.subarray(start, start + size), at);
+      out.setUint32(at + size - 4, index === copies - 1 ? 0 : at + size, true);
+    }
+    expect(() => parseTiffDocument(bytes.buffer)).to.throw(LyraResourceLimitError);
+  });
+
+  it('refuses a page whose blocks reuse the same bytes past the page budget', async () => {
+    const block = new Uint8Array(1024 * 1024);
+    const doc = parseTiffDocument(buildTiff([{ ...gray, width: 1, height: 30, rowsPerStrip: 1, compression: 32_773, strips: [block, ...Array.from({ length: 29 }, () => new Uint8Array(1))] }]));
+    const page = doc.pages[0]!;
+    const reuse = (pages: typeof doc.pages): typeof doc => ({ ...doc, pages });
+    const shared = reuse([{ ...page, stripOffsets: page.stripOffsets.map(() => page.stripOffsets[0]!), stripByteCounts: page.stripByteCounts.map(() => block.length) }]);
+    expect(await rejection(() => decodeTiffPage(shared, 0))).to.be.instanceOf(LyraResourceLimitError);
+    const wide = reuse([{ ...page, width: 1, height: 16_384, tileWidth: 16_384, tileLength: 1, samplesPerPixel: 3, tileOffsets: new Array<number>(16_384).fill(0), tileByteCounts: new Array<number>(16_384).fill(1) }]);
+    expect(await rejection(() => decodeTiffPage(wide, 0))).to.be.instanceOf(LyraResourceLimitError);
+  });
+});

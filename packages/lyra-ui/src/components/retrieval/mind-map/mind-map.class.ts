@@ -173,6 +173,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
    * @renderController HierarchySourceHostController */
   private readonly sourceHost = new HierarchySourceHostController<LyraTopic>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => { this.announcementSink.announceAssertive(this.localize('treeSourceError')); },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     paintProperty: 'sourcePaint',
@@ -797,7 +798,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   override render(): TemplateResult {
     if (this.treeSource === undefined) return this.renderDiagram();
     const control = this.sourceControl;
-    if (!control) return html``;
+    if (!control) return this.sourceHost.loadNotice(this.localize('treeSourceError'), this.localize('retry'));
     const projection = control.projection;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`${this.sourceHost.renderView({

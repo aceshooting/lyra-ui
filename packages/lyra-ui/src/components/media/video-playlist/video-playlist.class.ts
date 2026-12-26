@@ -1,6 +1,7 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatMediaTime } from '../../../internal/media-time.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -712,7 +713,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   }
 
   private handleCompletion(video: LyraVideo): void {
-    if (video !== this.activeVideo || this.withoutAutoAdvance) return;
+    // An earlier `ended` listener may have removed the playlist; its deferred teardown has not run yet.
+    if (!this.isConnected || video !== this.activeVideo || this.withoutAutoAdvance) return;
     if (this.repeat === 'one') {
       this.restartVideo(video);
       return;
@@ -1001,7 +1003,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const seededItems = this.liveChildrenReady ? EMPTY_SEED : this.items;
     const seededCurrent = seededItems.findIndex((item) => item.unavailable !== true);
     const rows = this.liveChildrenReady
-      ? this.playlistVideos.map((video, index) => this.renderItem(
+      ? repeat(this.playlistVideos, (video) => video, (video, index) => this.renderItem(
           {
             title: video.title,
             poster: video.poster,

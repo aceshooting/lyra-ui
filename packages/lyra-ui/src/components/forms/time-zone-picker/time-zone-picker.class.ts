@@ -149,8 +149,15 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
   private compactTransitioning = false;
   private compactExpandToken = 0;
   private compactReturnFocusOnHide = true;
+  /** A press on the retry action closes the list, but the action must stay mounted to take the click. */
+  private pressingRetry = false;
   private readonly compactPointer = new DocumentPointerListener(this, (event) => {
-    if (!this.compactExpanded || event.composedPath().includes(this)) return;
+    if (!this.compactExpanded) return;
+    const path = event.composedPath();
+    if (path.includes(this)) {
+      this.pressingRetry = Boolean(this.control?.open) && path.some((node) => isElementNode(node) && node.matches('[part="search-retry"]'));
+      return;
+    }
     this.compactReturnFocusOnHide = false;
     if (!this.control?.open) void this.collapseCompact(false);
   });
@@ -377,6 +384,10 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
 
   private readonly onExpandedHide = (event: Event): void => {
     if (!this.compactExpanded || event.target !== this.control) return;
+    if (this.pressingRetry) {
+      this.pressingRetry = false;
+      return;
+    }
     const returnFocus = this.compactReturnFocusOnHide;
     queueMicrotask(() => {
       if (this.compactExpanded && !this.control?.open) void this.collapseCompact(returnFocus);

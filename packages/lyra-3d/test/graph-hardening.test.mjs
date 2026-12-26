@@ -397,13 +397,19 @@ test('the dash atlas row reaches the fragment stage as a rounded flat value', ()
 });
 
 test('scene storage accounting includes InstancedMesh instance attributes', async () => {
-  const viewport = fakeViewport({ pickScene: new Scene() });
-  const { engine, host } = harness(viewport);
-  engine.setData(data({ spatialAppearance: {} }), 0); await engine.mount({}, host);
   const instanced = new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial(), 1);
   instanced.setColorAt(0, new Color(1, 0, 0));
-  viewport.scene.add(instanced);
-  assert.doesNotThrow(() => engine.setNodeMeshes([triangleMesh(), null]));
+  const recorded = [];
+  for (const extra of [[], [instanced]]) {
+    const viewport = fakeViewport({ pickScene: new Scene() });
+    const { engine, host } = harness(viewport, { storage: entry => recorded.push(entry) });
+    engine.setData(data({ spatialAppearance: {} }), 0); await engine.mount({}, host);
+    if (extra.length) viewport.scene.add(...extra);
+    engine.setNodeMeshes([triangleMesh(), null]);
+    engine.dispose();
+  }
+  assert.equal(recorded.length, 2);
+  const [without, withMesh] = recorded, bytes = instanced.instanceMatrix.array.byteLength + instanced.instanceColor.array.byteLength;
+  assert.deepEqual(['previousGpuAttributeBytes', 'previousCpuBytes'].map(key => withMesh[key] - without[key]), [bytes, bytes]);
   instanced.geometry.dispose(); instanced.material.dispose(); instanced.dispose();
-  engine.dispose();
 });

@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 import '../../lr-tree-select.js';
 import type { LyraTreeSelect, LyraTreeSelectNode } from './tree-select.class.js';
 
@@ -270,4 +271,67 @@ it('blurs its search field after moving into another document', async () => {
   } finally {
     frame.remove();
   }
+});
+
+for (const [running, request, after] of [['hide', 'lr-show', 'lr-after-hide'], ['show', 'lr-hide', 'lr-after-show']] as const) {
+  it(`finishes a running ${running}() when an ${request} listener reverses the opposite request`, async () => {
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
+    const opposite = running === 'hide' ? 'show' : 'hide';
+    if (running === 'hide') await el.show();
+    const events: string[] = [];
+    for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) el.addEventListener(name, () => events.push(name));
+    const finished = el[running]();
+    await el.updateComplete;
+    let reversed = false;
+    el.addEventListener(request, () => { void el[running]().then(() => { reversed = true; }); }, { once: true });
+    await el[opposite]();
+    await waitUntil(() => events.includes(after), `${after} never fired`);
+    await finished;
+    await waitUntil(() => reversed, 'the reversing call stayed pending');
+    expect(events).to.deep.equal([`lr-${running}`, request, after]);
+    expect(el.open).to.equal(running === 'show');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="popup"]')!).display !== 'none').to.equal(running === 'show');
+  });
+}
+
+it('settles hide() after disabling the control interrupted an opening', async () => {
+  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
+  void el.show();
+  await el.updateComplete;
+  el.disabled = true;
+  await el.updateComplete;
+  el.disabled = false;
+  await el.updateComplete;
+  let hidden = false;
+  void el.show();
+  void el.hide().then(() => { hidden = true; });
+  await waitUntil(() => hidden, 'hide() stayed pending');
+});
+
+it('closes and settles show() when the popup cannot be placed, and opens on the next attempt', async () => {
+  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" .nodes=${TREE}></lr-tree-select>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) el.addEventListener(name, () => events.push(name));
+  __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.reject(new Error('Positioning chunk unavailable')));
+  try {
+    await el.show();
+    await waitUntil(() => events.includes('lr-after-hide'), 'the close is announced');
+    expect(events.splice(0)).to.deep.equal(['lr-show', 'lr-hide', 'lr-after-hide']);
+    expect(el.open).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded')).to.equal('false');
+  } finally {
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+  await el.show();
+  expect(events).to.deep.equal(['lr-show', 'lr-after-show']);
+});
+
+it('disables the search field inside its popup with the control', async () => {
+  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" searchable .nodes=${TREE}></lr-tree-select>`);
+  await el.show();
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  expect(search.disabled).to.equal(false);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(search.disabled).to.equal(true);
 });

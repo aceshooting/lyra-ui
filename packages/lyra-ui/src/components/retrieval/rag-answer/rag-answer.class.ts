@@ -36,6 +36,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_groundingSummaryCitationsLimit, LYRA_DEFAULT_ragAnswerCitations, LYRA_DEFAULT_ragAnswerEmpty, LYRA_DEFAULT_ragAnswerLabel, LYRA_DEFAULT_ragAnswerRetry, LYRA_DEFAULT_ragAnswerSources, LYRA_DEFAULT_ragAnswerSourcesLimit } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraRagAnswerState = 'idle' | 'loading' | 'answer' | 'error';
@@ -139,6 +140,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     groundingSummaryCitationsLimit: LYRA_DEFAULT_groundingSummaryCitationsLimit,
     ragAnswerCitations: LYRA_DEFAULT_ragAnswerCitations,
     ragAnswerEmpty: LYRA_DEFAULT_ragAnswerEmpty,

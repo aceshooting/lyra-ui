@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Falhou',
   liveToolSteps: 'Ferramentas usadas: {tools}',
   liveMetrics: 'Renderizado em {ms} ms',
+  liveTableRowLimit: 'Mostrando {shown} de {total} linhas.',
+  liveTableColumnLimit: 'Mostrando {shown} de {total} colunas de valores.',
   liveDashboardReady: 'Painel atualizado: {title}',
   livePanelsUpdated: 'Painéis atualizados',
   liveProvisional: 'Rascunho: o modelo está revisando este painel.',

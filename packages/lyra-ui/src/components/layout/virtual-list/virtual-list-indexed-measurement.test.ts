@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from './virtual-list.class.js';
 
@@ -259,4 +259,21 @@ it('keeps a height that was measured just before a keyed indexed source is repla
   await el.updateComplete;
   for (let frame = 0; frame < 6; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(el.offsetForIndex(1)).to.be.closeTo(90, 1);
+});
+
+it('reads keys only of the rows it renders while it searches a measured indexed source', async () => {
+  const read = new Set<number>();
+  const source = { count: 1_000_000, itemAt: (index: number) => index,
+    keyAt: (index: number) => { read.add(index); return `row-${index}`; } };
+  const el = await fixture<LyraVirtualList<number>>(html`<lr-virtual-list row-height="auto"
+    style="--lr-virtual-list-height:200px" .source=${source}
+    .renderItem=${() => html`<div style="height:30px"></div>`}></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam;
+  await waitUntil(() => seam.measuredIndices.size > 0, 'the first rows are measured');
+  read.clear();
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  base.scrollTop = 60;
+  await waitUntil(() => read.size > 0, 'the scroll renders rows');
+  await el.updateComplete;
+  expect(Math.max(...read), 'highest row whose key was read').to.be.lessThan(100);
 });

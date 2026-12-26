@@ -29,6 +29,18 @@ it('honors the last open write during a close request and accepts the next close
   expect(events.slice(1)).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
 });
 
+it('reports no close when an lr-hide listener reopens it', async () => {
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox open></lr-lightbox>`);
+  const closed: string[] = [];
+  el.addEventListener('lr-hide', () => { void el.show(); }, { once: true });
+  for (const name of ['lr-close', 'lr-after-hide']) el.addEventListener(name, () => closed.push(name));
+  await el.hide();
+  await el.updateComplete;
+  expect([el.open, closed.length]).to.deep.equal([true, 0]);
+  await el.hide();
+  expect(closed).to.deep.equal(['lr-close', 'lr-after-hide']);
+});
+
 for (const mode of ['light', 'dark']) {
   it(`paints source-mode status text legibly on the backdrop in ${mode} mode`, async () => {
     const failing: LyraLightboxSource = { revision: 1, images: { count: 1, read: () => Promise.reject(new Error('unavailable')) } };

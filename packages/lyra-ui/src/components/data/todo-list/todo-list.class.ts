@@ -12,7 +12,7 @@ import { styles } from './todo-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_todoListEmpty, LYRA_DEFAULT_todoListInfo, LYRA_DEFAULT_todoListNormal, LYRA_DEFAULT_todoListSummary, LYRA_DEFAULT_todoListUrgent } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_stepperStateCompleted, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_stepperStateCompleted, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -113,6 +113,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     stepperStateCompleted: LYRA_DEFAULT_stepperStateCompleted,
     todoListEmpty: LYRA_DEFAULT_todoListEmpty,
     todoListInfo: LYRA_DEFAULT_todoListInfo,

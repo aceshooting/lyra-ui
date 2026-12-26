@@ -262,7 +262,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerErrorCamera: 'ကင်မရာကို စတင်၍မရပါ။',
   audioPlayerControls: 'အသံ ထိန်းချုပ်ခလုတ်များ',
   audioPlayerEmpty: 'အသံ မရှိပါ',
-  audioPlayerErrorLoad: 'အသံကို ဖွင့်၍မရပါ။',
+  audioPlayerErrorLoad: 'အသံကို တင်၍မရပါ။',
   audioPlayerErrorPlayback: 'အသံဖွင့်ခြင်းကို စတင်၍မရပါ။',
   audioPlayerLabel: 'အသံဖွင့်စက်',
   audioPlayerMute: 'အသံပိတ်ရန်',

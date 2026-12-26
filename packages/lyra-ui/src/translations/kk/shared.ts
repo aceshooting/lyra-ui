@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label}: көрсетілген',
   legendTypeHidden: '{label}: жасырылған',
   jumpToLatest: 'Соңғысына өту',
+  schemaViewerIssueLimit: 'Тек алғашқы {count} тексеру мәселесі көрсетіледі.',
   toolParamBooleanUnset: 'Орнатылмаған',
   loadMore: 'Тағы жүктеу',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Еленбейді',
   envListLimit: 'Алғашқы {count} жазба көрсетілуде; тағы {omitted} көрсетілмейді.',
   envListValueHidden: 'Мәні жасырылған',
+  entityCardPropertiesLimit: 'Тек алғашқы {count} қасиет көрсетіледі.',
   provenanceEntities: 'Нысандар',
   flowItemAnnouncement: '{item} ({index}, барлығы {total})',
   neighborDirectionIn: 'Кіріс',

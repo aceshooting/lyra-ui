@@ -380,8 +380,9 @@ test('style snapshots refuse cycles, excessive depth and accessors without runni
   }
   assert.deepEqual(snapshotStyle(deep.nested), deep.nested);
   const accessor = { get sources() { reads++; return {}; } }, entry = [];
+  const nestedFirst = { metadata: { nested: {} }, get sources() { reads++; return {}; } };
   Object.defineProperty(entry, 0, { get() { reads++; return {}; }, enumerable: true, configurable: true });
-  for (const value of [accessor, { layers: entry }, { layers: new Array(2 ** 32 - 1) }]) {
+  for (const value of [accessor, nestedFirst, { layers: entry }, { layers: new Array(2 ** 32 - 1) }]) {
     assert.throws(() => snapshotStyle(value), { name: 'TypeError', message: /only data properties/ });
   }
   assert.equal(reads, 0);

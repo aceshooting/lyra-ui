@@ -50,6 +50,7 @@ export const parentNodeOf = getter<ParentNode | null>(nodeProto, 'parentNode');
 export const parentElementOf = getter<HTMLElement | null>(nodeProto, 'parentElement');
 export const isConnectedOf = getter<boolean>(nodeProto, 'isConnected');
 export const ownerDocumentOf = getter<Document | null>(nodeProto, 'ownerDocument');
+export const childNodesOf = getter<NodeListOf<ChildNode>>(nodeProto, 'childNodes');
 export const firstChildOf = getter<ChildNode | null>(nodeProto, 'firstChild');
 export const nextSiblingOf = getter<ChildNode | null>(nodeProto, 'nextSibling');
 export const textContentOf = getter<string | null>(nodeProto, 'textContent');

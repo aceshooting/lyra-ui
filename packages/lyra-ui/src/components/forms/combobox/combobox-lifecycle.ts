@@ -455,7 +455,7 @@ export class ComboboxLifecycleController {
     this.state.listboxHidden = true;
     this.state.listboxRendered = false;
     this.state.listboxPositioned = false;
-    this.listbox.popup.cancel();
+    this.listbox.cancelTransition();
   }
 
   show(): Promise<void> {
@@ -510,7 +510,7 @@ export class ComboboxLifecycleController {
   }
 
   adopted(): void {
-    this.listbox.popup.cancel();
+    this.listbox.cancelTransition();
     this.validity.releaseExternalDescription();
     if (this.host.hasUpdated) this.validity.syncExternalDescription();
     this.state.listboxPositioned = false;
@@ -613,7 +613,7 @@ export class ComboboxLifecycleController {
       } else if (!this.host.open) {
         this.listbox.close();
         if (this.interactionBarred || this.minimumQueryCloseUnpainted) {
-          this.listbox.popup.cancel();
+          this.listbox.cancelTransition();
         } else if (!this.isFirstUpdate) {
           void this.settleTransition('lr-after-hide');
         }
@@ -648,7 +648,7 @@ export class ComboboxLifecycleController {
     this.catalog.cancelWrites();
     this.state.listboxHidden = true;
     this.validity.disconnected();
-    this.listbox.popup.cancel();
+    this.listbox.cancelTransition();
     this.state.listboxPositioned = false;
   }
 
@@ -745,7 +745,7 @@ export class ComboboxLifecycleController {
       // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
       // running in this direction releases the callers itself.
       this.openVetoed = true;
-      if (!this.listbox.settling) this.listbox.popup.cancel();
+      if (!this.listbox.settling) this.listbox.cancelTransition();
       return;
     }
     if (!opening && this.interactionBarred) return;
@@ -789,7 +789,7 @@ export class ComboboxLifecycleController {
           this.host.toggleAttribute('open', false);
         }
         this.openVetoed = true;
-        this.listbox.popup.cancel();
+        this.listbox.abandonRequest('lr-after-show');
       }
     } else if (this.openGeneration !== generation) {
       if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
@@ -797,7 +797,7 @@ export class ComboboxLifecycleController {
         this.host.toggleAttribute('open', false);
       } else if (this.rawOpen) {
         this.openVetoed = true;
-        this.listbox.popup.cancel();
+        this.listbox.abandonRequest('lr-after-hide');
       }
     }
   }
@@ -834,8 +834,7 @@ export class ComboboxLifecycleController {
   }
 
   private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
-    this.listbox.settling = true;
-    return this.listbox.popup.settle(event, {
+    return this.listbox.settle(event, {
       waitForPosition: async (stale) => {
         while (this.host.open && !this.state.listboxPositioned) {
           const readiness = this.listbox.ready;

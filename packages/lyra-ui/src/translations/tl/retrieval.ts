@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'May ilang paksa sa mapa ng isip na hindi isinama dahil naabot ang limitasyon sa input.',
   entityDegree: 'Mga koneksyon',
   entityCommunity: 'Komunidad',
-  entityCardPropertiesLimit: 'Ang unang {count} katangian lang ang ipinapakita.',
   focusInGraph: 'Ituon sa graph',
   focusInGraphWithContext: 'Mag-focus sa graph: {label}',
   untitledEntity: 'Entity na walang pamagat',

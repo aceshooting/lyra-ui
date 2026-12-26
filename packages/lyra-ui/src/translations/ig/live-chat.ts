@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Ọ garaghị nke ọma',
   liveToolSteps: 'Ngwaọrụ e ji rụọ ọrụ: {tools}',
   liveMetrics: 'O were {ms} ms igosipụta ya',
+  liveTableRowLimit: 'Na-egosi ahịrị {shown} n’ime {total}.',
+  liveTableColumnLimit: 'Na-egosi kọlụm uru {shown} n’ime {total}.',
   liveDashboardReady: 'Emelitere bọọdụ nchịkọta data: {title}',
   livePanelsUpdated: 'Emelitere akụkụ bọọdụ ahụ',
   liveProvisional: 'Ọrụ na-aga n\'ihu: nlereanya ahụ ka na-emezi bọọdụ nchịkọta data a.',

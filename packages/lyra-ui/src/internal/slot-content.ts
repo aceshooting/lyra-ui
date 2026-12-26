@@ -1,4 +1,5 @@
 import { hasRealContent } from './a11y.js';
+import { attributeOf } from './safe-dom-read.js';
 
 /** Realm-neutral slot check: constructor identity is not shared across iframe documents. */
 export function isSlotElement(node: Node): node is HTMLSlotElement {
@@ -56,7 +57,7 @@ export function slotConsumerNodes(host: Element, name = ''): Node[] {
   const resolved: Node[] = [];
   for (const node of Array.from(host.childNodes)) {
     const assignedName =
-      node.nodeType === Node.ELEMENT_NODE ? ((node as Element).getAttribute('slot') ?? '') : '';
+      node.nodeType === Node.ELEMENT_NODE ? (attributeOf(node, 'slot') ?? '') : '';
     if (assignedName !== name) continue;
     if (isSlotElement(node)) resolved.push(...assignedConsumerNodes(node));
     else resolved.push(node);

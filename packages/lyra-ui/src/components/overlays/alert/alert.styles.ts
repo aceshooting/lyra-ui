@@ -19,6 +19,10 @@ export const styles = css`
     --_lr-alert-ink: var(--lr-color-fill-loud);
     --_lr-alert-solid: var(--lr-color-fill-loud);
     --_lr-alert-on-solid: var(--lr-color-on-loud);
+    /* Set by some appearances only; not inherited from an alert around this one. */
+    --_lr-alert-fill: initial;
+    --_lr-alert-text: initial;
+    --_lr-alert-border: initial;
     /* How far the close control is pulled into the gutter; see the close-button rule. Declared here
        so the icon and message bands can match the close control's laid-out height. */
     --_lr-alert-close-pull: min(var(--lr-space-xs), var(--_lr-alert-padding));

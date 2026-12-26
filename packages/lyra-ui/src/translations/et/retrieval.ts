@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Osa teemasid jäeti välja, kuna sisendi piirang sai täis.',
   entityDegree: 'Ühendused',
   entityCommunity: 'Kogukond',
-  entityCardPropertiesLimit: 'Kuvatakse ainult esimesed {count} omadust.',
   focusInGraph: 'Keskendu graafis',
   focusInGraphWithContext: 'Keskendu graafis: {label}',
   untitledEntity: 'Nimetu olem',

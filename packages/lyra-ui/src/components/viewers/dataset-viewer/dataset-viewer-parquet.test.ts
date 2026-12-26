@@ -3,7 +3,8 @@ import { render } from 'lit';
 import './dataset-viewer-register.js';
 import { DATASET_VIEWER_TAG } from './dataset-viewer-register.js';
 import { findDocumentRenderer, loadDocumentRenderer, type LyraDocumentFile } from '../document-viewer/registry.js';
-import { hasParquetMagic, parseParquetBuffer } from './parquet-reader.js';
+import { hasParquetMagic } from '../../../internal/file-signatures.js';
+import { parseParquetBuffer } from './parquet-reader.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import type { LyraDatasetViewer } from '../../lr-dataset-viewer.js';
 import '../../lr-dataset-viewer.js';
@@ -1310,5 +1311,25 @@ describe('lr-dataset-viewer parquet integration', () => {
         expect(viewer.shadowRoot!.textContent).to.not.include('Old');
       }
     } finally { window.fetch = original; }
+  });
+
+  it('recognises a Parquet file from an object URL that announces no format', async () => {
+    const nums = concatBytes([i32le(10), i32le(20)]);
+    const buffer = buildParquet([schemaRoot(1), schemaLeaf({ name: 'Score', type: 1 })], [{
+      numRows: 2,
+      columns: [{ name: 'Score', type: 1, codec: 0, pages: [makeDataPageV1(nums, nums, 2, 0)], numValues: 2 }],
+    }]);
+    const url = URL.createObjectURL(new Blob([buffer]));
+    try {
+      const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer></lr-dataset-viewer>`);
+      const loaded = oneEvent(el, 'lr-load');
+      el.src = url;
+      await loaded;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="table"]') !== null, 'parquet table');
+      expect(el.shadowRoot!.querySelector('[part="header-cell"]')!.textContent!.trim()).to.equal('Score');
+      expect(await el.search('20')).to.equal(1);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   });
 });

@@ -26,6 +26,10 @@ export const styles: CSSResultGroup = [
       var(--lr-size-1-5rem) *
         var(--_lr-time-range-scale)
     );
+    /* Set by lr-date-picker only; not inherited from one around this control. */
+    --_lr-preset-selected-pressed-bg: initial;
+    --_lr-preset-selected-pressed-image: initial;
+    --_lr-preset-selected-pressed-border-color: initial;
     --_lr-preset-hover-bg: var(--lr-time-range-preset-hover-bg);
     --_lr-preset-pressed-base: var(--lr-color-surface);
     --_lr-preset-hover-border-color: var(--lr-time-range-preset-hover-border-color);

@@ -98,7 +98,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   that dialog's `lr-close` listener also observes this event — see `<lr-dialog>`'s own `lr-close`
   section (in `overlays.md`) for the full list of emitters and the guard pattern. This `lr-close`
   is not cancelable, and it is the viewer's only dismissal report: the shell dialog's own
-  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-request-close`, `lr-hide`, and
+  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-close-request`, `lr-hide`, and
   `lr-after-hide` stay inside the viewer. A registered renderer's descendant dialog keeps those
   events on their normal composed path.
 - `lr-download` — `detail: { src, filename }`, emitted when the native safe download action is
@@ -137,7 +137,8 @@ renderer's composed `lr-load` event.
 it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is ordinary non-live
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
-the generic error text inside `body`;
+the generic error text inside `body`, where `error` is also the notice that a part of the viewer
+could not be loaded;
 `download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
 and `without-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal

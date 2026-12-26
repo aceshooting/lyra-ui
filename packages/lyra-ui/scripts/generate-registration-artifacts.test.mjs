@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -19,6 +20,7 @@ import {
   updateAllBarrel,
   updateSsrAllBarrel,
 } from './generate-registration-artifacts.mjs';
+import { staleServerWrappers, writeServerWrappers } from './lib/ssr-component-registration.mjs';
 import { CURATED_PUBLIC_SIDE_EFFECT_ENTRIES } from './generate-side-effects.mjs';
 
 const inventory = {
@@ -302,6 +304,29 @@ try {
   for (const [file, contents] of before) {
     assert.equal(readFileSync(join(fixtureRoot, file), 'utf8'), contents, `${file} must be idempotent`);
   }
+
+  // An entry that defers a child gets a server wrapper; a child that defers its own uses its wrapper.
+  const entries = join(fixtureRoot, 'src', 'components');
+  const wrapper = join(fixtureRoot, 'src', 'ssr', 'outer.ts');
+  writeFileSync(join(entries, 'lr-outer.ts'), "defineLazyChildren('outer', {\n  inner: () => import('./lr-inner.js'),\n  leaf: () => import('./lr-leaf.js'),\n});\n");
+  writeFileSync(join(entries, 'lr-inner.ts'), "defineLazyChildren('inner', { leaf: () => import('./lr-leaf.js') });\n");
+  writeFileSync(join(entries, 'lr-leaf.ts'), 'defineElement();\n');
+  const tags = ['lr-outer', 'lr-inner', 'lr-leaf'];
+  assert.deepEqual(staleServerWrappers(tags, fixtureRoot), ['src/ssr/outer.ts', 'src/ssr/inner.ts']);
+  writeServerWrappers(tags, fixtureRoot);
+  assert.deepEqual(staleServerWrappers(tags, fixtureRoot), []);
+  assert.match(readFileSync(wrapper, 'utf8'), /import '\.\/inner\.js';\nimport '\.\.\/components\/lr-leaf\.js';\n\nexport \* from '\.\.\/components\/lr-outer\.js';/);
+  writeFileSync(join(entries, 'lr-outer.ts'), 'defineElement();\n');
+  assert.deepEqual(staleServerWrappers(tags, fixtureRoot), ['src/ssr/outer.ts']);
+  writeServerWrappers(tags, fixtureRoot);
+  assert.equal(existsSync(wrapper), false);
+
+  // A hand-written wrapper is kept, and has to list the deferred children itself.
+  const inner = join(fixtureRoot, 'src', 'ssr', 'inner.ts');
+  writeFileSync(inner, "export * from '../components/lr-inner.js';\n");
+  assert.throws(() => staleServerWrappers(tags, fixtureRoot), /src\/ssr\/inner\.ts must import the deferred children of lr-inner: \.\.\/components\/lr-leaf\.js/);
+  writeFileSync(inner, "import '../components/lr-leaf.js';\n\nexport * from '../components/lr-inner.js';\n");
+  assert.deepEqual(staleServerWrappers(tags, fixtureRoot), []);
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
 }

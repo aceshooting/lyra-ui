@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Lataa loki',
   terminalHighlightLine: 'Rivi {line}',
   terminalOutputTruncated: 'Osa tulosteesta jätettiin pois, koska se ylitti kokorajan.',
-  schemaViewerIssueLimit: 'Vain ensimmäiset {count} validointiongelmaa näytetään.',
   schemaViewerIssueError: 'Virhe:',
   schemaViewerIssueWarning: 'Varoitus:',
   schemaViewerIssueInfo: 'Huomautus:',

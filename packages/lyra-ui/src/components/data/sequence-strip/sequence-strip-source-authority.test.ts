@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-sequence-strip.js';
 import type { LyraSequenceStrip, SequenceStripCategory, SequenceStripItem } from './sequence-strip.class.js';
 import type { LyraSequenceSource } from './sequence-strip-source.js';
@@ -172,5 +173,35 @@ describe('sequence strip collection writes', () => {
       } }));
       expect(el[property].map(entry => entry.id)).to.deep.equal(['newer']);
     });
+  }
+});
+
+it('announces a source module that cannot load, on first render and again after a failed retry', async () => {
+  const frame = document.createElement('iframe');
+  frame.title = 'Isolated sequence source loader';
+  const registration = new URL('../../lr-sequence-strip.ts', import.meta.url).href;
+  const sourceModule = new URL('./sequence-strip-source-controller.ts', import.meta.url).href;
+  const rejected = `data:text/javascript,${encodeURIComponent("throw new Error('offline');")}`;
+  frame.srcdoc = `<!doctype html><html><head><script type="importmap">${JSON.stringify({
+    imports: { [sourceModule]: rejected, [sourceModule.replace(/\.ts$/, '.js')]: rejected },
+  })}</script><script type="module" src="${registration}"></script></head><body></body></html>`;
+  document.body.append(frame);
+  try {
+    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-sequence-strip'), 'iframe strip registers', { timeout: 5000 });
+    const owner = frame.contentDocument!;
+    const el = owner.createElement('lr-sequence-strip');
+    el.strings = { sequenceStripSourceError: 'Sequence could not load' };
+    el.source = { revision: 1, length: 1 } as unknown as typeof el.source;
+    owner.body.append(el);
+    const announced = () => sinkTexts('polite', owner).filter(text => text === 'Sequence could not load').length;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-retry"]') !== null, 'retry shown');
+    await waitUntil(() => announced() === 1, 'failure announced');
+    el.markerLabel = 'Marker';
+    await el.updateComplete;
+    expect(announced()).to.equal(1);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]')!.click();
+    await waitUntil(() => announced() === 2, 'failed retry announced');
+  } finally {
+    frame.remove();
   }
 });

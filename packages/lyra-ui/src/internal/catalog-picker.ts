@@ -220,6 +220,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private restoringVetoedOpen = false;
   /** Set while a change request is being dispatched, so a listener cannot start another. */
   private requestingChange = false;
+  /** Set while a listbox that could not be positioned closes, which no listener can veto. */
+  private closingUnplaced = false;
   /** Set while an Escape dismissal closes the popup, so the overlay returns focus. */
   private closeRestoresFocus = false;
   /** Set while `handleInput()` opens the popup so the user's live draft is preserved. */
@@ -247,7 +249,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       deferredPlace(anchor, popup, topLayerPlacement(
         this.host.topLayer === true,
         resolveEffectivePositioningStrategy(this.host, undefined, 'fixed'),
-      )),
+      ), () => this.closeUnplaced()),
     );
   }
 
@@ -483,10 +485,10 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     }
     // A connected transition after the first render is requested first. Closing a control that
     // has just become disabled is announced but cannot be vetoed: a disabled control must not keep
-    // an interactive popup open.
+    // an interactive popup open. Neither can closing one that has no position and so stays unseen.
     const announced = Boolean(this.options.emitPopup) && this.host.isConnected && this.host.hasUpdated !== false;
     if (announced) {
-      const forced = !resolved && liveDisabled;
+      const forced = !resolved && (liveDisabled || this.closingUnplaced);
       const vetoed = this.options.emitPopup!(resolved ? 'lr-show' : 'lr-hide', !forced);
       // A listener may have moved the state itself, detached the host or disabled it.
       if (vetoed && !forced) {
@@ -534,6 +536,16 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       this.setQuery(this.defaultQuery());
     }
     this.options.onStateChange('open', old);
+  }
+
+  private closeUnplaced(): void {
+    if (!this._open) return;
+    this.closingUnplaced = true;
+    try {
+      this.setOpen(false);
+    } finally {
+      this.closingUnplaced = false;
+    }
   }
 
   show(): void {

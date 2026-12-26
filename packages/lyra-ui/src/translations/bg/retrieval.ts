@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Някои теми са пропуснати, защото е достигнато ограничение за входните данни.',
   entityDegree: 'Връзки',
   entityCommunity: 'Общност',
-  entityCardPropertiesLimit: 'Показват се само първите {count} свойства.',
   focusInGraph: 'Фокусирай в графа',
   focusInGraphWithContext: 'Фокусирай в графа: {label}',
   untitledEntity: 'Обект без име',

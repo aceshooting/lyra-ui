@@ -15,6 +15,7 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { renderForcedColorPattern } from './chart-forced-colors.js';
 import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
+import { loadLiteChartStreamBuffer } from './lite-chart-inputs.js';
 import { visibleCategoryLabelIndexes, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
@@ -44,17 +45,26 @@ import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 export type LiteChartPreparedModule = typeof import('./lite-chart-prepared.js');
 type LiteChartAnnotationsModule = typeof import('./lite-chart-annotations.js');
 
-/** The plot code each chart type or annotation fetches on first use. */
+/** The code a chart type or feature fetches on first use. */
 export const liteChartParts = {
   scatter: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-scatter.js')),
   annotations: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-annotations.js')),
   polar: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-polar.js')),
   categoryBands: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-category-bands.js')),
+  zoom: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-zoom.js')),
+  prepared: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-prepared.js')),
+  // The ring buffer comes along: a canvas chart paints an appended point straight from it.
+  canvas: /* @__PURE__ */ mapFeatureLoader(async () => {
+    const [canvas] = await Promise.all([import('./lite-chart-canvas-fast.js'), loadLiteChartStreamBuffer()]);
+    return canvas;
+  }),
 };
 export type LiteChartPart = keyof typeof liteChartParts;
 
-/** A server render cannot wait for an import, so a server fetches every part with this module. */
-if (isServer) for (const load of Object.values(liteChartParts)) void load().catch(() => undefined);
+/** A server render cannot wait for an import, so a server fetches the parts that render markup with this module. */
+if (isServer) {
+  for (const part of ['scatter', 'annotations', 'polar', 'categoryBands', 'prepared'] as const) void liteChartParts[part]().catch(() => undefined);
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -197,21 +207,26 @@ export class LiteChartPlot {
     return this.#pendingParts.size ? Promise.all(this.#pendingParts.values()) : undefined;
   }
 
-  /** Fetches `part` unless it is there. A failed fetch is repeated by the next host update. */
-  ensurePart(part: LiteChartPart): void {
+  /**
+   * Fetches `part` unless it is there. A failed fetch is repeated by the next host update. `onFirstLoad`
+   * replaces the host update after a load that never failed.
+   */
+  ensurePart(part: LiteChartPart, onFirstLoad?: () => void): void {
     // The update that shows a failure does not ask again, or an offline page would never settle.
     if (this.#unshownFailures.delete(part)) return;
     const load = liteChartParts[part];
     if (load.loaded || this.#pendingParts.has(part)) return;
     const settle = (failed: boolean): void => {
       this.#pendingParts.delete(part);
+      const recovered = this.#failedParts.has(part);
       if (failed) this.#failedParts.add(part);
       else this.#failedParts.delete(part);
       if (!this.host.isConnected) return;
       // The coming update shows every failure, so it asks for none of the failed parts again: with two of
       // them, each failure would otherwise fetch the other for ever.
       if (failed) for (const each of this.#failedParts) this.#unshownFailures.add(each);
-      this.host.requestUpdate();
+      if (!failed && !recovered && onFirstLoad) onFirstLoad();
+      else this.host.requestUpdate();
     };
     this.#pendingParts.set(part, load().then(() => settle(false), () => settle(true)));
   }

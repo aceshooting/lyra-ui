@@ -33,6 +33,7 @@
  * This is not an Escape route and dismisses nothing: the listeners are passive and never call
  * `preventDefault()`/`stopPropagation()`. They are permanent for the window's lifetime.
  */
+import { hasAttributeOf, localNameOf, matchesOf, shadowRootOf } from './safe-dom-read.js';
 import { activeElementIn, deepActiveElementIn } from './active-element.js';
 import { registerInputModalitySupport } from './lyra-element.js';
 
@@ -121,7 +122,7 @@ export function isKeyboardFocusedElement(target: Element): boolean {
   if (lastInputModality(doc) === 'pointer') return false;
   let visible: boolean;
   try {
-    visible = target.matches(':focus-visible');
+    visible = matchesOf(target, ':focus-visible');
   } catch {
     // An engine or DOM emulator without `:focus-visible` fails open to the pre-gate behavior.
     return true;
@@ -130,9 +131,9 @@ export function isKeyboardFocusedElement(target: Element): boolean {
   // Focus inside a closed shadow root cannot be inspected: the host never matches, so the
   // modality (already known not to be `pointer`) decides alone.
   return (
-    target.localName.includes('-')
-    && target.shadowRoot === null
-    && !target.hasAttribute('tabindex')
+    localNameOf(target).includes('-')
+    && shadowRootOf(target) === null
+    && !hasAttributeOf(target, 'tabindex')
     && !(target as HTMLElement).isContentEditable
   );
 }

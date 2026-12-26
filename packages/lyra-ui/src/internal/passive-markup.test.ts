@@ -506,4 +506,13 @@ describe('passive markup reference and profile ceilings', () => {
         '<path d="M0 0"/>'.repeat(2_000)}${'</g>'.repeat(240)}</svg>`, 'nested variables');
     });
   });
+
+  it('keeps no percent-encoded reference, which the limits would not follow', () => {
+    for (const profile of ['passive-svg', 'passive-document', 'transclusion'] as const) {
+      const out = sanitizePassiveMarkupFragment({ sanitize: (value: string) => value }, `<svg><g id="a"><use href="#%61"/><use xlink:href="#%61"/></g>
+        <pattern id="p" href="#%70"/><rect fill="url(#%70)" mask="url('#%70')"/></svg>`, document, profile);
+      const kept = [...out.querySelectorAll('*')].flatMap(node => [...node.attributes]).filter(attribute => attribute.value.includes('%'));
+      expect(kept.map(attribute => attribute.name)).to.deep.equal([]);
+    }
+  });
 });

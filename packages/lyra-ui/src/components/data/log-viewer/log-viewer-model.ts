@@ -155,6 +155,14 @@ const MAX_UNBOUNDED_QUANTIFIERS = 1;
  * for one such line; `a+!` needs about 12 ms.
  */
 const MAX_REGEX_WORK = 100_000;
+/**
+ * Time one pass over the log may spend on a regular expression. The work limit above is for one
+ * line; ten thousand such lines would stop the page for hours.
+ */
+export const MAX_REGEX_PASS_MS = 1_000;
+/** A line that takes this long to highlight counts against `MAX_REGEX_PASS_MS`. */
+const SLOW_LINE_MS = 5;
+const slowHighlightMs = new WeakMap<CompiledLogMatcher, number>();
 /** Measured cost of one open-ended repeat over a full line, and of going on from each place it can stop. */
 const OPEN_ENDED_WORK = 1_024;
 const OPEN_ENDED_WAYS = 3_072;
@@ -428,6 +436,8 @@ function settlePending(frame: GroupFrame, next: bigint, spacing = 1): void {
 function plainTextSpacing(pattern: string, index: number): number {
   let text = /^[\w \-=:,;"'/@%&#<>]*/.exec(pattern.slice(index))![0];
   if (readQuantifier(pattern, index + text.length)) text = text.slice(0, -1);
+  // Searches ignore case, so `aAA` fits at every place of a run of `a`.
+  text = text.toUpperCase();
   let period = 1;
   while (period < text.length && !text.startsWith(text.slice(period))) period += 1;
   return period;
@@ -623,6 +633,19 @@ export function isSafeRegexPattern(pattern: string): boolean {
   return root.doneWork <= MAX_REGEX_WORK;
 }
 
+/** Matches a regular expression that cannot be used as plain text, and reports that. */
+export function literalFallbackMatcher(search: string): CompiledLogMatcher {
+  return Object.freeze({
+    query: search,
+    regex: true,
+    regexError: true,
+    pattern: null,
+    testPattern: null,
+    literalLower: search.toLowerCase(),
+    active: true,
+  });
+}
+
 /** Compiles a search query into a literal or safe regex matcher, failing closed on bad/unsafe regex. */
 export function compileLogMatcher(search: string, useRegex: boolean): CompiledLogMatcher {
   if (!search) {
@@ -649,15 +672,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
     });
   }
   if (!isSafeRegexPattern(search)) {
-    return Object.freeze({
-      query: search,
-      regex: true,
-      regexError: true,
-      pattern: null,
-      testPattern: null,
-      literalLower,
-      active: true,
-    });
+    return literalFallbackMatcher(search);
   }
   try {
     const pattern = new RegExp(search, 'gi');
@@ -672,15 +687,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       active: true,
     });
   } catch {
-    return Object.freeze({
-      query: search,
-      regex: true,
-      regexError: true,
-      pattern: null,
-      testPattern: null,
-      literalLower,
-      active: true,
-    });
+    return literalFallbackMatcher(search);
   }
 }
 
@@ -691,6 +698,9 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
   const ranges: TextMatchRange[] = [];
 
   if (matcher.pattern) {
+    const spent = slowHighlightMs.get(matcher) ?? 0;
+    if (spent > MAX_REGEX_PASS_MS) return ranges;
+    const started = performance.now();
     const regex = matcher.pattern;
     regex.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -703,6 +713,8 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
       }
       ranges.push({ start: match.index, end: match.index + length });
     }
+    const took = performance.now() - started;
+    if (took > SLOW_LINE_MS) slowHighlightMs.set(matcher, spent + took);
     return ranges;
   }
 

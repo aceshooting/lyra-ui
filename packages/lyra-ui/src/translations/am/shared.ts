@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} ታይቷል',
   legendTypeHidden: '{label} ተደብቋል',
   jumpToLatest: 'ወደ አዲሱ ዝለል',
+  schemaViewerIssueLimit: 'የመጀመሪያዎቹ {count} የማረጋገጫ ችግሮች ብቻ ይታያሉ።',
   toolParamBooleanUnset: 'አልተዘጋጀም',
   loadMore: 'ተጨማሪ ጫን',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'ተትቷል',
   envListLimit: 'የመጀመሪያዎቹ {count} ግቤቶች እየታዩ ነው፤ ሌሎች {omitted} አይታዩም።',
   envListValueHidden: 'ዋጋው ተደብቋል',
+  entityCardPropertiesLimit: 'የመጀመሪያዎቹ {count} ባህሪያት ብቻ ይታያሉ።',
   provenanceEntities: 'አካላት',
   flowItemAnnouncement: '{item} (ከ{total} ውስጥ {index}ኛ)',
   neighborDirectionIn: 'ገቢ',

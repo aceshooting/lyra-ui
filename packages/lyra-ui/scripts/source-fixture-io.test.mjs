@@ -33,7 +33,9 @@ test('a source write plan preserves permissions and refuses duplicate or conflic
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'source-write-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'source.json');
-  fs.writeFileSync(file, '{}\n', { mode: 0o640 });
+  fs.writeFileSync(file, '{}\n');
+  // Set after creation: the process umask would mask a creation mode.
+  fs.chmodSync(file, 0o640);
   const entry = { ...readSourceSnapshot(root, 'source.json'), expected: '{"next":true}\n' };
   assert.throws(() => commitSourceWritePlan({ root, entries: [entry, entry] }), /Duplicate/);
   assert.equal(fs.readFileSync(file, 'utf8'), '{}\n');

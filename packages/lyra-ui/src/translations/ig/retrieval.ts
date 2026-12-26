@@ -82,7 +82,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'A hapụrụ ụfọdụ isiokwu maapụ echiche n\'ihi na e ruru oke ntinye.',
   entityDegree: 'Njikọ',
   entityCommunity: 'Otu',
-  entityCardPropertiesLimit: 'A na-egosi naanị njirimara {count} mbụ.',
   focusInGraph: 'Lekwasị anya na graf',
   focusInGraphWithContext: 'Lekwasị anya na graf: {label}',
   untitledEntity: 'Ihe enweghị aha',

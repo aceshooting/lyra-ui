@@ -335,3 +335,24 @@ describe('<lr-time-zone-picker> compact collapse and deferred focus', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+it('keeps the expanded picker while its retry action is pressed, so the click reaches it', async () => {
+  const el = await fixture<LyraTimeZonePicker>(html`<lr-time-zone-picker trigger-display="compact" .timeZones=${ZONES}></lr-time-zone-picker>`);
+  let loads = 0;
+  // Only this picker's own registry view reports the filter as missing, whatever ran before.
+  Object.defineProperty(el, 'comboboxDefined', { get: () => false });
+  Object.assign(el, { loadCombobox: () => { loads += 1; return Promise.reject(new Error('Unavailable module')); } });
+  el.searchable = true;
+  await waitUntil(() => loads === 1);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.click();
+  await waitUntil(() => el.shadowRoot!.querySelector<LyraSelect>('lr-select')?.open === true);
+  const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-retry"]')!;
+  retry.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  await waitUntil(() => el.shadowRoot!.querySelector<LyraSelect>('lr-select')?.open !== true);
+  await el.updateComplete;
+  expect(retry.isConnected).to.equal(true);
+  retry.click();
+  await waitUntil(() => loads === 2, 'the retry runs');
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="compact-trigger"]') !== null, 'an outside press collapses it');
+});

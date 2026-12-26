@@ -568,6 +568,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     super.updated(changed);
     // Only the precise value fields compose a child element (the localized number field).
     if (this.image && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) void this.lazyParts.children('image-editor');
+    else this.lazyParts.forget('children');
     // A server-rendered image can finish before hydration attaches its load listener.
     if ((changed.has('src') || changed.has('loadAttempt')) && !this.image && !this.failed) {
       // A source that is already unusable on mount is shown, and reported, without interrupting.

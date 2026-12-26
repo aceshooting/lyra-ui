@@ -6,6 +6,8 @@ export const styles = css`
     align-items: stretch;
     justify-content: flex-start;
     padding: 0;
+    /* Not inherited from a floating drawer around this one. */
+    --_lr-drawer-radius: initial;
     --_lr-dialog-close-background-hover: var(
       --lr-drawer-close-hover-bg,
       var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))

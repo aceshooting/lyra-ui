@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'Bu, bir tablonun başlık veya toplam hücresidir ve burada değiştirilemez.',
   xlsxEditorPivotCell: 'Bu hücre bir özet tabloya ait.',
   xlsxEditorLockedCell: 'Bu hücre sayfa korumasıyla kilitlenmiş.',
-  xlsxEditorInvalidFormula: 'Bu formül tamamlanmamış. İngilizce işlev adları ve bağımsız değişkenler arasında virgül kullanın.',
+  xlsxEditorInvalidFormula: 'Bu formül tamamlanmamış. İngilizce işlev adlarını kullanın ve bağımsız değişkenler arasına virgül koyun.',
   xlsxEditorUnsafeFormula: 'Bu formül çalışma kitabının dışındaki bir şeye başvuruyor ve buna izin verilmiyor.',
   xlsxEditorUnsupportedFormula: 'Bu tür bir formül burada yazılamaz.',
   xlsxEditorTooMuch: 'Bir seferde en fazla {cells} hücreyi, hücre başına en fazla {characters} karakterle değiştirin.',

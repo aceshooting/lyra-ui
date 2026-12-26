@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { strToU8, zipSync } from 'fflate';
 import '../lr-csv-viewer.js';
 import '../lr-archive-viewer.js';
@@ -78,24 +78,33 @@ describe('PDF pages with unusual text and no visible size', () => {
     const long = `${'word '.repeat(60_000)}needle`;
     const viewer = await open(fakeDocumentWithText(['first', long]));
     expect(await viewer.search('first')).to.equal(1);
-    expect(await viewer.search('needle')).to.be.at.most(1);
+    expect(await viewer.search('needle'), 'past the text it reads').to.equal(0);
     expect(viewer.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
   });
 
   it('answers a search or a jump only for the file it began in, wherever a new file interrupts it', async () => {
-    const viewer = await open(fakeDocumentWithText(['alpha one', 'alpha two', 'alpha three']));
+    // Files with three and with two matches take turns, and only the first kind holds the quote.
+    const files = [['alpha one', 'alpha two', 'alpha three'], ['alpha one', 'alpha two', 'beta three']];
+    const viewer = await open(fakeDocumentWithText(files[0]!));
     const anchor = { kind: 'text-quote', quote: 'alpha three' } as const;
-    const answers: Promise<number | boolean>[] = [];
+    const ready = (name: string): Promise<void> => waitUntil(() => listShadowRoot(viewer)?.textContent?.includes(name) === true, name);
+    let interrupted = 0;
     for (let steps = 0; steps < 40; steps++) {
-      const work: Promise<number | boolean> = steps % 2 === 0 ? viewer.search('alpha') : viewer.scrollToAnchor(anchor);
+      const file = Math.floor(steps / 2) % 2, searches = steps % 2 === 0;
+      const work: Promise<number | boolean> = searches ? viewer.search('alpha') : viewer.scrollToAnchor(anchor);
       for (let step = 0; step < steps; step++) await Promise.resolve();
+      const next = Math.floor((steps + 1) / 2) % 2;
+      installFakeLoader(viewer, fakeDocumentWithText(files[next]!) as never);
+      const loaded = oneEvent(viewer, 'lr-load');
       viewer.src = `https://example.test/${steps}.pdf`;
-      answers.push(work);
-      await viewer.updateComplete;
-      await nextFrame();
+      const answer = await work;
+      const [complete, none] = searches ? [3 - file, 0] : [file === 0, false];
+      expect([complete, none], `step ${steps}`).to.include(answer);
+      if (answer !== complete) interrupted++;
+      await loaded;
+      await ready('alpha one');
     }
-    await waitUntil(() => listShadowRoot(viewer).querySelector('[part~="text-layer"] span') !== null);
-    for (const answer of await Promise.all(answers)) expect([0, 3, true, false]).to.include(answer);
+    expect(interrupted).to.be.greaterThan(0);
     expect(await viewer.search('alpha')).to.equal(3);
   });
 
@@ -130,9 +139,9 @@ it('stops a jump in an archive at its work limit', async () => {
     expect(viewer.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
     const results: boolean[] = [];
     viewer.addEventListener('lr-anchor-result', (event) => { results.push((event as CustomEvent<{ found: boolean }>).detail.found); });
-    void viewer.scrollToAnchor({ kind: 'text-quote', quote: 'absent' });
-    await nextFrame();
-    expect(results.includes(true)).to.equal(false);
+    expect(await viewer.scrollToAnchor({ kind: 'text-quote', quote: '-1.txt' }), 'an entry before the limit').to.equal(true);
+    expect(await viewer.scrollToAnchor({ kind: 'text-quote', quote: '-4899.txt' }), 'an entry after it').to.equal(false);
+    expect(results).to.deep.equal([true, false]);
     viewer.remove();
   });
 });

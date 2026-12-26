@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Prenesi dnevnik',
   terminalHighlightLine: 'Vrstica {line}',
   terminalOutputTruncated: 'Del izpisa je bil izpuščen, ker presega omejitev velikosti.',
-  schemaViewerIssueLimit: 'Prikazane so samo prve težave pri preverjanju (največ {count}).',
   schemaViewerIssueError: 'Napaka:',
   schemaViewerIssueWarning: 'Opozorilo:',
   schemaViewerIssueInfo: 'Opomba:',

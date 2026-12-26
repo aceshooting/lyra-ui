@@ -3,5 +3,19 @@
 ---
 
 - `lr-help` has `open` and `disabled` properties: `open` shows or hides the explanation, and `disabled` closes it and disables the trigger.
+- `lr-sheet`: an open sheet that is moved in the page can again be closed with Escape or a click on the backdrop, and keeps focus and page scrolling locked. A sheet that closes during a drag opens at its snap point the next time.
+- `lr-agent-workspace`: a message with only `text` renders as it streams while its `status` is `'streaming'`; with the core entry, streaming text parts do too.
+- `lr-comment-thread`: focus and an open edit stay on their comment when another comment or reaction arrives before it.
+- `lr-chat-viewport`: a scroll up with the keyboard stops following also while an answer is streaming.
+- `lr-markdown`: changing options during streaming no longer shows old blocks above the new ones. Fence renderers whose module did not load report `lr-render-error` and are tried again with new content or renderers.
+- `lr-message-parts`: a part renderer that did not load is tried again when a new part arrives, and server-rendered parts stay in place during hydration.
+- `lr-virtual-list`: a row with its own key no longer takes over the content elements of a row that scrolled away, so an open `<details>` or a typed value cannot appear in another row.
+- `lr-stepper`: hidden steps no longer count in the total after a step change.
+- `lr-help`: the `open` attribute matches `open` after a refused change.
+- `lr-message-actions`: the reveal has no transition with reduced motion.
+- A dialog, drawer, alert, timeline, maximized widget, date picker, time range or tree select inside another component no longer takes over internal styles from it.
+- Size tokens set through a part work again for `lr-button`, `lr-checkbox`, `lr-switch`, `lr-progress-ring`, `lr-help`, `lr-time-input` and the controls and legend of `lr-map`.
 - `lr-sheet`: `show(index)` called from an `lr-show` or `lr-close-request` listener now applies the snap point it asks for.
 - Names and announcements read from slotted content no longer contain extra spaces where a template split the text: `Files (${count})` is read as "Files (3)", not "Files ( 3 )".
+- `lr-lightbox`, `lr-tour`: when an `lr-hide` listener opens them again, they no longer report `lr-close` (and `lr-tour-end`) while they are open.
+- `lr-streaming-text`: in a scoped element registry, Markdown is no longer shown twice, once as source text.

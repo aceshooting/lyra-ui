@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Unduh log',
   terminalHighlightLine: 'Baris {line}',
   terminalOutputTruncated: 'Sebagian keluaran dihilangkan karena melebihi batas ukuran.',
-  schemaViewerIssueLimit: 'Hanya {count} masalah validasi pertama yang ditampilkan.',
   schemaViewerIssueError: 'Galat:',
   schemaViewerIssueWarning: 'Peringatan:',
   schemaViewerIssueInfo: 'Catatan:',

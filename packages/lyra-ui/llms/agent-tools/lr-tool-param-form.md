@@ -206,6 +206,9 @@ message. Required fields set the nested control’s `required` property, which p
 exposes `aria-required="true"` on the inner control. Use the aggregate form’s `checkValidity()` to
 validate JSON Schema property presence. A blank field title falls back to its property key.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
 `error`, `unsupported`, `empty`, `group` (nested object `<fieldset>`), `array` (repeatable array
 `<fieldset>`), `array-item` (one repeatable row), `array-add` (append-row button), `array-remove`

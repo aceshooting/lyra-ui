@@ -278,6 +278,10 @@ export const styles: CSSResultGroup = [
     max-inline-size: 100%;
     font-size: var(--lr-font-size-sm);
   }
+  [part='diagnostics-limit'] {
+    color: var(--lr-color-text-quiet);
+    overflow-wrap: anywhere;
+  }
   [part~='diagnostic'] {
     display: flex;
     align-items: baseline;

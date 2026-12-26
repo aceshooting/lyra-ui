@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} ditampilake',
   legendTypeHidden: '{label} didhelikake',
   jumpToLatest: 'Lumpat menyang sing paling anyar',
+  schemaViewerIssueLimit: 'Mung {count} masalah validasi kapisan sing ditampilake.',
   toolParamBooleanUnset: 'Durung disetel',
   loadMore: 'Muat luwih akeh',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ora digatekake',
   envListLimit: 'Nampilake {count} entri pisanan; {omitted} liyane ora ditampilake.',
   envListValueHidden: 'Nilai didhelikake',
+  entityCardPropertiesLimit: 'Mung {count} properti kapisan sing ditampilake.',
   provenanceEntities: 'Entitas',
   flowItemAnnouncement: '{item} ({index} saka {total})',
   neighborDirectionIn: 'Mlebu',

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Не удалось выполнить',
   liveToolSteps: 'Использованные инструменты: {tools}',
   liveMetrics: 'Отрисовано за {ms} мс',
+  liveTableRowLimit: 'Показано строк: {shown} из {total}.',
+  liveTableColumnLimit: 'Показано столбцов значений: {shown} из {total}.',
   liveDashboardReady: 'Дашборд обновлён: {title}',
   livePanelsUpdated: 'Панели обновлены',
   liveProvisional: 'Черновик: модель дорабатывает этот дашборд.',

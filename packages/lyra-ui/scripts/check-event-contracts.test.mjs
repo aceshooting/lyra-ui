@@ -860,7 +860,11 @@ try {
     ['text', 'TextViewerTarget(Base)', true],
     ['unknown', 'Unrecognized(Base)', false],
     ['empty', 'FormAssociated()', false],
-    ['extra', 'FormAssociated(Base, Extra)', false],
+    ['adapter', 'FormAssociated(Base, valueAdapter)', true],
+    ['omitted', "FormAssociated(Base, valueAdapter, ['required'])", true],
+    ['extra', 'TextViewerTarget(Base, Extra)', false],
+    ['excess', 'FormAssociated(Base, valueAdapter, [], Extra)', false],
+    ['inline', 'FormAssociated(Base, factory())', false],
     ['member', 'FormAssociated(namespace.Base)', false],
     ['nested', 'FormAssociated(factory(Base))', false],
     ['spread', 'FormAssociated(...bases)', false],
@@ -875,7 +879,7 @@ try {
       name: 'Fixture', customElement: true, tagName: 'lr-fixture', events: [{ name: 'lr-ready' }],
     }] }] }, mixinFixtureRoot);
     assert.deepEqual(contracts.get('lr-fixture'), supported ? { 'lr-ready': 'CustomEvent<{ ready: boolean }>' } : undefined,
-      `${expression}: only recognized one-identifier mixin bases provide inherited event types`);
+      `${expression}: only recognized mixin calls on a named base provide inherited event types`);
   }
 } finally {
   rmSync(mixinFixtureRoot, { recursive: true, force: true });

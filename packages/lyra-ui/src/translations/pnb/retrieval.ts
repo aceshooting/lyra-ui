@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'اِن پُٹ دی حد پوری ہون کارن مائنڈ میپ دے کجھ موضوع چھڈ دتے گئے نیں۔',
   entityDegree: 'رابطے',
   entityCommunity: 'برادری',
-  entityCardPropertiesLimit: 'صرف پہلیاں {count} خصوصیتاں وکھائیاں گئیاں نیں۔',
   focusInGraph: 'گراف وچ مرکز کرو',
   focusInGraphWithContext: 'گراف وچ مرکز کرو: {label}',
   untitledEntity: 'بے ناں اکائی',

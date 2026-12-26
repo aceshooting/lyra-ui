@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Ορισμένα θέματα παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εισόδου.',
   entityDegree: 'Συνδέσεις',
   entityCommunity: 'Κοινότητα',
-  entityCardPropertiesLimit: 'Εμφανίζονται μόνο οι πρώτες {count} ιδιότητες.',
   focusInGraph: 'Εστίαση στον γράφο',
   focusInGraphWithContext: 'Εστίαση στον γράφο: {label}',
   untitledEntity: 'Οντότητα χωρίς τίτλο',

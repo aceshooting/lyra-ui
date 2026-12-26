@@ -90,6 +90,7 @@ export class MapHostPropertyStore {
 
   /** Loads the readout for a formatter that has none yet, also after a load that failed. */
   ensureHoverReadout(): void {
+    if (!this.hoverFormatter) this.getSession().view.lazyParts.forget('hover-readout');
     if (!this.hoverFormatter || this.hoverReadout) return;
     attachMapHoverReadout(
       this.host,

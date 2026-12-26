@@ -145,6 +145,15 @@ test('mirrored Web Awesome or Shoelace names and canonical design tokens never e
   const findings = validateRenameLedger(ledger, { inventory: mirrored });
   assertFinding(findings, /rename lr-sample-panel attribute heading-text: heading-text mirrors wa-sample-panel/);
 
+  // The migration renames an upstream event prefix without a mapping rule.
+  const withEvent = syntheticInventory();
+  withEvent.upstreams = { webawesome: { components: [{ tag: 'wa-sample-panel', surface: { events: [{ name: 'wa-reveal' }, { name: 'toggle' }] } }] } };
+  withEvent.mappings.push({ upstream: 'webawesome', upstreamTag: 'wa-sample-panel', targetTag: 'lr-sample-panel', classification: 'rewritten', rewrites: {} });
+  const events = [...mirroredMembers(withEvent).keys()].map((key) => key.split('\u0000').slice(1).join(' '));
+  assert.ok(events.includes('event lr-reveal') && events.includes('event toggle') && !events.includes('event wa-reveal'), JSON.stringify(events));
+  withEvent.mappings.at(-1).drift = [{ code: 'missing-event', section: 'events', member: 'wa-reveal' }];
+  assert.equal([...mirroredMembers(withEvent).keys()].some((key) => key.endsWith('lr-reveal')), false, 'an event Lyra deliberately lacks is not mirrored');
+
   // A mirrored deprecation follows its upstream, so completeness does not demand an entry for it.
   const withoutMirroredEntry = syntheticLedger();
   withoutMirroredEntry.profiles[0].renames = withoutMirroredEntry.profiles[0].renames.filter((entry) => entry.from !== 'close__button');

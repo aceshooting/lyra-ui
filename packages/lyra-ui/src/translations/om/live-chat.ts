@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Hin milkoofne',
   liveToolSteps: 'Meeshaalee itti fayyadame: {tools}',
   liveMetrics: 'Yeroo agarsiisuuf fudhate: {ms} ms',
+  liveTableRowLimit: 'Tarreewwan {total} keessaa {shown} agarsiifamaa jiru.',
+  liveTableColumnLimit: 'Tarjaawwan gatii {total} keessaa {shown} agarsiifamaa jiru.',
   liveDashboardReady: 'Daashboordiin haaromfame: {title}',
   livePanelsUpdated: 'Paanaaliiwwan haaromaniiru',
   liveProvisional: 'Wixinee: moodeelichi daashboordii kana sirreessaa jira.',

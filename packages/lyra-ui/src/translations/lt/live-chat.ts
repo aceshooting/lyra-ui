@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Nepavyko',
   liveToolSteps: 'Naudoti įrankiai: {tools}',
   liveMetrics: 'Atvaizduota per {ms} ms',
+  liveTableRowLimit: 'Rodoma eilučių: {shown} iš {total}.',
+  liveTableColumnLimit: 'Rodoma reikšmių stulpelių: {shown} iš {total}.',
   liveDashboardReady: 'Suvestinė atnaujinta: {title}',
   livePanelsUpdated: 'Skydeliai atnaujinti',
   liveProvisional: 'Juodraštis: modelis dar tikslina šią suvestinę.',

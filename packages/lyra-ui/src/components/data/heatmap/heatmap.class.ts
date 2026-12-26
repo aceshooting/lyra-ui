@@ -272,7 +272,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private sourceModuleFailed = false;
 
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (this.matrixSource && !this.matrixController && this.isConnected) {
+    // One attempt per source and connection: a repeated one would delay every later render.
+    if (this.matrixSource && !this.matrixController && this.isConnected && !this.sourceModuleFailed) {
       return this.loadMatrixSourceAndScheduleUpdate();
     }
     return super.scheduleUpdate();
@@ -295,6 +296,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   private loadMatrixSourceAndScheduleUpdate(): Promise<unknown> {
     this.sourceModuleFailed = false;
+    this.sourceFailureAnnounced = false;
     return this.loadSourceView().then(
       ({ HeatmapMatrixSourceController, ...rest }) => {
         this.sourceView = { HeatmapMatrixSourceController, ...rest };
@@ -320,6 +322,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const generation = this.sourceBindingGeneration;
       const owner = this.ownerDocument;
       const intent = ++this.sourceRevealIntent;
+      if (this.sourceModuleFailed) {
+        this.sourceModuleFailed = false;
+        this.requestUpdate('matrixSource');
+      }
       await this.updateComplete;
       if (
         !this.sourceView ||
@@ -1061,8 +1067,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.lastUpdatedLocale = locale;
     if (this.matrixSource) {
       if (this.matrixController && this.sourceView) this.sourceView.sourceUpdated(this as unknown as HeatmapSourceHost, changed);
+      else if (this.sourceModuleFailed && !this.sourceFailureAnnounced) {
+        this.sourceFailureAnnounced = true;
+        this.announcements.announcePolite(this.localize('heatmapSourceError'));
+      }
       return;
     }
+    this.sourceFailureAnnounced = false;
     this.navigation.syncTabStop();
     const notice = this.projectionDescription();
     if (!this.initialLimitUpdate && notice && notice !== this.lastLimitNotice) this.announcements.announcePolite(notice);

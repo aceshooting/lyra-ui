@@ -26,6 +26,8 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveStepError: 'Failed',
   liveToolSteps: 'Tools used: {tools}',
   liveMetrics: 'Rendered in {ms} ms',
+  liveTableRowLimit: 'Showing {shown} of {total} rows.',
+  liveTableColumnLimit: 'Showing {shown} of {total} value columns.',
   liveDashboardReady: 'Dashboard updated: {title}',
   livePanelsUpdated: 'Panels updated',
   liveProvisional: 'Draft: the model is revising this dashboard.',

@@ -10,6 +10,10 @@ export const styles = css`
        through, and a host still needs a retheme hook rather than a raw literal. */
     --_lr-widget-overlay-color: var(--lr-color-overlay);
     --_lr-widget-backdrop-inset: 0;
+    /* Not inherited from a maximized widget around this one. */
+    --_lr-fill-block-size: initial;
+    --_lr-fill-stretch: initial;
+    --_lr-fill-track: initial;
   }
   [part="base"] {
     display: flex;

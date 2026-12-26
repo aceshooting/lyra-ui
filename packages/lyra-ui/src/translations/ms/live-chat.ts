@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Gagal',
   liveToolSteps: 'Alat yang digunakan: {tools}',
   liveMetrics: 'Dipaparkan dalam {ms} ms',
+  liveTableRowLimit: 'Memaparkan {shown} daripada {total} baris.',
+  liveTableColumnLimit: 'Memaparkan {shown} daripada {total} lajur nilai.',
   liveDashboardReady: 'Papan pemuka dikemas kini: {title}',
   livePanelsUpdated: 'Panel telah dikemas kini',
   liveProvisional: 'Draf: model masih menyemak semula papan pemuka ini.',

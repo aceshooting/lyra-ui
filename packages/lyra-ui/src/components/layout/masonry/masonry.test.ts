@@ -752,6 +752,38 @@ describe('<lr-masonry>', () => {
     expect(shared.style.height).to.equal('80px');
   });
 
+  it('positions an item again when its interim owner released it before the return layout', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-masonry id="a" columns="2" gap="10px" style="inline-size: 500px;"><div id="shared" style="height: 80px;">Shared</div></lr-masonry>
+        <lr-masonry id="b" columns="2" gap="10px" style="inline-size: 300px;"></lr-masonry>
+      </div>
+    `);
+    const a = wrap.querySelector<LyraMasonry>('#a')!;
+    const b = wrap.querySelector<LyraMasonry>('#b')!;
+    const shared = wrap.querySelector<HTMLElement>('#shared')!;
+    a.relayout();
+    b.relayout();
+    const { width, transform } = shared.style;
+    const inlineSize = shared.style.getPropertyValue('inline-size');
+    expect(transform).to.not.equal('');
+
+    b.append(shared);
+    b.relayout();
+    a.append(shared);
+    b.relayout();
+    a.relayout();
+    expect(shared.style.position).to.equal('absolute');
+    expect(shared.style.transform).to.equal(transform);
+    expect(shared.style.width).to.equal(width);
+    expect(shared.style.getPropertyValue('inline-size')).to.equal(inlineSize);
+    expect(shared.offsetWidth).to.equal(245);
+
+    wrap.append(shared);
+    a.relayout();
+    expect(shared.getAttribute('style')?.replace(/\s/g, '')).to.equal('height:80px;');
+  });
+
   it('caches calc() token lengths across repeated layouts without injecting extra shadow DOM probes', async () => {
     const el = await fixture<LyraMasonry>(html`
       <lr-masonry

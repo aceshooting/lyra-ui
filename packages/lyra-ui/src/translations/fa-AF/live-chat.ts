@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'ناکام شد',
   liveToolSteps: 'ابزارهای استفاده‌شده: {tools}',
   liveMetrics: 'در {ms} میلی‌ثانیه نمایش داده شد',
+  liveTableRowLimit: 'نمایش {shown} از {total} ردیف.',
+  liveTableColumnLimit: 'نمایش {shown} از {total} ستون مقدار.',
   liveDashboardReady: 'داشبورد به‌روز شد: {title}',
   livePanelsUpdated: 'پنل‌ها به‌روز شدند',
   liveProvisional: 'پیش‌نویس: مدل در حال بازنگری این داشبورد است.',

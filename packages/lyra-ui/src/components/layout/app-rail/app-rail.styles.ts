@@ -91,10 +91,10 @@ export const styles: CSSResultGroup = [css`
   :host([without-toggle][mode="mobile"]) [part="panel"] > [part="toggle"] {
     display: inline-flex;
   }
-  /* without-close (and deprecated without-close-button) hides the in-panel close control for an
+  /* without-close (also set by the deprecated without-close-button) hides the in-panel close control for an
      application that renders its own; Escape and the backdrop still dismiss. Same specificity as
      the rule above and later, so it also wins when without-toggle is set. */
-  :host(:is([without-close], [without-close-button])[mode="mobile"]) [part="panel"] > [part="toggle"] {
+  :host([without-close][mode="mobile"]) [part="panel"] > [part="toggle"] {
     display: none;
   }
   [part="toggle-icon"] {

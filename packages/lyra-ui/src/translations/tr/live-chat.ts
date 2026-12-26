@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Başarısız oldu',
   liveToolSteps: 'Kullanılan araçlar: {tools}',
   liveMetrics: '{ms} ms içinde görüntülendi',
+  liveTableRowLimit: '{total} satırdan {shown} tanesi gösteriliyor.',
+  liveTableColumnLimit: '{total} değer sütunundan {shown} tanesi gösteriliyor.',
   liveDashboardReady: 'Pano güncellendi: {title}',
   livePanelsUpdated: 'Paneller güncellendi',
   liveProvisional: 'Taslak: Model bu panoyu düzenliyor.',

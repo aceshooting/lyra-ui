@@ -1136,3 +1136,23 @@ it('speaks the MCP Apps protocol by default and for invalid or removed values', 
   await el.updateComplete;
   expect(el.protocol).to.equal('mcp-apps');
 });
+
+it('remounts for changed map, set, date and blob metadata, and keeps the frame for equal values', async () => {
+  const icon = new Blob(['a']);
+  const metadata = (role: string): Record<string, unknown> => ({
+    users: new Map([['ada', { role }]]), tags: new Set(['x']), since: new Date(0), icon,
+  });
+  const resource = { uri: 'ui://collections', html: '<p>App</p>', metadata: metadata('reader') } as unknown as McpAppResource;
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${resource}></lr-mcp-app>`);
+  const assign = async (value: Record<string, unknown>): Promise<boolean> => {
+    const frame = el.shadowRoot!.querySelector('iframe');
+    el.resource = { ...resource, metadata: value } as McpAppResource;
+    await el.updateComplete;
+    return el.shadowRoot!.querySelector('iframe') === frame;
+  };
+  expect(await assign(metadata('reader')), 'equal metadata').to.equal(true);
+  expect(await assign(metadata('admin')), 'map').to.equal(false);
+  expect(await assign({ ...metadata('admin'), tags: new Set(['y']) }), 'set').to.equal(false);
+  expect(await assign({ ...metadata('admin'), tags: new Set(['y']), since: new Date(1) }), 'date').to.equal(false);
+  expect(await assign({ ...metadata('admin'), tags: new Set(['y']), since: new Date(1), icon: new Blob(['b']) }), 'blob').to.equal(false);
+});

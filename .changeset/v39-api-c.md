@@ -20,13 +20,13 @@ Clearer names, a separate warning event and safe defaults in the companion packa
 
 - **Breaking:** `createLiveChatHandler()` throws at startup when it stores conversations (`store` or `transcripts`) and has no `identify`, because every caller could read all of them. Before: `createLiveChatHandler({ store })`. After: `createLiveChatHandler({ store, identify })`, or `createLiveChatHandler({ store, sharedHistory: true })` when all callers share one history.
 - **Breaking:** `historyAppend` is `'authorized'` unless it is exactly `'public'`; setting `rateLimit` no longer opens `POST /history` to everyone. Before: `createLiveChatHandler({ store, rateLimit })` let everyone append. After: `createLiveChatHandler({ store, rateLimit, historyAppend: 'public' })`, or leave it out and let `authorize` decide.
-- **Breaking (Rust server):** `LiveServerBuilder::build()` refuses stored conversations unless the host's `identifies_callers()` is true or `shared_history(true)` is set, and the binary refuses `LYRA_LIVE_HISTORY` and `LYRA_LIVE_STATEFUL` without `LYRA_LIVE_SHARED_HISTORY=1`. Before: `LYRA_LIVE_HISTORY=1`. After: `LYRA_LIVE_HISTORY=1 LYRA_LIVE_SHARED_HISTORY=1`.
+- **Breaking (Rust server):** `LiveServerBuilder::build()` refuses stored conversations unless the host's `identifies_callers()` is true or `shared_history(true)` is set, and the binary refuses `LYRA_LIVE_HISTORY` and `LYRA_LIVE_STATEFUL` without `LYRA_LIVE_SHARED_HISTORY=1`. Before: `LYRA_LIVE_HISTORY=memory`. After: `LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTORY=1`.
 - **Breaking:** `<lr-live-chat>` names its display options like the other elements. Before: `hide-history`/`hideHistory`, `hide-usage`/`hideUsage`, `show-metrics`/`showMetrics`. After: `without-history`/`withoutHistory`, `without-usage`/`withoutUsage`, `with-metrics`/`withMetrics`.
 - **Breaking:** `lr-live-save` and the downloaded file carry the complete view, with its bindings, actions and any component the canvas isolated; before, all of these were lost. A file with an isolated component opens with `recovery="isolate"` and is refused by `validateDashboardDefinition()`. Before: `store(event.detail.view)` stored what was displayed. After: the same line stores the whole dashboard; call `element.liveView.exportDisplayedView()` for the displayed one.
 
 `@aceshooting/lyra-docs`:
 
-- `<lr-docx-editor>` takes `readonly`, as an attribute and a property, like `<lr-xlsx-editor>` and every other field. Before: `read-only`/`readOnly`. After: `readonly`. The old names still work and warn in development.
+- `<lr-docx-editor>` takes `readonly`, as an attribute and a property, like `<lr-xlsx-editor>` and every other field. Before: `read-only`/`readOnly`. After: `readonly`. The old names still work and warn in development, but setting the `readOnly` property now sets the `readonly` attribute, not `read-only`: change a selector such as `lr-docx-editor[read-only]` to `lr-docx-editor[readonly]`.
 
 `@aceshooting/lyra-3d`:
 

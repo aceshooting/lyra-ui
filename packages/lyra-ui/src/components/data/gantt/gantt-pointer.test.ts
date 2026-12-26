@@ -128,6 +128,35 @@ describe('<lr-gantt> pointer', () => {
     expect(spec.dataset['preview']).to.equal(undefined);
   });
 
+  it('selects a bar with a real mouse click while editable', async () => {
+    const el = await mountGantt(editable());
+    const selected: string[] = [];
+    el.addEventListener('lr-task-select', event => selected.push(event.detail.task.id!));
+    for (const id of ['spec', 'review']) {
+      const at = center(bar(el, id)!);
+      await sendMouse({ type: 'click', position: [at.x, at.y] });
+      await el.updateComplete;
+    }
+    expect(selected).to.deep.equal(['spec', 'review']);
+  });
+
+  it('ends a press that leaves the chart before it became a drag, so the next click still selects', async () => {
+    const el = await mountGantt(editable());
+    const selected: string[] = [];
+    el.addEventListener('lr-task-select', event => selected.push(event.detail.task.id!));
+    const at = center(bar(el, 'spec')!);
+    const outside = center(root(el).querySelector('[part~="today-button"]')!);
+    await sendMouse({ type: 'move', position: [at.x, at.y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [outside.x, outside.y] });
+    await sendMouse({ type: 'up' });
+    await sendMouse({ type: 'move', position: [at.x + 60, at.y] });
+    await el.updateComplete;
+    expect(bar(el, 'spec')!.dataset['preview']).to.equal(undefined);
+    await sendMouse({ type: 'click', position: [at.x, at.y] });
+    await waitUntil(() => selected.length === 1, 'the click selects');
+  });
+
   it('autoscrolls while dragging near the chart edge', async () => {
     const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-01-01" range-end="2026-12-31" .tasks=${TASKS}></lr-gantt>`, '40rem');
     const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
@@ -191,8 +220,9 @@ describe('<lr-gantt> pointer', () => {
       const row1Bar = bar(el, 't1')!;
       const pt = center(row1Bar);
       pointer(row1Bar, 'pointerdown', pt.x, pt.y);
-      expect(capturedOnGrid).to.equal(true);
+      expect(capturedOnGrid, 'a press is not a drag yet').to.equal(false);
       pointer(grid, 'pointermove', pt.x + Math.round(unitPx(el)), pt.y);
+      expect(capturedOnGrid).to.equal(true);
       await el.updateComplete;
       const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
       body.scrollTop = 2500;

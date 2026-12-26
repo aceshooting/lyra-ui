@@ -82,7 +82,7 @@ const strings: LyraLocaleStrings = {
   stylePanelElevationTonal: 'रंग के टोन वाला',
   stylePanelTypography: 'अक्षर सजावट',
   stylePanelChartPalette: 'चार्ट के रंग',
-  stylePanelCustomAccent: 'अपना एक्सेंट रंग',
+  stylePanelCustomAccent: 'मनपसंद एक्सेंट रंग',
   stylePanelNoAccent: 'कवनो एक्सेंट रंग ना',
   stylePanelAutomatic: 'अपने आप',
   stylePanelLookDefault: 'रूप के तय सेटिंग',

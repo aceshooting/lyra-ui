@@ -68,7 +68,7 @@ describe('lr-eval-dataset remediation', () => {
     let leaked = 0;
     el.addEventListener('lr-before-page-change', () => { leaked++; });
     el.shadowRoot!.querySelector('lr-table')!.dispatchEvent(new CustomEvent('lr-before-page-change', {
-      bubbles: true, composed: true, cancelable: true, detail: { pageNumber: 3, pageSize: 10, offset: 10 },
+      bubbles: true, composed: true, cancelable: true, detail: { page: 2, pageSize: 10, offset: 10 },
     }));
     expect(leaked).to.equal(0);
   });

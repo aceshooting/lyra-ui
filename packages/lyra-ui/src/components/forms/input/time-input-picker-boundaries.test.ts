@@ -107,6 +107,20 @@ describe('time picker unrestricted and upper-bound choices', () => {
     });
   }
 
+  it('keeps the picker within min and max when step is any', async () => {
+    const el = await fixture<LyraTimeInput>(html`
+      <lr-time-input label="Start time" hour-format="24" step="any" min="09:00:00.5" max="17:00" value="17:00"
+        style="--lr-duration-base: 0ms"></lr-time-input>
+    `);
+    try {
+      await el.show();
+      expect(values(el, 'hour')).to.deep.equal(['9', '10', '11', '12', '13', '14', '15', '16', '17']);
+      expect(values(el, 'minute')).to.deep.equal(['0']);
+    } finally {
+      await el.hide();
+    }
+  });
+
   it('excludes hours and minutes beyond a lone maximum and accepts the exact upper boundary', async () => {
     const form = await fixture<HTMLFormElement>(html`
       <form><lr-time-input name="start" label="Start time" hour-format="24" max="02:30" step="1800"

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'உள்ளீட்டு வரம்பை அடைந்ததால் கருத்து வரைபடத்தின் சில தலைப்புகள் விடப்பட்டன.',
   entityDegree: 'இணைப்புகள்',
   entityCommunity: 'சமூகம்',
-  entityCardPropertiesLimit: 'முதல் {count} பண்புகள் மட்டுமே காட்டப்படுகின்றன.',
   focusInGraph: 'வரைபடத்தில் மையப்படுத்து',
   focusInGraphWithContext: 'வரைபடத்தில் மையப்படுத்து: {label}',
   untitledEntity: 'பெயரிடப்படாத உருப்படி',

@@ -1,4 +1,5 @@
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -288,6 +289,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     readonly moving: (position: number) => void;
     moved: boolean;
     last: number;
+    heldFollow: boolean;
   };
   /** Owner-bound in-flight proactive expiry scheduled by `markUserIntent()` -- see that method and
    *  `cancelPendingUserIntentExpiry()`. */
@@ -855,10 +857,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (boundary.getAttribute('aria-label') !== label) {
       boundary.setAttribute('aria-label', label);
     }
-    const targetSlot = target.getAttribute('slot');
+    const targetSlot = attributeOf(target, 'slot');
     if (targetSlot === null) {
       if (boundary.hasAttribute('slot')) boundary.removeAttribute('slot');
-    } else if (boundary.getAttribute('slot') !== targetSlot) {
+    } else if (attributeOf(boundary, 'slot') !== targetSlot) {
       boundary.setAttribute('slot', targetSlot);
     }
     if (boundary.parentNode !== parent || boundary.nextSibling !== target) parent.insertBefore(boundary, target);
@@ -978,7 +980,11 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       settlement = undefined;
       settlingAt = undefined;
     };
-    const finish = (): void => { if (this.keyboardScrollIntent === intent) this.clearKeyboardScrollIntent(); };
+    const finish = (): void => {
+      if (this.keyboardScrollIntent !== intent) return;
+      this.clearKeyboardScrollIntent();
+      if (intent.heldFollow) this.scheduleGrowthTick();
+    };
     const stable = (position: number, frames: number): void => {
       settlingAt = position;
       settlement = win.requestAnimationFrame(() => {
@@ -1004,7 +1010,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     };
     const intent = {
       owner, event: e, start: owner.scrollTop, height: owner.scrollHeight, viewport: owner.clientHeight,
-      moved: false, last: owner.scrollTop,
+      moved: false, last: owner.scrollTop, heldFollow: false,
       moving: (position: number) => {
         // A virtual list relays its scroll one frame late, so the notification for the final step
         // can arrive after 'scrollend' already started confirming that same position; restarting
@@ -1038,7 +1044,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const el = list ? list.scrollContainer : this.scrollEl;
     if (!el) return;
     const keyboard = this.keyboardScrollIntent;
-    const sameGeometry = keyboard?.owner === el && !keyboard.event.defaultPrevented && keyboard.height === el.scrollHeight && keyboard.viewport === el.clientHeight;
+    // A shorter transcript lowers the position by itself; one that grows below the reader never does.
+    const sameGeometry = keyboard?.owner === el && !keyboard.event.defaultPrevented && el.scrollHeight >= keyboard.height && keyboard.viewport === el.clientHeight;
     if (keyboard && !sameGeometry) {
       this.clearKeyboardScrollIntent();
       this.clearUserIntent();
@@ -1117,7 +1124,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (this.growthFrame.pending) return;
     this.growthFrame.schedule(() => {
       this.updateUnreadDividerPosition();
-      if (this.follow) this.followLayout();
+      const keyboard = this.keyboardScrollIntent;
+      // Following now would pull back a reader whose key press is still scrolling up.
+      if (this.follow && keyboard && !keyboard.event.defaultPrevented) keyboard.heldFollow = true;
+      else if (this.follow) this.followLayout();
       if (!this.follow || this.effectiveUnreadStartIndex !== null) this.requestUpdate();
     });
   }

@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Atsisiųsti žurnalą',
   terminalHighlightLine: '{line} eilutė',
   terminalOutputTruncated: 'Dalis išvesties praleista, nes viršijo dydžio apribojimą.',
-  schemaViewerIssueLimit: 'Rodomos tik pirmosios tikrinimo problemos: {count}.',
   schemaViewerIssueError: 'Klaida:',
   schemaViewerIssueWarning: 'Įspėjimas:',
   schemaViewerIssueInfo: 'Pastaba:',

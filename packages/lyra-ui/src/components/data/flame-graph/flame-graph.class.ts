@@ -294,6 +294,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.paletteVersion += 1;
     this.stopDprWatch?.();
     this.stopDprWatch = watchDevicePixelRatio(this.ownerDocument.defaultView, this.requestRedraw);
+    // At an unchanged width nothing else repaints the pixels of the previous theme and focus state.
+    if (this.hasUpdated) this.scheduleDraw();
   }
 
   override disconnectedCallback(): void {

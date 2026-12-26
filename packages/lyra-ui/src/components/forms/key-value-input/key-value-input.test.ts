@@ -206,7 +206,7 @@ describe('<lr-key-value-input>', () => {
     await el.updateComplete;
     expect(el.checkValidity()).to.equal(true);
 
-    // keyPattern validates keys safely and ignores malformed or ReDoS patterns.
+    // keyPattern validates keys safely and ignores malformed or refused patterns.
     el.allowDuplicates = false;
     el.keyPattern = '[A-Z_]+';
     el.entries = [{ key: 'bad-key', value: '1' }];
@@ -219,7 +219,11 @@ describe('<lr-key-value-input>', () => {
     await el.updateComplete;
     expect(el.checkValidity()).to.equal(true);
 
+    // Nested repetition is checked in linear time; a backreference cannot be, so it is refused.
     el.keyPattern = '(a+)+$';
+    await el.updateComplete;
+    expect(el.validity.patternMismatch).to.equal(true);
+    el.keyPattern = '(a+)\\1$';
     await el.updateComplete;
     expect(el.checkValidity()).to.equal(true);
 
@@ -643,6 +647,16 @@ describe('<lr-key-value-input>', () => {
       expect(compileKeyPattern(`^KEY_${index}$`) !== null).to.equal(true);
     }
     expect(compileKeyPattern('')).to.equal(null);
+    expect(compileKeyPattern('(a)\\1')).to.equal(null);
+
+    // A nested or ambiguous repeat still answers at once for a long key that fails at its end.
+    for (const pattern of ['((a)+)+', '(a{1,2})+', '(a|aa)+', `${'a?'.repeat(28)}a{28}`]) {
+      const compiled = compileKeyPattern(pattern)!;
+      const start = performance.now();
+      expect(compiled.test(`${'a'.repeat(2_000)}!`), pattern).to.equal(false);
+      expect(compiled.test('a'.repeat(28)), pattern).to.equal(true);
+      expect(performance.now() - start, pattern).to.be.lessThan(1_000);
+    }
   });
 
   it('uses an interactive label for .enable-cell, exposes required description, and restores JSON defaults in env format', async () => {

@@ -1,4 +1,5 @@
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
@@ -64,7 +65,7 @@ import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePoi
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dashboardCellCollisionRejected, LYRA_DEFAULT_dashboardCellMoved, LYRA_DEFAULT_dashboardCellResized, LYRA_DEFAULT_dashboardGridLabel } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** A light-DOM-adopted default cell (`<lr-widget>` wrapping an `<lr-widget-renderer>`) -- a
@@ -277,6 +278,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     dashboardCellCollisionRejected: LYRA_DEFAULT_dashboardCellCollisionRejected,
     dashboardCellMoved: LYRA_DEFAULT_dashboardCellMoved,
     dashboardCellResized: LYRA_DEFAULT_dashboardCellResized,
@@ -637,7 +639,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         authoredById.set(cellId, child);
         this.warnedUnmatchedCells.delete(child);
         if (!this.authoredSlotBaselines.has(child)) {
-          this.authoredSlotBaselines.set(child, child.getAttribute('slot'));
+          this.authoredSlotBaselines.set(child, attributeOf(child, 'slot'));
         }
         this.managedAuthoredCells.add(child);
         child.setAttribute('slot', `cell-${cellId}`);

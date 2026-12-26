@@ -57,3 +57,51 @@ describe('lr-segmented items replacement', () => {
     expect(checkedValues(el)).to.deep.equal(['week']);
   });
 });
+
+describe('lr-segmented activation while new items wait for their render', () => {
+  const pair: LyraSegmentedItem[] = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
+  const reversed = [pair[1]!, pair[0]!];
+
+  it('click() keeps the item on screen after a reorder in the same task', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${pair} value="a"></lr-segmented>`);
+    const activated: string[] = [];
+    el.addEventListener('lr-activate', (event) => activated.push(event.detail.value));
+    el.items = reversed;
+    el.click();
+    expect(el.value).to.equal('a');
+    expect(activated).to.deep.equal(['a']);
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal(['a']);
+  });
+
+  it('selects the clicked item when a capturing listener reorders the items', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${pair} value="a"></lr-segmented>`);
+    el.addEventListener('click', () => { el.items = reversed; }, { capture: true, once: true });
+    el.shadowRoot!.querySelector<HTMLElement>('[data-value="b"]')!.click();
+    expect(el.value).to.equal('b');
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal(['b']);
+  });
+
+  it('ignores a click on an item that the pending items no longer contain', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${pair} value="a"></lr-segmented>`);
+    let requests = 0;
+    el.addEventListener('lr-change-request', () => { requests += 1; });
+    el.items = [pair[0]!, { value: 'c', label: 'C' }];
+    el.shadowRoot!.querySelector<HTMLElement>('[data-value="b"]')!.click();
+    expect(el.value).to.equal('a');
+    expect(requests).to.equal(0);
+  });
+
+  it('moves from the focused item and focuses the selected one after a reorder', async () => {
+    const three: LyraSegmentedItem[] = [...pair, { value: 'c', label: 'C' }];
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${three} value="a"></lr-segmented>`);
+    el.focus();
+    const origin = el.shadowRoot!.activeElement as HTMLElement;
+    expect(origin.dataset['value']).to.equal('a');
+    el.items = [three[1]!, three[0]!, three[2]!];
+    origin.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+    expect(el.value).to.equal('c');
+    expect((el.shadowRoot!.activeElement as HTMLElement).dataset['value']).to.equal('c');
+  });
+});

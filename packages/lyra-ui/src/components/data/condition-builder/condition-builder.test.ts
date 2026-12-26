@@ -701,6 +701,53 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
     expect(el.maxDepth).to.equal(6);
   });
 
+  for (const { locale, strings, expected } of [
+    {
+      locale: 'de',
+      strings: {},
+      expected: ['Gruppe hinzufügen', 'Bedingungsgruppe', 'Gruppe entfernen', 'Gruppe hinzugefügt', 'Gruppe entfernt'],
+    },
+    {
+      locale: 'cy',
+      strings: {},
+      expected: ['Add group', 'Condition group', 'Remove group', 'Group added', 'Group removed'],
+    },
+    {
+      locale: 'de',
+      strings: {
+        queryBuilderAddGroup: '<add>',
+        queryBuilderGroupLabel: '<label>',
+        queryBuilderRemoveGroup: '<remove>',
+        queryBuilderGroupAdded: '<added>',
+        queryBuilderGroupRemoved: '<removed>',
+      },
+      expected: ['<add>', '<label>', '<remove>', '<added>', '<removed>'],
+    },
+  ]) {
+    it(`takes every nested-group message from ${expected[0]} for locale ${locale}`, async () => {
+      // An unregistered locale warns once in development; that warning is expected here.
+      const originalWarn = console.warn;
+      if (locale === 'cy') console.warn = () => {};
+      try {
+        const el = await fixture<LyraConditionBuilder>(html`
+          <lr-condition-builder locale=${locale} max-depth="1" .fields=${FIELDS} .strings=${strings}></lr-condition-builder>
+        `);
+        el.addGroup();
+        await el.updateComplete;
+        const root = el.shadowRoot!;
+        await waitUntil(() => sinkTexts().includes(expected[3]!), 'the added group was not announced');
+        const group = root.querySelector('[part="group"]')!;
+        expect(root.querySelector('[part="add-group-button"]')?.textContent?.trim()).to.equal(expected[0]);
+        expect(group.getAttribute('aria-label')).to.equal(expected[1]);
+        expect(root.querySelector('[part="remove-group-button"]')?.getAttribute('aria-label')).to.equal(expected[2]);
+        el.removeGroup(el.value.groups![0]!.id);
+        await waitUntil(() => sinkTexts().includes(expected[4]!), 'the removed group was not announced');
+      } finally {
+        console.warn = originalWarn;
+      }
+    });
+  }
+
   it('defaults maxDepth to 0 without rendering Add group or warning under a non-English locale', async () => {
     const warnings: string[] = [];
     const originalWarn = console.warn;

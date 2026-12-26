@@ -746,6 +746,16 @@ describe('<lr-tree-select> value in multiple mode', () => {
     expect(el.defaultValues).to.deep.equal(['ops-it', 'eng-be']);
     form.reset();
     expect(el.value).to.deep.equal(['ops-it', 'eng-be']);
+    for (const [write, expected] of [['ds', ['ds']], [null, []]] as const) {
+      el.defaultValues = ['ops-it', 'ds'];
+      el.defaultValue = write;
+      expect([el.defaultValue, el.defaultValues]).to.deep.equal([expected, expected]);
+      form.reset();
+      expect(el.value).to.deep.equal(expected);
+    }
+    el.defaultValues = ['ops-it', 'ds'];
+    el.setAttribute('value', 'eng-be');
+    expect(el.defaultValue, 'the attribute does not replace defaultValues').to.deep.equal(['ops-it', 'ds']);
 
     const state = new FormData();
     state.append('scopes', 'ds');
@@ -768,6 +778,6 @@ describe('<lr-tree-select> value in multiple mode', () => {
     el.defaultValues = ['ds', 'ops-it'];
     el.multiple = false;
     form.reset();
-    expect([el.value, el.values]).to.deep.equal(['ds', ['ds']]);
+    expect([el.value, el.values, el.defaultValue]).to.deep.equal(['ds', ['ds'], 'ds']);
   });
 });

@@ -361,6 +361,7 @@ for (const failure of failures) {
         () => [...document.querySelectorAll('[aria-live="assertive"], [role="alert"]')].some(sink => sink.textContent?.includes(failure.message)),
         'failure announced',
       );
+      // wait-reason: a retry loop would show as further attempts; its absence leaves no signal
       await new Promise(resolve => setTimeout(resolve, 50));
       // Each genuine update (a size report, for example) may retry once; showing the message does not.
       expect(attempts, 'a failure does not retry in a loop').to.be.lessThan(6);
@@ -374,3 +375,47 @@ for (const failure of failures) {
     }
   });
 }
+
+it('settles when two plot parts fail one after the other, and draws both after a retry', async () => {
+  type Loader = { importer: () => Promise<unknown>; pending: Promise<unknown> | undefined; loaded: unknown };
+  const parts = [[liteChartParts.annotations, 10], [liteChartParts.categoryBands, 40]] as unknown as [Loader, number][];
+  const originals = parts.map(([{ importer, pending, loaded }]) => ({ importer, pending, loaded }));
+  let attempts = 0;
+  for (const [loader, delay] of parts) {
+    loader.pending = loader.loaded = undefined;
+    loader.importer = () => {
+      attempts++;
+      return new Promise((_, reject) => { setTimeout(() => reject(new Error('offline')), delay); });
+    };
+  }
+  try {
+    const el = document.createElement('lr-lite-chart');
+    Object.assign(el, {
+      labels: ['A', 'B'], datasets: [{ label: 'Share', data: [1, 3] }],
+      categoryBands: [{ start: 0, end: 1, label: 'Survey' }], annotations: [{ axis: 'y', value: 2, label: 'Limit' }],
+    });
+    (await fixture<HTMLDivElement>(html`<div></div>`)).append(el);
+    const settled = () => Promise.race([
+      el.updateComplete.then(() => true),
+      // wait-reason: deadline for a promise that never resolves when the retries do not end
+      new Promise<boolean>(resolve => { setTimeout(() => resolve(false), 3000); }),
+    ]);
+    expect(await settled(), 'updateComplete resolves').to.equal(true);
+    // The first size report is a genuine update and may retry once.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(await settled(), 'updateComplete resolves after the size report').to.equal(true);
+    const settledAttempts = attempts;
+    expect(settledAttempts).to.be.greaterThan(1);
+    // wait-reason: proves that nothing is fetched again without an update
+    await new Promise(resolve => setTimeout(resolve, 250));
+    expect(attempts, 'no further attempt without an update').to.equal(settledAttempts);
+    const drawn = (name: string) => el.shadowRoot!.querySelectorAll(`[part="${name}"]`).length;
+    expect(el.shadowRoot!.querySelectorAll('[part~="error"]').length).to.equal(1);
+    parts.forEach(([loader], index) => { loader.importer = originals[index]!.importer; });
+    el.requestUpdate();
+    await waitUntil(() => drawn('annotation') > 0 && drawn('category-band') > 0, 'both drawn after a retry');
+    expect(el.shadowRoot!.querySelectorAll('[part~="error"]').length).to.equal(0);
+  } finally {
+    parts.forEach(([loader], index) => { Object.assign(loader, originals[index]); });
+  }
+});

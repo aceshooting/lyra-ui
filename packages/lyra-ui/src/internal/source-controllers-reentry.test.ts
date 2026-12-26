@@ -155,24 +155,34 @@ function actingOnRead(step: number, act: () => void) {
 }
 
 /** Requests that stay open until they are aborted, then call `act` before they fail. */
-function actingOnAbort(act: () => void) {
-  const wrap = <V extends object>(value: V): V => new Proxy(value, {
-    get(target, key) {
-      const entry = Reflect.get(target, key) as unknown;
-      if (typeof entry === 'function') return (...args: unknown[]) => {
-        for (const arg of args) {
-          const signal = (arg as { signal?: unknown } | null)?.signal;
-          if (signal instanceof AbortSignal) {
-            return new Promise((_, reject) => {
-              signal.addEventListener('abort', () => { act(); reject(new Error('Aborted')); }, { once: true });
-            });
-          }
+function actingOnAbort(act: () => void, opened: () => void) {
+  const seen = new WeakMap<object, object>();
+  // A controller compares the methods it reads, so each keeps one stand-in.
+  const remember = (value: object, standIn: object): object => { seen.set(value, standIn); return standIn; };
+  const member = (target: object, entry: unknown): unknown => {
+    if (typeof entry === 'function') return seen.get(entry) ?? remember(entry, (...args: unknown[]) => {
+      for (const arg of args) {
+        const signal = (arg as { signal?: unknown } | null)?.signal;
+        if (signal instanceof AbortSignal) {
+          opened();
+          return new Promise((_, reject) => {
+            signal.addEventListener('abort', () => { act(); reject(new Error('Aborted')); }, { once: true });
+          });
         }
-        return Reflect.apply(entry, target, args) as unknown;
-      };
-      return entry !== null && typeof entry === 'object' ? wrap(entry) : entry;
-    },
-  });
+      }
+      return Reflect.apply(entry, target, args) as unknown;
+    });
+    return entry !== null && typeof entry === 'object' ? wrap(entry) : entry;
+  };
+  const wrap = <V extends object>(value: V): V => {
+    return (seen.get(value) ?? remember(value, new Proxy(value, {
+      get: (target, key) => member(target, Reflect.get(target, key)),
+      getOwnPropertyDescriptor(target, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        return descriptor?.configurable && 'value' in descriptor ? { ...descriptor, value: member(target, descriptor.value) } : descriptor;
+      },
+    }))) as V;
+  };
   return wrap;
 }
 
@@ -202,18 +212,21 @@ for (const [name, open] of Object.entries(sessions)) {
     const count = open();
     const pokes = count.pokes.length;
     count.dispose();
+    let aborts = 0;
     for (let poke = 0; poke < pokes; poke += 1) for (const limit of [1, 2]) {
       const session = open();
-      let calls = 0;
-      const wrap = actingOnAbort(() => { if (++calls <= limit) quietly(() => session.show('second', plain)); });
+      let calls = 0, started = 0, poked = false;
+      const wrap = actingOnAbort(() => { if (poked && ++calls <= limit) quietly(() => session.show('second', plain)); }, () => { started += 1; });
       try {
         quietly(() => session.show('first', wrap));
-        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+        await waitUntil(() => started > 0, 'a request is open');
+        poked = true;
         quietly(session.pokes[poke]!);
         for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-        quietly(() => session.show('second', plain));
-        await waitUntil(() => session.shown() === 'second', `request ${poke}: ${String(session.shown())}`);
+        aborts += calls;
+        if (calls > 0) await waitUntil(() => session.shown() === 'second', `request ${poke}: ${String(session.shown())}`);
       } finally { session.dispose(); }
     }
+    expect(aborts, 'a request aborted its predecessor').to.be.greaterThan(0);
   });
 }

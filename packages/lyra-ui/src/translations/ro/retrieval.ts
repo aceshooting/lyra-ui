@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Unele subiecte din harta mentală au fost omise deoarece a fost atinsă limita de intrare.',
   entityDegree: 'Conexiuni',
   entityCommunity: 'Comunitate',
-  entityCardPropertiesLimit: 'Sunt afișate doar primele {count} proprietăți.',
   focusInGraph: 'Centrați în graf',
   focusInGraphWithContext: 'Focalizați în graf: {label}',
   untitledEntity: 'Entitate fără titlu',

@@ -38,7 +38,7 @@ import {
 import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart.class.js';
 import { LiteChartModel, normalizeLiteChartAxisScale, normalizeLiteChartScale, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import type { LiteChartZoom } from './lite-chart-zoom.js';
-import { LiteChartPlot } from './lite-chart-plot.js';
+import { LiteChartPlot, liteChartParts } from './lite-chart-plot.js';
 import { LiteChartInputs } from './lite-chart-inputs.js';
 import { LiteChartLabelFit } from './lite-chart-label-fit.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
@@ -73,7 +73,7 @@ import type {
 } from './lite-chart-host.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_chartZoomUnavailable, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -128,8 +128,6 @@ const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCateg
 const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scroll'], 'fit');
 const LITE_CHART_RENDERER = literalSetConverter<LyraLiteChartRenderer>(['auto', 'svg', 'canvas'], 'auto');
 const LITE_CHART_LEGEND_DISPLAY = literalSetConverter<LyraChartLegendDisplay>(['auto', 'label', 'value', 'percentage', 'value-percentage'], 'auto');
-
-let zoomCtor: typeof LiteChartZoom | undefined;
 
 const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined> = {
   fromAttribute: (value) => {
@@ -298,6 +296,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     chartTrendIncreasing: LYRA_DEFAULT_chartTrendIncreasing,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     chartValuePercentageLabel: LYRA_DEFAULT_chartValuePercentageLabel,
+    chartZoomUnavailable: LYRA_DEFAULT_chartZoomUnavailable,
     collapse: LYRA_DEFAULT_collapse,
     copy: LYRA_DEFAULT_copy,
     date: LYRA_DEFAULT_date,
@@ -389,12 +388,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   // @renderController LiteChartZoom
   private zoom?: LiteChartZoom;
-  #zoomPendingLoad?: Promise<void>;
   #zoomRecordCount = -1;
-
-  #loadZoom() {
-    return import('./lite-chart-zoom.js');
-  }
 
   #createZoom(ZoomCtor: typeof LiteChartZoom): LiteChartZoom {
     const instance = new ZoomCtor(this, this.model, {
@@ -415,26 +409,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.zoomable || this.withOverview || this.xRange !== null || this.defaultWindow !== null;
   }
 
-  #ensureZoom(onReady?: () => void): void {
-    if (!this.zoom && zoomCtor) this.zoom = this.#createZoom(zoomCtor);
-    if (this.zoom) {
-      onReady?.();
-      return;
-    }
-    if (this.#zoomPendingLoad) {
-      if (onReady) void this.#zoomPendingLoad.then(() => { if (this.isConnected) onReady(); });
-      return;
-    }
-    const pending = this.#loadZoom().then(({ LiteChartZoom: Loaded }) => {
-      zoomCtor = Loaded;
-      if (!this.isConnected) return;
-      this.zoom ??= this.#createZoom(Loaded);
-      onReady?.();
-      this.requestUpdate();
-    }, () => undefined).finally(() => {
-      if (this.#zoomPendingLoad === pending) this.#zoomPendingLoad = undefined;
-    });
-    this.#zoomPendingLoad = pending;
+  #loadedZoom(): LiteChartZoom | undefined {
+    const Ctor = liteChartParts.zoom.loaded?.LiteChartZoom;
+    if (!this.zoom && Ctor) this.zoom = this.#createZoom(Ctor);
+    return this.zoom;
   }
 
   // @renderController LiteChartPlot
@@ -462,7 +440,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private readonly prepared = new LiteChartPreparedController(this, this.model, this.plot, this.table, {
     svgEl: () => this.svgEl,
     updateComplete: () => this.updateComplete,
-    requestUpdate: () => this.requestUpdate(),
     effectiveLocale: () => this.effectiveLocale,
     effectiveDirection: () => this.effectiveDirection,
     localize: this.localize.bind(this),
@@ -479,7 +456,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     emit: this.emit.bind(this),
   });
 
-  private readonly canvasCtrl = new LiteChartCanvasController(this, this.model, this.inputs, this.table, {
+  private readonly canvasCtrl = new LiteChartCanvasController(this, this.model, this.plot, this.inputs, this.table, {
     svgEl: () => this.svgEl,
     canvasEl: () => this.canvasEl,
     crosshairEl: () => this.crosshairEl,
@@ -488,7 +465,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     dataTableVisible: () => this.dataTableVisible,
     effectiveMaxBarWidth: () => this.#effectiveMaxBarWidth(),
     effectiveMinBarHeight: () => this.#effectiveMinBarHeight(),
-    resolvedDirection: () => this.resolvedDirection(),
     effectiveLocale: () => this.effectiveLocale,
     localize: this.localize.bind(this),
     emitPoint: (dataset, index) => this.interaction.emitPoint(dataset, index),
@@ -718,16 +694,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   /** Returns to the resting x window and emits `lr-zoom-request`, then `lr-zoom`, when the window changes. */
   resetZoom(): void {
-    if (this.zoom) {
-      this.zoom.reset();
+    if (this.#loadedZoom()) {
+      this.zoom!.reset();
       return;
     }
-    if (zoomCtor) {
-      this.zoom = this.#createZoom(zoomCtor);
-      this.zoom.reset();
-      return;
-    }
-    if (this.model.zoomResettable) this.#ensureZoom(() => { this.zoom?.reset(); });
+    if (!this.model.zoomResettable) return;
+    this.plot.ensurePart('zoom');
+    void liteChartParts.zoom().then(() => { if (this.isConnected) this.#loadedZoom()?.reset(); }, () => undefined);
   }
 
   @state() private plotWidth = 0;
@@ -974,6 +947,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.model.polar) this.plot.ensurePart('polar');
     if (this.categoryBands.length > 0 || this.missingCategories.length > 0) this.plot.ensurePart('categoryBands');
     if (this.annotations.length > 0) this.plot.ensurePart('annotations');
+    if (this.preparedData !== null || this.timeAxis !== undefined || this.timeComparison !== undefined) this.plot.ensurePart('prepared');
   }
 
   /** Names what is missing from the plot because its code could not be fetched. */
@@ -983,16 +957,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const scatter = model.type === 'scatter';
     if (scatter && plot.partFailed('scatter')) return this.localize('chartRenderUnavailable');
     const bands = !scatter && (this.categoryBands.length > 0 || this.missingCategories.length > 0);
-    return (bands && plot.partFailed('categoryBands')) || (this.annotations.length > 0 && plot.partFailed('annotations'))
-      ? this.localize('chartAnnotationsUnavailable')
-      : '';
+    const time = model.prepared?.kind === 'series' && (this.timeAxis !== undefined || this.timeComparison !== undefined);
+    const messages: string[] = [];
+    if ((bands && plot.partFailed('categoryBands')) || (this.annotations.length > 0 && plot.partFailed('annotations')) ||
+        (time && plot.partFailed('prepared'))) messages.push(this.localize('chartAnnotationsUnavailable'));
+    if ((this.zoomable || this.withOverview) && model.zoomSupported && plot.partFailed('zoom')) messages.push(this.localize('chartZoomUnavailable'));
+    return messages.join(this.localize('chartSummarySeparator'));
   }
 
-  /** Server markup already contains the marks, so the render that adopts it waits for their code. */
+  /** Server markup already contains the marks and the prepared summary, so the render that adopts it waits for their code. */
   protected override scheduleUpdate(): void | Promise<unknown> {
     if (this.hydratingRender) this.#ensurePlotParts();
     const pending = this.hydratingRender ? this.plot.pendingParts : undefined;
-    return pending ? pending.then(() => super.scheduleUpdate()) : super.scheduleUpdate();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1000,9 +978,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     super.willUpdate(changed);
     if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest') || changed.has('timeAxis')) this.inputs.readmit();
     this.prepared.refreshModel();
-    if (this.#needsZoom()) this.#ensureZoom();
+    if (this.#needsZoom() && !this.#loadedZoom()) this.plot.ensurePart('zoom');
     this.#ensurePlotParts();
-    if (this.preparedData !== null || this.timeAxis !== undefined || this.timeComparison !== undefined) void this.prepared.ensureModule(true);
     const shouldSync = !this.loading && !this.prepared.invalid && model.prepared?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     if (this.chartSync.enabled !== shouldSync) this.chartSync.update(this.syncGroup, shouldSync);
     if (!this.hasUpdated) this.#keepHydratedFitGeometry = this.renderSlotPresence(false);
@@ -1073,17 +1050,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   protected override async getUpdateComplete(): Promise<boolean> {
     let complete = await super.getUpdateComplete();
     while (
-      this.#zoomPendingLoad ||
-      this.prepared.pendingLoad ||
       this.plot.pendingParts ||
-      this.canvasCtrl.pendingPaint ||
       this.#pendingExportLoad
     ) {
       await Promise.all([
-        this.#zoomPendingLoad,
-        this.prepared.pendingLoad,
         this.plot.pendingParts,
-        this.canvasCtrl.pendingPaint,
         this.#pendingExportLoad,
       ]);
       complete = await super.getUpdateComplete();

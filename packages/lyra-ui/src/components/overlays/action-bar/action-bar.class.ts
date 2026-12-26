@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import {
@@ -116,7 +117,7 @@ function insideComposite(element: Element, root: Element): boolean {
     node && node !== root;
     node = composedParentElement(node)
   ) {
-    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+    if (COMPOSITE_ROLES.has(attributeOf(node, 'role') ?? '')) return true;
   }
   return false;
 }
@@ -646,7 +647,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     for (const stop of stops) {
       let current: Element | null = stop;
       while (current && current !== this) {
-        const root = current.getRootNode();
+        const root = getRootNodeOf(current);
         if (root.nodeType === 11 && 'host' in root) roots.add(root);
         current = composedParentElement(current);
       }

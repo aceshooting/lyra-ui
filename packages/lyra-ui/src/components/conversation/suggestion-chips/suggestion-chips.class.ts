@@ -23,6 +23,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_suggestionsLabel } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -119,6 +120,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     suggestionsLabel: LYRA_DEFAULT_suggestionsLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END

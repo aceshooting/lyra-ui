@@ -2,7 +2,9 @@ export type {} from '../../utility/json-viewer/json-viewer.class.js';
 export type {} from '../../forms/button/button.class.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { ApprovalArguments } from '../approval-arguments.js';
+import { approvalArgumentsStyles } from '../approval-arguments.styles.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -40,8 +42,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_edit, LYRA_DEFAULT_invalidJson } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_edit, LYRA_DEFAULT_invalidJson } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Retained name for the shared native `<textarea wrap>` vocabulary. */
@@ -172,6 +174,9 @@ export interface LyraToolApprovalDialogEventMap {
  * Closing returns focus to the element that held it when the dialog opened, including an opener
  * the host re-shows only after the decision.
  *
+ * Approve waits until the arguments are visible. When their JSON viewer cannot be loaded they appear
+ * as plain text; arguments without a text form keep Approve disabled.
+ *
  * @customElement lr-tool-approval-dialog
  * @slot footer - Optional supplementary content (e.g. a "remember this
  * choice" checkbox), rendered before the built-in Deny/Edit/Approve buttons.
@@ -218,7 +223,7 @@ export interface LyraToolApprovalDialogEventMap {
  * @csspart edit-button - The built-in Edit/Cancel `<lr-button>` (not rendered while `readonly`).
  * @csspart edit-button-base - The Edit/Cancel button's internal control.
  * @csspart edit-button-label - The Edit/Cancel button's label wrapper.
- * @csspart approve-button - The built-in Approve `<lr-button>` — `disabled` while an in-progress edit is invalid JSON (or while Deny is pending).
+ * @csspart approve-button - The built-in Approve `<lr-button>` — `disabled` while an in-progress edit is invalid JSON, while Deny is pending, or while the arguments cannot be shown.
  * @csspart approve-button-base - Forwarded from the internal Approve `<lr-button>`'s same-node
  * `base` and `button` wrapper aliases.
  * @csspart approve-button-label - Forwarded from the internal Approve `<lr-button>`'s own `label` part.
@@ -241,6 +246,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     approve: LYRA_DEFAULT_approve,
     cancel: LYRA_DEFAULT_cancel,
     deny: LYRA_DEFAULT_deny,
@@ -249,6 +255,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     toolApprovalArgsLabel: LYRA_DEFAULT_toolApprovalArgsLabel,
     toolApprovalGenericTool: LYRA_DEFAULT_toolApprovalGenericTool,
     toolApprovalHeading: LYRA_DEFAULT_toolApprovalHeading,
+    toolTimelineLoadError: LYRA_DEFAULT_toolTimelineLoadError,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -265,7 +272,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     return request;
   }
 
-  static override styles = [LyraElement.styles, sizes, nativeModalCarrierStyles, styles];
+  static override styles = [LyraElement.styles, sizes, nativeModalCarrierStyles, approvalArgumentsStyles, styles];
 
   private readonly autocorrectHint = new AutocorrectHint(this, 'off');
   private _open = false;
@@ -378,6 +385,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   private overlay?: OverlayHandle;
   private hasOpened = false;
   private readonly errorAnnouncements = new AnnouncementSinkController(this, {eager: ['assertive']});
+  private readonly shownArguments = new ApprovalArguments(
+    this, 'tool-approval-dialog', () => this.localize('toolTimelineLoadError'),
+    (message) => { this.errorAnnouncements.announceAssertive(message); },
+  );
   private suppressNextErrorAnnouncement = true;
   private readonly titleId = nextId('tool-approval-dialog-title');
   private readonly errorId = nextId('tool-approval-dialog-error');
@@ -453,8 +464,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.shownArguments.sync(this.args, this.open);
     if (this.open) {
-      ensureLazyChildren(this, 'tool-approval-dialog');
       this.modalSurface.show();
     }
     this.suppressNextErrorAnnouncement = false;
@@ -630,7 +641,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   private onApprove = (): void => {
     let args = this.args;
     this.approval.request('approve', waitUntil => this.emitApproveRequest({args, waitUntil}), () => {
-      if (!this.editing) return true;
+      if (!this.editing) return !this.shownArguments.blocked(args);
       try { args = JSON.parse(this.draftText); return true; }
       catch { return false; }
     });
@@ -694,7 +705,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
                 ></textarea>
                 <p part="error" id=${this.errorId} ?hidden=${!hasError}>${hasError ? this.localize('invalidJson') : nothing}</p>
               `
-            : html`<lr-json-viewer .strings=${this.strings} part="args-view" .data=${this.args}></lr-json-viewer>`}
+            : html`<lr-json-viewer .strings=${this.strings} part="args-view" .data=${this.args}></lr-json-viewer>${
+                this.shownArguments.render(this.args, this.localize('toolApprovalArgsLabel'))}`}
         </div>
         <div part="footer">
           <slot name="footer"></slot>
@@ -715,7 +727,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
             : nothing}
           ${renderApproveAction({
             label: this.localize('approve'), loading: this.pendingAction === 'approve',
-            disabled: this.disabled || hasError || this.pendingAction === 'deny', variant: 'brand',
+            disabled: this.disabled || hasError || this.pendingAction === 'deny'
+              || (!this.editing && this.shownArguments.blocked(this.args)), variant: 'brand',
             strings: this.strings, onClick: this.onApprove,
           })}
         </div>

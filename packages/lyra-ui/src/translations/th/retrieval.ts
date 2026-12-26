@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'หัวข้อแผนผังความคิดบางส่วนถูกละไว้เนื่องจากถึงขีดจำกัดข้อมูลขาเข้า',
   entityDegree: 'การเชื่อมต่อ',
   entityCommunity: 'ชุมชน',
-  entityCardPropertiesLimit: 'แสดงเฉพาะคุณสมบัติ {count} รายการแรก',
   focusInGraph: 'โฟกัสในกราฟ',
   focusInGraphWithContext: 'โฟกัสในกราฟ: {label}',
   untitledEntity: 'เอนทิตีไม่มีชื่อ',

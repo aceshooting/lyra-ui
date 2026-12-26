@@ -30,8 +30,8 @@ import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_entityCardPropertiesLimit, LYRA_DEFAULT_entityCommunity, LYRA_DEFAULT_entityDegree, LYRA_DEFAULT_focusInGraph, LYRA_DEFAULT_focusInGraphWithContext, LYRA_DEFAULT_untitledEntity, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_noData, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_entityCommunity, LYRA_DEFAULT_entityDegree, LYRA_DEFAULT_focusInGraph, LYRA_DEFAULT_focusInGraphWithContext, LYRA_DEFAULT_untitledEntity, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_entityCardPropertiesLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -149,6 +149,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     entityCardPropertiesLimit: LYRA_DEFAULT_entityCardPropertiesLimit,
     entityCommunity: LYRA_DEFAULT_entityCommunity,
     entityDegree: LYRA_DEFAULT_entityDegree,

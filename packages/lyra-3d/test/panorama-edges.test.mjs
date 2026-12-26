@@ -178,7 +178,7 @@ test('panorama mount failure releases host and atomic disposal still releases vi
     await buildFail.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost: (reason) => lost.push(reason) });
     const source = { kind: 'image', image: { width: 4, height: 2 } };
     buildFail.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
-    // Force a throw during dispose of sphere geometry and verify viewport.dispose() still runs!
+    // A scene that takes no sphere ends the mount.
     const origLose = browser.gl.loseContextCalls ?? 0;
     const fakeViewport = {
       canvas: browser.canvas,
@@ -203,6 +203,17 @@ test('panorama mount failure releases host and atomic disposal still releases vi
     partial.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
     await assert.rejects(partial.mount({}, { hover() {}, pick() {}, camera() {}, lost() {} }), /scene add failed/u);
     assert.equal(fakeViewport.disposed, true);
+    // A resource that fails to leave does not keep the ones after it.
+    let sphere;
+    const released = [];
+    Object.assign(fakeViewport, { disposed: false, scene: { add(object) { sphere ??= object; } } });
+    const stuck = createPanoramaEngine({ ...mediaServices(), viewport: () => fakeViewport });
+    stuck.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
+    await stuck.mount({}, { hover() {}, pick() {}, camera() {}, lost() {} });
+    sphere.geometry.dispose = () => { throw new Error('geometry dispose failed'); };
+    sphere.material.addEventListener('dispose', () => released.push('material'));
+    assert.throws(() => stuck.dispose(), /geometry dispose failed/u);
+    assert.deepEqual([fakeViewport.disposed, released], [true, ['material']]);
     buildFail.dispose();
     assert.ok(browser.gl.loseContextCalls > origLose);
   } finally {

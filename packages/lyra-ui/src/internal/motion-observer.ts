@@ -1,3 +1,4 @@
+import { getRootNodeOf, shadowRootOf } from './safe-dom-read.js';
 import { prefersReducedMotion } from './motion.js';
 import { flattenedThemeParent } from './theme-observation.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
@@ -104,12 +105,13 @@ export function observeReducedMotion(element: Element, changed: (reduced: boolea
     const nearest = new Map<Node, Element>();
     const roots = new Set<Node>();
     for (let current: Element | null = element; current; current = flattenedThemeParent(current)) {
-      const root = current.getRootNode();
+      const root = getRootNodeOf(current);
       ancestors.add(current);
       roots.add(root);
       if (!nearest.has(root)) nearest.set(root, current);
       // A currently unassigned light child may acquire a slot when its parent next renders.
-      if (current !== element && current.shadowRoot) roots.add(current.shadowRoot);
+      const shadow = current === element ? null : shadowRootOf(current);
+      if (shadow) roots.add(shadow);
     }
     subscription.ancestors = ancestors;
     subscription.nearest = nearest;

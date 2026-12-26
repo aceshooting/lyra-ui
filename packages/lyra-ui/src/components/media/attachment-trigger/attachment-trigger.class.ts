@@ -680,28 +680,34 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     }
     const load = this.lazyParts.children('attachment-trigger', probe, 'menu', true);
     if (!load) {
-      this.menuBuilt = true;
-      await this.updateComplete;
+      // An entry that registers only the class leaves the menu elements to the application.
+      if (probe.childElementCount) {
+        this.lazyParts.settle('menu', false, true);
+        return false;
+      }
+      await this.replaceTrigger(() => this.updateComplete);
       return true;
     }
     const build = load.then(async (loaded) => {
       if (!loaded || this.disabled || !this.isConnected || this.effectiveCapabilities.length < 2) return false;
-      this.menuBuilt = true;
-      await super.getUpdateComplete();
+      await this.replaceTrigger(() => super.getUpdateComplete());
       return true;
     });
     trackLazyChildLoad(this, build);
     return build;
   }
 
+  /** The menu brings its own trigger, which takes over the focus only if the replaced one still has it. */
+  private async replaceTrigger(rendered: () => Promise<unknown>): Promise<void> {
+    const focused = this.shadowRoot?.activeElement != null;
+    this.menuBuilt = true;
+    await rendered();
+    if (focused && this.isConnected && this.shadowRoot?.activeElement == null) this.composedTriggerEl?.focus({ preventScroll: true });
+  }
+
   private async openDeferredMenu(focus?: 'first' | 'last'): Promise<void> {
     const generation = ++this.menuOpenGeneration;
-    if (!this.menuBuilt) {
-      const focused = this.shadowRoot?.activeElement != null;
-      if (!await this.buildMenu()) return;
-      // The menu brings its own trigger, which takes the place of the focused one.
-      if (focused && this.isConnected && this.shadowRoot?.activeElement == null) this.composedTriggerEl?.focus({ preventScroll: true });
-    }
+    if (!this.menuBuilt && !await this.buildMenu()) return;
     await this.updateComplete;
     if (generation !== this.menuOpenGeneration || this.disabled || !this.isConnected) return;
     const dropdown = this.dropdownEl;
@@ -714,11 +720,12 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     if (focus && menu) {
       await menu.updateComplete;
       if (generation === this.menuOpenGeneration && !this.disabled && this.isConnected) {
-        menu.focusContained(focus);
+        menu.focusContained?.(focus);
       }
       return;
     }
-    await dropdown.show();
+    // In another window's document the elements may not be defined.
+    await dropdown.show?.();
   }
 
   override focus(options?: FocusOptions): void {

@@ -424,6 +424,30 @@ for (const [name, controller, expected] of [
   });
 }
 
+for (const [name, controller, expected] of [
+  ["follows a called entry of an imported loader table", "load() { return chunks.paint().then(mod => new mod.Runtime()); }", true],
+  ["ignores an entry that is never called", "load() { return chunks.other(); }", false],
+]) {
+  test(`render reachability ${name}`, () => {
+    const sources = new Map([
+      ["src/example.ts", `import { Paint } from './paint.js';
+        export class Example {
+          // @renderController Paint
+          private paint = new Paint(this);
+        }`],
+      ["src/paint.ts", `import { chunks } from './chunks.js';
+        export class Paint { ${controller} }`],
+      ["src/chunks.ts", `export const chunks = {
+        paint: () => import('./paint-runtime.js'),
+        other: () => import('./other-runtime.js'),
+      };`],
+      ["src/paint-runtime.ts", `export class Runtime { render() { return html\`<div part="chunk-owned"></div>\`; } }`],
+      ["src/other-runtime.ts", `export const nothingHere = 1;`],
+    ]);
+    assert.equal(/chunk-owned/.test(renderSurfaceFor("src/example.ts", sources)), expected);
+  });
+}
+
 test("render reachability follows an exported helper that delegates to a same-module template function", () => {
   const sources = new Map([
     ["src/example.ts", `import { buildAndRenderView } from './view.js';
@@ -618,4 +642,14 @@ test("callArgumentSlices preserves TypeScript generic type arguments containing 
   assert.equal(calls?.length, 1);
   assert.equal(calls[0].args.length, 4);
   assert.equal(calls[0].args[2], "'error'");
+});
+
+test("follows a collaborator whose template method is simply called render", () => {
+  const surface = (call) => renderSurfaceFor("src/example.ts", new Map([
+    ["src/example.ts", `import { Notices } from './notices.js';
+      export class Example { private readonly notices = new Notices(); render() { return ${call}; } }`],
+    ["src/notices.ts", `export class Notices { render() { return html\`<div part="notice"></div>\`; } }`],
+  ]));
+  assert.match(surface("this.notices.render()"), /part="notice"/);
+  assert.doesNotMatch(surface("this.notices.clear()"), /part="notice"/);
 });

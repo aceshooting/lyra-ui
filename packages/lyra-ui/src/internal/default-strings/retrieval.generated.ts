@@ -33,7 +33,6 @@ export const LYRA_DEFAULT_embeddingExplorerSpatialBounds: LyraMessage = '{minX} 
 export const LYRA_DEFAULT_embeddingExplorerSpatialError: LyraMessage = 'The spatial source or viewport is invalid or unavailable.';
 export const LYRA_DEFAULT_embeddingExplorerSpatialLoading: LyraMessage = 'Loading spatial data…';
 export const LYRA_DEFAULT_embeddingExplorerSpatialSummary: LyraMessage = '{total} points in the full source ({global}). {matched} points in the viewport ({viewport}). Density regions count all matches; point overlays do not add to these counts.';
-export const LYRA_DEFAULT_entityCardPropertiesLimit: LyraMessage = 'Only the first {count} properties are shown.';
 export const LYRA_DEFAULT_entityChipWithType: LyraMessage = '{label}, {type}';
 export const LYRA_DEFAULT_entityCommunity: LyraMessage = 'Community';
 export const LYRA_DEFAULT_entityDegree: LyraMessage = 'Connections';

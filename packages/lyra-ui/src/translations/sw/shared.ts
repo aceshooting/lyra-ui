@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} inaonyeshwa',
   legendTypeHidden: '{label} imefichwa',
   jumpToLatest: 'Nenda kwenye kipya zaidi',
+  schemaViewerIssueLimit: 'Masuala {count} ya kwanza ya uthibitishaji pekee ndiyo yanayoonyeshwa.',
   toolParamBooleanUnset: 'Haijawekwa',
   loadMore: 'Pakia zaidi',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Imepuuzwa',
   envListLimit: 'Inaonyesha maingizo {count} ya kwanza; mengine {omitted} hayaonyeshwi.',
   envListValueHidden: 'Thamani imefichwa',
+  entityCardPropertiesLimit: 'Sifa {count} za kwanza pekee ndizo zinazoonyeshwa.',
   provenanceEntities: 'Huluki',
   flowItemAnnouncement: '{item} ({index} kati ya {total})',
   neighborDirectionIn: 'Zinazoingia',

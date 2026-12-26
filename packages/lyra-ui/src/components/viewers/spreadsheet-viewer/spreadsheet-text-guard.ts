@@ -42,9 +42,43 @@ export function isMarkupSpreadsheet(bytes: Uint8Array): boolean {
   return bytes[index] === TAG_OPEN;
 }
 
+/**
+ * SheetJS's own UTF-8 decoder: a lead byte takes the bytes after it whatever they are, and an
+ * overlong form yields a plain character, so in an invalid file markup can appear or disappear.
+ */
+function decodeLeniently(bytes: Uint8Array): string {
+  const units = new Uint16Array(bytes.length);
+  let length = 0;
+  let index = 0;
+  const next = (): number => (bytes[index++] ?? 0) & 63;
+  while (index < bytes.length) {
+    const lead = bytes[index++]!;
+    if (lead < 128) units[length++] = lead;
+    else if (lead > 191 && lead < 224) units[length++] = ((lead & 31) << 6) | next();
+    else if (lead < 240) units[length++] = ((lead & 15) << 12) | (next() << 6) | next();
+    else {
+      const code = (((lead & 7) << 18) | (next() << 12) | (next() << 6) | next()) - 65_536;
+      units[length++] = 0xd800 + ((code >>> 10) & 1_023);
+      units[length++] = 0xdc00 + (code & 1_023);
+    }
+  }
+  return new TextDecoder('utf-16le', { ignoreBOM: true }).decode(units.subarray(0, length));
+}
+
+/** A markup file as SheetJS decodes it: its text, and that text as bytes for the markup counters. */
+export function decodeMarkupSpreadsheet(bytes: Uint8Array): { text: string; bytes: Uint8Array } {
+  const source = hasUtf8Mark(bytes) ? bytes : bytes.subarray(bytes.indexOf(TAG_OPEN));
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(source), bytes: source };
+  } catch {
+    const text = decodeLeniently(source);
+    return { text, bytes: new TextEncoder().encode(text) };
+  }
+}
+
 /** Whether SheetJS, despite the leading `<`, falls back to delimited text because a separator comes first. */
-export function isTextBehindMarkup(bytes: Uint8Array): boolean {
-  const opening = new TextDecoder().decode(bytes.subarray(0, SNIFF_LENGTH * 4)).slice(0, SNIFF_LENGTH).replace(/\x22.*?\x22/g, '');
+export function isTextBehindMarkup(text: string): boolean {
+  const opening = text.slice(0, SNIFF_LENGTH).replace(/\x22.*?\x22/g, '');
   const position = (code: number): number => {
     const at = opening.indexOf(String.fromCharCode(code));
     return at < 0 ? SNIFF_LENGTH - 1 : at;
@@ -78,6 +112,10 @@ function guessSeparator(source: CharacterSource): number {
   return SEPARATORS[counts.indexOf(Math.max(...counts))]!;
 }
 
+function textSource(text: string): CharacterSource {
+  return { length: text.length, at: (index) => text.charCodeAt(index) };
+}
+
 /**
  * The characters of a delimited text file as SheetJS sees them: one per byte, or decoded after a
  * UTF-8 mark. `null` for a format SheetJS would read with another parser, and for binary data.
@@ -92,7 +130,7 @@ function delimitedCharacters(bytes: Uint8Array): CharacterSource | null {
     } catch {
       return null;
     }
-    return { length: text.length, at: (index) => text.charCodeAt(index) };
+    return textSource(text);
   }
   const first = bytes[0]!;
   if (
@@ -112,6 +150,16 @@ function delimitedCharacters(bytes: Uint8Array): CharacterSource | null {
 export function admitDelimitedSpreadsheet(bytes: Uint8Array, maxRows: number, maxCells: number): boolean {
   const source = delimitedCharacters(bytes);
   if (!source) return false;
+  countDelimitedText(source, maxRows, maxCells);
+  return true;
+}
+
+/** The same count for the text of a markup file that SheetJS reads as delimited text. */
+export function admitTextBehindMarkup(text: string, maxRows: number, maxCells: number): void {
+  countDelimitedText(textSource(text), maxRows, maxCells);
+}
+
+function countDelimitedText(source: CharacterSource, maxRows: number, maxCells: number): void {
   let start = 0;
   let separator: number;
   const lineEnd = source.at(5);
@@ -143,5 +191,4 @@ export function admitDelimitedSpreadsheet(bytes: Uint8Array, maxRows: number, ma
     }
   }
   if (cellStart < source.length) finishCell(true);
-  return true;
 }

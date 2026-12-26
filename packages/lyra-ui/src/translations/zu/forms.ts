@@ -167,7 +167,7 @@ const strings: LyraLocaleStrings = {
   unitPickerLabel: 'Iyunithi',
   signaturePad: 'ipedi yesisayinda',
   signaturePadLabel: 'Isisayinda',
-  signaturePadInstructions: 'Dweba ngesikhombi, noma cindezela i-Space ukuze wehlise noma uphakamise ipeni, nokhiye bemicibisholo ukuze uyihambise.',
+  signaturePadInstructions: 'Dweba ngesikhombi, noma cindezela i-Space ukuze wehlise noma uphakamise ipeni, nokhiye bemicibisholo ukuze ulihambise.',
   signaturePadEmpty: 'Asikho isisayinda',
   signaturePadSigned: {
     one: 'Kusayinwe, inani lemigqa: {count}',

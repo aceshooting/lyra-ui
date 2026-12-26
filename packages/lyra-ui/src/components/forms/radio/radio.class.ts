@@ -1,4 +1,5 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -831,7 +832,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     }
     const children = (this as unknown as { children?: HTMLCollection }).children;
     return (children ? Array.from(children) : [])
-      .filter((element) => names.includes(element.getAttribute('slot') ?? ''))
+      .filter((element) => names.includes(attributeOf(element, 'slot') ?? ''))
       .flatMap((element) => {
         if (element.localName !== 'slot') return [element];
         const forwardingSlot = element as HTMLSlotElement;

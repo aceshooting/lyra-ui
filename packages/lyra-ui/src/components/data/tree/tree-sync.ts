@@ -4,7 +4,7 @@ import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeItem } from './tree-item.class.js';
 import { applyTreeHierarchyContext, isActiveTreeNodeReachable } from './tree-operations.js';
-import { configureTreeItemOwner, treeItemOwnerContext } from './tree-owner-controller.js';
+import { configureTreeItemOwner, treeItemOwnerContext, type TreeRowHost } from './tree-owner-controller.js';
 import type { TreeNode } from './tree-selection.js';
 import type { LyraTreeNodeData, TreeSelection } from './tree-types.js';
 import { TREE_WINDOW_THRESHOLD, TreeWindow, TreeWindowRow } from './tree-window.js';
@@ -28,6 +28,7 @@ export interface TreeSyncHost {
   readonly requestContextSync: (closedBy?: HTMLElement) => void;
   readonly onItemFocus: (element: HTMLElement) => void;
   readonly onWindowExclusion: () => void;
+  readonly rowHost: TreeRowHost;
   window?: TreeWindow;
   windowUnavailable: boolean;
   readonly activeId: string | null;
@@ -87,6 +88,7 @@ export function configureTreeRootItem(
     largeTree: host.isLargeTree,
     eagerIconBudget: host.eagerIconBudget,
     childRows: undefined,
+    rowHost: undefined,
     syncOwner: host.requestContextSync,
     focusOwner: host.onItemFocus,
   });
@@ -185,6 +187,7 @@ export function syncTreeWindowMode(host: TreeSyncHost): void {
         pointerReorderable: host.pointerReorderable,
         syncOwner: host.requestContextSync,
         focusOwner: host.onItemFocus,
+        rowHost: host.rowHost,
       }),
     });
   } else {

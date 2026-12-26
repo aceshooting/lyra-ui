@@ -178,8 +178,11 @@ function renderPaneRows(props: TransferPaneRenderProps): TemplateResult[] {
 /** Renders one transfer pane (header with select-all + count, optional search, windowed listbox). */
 export function renderTransferPane(props: TransferPaneRenderProps): TemplateResult {
   const hasItems = props.items.length > 0;
+  // A virtualized list scrolled away from its active row does not render that row.
   const activeRowId =
-    hasItems && props.activeIndex >= 0 && props.activeIndex < props.items.length
+    hasItems && props.activeIndex >= 0 && props.activeIndex < props.items.length &&
+    (!props.windowRange.virtualized ||
+      (props.activeIndex >= props.windowRange.startIndex && props.activeIndex < props.windowRange.endIndex))
       ? `${props.rowIdPrefix}-${props.activeIndex}`
       : undefined;
   const selectAllDisabled = props.disabled || props.readonly || props.selectAll.enabledCount === 0;

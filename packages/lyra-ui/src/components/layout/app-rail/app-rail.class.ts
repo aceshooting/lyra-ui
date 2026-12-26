@@ -1,5 +1,6 @@
 export type {} from './app-rail-item.class.js';
 import { AppRailFootprint } from './app-rail-footprint.js';
+import { attributeOf, hasAttributeOf, localNameOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { isModifiedLinkClick } from '../../../internal/key-guards.js';
@@ -1220,11 +1221,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     for (const node of event.composedPath()) {
       if (node === event.currentTarget) break;
       if (isElementNode(node)) {
-        if (node.matches(NON_NAVIGATION_CLICK)) return;
-        if (modifiedClick && node.localName === 'a' && node.hasAttribute('href')) return;
-        if (!activator && node.matches(INERT_NAVIGATION_CLICK)) return;
-        if (!activator && node.matches(disabledItem)) return;
-        if (node.matches(NAVIGATION_ACTIVATOR)) activator = true;
+        if (matchesOf(node, NON_NAVIGATION_CLICK)) return;
+        if (modifiedClick && localNameOf(node) === 'a' && hasAttributeOf(node, 'href')) return;
+        if (!activator && matchesOf(node, INERT_NAVIGATION_CLICK)) return;
+        if (!activator && matchesOf(node, disabledItem)) return;
+        if (matchesOf(node, NAVIGATION_ACTIVATOR)) activator = true;
       }
     }
     this.setOpen(false);
@@ -1237,7 +1238,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private get hasVisibleHeaderSlot(): boolean {
     if (!this.slots.has('header')) return false;
     const headerChildren = Array.from(this.children).filter(
-      (child) => child.getAttribute('slot') === 'header',
+      (child) => attributeOf(child, 'slot') === 'header',
     );
     return headerChildren.length === 0 || headerChildren.some((child) => !(child as HTMLElement).hidden);
   }

@@ -1,7 +1,7 @@
 {
   "$comment": "Deterministic scale counter ceilings. Regenerate from a complete Chromium scale run; increases require --allow-higher and review.",
   "margin": 0.1,
-  "measuredAt": "2026-12-17T22:59:31.484Z",
+  "measuredAt": "2026-12-26T19:53:23.199Z",
   "budgets": {
     "lr-activity-feed": {
       "tail@10001": {
@@ -15,7 +15,7 @@
       "forwarded million spans final key": {
         "mountedRows": 14,
         "projections": 3,
-        "reads": 42
+        "reads": 40
       }
     },
     "lr-agent-workspace": {
@@ -330,13 +330,13 @@
     },
     "lr-data-grid": {
       "n=10000 c=1000 inline scroll": {
-        "mountedCells": 108
+        "mountedCells": 93
       },
       "n=10000 empty selection": {
-        "reads": 11022
+        "reads": 11011
       },
       "n=10000 expand detail": {
-        "mountedRows": 13
+        "mountedRows": 11
       },
       "n=10000 geometry scroll": {
         "rowHeightReads": 0
@@ -361,17 +361,20 @@
       "n=10000 variable height scroll": {
         "heightLookups": 39
       },
-      "n=1000000 page=0": {
+      "n=100000 lazy selection/scroll/pinned": {
+        "flatCacheSize": 98
+      },
+      "n=1000000 page=1": {
         "allocated": 22,
         "mountedRows": 22,
         "pageRows": 22
       },
-      "n=1000000 page=25000": {
+      "n=1000000 page=25001": {
         "allocated": 22,
         "mountedRows": 22,
         "pageRows": 22
       },
-      "n=1000000 page=49999": {
+      "n=1000000 page=50000": {
         "allocated": 22,
         "mountedRows": 22,
         "pageRows": 22
@@ -493,7 +496,7 @@
         "projections": 0
       },
       "1000000 allocated records End source navigation": {
-        "keyReads": 440,
+        "keyReads": 174,
         "mountedRows": 16,
         "reads": 31
       },
@@ -511,6 +514,9 @@
       },
       "1000 native names second catalog pass": {
         "displayNames": 0
+      },
+      "200 pending flags shared observer": {
+        "intersectionObservers": 2
       }
     },
     "lr-flow-canvas": {
@@ -633,7 +639,7 @@
       },
       "n=10000 native modal discovery": {
         "allocated": 0,
-        "visited": 4508,
+        "visited": 0,
         "wholeQueries": 0
       },
       "n=10000 spatial dash reuse": {
@@ -834,13 +840,13 @@
         "values": 332
       },
       "source-wide@1000000": {
-        "keys": 524,
+        "keys": 183,
         "logical": 1100000,
         "lookups": 0,
         "mounted": 11,
         "projects": 5,
         "retained": 28,
-        "values": 81
+        "values": 80
       }
     },
     "lr-knowledge-base-admin": {
@@ -1040,7 +1046,7 @@
         "mountedDiagramNodes": 2,
         "mountedSourceRows": 14,
         "sourceProjections": 3,
-        "sourceRowsRead": 42
+        "sourceRowsRead": 40
       },
       "relayout@1000": {
         "copies": 0
@@ -1099,28 +1105,28 @@
     },
     "lr-prompt-input": {
       "n=1000 commandItems nested admission and notice": {
-        "domNodes": 115,
+        "domNodes": 42,
         "initialAnnouncements": 0,
         "limitNotices": 2,
         "retainedEntries": 524,
         "sourceEntries": 1100
       },
       "n=1000 mentionItems nested admission and notice": {
-        "domNodes": 115,
+        "domNodes": 42,
         "initialAnnouncements": 0,
         "limitNotices": 2,
         "retainedEntries": 524,
         "sourceEntries": 1100
       },
       "n=1000 modelCatalog nested admission and notice": {
-        "domNodes": 132,
+        "domNodes": 58,
         "initialAnnouncements": 0,
         "limitNotices": 2,
         "retainedEntries": 524,
         "sourceEntries": 1100
       },
       "n=1000 voiceCatalog nested admission and notice": {
-        "domNodes": 137,
+        "domNodes": 62,
         "initialAnnouncements": 0,
         "limitNotices": 2,
         "retainedEntries": 524,
@@ -1246,17 +1252,17 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 420,
+        "keyReads": 175,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
         "rangeReads": 0,
-        "reads": 80
+        "reads": 77
       },
       "million generated ranged spans": {
         "keyReads": 0,
         "largestRead": 111,
-        "mountedRows": 18,
+        "mountedRows": 14,
         "peakPhysicalReads": 3,
         "rangeReads": 8,
         "reads": 0
@@ -1393,12 +1399,12 @@
         "retainedRows": 442
       },
       "million generated indexed tasks": {
-        "keyReads": 420,
+        "keyReads": 175,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
         "rangeReads": 0,
-        "reads": 80
+        "reads": 77
       },
       "million generated ranged tasks": {
         "keyReads": 0,
@@ -1422,7 +1428,7 @@
     },
     "lr-test-results": {
       "one million logical provider tests": {
-        "domNodes": 1041,
+        "domNodes": 933,
         "locate": 0,
         "logicalTests": 1100000,
         "lookup": 0,
@@ -1520,18 +1526,18 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 420,
+        "keyReads": 175,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
         "projections": 4,
         "rangeReads": 0,
-        "reads": 80
+        "reads": 77
       },
       "million generated ranged spans": {
         "keyReads": 0,
         "largestRead": 111,
-        "mountedRows": 18,
+        "mountedRows": 14,
         "peakPhysicalReads": 3,
         "projections": 4,
         "rangeReads": 8,
@@ -1550,9 +1556,9 @@
     },
     "lr-tree": {
       "1000000 allocated records End source navigation": {
-        "keyReads": 440,
-        "mountedRows": 16,
-        "reads": 31
+        "keyReads": 135,
+        "mountedRows": 14,
+        "reads": 29
       },
       "1000000 deep logical rows reveal final key": {
         "childrenReads": 0,
@@ -1707,7 +1713,7 @@
         "mounted": 11,
         "projects": 5,
         "retained": 111,
-        "values": 1100
+        "values": 881
       }
     }
   }

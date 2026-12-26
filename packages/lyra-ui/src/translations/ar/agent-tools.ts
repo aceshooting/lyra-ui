@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'تنزيل السجل',
   terminalHighlightLine: 'السطر {line}',
   terminalOutputTruncated: 'تم حذف جزء من المخرجات لأنه تجاوز حد الحجم.',
-  schemaViewerIssueLimit: 'يتم عرض أول {count} مشكلة تحقّق فقط.',
   schemaViewerIssueError: 'خطأ:',
   schemaViewerIssueWarning: 'تحذير:',
   schemaViewerIssueInfo: 'ملاحظة:',

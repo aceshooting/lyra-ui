@@ -495,6 +495,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // attribute on the same active value instead of an out-of-range or non-finite write.
     const zoom = normalizeImageZoom(this.zoom, this.minZoom, this.maxZoom);
     if (zoom !== this.zoom) this.zoom = zoom;
+    this.renderedSrc = this.src;
     if (changed.has('src')) {
       this.cancelPointerDraft();
       this.resetTiffState();
@@ -643,17 +644,21 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       targetRect.top < viewportRect.bottom;
   }
 
+  /** The `src` of the latest render. Until it is `src` again, the shown image is the previous one, whose
+   *  events (a move to another document loads it again) say nothing about the new address. */
+  private renderedSrc = '';
+
   private onImgLoad = (event: Event): void => {
     const img = event.target as HTMLImageElement;
     // Removed before its load event ran: the update after reconnecting settles the complete image.
-    if (!this.isConnected) return;
+    if (!this.isConnected || this.renderedSrc !== this.src) return;
     if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
     this.imageLoaded(img);
   };
 
   private onImgError = (event: Event): void => {
     const img = event.target as HTMLImageElement;
-    if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
+    if (this.renderedSrc !== this.src || img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
     const safeSrc = this.src ? safeMediaSrcFor(this, this.src) : null;
     if (!this.tiffActive && safeSrc && isLocalMediaUrl(safeSrc) && this.tiffProbedSrc !== safeSrc) {
       this.tiffProbedSrc = safeSrc;
@@ -1021,6 +1026,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // context menu and must not capture the pointer or leave a draft box behind, which it would
     // otherwise do with no matching pointerup path to clear it.
     if (!event.isPrimary || event.button !== 0 || this.pointerDraftId !== null) return;
+    // A captured pointer sends its click to the wrapper, so a press on a highlight stays with it.
+    if (event.target instanceof Element && event.target.closest('[part="highlight"]')) return;
     const rect = this.wrapperEl.getBoundingClientRect();
     // A collapsed wrapper has no image coordinate space to map the pointer into.
     if (!(rect.width > 0 && rect.height > 0)) return;

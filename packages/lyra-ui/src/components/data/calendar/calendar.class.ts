@@ -539,6 +539,13 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }
   }
 
+  /** The events on screen. A click resolves its marker here: `events` may already hold the next data. */
+  private renderedEvents: readonly CanonicalCalendarEvent[] = [];
+  /** The first day (`YYYY-MM-DD`) of the month on screen, which a pending `viewDate` does not change yet. */
+  private renderedMonth(node: Element): string {
+    return node.closest<HTMLElement>('[data-clock-month]')?.dataset['clockMonth'] ?? formatISO(this.viewStart);
+  }
+
   private readonly onGridClick = (event: MouseEvent): void => {
     let cell: HTMLElement | undefined;
     for (const node of event.composedPath()) {
@@ -549,7 +556,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
         const dayCell = node.closest<HTMLElement>('[data-date]');
         const dateIso = dayCell?.dataset['date'];
         const index = Number((node as HTMLElement).dataset['eventIndex']);
-        const item = dateIso ? this.cachedBuckets(this.effectiveEvents).get(dateIso)?.[index] : undefined;
+        const item = dateIso ? this.cachedBuckets(this.renderedEvents).get(dateIso)?.[index] : undefined;
         if (item) this.emit('lr-event-select', { event: item.source });
         return;
       }
@@ -562,7 +569,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       if (part === 'month-select' && !node.closest('[part="month-content"]')) {
         const monthIndex = Number((node as HTMLElement).dataset['monthIndex']);
         if (Number.isInteger(monthIndex) && monthIndex >= 0 && monthIndex < 12) {
-          this.selectMonth(localDate(this.year, monthIndex, 1));
+          this.selectMonth(localDate(Number(this.renderedMonth(node).slice(0, 4)), monthIndex, 1));
         }
         return;
       }
@@ -588,8 +595,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const button = isElementNode(event.target) ? event.target.closest<HTMLElement>('[part="agenda-event"]') : null;
     if (!button) return;
     const index = Number(button.dataset['agendaIndex']);
-    const monthPrefix = formatISO(this.viewStart).slice(0, 7);
-    const item = this.agendaEvents(this.effectiveEvents, monthPrefix)[index];
+    const item = this.agendaEvents(this.renderedEvents, this.renderedMonth(button).slice(0, 7))[index];
     if (item) this.emit('lr-event-select', { event: item.source });
   };
 
@@ -884,7 +890,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       selected,
       labels: this.dayLabels(),
       formatNumber: getNumberFormat(this.effectiveLocale),
-      events: this.cachedBuckets(this.effectiveEvents),
+      events: this.cachedBuckets(this.renderedEvents),
       compact: true,
       bounds,
     };
@@ -968,6 +974,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   }
 
   override render(): TemplateResult {
+    this.renderedEvents = this.effectiveEvents;
     const today = this.today;
     const label = hostAriaLabel(this) ?? (this.accessibleLabel === '' ? '' : this.localize('calendarLabel'));
     if (this.view === 'year') return this.renderYear(label, today);
@@ -975,7 +982,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const weeks = this.weeks();
     const monthTitle = dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' }).format(start);
     const agendaDateFmt = dateTimeFormat(this.effectiveLocale, { dateStyle: 'medium' });
-    const events = this.effectiveEvents;
+    const events = this.renderedEvents;
     const bounds = this.dateBounds;
     const prevMonth = addMonths(start, -1);
     const nextMonth = addMonths(start, 1);

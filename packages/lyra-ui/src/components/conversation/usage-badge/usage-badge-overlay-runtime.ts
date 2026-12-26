@@ -17,7 +17,7 @@ export type UsageBadgeOverlayHandle = Pick<OverlayHandle, 'deactivate' | 'isTopm
 /** Loads only for an open badge; no modal inerting, scroll lock, or automatic focus movement. */
 export function activateUsageBadgeOverlay(
   host: LyraElement,
-  onEscape: () => void,
+  close: () => void,
   orderReservation?: OverlayOrderReservation,
   topLayer = false,
 ): UsageBadgeOverlayHandle | undefined {
@@ -33,11 +33,11 @@ export function activateUsageBadgeOverlay(
     cleanupPositioner = place(anchor, popup, {
       placement: 'top-start',
       ...topLayerPlacement(next, resolveEffectivePositioningStrategy(host, undefined, 'fixed')),
-    });
+    }, close);
   };
   placeTooltip(topLayer);
   const handle = activateNonmodalOverlay({
-    host, panel, onEscape, orderReservation,
+    host, panel, onEscape: close, orderReservation,
     beforeInitialFocus: () => false,
     restoreFocusTo: null,
   });

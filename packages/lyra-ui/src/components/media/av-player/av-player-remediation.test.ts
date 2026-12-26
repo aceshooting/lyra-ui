@@ -577,3 +577,41 @@ it('suppresses spurious host blur and focus events when moving focus across inte
   outside.focus();
   expect(hostBlur).to.equal(1);
 });
+
+it('refuses play() and toggle() while removed and plays again after it returns', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-av-player']>(html`<lr-av-player></lr-av-player>`);
+  const parent = el.parentElement!;
+  let plays = 0;
+  const media = el.shadowRoot!.querySelector<HTMLMediaElement>('[part="media"]')!;
+  media.play = async () => { plays += 1; };
+  el.remove();
+  await el.play();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.play();
+  el.toggle();
+  expect(plays).to.equal(0);
+  parent.append(el);
+  await el.play();
+  expect(plays).to.equal(1);
+});
+
+it('plays the replacement that an lr-render-error listener sets for a refused src', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-av-player']>(html`<lr-av-player></lr-av-player>`);
+  const played: string[] = [];
+  const own = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = async function () { played.push(this.getAttribute('src') ?? ''); };
+  try {
+    el.addEventListener('lr-render-error', () => {
+      el.src = '/replacement.mp4';
+      void el.play();
+    }, { once: true });
+    el.src = 'javascript:alert(1)';
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(played).to.deep.equal(['/replacement.mp4']);
+  } finally {
+    HTMLMediaElement.prototype.play = own;
+    el.src = '';
+    await el.updateComplete;
+  }
+});

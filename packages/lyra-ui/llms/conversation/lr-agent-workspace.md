@@ -190,7 +190,8 @@ frame), `header-actions` (model selection, settings, export controls).
 Supplying `messages` or `details` suppresses evaluation and mounting of that region's built-in
 fallback; removing the slot content restores it. Messages and tool calls retain a bounded newest
 tail, while retrieval, context, and citation inputs retain a bounded prefix. Localized
-`input-limit` notes disclose the original collection count when admission drops entries. Initial
+`input-limit` notes disclose the original collection count when admission drops entries, and when the
+built-in transcript, which renders the newest 500 messages, leaves earlier ones out. Initial
 and reconnect notices are quiet; a later changed omission is politely announced.
 
 **CSS parts:** `base`, `header`, `heading`, `header-actions`, `body`, `conversation`, `viewport` (the
@@ -231,7 +232,8 @@ component-owned custom property duplicates this, because a `::part()` rule from 
 wins over the shadow stylesheet regardless of specificity.
 
 `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
-reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
+reflected) forwards to the Markdown of each message. Text renders as it streams while its part has
+`state: 'streaming'`, or, for a message with only `text`, while the message has `status: 'streaming'`.
 
 `fenceRenderers?: MarkdownFenceRenderers` (property only) forwards to the Markdown of every message,
 with or without `parts`; see `lr-markdown`. Unset shows fenced blocks as code.

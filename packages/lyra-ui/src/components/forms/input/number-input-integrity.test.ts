@@ -9,7 +9,7 @@ import '../../lr-native-time-input.js';
 import type { LyraNumberInput } from './number-input.class.js';
 import type { LyraNativeTimeInput } from './native-time-input.class.js';
 
-// An authored type (or password attribute) on a fixed-type field stays inert since 39.0.0.
+// An authored type (or password attribute) on a fixed-type field stays inert.
 for (const tag of ['lr-number-input', 'lr-native-time-input']) expectStaleAttribute(tag, 'type');
 
 const part = (el: Element, name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: '由於達到輸入限制，部分心智圖主題已被省略。',
   entityDegree: '連線數',
   entityCommunity: '社群',
-  entityCardPropertiesLimit: '僅顯示前{count}個屬性。',
   focusInGraph: '在圖譜中聚焦',
   focusInGraphWithContext: '在圖譜中聚焦：{label}',
   untitledEntity: '未命名實體',

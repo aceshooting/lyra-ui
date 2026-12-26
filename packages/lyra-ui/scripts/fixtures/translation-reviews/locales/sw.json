@@ -63,10 +63,6 @@
       "rationale": "Coordinate axis letter kept as the conventional Latin symbol, as this catalog does for other axis labels."
     },
     {
-      "messagePath": "chartBubblePointCoordinates",
-      "rationale": "“x {x}, y {y}, radius {radius}” is chart notation or a value/placeholder template; axis symbols, quartile labels, and supplied data retain their conventional forms."
-    },
-    {
       "messagePath": "chartLabeledPoint",
       "rationale": "“{label}: {coordinates}” is chart notation or a value/placeholder template; axis symbols, quartile labels, and supplied data retain their conventional forms."
     },

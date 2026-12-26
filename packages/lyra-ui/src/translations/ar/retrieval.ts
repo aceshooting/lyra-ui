@@ -87,7 +87,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'حُذف بعض موضوعات الخريطة الذهنية لبلوغ حد الإدخال.',
   entityDegree: 'الاتصالات',
   entityCommunity: 'المجتمع',
-  entityCardPropertiesLimit: 'يتم عرض أول {count} خاصية فقط.',
   focusInGraph: 'التركيز في الرسم البياني',
   focusInGraphWithContext: 'التركيز في الرسم البياني: {label}',
   untitledEntity: 'كيان بلا عنوان',

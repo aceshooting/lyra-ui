@@ -171,3 +171,54 @@ test('an inverted boolean without its declared polarity fails the coverage gate'
   const ledger = engineLedger((profile) => { for (const entry of profile.renames) delete entry.polarity; });
   assertFinding(analyzeRenameLedger(ledger, engineInventory()).errors, /declare "polarity": "inverted"/);
 });
+
+test('kept names, re-export lists, removed slots and reported defaults are validated', () => {
+  const shape = (patch) => {
+    const ledger = readRenameLedger();
+    const profile = profileOf(ledger);
+    patch({
+      kept: profile.globals.find((entry) => entry.keptBy),
+      slot: profile.globals.find((entry) => entry.kind === 'slot'),
+      review: profile.moduleReviews.find((entry) => entry.reexportedBy),
+      method: profile.propertyChanges.find((entry) => entry.method),
+      reported: profile.defaults.find((entry) => entry.summary),
+    });
+    return ledger;
+  };
+  const invalid = (patch, pattern) => assertFinding(validateRenameLedgerShape(shape(patch)), pattern);
+  assert.deepEqual(validateRenameLedgerShape(shape(() => {})), []);
+  invalid(({ kept }) => { kept.keptBy = []; }, /keptBy is a list of package subpaths/);
+  invalid(({ slot }) => { slot.keptBy = ['./events']; }, /keptBy is a list of package subpaths, on an export entry/);
+  invalid(({ slot }) => { delete slot.tag; }, /tag must be an lr-\* element name/);
+  invalid(({ slot }) => { slot.to = ''; }, /to must name the replacement/);
+  invalid(({ review }) => { review.reexportedBy = [review.module]; }, /reexportedBy must be a sorted, unique list/);
+  invalid(({ review }) => { review.reexportedBy.reverse(); }, /reexportedBy must be a sorted, unique list/);
+  invalid(({ method }) => { method.method = false; }, /method may only be true/);
+  invalid(({ method }) => { method.attribute = 'set-state'; }, /method may only be true/);
+  invalid(({ reported }) => { reported.summary = 'short'; }, /summary must be a single-line description/);
+
+  const review = profileOf(readRenameLedger()).moduleReviews.find((entry) => entry.name === 'GanttColumn');
+  const surface = {
+    exports: {}, packages: {}, rootBarrel: '', baseElementSource: '', stringKeys: new Set(),
+    registrationsOf: () => ['./components/data', './components/lr-gantt.js', './components/lr-other.js'],
+    exportStatus: (module) => (module === './components/lr-other.js' ? 'absent' : 'present'),
+  };
+  const only = (patch) => ({ profiles: [{ origin: ORIGIN, moduleReviews: [{ ...review, ...patch }], globals: [] }] });
+  assert.deepEqual(analyzeGlobalsSurface(only({}), surface), []);
+  assertFinding(analyzeGlobalsSurface(only({ reexportedBy: ['./components/lr-gantt.js'] }), surface), /GanttColumn: reexportedBy must be/);
+  assertFinding(analyzeGlobalsSurface(only({ reexportedBy: undefined }), surface), /GanttColumn: reexportedBy must be/);
+  assert.deepEqual(analyzeGlobalsSurface(only({ reexportedBy: undefined }), { ...surface, exportStatus: () => 'absent' }), [], 'a removed export has no graph left');
+  const moved = { profiles: [{ origin: ORIGIN, globals: [{ kind: 'export', module: './x.js', from: 'old', to: 'current', keptBy: ['./kept.js'] }] }] };
+  const status = (present) => ({ ...surface, exportStatus: (module, name) => (present.includes(`${module} ${name}`) ? 'present' : 'absent') });
+  assert.deepEqual(analyzeGlobalsSurface(moved, status(['./x.js current', './kept.js old'])), []);
+  assertFinding(analyzeGlobalsSurface(moved, status(['./x.js current'])), /\.\/kept\.js no longer exports old/);
+  assertFinding(analyzeGlobalsSurface(moved, status(['./kept.js old'])), /current is not exported by \.\/x\.js/);
+  assertFinding(analyzeGlobalsSurface(moved, status(['./x.js old', './x.js current', './kept.js old'])), /old is still exported by \.\/x\.js/);
+
+  const reference = buildLyraRenameReference(readRenameLedger(), checkedInventory, {
+    exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  }).join('\n');
+  assert.match(reference, /\| slot \| `<lr-tree-select> slot="error-text"` \| Use slot="error"\. \| Reported only\./);
+  assert.match(reference, /Default changed in Lyra 39 \(reported where the attribute is absent, never inserted\)[\s\S]*`without-images`/);
+  assert.match(reference, /gantt\.class\.js#GanttColumn`, `\.\/components\/data`, `\.\/components\/lr-gantt\.js`/);
+});

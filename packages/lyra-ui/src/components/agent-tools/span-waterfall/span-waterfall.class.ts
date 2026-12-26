@@ -33,6 +33,7 @@ import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } 
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
+import { sourceLoadError } from '../source-load-error.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -233,8 +234,14 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceHostController */
+  @state() private sourceFailed = false;
+  private readonly retrySource = (): void => { this.sourceHost.sync(true); };
   private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => {
+      this.sourceFailed = true;
+      this.announcements.announceAssertive(this.localize('treeSourceError'));
+    },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => SOURCE_QUERY,
@@ -269,6 +276,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const previous = this._treeSource;
     if (value === undefined && previous === undefined) return;
     this._treeSource = value;
+    this.sourceFailed = false;
     this.sourceHost.invalidate({ clearWrapper: true, clearReveal: true });
     this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
@@ -1076,7 +1084,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   override render(): TemplateResult | typeof nothing {
     if (this.treeSource !== undefined) {
       const control = this.sourceControl;
-      if (!control) return nothing;
+      if (!control) return this.sourceFailed ? sourceLoadError(this.localize('treeSourceError'), this.localize('retry'), this.retrySource) : nothing;
       const view = this.viewWindow();
       return html`<div class="source-waterfall">
         ${!this.withoutAxis && control.projection?.rows.count ? this.renderAxis(view) : nothing}

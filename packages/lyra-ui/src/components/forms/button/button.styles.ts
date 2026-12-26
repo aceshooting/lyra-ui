@@ -11,7 +11,6 @@ export const styles = css`
     /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
        --lr-button-size-* override points stay live while defaulting to --lr-form-control-height. */
     --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
-    --_lr-button-resolved-height: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
     --_lr-button-pad-block: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
     --_lr-button-radius: var(--lr-radius-button);
     /* Neutral (default) uses body text for chrome-less appearances so plain/outlined/link stay
@@ -77,6 +76,8 @@ export const styles = css`
     --_lr-button-radius: var(--lr-radius-pill);
   }
   [part~='base'] {
+    /* Resolved here, so a height token set through ::part(base) changes both sizes. */
+    --_lr-button-resolved-height: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
     display: inline-flex;
     position: relative;
     inline-size: var(--lr-button-width, 100%);

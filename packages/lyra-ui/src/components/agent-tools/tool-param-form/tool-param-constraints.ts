@@ -5,6 +5,7 @@ import {
   hasValidToolParamChoiceShape,
   hasValidToolParamTypeScopedKeys,
 } from '../../../internal/tool-param-schema.js';
+import { compileSafePattern, type SafePattern } from '../../../internal/safe-pattern.js';
 import type { ToolParamEnumItems, ToolParamFormProperty, ToolParamStringFormat } from './tool-param-types.js';
 
 export interface ToolParamChoice { readonly value: string; readonly label: string; }
@@ -19,7 +20,6 @@ export type ToolParamConstraintFailure =
   | 'maxItems'
   | 'selection';
 
-const MAX_PATTERN_LENGTH = 512;
 const MAX_COMPILED_PATTERNS = 256;
 const MAX_CONSTRAINT_DEPTH = 8;
 
@@ -32,12 +32,9 @@ const SUPPORTED_REPEATABLE_ITEM_TYPES: ReadonlySet<string> = new Set([
   'array',
 ]);
 
-/** Guards against catastrophic backtracking on untrusted tool schemas (nested quantifiers or backreferences). */
-const NESTED_QUANTIFIER_RE = /\([^()]*[+*][^()]*\)[+*?{]|\\[1-9]/;
-
 const choicesCache = new WeakMap<object, readonly ToolParamChoice[] | undefined>();
 const constraintsCache = new WeakMap<object, boolean>();
-const patternCache = new Map<string, RegExp | null>();
+const patternCache = new Map<string, SafePattern | null>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -60,18 +57,10 @@ export function isRepeatableArrayProperty(property: ToolParamFormProperty): bool
   return !isChoiceArrayProperty(property);
 }
 
-/** Compiles a bounded, safe ECMA-262 regular expression for string `pattern` validation, or returns `null`. */
-function compileSafePattern(pattern: unknown): RegExp | null {
-  if (typeof pattern !== 'string' || pattern.length > MAX_PATTERN_LENGTH) return null;
+/** The memoized safe form of a string `pattern`, or `null` when it cannot be validated safely. */
+function compiledPattern(pattern: string): SafePattern | null {
   if (patternCache.has(pattern)) return patternCache.get(pattern)!;
-  let compiled: RegExp | null = null;
-  if (!NESTED_QUANTIFIER_RE.test(pattern)) {
-    try {
-      compiled = new RegExp(pattern, 'u');
-    } catch {
-      compiled = null;
-    }
-  }
+  const compiled = compileSafePattern(pattern);
   if (patternCache.size >= MAX_COMPILED_PATTERNS) {
     const oldest = patternCache.keys().next().value;
     if (oldest !== undefined) patternCache.delete(oldest);
@@ -149,7 +138,7 @@ function computeValidConstraints(property: ToolParamFormProperty, depth: number)
   }
   if (property.format !== undefined && !TOOL_PARAM_STRING_FORMATS.has(property.format)) return false;
   if (property.pattern !== undefined) {
-    if (type !== 'string' || compileSafePattern(property.pattern) === null) return false;
+    if (type !== 'string' || typeof property.pattern !== 'string' || compiledPattern(property.pattern) === null) return false;
   }
 
   const record = property as unknown as Record<string, unknown>;
@@ -233,7 +222,7 @@ export function toolParamConstraintFailure(
     if (property.maxLength !== undefined && length > property.maxLength) return 'maxLength';
     if (property.format !== undefined && !validFormat(value, property.format)) return 'format';
     if (property.pattern !== undefined) {
-      const regex = compileSafePattern(property.pattern);
+      const regex = compiledPattern(property.pattern);
       if (!regex || !regex.test(value)) return 'pattern';
     }
     const choices = toolParamChoices(property);

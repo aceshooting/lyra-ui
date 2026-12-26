@@ -40,6 +40,7 @@ import {
   EMPTY_TREE_DATA,
   normalizeTreeData,
 } from './tree-data-normalize.js';
+import type { TreeRowHost } from './tree-owner-controller.js';
 import { TreeWindow, TreeWindowRow } from './tree-window.js';
 import {
   collectAllTreeNodes,
@@ -88,7 +89,7 @@ import {
   type TreeSyncHost,
 } from './tree-sync.js';
 import { renderTreeTemplate } from './tree-render.js';
-import { localNameOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, childrenOf, hasAttributeOf, localNameOf, nodeTypeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_treeDefaultLabel } from '../../../internal/default-strings/data.generated.js';
@@ -251,12 +252,16 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     'lr-after-expand',
     'lr-collapse',
     'lr-after-collapse',
+    'lr-lazy-change',
+    'lr-lazy-load',
   ]);
   protected static override readonly identityEventDetailProperties = Object.freeze({
     'lr-expand': Object.freeze(['item']),
     'lr-after-expand': Object.freeze(['item']),
     'lr-collapse': Object.freeze(['item']),
     'lr-after-collapse': Object.freeze(['item']),
+    'lr-lazy-change': Object.freeze(['item']),
+    'lr-lazy-load': Object.freeze(['item']),
     'lr-selection-change': Object.freeze(['selection']),
   });
 
@@ -296,6 +301,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    * @renderController HierarchySourceHostController */
   private readonly sourceHost = new HierarchySourceHostController<LyraTreeNodeData>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => { this.sourceAnnouncer.announceAssertive(this.localize('treeSourceError')); },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     controller: (_runtime, onChange) => ({
@@ -551,7 +557,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private get nodeElements(): LyraTreeItem[] {
     const itemTag = tag('tree-item');
     const result: LyraTreeItem[] = [];
-    for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
+    for (const child of childrenOf(this)) {
       if (child.localName === itemTag) result.push(child as LyraTreeItem);
     }
     return result;
@@ -594,10 +600,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   [TREE_ATTACHED_ITEM](id: string): LyraTreeItem | undefined {
     if (this.window) {
       const row = this.window.get(id);
-      return row && this.window.isDisclosed(row) ? this.window.attach(row) : undefined;
+      return row && this.window.isDisclosed(row) ? this.window.itemFor(row) : undefined;
     }
     const node = this.allNodes().find((candidate) => candidate.nodeId === id);
-    return node && this.attachedItem(node);
+    return node && this.actionItem(node);
   }
 
   /** Opens the ancestors of the data node `id`, scrolls its row into view and focuses it. Resolves
@@ -722,6 +728,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get requestContextSync() { return host.requestContextSync; },
       get onItemFocus() { return host.onItemFocus; },
       get onWindowExclusion() { return host.onWindowExclusion; },
+      get rowHost() { return host.rowHost; },
       get window() { return host.window; },
       set window(value) { host.window = value; },
       get windowUnavailable() { return host.windowUnavailable; },
@@ -762,6 +769,29 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       emitWindowRow: (name, item) => emitTreeWindowRowEvent(host.bulkHost(), name, item),
     };
   }
+
+  /** Stands in for the rows of the window that are not in the document. */
+  private readonly rowHost: TreeRowHost = {
+    element: this,
+    current: (item) => this.window?.isCurrent(item) ?? false,
+    emit: (item, name, detail) => {
+      const window = this.window!;
+      const row = window.rowOf(item)!;
+      if (name === 'lr-node-select') {
+        // Below a closed branch there is no row to select, as in a tree that mounts every row.
+        if (!window.isDisclosed(row)) return undefined;
+        if (row.navigable) this.setActive(row);
+        this.selectNode(row);
+      } else if (name === 'lr-node-toggle' && !row.expanded && window.contains(row, this.activeId) && window.getNavigable(row.nodeId)) {
+        this.setActive(row);
+      }
+      return this.emit(name as keyof LyraTreeEventMap, detail as never);
+    },
+    focus: (item) => {
+      const row = this.window?.getNavigable((item as LyraTreeItem).nodeId);
+      if (row?.element === item) void this.focusNode(row);
+    },
+  };
 
   private readonly onWindowExclusion = (): void => {
     this.exclusionMutationPending = true;
@@ -1071,8 +1101,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       const name = record.attributeName!;
       const target = record.target as Element;
       return name === 'aria-hidden'
-        ? isAriaTrue(record.oldValue) !== isAriaTrue(target.getAttribute(name))
-        : (record.oldValue !== null) !== target.hasAttribute(name);
+        ? isAriaTrue(record.oldValue) !== isAriaTrue(attributeOf(target, name))
+        : (record.oldValue !== null) !== hasAttributeOf(target, name);
     })
       .filter((record) => !this.window || this.window.relevant(record));
     if (records.length === 0) return;
@@ -1082,7 +1112,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const record of records) {
         const target = record.target;
         // nodeType also works across realms after adoption.
-        if (target.nodeType !== 1 || (target as Element).localName !== itemTag) continue;
+        if (nodeTypeOf(target) !== 1 || localNameOf(target) !== itemTag) continue;
         const root = this.rootTreeItemAncestor(target as Element);
         if (root) this.dirtyConfigureRoots.add(root);
       }
@@ -1097,6 +1127,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.armChildObserver();
     // The observer missed any changes while detached. Recompute the tab stop without moving focus.
     if (this.hasUpdated && this.treeSource === undefined) {
+      this.window?.invalidate();
       this.rovingResolvePending = true;
       this.requestUpdate();
     }
@@ -1132,6 +1163,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingReorder = undefined;
     this.activeNode = undefined;
     this.window?.disconnect();
+    this.window?.cancelRequests();
     this.childObserver.clear();
   }
 
@@ -1221,9 +1253,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     if (!node || node.isDisabled) return;
     if (this.isNavigable(node)) this.setActiveNode(node);
     const selected = this.nodeOf(node);
-    if (!selected || !this.updateSelectionFrom(selected)) return;
-    this.emit('lr-selection-change', Object.freeze({ selection: this.selectedItems }));
+    if (selected) this.selectNode(selected);
   };
+
+  private selectNode(node: TreeNode): void {
+    if (!this.updateSelectionFrom(node)) return;
+    this.emit('lr-selection-change', Object.freeze({ selection: this.selectedItems }));
+  }
 
   /**
    * Waits for this tree's own update, any hierarchy sync it scheduled (see `runTreeSync()`), and
@@ -1267,7 +1303,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       rootNodes: () => host.rootNodes(),
       visibleNodes: () => host.visibleNodes(),
       siblingsOf: (node) => host.siblingsOf(node),
-      attachedItem: (node) => host.attachedItem(node),
+      actionItem: (node) => host.actionItem(node),
       focusNode: (node) => host.focusNode(node),
       emitReorder: (detail) => { host.emit('lr-reorder', detail); },
       formatMovedMessage: (label, index, total) =>
@@ -1335,9 +1371,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return this.localize('treeDefaultLabel');
   }
 
-  /** The row's element, in the document so that the events of its own action reach listeners. */
-  private attachedItem(node: TreeNode): LyraTreeItem {
-    return node instanceof TreeWindowRow ? this.window!.attach(node) : node;
+  /** The row's item, ready for an action of its own even when it is not mounted. */
+  private actionItem(node: TreeNode): LyraTreeItem {
+    return node instanceof TreeWindowRow ? this.window!.itemFor(node) : node;
   }
 
   private onTreeKeyDown = (e: KeyboardEvent): void => {
@@ -1404,6 +1440,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         }),
       emptyHeading: () => this.localize('noData'),
       sourceSummary: () => this.sourceHost.summary(),
+      sourceLoadNotice: () => this.sourceHost.loadNotice(this.localize('treeSourceError'), this.localize('retry')),
       localize: (key) => this.localize(key),
       onPointerDown: this.pointerOrder.start,
       onFocusIn: this.onTreeFocusIn,

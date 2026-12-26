@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { live } from 'lit/directives/live.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -33,7 +34,7 @@ import type {
   LyraDatePickerPresetsPlacement,
   LyraDateRangePreset,
 } from './date-picker.class.js';
-import { SYNC_DAY_SLOTS } from './date-picker-templates.js';
+import { SYNC_DAY_SLOTS } from './date-selection-period.js';
 import type { LyraDatePickerGranularity } from './date-selection-period.js';
 
 /** Observes light-DOM `slot="day-YYYY-MM-DD"` children so late day slots forward into the open picker. */
@@ -51,7 +52,7 @@ export class DateInputDaySlotObserver {
     const names = [
       ...new Set(
         Array.from(this.host.children ?? [])
-          .map((child) => child.getAttribute('slot') ?? '')
+          .map((child) => attributeOf(child, 'slot') ?? '')
           .filter((name) => /^day-\d{4}-\d{2}-\d{2}$/.test(name)),
       ),
     ];
@@ -78,7 +79,7 @@ export class DateInputDaySlotObserver {
       const current = [
         ...new Set(
           Array.from(this.host.children ?? [])
-            .map((child) => child.getAttribute('slot') ?? '')
+            .map((child) => attributeOf(child, 'slot') ?? '')
             .filter((name) => /^day-\d{4}-\d{2}-\d{2}$/.test(name)),
         ),
       ].join(' ');

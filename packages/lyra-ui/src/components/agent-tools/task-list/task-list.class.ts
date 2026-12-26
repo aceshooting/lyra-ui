@@ -7,6 +7,7 @@ import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
+import { sourceLoadError } from '../source-load-error.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -65,6 +66,16 @@ const DEEP_NESTING_WARNING = '<lr-task-list>: task nesting deeper than one level
 
 /** Default ceiling on tasks, including direct children, actually mounted into the DOM; see the class doc. */
 const MAX_RENDERED_TASKS = 500;
+
+/** One entry of a windowed list: a task row or the space of the rows that are not mounted. */
+interface VirtualEntry {
+  readonly key: string | symbol;
+  readonly content: TemplateResult;
+}
+const SPACER_START = Symbol('start');
+const SPACER_BEFORE = Symbol('before');
+const SPACER_AFTER = Symbol('after');
+const SPACER_END = Symbol('end');
 
 const canonicalTaskArrays = new WeakSet<object>();
 
@@ -373,8 +384,14 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceHostController */
+  @state() private sourceFailed = false;
+  private readonly retrySource = (): void => { this.sourceHost.sync(true); };
   private readonly sourceHost = new HierarchySourceHostController<TaskItem, TaskListSource>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => {
+      this.sourceFailed = true;
+      this.limitAnnouncements.announceAssertive(this.localize('treeSourceError'));
+    },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => SOURCE_QUERY,
@@ -405,6 +422,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   set treeSource(value: TaskListSource | undefined) {
     const previous = this._treeSource;
     this._treeSource = value;
+    this.sourceFailed = false;
     this.sourceHost.invalidate({ clearWrapper: true });
     this.clearPendingReorder();
     this.previousStatusById.clear();
@@ -862,12 +880,14 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     if (!isHtmlElement(target) || !target.isConnected || target.getAttribute('part') !== 'item') return;
     const id = target.dataset['id'];
     if (id === undefined) return;
-    const rows = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]'));
-    const next = resolveListMove(event, { current: rows.indexOf(target),
-      count: rows.length, orientation: 'vertical', wrap: false, clamp: true });
+    this.visibleTaskItems();
+    // Every task counts, not only the mounted window of a long list.
+    const ids = [...this.renderedProjection!.visibleIds];
+    const next = resolveListMove(event, { current: ids.indexOf(id),
+      count: ids.length, orientation: 'vertical', wrap: false, clamp: true });
     if (next !== null) {
       event.preventDefault();
-      rows[next]!.focus();
+      this.moveFocusTo(ids[next]!);
       return;
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || event.keyCode === 229) return;
@@ -924,6 +944,36 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       { force: true },
     );
     if (restoreFocus) this.focusItem(pending.id);
+  }
+
+  /** Focuses a task, first moving the mounted window to it when it lies outside. */
+  private moveFocusTo(id: string): void {
+    const projection = this.renderedProjection!;
+    if (this.isVirtualized()) {
+      const index = this.topItemIndex(id);
+      const { start, end } = this.virtualRange(projection.items, projection.totalNodes);
+      if (index < start || index >= end) {
+        this.rovingItemId = id;
+        this.virtualWindowStart = Math.max(0, index - 4);
+        void this.updateComplete.then(() => { if (this.rovingItemId === id) this.focusItem(id); });
+        return;
+      }
+    }
+    this.focusItem(id);
+  }
+
+  /** The position of the top-level task that is, or contains, `id`; -1 without one. */
+  private topItemIndex(id: string | undefined): number {
+    if (id === undefined) return -1;
+    const topId = this.taskModel().entryById.get(id)?.parentId ?? id;
+    return this.renderedProjection!.items.findIndex((item) => item.id === topId);
+  }
+
+  private virtualRange(items: readonly TaskItem[], totalNodes: number): { start: number; end: number; itemHeight: number } {
+    const itemHeight = this.estimatedTopItemHeight(items, totalNodes);
+    const visibleCount = Math.max(1, Math.ceil(this.virtualViewportHeight / itemHeight));
+    const start = Math.max(0, Math.min(items.length - 1, this.virtualWindowStart));
+    return { start, end: Math.min(items.length, start + visibleCount + 8), itemHeight };
   }
 
   private focusItem(id: string): void {
@@ -1083,18 +1133,28 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
         ? html`${repeat(renderedItems, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}`
         : html`${renderedItems.map((item) => this.renderItem(item, 0, canReorder, statusLabels))}`;
     }
-    const itemHeight = this.estimatedTopItemHeight(renderedItems, projection.totalNodes);
-    const visibleCount = Math.max(1, Math.ceil(this.virtualViewportHeight / itemHeight));
-    const start = Math.max(0, Math.min(renderedItems.length - 1, this.virtualWindowStart));
-    const end = Math.min(renderedItems.length, start + visibleCount + 8);
-    const slice = renderedItems.slice(start, end);
-    const topHeight = start * itemHeight;
-    const bottomHeight = (renderedItems.length - end) * itemHeight;
-    return html`${topHeight > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topHeight}px` })}></div>`
-      : nothing}${repeat(slice, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}${bottomHeight > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomHeight}px` })}></div>`
-      : nothing}`;
+    const { start, end, itemHeight } = this.virtualRange(renderedItems, projection.totalNodes);
+    // The row that owns the tab stop stays mounted, at its own place, while it is scrolled away.
+    const pinned = canReorder ? this.topItemIndex(this.rovingItemId) : -1;
+    const row = (index: number): VirtualEntry => ({
+      key: renderedItems[index]!.id,
+      content: this.renderItem(renderedItems[index]!, 0, canReorder, statusLabels),
+    });
+    const spacer = (key: symbol, from: number, to: number): VirtualEntry[] => to > from ? [{
+      key,
+      content: html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${(to - from) * itemHeight}px` })}></div>`,
+    }] : [];
+    const before = pinned >= 0 && pinned < start;
+    const after = pinned >= end;
+    const entries = [
+      ...spacer(SPACER_START, 0, before ? pinned : start),
+      ...(before ? [row(pinned), ...spacer(SPACER_BEFORE, pinned + 1, start)] : []),
+      ...renderedItems.slice(start, end).map((_item, offset) => row(start + offset)),
+      ...(after ? [...spacer(SPACER_AFTER, end, pinned), row(pinned)] : []),
+      ...spacer(SPACER_END, after ? pinned + 1 : end, renderedItems.length),
+    ];
+    // One keyed list in task order: a row that becomes pinned keeps its element and its focus.
+    return html`${repeat(entries, (entry) => entry.key, (entry) => entry.content)}`;
   }
 
   override render(): TemplateResult {
@@ -1178,7 +1238,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
           ${item.detail ? html`<span part="item-detail">${item.detail}</span>` : nothing}
           <slot name=${`detail-${item.id}`}></slot>
         </span>`,
-      }) ?? nothing;
+      }) ?? (this.sourceFailed ? sourceLoadError(this.localize('treeSourceError'), this.localize('retry'), this.retrySource) : nothing);
   }
 }
 

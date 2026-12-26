@@ -13,3 +13,13 @@
 - `lr-lite-chart`: the reading line of the canvas renderer is hidden while a pointer selects or moves a range.
 - `lr-retrieval-results`: the selection checkboxes appear in a long list that was first rendered while hidden.
 - `lr-chart`: `exportData()` and `snapshotPng()` use the latest `preparedData` when it was replaced several times within one frame.
+- `lr-chart` and its typed charts: when the chart's own code cannot load, the chart shows and announces a localized message and keeps its data table instead of loading for ever; the next update tries again. When only the zoom, data-label or annotation code cannot load, the chart is drawn without that feature and says so. `revealSourcePoint()` resolves `false` instead of rejecting.
+- `lr-chart`, `lr-scatter-chart` and `lr-bubble-chart`: spatial `preparedData` no longer shows an error when its code arrives before the canvas code.
+- `lr-lite-chart`: when the canvas code cannot load, the marks are drawn as SVG instead of leaving the plot empty. When the zoom or time-axis code cannot load, the chart says so.
+- `lr-lite-chart`: bars with `bar-slot-width` stay aligned with their labels in dense charts and with `renderer="canvas"`; such a chart is drawn as SVG.
+- `lr-lite-chart`: under RTL, the arrow keys on a canvas scatter chart move in the direction of the key, as they do on the SVG chart.
+- `lr-flame-graph`: moving or reattaching the element repaints it with the current theme, and the search summary counts only the frames in the zoomed branch.
+- `lr-heatmap` and `lr-sequence-strip`: a failure to load the code for `matrixSource` or `source` is announced.
+- `lr-choropleth`: a map whose coordinates pass ±180° or ±90° by a rounding error is drawn instead of refused.
+- `lr-knowledge-graph-explorer`: when the code of the path or of the node details cannot load, it shows and announces a localized message, and the next path or node tries again.
+- `lr-heatmap` and `lr-sequence-strip`: when the code for a source cannot load, other updates no longer wait for another download. A new source, a reveal, a reconnection or Retry asks again.

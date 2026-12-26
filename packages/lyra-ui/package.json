@@ -403,18 +403,22 @@
     },
     "./components/lr-activity-feed.js": {
       "types": "./dist/components/lr-activity-feed.d.ts",
+      "node": "./dist/ssr/activity-feed.js",
       "default": "./dist/components/lr-activity-feed.js"
     },
     "./components/lr-agent-eval-dashboard.js": {
       "types": "./dist/components/lr-agent-eval-dashboard.d.ts",
+      "node": "./dist/ssr/agent-eval-dashboard.js",
       "default": "./dist/components/lr-agent-eval-dashboard.js"
     },
     "./components/lr-agent-question.js": {
       "types": "./dist/components/lr-agent-question.d.ts",
+      "node": "./dist/ssr/agent-question.js",
       "default": "./dist/components/lr-agent-question.js"
     },
     "./components/lr-agent-run.js": {
       "types": "./dist/components/lr-agent-run.d.ts",
+      "node": "./dist/ssr/agent-run.js",
       "default": "./dist/components/lr-agent-run.js"
     },
     "./components/lr-agent-trace.js": {
@@ -424,6 +428,7 @@
     "./components/lr-agent-workspace-core.js": "./dist/components/lr-agent-workspace-core.js",
     "./components/lr-agent-workspace.js": {
       "types": "./dist/components/lr-agent-workspace.d.ts",
+      "node": "./dist/ssr/agent-workspace.js",
       "default": "./dist/components/lr-agent-workspace.js"
     },
     "./components/lr-alert.js": {
@@ -452,6 +457,7 @@
     },
     "./components/lr-approval-queue.js": {
       "types": "./dist/components/lr-approval-queue.d.ts",
+      "node": "./dist/ssr/approval-queue.js",
       "default": "./dist/components/lr-approval-queue.js"
     },
     "./components/lr-archive-viewer.js": {
@@ -468,6 +474,7 @@
     },
     "./components/lr-attachment-trigger.js": {
       "types": "./dist/components/lr-attachment-trigger.d.ts",
+      "node": "./dist/ssr/attachment-trigger.js",
       "default": "./dist/components/lr-attachment-trigger.js"
     },
     "./components/lr-audio-player.js": {
@@ -484,6 +491,7 @@
     },
     "./components/lr-av-player.js": {
       "types": "./dist/components/lr-av-player.d.ts",
+      "node": "./dist/ssr/av-player.js",
       "default": "./dist/components/lr-av-player.js"
     },
     "./components/lr-avatar-group.js": {
@@ -504,6 +512,7 @@
     },
     "./components/lr-bar-chart.js": {
       "types": "./dist/components/lr-bar-chart.d.ts",
+      "node": "./dist/ssr/bar-chart.js",
       "default": "./dist/components/lr-bar-chart.js"
     },
     "./components/lr-bar-list.js": {
@@ -524,6 +533,7 @@
     },
     "./components/lr-box-plot.js": {
       "types": "./dist/components/lr-box-plot.d.ts",
+      "node": "./dist/ssr/box-plot.js",
       "default": "./dist/components/lr-box-plot.js"
     },
     "./components/lr-branch-picker.js": {
@@ -544,6 +554,7 @@
     },
     "./components/lr-bubble-chart.js": {
       "types": "./dist/components/lr-bubble-chart.d.ts",
+      "node": "./dist/ssr/bubble-chart.js",
       "default": "./dist/components/lr-bubble-chart.js"
     },
     "./components/lr-budget-meter.js": {
@@ -596,6 +607,7 @@
     },
     "./components/lr-chart.js": {
       "types": "./dist/components/lr-chart.d.ts",
+      "node": "./dist/ssr/chart.js",
       "default": "./dist/components/lr-chart.js"
     },
     "./components/lr-chat-composer.js": {
@@ -640,6 +652,7 @@
     },
     "./components/lr-chunk-inspector.js": {
       "types": "./dist/components/lr-chunk-inspector.d.ts",
+      "node": "./dist/ssr/chunk-inspector.js",
       "default": "./dist/components/lr-chunk-inspector.js"
     },
     "./components/lr-citation-badge.js": {
@@ -692,10 +705,12 @@
     },
     "./components/lr-condition-builder.js": {
       "types": "./dist/components/lr-condition-builder.d.ts",
+      "node": "./dist/ssr/condition-builder.js",
       "default": "./dist/components/lr-condition-builder.js"
     },
     "./components/lr-confirm-bar.js": {
       "types": "./dist/components/lr-confirm-bar.d.ts",
+      "node": "./dist/ssr/confirm-bar.js",
       "default": "./dist/components/lr-confirm-bar.js"
     },
     "./components/lr-connector-manager.js": {
@@ -708,6 +723,7 @@
     },
     "./components/lr-context-inspector.js": {
       "types": "./dist/components/lr-context-inspector.d.ts",
+      "node": "./dist/ssr/context-inspector.js",
       "default": "./dist/components/lr-context-inspector.js"
     },
     "./components/lr-context-menu.js": {
@@ -748,14 +764,17 @@
     },
     "./components/lr-dashboard-grid.js": {
       "types": "./dist/components/lr-dashboard-grid.d.ts",
+      "node": "./dist/ssr/dashboard-grid.js",
       "default": "./dist/components/lr-dashboard-grid.js"
     },
     "./components/lr-data-grid.js": {
       "types": "./dist/components/lr-data-grid.d.ts",
+      "node": "./dist/ssr/data-grid.js",
       "default": "./dist/components/lr-data-grid.js"
     },
     "./components/lr-data-view.js": {
       "types": "./dist/components/lr-data-view.d.ts",
+      "node": "./dist/ssr/data-view.js",
       "default": "./dist/components/lr-data-view.js"
     },
     "./components/lr-dataset-viewer.js": {
@@ -764,10 +783,12 @@
     },
     "./components/lr-date-input.js": {
       "types": "./dist/components/lr-date-input.d.ts",
+      "node": "./dist/ssr/date-input.js",
       "default": "./dist/components/lr-date-input.js"
     },
     "./components/lr-date-picker.js": {
       "types": "./dist/components/lr-date-picker.d.ts",
+      "node": "./dist/ssr/date-picker.js",
       "default": "./dist/components/lr-date-picker.js"
     },
     "./components/lr-date-time-input.js": {
@@ -776,6 +797,7 @@
     },
     "./components/lr-description-list.js": {
       "types": "./dist/components/lr-description-list.d.ts",
+      "node": "./dist/ssr/description-list.js",
       "default": "./dist/components/lr-description-list.js"
     },
     "./components/lr-details.js": {
@@ -792,6 +814,7 @@
     },
     "./components/lr-diff-view.js": {
       "types": "./dist/components/lr-diff-view.d.ts",
+      "node": "./dist/ssr/diff-view.js",
       "default": "./dist/components/lr-diff-view.js"
     },
     "./components/lr-divider.js": {
@@ -804,18 +827,22 @@
     },
     "./components/lr-document-compare.js": {
       "types": "./dist/components/lr-document-compare.d.ts",
+      "node": "./dist/ssr/document-compare.js",
       "default": "./dist/components/lr-document-compare.js"
     },
     "./components/lr-document-library.js": {
       "types": "./dist/components/lr-document-library.d.ts",
+      "node": "./dist/ssr/document-library.js",
       "default": "./dist/components/lr-document-library.js"
     },
     "./components/lr-document-preview.js": {
       "types": "./dist/components/lr-document-preview.d.ts",
+      "node": "./dist/ssr/document-preview.js",
       "default": "./dist/components/lr-document-preview.js"
     },
     "./components/lr-document-viewer.js": {
       "types": "./dist/components/lr-document-viewer.d.ts",
+      "node": "./dist/ssr/document-viewer.js",
       "default": "./dist/components/lr-document-viewer.js"
     },
     "./components/lr-docx-viewer.js": {
@@ -824,6 +851,7 @@
     },
     "./components/lr-doughnut-chart.js": {
       "types": "./dist/components/lr-doughnut-chart.d.ts",
+      "node": "./dist/ssr/doughnut-chart.js",
       "default": "./dist/components/lr-doughnut-chart.js"
     },
     "./components/lr-drawer.js": {
@@ -832,6 +860,7 @@
     },
     "./components/lr-drilldown-panel.js": {
       "types": "./dist/components/lr-drilldown-panel.d.ts",
+      "node": "./dist/ssr/drilldown-panel.js",
       "default": "./dist/components/lr-drilldown-panel.js"
     },
     "./components/lr-drop-zone.js": {
@@ -880,6 +909,7 @@
     },
     "./components/lr-entity-card.js": {
       "types": "./dist/components/lr-entity-card.d.ts",
+      "node": "./dist/ssr/entity-card.js",
       "default": "./dist/components/lr-entity-card.js"
     },
     "./components/lr-entity-chip.js": {
@@ -888,22 +918,27 @@
     },
     "./components/lr-entity-dossier.js": {
       "types": "./dist/components/lr-entity-dossier.d.ts",
+      "node": "./dist/ssr/entity-dossier.js",
       "default": "./dist/components/lr-entity-dossier.js"
     },
     "./components/lr-env-list.js": {
       "types": "./dist/components/lr-env-list.d.ts",
+      "node": "./dist/ssr/env-list.js",
       "default": "./dist/components/lr-env-list.js"
     },
     "./components/lr-eval-dataset.js": {
       "types": "./dist/components/lr-eval-dataset.d.ts",
+      "node": "./dist/ssr/eval-dataset.js",
       "default": "./dist/components/lr-eval-dataset.js"
     },
     "./components/lr-eval-result.js": {
       "types": "./dist/components/lr-eval-result.d.ts",
+      "node": "./dist/ssr/eval-result.js",
       "default": "./dist/components/lr-eval-result.js"
     },
     "./components/lr-eval-run.js": {
       "types": "./dist/components/lr-eval-run.d.ts",
+      "node": "./dist/ssr/eval-run.js",
       "default": "./dist/components/lr-eval-run.js"
     },
     "./components/lr-export-button.js": {
@@ -920,10 +955,12 @@
     },
     "./components/lr-file-tree.js": {
       "types": "./dist/components/lr-file-tree.d.ts",
+      "node": "./dist/ssr/file-tree.js",
       "default": "./dist/components/lr-file-tree.js"
     },
     "./components/lr-filter-bar.js": {
       "types": "./dist/components/lr-filter-bar.d.ts",
+      "node": "./dist/ssr/filter-bar.js",
       "default": "./dist/components/lr-filter-bar.js"
     },
     "./components/lr-flag.js": {
@@ -989,6 +1026,7 @@
     },
     "./components/lr-geojson-viewer.js": {
       "types": "./dist/components/lr-geojson-viewer.d.ts",
+      "node": "./dist/ssr/geojson-viewer.js",
       "default": "./dist/components/lr-geojson-viewer.js"
     },
     "./components/lr-graph-legend.js": {
@@ -1001,10 +1039,12 @@
     },
     "./components/lr-graph.js": {
       "types": "./dist/components/lr-graph.d.ts",
+      "node": "./dist/ssr/graph.js",
       "default": "./dist/components/lr-graph.js"
     },
     "./components/lr-grounding-summary.js": {
       "types": "./dist/components/lr-grounding-summary.d.ts",
+      "node": "./dist/ssr/grounding-summary.js",
       "default": "./dist/components/lr-grounding-summary.js"
     },
     "./components/lr-handoff-divider.js": {
@@ -1025,6 +1065,7 @@
     },
     "./components/lr-histogram-core.js": {
       "types": "./dist/components/lr-histogram-core.d.ts",
+      "node": "./dist/ssr/histogram-core.js",
       "default": "./dist/components/lr-histogram-core.js"
     },
     "./components/lr-histogram.js": {
@@ -1050,6 +1091,7 @@
     },
     "./components/lr-image-editor.js": {
       "types": "./dist/components/lr-image-editor.d.ts",
+      "node": "./dist/ssr/image-editor.js",
       "default": "./dist/components/lr-image-editor.js"
     },
     "./components/lr-image-viewer.js": {
@@ -1062,6 +1104,7 @@
     },
     "./components/lr-ingestion-queue.js": {
       "types": "./dist/components/lr-ingestion-queue.d.ts",
+      "node": "./dist/ssr/ingestion-queue.js",
       "default": "./dist/components/lr-ingestion-queue.js"
     },
     "./components/lr-input.js": {
@@ -1078,6 +1121,7 @@
     },
     "./components/lr-json-viewer.js": {
       "types": "./dist/components/lr-json-viewer.d.ts",
+      "node": "./dist/ssr/json-viewer.js",
       "default": "./dist/components/lr-json-viewer.js"
     },
     "./components/lr-kanban.js": {
@@ -1094,14 +1138,17 @@
     },
     "./components/lr-knowledge-base-admin.js": {
       "types": "./dist/components/lr-knowledge-base-admin.d.ts",
+      "node": "./dist/ssr/knowledge-base-admin.js",
       "default": "./dist/components/lr-knowledge-base-admin.js"
     },
     "./components/lr-knowledge-base.js": {
       "types": "./dist/components/lr-knowledge-base.d.ts",
+      "node": "./dist/ssr/knowledge-base.js",
       "default": "./dist/components/lr-knowledge-base.js"
     },
     "./components/lr-knowledge-graph-explorer.js": {
       "types": "./dist/components/lr-knowledge-graph-explorer.d.ts",
+      "node": "./dist/ssr/knowledge-graph-explorer.js",
       "default": "./dist/components/lr-knowledge-graph-explorer.js"
     },
     "./components/lr-known-date.js": {
@@ -1118,6 +1165,7 @@
     },
     "./components/lr-line-chart.js": {
       "types": "./dist/components/lr-line-chart.d.ts",
+      "node": "./dist/ssr/line-chart.js",
       "default": "./dist/components/lr-line-chart.js"
     },
     "./components/lr-lite-chart.js": {
@@ -1143,6 +1191,7 @@
     },
     "./components/lr-map.js": {
       "types": "./dist/components/lr-map.d.ts",
+      "node": "./dist/ssr/map.js",
       "default": "./dist/components/lr-map.js"
     },
     "./components/lr-markdown-core.js": {
@@ -1151,6 +1200,7 @@
     },
     "./components/lr-markdown-editor.js": {
       "types": "./dist/components/lr-markdown-editor.d.ts",
+      "node": "./dist/ssr/markdown-editor.js",
       "default": "./dist/components/lr-markdown-editor.js"
     },
     "./components/lr-markdown.js": {
@@ -1171,6 +1221,7 @@
     },
     "./components/lr-memory-panel.js": {
       "types": "./dist/components/lr-memory-panel.d.ts",
+      "node": "./dist/ssr/memory-panel.js",
       "default": "./dist/components/lr-memory-panel.js"
     },
     "./components/lr-mention-popover.js": {
@@ -1199,18 +1250,22 @@
     },
     "./components/lr-message-actions.js": {
       "types": "./dist/components/lr-message-actions.d.ts",
+      "node": "./dist/ssr/message-actions.js",
       "default": "./dist/components/lr-message-actions.js"
     },
     "./components/lr-message-feedback.js": {
       "types": "./dist/components/lr-message-feedback.d.ts",
+      "node": "./dist/ssr/message-feedback.js",
       "default": "./dist/components/lr-message-feedback.js"
     },
     "./components/lr-message-parts.js": {
       "types": "./dist/components/lr-message-parts.d.ts",
+      "node": "./dist/ssr/message-parts.js",
       "default": "./dist/components/lr-message-parts.js"
     },
     "./components/lr-mind-map.js": {
       "types": "./dist/components/lr-mind-map.d.ts",
+      "node": "./dist/ssr/mind-map.js",
       "default": "./dist/components/lr-mind-map.js"
     },
     "./components/lr-model-select.js": {
@@ -1247,6 +1302,7 @@
     },
     "./components/lr-neighbor-list.js": {
       "types": "./dist/components/lr-neighbor-list.d.ts",
+      "node": "./dist/ssr/neighbor-list.js",
       "default": "./dist/components/lr-neighbor-list.js"
     },
     "./components/lr-node-palette.js": {
@@ -1255,10 +1311,12 @@
     },
     "./components/lr-notebook-viewer.js": {
       "types": "./dist/components/lr-notebook-viewer.d.ts",
+      "node": "./dist/ssr/notebook-viewer.js",
       "default": "./dist/components/lr-notebook-viewer.js"
     },
     "./components/lr-notification-list.js": {
       "types": "./dist/components/lr-notification-list.d.ts",
+      "node": "./dist/ssr/notification-list.js",
       "default": "./dist/components/lr-notification-list.js"
     },
     "./components/lr-number-input.js": {
@@ -1271,6 +1329,7 @@
     },
     "./components/lr-openapi-viewer.js": {
       "types": "./dist/components/lr-openapi-viewer.d.ts",
+      "node": "./dist/ssr/openapi-viewer.js",
       "default": "./dist/components/lr-openapi-viewer.js"
     },
     "./components/lr-option.js": {
@@ -1295,6 +1354,7 @@
     },
     "./components/lr-pagination.js": {
       "types": "./dist/components/lr-pagination.d.ts",
+      "node": "./dist/ssr/pagination.js",
       "default": "./dist/components/lr-pagination.js"
     },
     "./components/lr-pan-zoom.js": {
@@ -1307,10 +1367,12 @@
     },
     "./components/lr-pdf-viewer.js": {
       "types": "./dist/components/lr-pdf-viewer.d.ts",
+      "node": "./dist/ssr/pdf-viewer.js",
       "default": "./dist/components/lr-pdf-viewer.js"
     },
     "./components/lr-period-picker.js": {
       "types": "./dist/components/lr-period-picker.d.ts",
+      "node": "./dist/ssr/period-picker.js",
       "default": "./dist/components/lr-period-picker.js"
     },
     "./components/lr-permission-grant.js": {
@@ -1323,10 +1385,12 @@
     },
     "./components/lr-phone-input.js": {
       "types": "./dist/components/lr-phone-input.d.ts",
+      "node": "./dist/ssr/phone-input.js",
       "default": "./dist/components/lr-phone-input.js"
     },
     "./components/lr-pie-chart.js": {
       "types": "./dist/components/lr-pie-chart.d.ts",
+      "node": "./dist/ssr/pie-chart.js",
       "default": "./dist/components/lr-pie-chart.js"
     },
     "./components/lr-pivot-table.js": {
@@ -1335,10 +1399,12 @@
     },
     "./components/lr-polar-area-chart.js": {
       "types": "./dist/components/lr-polar-area-chart.d.ts",
+      "node": "./dist/ssr/polar-area-chart.js",
       "default": "./dist/components/lr-polar-area-chart.js"
     },
     "./components/lr-policy-summary.js": {
       "types": "./dist/components/lr-policy-summary.d.ts",
+      "node": "./dist/ssr/policy-summary.js",
       "default": "./dist/components/lr-policy-summary.js"
     },
     "./components/lr-poll-status.js": {
@@ -1367,6 +1433,7 @@
     },
     "./components/lr-prompt-input.js": {
       "types": "./dist/components/lr-prompt-input.d.ts",
+      "node": "./dist/ssr/prompt-input.js",
       "default": "./dist/components/lr-prompt-input.js"
     },
     "./components/lr-prompt-queue.js": {
@@ -1379,6 +1446,7 @@
     },
     "./components/lr-provenance-panel.js": {
       "types": "./dist/components/lr-provenance-panel.d.ts",
+      "node": "./dist/ssr/provenance-panel.js",
       "default": "./dist/components/lr-provenance-panel.js"
     },
     "./components/lr-push-to-talk.js": {
@@ -1391,6 +1459,7 @@
     },
     "./components/lr-radar-chart.js": {
       "types": "./dist/components/lr-radar-chart.d.ts",
+      "node": "./dist/ssr/radar-chart.js",
       "default": "./dist/components/lr-radar-chart.js"
     },
     "./components/lr-radial-bar.js": {
@@ -1411,10 +1480,12 @@
     },
     "./components/lr-rag-answer.js": {
       "types": "./dist/components/lr-rag-answer.d.ts",
+      "node": "./dist/ssr/rag-answer.js",
       "default": "./dist/components/lr-rag-answer.js"
     },
     "./components/lr-rag-eval-dashboard.js": {
       "types": "./dist/components/lr-rag-eval-dashboard.d.ts",
+      "node": "./dist/ssr/rag-eval-dashboard.js",
       "default": "./dist/components/lr-rag-eval-dashboard.js"
     },
     "./components/lr-random-content.js": {
@@ -1471,10 +1542,12 @@
     },
     "./components/lr-retrieval-results.js": {
       "types": "./dist/components/lr-retrieval-results.d.ts",
+      "node": "./dist/ssr/retrieval-results.js",
       "default": "./dist/components/lr-retrieval-results.js"
     },
     "./components/lr-retrieval-search.js": {
       "types": "./dist/components/lr-retrieval-search.d.ts",
+      "node": "./dist/ssr/retrieval-search.js",
       "default": "./dist/components/lr-retrieval-search.js"
     },
     "./components/lr-retrieval-trace.js": {
@@ -1487,6 +1560,7 @@
     },
     "./components/lr-rubric-form.js": {
       "types": "./dist/components/lr-rubric-form.d.ts",
+      "node": "./dist/ssr/rubric-form.js",
       "default": "./dist/components/lr-rubric-form.js"
     },
     "./components/lr-sankey.js": {
@@ -1495,6 +1569,7 @@
     },
     "./components/lr-scatter-chart.js": {
       "types": "./dist/components/lr-scatter-chart.d.ts",
+      "node": "./dist/ssr/scatter-chart.js",
       "default": "./dist/components/lr-scatter-chart.js"
     },
     "./components/lr-scheduler.js": {
@@ -1559,6 +1634,7 @@
     },
     "./components/lr-source-picker.js": {
       "types": "./dist/components/lr-source-picker.d.ts",
+      "node": "./dist/ssr/source-picker.js",
       "default": "./dist/components/lr-source-picker.js"
     },
     "./components/lr-span-waterfall.js": {
@@ -1579,6 +1655,7 @@
     },
     "./components/lr-spreadsheet-viewer.js": {
       "types": "./dist/components/lr-spreadsheet-viewer.d.ts",
+      "node": "./dist/ssr/spreadsheet-viewer.js",
       "default": "./dist/components/lr-spreadsheet-viewer.js"
     },
     "./components/lr-stack-trace.js": {
@@ -1599,18 +1676,22 @@
     },
     "./components/lr-stream-status.js": {
       "types": "./dist/components/lr-stream-status.d.ts",
+      "node": "./dist/ssr/stream-status.js",
       "default": "./dist/components/lr-stream-status.js"
     },
     "./components/lr-streaming-text-core.js": {
       "types": "./dist/components/lr-streaming-text-core.d.ts",
+      "node": "./dist/ssr/streaming-text-core.js",
       "default": "./dist/components/lr-streaming-text-core.js"
     },
     "./components/lr-streaming-text.js": {
       "types": "./dist/components/lr-streaming-text.d.ts",
+      "node": "./dist/ssr/streaming-text.js",
       "default": "./dist/components/lr-streaming-text.js"
     },
     "./components/lr-style-panel.js": {
       "types": "./dist/components/lr-style-panel.d.ts",
+      "node": "./dist/ssr/style-panel.js",
       "default": "./dist/components/lr-style-panel.js"
     },
     "./components/lr-subagent-panel.js": {
@@ -1619,6 +1700,7 @@
     },
     "./components/lr-suggestion-chips.js": {
       "types": "./dist/components/lr-suggestion-chips.d.ts",
+      "node": "./dist/ssr/suggestion-chips.js",
       "default": "./dist/components/lr-suggestion-chips.js"
     },
     "./components/lr-svg-viewer.js": {
@@ -1636,6 +1718,7 @@
     },
     "./components/lr-tab-group.js": {
       "types": "./dist/components/lr-tab-group.d.ts",
+      "node": "./dist/ssr/tab-group.js",
       "default": "./dist/components/lr-tab-group.js"
     },
     "./components/lr-tab-panel.js": {
@@ -1648,6 +1731,7 @@
     },
     "./components/lr-table.js": {
       "types": "./dist/components/lr-table.d.ts",
+      "node": "./dist/ssr/table.js",
       "default": "./dist/components/lr-table.js"
     },
     "./components/lr-tag.js": {
@@ -1664,6 +1748,7 @@
     },
     "./components/lr-test-results.js": {
       "types": "./dist/components/lr-test-results.d.ts",
+      "node": "./dist/ssr/test-results.js",
       "default": "./dist/components/lr-test-results.js"
     },
     "./components/lr-textarea.js": {
@@ -1676,6 +1761,7 @@
     },
     "./components/lr-thread-list.js": {
       "types": "./dist/components/lr-thread-list.d.ts",
+      "node": "./dist/ssr/thread-list.js",
       "default": "./dist/components/lr-thread-list.js"
     },
     "./components/lr-tile-map.js": {
@@ -1716,6 +1802,7 @@
     },
     "./components/lr-todo-list.js": {
       "types": "./dist/components/lr-todo-list.d.ts",
+      "node": "./dist/ssr/todo-list.js",
       "default": "./dist/components/lr-todo-list.js"
     },
     "./components/lr-toggle-group.js": {
@@ -1732,6 +1819,7 @@
     },
     "./components/lr-tool-approval-dialog.js": {
       "types": "./dist/components/lr-tool-approval-dialog.d.ts",
+      "node": "./dist/ssr/tool-approval-dialog.js",
       "default": "./dist/components/lr-tool-approval-dialog.js"
     },
     "./components/lr-tool-call-block.js": {
@@ -1745,6 +1833,7 @@
     },
     "./components/lr-tool-param-form.js": {
       "types": "./dist/components/lr-tool-param-form.d.ts",
+      "node": "./dist/ssr/tool-param-form.js",
       "default": "./dist/components/lr-tool-param-form.js"
     },
     "./components/lr-tool-result-dialog.js": {
@@ -1762,6 +1851,7 @@
     },
     "./components/lr-tool-timeline.js": {
       "types": "./dist/components/lr-tool-timeline.d.ts",
+      "node": "./dist/ssr/tool-timeline.js",
       "default": "./dist/components/lr-tool-timeline.js"
     },
     "./components/lr-tooltip.js": {
@@ -1786,6 +1876,7 @@
     },
     "./components/lr-transfer-manager.js": {
       "types": "./dist/components/lr-transfer-manager.d.ts",
+      "node": "./dist/ssr/transfer-manager.js",
       "default": "./dist/components/lr-transfer-manager.js"
     },
     "./components/lr-tree-item.js": {
@@ -1842,6 +1933,7 @@
     },
     "./components/lr-widget-renderer.js": {
       "types": "./dist/components/lr-widget-renderer.d.ts",
+      "node": "./dist/ssr/widget-renderer.js",
       "default": "./dist/components/lr-widget-renderer.js"
     },
     "./components/lr-widget.js": {
@@ -1854,6 +1946,7 @@
     },
     "./components/lr-xml-viewer.js": {
       "types": "./dist/components/lr-xml-viewer.d.ts",
+      "node": "./dist/ssr/xml-viewer.js",
       "default": "./dist/components/lr-xml-viewer.js"
     },
     "./components/lr-zoomable-frame.js": {
@@ -2285,13 +2378,7 @@
     "./dist/looks/shadcn.css",
     "./dist/looks/terminal.css",
     "./dist/preferences.css",
-    "./dist/ssr/all.js",
-    "./dist/ssr/flow-canvas.js",
-    "./dist/ssr/histogram.js",
-    "./dist/ssr/lite-chart.js",
-    "./dist/ssr/swatch-picker.js",
-    "./dist/ssr/tool-call-block.js",
-    "./dist/ssr/tool-result-view.js",
+    "./dist/ssr/*.js",
     "./dist/styles/design-tokens.css",
     "./dist/styles/native.css",
     "./dist/styles/palette.css",
@@ -2369,13 +2456,7 @@
     "./src/looks/shadcn.css",
     "./src/looks/terminal.css",
     "./src/preferences.css",
-    "./src/ssr/all.ts",
-    "./src/ssr/flow-canvas.ts",
-    "./src/ssr/histogram.ts",
-    "./src/ssr/lite-chart.ts",
-    "./src/ssr/swatch-picker.ts",
-    "./src/ssr/tool-call-block.ts",
-    "./src/ssr/tool-result-view.ts",
+    "./src/ssr/*.ts",
     "./src/styles/design-tokens.css",
     "./src/styles/native.css",
     "./src/styles/palette.css",

@@ -1,6 +1,7 @@
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 import { isHtmlElement, isSvgElement } from './dom-guards.js';
 import { isNativeAction } from './focus-candidates.js';
+import { attributeOf, hasAttributeOf } from './safe-dom-read.js';
 
 type BrowserFocusElement = HTMLElement | SVGElement;
 
@@ -105,7 +106,7 @@ function isBrowserFocusElement(element: Element): element is BrowserFocusElement
 }
 
 function hasAriaWidgetRole(element: Element): boolean {
-  for (const token of asciiWhitespaceTokens(element.getAttribute('role'))) {
+  for (const token of asciiWhitespaceTokens(attributeOf(element, 'role'))) {
     const role = token.toLowerCase();
     if (ARIA_WIDGET_ROLES.has(role)) return true;
     if (ARIA_NON_WIDGET_ROLES.has(role)) return false;
@@ -125,5 +126,5 @@ export function isSemanticActionElement(element: Element): element is HTMLElemen
  */
 export function isActionableElement(element: Element): element is HTMLElement {
   return isSemanticActionElement(element) ||
-    (isBrowserFocusElement(element) && element.hasAttribute('tabindex') && element.tabIndex >= 0);
+    (isBrowserFocusElement(element) && hasAttributeOf(element, 'tabindex') && element.tabIndex >= 0);
 }

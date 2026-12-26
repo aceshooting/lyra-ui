@@ -345,6 +345,11 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    for (const list of this.observedCells) {
+      if (list.isConnected && list.classList.contains('windowed')) continue;
+      this.cellResizeObserver?.unobserve(list);
+      this.observedCells.delete(list);
+    }
     if (this.stride === 0 && !this.observedStrideCard && this.renderedWindows.size > 0) {
       this.observeFirstStrideCard();
     }

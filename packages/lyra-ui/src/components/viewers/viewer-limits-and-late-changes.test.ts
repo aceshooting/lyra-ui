@@ -28,6 +28,7 @@ import type { LyraPdfViewer } from '../lr-pdf-viewer.js';
 import type { LyraXmlViewer } from '../lr-xml-viewer.js';
 import type { LyraTabularSource } from '../../data-sources.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
+import { withClipboard } from '../../../test/clipboard.js';
 import { BUFFER as DOCX, useLibrary } from '../../../test/docx-viewer-fixtures.js';
 import { fakeBookWithFeatures, response as epub } from '../../../test/ebook-viewer-fixtures.js';
 import { buildVsdx, visioCells } from '../../../test/legacy-office-fixtures.js';
@@ -109,19 +110,18 @@ describe('PDF pages that are still being read', () => {
   let restore: () => void;
   beforeEach(() => { restore = stubFetch(); });
   afterEach(() => { restore(); });
-  const texts = Array.from({ length: 12 }, (_, index) => `alpha ${index + 1} beta`);
+  const texts = Array.from({ length: 40 }, (_, index) => `alpha ${index + 1} beta`);
   /** Pages from `late` on call `reached` when their text is asked for; `damaged` ones have none. */
-  async function open(reached: (page: number) => void, damaged = false, late = 9): Promise<LyraPdfViewer> {
+  async function open(reached: (page: number) => void, damaged = false, late = 30): Promise<LyraPdfViewer> {
     const viewer = await create('lr-pdf-viewer') as unknown as LyraPdfViewer;
     const base = fakeDocumentWithText(texts);
     installFakeLoader(viewer, {
       ...base,
       getPage: async (page: number) => {
-        if (page >= late) {
-          reached(page);
-          if (damaged) throw new Error('damaged page');
-        }
-        return base.getPage(page);
+        const read = await base.getPage(page);
+        if (page < late) return read;
+        if (damaged) { reached(page); throw new Error('damaged page'); }
+        return { ...read, streamTextContent: () => { reached(page); return read.streamTextContent(); } };
       },
     } as never);
     viewer.src = 'https://example.test/a.pdf';
@@ -138,7 +138,7 @@ describe('PDF pages that are still being read', () => {
   for (const damaged of [false, true]) {
     for (const [name, change] of changes) {
       it(`a search ends when ${name} at a ${damaged ? 'damaged' : 'readable'} page`, async () => {
-        for (const at of [9, 12]) {
+        for (const at of [30, 40]) {
           let viewer: LyraPdfViewer | undefined;
           let changed = false;
           viewer = await open((page) => {
@@ -146,7 +146,7 @@ describe('PDF pages that are still being read', () => {
             changed = true;
             change(viewer);
           }, damaged);
-          expect(await viewer.search('alpha 12'), `page ${at}`).to.equal(0);
+          expect(await viewer.search('alpha 40'), `page ${at}`).to.equal(0);
           expect(changed).to.equal(true);
           await viewer.updateComplete;
           expect(viewer.shadowRoot!.querySelectorAll('mark').length).to.equal(0);
@@ -154,7 +154,7 @@ describe('PDF pages that are still being read', () => {
         }
       });
       it(`a jump to a quote ends when ${name} at a ${damaged ? 'damaged' : 'readable'} page`, async () => {
-        for (const at of [9, 12]) {
+        for (const at of [30, 40]) {
           let viewer: LyraPdfViewer | undefined;
           let changed = false;
           viewer = await open((page) => {
@@ -164,11 +164,15 @@ describe('PDF pages that are still being read', () => {
           }, damaged);
           const results: boolean[] = [];
           viewer.addEventListener('lr-anchor-result', (event) => { results.push((event as CustomEvent<{ found: boolean }>).detail.found); });
-          const jump = viewer.scrollToAnchor({ kind: 'text-quote', quote: 'gamma' });
-          await waitUntil(() => changed, 'late page read');
+          const found = (): number => results.filter(Boolean).length;
+          expect(await viewer.scrollToAnchor({ kind: 'text-quote', quote: 'alpha 40' }), `page ${at}`).to.equal(false);
+          expect(changed).to.equal(true);
+          // Only the newer jump, to a page, may still arrive.
+          const newer = name.startsWith('a newer') ? 1 : 0;
+          await waitUntil(() => found() === newer, 'the newer jump arrives');
+          await aTimeout(20);
+          expect(found()).to.equal(newer);
           viewer.remove();
-          expect(await jump, `page ${at}`).to.equal(false);
-          expect(results.filter(Boolean).length).to.be.at.most(1);
         }
       });
     }
@@ -396,10 +400,15 @@ it('copies nothing from an XML tree that has left the page', async () => {
   const viewer = await fixture<LyraXmlViewer>(litHtml`<lr-xml-viewer copyable .xml=${'<a><b>Word</b></a>'}></lr-xml-viewer>`);
   await waitUntil(() => shownText(viewer).includes('Word'));
   const copy = viewer.shadowRoot!.querySelector<HTMLElement>('[part~="copy-button"]');
-  let copied = 0;
-  viewer.addEventListener('lr-copy', () => { copied += 1; });
-  viewer.remove();
-  copy?.click();
-  await aTimeout(0);
-  expect([copy !== null, copied]).to.deep.equal([true, 0]);
+  const told: string[] = [], written: string[] = [];
+  for (const type of ['lr-copy', 'lr-copy-error']) viewer.addEventListener(type, () => { told.push(type); });
+  await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {
+    copy!.click();
+    await waitUntil(() => told.length === 1);
+    expect([told.splice(0), written.splice(0).length]).to.deep.equal([['lr-copy'], 1]);
+    viewer.remove();
+    copy!.click();
+    await aTimeout(20);
+  });
+  expect([told, written]).to.deep.equal([[], []]);
 });

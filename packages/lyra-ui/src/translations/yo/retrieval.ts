@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'A yọ àwọn àkọlé kan nínú màpù èrò kúrò nítorí a ti dé ààlà ìwọlé.',
   entityDegree: 'Àwọn ìsopọ̀',
   entityCommunity: 'Àwùjọ',
-  entityCardPropertiesLimit: 'Àwọn ohun-ìní àkọ́kọ́ {count} nìkan ni a fi hàn.',
   focusInGraph: 'Dojúkọ nínú gráfù',
   focusInGraphWithContext: 'Dojúkọ nínú gráfù: {label}',
   untitledEntity: 'Ohun tí kò ní orúkọ',

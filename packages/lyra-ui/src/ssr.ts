@@ -1102,7 +1102,10 @@ function collectLyraHosts(root: ParentNode): Element[] {
     const rootLocalName = (currentRoot as ParentNode & { localName?: unknown }).localName;
     const elements = [
       ...(typeof rootLocalName === 'string' ? [currentRoot as Element] : []),
-      ...currentRoot.querySelectorAll('*'),
+      // A form control named `querySelectorAll` replaces the method of its form.
+      ...(typeof currentRoot.querySelectorAll === 'function'
+        ? currentRoot.querySelectorAll('*')
+        : Element.prototype.querySelectorAll.call(currentRoot, '*')),
     ];
 
     for (const element of elements) {

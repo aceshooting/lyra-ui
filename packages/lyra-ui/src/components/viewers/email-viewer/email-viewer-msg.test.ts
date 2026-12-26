@@ -5,6 +5,7 @@ import { buildCfbf, encodeUtf16Le, END_OF_CHAIN, type CfbfNodeSpec } from '../..
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import type { LyraEmailAttachmentOpenDetail, LyraEmailViewer } from '../../lr-email-viewer.js';
 import '../../lr-email-viewer.js';
+import { clearEmailDepsCache, postalMime } from './email-loader.js';
 
 function encodePropsStream(headerSize: number, entries: Array<{ tag: number; low: number; high?: number } | { tag: number; filetime: bigint }>): Uint8Array {
   const out = new Uint8Array(headerSize + entries.length * 16);
@@ -548,6 +549,9 @@ describe('lr-email-viewer .msg integration', () => {
     const msgBuffer = makeRichMsg({ textBody: 'Detected by magic' });
     const original = window.fetch;
     try {
+      // The built-in Outlook parser must not depend on the peer that reads other messages.
+      clearEmailDepsCache();
+      postalMime.override(() => Promise.reject(new Error('not installed')));
       window.fetch = async () => new Response(msgBuffer, { headers: { 'content-type': 'application/octet-stream' } });
       const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer></lr-email-viewer>`);
       const loaded = oneEvent(el, 'lr-load');
@@ -564,6 +568,7 @@ describe('lr-email-viewer .msg integration', () => {
       await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'msg error');
       expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('Failed to load document.');
     } finally {
+      postalMime.override(undefined);
       window.fetch = original;
     }
   });

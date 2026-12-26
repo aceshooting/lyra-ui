@@ -3,6 +3,7 @@ import {
   DialogBodyOverflowObserver,
   DialogHeadingObserver,
 } from './dialog-observers.js';
+import { attributeOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
@@ -173,9 +174,9 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * then in its document; an `id` that matches nothing, or matches something other than a dialog,
  * is ignored. Activating a descendant with `data-dialog="close"` -- including one inside a
  * descendant's open shadow root -- closes the nearest owning dialog with reason `'close-action'`
- * and the action as the `lr-hide` `source`; a nested dialog consumes its own close action. Both run
- * the ordinary `show()`/close lifecycle, so `lr-show`, `lr-hide` and `lr-close-request` can veto
- * them. A disabled, `aria-disabled="true"` or inert action does nothing, as does a click whose
+ * in `lr-close-request`, `lr-hide` and `lr-close`; a nested dialog consumes its own close action.
+ * Both run the ordinary `show()`/close lifecycle, so `lr-show` can veto opening and
+ * `lr-close-request` can veto closing. A disabled, `aria-disabled="true"` or inert action does nothing, as does a click whose
  * default was already prevented. One delegated document listener serves every dialog and drawer
  * and is removed once the last of them disconnects.
  *
@@ -1041,9 +1042,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     let hasHeaderActionsSlot = false;
     let hasFooterSlot = false;
     for (const el of this.children) {
-      const slot = el.getAttribute('slot');
+      const slot = attributeOf(el, 'slot');
       if (slot === null) {
-        if (!heading && el.matches(DIALOG_HEADING_SELECTOR)) heading = el as HTMLElement;
+        if (!heading && matchesOf(el, DIALOG_HEADING_SELECTOR)) heading = el as HTMLElement;
       } else if (slot === 'label') {
         if (!hasLabelSlot && this.slotHasContent(el)) hasLabelSlot = true;
       } else if (slot === 'header-actions') {
@@ -1064,7 +1065,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** Whether a direct child fills the named slot. */
   private hasNamedSlotContent(name: string): boolean {
     for (const el of this.children) {
-      if (el.getAttribute('slot') === name && this.slotHasContent(el)) return true;
+      if (attributeOf(el, 'slot') === name && this.slotHasContent(el)) return true;
     }
     return false;
   }

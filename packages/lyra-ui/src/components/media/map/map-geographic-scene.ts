@@ -236,6 +236,7 @@ export class MapGeographicScene {
   render(): TemplateResult | typeof nothing {
     if (isServer) return nothing;
     const owner = this.geographicSceneOwner, view = owner?.captureView();
+    if (!view?.active || scenePanelModule) this.session.view.lazyParts.forget('scene-panel');
     if (!owner || !view?.active) return nothing;
     if (scenePanelModule) return scenePanelModule.renderScenePanel(this, this.session, this.host);
     if (!scenePanelPromise) {

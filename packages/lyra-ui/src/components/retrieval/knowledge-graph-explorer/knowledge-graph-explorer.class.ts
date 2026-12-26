@@ -14,12 +14,16 @@ import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from '../g
 export type KnowledgeGraphExplorerSource = GraphSource;
 import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { tag } from '../../../internal/prefix.js';
+import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
@@ -73,7 +77,7 @@ import { KnowledgeGraphOptionalChildren } from './knowledge-graph-optional-child
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExplorerAllTypesHidden, LYRA_DEFAULT_graphExplorerClearTypes, LYRA_DEFAULT_graphExplorerFindPath, LYRA_DEFAULT_graphExplorerLabel, LYRA_DEFAULT_graphExplorerPin, LYRA_DEFAULT_graphExplorerPinned, LYRA_DEFAULT_graphExplorerPinnedHeading, LYRA_DEFAULT_graphExplorerSearchLimit, LYRA_DEFAULT_graphExplorerSearchPlaceholder, LYRA_DEFAULT_graphExplorerSearchResultsLabel, LYRA_DEFAULT_graphExplorerUnpin, LYRA_DEFAULT_graphExplorerUnpinned, LYRA_DEFAULT_graphNodeLimit } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { KnowledgeGraphHighlight, LyraKnowledgeGraphEntityDetails } from './knowledge-graph-index.js';
@@ -210,7 +214,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @csspart detail-neighbors - The details neighborhood, source-bound only while details are open.
  * @csspart graph - The composed `lr-graph`.
  * @csspart detail-popover - The composed `lr-popover` hosting the details overlay.
- * @csspart detail-card - The default-content `lr-entity-card`.
+ * @csspart detail-card - The default-content `lr-entity-card`, or a localized message when its code cannot load.
  * @cssprop [--lr-canvas-reserved-height=var(--lr-size-24rem)] - Default block size of both this
  *   host and the composed `lr-graph`, shared with the pre-upgrade reservation stylesheet.
  * @status stable
@@ -221,6 +225,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     graphDataListLimit: LYRA_DEFAULT_graphDataListLimit,
     graphEdgeLimit: LYRA_DEFAULT_graphEdgeLimit,
     graphExplorerAllTypesHidden: LYRA_DEFAULT_graphExplorerAllTypesHidden,
@@ -302,6 +307,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   });
   private readonly optionalChildren = new KnowledgeGraphOptionalChildren(this, {
     loadPath: () => this.loadOptionalPath(),
+    loadDetails: () => this.loadOptionalDetails(),
     localize: (key, fallback, values) => this.localize(key as keyof LyraLocaleStrings, fallback, values),
     announcePolite: (message) => this.announcements.announcePolite(message),
   });
@@ -568,12 +574,16 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     await import('../../lr-path-strip.js');
   }
 
+  private async loadOptionalDetails(): Promise<void> {
+    await Promise.all([import('../../lr-entity-card.js'), import('../../lr-neighbor-list.js')]);
+  }
+
   private ensureOptionalChildren(): void {
     const path = this.pathElements.length > 0;
     const details = this.graphSource !== undefined
       ? !!this.sourceController.sourceEntity
       : !!this.selectedNodeId && this.index.nodeById.has(this.selectedNodeId);
-    this.optionalChildren.ensure(path, details);
+    this.optionalChildren.ensure(path, details, [this.path, this.selectedNodeId]);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -601,6 +611,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.focusedRow = this.focusedListRow();
     if (changed.has('query')) this.activeResult = 0;
     if (this.hasUpdated && (changed.has('nodes') || changed.has('edges'))) {
       const messages = this.inputLimitMessages((['nodes', 'edges'] as const).filter((prop) => changed.has(prop)));
@@ -633,6 +644,12 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       this.setInternalSelectedNodeId(null);
       if (this.popoverEl) this.popoverEl.open = false;
     }
+    // A result keeps its button when the matches around it change, so the roving stop follows it.
+    const focusedId = this.focusedRow?.control.dataset['entityId'];
+    if (focusedId) {
+      const index = this.matchingNodes()?.slice(0, SEARCH_RESULT_LIMIT).findIndex((node) => node.id === focusedId) ?? -1;
+      if (index >= 0) this.activeResult = index;
+    }
     this.ensureOptionalChildren();
     if (
       this.hasUpdated
@@ -647,8 +664,30 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     }
   }
 
+  /** The focused search result or pinned chip, read before a render that may remove it. */
+  private focusedRow?: { readonly control: HTMLElement; readonly selector: string; readonly index: number };
+
+  private focusedListRow(): typeof this.focusedRow {
+    const control = shadowFocusTarget(this);
+    if (!isHtmlElement(control)) return undefined;
+    for (const selector of ['[part="search-result"] button', `[part="pinned"] ${tag('chip')}`]) {
+      const index = [...this.renderRoot.querySelectorAll(selector)].indexOf(control);
+      if (index >= 0) return { control, selector, index };
+    }
+    return undefined;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const row = this.focusedRow;
+    this.focusedRow = undefined;
+    if (row && !row.control.isConnected) {
+      const rows = this.renderRoot.querySelectorAll<HTMLElement>(row.selector);
+      repairUnavailableControlFocus(row.control, [
+        rows[Math.min(row.index, rows.length - 1)],
+        this.renderRoot.querySelector<HTMLElement>('[part="search"]'),
+      ]);
+    }
     if (this.isConnected) {
       const hasPinned = this.canonicalPinnedNodeIds.length > 0;
       const hasDetails = this.graphSource !== undefined
@@ -932,6 +971,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     );
     const groupRole = retrievalSemanticRole(this, 'group');
     const matches = this.matchingNodes();
+    const shownMatches = matches?.slice(0, SEARCH_RESULT_LIMIT) ?? [];
     const detailsLimit = publicCollectionTruncation(this, 'entityDetails');
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const inputs = this.#indexInputs();
@@ -1016,13 +1056,15 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                   ? html`<div part="search-empty" role="listitem"
                       >${this.localize('viewerSearchNoMatches')}</div
                     >`
-                  : matches.slice(0, SEARCH_RESULT_LIMIT).map(
-                    (n, index, shown) => html`<div part="search-result" role="listitem"
+                  : repeat(
+                    shownMatches,
+                    (n) => n.id,
+                    (n, index) => html`<div part="search-result" role="listitem"
                         ><button
                           type="button"
                           data-index=${index}
                           data-entity-id=${n.id}
-                          tabindex=${index === Math.min(this.activeResult, shown.length - 1) ? '0' : '-1'}
+                          tabindex=${index === Math.min(this.activeResult, shownMatches.length - 1) ? '0' : '-1'}
                         >${n.label || n.accessibleLabel || n.id}</button
                       ></div>`,
                   )}
@@ -1044,7 +1086,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                 <span part="pinned-heading"
                   >${this.localize('graphExplorerPinnedHeading')}</span
                 >
-                ${pinnedNodeIds.map(
+                ${repeat(
+                  pinnedNodeIds,
+                  (id) => id,
                   (id) => html`<lr-chip
                     .strings=${this.strings}
                     removable
@@ -1115,7 +1159,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
           @lr-after-hide=${stopOwnedEvent}
         ><slot name="details"
             >${selectedEntity && (this.graphSource === undefined || this.sourceController.sourceDetailsOpen)
-              ? html`<lr-entity-card
+              ? this.optionalChildren.detailsFailed ? html`<p part="detail-card">${this.localize('statusError')}</p>` : html`<lr-entity-card
                     part="detail-card"
                     .strings=${this.strings}
                     .entity=${guard(detailDeps, () => (this.selectedNodeId ? this.index.entityFor(this.selectedNodeId, inputs) ?? null : null))}

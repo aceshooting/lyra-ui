@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Günlüğü indir',
   terminalHighlightLine: '{line}. satır',
   terminalOutputTruncated: 'Boyut sınırını aştığı için çıktının bir kısmı atlandı.',
-  schemaViewerIssueLimit: 'Yalnızca ilk {count} doğrulama sorunu gösteriliyor.',
   schemaViewerIssueError: 'Hata:',
   schemaViewerIssueWarning: 'Uyarı:',
   schemaViewerIssueInfo: 'Not:',

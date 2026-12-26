@@ -131,7 +131,8 @@ units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searc
 results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
 Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
 change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
-viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events.
+viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events. Wait for `lr-load`:
+the first slide can show while the viewer is still opening, when a search also resolves `0`.
 When a focused slide button disables itself, the other one takes focus; when neither can (a
 one-slide replacement deck, or a load), the viewer region takes it until focus leaves.
 `getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
@@ -184,7 +185,8 @@ A whitespace-only `label` or `name` is ignored for the region name; an explicit
 while its content overflows.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `header`, `name`,
-`notice`, `spinner`, `error`, `nav`, `previous-button`, `previous-icon`, `slide-count`,
+`notice`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `nav`, `previous-button`, `previous-icon`, `slide-count`,
 `next-button`, `next-icon`, `container`, `notes` (with `with-notes`, the labelled notes region,
 `aria-busy="true"` while notes are read), `notes-label`, `notes-text` (the current slide's notes,
 line breaks kept), `notes-empty`, `notes-unavailable`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the

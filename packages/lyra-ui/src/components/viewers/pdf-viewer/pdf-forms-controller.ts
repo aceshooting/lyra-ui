@@ -220,9 +220,12 @@ export class PdfFormsController implements ReactiveController {
       pending = typeof page.getAnnotations === 'function'
         ? Promise.resolve(page.getAnnotations({ intent: 'display' }))
         : Promise.reject(new Error('Page has no getAnnotations capability.'));
-      // Swallow unhandled rejections if a consumer cancels/replaces the page before awaiting.
-      pending.catch(() => undefined);
-      this.#pageAnnotations.set(pageNumber, pending);
+      const read = pending;
+      this.#pageAnnotations.set(pageNumber, read);
+      // Its readers report a failure; it is only forgotten here, so the next read asks the page again.
+      read.catch(() => {
+        if (this.#pageAnnotations.get(pageNumber) === read) this.#pageAnnotations.delete(pageNumber);
+      });
     }
     return pending;
   }

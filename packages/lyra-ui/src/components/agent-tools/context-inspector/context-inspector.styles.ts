@@ -9,6 +9,12 @@ export const styles = css`
     font-family: var(--lr-font);
     color: var(--lr-color-text);
   }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
 
   [part='base'] {
     display: flex;

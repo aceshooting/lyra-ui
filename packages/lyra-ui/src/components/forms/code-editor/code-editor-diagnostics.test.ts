@@ -63,6 +63,24 @@ describe('lr-code-editor diagnostics, length validation, and live bindings', () 
     expect(el.diagnostics[0]!.message).to.equal('Valid info');
   });
 
+  it('says that the list ends after 50 diagnostics', async () => {
+    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Source"></lr-code-editor>`);
+    const entries = (count: number): CodeEditorDiagnostic[] =>
+      Array.from({ length: count }, (_, index) => ({ line: index + 1, severity: 'warning', message: `Issue ${index}` }));
+    const notice = () => el.shadowRoot!.querySelector('#code-editor-diagnostics > [part="diagnostics-limit"]:last-child')?.textContent ?? null;
+    el.diagnostics = entries(50);
+    await el.updateComplete;
+    expect(notice()).to.equal(null);
+    el.diagnostics = entries(51);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="diagnostic"]').length).to.equal(50);
+    expect(notice()).to.equal('Only the first 50 validation issues are shown.');
+    await expect(el).to.be.accessible();
+    el.strings = { schemaViewerIssueLimit: 'Erste {count}' };
+    await el.updateComplete;
+    expect(notice()).to.equal('Erste 50');
+  });
+
   it('survives hostile sparse and throwing diagnostics payloads safely', async () => {
     const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Code" value="a"></lr-code-editor>`);
     const sparse = new Array<CodeEditorDiagnostic>(1e7);

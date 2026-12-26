@@ -135,6 +135,7 @@ export class MapCameraController {
   syncCanvasAllocation(): void {
     const { host, session } = this;
     if (!host.isConnected) return;
+    if (canvasTargetModule || host.canvasTarget === undefined) session.view.lazyParts.forget('canvas-target');
     if (!this.canvasAllocationController && host.canvasTarget === undefined) return;
     if (!this.canvasAllocationController && !canvasTargetModule) {
       if (!canvasTargetPromise) {

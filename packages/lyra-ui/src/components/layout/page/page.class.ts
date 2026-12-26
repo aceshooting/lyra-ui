@@ -1,4 +1,5 @@
 import { AllocationObserverController, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
@@ -900,7 +901,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       const element = candidate as HTMLElement;
       // A custom navigation-toggle may also carry data-toggle-nav. Its dedicated slot listener has
       // already toggled once, so the delegated compatibility path must not toggle it back.
-      if (element.getAttribute('slot') === 'navigation-toggle' || this.customToggles.includes(element)) return;
+      if (attributeOf(element, 'slot') === 'navigation-toggle' || this.customToggles.includes(element)) return;
       if (!trigger) {
         if (element.hasAttribute('data-toggle-nav')) trigger = element;
       } else if (element.localName === this.localName) {

@@ -1,5 +1,5 @@
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
-import type { ChartJsModule } from './chart-core-loader.js';
+import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { onAnnotationPluginRegistered } from './chart-annotation-registration.js';
 import type {
   AnnotationPlugin,
@@ -15,34 +15,40 @@ export type ChartFeatureState = 'idle' | 'loading' | 'available' | 'unavailable'
 
 const loadFeatures = /* @__PURE__ */ mapFeatureLoader(() => import('./chart-feature-loader.js'));
 
+/** Without the feature code the core chart still draws, so only the feature counts as missing. */
+async function withoutFeature(): Promise<ChartFeatureLoadResult<never>> {
+  const mod = await loadChartJs();
+  return mod ? { kind: 'feature-unavailable', mod } : { kind: 'core-unavailable' };
+}
+
 /** Loads Chart.js alongside the optional zoom plugin without repeating dynamic import hops once loaded. */
 export function loadChartCoreWithZoom(): Promise<ChartJsModule | null> {
   const toCore = (result: ChartFeatureLoadResult<ChartPluginCapability>) =>
     result.kind === 'core-unavailable' ? null : result.mod;
   return loadFeatures.loaded
     ? loadFeatures.loaded.loadChartJsWithZoomResult().then(toCore)
-    : loadFeatures().then((mod) => mod.loadChartJsWithZoomResult()).then(toCore);
+    : loadFeatures().then((mod) => mod.loadChartJsWithZoomResult(), withoutFeature).then(toCore);
 }
 
 /** Loads the optional zoom feature result, returning the cached promise directly once the loader is resident. */
 export function loadChartZoomFeature(): Promise<ChartFeatureLoadResult<ChartPluginCapability>> {
   return loadFeatures.loaded
     ? loadFeatures.loaded.loadChartJsWithZoomResult()
-    : loadFeatures().then((mod) => mod.loadChartJsWithZoomResult());
+    : loadFeatures().then((mod) => mod.loadChartJsWithZoomResult(), withoutFeature);
 }
 
 /** Loads the optional data-labels feature result, returning the cached promise directly once the loader is resident. */
 export function loadChartDataLabelsFeature(): Promise<ChartFeatureLoadResult<DataLabelsPlugin>> {
   return loadFeatures.loaded
     ? loadFeatures.loaded.loadChartJsWithDataLabelsResult()
-    : loadFeatures().then((mod) => mod.loadChartJsWithDataLabelsResult());
+    : loadFeatures().then((mod) => mod.loadChartJsWithDataLabelsResult(), withoutFeature);
 }
 
 /** Loads the optional annotation feature result, returning the cached promise directly once the loader is resident. */
 export function loadChartAnnotationFeature(): Promise<ChartFeatureLoadResult<AnnotationPlugin>> {
   return loadFeatures.loaded
     ? loadFeatures.loaded.loadChartJsWithAnnotationResult()
-    : loadFeatures().then((mod) => mod.loadChartJsWithAnnotationResult());
+    : loadFeatures().then((mod) => mod.loadChartJsWithAnnotationResult(), withoutFeature);
 }
 
 export interface ChartFeatureHost {

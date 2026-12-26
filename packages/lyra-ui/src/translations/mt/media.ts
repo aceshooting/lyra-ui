@@ -247,7 +247,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerLabel: 'Skaner tal-barcodes',
   barcodeScannerControls: 'Kontrolli tal-iskaner',
   barcodeScannerStart: 'Ibda l-kamera',
-  barcodeScannerStop: 'Waqqaf l-kamera',
+  barcodeScannerStop: 'Waqqaf il-kamera',
   barcodeScannerPause: 'Waqqaf l-iskannjar temporanjament',
   barcodeScannerResume: 'Kompli l-iskannjar',
   barcodeScannerSwitchCamera: 'Ibdel il-kamera',

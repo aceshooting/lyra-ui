@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} taispeánta',
   legendTypeHidden: '{label} i bhfolach',
   jumpToLatest: 'Léim go dtí an ceann is déanaí',
+  schemaViewerIssueLimit: 'Ní thaispeántar ach an chéad {count} fadhb bhailíochtaithe.',
   toolParamBooleanUnset: 'Gan socrú',
   loadMore: 'Lódáil tuilleadh',
   viewerSearchMatchCount: {
@@ -212,6 +213,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Neamhairdithe',
   envListLimit: 'An chéad {count} iontráil á dtaispeáint; níl {omitted} eile á dtaispeáint.',
   envListValueHidden: 'Luach i bhfolach',
+  entityCardPropertiesLimit: 'Ní thaispeántar ach an chéad {count} airí.',
   provenanceEntities: 'Aonáin',
   flowItemAnnouncement: '{item} ({index} as {total})',
   neighborDirectionIn: 'Isteach',

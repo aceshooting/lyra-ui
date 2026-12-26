@@ -107,6 +107,7 @@ export const styles = css`
     border-radius: 0;
   }
 
+  [part="paste-limit"],
   [part="tree-limit"],
   [part="row-limit"] {
     padding: var(--lr-space-s) var(--lr-space-m);

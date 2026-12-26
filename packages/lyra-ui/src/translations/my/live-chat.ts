@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'မအောင်မြင်ပါ',
   liveToolSteps: 'အသုံးပြုထားသော ကိရိယာများ: {tools}',
   liveMetrics: 'ပြသရန် ကြာချိန်: {ms} ms',
+  liveTableRowLimit: 'အတန်း {total} တန်းအနက် {shown} တန်းကို ပြသနေသည်။',
+  liveTableColumnLimit: 'တန်ဖိုးကော်လံ {total} ခုအနက် {shown} ခုကို ပြသနေသည်။',
   liveDashboardReady: 'ဒက်ရှ်ဘုတ်ကို အပ်ဒိတ်လုပ်ပြီးပါပြီ: {title}',
   livePanelsUpdated: 'အကန့်များကို အပ်ဒိတ်လုပ်ပြီးပါပြီ',
   liveProvisional: 'မူကြမ်း - မော်ဒယ်က ဤဒက်ရှ်ဘုတ်ကို ပြင်ဆင်နေသည်။',

@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} معروض',
   legendTypeHidden: '{label} مخفي',
   jumpToLatest: 'الانتقال إلى الأحدث',
+  schemaViewerIssueLimit: 'يتم عرض أول {count} مشكلة تحقّق فقط.',
   toolParamBooleanUnset: 'غير معيّن',
   loadMore: 'تحميل المزيد',
   viewerSearchMatchCount: {
@@ -220,6 +221,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'مُتجاهَل',
   envListLimit: 'عرض أول {count} إدخالًا؛ و{omitted} إضافية غير معروضة.',
   envListValueHidden: 'القيمة مخفية',
+  entityCardPropertiesLimit: 'يتم عرض أول {count} خاصية فقط.',
   provenanceEntities: 'الكيانات',
   flowItemAnnouncement: '{item} ({index} من {total})',
   neighborDirectionIn: 'واردة',

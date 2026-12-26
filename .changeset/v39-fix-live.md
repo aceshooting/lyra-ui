@@ -15,3 +15,17 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - An owner can delete a conversation whose file an earlier Rust server let grow past 32 MiB. A `ConversationStore` of your own may implement the new `contains()`; by default it reads the conversation.
 - **Breaking (Rust server):** `TranscriptStore` has a new required method `exists()`. Migration: a store of your own answers whether the conversation is stored under any owner.
 - `POST /tools` waits for `approveTool()` until the caller leaves, instead of refusing after 10 seconds.
+- `POST /chat` never sends a line over 512 KiB, which clients skip: long text is split, a tool step with a very large input goes without it, and a call whose approval request does not fit is denied.
+- Token counts from Anthropic stay when a later event repeats them as `null`; before, the input count became 0 and the cache counts were lost (also in the Rust server).
+- Reading a chat stream that arrives in small pieces no longer slows down with the length of a line.
+- An event of a provider stream without data is skipped instead of ending the turn (also in the Rust server).
+- `listModels()` of the Gemini connector reports an invalid key as `provider-auth`.
+- An approval request without `turnId` is answered for the turn that `start` named.
+- **Breaking (Rust server):** `OpenAiCompatibleConnector::new()` and `OpenAiPreset::connector()` refuse a base URL with credentials, a query or a fragment. Migration: pass the key as the API key and keep only the origin and path in the base URL.
+- A new conversation of the Rust server gets another id when its first save fails, so a late save cannot replace the finished conversation.
+- The JSON file store of the server starter writes files that only its own user can read.
+- `<lr-live-chat>`: a replayed or `legacy` dashboard that the canvas repairs can be saved. Before, saving failed, or the file was refused when it was opened.
+- `<lr-live-chat>`: a refreshed history list keeps the focus on its conversation. After a delete, focus goes to the conversation that takes its place.
+- `<lr-live-chat>`: when a tool result has more than 200 rows or 32 columns, a note under the table says how much is shown, a cut cell ends in "…", and the CSV and JSON exports hold the complete result. A turn with more than 32 tool steps shows how many earlier ones are not listed.
+- `mcpTools()` checks every `pattern` of a tool schema in linear time, so none can freeze the server.
+- `<lr-live-chat>`: a control that cannot be loaded is reported with `lr-live-error` (`failed`) and a message, until it loads.

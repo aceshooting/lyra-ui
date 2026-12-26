@@ -1,4 +1,5 @@
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
@@ -59,7 +60,7 @@ const COMPOSITE_ROLES = new Set(['menu', 'menubar', 'listbox', 'tree', 'treegrid
 /** Whether `element` belongs to a composite widget (an open menu, a listbox…) that owns its own roving focus. */
 function insideComposite(element: Element, root: Element): boolean {
   for (let node = composedParentElement(element); node && node !== root; node = composedParentElement(node)) {
-    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+    if (COMPOSITE_ROLES.has(attributeOf(node, 'role') ?? '')) return true;
   }
   return false;
 }
@@ -597,7 +598,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     for (const button of buttons) {
       let current: Element | null = button;
       while (current && current !== this) {
-        const root = current.getRootNode();
+        const root = getRootNodeOf(current);
         if (root.nodeType === 11 && 'host' in root) roots.add(root);
         current = composedParentElement(current);
       }

@@ -838,3 +838,28 @@ describe("native control theming", () => {
     }
   });
 });
+
+describe("pressing a highlight while annotating", () => {
+  it("activates the highlight instead of starting a region", async () => {
+    const el = (await fixture(
+      html`<lr-image-viewer
+        src=${LARGE_PNG}
+        annotatable
+        .highlights=${[{ id: "a", anchor: { kind: "region", rect: { x: 10, y: 10, width: 60, height: 60 } } }] satisfies LyraHighlight[]}
+      ></lr-image-viewer>`
+    )) as LyraImageViewer;
+    await waitUntil(() => (el.shadowRoot!.querySelector('[part="highlight"]')?.getBoundingClientRect().height ?? 0) > 60, "the image is laid out");
+    const highlight = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight"]')!;
+    highlight.scrollIntoView({ block: "center" });
+    let clicks = 0;
+    highlight.addEventListener("click", () => { clicks += 1; });
+    const box = highlight.getBoundingClientRect();
+    try {
+      await sendMouse({ type: "click", position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
+      await waitUntil(() => clicks === 1, "the highlight receives its click");
+      expect(el.shadowRoot!.querySelector('[part="annotation-box"]') === null).to.equal(true);
+    } finally {
+      await resetMouse();
+    }
+  });
+});

@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Stiahnuť denník',
   terminalHighlightLine: 'Riadok {line}',
   terminalOutputTruncated: 'Časť výstupu bola vynechaná, pretože prekročila limit veľkosti.',
-  schemaViewerIssueLimit: 'Zobrazuje sa len prvých {count} problémov s validáciou.',
   schemaViewerIssueError: 'Chyba:',
   schemaViewerIssueWarning: 'Upozornenie:',
   schemaViewerIssueInfo: 'Poznámka:',

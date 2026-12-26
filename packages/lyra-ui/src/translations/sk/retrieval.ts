@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Niektoré témy boli vynechané, pretože sa dosiahol limit vstupu.',
   entityDegree: 'Prepojenia',
   entityCommunity: 'Komunita',
-  entityCardPropertiesLimit: 'Zobrazuje sa len prvých {count} vlastností.',
   focusInGraph: 'Zamerať v grafe',
   focusInGraphWithContext: 'Zamerať v grafe: {label}',
   untitledEntity: 'Entita bez názvu',

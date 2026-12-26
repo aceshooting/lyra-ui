@@ -1,4 +1,5 @@
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { TOOL_CALL_STATUSES } from '../tool-status.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -23,7 +24,7 @@ import {
 import { styles } from './tool-result-view.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Retain the composed elements' tag-name types without loading their class modules.
@@ -92,6 +93,7 @@ export interface LyraToolResultViewEventMap {
  * while `copyable` is set.
  * @csspart base - The root wrapper around the resolved renderer's output (or the loading/fallback
  * view). Exposes `aria-busy="true"` while a lazy renderer loads and `"false"` otherwise.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart fallback-text - The `<pre>` element for the `fallback="text"` kind's preformatted result text (only present in that mode).
  * @csspart fallback-copy - The `<lr-copy-button>` shown when `copyable` is set alongside the `fallback="text"` kind (only present when both are set).
  * @cssprop [--lr-tool-result-view-font=var(--lr-font-mono)] - Font family for the `fallback="text"` preformatted output.
@@ -103,6 +105,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     loading: LYRA_DEFAULT_loading,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -190,6 +193,11 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     this.announcements.adopted();
   }
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
@@ -197,8 +205,8 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.renderState.kind !== 'rendered') {
-      ensureLazyChildren(this, 'tool-result-view');
-    }
+      this.lazyParts.children('tool-result-view');
+    } else this.lazyParts.forget('children');
     if (changed.has('status') && changed.get('status') !== undefined && changed.get('status') !== this.status) {
       this.emit('lr-status-change', {status: this.status});
     }
@@ -319,6 +327,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     const state = this.renderState;
     return html`
       <div part="base" aria-busy=${state.kind === 'loading' ? 'true' : 'false'}>
+        ${this.loadNotice()}
         ${state.kind === 'loading'
           ? html`
               <span class="sr-only">${this.localize('loading')}</span>

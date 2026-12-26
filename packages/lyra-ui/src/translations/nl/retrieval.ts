@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Sommige onderwerpen in de mindmap zijn weggelaten omdat de invoerlimiet is bereikt.',
   entityDegree: 'Verbindingen',
   entityCommunity: 'Gemeenschap',
-  entityCardPropertiesLimit: 'Alleen de eerste {count} eigenschappen worden weergegeven.',
   focusInGraph: 'In graaf focussen',
   focusInGraphWithContext: 'In graaf focussen: {label}',
   untitledEntity: 'Naamloze entiteit',

@@ -270,7 +270,7 @@ const strings: LyraLocaleStrings = {
   audioPlayerLabel: 'Mai kunna sauti',
   audioPlayerMute: 'Kashe sauti',
   audioPlayerNextTrack: 'Sauti na gaba',
-  audioPlayerNowPlaying: 'Yana kunnawa yanzu: {title}',
+  audioPlayerNowPlaying: 'Ana kunnawa yanzu: {title}',
   audioPlayerPlaybackRate: 'Saurin kunnawa',
   audioPlayerPlaylist: 'Jerin kunnawa',
   audioPlayerPreviousTrack: 'Sauti na baya',

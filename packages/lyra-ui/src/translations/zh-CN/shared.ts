@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label}已显示',
   legendTypeHidden: '{label}已隐藏',
   jumpToLatest: '跳到最新',
+  schemaViewerIssueLimit: '仅显示前{count}个校验问题。',
   toolParamBooleanUnset: '未设置',
   loadMore: '加载更多',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: '已忽略',
   envListLimit: '正在显示前 {count} 个条目；另有 {omitted} 个未显示。',
   envListValueHidden: '值已隐藏',
+  entityCardPropertiesLimit: '仅显示前{count}个属性。',
   provenanceEntities: '实体',
   flowItemAnnouncement: '{item}（第{index}项，共{total}项）',
   neighborDirectionIn: '入向',

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'አልተሳካም',
   liveToolSteps: 'ጥቅም ላይ የዋሉ መሣሪያዎች፦ {tools}',
   liveMetrics: 'በ{ms} ms ውስጥ ታይቷል',
+  liveTableRowLimit: 'ከ{total} ረድፎች {shown} በማሳየት ላይ።',
+  liveTableColumnLimit: 'ከ{total} የእሴት አምዶች {shown} በማሳየት ላይ።',
   liveDashboardReady: 'ዳሽቦርዱ ተዘምኗል፦ {title}',
   livePanelsUpdated: 'ፓነሎቹ ተዘምነዋል',
   liveProvisional: 'ረቂቅ፦ ሞዴሉ ይህን ዳሽቦርድ እያስተካከለ ነው።',

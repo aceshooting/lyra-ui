@@ -11,7 +11,7 @@ let actionableCheck: ActionableCheck | undefined;
 let actionableCheckLoad: Promise<ActionableCheck | undefined> | undefined;
 
 const importActionableCheck = (): Promise<ActionableCheck> =>
-  import('./button-extras-runtime.js').then((mod) => mod._be[6]);
+  import('./button-extras-runtime.js').then((mod) => mod._be[3]);
 let importCheck = importActionableCheck;
 
 /** @internal Replaces the check's import; call without an argument to restore it. */

@@ -1,6 +1,8 @@
-import { expect } from '@open-wc/testing';
-import { loadLazyChildren, type LazyChildLoaders } from './lazy-children.js';
+import { expect, waitUntil } from '@open-wc/testing';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
 import { tag } from './prefix.js';
+import { sinkTexts } from '../../test/announcements.js';
+import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 
 class LazyChildFixture extends HTMLElement {
   rendered = false;
@@ -96,4 +98,89 @@ describe('loadLazyChildren', () => {
     expect(loadLazyChildren(loaders, {} as ParentNode)).to.equal(undefined);
     expect(attempts).to.equal(0);
   });
+});
+
+it('settles when the update of an upgraded child fails', async () => {
+  const name = `lazy-child-broken-${Math.random().toString(36).slice(2)}`;
+  class BrokenChild extends HTMLElement {
+    readonly updateComplete = Promise.reject(new Error('render failed'));
+  }
+  const root = document.createElement('div');
+  root.append(document.createElement(tag(name)));
+  document.body.append(root);
+  try {
+    expect(await loadLazyChildren({ [name]: async () => { customElements.define(tag(name), BrokenChild); } }, root)).to.equal(true);
+  } finally {
+    root.remove();
+  }
+});
+
+describe('awaitLazyChildren', () => {
+  it('waits for a load tracked after an idle updateComplete was already read', async () => {
+    const host = {};
+    const idle = Promise.resolve(true);
+    const first = awaitLazyChildren(host, idle);
+    expect(awaitLazyChildren(host, idle) === first, 'the same promise while idle').to.equal(true);
+    await first;
+    let loaded = false;
+    trackLazyChildLoad(host, new Promise<void>((resolve) => setTimeout(() => { loaded = true; resolve(); }, 20)));
+    const second = awaitLazyChildren(host, idle);
+    expect(awaitLazyChildren(host, idle) === second, 'the same promise while loading').to.equal(true);
+    expect(await second).to.equal(true);
+    expect(loaded).to.equal(true);
+  });
+
+  it('settles without an unhandled rejection when a tracked load fails', async () => {
+    const host = {};
+    const unhandled: PromiseRejectionEvent[] = [];
+    const listener = (event: PromiseRejectionEvent): void => { event.preventDefault(); unhandled.push(event); };
+    window.addEventListener('unhandledrejection', listener);
+    try {
+      const failure = Promise.reject(new Error('chunk failed'));
+      failure.catch(() => undefined);
+      trackLazyChildLoad(host, failure);
+      expect(await awaitLazyChildren(host, Promise.resolve(true))).to.equal(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled.length).to.equal(0);
+    } finally {
+      window.removeEventListener('unhandledrejection', listener);
+    }
+  });
+});
+
+it('announces once that a child of a visible host cannot be loaded', async () => {
+  const name = `lazy-child-announced-${Math.random().toString(36).slice(2)}`;
+  let online = false;
+  const loaders: LazyChildLoaders = { [name]: () => {
+    if (!online) return Promise.reject(new Error('chunk failed'));
+    customElements.define(tag(name), class extends HTMLElement {});
+    return Promise.resolve();
+  } };
+  const host = Object.assign(document.createElement('div'), { renderRoot: undefined as ParentNode | undefined, localize: (key: string) => `${name}:${key}` });
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<section hidden><${tag(name)}></${tag(name)}></section>`;
+  host.renderRoot = root;
+  document.body.append(host);
+  const spoken = (): number => sinkTexts('assertive').filter((text) => text.startsWith(name)).length;
+  const attempt = async (): Promise<void> => {
+    ensureLazyChildren(host, loaders);
+    await awaitLazyChildren(host, Promise.resolve(true));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  };
+  try {
+    await captureConsoleWarnings(async () => {
+      await attempt();
+      expect(spoken(), 'a child in hidden content stays silent').to.equal(0);
+      root.querySelector('section')!.hidden = false;
+      ensureLazyChildren(host, loaders);
+      await waitUntil(() => spoken() === 1, 'the announcement');
+      await attempt();
+      expect(spoken(), 'another failed attempt is not announced again').to.equal(1);
+    });
+    online = true;
+    await attempt();
+    expect(customElements.get(tag(name)) !== undefined).to.equal(true);
+  } finally {
+    host.remove();
+  }
 });

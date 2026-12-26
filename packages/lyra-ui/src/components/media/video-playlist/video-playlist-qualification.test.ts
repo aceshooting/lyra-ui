@@ -50,3 +50,24 @@ describe('<lr-video-playlist> optional peer failure qualification', () => {
     });
   });
 });
+
+it('starts no further video when an ended listener removes the playlist', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  try {
+    const playlist = document.createElement('lr-video-playlist');
+    const videos = [0, 1].map(() => document.createElement('lr-video'));
+    // Registered before the playlist adopts the video, so it runs first.
+    videos[0]!.addEventListener('ended', () => host.remove());
+    playlist.append(...videos);
+    host.append(playlist);
+    await playlist.updateComplete;
+    await Promise.all(videos.map((video) => video.updateComplete));
+    let changes = 0;
+    playlist.addEventListener('lr-video-change', () => { changes += 1; });
+    videos[0]!.dispatchEvent(new Event('ended'));
+    expect(changes).to.equal(0);
+  } finally {
+    host.remove();
+  }
+});

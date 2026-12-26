@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} dipaparkan',
   legendTypeHidden: '{label} disembunyikan',
   jumpToLatest: 'Pergi ke yang terkini',
+  schemaViewerIssueLimit: 'Hanya {count} isu pengesahan pertama dipaparkan.',
   toolParamBooleanUnset: 'Tidak ditetapkan',
   loadMore: 'Muatkan lagi',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Diabaikan',
   envListLimit: 'Memaparkan {count} entri pertama; {omitted} lagi tidak dipaparkan.',
   envListValueHidden: 'Nilai disembunyikan',
+  entityCardPropertiesLimit: 'Hanya {count} sifat pertama dipaparkan.',
   provenanceEntities: 'Entiti',
   flowItemAnnouncement: '{item} ({index} daripada {total})',
   neighborDirectionIn: 'Masuk',

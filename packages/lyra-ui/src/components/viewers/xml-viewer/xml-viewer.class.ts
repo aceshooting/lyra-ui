@@ -241,6 +241,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
    * @renderController HierarchySourceHostController */
   private readonly treeSourceHost = new HierarchySourceHostController<LyraInspectionNode>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => { this.sourceHost.announcements.announceAssertive(this.localize('treeSourceError')); },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => ({ search: this.sourceController.sourceQuery, hiddenKinds: [] }),
@@ -687,7 +688,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   private async revealVirtualRow(rowIndex: number, isCurrent: () => boolean): Promise<boolean> {
     const list = this.legacyVirtual.list;
-    if (!list) return false;
+    if (typeof list?.scrollToIndex !== 'function') return false;
     list.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
     await Promise.resolve();
     if (!isCurrent()) return false;
@@ -1162,7 +1163,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         this.pendingSingleToggle = undefined;
       }
       if (cached && cached.source !== null) {
-        this.legacyVirtual.ensure();
+        this.legacyVirtual.ensure(doc);
         this.virtualRowIndexByPath = cached.rowIndexByPath;
         return {
           virtualized: true,
@@ -1221,7 +1222,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       '--lr-xml-viewer-max-height',
     );
     const loadedTree = state.kind === 'loaded' && state.doc.documentElement
-      ? this.renderLoadedTree(state.doc, viewport.bounded)
+      // Without the list element the whole tree is rendered instead, up to the same row limit.
+      ? this.renderLoadedTree(state.doc, viewport.bounded && !this.legacyVirtual.unavailableFor(state.doc))
       : null;
     const baseClass = this.legacyVirtual.baseClass(Boolean(loadedTree?.virtualized), viewport) ?? nothing;
     return html`

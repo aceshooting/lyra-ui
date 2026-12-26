@@ -1,5 +1,6 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { AnnouncementSinkController, type AnnouncementPoliteness } from '../../../internal/announcer.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -43,7 +44,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_evaluationRunDetailsLoadError, LYRA_DEFAULT_evaluationRunExampleCancelledAnnounce, LYRA_DEFAULT_evaluationRunExampleCompletedAnnounce, LYRA_DEFAULT_evaluationRunExampleFailedAnnounce, LYRA_DEFAULT_evaluationRunExampleLabel, LYRA_DEFAULT_evaluationRunExampleLimit, LYRA_DEFAULT_evaluationRunExampleStartedAnnounce, LYRA_DEFAULT_evaluationRunExampleWaitingApprovalAnnounce, LYRA_DEFAULT_evaluationRunExampleWaitingInputAnnounce, LYRA_DEFAULT_evaluationRunFailedCount, LYRA_DEFAULT_evaluationRunGroundingHeading, LYRA_DEFAULT_evaluationRunInputHeading, LYRA_DEFAULT_evaluationRunLabel, LYRA_DEFAULT_evaluationRunOutputHeading, LYRA_DEFAULT_evaluationRunProgressLabel, LYRA_DEFAULT_evaluationRunProgressSummary, LYRA_DEFAULT_evaluationRunRunningCount, LYRA_DEFAULT_evaluationRunToolTraceHeading, LYRA_DEFAULT_taskListStepIncompleteAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_noData, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_noData, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -321,7 +322,7 @@ const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(exa
  * @csspart tool-trace - The nested `<lr-tool-timeline>` for an example's tool calls.
  * @csspart empty - The empty-state message shown when `examples` is empty.
  * @csspart limit - Localized notice shown when `examples` exceeds the 500-row render ceiling.
- * @csspart load-error - Localized notice in an expanded example whose detail views failed to load.
+ * @csspart load-error - Localized notice above the examples, or in an expanded example, for views that failed to load.
  * @csspart live-region - The internal status-announcement live region.
  * @status stable
  * @since 9.0.0
@@ -331,6 +332,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     agentRunStatusCancelled: LYRA_DEFAULT_agentRunStatusCancelled,
     agentRunStatusCollecting: LYRA_DEFAULT_agentRunStatusCollecting,
     agentRunStatusDone: LYRA_DEFAULT_agentRunStatusDone,
@@ -490,13 +492,18 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     }
   }
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'eval-run');
+    this.lazyParts.children('eval-run');
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (changed.has('examples')) this.diffAndAnnounce(wasMounting);
@@ -841,6 +848,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         role=${overallSemanticRole(this, 'region') ?? nothing}
         aria-label=${headerLabel ?? nothing}
       >
+        ${this.loadNotice()}
         <div part="header">
           <span part="header-label">${visibleLabel}</span>
           <lr-progress-bar

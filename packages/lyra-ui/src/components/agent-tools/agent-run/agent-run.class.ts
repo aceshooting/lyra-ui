@@ -1,5 +1,7 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -32,7 +34,7 @@ import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunCurrentStepLabel, LYRA_DEFAULT_agentRunStatusAnnounce, LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Statuses for which the live elapsed-time ticker (and the built-in Cancel button) apply -- a
@@ -197,6 +199,7 @@ export interface LyraAgentRunEventMap {
  * @event lr-run-retry - The built-in Retry button was activated. `detail: { runId, attempt }`
  *   (`attempt` is a 1-based counter reset per `run.id`).
  * @csspart base - The root container.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart empty - The `<lr-empty>` shown when `run` is `null`.
  * @csspart header - The header row wrapping status, elapsed time, current step, summary, and actions.
  * @csspart status - Wrapper around the status badge and optional status message.
@@ -252,6 +255,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     agentRunCurrentStepLabel: LYRA_DEFAULT_agentRunCurrentStepLabel,
     agentRunStatusAnnounce: LYRA_DEFAULT_agentRunStatusAnnounce,
     agentRunStatusCancelled: LYRA_DEFAULT_agentRunStatusCancelled,
@@ -408,13 +412,19 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     this.hasBodySlot = this.computeHasBodySlot();
   };
 
+  private readonly loadAnnouncements = new AnnouncementSinkController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.loadAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'agent-run');
+    this.lazyParts.children('agent-run');
     if (this.focusWasInside) {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="cancel-button"], [part="retry-button"]'));
     }
@@ -546,7 +556,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   override render(): TemplateResult {
     const run = this.safeRun;
     if (!run) {
-      return html`<div part="base"><lr-empty part="empty" tabindex="-1" heading=${this.localize('noData')}></lr-empty></div>`;
+      return html`<div part="base">${this.loadNotice()}<lr-empty part="empty" tabindex="-1" heading=${this.localize('noData')}></lr-empty></div>`;
     }
 
     const runId = run.id;
@@ -567,6 +577,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
     return html`
       <div part="base">
+        ${this.loadNotice()}
         <div part="header">
           <slot name="header" @slotchange=${this.onHeaderSlotChange}></slot>
           ${!this.hasHeaderSlot

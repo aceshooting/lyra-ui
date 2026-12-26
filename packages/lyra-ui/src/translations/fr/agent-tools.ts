@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Télécharger le journal',
   terminalHighlightLine: 'Ligne {line}',
   terminalOutputTruncated: 'Une partie de la sortie a été omise car elle dépassait la limite de taille.',
-  schemaViewerIssueLimit: 'Seuls les {count} premiers problèmes de validation sont affichés.',
   schemaViewerIssueError: 'Erreur :',
   schemaViewerIssueWarning: 'Avertissement :',
   schemaViewerIssueInfo: 'Remarque :',

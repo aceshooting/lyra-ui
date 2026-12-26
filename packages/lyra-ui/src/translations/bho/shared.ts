@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} देखावल गइल',
   legendTypeHidden: '{label} लुकावल गइल',
   jumpToLatest: 'सबसे नया पर जाईं',
+  schemaViewerIssueLimit: 'सिर्फ पहिला {count} जाँच समस्या देखावल गइल बा।',
   toolParamBooleanUnset: 'सेट नइखे',
   loadMore: 'अउरी लोड करीं',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'छोड़ल गइल',
   envListLimit: 'पहिला {count} प्रविष्टि देखावल जा रहल बा; {omitted} अउरी ना देखावल गइल।',
   envListValueHidden: 'मान लुकावल गइल',
+  entityCardPropertiesLimit: 'सिर्फ पहिला {count} गुण देखावल गइल बा।',
   provenanceEntities: 'इकाई',
   flowItemAnnouncement: '{item} ({total} में {index})',
   neighborDirectionIn: 'आवत',

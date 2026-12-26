@@ -14,6 +14,7 @@ import {
   composedAccessibilityText,
   type ComposedAccessibilityTextOptions,
 } from '../../../internal/accessibility-visibility.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 
 export { progressSafeMax, progressSafeValue, progressPercent, formatProgressPercent } from '../../../internal/progress-value.js';
 
@@ -71,7 +72,7 @@ export function progressLabelLightNodes(host: Element): Node[] {
   const children = (host as { childNodes?: NodeListOf<ChildNode> }).childNodes;
   return Array.from(children ?? []).filter((node) => {
     if (node.nodeType !== 1) return true;
-    const slotName = (node as Element).getAttribute('slot') ?? '';
+    const slotName = attributeOf(node, 'slot') ?? '';
     return slotName === '' || slotName === 'label';
   });
 }

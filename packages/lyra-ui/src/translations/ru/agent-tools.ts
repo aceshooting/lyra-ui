@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Скачать журнал',
   terminalHighlightLine: 'Строка {line}',
   terminalOutputTruncated: 'Часть вывода пропущена, так как превышен лимит размера.',
-  schemaViewerIssueLimit: 'Показаны только первые {count} проблем проверки.',
   schemaViewerIssueError: 'Ошибка:',
   schemaViewerIssueWarning: 'Предупреждение:',
   schemaViewerIssueInfo: 'Примечание:',

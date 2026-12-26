@@ -481,7 +481,11 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
   assert.equal(engine.pick(10, 10), null);
   browser.canvas.dispatchEvent(new Event('webglcontextrestored'));
   assert.equal(events.restored, 1);
+  // A second event without a loss would replace live GPU objects and leak them.
+  browser.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(events.restored, 1);
 
+  browser.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
   browser.gl.fail.set('createShader', new Error('shader fail'));
   browser.canvas.dispatchEvent(new Event('webglcontextrestored'));
   assert.equal(events.lost.at(-1), 'error');
@@ -1011,6 +1015,24 @@ test('Gl2Picker enforces async hover invalidation, submission ordering on wrap-a
   ready = true;
   engineBrowser.flushFrames();
   assert.deepEqual(hovers, [], 'stale async hover cancelled by setData cannot report OOB index');
+
+  // A pointer that comes to rest while both readbacks are busy is still looked up.
+  ready = false;
+  engine.setData({ nodeCount: 100, source: new Uint32Array(), target: new Uint32Array() }, 3);
+  let answer = [0, 0, 11, 255];
+  let reads = 0;
+  const { readPixels } = rawGl;
+  rawGl.readPixels = (...args) => { reads += 1; return readPixels?.apply(rawGl, args); };
+  rawGl.getBufferSubData = (_target, _offset, dst) => { dst.set(answer); };
+  for (const x of [20, 30, 40]) {
+    engineBrowser.canvas.dispatchEvent(pointerEvent('pointermove', { clientX: x, clientY: 50 }));
+    engineBrowser.flushFrames(1);
+  }
+  assert.equal(reads, 2, 'both readbacks are busy');
+  ready = true;
+  answer = [0, 0, 43, 255];
+  engineBrowser.flushFrames();
+  assert.equal(reads, 3, 'the resting position is read once a readback is free');
   engine.dispose();
 });
 
@@ -1122,6 +1144,17 @@ test('graph-gl2 preserves page scroll by default, supports opt-in wheelZoom, CSS
   browser.flushFrames();
   assert.equal(wZoom.defaultPrevented, true);
   assert.equal(optedCam.length, 1);
+
+  // The callback may dispose the engine; nothing may start afterwards.
+  const { setTimeout: realSetTimeout } = globalThis;
+  let timers = 0;
+  const closing = createGraphGl2Engine({ wheelZoom: () => { closing.dispose(); return true; } });
+  const closingBrowser = installFakeBrowser();
+  await closing.mount(closingBrowser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  globalThis.setTimeout = (...args) => { timers += 1; return realSetTimeout(...args); };
+  try { closingBrowser.canvas.dispatchEvent(wheelEvent(-120)); } finally { globalThis.setTimeout = realSetTimeout; }
+  assert.equal(timers, 0, 'no label timer after dispose');
+  closingBrowser.restore();
 
   // Secondary-button pan + contextmenu suppression + no primary pick on right-click.
   browser.canvas.dispatchEvent(pointerEvent('pointerdown', { button: 2, pointerId: 3, clientX: 50, clientY: 50 }));

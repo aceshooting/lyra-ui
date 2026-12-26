@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-file-input.js';
+import type { LyraFileInput } from '../../lr-file-input.js';
 import { classifyFiles, matchesAccept } from '../../../internal/file-accept.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
@@ -63,7 +64,9 @@ for (const property of ['label', 'hint'] as const) {
     expect(trigger.getAttribute(association)).to.equal(associatedId);
     el.removeAttribute(property);
     await el.updateComplete;
-    expect(el[property]).to.equal(null);
+    // The declared type includes the null a removed attribute leaves.
+    const removed: null extends LyraFileInput[typeof property] ? string | null : never = el[property];
+    expect(removed).to.equal(null);
     expect(owner().hidden).to.equal(true);
     expect(trigger.getAttribute(association)).to.equal(null);
     el.setAttribute(property, '');

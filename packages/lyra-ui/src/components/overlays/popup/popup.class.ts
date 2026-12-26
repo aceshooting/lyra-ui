@@ -1,4 +1,5 @@
 import { declaredDefaultConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -494,6 +495,10 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
         }
         this.emit('lr-reposition', { placement });
       },
+    }, () => {
+      // The owner controls `active`, so it stays. The popup that cannot be placed leaves layout, and
+      // the next pass tries again.
+      this.setPopupHiddenState(true);
     });
   }
 
@@ -551,7 +556,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       if (target) return { target, identity: target };
     }
     const slot = this.anchorSlotWrapper?.querySelector('slot');
-    const lightAnchor = Array.from(this.children).find((el) => el.getAttribute('slot') === 'anchor') ?? null;
+    const lightAnchor = Array.from(this.children).find((el) => attributeOf(el, 'slot') === 'anchor') ?? null;
     const resolvedLightAnchor =
       lightAnchor && lightAnchor.localName === 'slot'
         ? (lightAnchor as HTMLSlotElement).assignedElements({ flatten: true })[0] ?? null

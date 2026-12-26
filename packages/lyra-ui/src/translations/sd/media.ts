@@ -269,7 +269,7 @@ const strings: LyraLocaleStrings = {
   audioPlayerErrorPlayback: 'آڊيو پلي بيڪ شروع نه ٿي سگهيو.',
   audioPlayerLabel: 'آڊيو پليئر',
   audioPlayerMute: 'آواز بند ڪريو',
-  audioPlayerNextTrack: 'اڳيون ٽريڪ',
+  audioPlayerNextTrack: 'ايندڙ ٽريڪ',
   audioPlayerNowPlaying: 'هاڻي هلي رهيو آهي: {title}',
   audioPlayerPlaybackRate: 'هلائڻ جي رفتار',
   audioPlayerPlaylist: 'پلي لسٽ',

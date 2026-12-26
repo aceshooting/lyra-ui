@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { execFile, spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import path, { join } from 'node:path';
+import { promisify } from 'node:util';
 import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
@@ -10,6 +11,7 @@ import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { stripCssComments } from './generate-reservation-styles.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
+import { deferredChildTags } from './lib/ssr-component-registration.mjs';
 import {
   currencyPickerSsrTemplate,
   enumeratePublicSsrStateCases,
@@ -364,6 +366,35 @@ for (const [component, markup, expected] of [
     `,
   );
 }
+
+// The same holds for every entry that defers child registrations: its server specifier alone must
+// define those children and render.
+const deferringTags = readdirSync(join(packageDir, 'src', 'components'))
+  .filter((name) => /^lr-[a-z0-9-]+\.ts$/.test(name))
+  .map((name) => name.slice(0, -'.ts'.length))
+  .filter((tag) => deferredChildTags(tag).length > 0);
+assert.ok(deferringTags.length >= 60, 'the deferring registration entries must be found');
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let tag = deferringTags.pop(); tag; tag = deferringTags.pop()) {
+    const source = `
+      import assert from 'node:assert/strict';
+      import { LitElementRenderer, render } from '@lit-labs/ssr';
+      import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+      import { html } from 'lit';
+      import { getLyraSsrMode, lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
+      await import('@aceshooting/lyra-ui/components/${tag}.js');
+      assert.equal(getLyraSsrMode('${tag}'), 'render-and-hydrate');
+      for (const child of ${JSON.stringify(deferredChildTags(tag))}) assert.ok(customElements.get(child), child + ' is not registered');
+      const result = await collectResult(render(html\`<${tag}></${tag}>\`, {
+        elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
+      }));
+      assert.ok(result.includes('shadowrootmode="open"'));
+      ${noBrowserGlobals}
+    `;
+    await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', source], { cwd: packageDir })
+      .catch((error) => assert.fail(`server preloads of ${tag} failed under Node:\n${error.stderr || error.stdout || error}`));
+  }
+}));
 
 // Disabled writes also run under the document-less HTMLElement shim during SSR property binding.
 assertIsolatedNodeImport(

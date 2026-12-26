@@ -32,10 +32,13 @@ import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { ApprovalArguments } from '../approval-arguments.js';
+import { approvalArgumentsStyles } from '../approval-arguments.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_approve, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmApprovedAnnounce, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_confirmDeniedAnnounce, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_approve, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmApprovedAnnounce, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_confirmDeniedAnnounce, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type ConfirmBarDecision = ApprovalDecision | null;
@@ -230,6 +233,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     approve: LYRA_DEFAULT_approve,
     confirmApproved: LYRA_DEFAULT_confirmApproved,
     confirmApprovedAnnounce: LYRA_DEFAULT_confirmApprovedAnnounce,
@@ -239,6 +243,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     toolApprovalArgsLabel: LYRA_DEFAULT_toolApprovalArgsLabel,
     toolApprovalGenericTool: LYRA_DEFAULT_toolApprovalGenericTool,
     toolApprovalHeading: LYRA_DEFAULT_toolApprovalHeading,
+    toolTimelineLoadError: LYRA_DEFAULT_toolTimelineLoadError,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -251,7 +256,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     return request;
   }
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, approvalArgumentsStyles, styles];
 
   /** Drives the default heading through the existing dialog keys. */
   @property({ attribute: 'tool-name' }) toolName = '';
@@ -263,7 +268,8 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  `role="group"`; `1`–`6` also exposes it to heading navigation at that level. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
 
-  /** Shown read-only inside a collapsed `lr-details` + `lr-json-viewer` when defined. */
+  /** Shown read-only inside a collapsed `lr-details` + `lr-json-viewer` when defined, or as plain
+   *  text when the viewer cannot be loaded. Approve waits until they can be shown. */
   @property({ attribute: false }) args: unknown = undefined;
 
   private _decision: ConfirmBarDecision = null;
@@ -397,6 +403,10 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   @query('[part="status"]') private statusEl?: HTMLElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
+  private readonly shownArguments = new ApprovalArguments(
+    this, 'confirm-bar', () => this.localize('toolTimelineLoadError'),
+    (message) => { this.liveRegion?.announce(message, { force: true }); },
+  );
   private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly headingId = nextId('confirm-bar-heading');
@@ -531,8 +541,12 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     }
   };
 
+  private get argumentsHidden(): boolean {
+    return this.args !== undefined && this.shownArguments.blocked(this.args);
+  }
+
   private decide(next: 'approved' | 'denied'): void {
-    if (next === 'approved' && this.approveDisabled) return;
+    if (next === 'approved' && (this.approveDisabled || this.argumentsHidden)) return;
     this.approval.request(approvalAction(next), waitUntil => next === 'approved'
       ? this.emitApproveRequest({args: this.args, waitUntil})
       : this.emitDenyRequest({waitUntil}));
@@ -582,7 +596,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   }
 
   private loadChildren(): void {
-    if (this.isConnected && this.args !== undefined) ensureLazyChildren(this, 'confirm-bar');
+    this.shownArguments.sync(this.args, this.isConnected && this.args !== undefined);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -654,7 +668,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                 @lr-copy-error=${this.stopNestedLifecycle}
                 @lr-search-change=${this.stopNestedLifecycle}
               ></lr-json-viewer
-            ></lr-details>`
+              >${this.shownArguments.render(this.args, this.localize('toolApprovalArgsLabel'))}</lr-details>`
           : nothing
         }<div part="footer" ?hidden=${decided && !this.slotPresence.has('footer')}
           ><slot name="footer"></slot
@@ -675,7 +689,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   type="button"
                   aria-describedby=${showApproveDisabledReason ? this.approveDisabledReasonId : nothing}
                   ?loading=${this.pendingAction === 'approve'}
-                  ?disabled=${this.disabled || this.approveDisabled || this.pendingAction === 'deny'}
+                  ?disabled=${this.disabled || this.approveDisabled || this.argumentsHidden || this.pendingAction === 'deny'}
                   exportparts="base:approve-button-base, button:approve-button-base, label:approve-button-label, start:approve-button-start, end:approve-button-end, spinner:approve-button-spinner"
                   @click=${() => this.decide('approved')}
                 >${this.localize('approve')}</lr-button>`

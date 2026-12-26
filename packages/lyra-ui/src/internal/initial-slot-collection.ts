@@ -1,3 +1,5 @@
+import { attributeOf } from './safe-dom-read.js';
+
 /**
  * Runs a component's own slot-assignment collector once against a slot's CURRENT assignment, for
  * a call from `firstUpdated()` alongside the component's ordinary `@slotchange` listener.
@@ -38,7 +40,7 @@ export function collectInitialSlotAssignment<T extends HTMLSlotElement>(
  *  already use them. */
 export function futureSlotElements(host: Element): Element[] {
   return [...host.children].flatMap((child) => {
-    if (child.getAttribute('slot')) return [];
+    if (attributeOf(child, 'slot')) return [];
     return child.localName === 'slot' ? (child as HTMLSlotElement).assignedElements({ flatten: true }) : [child];
   });
 }

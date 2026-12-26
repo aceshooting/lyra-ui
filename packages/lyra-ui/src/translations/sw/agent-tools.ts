@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Pakua kumbukumbu',
   terminalHighlightLine: 'Mstari {line}',
   terminalOutputTruncated: 'Sehemu ya towe imeachwa kwa sababu ilizidi kikomo cha ukubwa.',
-  schemaViewerIssueLimit: 'Masuala {count} ya kwanza ya uthibitishaji pekee ndiyo yanayoonyeshwa.',
   schemaViewerIssueError: 'Hitilafu:',
   schemaViewerIssueWarning: 'Onyo:',
   schemaViewerIssueInfo: 'Kumbuka:',

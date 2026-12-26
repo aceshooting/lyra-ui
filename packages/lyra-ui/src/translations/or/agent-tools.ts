@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'ଲଗ୍ ଡାଉନଲୋଡ୍ କରନ୍ତୁ',
   terminalHighlightLine: 'ଧାଡ଼ି {line}',
   terminalOutputTruncated: 'ଆକାର ସୀମା ଅତିକ୍ରମ କରିଥିବାରୁ ଆଉଟପୁଟ୍‌ର କିଛି ଅଂଶ ଛାଡ଼ି ଦିଆଗଲା।',
-  schemaViewerIssueLimit: 'କେବଳ ପ୍ରଥମ {count}ଟି ଯାଞ୍ଚ ସମସ୍ୟା ଦେଖାଯାଏ।',
   schemaViewerIssueError: 'ତ୍ରୁଟି:',
   schemaViewerIssueWarning: 'ଚେତାବନୀ:',
   schemaViewerIssueInfo: 'ଟିପ୍ପଣୀ:',

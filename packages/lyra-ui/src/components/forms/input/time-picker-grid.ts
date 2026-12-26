@@ -112,8 +112,9 @@ export function buildTimePickerGridIndex(
   const secondLo = { value: 0 };
   const secondHi = { value: 0 };
 
-  const stepMilliseconds = finiteNumber(Number(step), 60) * 1000;
-  const base = timeStepBaseMilliseconds(min, defaultValue);
+  // `any` offers every whole second, whatever fraction `min` starts at.
+  const stepMilliseconds = step === 'any' ? 1000 : finiteNumber(Number(step), 60) * 1000;
+  const base = step === 'any' ? 0 : timeStepBaseMilliseconds(min, defaultValue);
   const parsedMin = parseTimeValue(min);
   const parsedMax = parseTimeValue(max);
   const inRange = (milliseconds: number): boolean => {
@@ -250,7 +251,7 @@ export function projectTimePickerColumns(
     (baseRemainder <= 0.000_001 || stepMilliseconds - baseRemainder <= 0.000_001);
 
   const columns = new Map<TimeSegmentName, (number | TimeDayPeriod)[]>();
-  if (step === 'any' || (!parseTimeValue(min) && !parseTimeValue(max) && everyWholeSecondIsOnGrid)) {
+  if (!parseTimeValue(min) && !parseTimeValue(max) && (step === 'any' || everyWholeSecondIsOnGrid)) {
     for (const name of order) {
       columns.set(name, name === 'dayPeriod'
         ? ['am', 'pm']

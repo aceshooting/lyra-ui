@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Mata dureewwan kaartaa yaadaa tokko tokko daangaan galtee waan gaʼameef hafaniiru.',
   entityDegree: 'Walitti hidhamiinsa',
   entityCommunity: 'Hawaasa',
-  entityCardPropertiesLimit: 'Amaloota jalqabaa {count} qofa agarsiifameera.',
   focusInGraph: 'Giraafii keessatti irratti xiyyeeffadhu',
   focusInGraphWithContext: 'Giraafii irratti xiyyeeffadhu: {label}',
   untitledEntity: 'Qaama mata-duree hin qabne',

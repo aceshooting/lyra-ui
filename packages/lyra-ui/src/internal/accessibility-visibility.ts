@@ -20,7 +20,23 @@ import {
 import { readOnlyDelivery, subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
-import { flattenedAssignedNodesOf } from './safe-dom-read.js';
+import {
+  attributeOf,
+  childNodesOf,
+  childrenOf,
+  flattenedAssignedNodesOf,
+  getRootNodeOf,
+  hasAttributeOf,
+  isConnectedOf,
+  localNameOf,
+  matchesOf,
+  nodeTypeOf,
+  ownerDocumentOf,
+  parentElementOf,
+  parentNodeOf,
+  shadowRootOf,
+  textContentOf,
+} from './safe-dom-read.js';
 export type { AccessibilityElementState } from './accessibility-exposure.js';
 export { isHostLayoutRendered } from './accessibility-exposure.js';
 
@@ -145,19 +161,19 @@ interface ContentVisibilityBaseline {
 const contentVisibilityBaselines = new WeakMap<MutationObserver, ContentVisibilityBaseline>();
 
 function visibilityKey(element: Element, state = accessibilityElementState(element)): string {
-  return [state.subtreeExcluded, state.visibilityHidden, state.display, element.hasAttribute('open')].join('|');
+  return [state.subtreeExcluded, state.visibilityHidden, state.display, hasAttributeOf(element, 'open')].join('|');
 }
 
 function authoredVisibilityKey(element: Element): string {
-  return `${hasAuthoredExclusion(element)}|${element.hasAttribute('open')}`;
+  return `${hasAuthoredExclusion(element)}|${hasAttributeOf(element, 'open')}`;
 }
 
 function ancestorPresentationKey(element: Element): string {
   const style = (element as HTMLElement).style;
-  if (!style?.length) return element.getAttribute('class') ?? '';
+  if (!style?.length) return attributeOf(element, 'class') ?? '';
   const customProperties = Array.from(style).filter((name) => name.startsWith('--')).sort()
     .map((name) => `${name}:${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`);
-  return [element.getAttribute('class') ?? '', ...customProperties].join('|');
+  return [attributeOf(element, 'class') ?? '', ...customProperties].join('|');
 }
 
 /** `state` reuses a reading the same synchronous bind already took; image-map elements resolve
@@ -170,7 +186,7 @@ function ancestorVisibilityBaseline(
   if (authoredOnly) {
     return { visibility: authoredVisibilityKey(element), presentation: ancestorPresentationKey(element), authoredOnly };
   }
-  const reusable = state && element.localName !== 'area' && element.localName !== 'map';
+  const reusable = state && localNameOf(element) !== 'area' && localNameOf(element) !== 'map';
   return {
     visibility: reusable ? visibilityKey(element, state) : visibilityKey(element),
     presentation: ancestorPresentationKey(element),
@@ -328,7 +344,7 @@ export function bindAccessibleTextObserver(
   }
   let hasElementChild = false;
   for (let child = host.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 1) {
+    if (nodeTypeOf(child) === 1) {
       hasElementChild = true;
       break;
     }
@@ -340,11 +356,11 @@ export function bindAccessibleTextObserver(
         observeAccessibleTextNode(observer, assigned, extraAttributes);
         // A forwarding slot can assign content from outside the host's own subtree. Its composed
         // ancestors can change that content's visibility without mutating the assigned node.
-        let ancestor = assigned.nodeType === 1
+        let ancestor = nodeTypeOf(assigned) === 1
           ? composedParentElement(assigned as Element)
-          : assigned.parentElement;
+          : parentElementOf(assigned);
         while (ancestor) {
-          if (ancestor !== host && !host.contains(ancestor) && ancestor.getRootNode() !== host.shadowRoot) {
+          if (ancestor !== host && !host.contains(ancestor) && getRootNodeOf(ancestor) !== host.shadowRoot) {
             observeAncestor(ancestor);
           }
           ancestor = composedParentElement(ancestor);
@@ -355,7 +371,7 @@ export function bindAccessibleTextObserver(
   if (ancestors?.enabled) {
     const roots = new Map<Node, Set<Element>>();
     for (const ancestor of ancestorElements) {
-      const root = ancestor.getRootNode();
+      const root = getRootNodeOf(ancestor);
       let elements = roots.get(root); if (!elements) roots.set(root, elements = new Set());
       elements.add(ancestor);
     }
@@ -397,7 +413,7 @@ export function bindAccessibleTextObserver(
     renderedElement: hostRendered ? host : undefined,
     onElementState: (element, state) => {
       walkStates.set(element, state);
-      const ownedWrapper = element.getRootNode() === host.shadowRoot;
+      const ownedWrapper = getRootNodeOf(element) === host.shadowRoot;
       // An owner may suppress duplicate accessibility exposure with an inert/ARIA-hidden wrapper
       // while still deriving its name from these visible descendants. Observe through that fence;
       // consumer-authored fences and actual rendering exclusions keep their normal meaning.
@@ -457,11 +473,11 @@ function collectStructuralObservationTargets(
     if (depth > maxDepth) return;
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
       const child = nodes[index];
-      if (child && child.nodeType === 1) stack.push({ node: child, depth });
+      if (child && nodeTypeOf(child) === 1) stack.push({ node: child, depth });
     }
   };
   const addRefRoot = (node: Node): void => {
-    const root = node.getRootNode();
+    const root = getRootNodeOf(node);
     if (root.nodeType === 9 || (root.nodeType === 11 && 'host' in root)) {
       labelReferenceRoots.add(root as Document | ShadowRoot);
     }
@@ -475,13 +491,13 @@ function collectStructuralObservationTargets(
     workUnits += 1;
     // Only elements are ever queued.
     const element = node as Element;
-    if (NON_CONTENT_ELEMENTS.has(element.localName)) continue;
+    if (NON_CONTENT_ELEMENTS.has(localNameOf(element))) continue;
     upgrades?.observeElement(element);
     if (trackReferences) {
-      const raw = element.getAttribute('aria-labelledby');
+      const raw = attributeOf(element, 'aria-labelledby');
       if (raw !== null) {
         addRefRoot(element);
-        const root = element.getRootNode() as Document | ShadowRoot;
+        const root = getRootNodeOf(element) as Document | ShadowRoot;
         const canResolve = typeof root.getElementById === 'function';
         let sawToken = false;
         for (const id of asciiWhitespaceTokens(raw, () => ++workUnits <= maxNodes)) {
@@ -498,7 +514,7 @@ function collectStructuralObservationTargets(
         }
         if (!sawToken && workUnits < maxNodes) {
           try {
-            const ElementCtor = element.ownerDocument.defaultView?.Element;
+            const ElementCtor = ownerDocumentOf(element)?.defaultView?.Element;
             const descriptor = ElementCtor
               ? Object.getOwnPropertyDescriptor(ElementCtor.prototype, 'ariaLabelledByElements')
               : undefined;
@@ -523,19 +539,19 @@ function collectStructuralObservationTargets(
         }
       }
     }
-    if (element.localName === 'slot') {
+    if (localNameOf(element) === 'slot') {
       const slot = element as HTMLSlotElement;
       const assigned = typeof slot.assignedNodes === 'function' ? slot.assignedNodes() : [];
-      pushChildren(assigned.length > 0 ? assigned : slot.childNodes, depth + 1);
+      pushChildren(assigned.length > 0 ? assigned : childNodesOf(slot), depth + 1);
       continue;
     }
-    const shadow = element.shadowRoot;
+    const shadow = shadowRootOf(element);
     if (shadow && shadow !== host.shadowRoot) {
       if (shadow.childNodes.length === 0 || depth + 1 <= maxDepth) traversedShadowRoots.add(shadow);
       pushChildren(shadow.childNodes, depth + 1);
       continue;
     }
-    pushChildren(element.childNodes, depth + 1);
+    pushChildren(childNodesOf(element), depth + 1);
   }
 
   return {
@@ -694,7 +710,7 @@ function cachedSubtreeExcluded(context: AccessibilityTextContext, element: Eleme
 }
 
 function addLabelReferenceRoot(context: AccessibilityTextContext, node: Node): void {
-  const root = node.getRootNode();
+  const root = getRootNodeOf(node);
   if (root.nodeType === 9 || (root.nodeType === 11 && 'host' in root)) {
     context.labelReferenceRoots.add(root as Document | ShadowRoot);
   }
@@ -725,12 +741,12 @@ interface ComposedAncestorState {
 }
 
 function composedParentOfNode(node: Node): Element | null {
-  if (node.nodeType === 1) return composedParentElement(node as Element);
+  if (nodeTypeOf(node) === 1) return composedParentElement(node as Element);
   if (isShadowRoot(node)) return node.host;
   const assigned = assignedSlotOf(node);
   if (assigned) return assigned;
-  if (node.parentElement) return node.parentElement;
-  const parent = node.parentNode;
+  const parent = parentNodeOf(node);
+  if (parent && nodeTypeOf(parent) === 1) return parent as Element;
   return isShadowRoot(parent) ? parent.host : null;
 }
 
@@ -748,11 +764,11 @@ function composedAncestorState(
   node: Node,
 ): ComposedAncestorState {
   let ancestor = composedParentOfNode(node);
-  let branch: Element | null = node.nodeType === 1 ? node as Element : ancestor;
+  let branch: Element | null = nodeTypeOf(node) === 1 ? node as Element : ancestor;
   let depth = 0;
   let inheritedTextVisible = true;
   let firstAncestor = true;
-  let rendered = node.nodeType === 1 && provesAncestorsRendered(context, node as Element);
+  let rendered = nodeTypeOf(node) === 1 && provesAncestorsRendered(context, node as Element);
   while (ancestor) {
     if (!consumeNodeWork(context)) return { available: false, inheritedTextVisible };
     let excluded: boolean;
@@ -852,21 +868,21 @@ function scheduleRenderedChildNodes(
   referenced: boolean,
   available: boolean,
 ): void {
-  if (element.localName === 'slot') {
+  if (localNameOf(element) === 'slot') {
     const slot = element as HTMLSlotElement;
-    const root = slot.getRootNode();
+    const root = getRootNodeOf(slot);
     const candidates = root.nodeType === 11 && 'host' in root
       ? (root as ShadowRoot).host.childNodes
       : [];
     if (depth > context.maxDepth) {
-      if (candidates.length > 0 || slot.childNodes.length > 0) context.reasons.add('depth');
+      if (candidates.length > 0 || childNodesOf(slot).length > 0) context.reasons.add('depth');
       return;
     }
     context.stack.push({
       available,
       candidates,
       depth,
-      fallback: slot.childNodes,
+      fallback: childNodesOf(slot),
       foundAssigned: undefined,
       index: 0,
       inheritedTextVisible,
@@ -876,10 +892,10 @@ function scheduleRenderedChildNodes(
     });
     return;
   }
-  if (element.localName === 'details' && !element.hasAttribute('open')) {
-    for (const child of element.children) {
+  if (localNameOf(element) === 'details' && !hasAttributeOf(element, 'open')) {
+    for (const child of childrenOf(element)) {
       if (!consumeNodeWork(context)) return;
-      if (child.localName === 'summary') {
+      if (localNameOf(child) === 'summary') {
         scheduleNode(
           context,
           child,
@@ -894,8 +910,8 @@ function scheduleRenderedChildNodes(
     }
     return;
   }
-  const shadowRoot = element.shadowRoot;
-  const childNodes = shadowRoot?.childNodes ?? element.childNodes;
+  const shadowRoot = shadowRootOf(element);
+  const childNodes = shadowRoot?.childNodes ?? childNodesOf(element);
   // Empty open roots still need observation so later inserted accessible text is detected. A
   // non-empty root beyond the depth ceiling was not entered and must not broaden observation.
   if (shadowRoot && (childNodes.length === 0 || depth <= context.maxDepth)) {
@@ -920,10 +936,10 @@ function labelledByElements(
   context: AccessibilityTextContext,
   element: Element,
 ): LabelledByResult {
-  const value = element.getAttribute('aria-labelledby');
+  const value = attributeOf(element, 'aria-labelledby');
   if (value === null) return { authoritative: false, elements: [] };
   addLabelReferenceRoot(context, element);
-  const root = element.getRootNode() as Document | ShadowRoot;
+  const root = getRootNodeOf(element) as Document | ShadowRoot;
   const canResolveSerialized = typeof root.getElementById === 'function';
 
   const serializedReferences: Element[] = [];
@@ -954,7 +970,7 @@ function labelledByElements(
     return { authoritative: true, elements: [] };
   }
   try {
-    const ElementConstructor = element.ownerDocument.defaultView?.Element;
+    const ElementConstructor = ownerDocumentOf(element)?.defaultView?.Element;
     const descriptor = ElementConstructor
       ? Object.getOwnPropertyDescriptor(ElementConstructor.prototype, 'ariaLabelledByElements')
       : undefined;
@@ -999,7 +1015,7 @@ const OWNED_CLOSED_POPUP_SELECTOR = '[part~="popup"], .submenu-surface';
 function hasOwnedClosedPopupAncestor(node: Element): boolean {
   let current = composedParentElement(node);
   while (current) {
-    if ((current as HTMLElement).hidden && current.matches(OWNED_CLOSED_POPUP_SELECTOR)) return true;
+    if ((current as HTMLElement).hidden && matchesOf(current, OWNED_CLOSED_POPUP_SELECTOR)) return true;
     current = composedParentElement(current);
   }
   return false;
@@ -1051,7 +1067,7 @@ function isRenderedAccessibilityBranch(
       cachedElementState(context, imageMapImage).display,
     );
   }
-  if (!element.isConnected || display === 'contents') return true;
+  if (!isConnectedOf(element) || display === 'contents') return true;
   const candidate = element as Element & {
     checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
   };
@@ -1141,18 +1157,18 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     context.visitedNodes += 1;
     if (!work.referenced && context.shouldPruneNode?.(work.node)) continue;
 
-    if (work.node.nodeType === 3) {
+    if (nodeTypeOf(work.node) === 3) {
       if (work.referenced || (work.available && work.inheritedTextVisible)) {
-        appendBoundedText(context, work.node.textContent!);
+        appendBoundedText(context, textContentOf(work.node)!);
       }
       continue;
     }
-    if (work.node.nodeType === 11) {
+    if (nodeTypeOf(work.node) === 11) {
       if (!work.referenced && !work.available) continue;
       if ('host' in work.node) context.traversedShadowRoots.add(work.node as ShadowRoot);
       scheduleNodeList(
         context,
-        work.node.childNodes,
+        childNodesOf(work.node),
         work.depth + 1,
         work.inheritedTextVisible,
         work.referenced,
@@ -1160,10 +1176,10 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
       );
       continue;
     }
-    if (work.node.nodeType !== 1) continue;
+    if (nodeTypeOf(work.node) !== 1) continue;
 
     const element = work.node as Element;
-    if (NON_CONTENT_ELEMENTS.has(element.localName) || context.shouldPrune?.(element)) continue;
+    if (NON_CONTENT_ELEMENTS.has(localNameOf(element)) || context.shouldPrune?.(element)) continue;
     const state = cachedElementState(context, element);
     const excluded = cachedSubtreeExcluded(context, element);
     const available = work.referenced || (work.available && !excluded);
@@ -1193,13 +1209,13 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     }
     if (labelledBy.authoritative) continue;
 
-    const ariaLabel = ownTextVisible ? element.getAttribute('aria-label') : null;
+    const ariaLabel = ownTextVisible ? attributeOf(element, 'aria-label') : null;
     if (ariaLabel?.trim()) {
       appendBoundedText(context, ariaLabel.trim());
       continue;
     }
-    if (ownTextVisible && (element.localName === 'img' || element.localName === 'area')) {
-      const alt = element.getAttribute('alt');
+    if (ownTextVisible && (localNameOf(element) === 'img' || localNameOf(element) === 'area')) {
+      const alt = attributeOf(element, 'alt');
       if (alt?.trim()) {
         appendBoundedText(context, alt.trim());
         continue;

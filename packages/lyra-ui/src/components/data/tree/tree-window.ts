@@ -10,6 +10,7 @@ import type { LyraTreeItem } from './tree-item.class.js';
 import {
   configureTreeItemOwner,
   setTreeItemSelection,
+  TREE_ITEM_CANCEL_REQUEST,
   TREE_ITEM_RELEASE,
   TREE_ITEM_SYNC_EXPANDED,
   type TreeItemOwnerContextInput,
@@ -128,6 +129,9 @@ export class TreeWindow {
   /** The scroll-then-focus step in progress, awaited by the tree's `updateComplete`. */
   pendingFocus?: Promise<unknown>;
   private readonly findText: TreeFindText;
+  /** Excluded rows that left the window: the tree's own observer no longer sees their attributes. */
+  private readonly watched = new WeakSet<Element>();
+  private exclusions?: MutationObserver;
   private readonly profile = { maxRows: MAX_MOUNTED_ROWS, beforeRender: (demand: Readonly<VirtualListRenderDemand>) => this.onDemand(demand) };
 
   constructor(private readonly host: HTMLElement, private readonly deps: TreeWindowDeps) {
@@ -142,6 +146,11 @@ export class TreeWindow {
 
   get(id: string | null): TreeWindowRow | undefined { return id === null ? undefined : this.byId.get(id); }
   rowOf(element: Element): TreeWindowRow | undefined { return this.byElement.get(element); }
+  /** Whether `element` still represents a row of the data. */
+  isCurrent(element: Element): boolean {
+    const row = this.rowOf(element);
+    return row !== undefined && this.byId.get(row.nodeId) === row;
+  }
   get allRows(): Iterable<TreeWindowRow> { return this.byId.values(); }
   invalidate(): void { this.dirty = true; }
 
@@ -317,7 +326,18 @@ export class TreeWindow {
   private drop(row: TreeWindowRow): void {
     this.mounted.delete(row);
     row.index = -1;
-    row.element?.remove();
+    if (row.element) this.discard(row.element);
+  }
+
+  /** Takes out an item that no longer represents a row, together with its request. */
+  private discard(element: LyraTreeItem): void {
+    element.remove();
+    if (element.loading) element[TREE_ITEM_CANCEL_REQUEST]();
+  }
+
+  /** Ends every pending request when the tree leaves the document. */
+  cancelRequests(): void {
+    for (const { element } of this.byId.values()) if (element?.loading) element[TREE_ITEM_CANCEL_REQUEST]();
   }
 
   siblings(row: TreeWindowRow): TreeSiblings<TreeWindowRow> {
@@ -370,10 +390,15 @@ export class TreeWindow {
     for (const row of this.mounted) if (row.element) this.configure(row, row.element);
   }
 
-  /** A row that must stay in the document although the window left it: its pending request and its
-   *  exclusion attributes (`hidden`, `inert`, `aria-hidden`) are only observed there. */
-  private retained(row: TreeWindowRow): boolean {
-    return Boolean(row.element?.loading || exclusionOf(row.element));
+  /** Follows the exclusion attributes of a row that leaves the document with one of them set. */
+  private watchExclusion(element: LyraTreeItem): void {
+    const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer || !exclusionOf(element) || this.watched.has(element)) return;
+    this.watched.add(element);
+    this.exclusions ??= new Observer((records) => {
+      if (records.filter((record) => this.relevant(record)).length > 0) this.deps.onExclusion?.();
+    });
+    this.exclusions.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'aria-hidden'] });
   }
 
   private slotName(row: TreeWindowRow): string { return `${tag('tree')}-row-${row.nodeId}`; }
@@ -398,13 +423,11 @@ export class TreeWindow {
     for (const row of this.mounted) {
       if (wanted.has(row)) continue;
       this.findText.setMounted(row.nodeId, false);
-      if (this.retained(row)) {
-        if (slotted && row.element) row.element.slot = this.slotName(row);
-        continue;
-      }
+      const element = row.element!;
       this.mounted.delete(row);
-      row.element!.remove();
-      row.element![TREE_ITEM_RELEASE]();
+      this.watchExclusion(element);
+      element.remove();
+      element[TREE_ITEM_RELEASE]();
     }
     // Backwards, so a new row goes before the next attached one and the children keep display order.
     let before: Element | null = null;
@@ -418,11 +441,11 @@ export class TreeWindow {
         element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
         this.host.insertBefore(element, before);
         element.requestUpdate();
-        if (exclusionOf(element)) {
+        if (exclusionOf(element) && !this.watched.has(element)) {
           this.dirty = true;
           this.deps.onExclusion?.();
         }
-      } else if (before && !element.loading && !element.matches(':focus-within') &&
+      } else if (before && !element.matches(':focus-within') &&
         element.compareDocumentPosition(before) & 2 /* preceding: refreshed data moved the row */) {
         this.host.insertBefore(element, before);
       }
@@ -433,16 +456,12 @@ export class TreeWindow {
     this.syncTabStop();
   }
 
-  /** Attaches a row that is outside the window, so that its own request and events work. */
-  attach(row: TreeWindowRow): LyraTreeItem {
+  /** The row's item with its current state, for an action on it. The row does not have to be mounted. */
+  itemFor(row: TreeWindowRow): LyraTreeItem {
     const element = this.elementFor(row);
     if (element.parentNode !== this.host) {
       this.configure(row, element);
       element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
-      element.slot = this.slotName(row);
-      this.host.append(element);
-      element.requestUpdate();
-      this.mounted.add(row);
     }
     return element;
   }
@@ -627,12 +646,15 @@ export class TreeWindow {
     retainedRootIds?: ReadonlySet<string>,
   ): Map<string, { item: LyraTreeNodeData; selected: boolean }> {
     const state = new Map<string, { item: LyraTreeNodeData; selected: boolean }>();
-    for (const [id, row] of this.byId) {
+    const rows = this.byId;
+    // First, so that a row leaving the document here also gives up its request.
+    this.byId = new Map();
+    for (const [id, row] of rows) {
       state.set(id, { item: row.item, selected: row.selected });
       const { element } = row;
       if (!element) continue;
       if (!keepRoots || row.parent || (retainedRootIds && !retainedRootIds.has(id))) {
-        element.remove();
+        this.discard(element);
         continue;
       }
       element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
@@ -643,9 +665,9 @@ export class TreeWindow {
       }
     }
     this.disconnect();
+    this.exclusions?.disconnect();
     this.findText.clear();
     this.mounted.clear();
-    this.byId = new Map();
     this.roots = [];
     this.displayed = this.disclosed = this.navigableRows = this.listed = [];
     this.navigableIndexById.clear();

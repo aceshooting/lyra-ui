@@ -63,7 +63,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeEditorLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCodeEditorEventMap {
@@ -239,6 +239,7 @@ const gutterLineOffset = (index: number): string =>
  * @csspart diagnostic-marker-warning - Gutter severity marker when the line's highest severity is warning.
  * @csspart diagnostic-marker-info - Gutter severity marker when the line's highest severity is info.
  * @csspart diagnostics - Accessible list of active line diagnostics rendered below the editor.
+ * @csspart diagnostics-limit - Last row of the list when it leaves diagnostics out: it shows the first 50.
  * @csspart diagnostic - One diagnostic entry row.
  * @csspart diagnostic-error - Diagnostic entry row with severity `'error'`.
  * @csspart diagnostic-warning - Diagnostic entry row with severity `'warning'`.
@@ -313,6 +314,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    schemaViewerIssueLimit: LYRA_DEFAULT_schemaViewerIssueLimit,
     statusError: LYRA_DEFAULT_statusError,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -1410,6 +1412,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           ? html`<span class="sr-only">${this.localize('statusError')}</span>`
           : nothing}<span part="diagnostic-message">${entry.message}</span></li>`,
       )}
+      ${this._diagnostics.length > MAX_RENDERED_DIAGNOSTICS
+        ? html`<li part="diagnostics-limit">${this.localize('schemaViewerIssueLimit', undefined, {
+            count: format.format(MAX_RENDERED_DIAGNOSTICS),
+          })}</li>`
+        : nothing}
     </ul>`;
   }
   private fitToContent(): void {

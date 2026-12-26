@@ -1,4 +1,5 @@
 import { setCustomState } from '../../../internal/custom-states.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
 import {
@@ -433,11 +434,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private syncNamedTriggerMode(schedule = true): void {
     const children = Array.from(this.children);
-    const hasNamedTrigger = children.some((child) => child.getAttribute('slot') === 'trigger');
+    const hasNamedTrigger = children.some((child) => attributeOf(child, 'slot') === 'trigger');
     const hasShoelaceContent =
       (this.content ?? '').length > 0 ||
       this.hasAttribute('content') ||
-      children.some((child) => child.getAttribute('slot') === 'content');
+      children.some((child) => attributeOf(child, 'slot') === 'content');
     const next = hasNamedTrigger || (!hasShoelaceContent && (this.namedTriggerMode || Boolean(this.for || this.anchor)));
     if (next === this.namedTriggerMode) return;
     const old = this.namedTriggerMode;

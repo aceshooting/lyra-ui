@@ -313,6 +313,25 @@ describe('lr-spreadsheet-viewer', () => {
     }
   });
 
+  it('shows the date of a cell that lies before 1900', async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([['When'], ['x']]);
+    sheet['A2'] = { t: 'd', v: new Date(Date.UTC(1850, 4, 17)), w: '1850-05-17' };
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Sheet1');
+    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer lang="de"></lr-spreadsheet-viewer>`);
+    const restore = fetchBuffer(XLSX.write(book, { type: 'array', bookType: 'ods' }) as ArrayBuffer);
+    try {
+      el.src = 'https://example.test/book.ods';
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part="data-row"]') != null);
+      const cell = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelector('[part~="cell"]')!;
+      expect(cell.textContent).to.equal(
+        new Intl.DateTimeFormat('de', { timeZone: 'UTC', dateStyle: 'medium' }).format(Date.UTC(1850, 4, 17)),
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('bounds the declared sheet range before expanding it', async () => {
     const zip = await JSZip.loadAsync(buffer({ Sheet1: [['x']] }));
     const sheetPath = 'xl/worksheets/sheet1.xml';

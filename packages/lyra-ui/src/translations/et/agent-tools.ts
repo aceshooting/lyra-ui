@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Laadi logi alla',
   terminalHighlightLine: 'Rida {line}',
   terminalOutputTruncated: 'Osa väljundist jäeti välja, kuna see ületas suuruspiiri.',
-  schemaViewerIssueLimit: 'Kuvatakse ainult esimesed {count} valideerimisprobleemi.',
   schemaViewerIssueError: 'Viga:',
   schemaViewerIssueWarning: 'Hoiatus:',
   schemaViewerIssueInfo: 'Märkus:',

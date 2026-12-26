@@ -1,3 +1,4 @@
+import { getRootNodeOf, localNameOf, matchesOf } from './safe-dom-read.js';
 import { isElementNode } from './dom-guards.js';
 
 /** Parsed keyboard chord shared by global shortcut owners. */
@@ -55,8 +56,8 @@ const TEXT_ENTRY_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'pass
 export function isEditableKeyEventTarget(event: Event): boolean {
   const target = event.composedPath()[0] as HTMLElement | undefined;
   if (!target || target.nodeType !== 1) return false;
-  return target.localName === 'textarea' || target.isContentEditable ||
-    (target.localName === 'input' && TEXT_ENTRY_TYPES.has((target as HTMLInputElement).type));
+  return localNameOf(target) === 'textarea' || target.isContentEditable ||
+    (localNameOf(target) === 'input' && TEXT_ENTRY_TYPES.has((target as HTMLInputElement).type));
 }
 
 const INNER_WIDGET_KEY_SELECTOR =
@@ -90,13 +91,13 @@ export function keyEventOwnedByInnerControl(
   for (const target of event.composedPath()) {
     if (target === options.container) return false;
     if (!isElementNode(target)) continue;
-    if (target.localName === options.ownerTag || target.matches(INNER_WIDGET_KEY_SELECTOR)) return true;
-    if (options.ownsButtons && target.matches(INNER_WIDGET_BUTTON_SELECTOR)) return true;
+    if (localNameOf(target) === options.ownerTag || matchesOf(target, INNER_WIDGET_KEY_SELECTOR)) return true;
+    if (options.ownsButtons && matchesOf(target, INNER_WIDGET_BUTTON_SELECTOR)) return true;
     if (
       options.ownsCustomElements &&
-      target.localName.includes('-') &&
+      localNameOf(target).includes('-') &&
       !options.ignoreCustomElements?.has(target) &&
-      target.getRootNode() !== options.container.shadowRoot
+      getRootNodeOf(target) !== options.container.shadowRoot
     ) {
       return true;
     }

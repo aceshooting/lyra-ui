@@ -109,7 +109,7 @@ const strings: LyraLocaleStrings = {
   richTextEditorCodeBlock: 'కోడ్ బ్లాక్',
   richTextEditorHorizontalRule: 'అడ్డ గీత',
   richTextEditorClearFormatting: 'ఫార్మాటింగ్‌ను తొలగించండి',
-  richTextEditorUndo: 'రద్దు చేయండి',
+  richTextEditorUndo: 'చర్యను రద్దు చేయండి',
   richTextEditorRedo: 'మళ్లీ చేయండి',
   richTextEditorLinkUrl: 'లింక్ URL',
   richTextEditorLinkApply: 'వర్తింపజేయండి',

@@ -154,7 +154,7 @@ const strings: LyraLocaleStrings = {
   imageEditorToolRectDescription: 'చిత్రంపై దీర్ఘచతురస్రం రూపురేఖను గీయండి.',
   imageEditorToolArrowDescription: 'గీత ముగిసే చోటును సూచించే బాణాన్ని గీయండి.',
   imageEditorToolRedactDescription: 'ఒక ప్రాంతాన్ని అపారదర్శక పెట్టెతో కప్పండి, అది ఎగుమతి చేసిన చిత్రంలో శాశ్వతంగా చేరుతుంది.',
-  imageEditorUndo: 'రద్దు చేయండి',
+  imageEditorUndo: 'చర్యను రద్దు చేయండి',
   imageEditorRedo: 'మళ్లీ చేయండి',
   imageEditorMarkupKeyboard: 'మార్కర్ వద్ద ఆకారాన్ని ప్రారంభించడానికి Enter నొక్కండి, మార్కర్‌ను కదిలించడానికి బాణం కీలు, మరింత దూరం కదిలించడానికి Shift తో బాణం కీలు, ముగించడానికి Enter, లేదా రద్దు చేయడానికి Escape నొక్కండి.',
   imageEditorAnnotationCount: {

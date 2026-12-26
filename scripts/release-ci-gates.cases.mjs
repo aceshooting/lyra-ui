@@ -379,7 +379,7 @@ test('local CI structure rejects missing exact toolchain checks and dead public-
 
 test('lane groups skip only on an explicit change-scope false, and aggregates only accept that skip', () => {
   const ci = readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-  assert.doesNotMatch(ci, /outputs\.(?:runtime|packages|docs_site) == 'true'/u, 'an unknown scope must run the lane');
+  assert.doesNotMatch(ci, /outputs\.(?:runtime|packages|docs_site|public_api) == 'true'/u, 'an unknown scope must run the lane');
   const accepted = [...ci.matchAll(/scoped\(\) \{[^\n]*\}|"\$VISUAL_REGRESSION_RESULT" == "skipped"[^\n]*/gu)].map(([line]) => line);
   assert.equal(accepted.length, 4);
   for (const line of accepted) assert.match(line, /(?:needs\.changes\.result \}\}|\$CHANGES_RESULT)" == "success"/u);

@@ -1,3 +1,4 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
@@ -7,7 +8,7 @@ import {
   readOwnArrayLength,
   readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
@@ -36,7 +37,7 @@ import { AnnouncementSinkController, Announcer } from '../../../internal/announc
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_evalDatasetAddExample, LYRA_DEFAULT_evalDatasetColumnExpectedOutput, LYRA_DEFAULT_evalDatasetColumnInput, LYRA_DEFAULT_evalDatasetColumnTags, LYRA_DEFAULT_evalDatasetEmpty, LYRA_DEFAULT_evalDatasetImportLabel, LYRA_DEFAULT_evalDatasetLabel, LYRA_DEFAULT_evalDatasetLimit, LYRA_DEFAULT_evalDatasetNoMatches, LYRA_DEFAULT_evalDatasetRemoveExample, LYRA_DEFAULT_evalDatasetSearchLabel, LYRA_DEFAULT_evalDatasetTagFilterLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_tagFacetLimit, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_tagFacetLimit, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -231,6 +232,7 @@ export interface LyraEvalDatasetEventMap {
  *   receives focus, since native focus neither bubbles nor crosses the shadow boundary.
  * @event {FocusEvent} blur - Re-dispatched when the internal search field loses focus.
  * @csspart base - The root.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart toolbar - The row of add/remove/import/export controls.
  * @csspart add-button - The "Add example" button.
  * @csspart remove-button - The "Remove" button, disabled while nothing is selected.
@@ -255,6 +257,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     evalDatasetAddExample: LYRA_DEFAULT_evalDatasetAddExample,
     evalDatasetColumnExpectedOutput: LYRA_DEFAULT_evalDatasetColumnExpectedOutput,
     evalDatasetColumnInput: LYRA_DEFAULT_evalDatasetColumnInput,
@@ -325,13 +328,18 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   private rendersTagFilter = false;
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.limitAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.searchable || this.rendersTagFilter) ensureLazyChildren(this, 'eval-dataset');
+    if (this.searchable || this.rendersTagFilter) this.lazyParts.children('eval-dataset');
     if (this.limitAnnouncementInitialized && this.examplesTruncated && !this.previouslyTruncated) {
       const truncation = publicCollectionTruncation(this, 'examples');
       if (truncation) this.limitAnnouncements.announcePolite(this.localize('evalDatasetLimit', undefined, {
@@ -957,6 +965,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
     return html`
       <div part="base" tabindex="-1">
+        ${this.loadNotice()}
         ${this.renderToolbar()}
         ${this.searchable ? this.renderSearch() : nothing}
         ${tags.length > 0 ? this.renderTagFilter(tags) : nothing}

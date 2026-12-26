@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'E fail',
   liveToolSteps: 'Tools wey di model use: {tools}',
   liveMetrics: 'E take {ms} ms to show di dashboard',
+  liveTableRowLimit: 'E dey show {shown} out of {total} rows.',
+  liveTableColumnLimit: 'E dey show {shown} out of {total} value columns.',
   liveDashboardReady: 'Dashboard don update: {title}',
   livePanelsUpdated: 'Di panels don update',
   liveProvisional: 'Draft: di model still dey correct dis dashboard.',

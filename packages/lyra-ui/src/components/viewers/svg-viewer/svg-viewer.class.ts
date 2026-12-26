@@ -31,8 +31,7 @@ import {
   renderRegionHighlightLayer,
   sameRegionRect,
 } from '../region-highlight-layer.js';
-import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
-import { DRAWING_EXTENSIONS, DRAWING_MIME_TYPES } from './svg-viewer-formats.js';
+import { hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -255,13 +254,10 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    // Drawings in other formats become DOM nodes directly, so a hinted one is read without the peer.
-    let buffer: ArrayBuffer | undefined;
-    if (hasFormatHint(response, this.src, this.name, DRAWING_EXTENSIONS, DRAWING_MIME_TYPES)) {
-      buffer = await this.sourceHost.readArrayBuffer(response);
-      if (this.sourceHost.isSuperseded(token)) return;
-      if (await this.showDrawing(buffer, token)) return;
-    }
+    // Drawings in other formats become DOM nodes directly, so they need no sanitizer peer.
+    const buffer = await this.sourceHost.readArrayBuffer(response);
+    if (this.sourceHost.isSuperseded(token)) return;
+    if (await this.showDrawing(buffer, token)) return;
     const sanitizer = await loadDompurify();
     if (this.sourceHost.isSuperseded(token)) return;
     if (!sanitizer) {
@@ -269,11 +265,6 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
         this.localize('documentViewerMissingSanitizer'),
         (localize) => localize('documentViewerMissingSanitizer'),
       );
-    }
-    if (!buffer) {
-      buffer = await this.sourceHost.readArrayBuffer(response);
-      if (this.sourceHost.isSuperseded(token)) return;
-      if (await this.showDrawing(buffer, token)) return;
     }
     const markup = sanitizeInlineSvg(sanitizer, new TextDecoder().decode(buffer), this.ownerDocument);
     if (!this.sourceHost.isSuperseded(token)) {

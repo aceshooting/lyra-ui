@@ -55,12 +55,12 @@ export class ComboboxListbox {
   #restoring = false;
   #hadFocusInPanel = false;
   /** Whether an open or close transition still owes its after-event. */
-  settling = false;
+  settling?: Promise<void>;
   readonly popup = new PopupController({
     host: this.host,
     popup: () => this.#panel,
     emit: (name, cancelable) => {
-      if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = false;
+      if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = undefined;
       return emitPopupEvent(this.host, name, cancelable);
     },
     onPointer: outsidePressHandler(this.host, {
@@ -71,6 +71,31 @@ export class ComboboxListbox {
       },
     }),
   });
+
+  /** Runs one open or close transition and remembers it until it ends. */
+  settle(...[event, hooks]: Parameters<PopupController['settle']>): Promise<void> {
+    const settling = this.popup.settle(event, hooks);
+    this.settling = settling;
+    const done = (): void => {
+      if (this.settling === settling) this.settling = undefined;
+    };
+    void settling.then(done, done);
+    return settling;
+  }
+
+  /** Stops a running transition and releases every show() and hide() caller. */
+  cancelTransition(): void {
+    this.settling = undefined;
+    this.popup.cancel();
+  }
+
+  /** Ends a request that its own listener reversed. A transition that was already running the other
+   *  way is the result, so it finishes and releases its callers itself. */
+  abandonRequest(event: 'lr-after-show' | 'lr-after-hide'): void {
+    if (this.settling) this.popup.release(event);
+    else this.cancelTransition();
+  }
+
   /** A positioning failure cannot keep the listbox open, even if ordinary dismissal is vetoed. */
   placementFailed = false;
 

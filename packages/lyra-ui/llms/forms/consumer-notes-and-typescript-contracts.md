@@ -48,6 +48,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxFilterDetail {
     query: string;
+    value: string;
   }`
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxSourceResult {

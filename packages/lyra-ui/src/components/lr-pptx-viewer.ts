@@ -6,11 +6,10 @@ export * from './viewers/pptx-viewer/pptx-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { LyraPptxViewer } from './viewers/pptx-viewer/pptx-viewer.class.js';
 import { registerDocumentRenderer } from '../internal/document-renderer-registry.js';
-import { PPT_MIME_TYPE } from './viewers/pptx-viewer/ppt-format.js';
+import { PPT_MIME_TYPE, PPTX_MIME_TYPE } from './viewers/pptx-viewer/ppt-format.js';
 import {
   matchesPptFile,
   matchesPptxFile,
-  PPTX_MIME_TYPE,
   pptxRendererCapabilities,
   renderPptxFile,
 } from './viewers/pptx-viewer/pptx-renderer.js';

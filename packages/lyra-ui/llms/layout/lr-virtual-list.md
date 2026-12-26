@@ -80,7 +80,8 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   row's stable reconciliation key. JS-only. Omitting it or assigning `undefined` uses the source index,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
-  position) can attach to the wrong row across a mutation.
+  position) can attach to the wrong row across a mutation. A row with its own key (from here or from the
+  source's `keyAt`) never takes over the content elements of another row while scrolling.
 - `groups?: LyraVirtualListGroup[]` (attribute: false) — renders a labeled marker at each group's
   `startIndex` as a measured virtual entry immediately before that row. Its live block size
   contributes to every following offset, so a variable-height or late-resizing marker never covers

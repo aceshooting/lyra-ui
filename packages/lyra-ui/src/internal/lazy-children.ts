@@ -94,7 +94,8 @@ export function loadLazyChildren(
   // A pending load may have been started by another root, so every caller settles its own children.
   return Promise.all(loads)
     .then((results) => Promise.all(state.names.flatMap((name) => Array.from(root.querySelectorAll(tag(name)),
-      (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete))))
+      // A child whose own update failed reports that itself; its registration still succeeded.
+      (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete).catch(() => undefined))))
       .then(() => results.every(Boolean)));
 }
 
@@ -105,42 +106,84 @@ export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
   const existing = pendingLazyLoads.get(host);
   const combined = existing ? Promise.allSettled([existing, work]) : work;
   pendingLazyLoads.set(host, combined);
-  void combined.finally(() => {
+  const settled = (): void => {
     if (pendingLazyLoads.get(host) === combined) pendingLazyLoads.delete(host);
-  });
+  };
+  combined.then(settled, settled);
 }
 
-/** Triggers lazy child registration for `host`'s render root and records any active load. */
+type LazyChildHost = Element & { readonly renderRoot?: ParentNode | null };
+
+/** Owners whose missing child was announced; one failed import concerns every host of the page. */
+const announcedFailures = new Set<string | LazyChildLoaders>();
+/** A live region needs this long between mounting and its first text, or a reader can miss it. */
+const LIVE_REGION_SETTLE_MS = 100;
+
+/**
+ * Says that a part is missing, for hosts without a notice of their own (`LazyPartFailures`). The
+ * undefined child is the source, so one inside closed content stays silent until it is wanted.
+ */
+async function announceMissingChild(host: LazyChildHost, owner: string | LazyChildLoaders): Promise<void> {
+  const missing = (): Element | null => {
+    const names = typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
+    return (host.isConnected && names?.length && host.renderRoot?.querySelector(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) || null;
+  };
+  // On demand: most hosts carry the announcer already, and the others keep their size.
+  const { acquireAnnouncementSink } = await import('./announcer.js');
+  const source = missing();
+  if (!source || announcedFailures.has(owner)) return;
+  const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source });
+  setTimeout(() => {
+    const text = (host as unknown as { localize?(key: string): string }).localize?.('agentQuestionFormLoadFailed') ?? '';
+    if (missing() === source && !announcedFailures.has(owner) && sink.announce(text)) announcedFailures.add(owner);
+    // The message stays readable for its own lifetime.
+    setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+  }, LIVE_REGION_SETTLE_MS);
+}
+
+/**
+ * Triggers lazy child registration for `host`'s render root and records any active load. A child
+ * that cannot be loaded is announced once, until it loads.
+ */
 export function ensureLazyChildren(
-  host: Element & { readonly renderRoot?: ParentNode | null },
+  host: LazyChildHost,
   owner: string | LazyChildLoaders,
 ): void {
   const pending = loadLazyChildren(owner, host.renderRoot);
-  if (pending) trackLazyChildLoad(host, pending);
+  if (!pending) return;
+  trackLazyChildLoad(host, pending);
+  void pending.then((loaded) => {
+    if (loaded) announcedFailures.delete(owner);
+    else if (!announcedFailures.has(owner)) return announceMissingChild(host, owner);
+    return undefined;
+  }).catch(() => { /* The announcer is missing as well. */ });
 }
 
-const wrappedUpdatePromises = new WeakMap<Promise<boolean>, Promise<boolean>>();
+const wrappedUpdatePromises = new WeakMap<Promise<boolean>, { promise: Promise<boolean>; settled: boolean }>();
 
 /** Awaits `updateComplete` followed by any lazy child registrations started during that update.
  *  Caches the wrapper per underlying `updateComplete` promise so repeated reads of `.updateComplete`
- *  while idle preserve Promise identity. */
+ *  while idle preserve Promise identity; a load tracked after the wrapper settled replaces it. */
 export function awaitLazyChildren(
   host: object,
   updateComplete: Promise<boolean>,
 ): Promise<boolean> {
   const existing = wrappedUpdatePromises.get(updateComplete);
-  if (existing) return existing;
-  const wrapped = (async () => {
+  if (existing && !(existing.settled && pendingLazyLoads.has(host))) return existing.promise;
+  const entry = { settled: false } as { promise: Promise<boolean>; settled: boolean };
+  entry.promise = (async () => {
     const result = await updateComplete;
     let pending = pendingLazyLoads.get(host);
     while (pending) {
-      await pending;
+      // The code that started the load handles its failure; `updateComplete` only waits for it.
+      await pending.catch(() => undefined);
       const next = pendingLazyLoads.get(host);
       if (next === pending) break;
       pending = next;
     }
+    entry.settled = true;
     return result;
   })();
-  wrappedUpdatePromises.set(updateComplete, wrapped);
-  return wrapped;
+  wrappedUpdatePromises.set(updateComplete, entry);
+  return entry.promise;
 }

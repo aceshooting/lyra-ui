@@ -87,8 +87,14 @@ from a smaller tree:
   attribute set on a branch item does not reach them, except `inert`, `hidden` and `aria-hidden`,
   which still exclude the whole subtree. `childItems()` works as before.
 - An item for an unmounted row, for example in `selectedItems`, is not in the document. Its identity
-  and your own classes and listeners on it last as long as its id stays in `data`.
+  and your own classes and listeners on it last as long as its id stays in `data`. Its `select()`,
+  `click()`, `expand()` and `collapse()` work as on a mounted row; `select()` and `click()` also
+  scroll to the row and focus it. No native `click` event is sent for it.
 - A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
+- A lazy row keeps its pending request while it is not mounted. In an `lr-lazy-load` listener, check
+  `item.loading` and the `generation`, not `item.isConnected`.
+- A row with `inert`, `hidden` or `aria-hidden` is unmounted like any other. Keep its item, or find it
+  by id in your own data, to clear the attribute.
 - Expanding and collapsing is not animated. A motion in progress when the tree passes the threshold
   ends at once, with its `lr-after-expand` or `lr-after-collapse`.
 - Browser find-in-page finds unmounted rows (label, description and badges) in browsers that support

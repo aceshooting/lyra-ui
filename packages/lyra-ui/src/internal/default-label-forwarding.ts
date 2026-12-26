@@ -1,9 +1,9 @@
-import { parentNodeOf } from './safe-dom-read.js';
+import { attributeOf, parentNodeOf } from './safe-dom-read.js';
 
 /** Whether a light-DOM root belongs to a control's unnamed label slot. */
 export function isDefaultLabelNode(node: Node): boolean {
   if (node.nodeType !== 1) return true;
-  const slotName = (node as Element).getAttribute('slot');
+  const slotName = attributeOf(node, 'slot');
   return slotName === null || slotName === '';
 }
 

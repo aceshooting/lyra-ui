@@ -158,7 +158,7 @@ export interface SchedulerCursor {
 }
 
 export interface SchedulerGesture {
-  /** The element holding pointer capture. */
+  /** The element that takes pointer capture once the press is a drag. */
   readonly target: HTMLElement;
   readonly kind: SchedulerChangeKind;
   readonly pointerId: number;

@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'یہ جدول کی سرخی یا میزان کا خانہ ہے اور یہاں تبدیل نہیں ہو سکتا۔',
   xlsxEditorPivotCell: 'یہ خانہ ایک پیوٹ ٹیبل کا ہے۔',
   xlsxEditorLockedCell: 'یہ خانہ شیٹ کے تحفظ سے مقفل ہے۔',
-  xlsxEditorInvalidFormula: 'یہ فارمولا مکمل نہیں ہے۔ انگریزی فنکشن نام اور دلائل کے درمیان انگریزی کاما (,) استعمال کریں۔',
+  xlsxEditorInvalidFormula: 'یہ فارمولا مکمل نہیں ہے۔ انگریزی فنکشن نام استعمال کریں اور آرگومنٹس کے درمیان انگریزی کاما (,) لگائیں۔',
   xlsxEditorUnsafeFormula: 'یہ فارمولا ورک بک سے باہر کسی چیز کا حوالہ دیتا ہے اور اس کی اجازت نہیں ہے۔',
   xlsxEditorUnsupportedFormula: 'اس قسم کا فارمولا یہاں نہیں لکھا جا سکتا۔',
   xlsxEditorTooMuch: 'ایک وقت میں زیادہ سے زیادہ {cells} خانے تبدیل کریں، ہر خانے میں زیادہ سے زیادہ {characters} حروف کے ساتھ۔',

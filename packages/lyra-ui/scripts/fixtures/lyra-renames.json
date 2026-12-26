@@ -9607,6 +9607,12 @@
           "value": "plain"
         },
         {
+          "tag": "lr-agent-workspace",
+          "attribute": "without-images",
+          "value": "false",
+          "summary": "Images in the built-in messages show their alternative text instead of loading. Set without-images=\"false\" only when you trust the messages, or without-images to accept the new default."
+        },
+        {
           "tag": "lr-docx-viewer",
           "attribute": "links",
           "value": "off"
@@ -9667,6 +9673,11 @@
           "tag": "lr-action-bar",
           "event": "lr-hide",
           "summary": "detail now carries { reason } (LyraActionBarCloseDetail) instead of null. The event stays non-cancelable; the new lr-close-request can keep the bar open."
+        },
+        {
+          "tag": "lr-action-bar",
+          "event": "lr-show",
+          "summary": "lr-show fires before the bar opens and can be canceled; it was a notification after opening. Move code that needs the open bar to lr-after-show."
         },
         {
           "tag": "lr-alert",
@@ -9896,282 +9907,506 @@
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttColumn"
+          "name": "GanttColumn",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttColumnField"
+          "name": "GanttColumnField",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttDependency"
+          "name": "GanttDependency",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttDependencyType"
+          "name": "GanttDependencyType",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttMoveDetail"
+          "name": "GanttMoveDetail",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttResizeDetail"
+          "name": "GanttResizeDetail",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttResource"
+          "name": "GanttResource",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttScale"
+          "name": "GanttScale",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttTask"
+          "name": "GanttTask",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/gantt/gantt.class.js",
-          "name": "GanttView"
+          "name": "GanttView",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-gantt.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/scheduler/scheduler.class.js",
-          "name": "SchedulerChangeDetail"
+          "name": "SchedulerChangeDetail",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-scheduler.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/scheduler/scheduler.class.js",
-          "name": "SchedulerCreateDetail"
+          "name": "SchedulerCreateDetail",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-scheduler.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/scheduler/scheduler.class.js",
-          "name": "SchedulerEvent"
+          "name": "SchedulerEvent",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-scheduler.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/scheduler/scheduler.class.js",
-          "name": "SchedulerView"
+          "name": "SchedulerView",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-scheduler.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/sparkline/sparkline.class.js",
-          "name": "LyraSparklineAppearance"
+          "name": "LyraSparklineAppearance",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-sparkline.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/tile-map/tile-map.class.js",
-          "name": "TileMapLayout"
+          "name": "TileMapLayout",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-tile-map.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/tile-map/tile-map.class.js",
-          "name": "TileMapPosition"
+          "name": "TileMapPosition",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-tile-map.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/tile-map/tile-map.class.js",
-          "name": "TileMapRegion"
+          "name": "TileMapRegion",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-tile-map.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripAnnotation"
+          "name": "TimeStripAnnotation",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripBandPlacement"
+          "name": "TimeStripBandPlacement",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripEdge"
+          "name": "TimeStripEdge",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripHatch"
+          "name": "TimeStripHatch",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripKind"
+          "name": "TimeStripKind",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripLaneMode"
+          "name": "TimeStripLaneMode",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripMark"
+          "name": "TimeStripMark",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripMarkLabelPlacement"
+          "name": "TimeStripMarkLabelPlacement",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripPositionFormatter"
+          "name": "TimeStripPositionFormatter",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripPositionRole"
+          "name": "TimeStripPositionRole",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripSegment"
+          "name": "TimeStripSegment",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripStyle"
+          "name": "TimeStripStyle",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripTable"
+          "name": "TimeStripTable",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/data/time-strip/time-strip.class.js",
-          "name": "TimeStripTick"
+          "name": "TimeStripTick",
+          "reexportedBy": [
+            "./components/data",
+            "./components/lr-time-strip.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/layout/masonry/masonry.class.js",
-          "name": "MasonryColumns"
+          "name": "MasonryColumns",
+          "reexportedBy": [
+            "./components/layout",
+            "./components/lr-masonry.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/layout/masonry/masonry.class.js",
-          "name": "MasonryItemPlacement"
+          "name": "MasonryItemPlacement",
+          "reexportedBy": [
+            "./components/layout",
+            "./components/lr-masonry.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/layout/masonry/masonry.class.js",
-          "name": "MasonryLayoutInput"
+          "name": "MasonryLayoutInput",
+          "reexportedBy": [
+            "./components/layout",
+            "./components/lr-masonry.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/layout/masonry/masonry.class.js",
-          "name": "MasonryLayoutResult"
+          "name": "MasonryLayoutResult",
+          "reexportedBy": [
+            "./components/layout",
+            "./components/lr-masonry.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/layout/masonry/masonry.class.js",
-          "name": "MasonryPacking"
+          "name": "MasonryPacking",
+          "reexportedBy": [
+            "./components/layout",
+            "./components/lr-masonry.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeBarRun"
+          "name": "BarcodeBarRun",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeEncodeError"
+          "name": "BarcodeEncodeError",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeEncodeOptions"
+          "name": "BarcodeEncodeOptions",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeEncodeResult"
+          "name": "BarcodeEncodeResult",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeEncodeSuccess"
+          "name": "BarcodeEncodeSuccess",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeErrorReason"
+          "name": "BarcodeErrorReason",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/barcode/barcode.class.js",
-          "name": "BarcodeFormat"
+          "name": "BarcodeFormat",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-barcode.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/image-editor/image-editor.class.js",
-          "name": "LyraImageEditorDensity"
+          "name": "LyraImageEditorDensity",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-image-editor.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/media/video/video.class.js",
-          "name": "VideoState"
+          "name": "VideoState",
+          "reexportedBy": [
+            "./components/media",
+            "./components/lr-video.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/action-bar/action-bar.class.js",
-          "name": "ActionBarClearReason"
+          "name": "ActionBarClearReason",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-action-bar.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/action-bar/action-bar.class.js",
-          "name": "ActionBarCloseReason"
+          "name": "ActionBarCloseReason",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-action-bar.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/action-bar/action-bar.class.js",
-          "name": "ActionBarPlacement"
+          "name": "ActionBarPlacement",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-action-bar.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/notification-list/notification-list.class.js",
-          "name": "NotificationListItem"
+          "name": "NotificationListItem",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-notification-list.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/notification-list/notification-list.class.js",
-          "name": "NotificationOpenDetail"
+          "name": "NotificationOpenDetail",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-notification-list.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/overlays/notification-list/notification-list.class.js",
-          "name": "NotificationReadRequestDetail"
+          "name": "NotificationReadRequestDetail",
+          "reexportedBy": [
+            "./components/overlays",
+            "./components/lr-notification-list.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
-          "name": "OpenapiHashHistory"
+          "name": "OpenapiHashHistory",
+          "reexportedBy": [
+            "./components/viewers",
+            "./components/lr-openapi-viewer.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
-          "name": "OpenapiOperationFetcher"
+          "name": "OpenapiOperationFetcher",
+          "reexportedBy": [
+            "./components/viewers",
+            "./components/lr-openapi-viewer.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
-          "name": "OpenapiOperationParameter"
+          "name": "OpenapiOperationParameter",
+          "reexportedBy": [
+            "./components/viewers",
+            "./components/lr-openapi-viewer.js"
+          ]
         },
         {
           "kind": "type",
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
-          "name": "OpenapiOperationRequest"
+          "name": "OpenapiOperationRequest",
+          "reexportedBy": [
+            "./components/viewers",
+            "./components/lr-openapi-viewer.js"
+          ]
         }
       ],
       "propertyChanges": [
@@ -10180,12 +10415,6 @@
           "property": "streamingRender",
           "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
-        },
-        {
-          "tag": "lr-agent-workspace",
-          "property": "withoutImages",
-          "attribute": "without-images",
-          "summary": "On by default: images in the built-in messages show their alternative text. Set without-images=\"false\" only when you trust the messages."
         },
         {
           "tag": "lr-alert",
@@ -10265,6 +10494,12 @@
           "tag": "lr-data-grid",
           "property": "searchTerm",
           "summary": "Deprecated alias; migrate to query."
+        },
+        {
+          "tag": "lr-data-grid",
+          "property": "setState",
+          "method": true,
+          "summary": "A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState({ ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is."
         },
         {
           "tag": "lr-dataset-viewer",
@@ -11374,6 +11609,17 @@
           "module": ".",
           "from": "localeNativeName",
           "to": "languageNativeName",
+          "keptBy": [
+            "./locale-names.js"
+          ],
+          "summary": "The function is the same; localeNativeName from locale-names.js keeps its name.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "export",
+          "module": "./components/media/flag/language-map.js",
+          "from": "localeNativeName",
+          "to": "languageNativeName",
           "summary": "The function is the same; localeNativeName from locale-names.js keeps its name.",
           "since": "39.0.0"
         },
@@ -11589,6 +11835,34 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraAnnotationDeleteEvent",
+          "summary": "The event lr-annotation-delete is gone; import LyraAnnotationDeleteRequestEvent for lr-annotation-delete-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraAnnotationDeleteEvent",
+          "summary": "The event lr-annotation-delete is gone; import LyraAnnotationDeleteRequestEvent for lr-annotation-delete-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraAnnotationUpdateEvent",
+          "summary": "The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraAnnotationUpdateEvent",
+          "summary": "The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraCheckboxGroupToggleRequestEvent",
           "summary": "The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
           "since": "39.0.0"
@@ -12284,13 +12558,6 @@
           "module": "./components/viewers",
           "from": "loadSheetJsCached",
           "summary": "The loader is internal; import xlsx in your own code instead.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "retired-export",
-          "module": "./components/media/flag/language-map.js",
-          "from": "localeNativeName",
-          "summary": "The function is named languageNativeName; localeNativeName from locale-names.js keeps its name.",
           "since": "39.0.0"
         },
         {
@@ -12319,6 +12586,86 @@
           "module": ".",
           "from": "resumeInterruptedLoad",
           "summary": "Removed from LyraElement; manage load retries directly in custom subclasses.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-key-value-input",
+          "from": "error-text",
+          "to": "Use slot=\"error\".",
+          "summary": "The slot was a second name for error, and content in it is not shown any more.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-search-query-input",
+          "from": "error-text",
+          "to": "Use slot=\"error\".",
+          "summary": "The slot was a second name for error, and content in it is not shown any more.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-transfer-list",
+          "from": "error-text",
+          "to": "Use slot=\"error\".",
+          "summary": "The slot was a second name for error, and content in it is not shown any more.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-tree-select",
+          "from": "error-text",
+          "to": "Use slot=\"error\".",
+          "summary": "The slot was a second name for error, and content in it is not shown any more.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-native-time-input",
+          "from": "hide-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-number-input",
+          "from": "hide-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-recurrence-input",
+          "from": "hide-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-native-time-input",
+          "from": "show-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-number-input",
+          "from": "show-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "slot",
+          "tag": "lr-recurrence-input",
+          "from": "show-password-icon",
+          "to": "Use lr-input for a password field, or delete the element.",
+          "summary": "The control has no password toggle, so content in the slot is not shown.",
           "since": "39.0.0"
         }
       ]

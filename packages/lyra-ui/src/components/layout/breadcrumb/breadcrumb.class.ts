@@ -1,4 +1,5 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -208,7 +209,7 @@ export class LyraBreadcrumb extends LyraElement {
       const existing = this.generatedSeparators.get(item) ?? [];
       const generated = new Set(existing.map(({ clone }) => clone));
       const hasAuthoredSeparator = [...item.children].some(
-        (child) => child.getAttribute('slot') === 'separator' && !generated.has(child),
+        (child) => attributeOf(child, 'slot') === 'separator' && !generated.has(child),
       );
       if (hasAuthoredSeparator || sources.length === 0) {
         existing.forEach(({ clone }) => clone.remove());

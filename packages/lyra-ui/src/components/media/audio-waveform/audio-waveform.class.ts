@@ -667,8 +667,10 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   private requestSeek(seconds: number, forceTimeChange: boolean): boolean {
     const target = this.clampTime(seconds);
+    const media = this.activeMedia;
     const seekEvent = this.emit('lr-seek-request', { currentTime: target }, { cancelable: true });
-    if (seekEvent.defaultPrevented) return false;
+    // The position was asked for the clip of that moment, not for one a listener put in its place.
+    if (seekEvent.defaultPrevented || media !== this.activeMedia) return false;
     this.currentTime = target;
     this.emitTimeChange(forceTimeChange);
     return true;

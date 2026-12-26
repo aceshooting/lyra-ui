@@ -15,7 +15,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
-import { localNameOf, nodeTypeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, localNameOf, nodeTypeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 import type { LyraTab } from './tab.class.js';
 
 /** Fallback panel-name stem for a labeled `<lr-tab>` with no `panel` attribute. Allocation is keyed
@@ -189,13 +189,13 @@ export class TabGroupProjectionController {
         if (record.attributeName === 'slot') {
           if (
             this.restoredSlotWrites.has(record.target as Element) &&
-            (record.target as Element).getAttribute('slot') ===
+            attributeOf(record.target, 'slot') ===
               this.restoredSlotWrites.get(record.target as Element)
           ) {
             return false;
           }
           const snapshot = this.projectedSlotSnapshots.get(record.target as Element);
-          if (snapshot && (record.target as Element).getAttribute('slot') === snapshot.appliedSlot) {
+          if (snapshot && attributeOf(record.target, 'slot') === snapshot.appliedSlot) {
             return false;
           }
         }
@@ -582,8 +582,8 @@ export class TabGroupProjectionController {
     const labelNodes = Array.from(tab.childNodes).filter(
       (node) =>
         node.nodeType !== Node.ELEMENT_NODE ||
-        (node as Element).getAttribute('slot') === null ||
-        (node as Element).getAttribute('slot') === '',
+        attributeOf(node, 'slot') === null ||
+        attributeOf(node, 'slot') === '',
     );
     return composedAccessibilityText(labelNodes, {
       ancestorBoundary: tab,
@@ -714,7 +714,7 @@ export class TabGroupProjectionController {
     const sources = new Set<Element>();
     for (const tab of tabs) {
       for (const child of Array.from(tab.element.children)) {
-        if ((child.getAttribute('slot') ?? '') === '') sources.add(child);
+        if ((attributeOf(child, 'slot') ?? '') === '') sources.add(child);
       }
     }
     return sources;
@@ -759,12 +759,12 @@ export class TabGroupProjectionController {
   }
 
   private snapshotProjectedSlot(source: Element): ProjectedSlotSnapshot {
-    const slot = source.getAttribute('slot');
+    const slot = attributeOf(source, 'slot');
     return { slot, appliedSlot: slot, libraryOwnsSlot: false };
   }
 
   private adoptProjectedSlot(source: Element, snapshot: ProjectedSlotSnapshot): void {
-    const current = source.getAttribute('slot');
+    const current = attributeOf(source, 'slot');
     if (current !== snapshot.appliedSlot) {
       snapshot.slot = current;
       snapshot.libraryOwnsSlot = false;
@@ -776,25 +776,25 @@ export class TabGroupProjectionController {
       this.projectedSlotSnapshots.get(source) ?? this.snapshotProjectedSlot(source);
     this.projectedSlotSnapshots.set(source, snapshot);
     this.adoptProjectedSlot(source, snapshot);
-    if (source.getAttribute('slot') !== slot) {
+    if (attributeOf(source, 'slot') !== slot) {
       source.setAttribute('slot', slot);
       snapshot.libraryOwnsSlot = true;
     }
-    snapshot.appliedSlot = source.getAttribute('slot');
+    snapshot.appliedSlot = attributeOf(source, 'slot');
     projectedSlots.add(source);
   }
 
   private restoreProjectedSlot(source: Element, snapshot: ProjectedSlotSnapshot): void {
     this.adoptProjectedSlot(source, snapshot);
-    const before = source.getAttribute('slot');
+    const before = attributeOf(source, 'slot');
     if (snapshot.slot === null) source.removeAttribute('slot');
     else source.setAttribute('slot', snapshot.slot);
     if (
       this.mutationObserver.active &&
       this.host.contains(source) &&
-      source.getAttribute('slot') !== before
+      attributeOf(source, 'slot') !== before
     ) {
-      this.restoredSlotWrites.set(source, source.getAttribute('slot'));
+      this.restoredSlotWrites.set(source, attributeOf(source, 'slot'));
     }
   }
 

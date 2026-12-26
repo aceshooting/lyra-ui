@@ -4,7 +4,7 @@ import { positionIndex } from './keyed-index.js';
 import { isModifiedOrComposingKey } from './key-guards.js';
 import { finiteCount } from './numbers.js';
 import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
-import { attributeOf, hasAttributeOf, matchesOf, parentElementOf } from './safe-dom-read.js';
+import { attributeOf, hasAttributeOf, localNameOf, matchesOf, parentElementOf } from './safe-dom-read.js';
 
 export interface ListMoveOptions {
   count: number;
@@ -104,7 +104,7 @@ function isDisabledTarget(element: Element): boolean {
   // Non-form-associated custom elements (e.g. `<lr-option>`) never match `:disabled` via
   // `<fieldset disabled>`, so skip selector matching in hot catalog scans.
   if (
-    element.localName.includes('-') &&
+    localNameOf(element).includes('-') &&
     !(element.constructor as { formAssociated?: boolean } | null)?.formAssociated
   ) {
     return false;

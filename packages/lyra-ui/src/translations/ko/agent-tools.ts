@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: '로그 다운로드',
   terminalHighlightLine: '{line}번째 줄',
   terminalOutputTruncated: '크기 제한을 초과하여 출력의 일부가 생략되었습니다.',
-  schemaViewerIssueLimit: '처음 {count}개의 유효성 검사 문제만 표시됩니다.',
   schemaViewerIssueError: '오류:',
   schemaViewerIssueWarning: '경고:',
   schemaViewerIssueInfo: '참고:',

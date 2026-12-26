@@ -330,4 +330,66 @@ describe('parquet-reader decompression, decimal, and schema boundaries', () => {
     }
     expect(childError).to.be.instanceOf(Error);
   });
+
+  const plainSchema = (type: number): Uint8Array[] => [
+    encodeStruct([{ id: 4, type: 'binary', value: 'root' }, { id: 5, type: 'i32', value: 1 }]),
+    encodeStruct([{ id: 1, type: 'i32', value: type }, { id: 3, type: 'i32', value: 0 }, { id: 4, type: 'binary', value: 'x' }]),
+  ];
+  const caught = async (source: ArrayBuffer): Promise<unknown> => {
+    try { await parseParquetBuffer(source, LIMITS); } catch (error) { return error; }
+    return undefined;
+  };
+
+  it('keeps every row of a column that is split over several pages', async () => {
+    const page = (...values: number[]): Uint8Array => {
+      const payload = concatBytes(values.map(u32le));
+      return makeDataPageV1(payload.length, payload, values.length);
+    };
+    const source = buildSingleColumnParquet({
+      schema: plainSchema(1), codec: 0, page: concatBytes([page(10, 20), page(30), page(40, 50)]), numRows: 5, type: 1,
+    });
+    expect((await parseParquetBuffer(source, LIMITS)).rows.map(row => row['x'])).to.deep.equal(['10', '20', '30', '40', '50']);
+  });
+
+  it('keeps the null rows of a later page in place', async () => {
+    const schema = plainSchema(1);
+    schema[1] = encodeStruct([{ id: 1, type: 'i32', value: 1 }, { id: 3, type: 'i32', value: 1 }, { id: 4, type: 'binary', value: 'x' }]);
+    const page = (levels: number[], value: number): Uint8Array =>
+      makeDataPageV2(new Uint8Array(levels), u32le(value), u32le(value), 2);
+    const source = buildSingleColumnParquet({
+      schema, codec: 0, page: concatBytes([page([3, 0b01], 7), page([3, 0b10], 8)]), numRows: 4, type: 1,
+    });
+    expect((await parseParquetBuffer(source, LIMITS)).rows.map(row => row['x'])).to.deep.equal(['7', '', '', '8']);
+  });
+
+  it('skips the length in front of the booleans of a V2 page', async () => {
+    const run = new Uint8Array([3, 0b1101]);
+    const payload = concatBytes([u32le(run.length), run]);
+    const page = makeDataPageV2(new Uint8Array(0), payload, payload, 4, 3);
+    const source = buildSingleColumnParquet({ schema: plainSchema(0), codec: 0, page, numRows: 4, type: 0 });
+    expect((await parseParquetBuffer(source, LIMITS)).rows.map(row => row['x'])).to.deep.equal(['true', 'false', 'true', 'true']);
+  });
+
+  it('reads one byte for each boolean of a metadata list, so a list cannot claim more than the file holds', async () => {
+    const footerFile = (list: Uint8Array[]): ArrayBuffer => {
+      const magic = new Uint8Array([0x50, 0x41, 0x52, 0x31]);
+      const footer = encodeStruct([
+        { id: 2, type: 'list', elemType: 12, values: plainSchema(1) },
+        { id: 3, type: 'i64', value: 0 },
+        { id: 4, type: 'list', elemType: 12, values: [] },
+        { id: 9, type: 'list', elemType: 9, values: list },
+      ]);
+      const bytes = concatBytes([magic, footer, u32le(footer.length), magic]);
+      return bytes.buffer as ArrayBuffer;
+    };
+    const flags = concatBytes([new Uint8Array([0x31, 1, 2, 1])]);
+    expect((await parseParquetBuffer(footerFile([flags]), LIMITS)).fields).to.deep.equal(['x']);
+    const claim = concatBytes([new Uint8Array([0xf1]), encodeVarint(100_000)]);
+    const error = await caught(footerFile(Array.from({ length: 20 }, () => claim)));
+    expect(error).to.be.instanceOf(Error);
+    expect(error).not.to.be.instanceOf(LyraResourceLimitError);
+    // Empty structs take one byte each and far more memory.
+    const structs = concatBytes([new Uint8Array([0xfc]), encodeVarint(100_000), new Uint8Array(100_000)]);
+    expect(await caught(footerFile(Array.from({ length: 11 }, () => structs)))).to.be.instanceOf(LyraResourceLimitError);
+  });
 });

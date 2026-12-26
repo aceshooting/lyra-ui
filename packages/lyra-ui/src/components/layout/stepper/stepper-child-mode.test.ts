@@ -833,3 +833,17 @@ it('reads step children that arrived while nothing watched them', async () => {
   await waitUntil(() => stepsOf(el).map((s) => s.position).join() === '1,2,3', 'added while the array was shown');
   expect(activeNames(el)).to.deep.equal(['a']);
 });
+
+it('keeps hidden steps out of the total after a step change', async () => {
+  const el = await fixture<LyraStepper>(html`
+    <lr-stepper clickable>
+      <lr-step name="a">A</lr-step><lr-step name="b" hidden>B</lr-step><lr-step name="c">C</lr-step><lr-step name="d">D</lr-step>
+    </lr-stepper>
+  `);
+  const summary = (): string => el.shadowRoot!.querySelector('[part="summary"]')!.textContent!.trim();
+  await waitUntil(() => summary() === 'Step 1 of 3');
+  el.next();
+  await el.updateComplete;
+  expect(el.active).to.equal('c');
+  expect(summary()).to.equal('Step 2 of 3');
+});

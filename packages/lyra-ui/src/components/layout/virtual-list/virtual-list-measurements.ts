@@ -469,6 +469,11 @@ export class VirtualListMeasurementsController<T> {
 
   rowHeightAt(index: number): number {
     if (this.fixedRowHeight != null) return this.fixedRowHeight;
+    // The offset searches probe rows all over an indexed source: only a measured one needs its key.
+    if (isIndexedSource(this.deps.effectiveSource())) {
+      this.rebuildIndexedMeasurementIndex();
+      if (this.indexedMeasurementIndices[this.measuredBefore(index)] !== index) return DEFAULT_ROW_ESTIMATE_PX;
+    }
     return this.measuredHeights.get(this.deps.onHostIdentityAt(index)) ?? DEFAULT_ROW_ESTIMATE_PX;
   }
 
@@ -485,20 +490,25 @@ export class VirtualListMeasurementsController<T> {
     return this.identityIndices.get(rowIdentity(domKeyToken(activeItemId), 0)) ?? -1;
   }
 
+  /** How many measured rows of an indexed source come before `index`. */
+  private measuredBefore(index: number): number {
+    const indices = this.indexedMeasurementIndices;
+    let low = 0;
+    let high = indices.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (indices[middle]! < index) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
   indexedOffsetForIndex(index: number): number {
     const baseHeight = this.fixedRowHeight ?? DEFAULT_ROW_ESTIMATE_PX;
     let offset = index > Number.MAX_VALUE / baseHeight ? Number.MAX_VALUE : index * baseHeight;
     if (this.fixedRowHeight == null && this.measuredIndices.size > 0) {
       this.rebuildIndexedMeasurementIndex();
-      const indices = this.indexedMeasurementIndices;
-      let low = 0;
-      let high = indices.length;
-      while (low < high) {
-        const middle = (low + high) >>> 1;
-        if (indices[middle]! < index) low = middle + 1;
-        else high = middle;
-      }
-      offset = finiteAdd(offset, this.indexedMeasurementDeltaPrefix[low] ?? 0);
+      offset = finiteAdd(offset, this.indexedMeasurementDeltaPrefix[this.measuredBefore(index)] ?? 0);
     }
     if (!this.deps.hasGroups()) return offset;
     return Math.max(0, finiteAdd(offset, this.deps.groupContributionThrough(index)));

@@ -1214,6 +1214,9 @@ export function rewriteClassSource(source, file, generatedFile, keys, keyFiles =
     )].sort();
     classes.push({ node, keys: classKeys });
   });
+  // An abstract base without a Lyra class of its own only passes on keys of shared helpers; its
+  // subclasses import it and carry those keys.
+  if (classes.length === 0 && literalLocalizeCalls(clean, file).length === 0) return clean;
   let classifiedKeys = [...new Set(classes.flatMap((entry) => entry.keys))].sort();
   const unclassifiedKeys = keys.filter((key) => !classifiedKeys.includes(key));
   if (unclassifiedKeys.length > 0) {

@@ -5,8 +5,10 @@ import { html, isServer, noChange, nothing, type TemplateResult, type PropertyVa
 import { property, state } from 'lit/decorators.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
+import { registryForRoot } from '../../../internal/definition-registry.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
@@ -180,6 +182,8 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   private lastScannedResult = false;
   private markdownDetector?: IncrementalMarkdownDetector;
   private markdownLoadFailed = false;
+  /** Renders again as soon as the Markdown element is defined: it shows the text itself from then on. */
+  private readonly markdownUpgrade = new CustomElementUpgradeObserver(() => this.requestUpdate());
 
   private readonly coalescer: Announcer;
 
@@ -259,8 +263,14 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.effectiveMarkdown) this.loadMarkdown();
-    // Markdown announces its own settled content.
+    if (this.effectiveMarkdown) {
+      if (this.markdownUnavailable) {
+        const markdown = this.renderRoot.querySelector(this.markdownTag);
+        if (markdown) this.markdownUpgrade.observeElement(markdown);
+      }
+      this.loadMarkdown();
+    }
+    // A defined Markdown element announces its own settled content.
     if (changed.has('displayedContent') && (!this.effectiveMarkdown || this.markdownUnavailable) && this.isConnected) {
       this.emit('lr-content-settled', null);
     }
@@ -287,11 +297,17 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     return this.lastScannedResult;
   }
 
+  private get markdownTag(): string {
+    return tag(this.lazyChildrenOwner === 'streaming-text' ? 'markdown' : 'markdown-core');
+  }
+
   /** Whether the Markdown element has no definition (yet), so it would show nothing. Server markup
    *  never carries the text beside it, and the render that adopts that markup must match. */
   private get markdownUnavailable(): boolean {
     return !isServer && !this.hydratingRender &&
-      customElements.get(tag(this.lazyChildrenOwner === 'streaming-text' ? 'markdown' : 'markdown-core')) === undefined;
+      customElements.get(this.markdownTag) === undefined &&
+      // Lit renders through the global registry, unless the element belongs to a scoped one.
+      registryForRoot(this.renderRoot as ShadowRoot)?.get(this.markdownTag) === undefined;
   }
 
   /** Loads the Markdown element and renders again once that ends; a failure is retried once here,

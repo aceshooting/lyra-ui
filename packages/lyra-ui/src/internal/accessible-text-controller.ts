@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { attributeOf, nodeTypeOf, parentNodeOf, shadowRootHostOf } from './safe-dom-read.js';
 import {
   type AccessibleTextReferences,
   type AccessibleTextAncestors,
@@ -11,6 +12,8 @@ import {
 import { assignedSlotOf } from './composed-tree.js';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 import { OwnedFrame, OwnedTimeout } from './owned-timer.js';
+
+const slotName = (node: Node): string => (nodeTypeOf(node) === 1 ? attributeOf(node, 'slot') : null) ?? '';
 
 /** Owns label observation in the host's current realm; the first bind is silent. */
 export class AccessibleTextController implements ReactiveController {
@@ -186,7 +189,7 @@ export class AccessibleTextController implements ReactiveController {
       ? slots.flatMap((slot) => [...slot.assignedNodes({ flatten: true })])
       : [...this.host.childNodes].filter((node) =>
         node.nodeType === 1
-          ? this.slots.includes((node as Element).getAttribute('slot') ?? '')
+          ? this.slots.includes(attributeOf(node, 'slot') ?? '')
           // Unslotted text feeds the default slot only (every slot when none are named).
           : this.slots.length === 0 || this.slots.includes(''),
       );
@@ -226,11 +229,9 @@ export class AccessibleTextController implements ReactiveController {
       let node: Node | null = start;
       while (node && node !== this.host && !visited.has(node)) {
         visited.add(node);
-        if (node.parentNode === this.host) {
-          const name = node.nodeType === 1 ? (node as Element).getAttribute('slot') ?? '' : '';
-          return this.slots.includes(name);
-        }
-        node = assignedSlotOf(node) ?? node.parentNode ?? (node as ShadowRoot).host ?? null;
+        const parent = parentNodeOf(node);
+        if (parent === this.host) return this.slots.includes(slotName(node));
+        node = assignedSlotOf(node) ?? parent ?? shadowRootHostOf(node);
       }
       // Ancestor visibility changes and detached removed content still invalidate the label.
       return true;
@@ -238,9 +239,7 @@ export class AccessibleTextController implements ReactiveController {
     return records.some((record) => {
       if (record.type === 'attributes' && record.attributeName === 'slot') return true;
       if (record.target === this.host && record.type === 'childList') {
-        return [...record.addedNodes, ...record.removedNodes].some((node) =>
-          node.nodeType !== 1 ? this.slots.includes('') : this.slots.includes((node as Element).getAttribute('slot') ?? ''),
-        );
+        return [...record.addedNodes, ...record.removedNodes].some((node) => this.slots.includes(slotName(node)));
       }
       return feedsSlot(record.target);
     });

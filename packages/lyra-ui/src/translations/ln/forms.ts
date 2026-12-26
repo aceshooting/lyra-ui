@@ -90,7 +90,7 @@ const strings: LyraLocaleStrings = {
   markdownEditorToolbar: 'Barre ya bisaleli ya Markdown',
   markdownEditorFormatting: 'Bobongisi',
   markdownEditorHeading: 'Motó ya likambo',
-  markdownEditorBold: 'Makomi ya mafuta',
+  markdownEditorBold: 'Makomi ya moindo makasi',
   markdownEditorItalic: 'Makomi ya kotengama',
   markdownEditorCode: 'Makomi ya code',
   markdownEditorLink: 'Lien',

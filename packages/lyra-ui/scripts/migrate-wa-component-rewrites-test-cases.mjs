@@ -777,3 +777,15 @@ test('a CSS rule after a comment is rewritten, and only inside its own braces', 
     'html`<style title="wa-card { color: red }">lr-card { color: red }</style>`;\n',
   );
 });
+
+test('parts, custom properties and validation attributes in CSS template comments stay unchanged', () => {
+  const run = (text) => migrateText(text, buildMigrationContract(checkedInventory, {
+    compatibilityContext: checkedCompatibilityContext,
+  }), { file: 'app.ts' }).content;
+  for (const [input, expected] of [
+    ['/* sl-qr-code::part(base) */ sl-qr-code::part(base) { color: red; }', '/* sl-qr-code::part(base) */ lr-qr-code::part(qr-code) { color: red; }'],
+    ['wa-timeline { /* --gap: blue; */ --gap: red; }', 'lr-timeline { /* --gap: blue; */ --lr-timeline-gap: red; }'],
+    ['sl-input/*[data-user-invalid]*/ { color: red; }', 'lr-input/*[data-user-invalid]*/ { color: red; }'],
+    ['sl-input[data-user-invalid] { color: red; }', 'lr-input:state(user-invalid) { color: red; }'],
+  ]) assert.equal(run(`const s = css\`${input}\`;`), `const s = css\`${expected}\`;`);
+});

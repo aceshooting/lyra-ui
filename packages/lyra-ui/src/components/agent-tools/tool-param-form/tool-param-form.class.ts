@@ -1,6 +1,7 @@
 export type {} from '../../forms/select/select.class.js';
 export type {} from '../../forms/combobox/option.class.js';
 export type {} from '../../forms/input/number-input.class.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -9,11 +10,12 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 import {
   LyraElement,
   type LyraEventDetailSnapshot,
@@ -60,7 +62,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldMustBeBoolean, LYRA_DEFAULT_fieldMustBeInteger, LYRA_DEFAULT_fieldMustBeNumber, LYRA_DEFAULT_fieldMustBeOneOf, LYRA_DEFAULT_fieldMustBeString, LYRA_DEFAULT_fieldMustEqual, LYRA_DEFAULT_item, LYRA_DEFAULT_schemaMustBeObject, LYRA_DEFAULT_schemaPropertiesMustBeFlat, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_toolParamBooleanFalse, LYRA_DEFAULT_toolParamBooleanTrue, LYRA_DEFAULT_toolParamFormat, LYRA_DEFAULT_toolParamInvalidConstraint, LYRA_DEFAULT_toolParamInvalidSelection, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_toolParamMaxLength, LYRA_DEFAULT_toolParamMaximum, LYRA_DEFAULT_toolParamMinItems, LYRA_DEFAULT_toolParamMinLength, LYRA_DEFAULT_toolParamMinimum, LYRA_DEFAULT_toolParamMissingProperty, LYRA_DEFAULT_toolParamSchemaLimit, LYRA_DEFAULT_valueMustBeSerializable } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_comboboxCreate, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_comboboxCreate, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 function sameErrors(left: Record<string, string>, right: Record<string, string>): boolean {
@@ -187,6 +189,7 @@ const toolParamFormValueAdapter: FormValueAdapter<ToolParamFormValue> = {
  * @event lr-invalid - The complete parameter form failed a validity check. Cancelable;
  * preventing it also prevents the native `invalid` event's default validation UI.
  * @csspart base - The outer wrapper around all fields.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart field - One property's wrapper (label + control + description + error).
  * @csspart label - A field's label.
  * @csspart control - The native `<input>` for a `'string'` (non-enum) field, or the composed
@@ -242,6 +245,7 @@ export class LyraToolParamForm extends FormAssociated(
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     comboboxCreate: LYRA_DEFAULT_comboboxCreate,
     fieldMustBeBoolean: LYRA_DEFAULT_fieldMustBeBoolean,
     fieldMustBeInteger: LYRA_DEFAULT_fieldMustBeInteger,
@@ -885,20 +889,22 @@ export class LyraToolParamForm extends FormAssociated(
     }
   }
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.errorAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const lazyPending = loadLazyChildren('tool-param-form', this.renderRoot);
+    const lazyPending = this.lazyParts.children('tool-param-form');
     if (lazyPending) {
-      trackLazyChildLoad(
-        this,
-        lazyPending.then(() => {
-          if (this.isConnected) this.refreshValidityAnchor();
-        }),
-      );
+      trackLazyChildLoad(this, lazyPending.then(() => {
+        if (this.isConnected) this.refreshValidityAnchor();
+      }));
     }
     if (this.pendingNestedValueSync) {
       this.pendingNestedValueSync = false;
@@ -1335,7 +1341,7 @@ export class LyraToolParamForm extends FormAssociated(
               : nothing}
             ${nestedEntries.length === 0
               ? html`<p part="empty">${this.localize('noData')}</p>`
-              : nestedEntries.map(([childKey, childProp], childIndex) => this.renderField(
+              : repeat(nestedEntries, ([childKey]) => childKey, ([childKey, childProp], childIndex) => this.renderField(
                 [...segments, childKey],
                 childKey,
                 childProp,
@@ -1464,9 +1470,10 @@ export class LyraToolParamForm extends FormAssociated(
       aria-label=${hostLabel ?? nothing}
       aria-invalid=${groupInvalid ? 'true' : 'false'}
     >
+      ${this.loadNotice()}
       ${entries.length === 0
         ? html`<p part="empty">${this.localize('noData')}</p>`
-        : entries.map(([key, prop], i) => this.renderField(
+        : repeat(entries, ([key]) => key, ([key, prop], i) => this.renderField(
           [key], key, prop, `f${i}`, required ? required.has(key) : this.requiredKeys.includes(key), 0,
         ))}
       ${missingRequiredKeys.map(

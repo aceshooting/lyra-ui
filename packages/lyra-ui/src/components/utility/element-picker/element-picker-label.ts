@@ -1,5 +1,6 @@
 import { composedAccessibilityText, composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { attributeOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 
 /** Longest name or text snippet a label carries, in code points, before it is truncated. */
 const ELEMENT_PICKER_LABEL_TEXT_MAX = 40;
@@ -47,8 +48,9 @@ const VALUE_ELEMENTS = new Set(['input', 'textarea', 'select', 'option', 'optgro
  * content, or a form-associated custom element. Its text is never read into a label.
  */
 function isValueBearingElement(element: Element): boolean {
-  if (VALUE_ELEMENTS.has(element.localName)) return true;
-  if ((element as HTMLElement).isContentEditable) return true;
+  if (VALUE_ELEMENTS.has(localNameOf(element))) return true;
+  // Compared with `true`: a form control named like the property replaces it with an element.
+  if ((element as HTMLElement).isContentEditable === true) return true;
   const ctor = element.constructor as { formAssociated?: unknown };
   return ctor.formAssociated === true;
 }
@@ -60,7 +62,7 @@ const TEXT_OPTIONS = {
 };
 
 function referencedText(element: Element): string {
-  if (!element.hasAttribute('aria-labelledby')) return '';
+  if (!hasAttributeOf(element, 'aria-labelledby')) return '';
   const name = composedAccessibilityTextResult(element, {
     ...TEXT_OPTIONS,
     requireRendered: false,
@@ -77,7 +79,7 @@ function referencedText(element: Element): string {
  * associated `<label>` elements, then `title`. Its value, placeholder and option text are never read.
  */
 function controlName(element: Element): string {
-  const ariaLabel = element.getAttribute('aria-label')?.trim();
+  const ariaLabel = attributeOf(element, 'aria-label')?.trim();
   if (ariaLabel) return ariaLabel;
   const referenced = referencedText(element).trim();
   if (referenced) return referenced;
@@ -86,7 +88,7 @@ function controlName(element: Element): string {
     const text = composedAccessibilityText([...labels], { ...TEXT_OPTIONS, referencedRoots: true }).trim();
     if (text) return text;
   }
-  return element.getAttribute('title')?.trim() ?? '';
+  return attributeOf(element, 'title')?.trim() ?? '';
 }
 
 /**
@@ -106,6 +108,6 @@ export function describePickedElement(element: Element): string {
   // own labelling only, exactly like the control itself.
   const text = isValueBearingElement(element) || insideControl
     ? controlName(element)
-    : composedAccessibilityText(element, TEXT_OPTIONS) || (element.getAttribute('title') ?? '');
-  return formatElementLabel({ tag: element.localName, text });
+    : composedAccessibilityText(element, TEXT_OPTIONS) || (attributeOf(element, 'title') ?? '');
+  return formatElementLabel({ tag: localNameOf(element), text });
 }

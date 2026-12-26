@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import type { ChatMessage } from '../../../ai/types.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
@@ -15,10 +16,11 @@ export type {} from '../../lr-markdown-core.js';
 export class LyraAgentWorkspace extends Workspace {
   protected override renderMessageBody(message: ChatMessage): TemplateResult {
     const texts = firstByIdentity(message.parts ?? [], part => part.id)
-      .flatMap(part => part.type === 'text' && typeof part.text === 'string' ? [part.text] : []);
-    const contents = texts.length ? texts : [message.text ?? ''];
-    return html`${contents.map(content => html`<lr-markdown-core
-      .content=${content}
+      .flatMap(part => part.type === 'text' && typeof part.text === 'string' ? [{ id: part.id, text: part.text, streaming: part.state === 'streaming' }] : []);
+    const contents = texts.length ? texts : [{ id: '', text: message.text ?? '', streaming: message.status === 'streaming' }];
+    return html`${repeat(contents, content => content.id, content => html`<lr-markdown-core
+      .content=${content.text}
+      .streaming=${content.streaming}
       .strings=${this.strings}
       .streamingRender=${this.streamingRender}
       .withoutImages=${this.withoutImages}

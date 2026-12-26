@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'ล้มเหลว',
   liveToolSteps: 'เครื่องมือที่ใช้: {tools}',
   liveMetrics: 'ใช้เวลาแสดงผล {ms} ms',
+  liveTableRowLimit: 'กำลังแสดง {shown} จาก {total} แถว',
+  liveTableColumnLimit: 'กำลังแสดง {shown} จาก {total} คอลัมน์ค่า',
   liveDashboardReady: 'อัปเดตแดชบอร์ดแล้ว: {title}',
   livePanelsUpdated: 'อัปเดตแผงแล้ว',
   liveProvisional: 'ฉบับร่าง: โมเดลกำลังแก้ไขแดชบอร์ดนี้',

@@ -16,7 +16,7 @@ import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { HostDescription } from '../../../internal/host-description.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './checkbox.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -219,7 +219,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   static override styles = [LyraElement.styles, sizes, styles];
   static override properties = {
     indeterminate: { type: Boolean, reflect: true, noAccessor: true },
-    size: { reflect: true },
+    size: { reflect: true, converter: requiredSizeConverter },
   };
 
   /**

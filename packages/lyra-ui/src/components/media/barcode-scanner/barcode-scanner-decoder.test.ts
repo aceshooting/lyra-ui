@@ -9,7 +9,6 @@ import {
   formatsAttributeConverter,
   getNativeBarcodeDetectorCtor,
   inferFacingFromTrackOrLabel,
-  isAbortError,
   isNativeBarcodeDetectorSupported,
   isVideoFrameReady,
   loadImageFromBlob,
@@ -190,10 +189,6 @@ describe('barcode-scanner-decoder helpers', () => {
     expect(classifyCameraError({ name: undefined })).to.equal('camera-error');
     expect(classifyCameraError(null)).to.equal('camera-error');
 
-    expect(isAbortError(new DOMException('aborted', 'AbortError'))).to.equal(true);
-    expect(isAbortError(new Error('nope'))).to.equal(false);
-    expect(isAbortError(null)).to.equal(false);
-
     const userTrack = { getSettings: () => ({ facingMode: 'user' }) } as unknown as MediaStreamTrack;
     const envTrack = { getSettings: () => ({ facingMode: 'environment' }) } as unknown as MediaStreamTrack;
     const brokenTrack = {
@@ -283,7 +278,7 @@ describe('barcode-scanner-decoder helpers', () => {
     } catch (err) {
       preAbortedErr = err;
     }
-    expect(isAbortError(preAbortedErr)).to.equal(true);
+    expect((preAbortedErr as Error).name).to.equal('AbortError');
 
     // Zero-dimension loaded image rejects and revokes object URL cleanly.
     let revokedCount = 0;
@@ -349,7 +344,7 @@ describe('barcode-scanner-decoder helpers', () => {
     } catch (err) {
       midErr = err;
     }
-    expect(isAbortError(midErr)).to.equal(true);
+    expect((midErr as Error).name).to.equal('AbortError');
     expect(clearedSrc).to.equal(true);
     expect(abortRevoked).to.equal(1);
 

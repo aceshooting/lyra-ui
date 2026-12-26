@@ -1,4 +1,5 @@
 import { resolveAccessibleName, normalizeLabel } from '../../../internal/accessible-name.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -267,11 +268,11 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
     // A hydrating first render must reproduce the server markup, which never saw the light DOM;
     // the seed re-reads the children right after it, so an empty footer hides after hydration.
     this.seedFirstRenderState(() => {
-      this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+      this.hasFooterSlot = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'footer');
       this.requestUpdate();
     });
     if (changed.has('open') && this.open) {
-      this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+      this.hasFooterSlot = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'footer');
     }
     if (changed.has('open')) {
       if (this.open) {
@@ -308,7 +309,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
 
   // Forwarding slots can make assignedElements() transiently empty in WebKit.
   private onFooterSlotChange = (): void => {
-    this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+    this.hasFooterSlot = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'footer');
   };
 
   /**

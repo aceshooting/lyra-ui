@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Εμφανίζεται το {label}',
   legendTypeHidden: 'Το {label} είναι κρυφό',
   jumpToLatest: 'Μετάβαση στο πιο πρόσφατο',
+  schemaViewerIssueLimit: 'Εμφανίζονται μόνο τα πρώτα {count} ζητήματα επικύρωσης.',
   toolParamBooleanUnset: 'Δεν έχει οριστεί',
   loadMore: 'Φόρτωση περισσότερων',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Αγνοήθηκε',
   envListLimit: 'Εμφανίζονται οι πρώτες {count} καταχωρίσεις· {omitted} ακόμη δεν εμφανίζονται.',
   envListValueHidden: 'Η τιμή είναι κρυφή',
+  entityCardPropertiesLimit: 'Εμφανίζονται μόνο οι πρώτες {count} ιδιότητες.',
   provenanceEntities: 'Οντότητες',
   flowItemAnnouncement: '{item} ({index} από τα {total})',
   neighborDirectionIn: 'Εισερχόμενο',

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Dem leave some mind-map topic because input don reach im limit.',
   entityDegree: 'How many links e get',
   entityCommunity: 'Community',
-  entityCardPropertiesLimit: 'Na only di first {count} properties e dey show.',
   focusInGraph: 'Focus for graph',
   focusInGraphWithContext: 'Focus for di graph: {label}',
   untitledEntity: 'Entity wey no get title',

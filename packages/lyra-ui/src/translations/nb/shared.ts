@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} vises',
   legendTypeHidden: '{label} skjult',
   jumpToLatest: 'Gå til nyeste',
+  schemaViewerIssueLimit: 'Bare de første {count} valideringsproblemene vises.',
   toolParamBooleanUnset: 'Ikke angitt',
   loadMore: 'Last inn flere',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignorert',
   envListLimit: 'Viser de første {count} oppføringene; {omitted} flere vises ikke.',
   envListValueHidden: 'Verdien er skjult',
+  entityCardPropertiesLimit: 'Bare de første {count} egenskapene vises.',
   provenanceEntities: 'Entiteter',
   flowItemAnnouncement: '{item} ({index} av {total})',
   neighborDirectionIn: 'Innkommende',

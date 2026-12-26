@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
@@ -197,6 +198,11 @@ it('restores the ordinary matrix after an actual source module import rejects', 
     element.matrixSource = source;
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('[part="source-error"]')?.textContent).to.equal('Matrix source could not load');
+    const announced = () => sinkTexts('polite', owner).filter(text => text === 'Matrix source could not load').length;
+    expect(announced()).to.equal(1);
+    element.label = 'Renamed';
+    await element.updateComplete;
+    expect(announced(), 'an unrelated update does not repeat the message').to.equal(1);
     expect(element.shadowRoot!.querySelectorAll('canvas').length).to.equal(0);
     expect(await element.revealSourceCell(0, 0)).to.equal(false);
     expect(element.exportData('png')).to.equal('');

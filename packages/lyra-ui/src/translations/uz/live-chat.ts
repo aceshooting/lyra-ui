@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Bajarilmadi',
   liveToolSteps: 'Ishlatilgan vositalar: {tools}',
   liveMetrics: '{ms} ms ichida aks ettirildi',
+  liveTableRowLimit: '{total} ta qatordan {shown} tasi koʻrsatilmoqda.',
+  liveTableColumnLimit: '{total} ta qiymat ustunidan {shown} tasi koʻrsatilmoqda.',
   liveDashboardReady: 'Boshqaruv paneli yangilandi: {title}',
   livePanelsUpdated: 'Panellar yangilandi',
   liveProvisional: 'Qoralama: model bu boshqaruv panelini tahrirlamoqda.',

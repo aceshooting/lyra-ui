@@ -16,7 +16,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorGrid: 'Cealla {sheet}',
   xlsxEditorRow: 'Sraith',
   xlsxEditorSheets: 'Bileoga',
-  xlsxEditorFormulaBar: 'Ábhar chill {address}',
+  xlsxEditorFormulaBar: 'Ábhar na cille {address}',
   xlsxEditorEmpty: 'Oscail leabhar oibre chun a chealla a fheiceáil agus a chur in eagar.',
   xlsxEditorUntitled: 'Leabhar oibre gan teideal',
   xlsxEditorOpening: 'An leabhar oibre á oscailt',

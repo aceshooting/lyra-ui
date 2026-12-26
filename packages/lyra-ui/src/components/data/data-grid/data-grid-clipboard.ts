@@ -1,7 +1,7 @@
 import { escapeHtml } from '../../../internal/escape-html.js';
 
-/** Pasted text beyond this many characters is ignored past the limit. */
-const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
+/** @internal At most this many characters of pasted text are read. */
+export const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
 /** @internal At most this many pasted cells are read. */
 export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
 
@@ -11,7 +11,7 @@ export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
  * -- it may then hold tabs and line breaks, and `""` is one literal quote. One trailing line break is
  * the clipboard's row terminator, not an empty row.
  */
-export function parseTsv(text: string): string[][] {
+export function parseTsv(text: string, maxCells = DATA_GRID_PASTE_CELL_LIMIT): string[][] {
   const source = text.length > DATA_GRID_PASTE_TEXT_LIMIT ? text.slice(0, DATA_GRID_PASTE_TEXT_LIMIT) : text;
   const rows: string[][] = [];
   if (source === '') return rows;
@@ -19,7 +19,7 @@ export function parseTsv(text: string): string[][] {
   let cells = 0;
   let index = 0;
   const length = source.length;
-  while (index <= length && cells < DATA_GRID_PASTE_CELL_LIMIT) {
+  while (index <= length && cells < maxCells) {
     let field = '';
     if (source[index] === '"') {
       index += 1;
@@ -90,7 +90,7 @@ export function serializeHtmlTable(rows: readonly (readonly string[])[]): string
  * Reads the first table of pasted HTML as a text matrix. The markup is parsed into an inert document
  * (no scripts run and no resources load) and only each cell's text is read.
  */
-export function parseHtmlTable(html: string, owner: Document): string[][] {
+export function parseHtmlTable(html: string, owner: Document, maxCells = DATA_GRID_PASTE_CELL_LIMIT): string[][] {
   const view = owner.defaultView;
   if (!view || typeof view.DOMParser !== 'function') return [];
   const source = html.length > DATA_GRID_PASTE_TEXT_LIMIT ? html.slice(0, DATA_GRID_PASTE_TEXT_LIMIT) : html;
@@ -108,16 +108,27 @@ export function parseHtmlTable(html: string, owner: Document): string[][] {
     const row: string[] = [];
     for (const cell of Array.from(tr.children)) {
       if (cell.localName !== 'td' && cell.localName !== 'th') continue;
-      if (cells >= DATA_GRID_PASTE_CELL_LIMIT) break;
+      if (cells >= maxCells) break;
       for (const br of Array.from(cell.querySelectorAll('br'))) br.replaceWith('\n');
       // An element's textContent is never null.
       row.push(cell.textContent!);
       cells += 1;
     }
     rows.push(row);
-    if (cells >= DATA_GRID_PASTE_CELL_LIMIT) break;
+    if (cells >= maxCells) break;
   }
   return rows;
+}
+
+/**
+ * Reads clipboard content for a paste, or returns the exceeded limit. A part of it is never returned: the
+ * cut could fall inside a cell, and the missing rows would go unnoticed.
+ */
+export function readPastedCells(text: string, html: string, owner: Document): string[][] | number {
+  if ((text || html).length > DATA_GRID_PASTE_TEXT_LIMIT) return DATA_GRID_PASTE_TEXT_LIMIT;
+  const maxCells = DATA_GRID_PASTE_CELL_LIMIT + 1;
+  const matrix = text ? parseTsv(text, maxCells) : parseHtmlTable(html, owner, maxCells);
+  return matrix.reduce((total, row) => total + row.length, 0) < maxCells ? matrix : DATA_GRID_PASTE_CELL_LIMIT;
 }
 
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);

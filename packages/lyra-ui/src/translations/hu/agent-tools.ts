@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Napló letöltése',
   terminalHighlightLine: '{line}. sor',
   terminalOutputTruncated: 'A kimenet egy része kimaradt, mert túllépte a méretkorlátot.',
-  schemaViewerIssueLimit: 'Csak az első {count} érvényesítési hiba látható.',
   schemaViewerIssueError: 'Hiba:',
   schemaViewerIssueWarning: 'Figyelmeztetés:',
   schemaViewerIssueInfo: 'Megjegyzés:',

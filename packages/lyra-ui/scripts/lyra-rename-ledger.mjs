@@ -12,15 +12,31 @@
 // Already removed events use retiredEvents instead: the coverage gate checks published policy
 // history separately, while this module validates their absence and current replacement surface.
 
+import {
+  TAG_PATTERN,
+  UNRELEASED_VERSION,
+  compareText,
+  compareVersions,
+  formerNames,
+  majorOf,
+  parseVersion,
+  unknownKeys,
+  validateDefaultEntry,
+  validateDetailEntry,
+  validateDetailFieldEntry,
+  validateGlobalEntry,
+  validateModuleReviewEntry,
+  validatePropertyChangeEntry,
+  validateRenameEntry,
+  validateRetiredEventEntry,
+  validateReviewEntry,
+  validateRulesList,
+  validateSlotContentEntry,
+} from './lyra-rename-ledger-entries.mjs';
+
+export { compareVersions, formerNames } from './lyra-rename-ledger-entries.mjs';
 
 const LYRA_RENAME_LEDGER_SCHEMA_VERSION = 1;
-
-/**
- * The `since` of a deprecation record that lands after the current release tag
- * (component-metadata.mjs). The version bump stamps the released version in its place before the
- * build, so only a build made between two releases projects it, and a published CLI never does.
- */
-const UNRELEASED_VERSION = 'unreleased';
 
 /** Every supported Lyra-to-Lyra rename profile. The ledger must contain exactly these, in order. */
 const LYRA_RENAME_PROFILES = Object.freeze([
@@ -34,22 +50,6 @@ const LYRA_RENAME_PROFILES = Object.freeze([
 ]);
 
 export const LYRA_RENAME_ORIGINS = Object.freeze(LYRA_RENAME_PROFILES.map((profile) => profile.origin));
-
-/** Member kinds a rename entry can rewrite mechanically. */
-const RENAME_KINDS = Object.freeze(['attribute', 'property', 'event', 'part', 'css-property', 'slot']);
-
-/** Deprecation kinds a review entry can report (every kind component-metadata.json records). */
-const REVIEW_KINDS = Object.freeze([
-  'component',
-  'attribute',
-  'property',
-  'event',
-  'slot',
-  'part',
-  'css-property',
-  'css-state',
-  'method',
-]);
 
 /**
  * Names that are not owned by a single element. An event bubbles to listeners on any ancestor, a
@@ -71,78 +71,15 @@ const SURFACE_SECTIONS = Object.freeze({
   method: 'methods',
 });
 
-const TAG_PATTERN = /^lr-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ELEMENT_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-const JS_IDENTIFIER_PATTERN = /^[A-Za-z_$][\w$]*$/;
-const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/;
-const NAME_PATTERNS = Object.freeze({
-  component: TAG_PATTERN,
-  attribute: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
-  property: JS_IDENTIFIER_PATTERN,
-  method: JS_IDENTIFIER_PATTERN,
-  event: /^lr-[a-z0-9]+(?:-[a-z0-9]+)*$/,
-  part: /^[A-Za-z0-9_-]+$/,
-  // The empty name is the default slot. It may be reviewed (every unslotted child is reported)
-  // but never renamed, because moving unslotted content needs a person to pick what moves.
-  slot: /^(?:[A-Za-z0-9_-]+)?$/,
-  'css-property': /^--[A-Za-z0-9_-]+$/,
-  'css-state': /^[a-z][a-z0-9-]*$/,
-});
-
-const MODULE_REVIEW_KINDS = ['entry-point', 'stylesheet', 'function', 'type', 'constant', 'class', 'window-event', 'root-attribute'];
-const MODULE_PATH_PATTERN = /^\.\/[A-Za-z0-9_./-]+\.(?:js|css)$/;
 const moduleReviewKey = (entry) => [entry.kind, entry.module ?? '', entry.name].join('\u0000');
 const PROFILE_LIST_KEYS = ['renames', 'defaults', 'detailChanges', 'detailFields', 'propertyChanges', 'retiredEvents', 'reviews', 'slotContent', 'moduleReviews', 'globals'];
 const OPTIONAL_PROFILE_LISTS = ['propertyChanges', 'retiredEvents', 'detailFields', 'globals'];
 const AUTHORED_PROFILE_KEYS = ['origin', 'fromMajor', 'toMajor', 'aliasRemovalMajor', ...PROFILE_LIST_KEYS, 'rules'];
 
-/**
- * Entries that no `lr-*` tag owns (RFC 0003). `module` rewrites a package specifier (exactly, or by
- * `prefix` minus `except`; without `to` it only reports a subpath that has no one-to-one successor),
- * `export` re-binds a removed root-barrel name onto its replacement, `retired-export` reports a name
- * that one package entry (`module`) stopped exporting while other entries may keep it, and
- * `locale-key` reports a removed localization string key (`to` names its replacement and may be
- * omitted when there is none; `tag` scopes it to the one component that stopped reading a key others
- * keep), `css-property` a removed custom property (or prefix of them) and `part` a part whose meaning
- * changed on one component, or that it no longer has (`removed: true`); the last three never edit.
- */
-const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'retired-export', 'changed-export', 'retired-member']);
-/** A package entry without a file name, such as `./events`. */
-const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
-const EXPORT_BARREL_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*$/;
-/** Structural rules a profile can enable; each is implemented and tested in the codemod. */
-const PROFILE_RULES = Object.freeze(['theme-scopes']);
-const PACKAGE_SPECIFIER_PATTERN = /^@aceshooting\/lyra-[a-z]+(?:\/[A-Za-z0-9_./-]*)?$/;
 const PROJECTED_PROFILE_KEYS = [...AUTHORED_PROFILE_KEYS, 'exposure'];
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function unknownKeys(value, allowed) {
-  return Object.keys(value).filter((key) => !allowed.includes(key));
-}
-
-function compareText(left, right) {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function parseVersion(version) {
-  const match = VERSION_PATTERN.exec(String(version ?? ''));
-  return match ? match.slice(1, 4).map(Number) : null;
-}
-
-/** Numeric comparison of `x.y.z` versions (pre-release suffixes ignored); null when unparseable. */
-export function compareVersions(left, right) {
-  const a = parseVersion(left);
-  const b = parseVersion(right);
-  if (!a || !b) return null;
-  for (let index = 0; index < 3; index += 1) if (a[index] !== b[index]) return a[index] - b[index];
-  return 0;
-}
-
-function majorOf(version) {
-  return parseVersion(version)?.[0] ?? null;
 }
 
 /** A ledger with every supported profile and no entries. */
@@ -182,7 +119,7 @@ function entryLabel(origin, list, entry) {
 
 function sortKey(list, entry) {
   if (list === 'moduleReviews') return moduleReviewKey(entry);
-  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (['retired-export', 'changed-export', 'retired-member'].includes(entry.kind) ? entry.module : '')].join('\u0000');
+  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (['export', 'retired-export', 'changed-export', 'retired-member'].includes(entry.kind) ? entry.module : '')].join('\u0000');
   if (list === 'renames') return [entry.tag, entry.kind, entry.from].join('\u0000');
   if (list === 'defaults') return [entry.tag, entry.attribute].join('\u0000');
   if (list === 'detailChanges' || list === 'retiredEvents') return [entry.tag, entry.event].join('\u0000');
@@ -190,323 +127,6 @@ function sortKey(list, entry) {
   if (list === 'propertyChanges') return [entry.tag, entry.property].join('\u0000');
   if (list === 'slotContent') return [entry.tag, entry.slot].join('\u0000');
   return [entry.tag, entry.kind, entry.name].join('\u0000');
-}
-
-function validateName(findings, label, kind, field, value) {
-  if (typeof value !== 'string' || !NAME_PATTERNS[kind]?.test(value)) {
-    findings.push(`${label}: ${field} must be a valid ${kind} name, got ${JSON.stringify(value)}`);
-    return false;
-  }
-  return true;
-}
-
-function validateProjectedSince(findings, label, entry, projected) {
-  if (projected && entry.since !== UNRELEASED_VERSION && !parseVersion(entry.since)) {
-    findings.push(`${label}: since must be a version or ${JSON.stringify(UNRELEASED_VERSION)}`);
-  }
-}
-
-function validateRemovedIn(findings, label, entry) {
-  if (!Object.hasOwn(entry, 'removedIn')) return;
-  if (!parseVersion(entry.removedIn) || compareVersions(entry.removedIn, entry.removalNotBefore) < 0) {
-    findings.push(`${label}: removedIn must be a version at or after removalNotBefore`);
-  }
-}
-
-function validateModuleReviewEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['kind', 'module', 'name', ...(projected ? ['replacement', 'since', 'removalNotBefore', 'removedIn'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  if (!MODULE_REVIEW_KINDS.includes(entry.kind)) findings.push(`${label}: unsupported module review kind ${entry.kind}`);
-  const pathKind = entry.kind === 'entry-point' || entry.kind === 'stylesheet';
-  if (pathKind) {
-    if (Object.hasOwn(entry, 'module')) findings.push(`${label}: path reviews use name, not module`);
-    if (typeof entry.name !== 'string' || !MODULE_PATH_PATTERN.test(entry.name) || entry.name.includes('..')) {
-      findings.push(`${label}: name must be a package subpath`);
-    } else if (entry.name.endsWith('.css') !== (entry.kind === 'stylesheet')) {
-      findings.push(`${label}: stylesheet reviews must name CSS; entry-point reviews must name JavaScript`);
-    }
-  } else {
-    if (entry.module !== '.' && (typeof entry.module !== 'string' || !MODULE_PATH_PATTERN.test(entry.module) || !entry.module.endsWith('.js') || entry.module.includes('..'))) {
-      findings.push(`${label}: module must be a JavaScript package subpath`);
-    }
-    const pattern = entry.kind === 'window-event' ? NAME_PATTERNS.event
-      : entry.kind === 'root-attribute' ? /^data-lr-[a-z0-9-]+$/ : JS_IDENTIFIER_PATTERN;
-    if (typeof entry.name !== 'string' || !pattern.test(entry.name)) findings.push(`${label}: invalid module review name`);
-  }
-  if (projected) {
-    if (typeof entry.replacement !== 'string' || !entry.replacement.trim()) findings.push(`${label}: replacement text missing`);
-    if (!parseVersion(entry.removalNotBefore)) findings.push(`${label}: removalNotBefore must be a version`);
-    validateRemovedIn(findings, label, entry);
-  }
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-function validateGlobalEntry(findings, label, entry) {
-  const unknown = unknownKeys(entry, ['kind', 'from', 'to', 'module', 'prefix', 'except', 'tag', 'removed', 'summary', 'since']);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  if (!GLOBAL_KINDS.includes(entry.kind)) {
-    findings.push(`${label}: kind must be one of ${GLOBAL_KINDS.join(', ')}`);
-    return;
-  }
-  if (typeof entry.summary !== 'string' || !entry.summary.trim()) findings.push(`${label}: summary text missing`);
-  if (!parseVersion(entry.since)) findings.push(`${label}: since must be a version`);
-  if (Object.hasOwn(entry, 'removed') && (entry.kind !== 'part' || entry.removed !== true)) findings.push(`${label}: removed may only be true, on a part entry`);
-  if (entry.kind === 'retired-export' || entry.kind === 'changed-export' || entry.kind === 'retired-member') {
-    if (['to', 'prefix', 'except', 'tag'].some((field) => Object.hasOwn(entry, field))) {
-      findings.push(`${label}: ${entry.kind} entries take only module, from, summary and since; put the guidance in summary`);
-    }
-    if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
-    const entryPoint = typeof entry.module === 'string' && !entry.module.includes('..') &&
-      (entry.module === '.' || PACKAGE_ENTRY_PATTERN.test(entry.module) || EXPORT_BARREL_PATTERN.test(entry.module) || (MODULE_PATH_PATTERN.test(entry.module) && entry.module.endsWith('.js')));
-    if (entry.kind === 'retired-member' ? entry.module !== '.' : !entryPoint) {
-      findings.push(`${label}: module must be ${entry.kind === 'retired-member' ? '"."' : '"." or an exact JavaScript package subpath'}`);
-    }
-    return;
-  }
-  const optional = entry.kind === 'locale-key';
-  if (entry.kind === 'module') {
-    const valid = (value) => typeof value === 'string' && PACKAGE_SPECIFIER_PATTERN.test(value) && !value.includes('..');
-    if (!valid(entry.from)) findings.push(`${label}: from must be an @aceshooting package specifier`);
-    if ((Object.hasOwn(entry, 'to') || entry.prefix) && !valid(entry.to)) findings.push(`${label}: to must be an @aceshooting package specifier`);
-    if (valid(entry.from) && entry.from === entry.to) findings.push(`${label}: from and to must differ`);
-    if (Object.hasOwn(entry, 'module')) findings.push(`${label}: module entries do not take a module`);
-    if (Object.hasOwn(entry, 'prefix') && entry.prefix !== true) findings.push(`${label}: prefix may only be true`);
-    if (entry.prefix === true && !(entry.from?.endsWith('/') && entry.to?.endsWith('/'))) {
-      findings.push(`${label}: a prefix entry's from and to must end with a slash`);
-    }
-    if (Object.hasOwn(entry, 'except')) {
-      const exceptions = entry.except;
-      if (entry.prefix !== true || !Array.isArray(exceptions) || !exceptions.length ||
-        !exceptions.every((value) => typeof value === 'string' && value.startsWith(entry.from) && value.endsWith('/'))) {
-        findings.push(`${label}: except needs prefix and a list of slash-terminated prefixes below from`);
-      } else if (JSON.stringify(exceptions) !== JSON.stringify([...exceptions].sort(compareText))) {
-        findings.push(`${label}: except must be sorted`);
-      }
-    }
-    return;
-  }
-  if (entry.kind === 'css-property' || entry.kind === 'part') {
-    // `to` is the replacement guidance, not a name.
-    if (typeof entry.to !== 'string' || !entry.to.trim()) findings.push(`${label}: to must name the replacement`);
-    if (Object.hasOwn(entry, 'module') || Object.hasOwn(entry, 'except')) findings.push(`${label}: ${entry.kind} entries take no module or except`);
-    if (entry.kind === 'part') {
-      if (typeof entry.tag !== 'string' || !TAG_PATTERN.test(entry.tag)) findings.push(`${label}: tag must be an lr-* element name`);
-      if (Object.hasOwn(entry, 'prefix')) findings.push(`${label}: prefix applies to custom properties only`);
-      validateName(findings, label, 'part', 'from', entry.from);
-    } else {
-      if (Object.hasOwn(entry, 'tag')) findings.push(`${label}: custom properties are not tag-owned`);
-      validateName(findings, label, 'css-property', 'from', entry.from);
-      if (Object.hasOwn(entry, 'prefix') && (entry.prefix !== true || !entry.from.endsWith('-'))) findings.push(`${label}: a prefix needs prefix: true and a name ending in a hyphen`);
-    }
-    return;
-  }
-  for (const field of optional ? ['prefix', 'except'] : ['prefix', 'except', 'tag']) {
-    if (Object.hasOwn(entry, field)) findings.push(`${label}: ${field} applies to module, part and custom property entries only`);
-  }
-  if (optional && Object.hasOwn(entry, 'tag') && (typeof entry.tag !== 'string' || !TAG_PATTERN.test(entry.tag))) {
-    findings.push(`${label}: tag must be an lr-* element name`);
-  }
-  if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
-  // A removed locale key with no replacement omits `to`.
-  if (!(optional && !Object.hasOwn(entry, 'to')) && (typeof entry.to !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.to))) {
-    findings.push(`${label}: to must be an identifier`);
-  }
-  if (entry.from === entry.to) findings.push(`${label}: from and to must differ`);
-  if (entry.kind === 'export' && entry.module !== '.' && !(typeof entry.module === 'string' && EXPORT_BARREL_PATTERN.test(entry.module))) {
-    findings.push(`${label}: an export entry needs module "." (the package root) or a ./components/<family> barrel`);
-  }
-  if (optional && Object.hasOwn(entry, 'module')) findings.push(`${label}: locale keys do not take a module`);
-}
-
-function validateRulesList(findings, origin, rules) {
-  if (!Array.isArray(rules)) {
-    findings.push(`${origin}: rules must be an array`);
-    return;
-  }
-  for (const rule of rules) if (!PROFILE_RULES.includes(rule)) findings.push(`${origin}: unknown rule ${JSON.stringify(rule)}`);
-  if (JSON.stringify(rules) !== JSON.stringify([...new Set(rules)].sort(compareText))) findings.push(`${origin}: rules must be sorted and unique`);
-}
-
-function validateRenameEntry(findings, label, entry, projected) {
-  const allowed = ['tag', 'kind', 'from', 'to', 'polarity', ...(projected ? ['since', 'reflects'] : [])];
-  const unknown = unknownKeys(entry, allowed);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  if (!RENAME_KINDS.includes(entry.kind)) {
-    findings.push(`${label}: kind must be one of ${RENAME_KINDS.join(', ')}`);
-    return;
-  }
-  const validFrom = validateName(findings, label, entry.kind, 'from', entry.from);
-  const validTo = validateName(findings, label, entry.kind, 'to', entry.to);
-  if (validFrom && validTo && entry.from === entry.to) findings.push(`${label}: from and to must differ`);
-  if (entry.kind === 'slot' && (entry.from === '' || entry.to === '')) {
-    findings.push(`${label}: the default slot can be reviewed but not renamed`);
-  }
-  if (Object.hasOwn(entry, 'polarity')) {
-    if (entry.polarity !== 'inverted') findings.push(`${label}: polarity may only be "inverted"`);
-    if (entry.kind !== 'attribute' && entry.kind !== 'property') {
-      findings.push(`${label}: only attribute and property renames can invert polarity`);
-    }
-  }
-  validateProjectedSince(findings, label, entry, projected);
-  if (projected && Object.hasOwn(entry, 'reflects') !== (entry.kind === 'attribute')) {
-    findings.push(`${label}: reflects is recorded for attribute renames only`);
-  }
-  if (projected && entry.kind === 'attribute' && typeof entry.reflects !== 'boolean') {
-    findings.push(`${label}: reflects must be a boolean`);
-  }
-}
-
-function validateDefaultEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'attribute', 'value', ...(projected ? ['since'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  validateName(findings, label, 'attribute', 'attribute', entry.attribute);
-  if (!Object.hasOwn(entry, 'value')) {
-    findings.push(`${label}: needs a value`);
-  } else if (
-    typeof entry.value !== 'string' &&
-    entry.value !== true &&
-    !(typeof entry.value === 'number' && Number.isFinite(entry.value))
-  ) {
-    findings.push(`${label}: value must be a string, a finite number, or true (presence)`);
-  }
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-function validateSummary(findings, label, summary) {
-  if (typeof summary !== 'string' || summary.trim().length < 16 || /\n/.test(summary)) {
-    findings.push(`${label}: summary must be a single-line description of the change`);
-  }
-}
-
-function validateDetailEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'event', 'summary', ...(projected ? ['since'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  validateName(findings, label, 'event', 'event', entry.event);
-  validateSummary(findings, label, entry.summary);
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-function validateDetailFieldEntry(findings, label, entry, projected) {
-  const allowed = ['tag', 'event', 'module', 'detailType', 'field', 'relation', 'replacement', 'role', 'notice', 'removalNotBefore', 'observedIn', 'removedIn'];
-  const unknown = unknownKeys(entry, allowed);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  validateName(findings, label, 'event', 'event', entry.event);
-  if (typeof entry.module !== 'string' || !/^(?:layout|conversation)\/[a-z0-9-]+\/[a-z0-9-]+(?:\.class|-shared)\.ts$/u.test(entry.module)) {
-    findings.push(`${label}: module must be a canonical layout or conversation detail source path`);
-  }
-  if (typeof entry.detailType !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.detailType)) findings.push(`${label}: detailType must be an exported type name`);
-  if (typeof entry.field !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.field)) findings.push(`${label}: field must be a property name`);
-  if (!['equal', 'inverse'].includes(entry.relation)) findings.push(`${label}: relation must be equal or inverse`);
-  if (entry.replacement !== 'expanded') findings.push(`${label}: replacement must be expanded`);
-  if (!['request', 'settled'].includes(entry.role) || typeof entry.event !== 'string' || (entry.role === 'request') !== entry.event.endsWith('-request')) {
-    findings.push(`${label}: role must match whether the event is a request event`);
-  }
-  if (typeof entry.notice !== 'string' || !/^\/\*\*[\s\S]*@deprecated\b[\s\S]*\*\/$/u.test(entry.notice)) {
-    findings.push(`${label}: notice must preserve the exact deprecation JSDoc`);
-  }
-  if (entry.removalNotBefore !== '23.0.0') findings.push(`${label}: removalNotBefore must preserve the declared 23.0.0 floor`);
-  if (entry.observedIn !== '22.0.0') findings.push(`${label}: observedIn must name the earliest verified packed observation, 22.0.0`);
-  if (projected && typeof entry.observedIn === 'string' && !parseVersion(entry.observedIn)) findings.push(`${label}: observedIn must be a semantic version`);
-  if (entry.removedIn !== undefined && entry.removedIn !== '24.0.0') findings.push(`${label}: removedIn requires the separately authorized actual 24.0.0 retirement`);
-  if (entry.removedIn !== undefined) {
-    const removal = parseVersion(entry.removedIn);
-    const floor = parseVersion(entry.removalNotBefore);
-    const observed = parseVersion(entry.observedIn);
-    if (!removal || !floor || !observed || removal[0] < floor[0] + 1 || removal[0] < observed[0] + 2) {
-      findings.push(`${label}: removedIn must clear the declared floor and a full intervening published major`);
-    }
-  }
-}
-
-/**
- * A retired event either follows a published deprecation (its policy record is checked against the
- * released retirement history) or is `direct`: removed in the profile's target major without a
- * published deprecation, which only a major release may do. Both are reported, never rewritten.
- * `reportGained` also reports unowned listeners of `replacement`, for a component that joins a name
- * other components already dispatch.
- */
-function validateRetiredEventEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'event', 'replacement', 'summary', 'direct', 'reportGained', ...(projected ? ['since'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  if (Object.hasOwn(entry, 'direct') && entry.direct !== true) findings.push(`${label}: direct must be true when present`);
-  if (Object.hasOwn(entry, 'reportGained') && entry.reportGained !== true) findings.push(`${label}: reportGained must be true when present`);
-  validateName(findings, label, 'event', 'event', entry.event);
-  validateName(findings, label, 'event', 'replacement', entry.replacement);
-  if (entry.event === entry.replacement) findings.push(`${label}: replacement must differ from the retired event`);
-  validateSummary(findings, label, entry.summary);
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-/** Removed property names a change records: one name, or a list when several went together. */
-export const formerNames = (entry) => (Array.isArray(entry.former) ? entry.former : entry.former === undefined ? [] : [entry.former]);
-
-function validatePropertyChangeEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'property', 'attribute', 'former', 'attributes', 'summary', ...(projected ? ['since'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  validateName(findings, label, 'property', 'property', entry.property);
-  if (Object.hasOwn(entry, 'attribute')) {
-    if (validateName(findings, label, 'attribute', 'attribute', entry.attribute) &&
-      Array.isArray(entry.attributes) && entry.attributes.includes(entry.attribute)) {
-      findings.push(`${label}: attribute must not repeat a removed attribute`);
-    }
-  }
-  if (Object.hasOwn(entry, 'former')) {
-    for (const name of formerNames(entry)) {
-      if (validateName(findings, label, 'property', 'former', name) && name === entry.property) findings.push(`${label}: former must differ from property`);
-    }
-  }
-  if (Object.hasOwn(entry, 'attributes')) {
-    if (!Array.isArray(entry.attributes)) findings.push(`${label}: attributes must be a list of removed attribute names`);
-    else for (const name of entry.attributes) validateName(findings, label, 'attribute', 'attributes', name);
-  }
-  for (const key of ['former', 'attributes']) {
-    if (Array.isArray(entry[key]) && (!entry[key].length || new Set(entry[key]).size !== entry[key].length)) {
-      findings.push(`${label}: ${key} must be a non-empty list without duplicates`);
-    }
-  }
-  validateSummary(findings, label, entry.summary);
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-function validateSlotContentEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'slot', 'report', 'allow', 'summary', ...(projected ? ['since'] : [])]);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  validateName(findings, label, 'slot', 'slot', entry.slot);
-  const lists = ['report', 'allow'].filter((key) => Object.hasOwn(entry, key));
-  if (lists.length !== 1) {
-    findings.push(`${label}: needs exactly one of report (elements to report) or allow (the only elements kept)`);
-  } else {
-    const elements = entry[lists[0]];
-    if (
-      !Array.isArray(elements) ||
-      !elements.length ||
-      !elements.every((element) => typeof element === 'string' && ELEMENT_PATTERN.test(element)) ||
-      JSON.stringify(elements) !== JSON.stringify([...new Set(elements)].sort(compareText))
-    ) {
-      findings.push(`${label}: ${lists[0]} must be a sorted, unique list of lowercase element names`);
-    }
-  }
-  validateSummary(findings, label, entry.summary);
-  validateProjectedSince(findings, label, entry, projected);
-}
-
-function validateReviewEntry(findings, label, entry, projected) {
-  const allowed = projected ? ['tag', 'kind', 'name', 'replacement', 'removalNotBefore', 'since', 'removedIn'] : ['tag', 'kind', 'name'];
-  const unknown = unknownKeys(entry, allowed);
-  if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
-  if (!REVIEW_KINDS.includes(entry.kind)) {
-    findings.push(`${label}: kind must be one of ${REVIEW_KINDS.join(', ')}`);
-    return;
-  }
-  if (validateName(findings, label, entry.kind, 'name', entry.name) && entry.kind === 'component' && entry.name !== entry.tag) {
-    findings.push(`${label}: a component review must name its own tag`);
-  }
-  if (projected) {
-    if (typeof entry.replacement !== 'string' || !entry.replacement) findings.push(`${label}: replacement text missing`);
-    if (majorOf(entry.removalNotBefore) === null) findings.push(`${label}: removalNotBefore must be a version`);
-    validateRemovedIn(findings, label, entry);
-  }
-  validateProjectedSince(findings, label, entry, projected);
 }
 
 /** kind -> name -> tags the projection must record as exposing that name. */
@@ -814,7 +434,8 @@ const UNMIRRORED_CLASSIFICATIONS = new Set(['conceptual-only', 'unsupported']);
 /**
  * `${tag}\0${kind}\0${name}` -> the Web Awesome or Shoelace tag a Lyra member mirrors. A member is
  * mirrored when a counterpart mapping keeps its upstream name or rewrites an upstream member onto
- * it. Mirrored names and their defaults never change, so no ledger entry may name one.
+ * it. An upstream event whose reviewed drift says that Lyra deliberately lacks it is not mirrored.
+ * Mirrored names and their defaults never change, so no ledger entry may name one.
  */
 export function mirroredMembers(inventory) {
   const upstreamComponents = new Map();
@@ -827,10 +448,14 @@ export function mirroredMembers(inventory) {
     const upstream = upstreamComponents.get(mapping.upstreamTag);
     for (const [kind, section] of Object.entries(SURFACE_SECTIONS)) {
       const rewrites = mapping.rewrites?.[section] ?? [];
-      const renamedAway = new Set(rewrites.map((rule) => rule?.from));
+      const renamedAway = new Set([
+        ...rewrites.map((rule) => rule?.from),
+        ...(mapping.drift ?? []).filter((entry) => entry.code === 'missing-event' && entry.section === section).map((entry) => entry.member),
+      ]);
       const names = [
         ...rewrites.map((rule) => rule?.to).filter((name) => typeof name === 'string'),
-        ...(upstream?.surface?.[section] ?? []).map((entry) => entry.name).filter((name) => !renamedAway.has(name)),
+        ...(upstream?.surface?.[section] ?? []).map((entry) => entry.name).filter((name) => !renamedAway.has(name))
+          .map((name) => (kind === 'event' ? name.replace(/^(?:wa|sl)-/, 'lr-') : name)),
       ];
       for (const name of names) {
         const key = `${mapping.targetTag}\u0000${kind}\u0000${name}`;
@@ -1019,7 +644,7 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
           : component;
         // A property change keeps its name, so it may record a mirrored member whose behavior moved
         // to its upstream meaning; only a `former` name has to be Lyra-only.
-        if (!surfaceEntry(propertyOwner, 'property', entry.property)) findings.push(`${label}: the property is not on the public surface`);
+        if (!surfaceEntry(propertyOwner, entry.method ? 'method' : 'property', entry.property)) findings.push(`${label}: the ${entry.method ? 'method' : 'property'} is not on the public surface`);
         if (entry.attribute && !surfaceEntry(propertyOwner, 'attribute', entry.attribute)) findings.push(`${label}: the attribute is not on the public surface`);
         if (formerNames(entry).some((name) => surfaceEntry(propertyOwner, 'property', name))) findings.push(`${label}: the former property name is still on the public surface`);
         if ((entry.attributes ?? []).some((name) => surfaceEntry(propertyOwner, 'attribute', name))) findings.push(`${label}: a removed attribute is still on the public surface`);
@@ -1079,6 +704,10 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         } else if (!surfaceEntry(component, 'part', entry.from) && !surfaceEntry(published, 'part', entry.from)) {
           findings.push(`${label}: the part is not on the public surface`);
         }
+      } else if (entry.kind === 'slot') {
+        const component = ownerFor(components, compatibilityContext, entry.tag);
+        if (!component) findings.push(`${label}: component is not in the inventory`);
+        else if (surfaceEntry(component, 'slot', entry.from)) findings.push(`${label}: the slot is still on the public surface`);
       } else if (entry.kind === 'locale-key' && entry.tag) {
         if (!ownerFor(components, compatibilityContext, entry.tag)) findings.push(`${label}: component is not in the inventory`);
       } else if (entry.kind === 'css-property') {

@@ -28,6 +28,8 @@ const strings: LyraLocaleStrings = {
   flowMinimapInstructions: 'Las flechas desplazan la vista. Más y menos aplican zoom. Enter o Inicio ajusta el flujo de trabajo.',
   queryBuilderAddCondition: 'Agregar una condición',
   queryBuilderConditionAdded: 'Condición {index} agregada',
+  queryBuilderAddGroup: 'Agregar un grupo',
+  queryBuilderGroupAdded: 'Grupo agregado',
   documentLibraryCursorFailed: 'No se pudo cargar este lote de documentos.',
   funnelDropoffIncreased: 'aumentó {value}',
   funnelDropoffDecreased: 'disminuyó {value}',

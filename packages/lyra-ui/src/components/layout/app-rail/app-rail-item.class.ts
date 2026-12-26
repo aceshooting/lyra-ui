@@ -1,4 +1,5 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -433,7 +434,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  and hydrating first render free of direct `this.children` reads. */
   private syncHasChildren(): void {
     if (typeof Node === 'undefined') return;
-    this.hasChildren = Array.from(this.children).some((el) => el.getAttribute('slot') === 'children');
+    this.hasChildren = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'children');
   }
 
   override connectedCallback(): void {
@@ -536,7 +537,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   // interpolated {label}; every named slot (`start`, `meta`, `end`, `children`) stays out.
   private get labelText(): string {
     const nodes = Array.from(this.childNodes).filter(node =>
-      node.nodeType === 3 || (node.nodeType === 1 && !(node as Element).getAttribute('slot')));
+      node.nodeType === 3 || (node.nodeType === 1 && !attributeOf(node, 'slot')));
     return composedAccessibilityText(nodes, { skipRootAncestorValidation: true, requireRendered: false }).trim();
   }
 
@@ -579,7 +580,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       const active = deepActiveElement(this.ownerDocument);
       const toggle = this.renderRoot?.querySelector('[part="toggle"]');
       const hidden = active === toggle ||
-        Array.from(this.children).some(child => child.getAttribute('slot') === 'children' && composedContains(child, active));
+        Array.from(this.children).some(child => attributeOf(child, 'slot') === 'children' && composedContains(child, active));
       this.iconOnlyFocusRepair = hidden
         ? captureComposedFocusRepair(this, () => this.renderRoot?.querySelector<HTMLElement>('[part="base"]') ?? null) ?? undefined
         : undefined;
@@ -727,7 +728,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
           topLayer,
           resolveEffectivePositioningStrategy(this, undefined, 'fixed'),
         ),
-      });
+      }, () => this.dismissTooltip());
     }
   }
 

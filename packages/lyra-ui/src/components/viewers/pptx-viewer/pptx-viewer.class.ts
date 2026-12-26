@@ -24,7 +24,7 @@ import {
   type PptxViewerAdapter,
   type PptxViewerAdapterEvent,
 } from './pptx-loader.js';
-import { PPT_EXTENSIONS, PPT_MIME_TYPE } from './ppt-format.js';
+import { PPT_EXTENSIONS, PPT_MIME_TYPE, PPTX_EXTENSIONS, PPTX_MIME_TYPE } from './ppt-format.js';
 import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { styles } from './pptx-viewer.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -169,7 +169,8 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * @csspart header - The optional presentation-name row.
  * @csspart name - The presentation name.
  * @csspart notice - The persistent fidelity notice.
- * @csspart error - Visible ordinary error text; transitions announce through the shared
+ * @csspart error - Visible ordinary error text, and the notice, above the content, that a part
+ *   of the viewer could not be loaded; transitions announce through the shared
  *   document-level assertive region.
  * @csspart nav - Slide navigation controls.
  * @csspart previous-button - Previous-slide button.
@@ -335,8 +336,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
    * has not mounted. Queries are capped at 4,096 code units, peer output validation at 4,000,000
    * code units, and retained results at 10,000. Navigation uses renderer-owned node overlays;
    * `lr-search-change.detail.matchCountExact=false` identifies a ceiling-truncated lower bound.
-   * Resolves `0` without querying the outgoing deck after a same-task `src`/`data` change, and
-   * without events on a detached viewer.
+   * Resolves `0` without querying the outgoing deck after a same-task `src`/`data` change or
+   * while a presentation is still opening (before `lr-load`), and without events on a detached viewer.
    */
   async search(query: string): Promise<number> {
     // `lang` can change without a Lit property update; validate against a fresh effective locale.
@@ -1350,9 +1351,14 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   private async openPresentation(response: Response, token: ViewerSourceToken): Promise<void> {
     if (this.isLoadStale(token)) return;
-    // A binary presentation needs no peer, so a likely one is read before the renderer is requested.
+    // A binary presentation needs no peer, so the bytes are read before the renderer is requested
+    // unless the source is announced as a package and not also as a binary presentation.
     let buffer: ArrayBuffer | undefined;
-    if (this.data != null || hasFormatHint(response, this.src, this.name, PPT_EXTENSIONS, [PPT_MIME_TYPE])) {
+    if (
+      this.data != null
+      || hasFormatHint(response, this.src, this.name, PPT_EXTENSIONS, [PPT_MIME_TYPE])
+      || !hasFormatHint(response, this.src, this.name, PPTX_EXTENSIONS, [PPTX_MIME_TYPE])
+    ) {
       buffer = await this.sourceHost.readArrayBuffer(response);
       if (this.isLoadStale(token)) return;
       if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);

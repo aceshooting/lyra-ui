@@ -1,4 +1,4 @@
-import { isShadowRootNode } from '../../../internal/dom-guards.js';
+import { isShadowRootNode, isSvgElement } from '../../../internal/dom-guards.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -23,6 +23,7 @@ import {
 import { styles } from './include.styles.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
 import { assertPassiveSvgLimits, elementsIncludingTemplateContents, sanitizePassiveMarkup } from '../../../internal/passive-markup.js';
+import { SVG_URL_PRESENTATION_ATTRIBUTES } from '../../../internal/safe-svg.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -448,7 +449,9 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       }
       for (const attribute of element.getAttributeNames()) {
         const value = element.getAttribute(attribute)!; // only an earlier name is ever removed
-        if (!/url\s*\(/i.test(value)) continue;
+        // Outside SVG paint, only a value that begins with url( is a reference; "curl(1)" in a label is text.
+        const paint = isSvgElement(element) && SVG_URL_PRESENTATION_ATTRIBUTES.has(attribute.toLowerCase());
+        if (!(paint ? /url\s*\(/i : /^\s*url\s*\(/i).test(value)) continue;
         const match = /^\s*url\(\s*(['"]?)#([A-Za-z_][\w:.-]*)\1\s*\)\s*$/i.exec(value);
         const replacement = match ? idMap.get(match[2]!) : undefined;
         if (replacement) element.setAttribute(attribute, `url(#${replacement})`);

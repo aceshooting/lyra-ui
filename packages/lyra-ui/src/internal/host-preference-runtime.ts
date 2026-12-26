@@ -5,7 +5,6 @@ export interface DocumentPreferenceState {
   readonly roots: Set<ShadowRoot>;
   readonly mql?: MediaQueryList;
   active: boolean;
-  checked: boolean;
   sheet?: CSSStyleSheet;
 }
 

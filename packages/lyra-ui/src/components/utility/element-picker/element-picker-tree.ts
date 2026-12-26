@@ -1,27 +1,30 @@
 import { composedParentElement } from '../../../utilities/element-from-point.js';
+import { childrenOf, localNameOf, ownerDocumentOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 
 /** Bounds every composed-tree walk so a hostile structure cannot stall keyboard navigation. */
 const MAX_WALK = 2_048;
 
 /** Whether `element` generates at least one layout box a user could see highlighted. */
 export function hasLayoutBox(element: Element): boolean {
-  return element.getClientRects().length > 0;
+  // A form's own controls can shadow its members, so every read goes through the prototype.
+  return Element.prototype.getClientRects.call(element).length > 0;
 }
 
 function isDisplayContents(element: Element): boolean {
-  const view = element.ownerDocument.defaultView;
+  const view = ownerDocumentOf(element)?.defaultView;
   return view?.getComputedStyle(element).display === 'contents';
 }
 
 /** The children of `element` in the composed tree: its open shadow root's children, a slot's
  * assigned elements (or fallback content), or its own children. */
 function composedChildElements(element: Element): Element[] {
-  if (element.shadowRoot) return [...element.shadowRoot.children];
-  if (element.localName === 'slot' && typeof (element as Partial<HTMLSlotElement>).assignedElements === 'function') {
+  const root = shadowRootOf(element);
+  if (root) return [...root.children];
+  if (localNameOf(element) === 'slot' && typeof (element as Partial<HTMLSlotElement>).assignedElements === 'function') {
     const assigned = (element as HTMLSlotElement).assignedElements();
-    return assigned.length > 0 ? assigned : [...element.children];
+    return assigned.length > 0 ? assigned : [...childrenOf(element)];
   }
-  return [...element.children];
+  return [...childrenOf(element)];
 }
 
 /**
@@ -50,10 +53,10 @@ export function pickableChildren(element: Element, excluded: (element: Element) 
  * once the walk would leave the page content.
  */
 export function pickableParent(element: Element, excluded: (element: Element) => boolean): Element | null {
-  const doc = element.ownerDocument;
+  const doc = ownerDocumentOf(element);
   let budget = MAX_WALK;
   for (let current = composedParentElement(element); current && budget-- > 0; current = composedParentElement(current)) {
-    if (current === doc.documentElement) return null;
+    if (current === doc?.documentElement) return null;
     if (!excluded(current) && hasLayoutBox(current)) return current;
   }
   return null;

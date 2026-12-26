@@ -18,6 +18,31 @@ export const styles = css`
     --_lr-timeline-item-track-direction: column; /* opposite axis, for [part='track'] */
     --_lr-timeline-item-gap-block-end: var(--lr-timeline-gap, var(--lr-space-l));
     --_lr-timeline-item-gap-inline-end: 0;
+    /* Set by some layouts only; a timeline inside an item must not inherit them. */
+    --_lr-timeline-item-opposite-basis: initial;
+    --_lr-timeline-item-opposite-align: initial;
+    --_lr-timeline-item-rail-gap-block: initial;
+    --_lr-timeline-item-rail-gap-inline: initial;
+    --_lr-timeline-item-max-inline-size: initial;
+    --_lr-timeline-item-content-align: initial;
+    --_lr-timeline-item-track-justify: initial;
+    --_lr-timeline-item-rail-position: initial;
+    --_lr-timeline-item-rail-inline: initial;
+    --_lr-timeline-item-rail-block: initial;
+    --_lr-timeline-item-rail-bg: initial;
+    --_lr-timeline-item-rail-halves: initial;
+    --_lr-timeline-item-rail-visibility: initial;
+    --_lr-timeline-item-rail-visibility-center: initial;
+    --_lr-timeline-item-track-pad: initial;
+    --_lr-timeline-item-base-display: initial;
+    --_lr-timeline-item-track-col: initial;
+    --_lr-timeline-item-cv: initial;
+    --_lr-timeline-alt-content-col: initial;
+    --_lr-timeline-alt-opposite-col: initial;
+    --_lr-timeline-alt-flip-content-col: initial;
+    --_lr-timeline-alt-flip-opposite-col: initial;
+    --_lr-timeline-alt-flip-content-align: initial;
+    --_lr-timeline-alt-flip-opposite-align: initial;
   }
   /* An orientation="auto" timeline carries data-effective-orientation (set from its measured inline
      size), so every horizontal rule also matches an auto timeline currently running as a row. */

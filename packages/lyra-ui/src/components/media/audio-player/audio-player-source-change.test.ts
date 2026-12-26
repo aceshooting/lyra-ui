@@ -234,3 +234,133 @@ describe('<lr-audio-player> source changes', () => {
     expect(current).to.deep.equal([null, 'true']);
   });
 });
+
+describe('<lr-audio-player> listeners that change the source', () => {
+  interface Playlist { el: LyraAudioPlayer; audio: HTMLAudioElement; tracks: string[]; calls: string[]; changes: string[] }
+
+  async function playlist(sources: string[] = [clip(1), clip(1.5), clip(2)]): Promise<Playlist> {
+    const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player
+      .items=${sources.map((src, index) => ({ src, title: `Track ${index}` }))}></lr-audio-player>`);
+    const audio = el.getAudioElement()!;
+    const changes: string[] = [];
+    el.addEventListener('lr-track-change', (event) => changes.push(`${event.detail.previousIndex}>${event.detail.currentIndex}`));
+    return { el, audio, tracks: sources, calls: record(audio), changes };
+  }
+
+  const end = async ({ el, audio }: Playlist): Promise<void> => {
+    audio.dispatchEvent(new Event('ended'));
+    await el.updateComplete;
+  };
+
+  it('advances by one track when no listener chooses another', async () => {
+    const list = await playlist();
+    // Writing the track that ended, or the same tracks again, is no choice.
+    list.el.addEventListener('lr-ended', () => {
+      list.el.activeIndex = 0;
+      list.el.items = list.tracks.map((src, index) => ({ src, title: `Heard ${index}` }));
+    });
+    await end(list);
+    expect([list.el.activeIndex, list.changes, list.calls]).to.deep.equal([1, ['0>1'], [`play ${list.tracks[1]}`]]);
+  });
+
+  for (const [name, choose, index] of [
+    ['activeIndex', (list: Playlist) => { list.el.activeIndex = 1; }, 1],
+    ['goTo()', (list: Playlist) => { list.el.goTo(1); }, 1],
+    ['items', (list: Playlist) => { list.el.items = [{ src: list.tracks[1]!, title: 'New' }, { src: list.tracks[2]!, title: 'Next' }]; }, 0],
+  ] as const) {
+    it(`keeps the track an lr-ended listener chose with ${name}`, async () => {
+      const list = await playlist();
+      list.el.addEventListener('lr-ended', () => choose(list));
+      await end(list);
+      expect(list.el.activeIndex).to.equal(index);
+      expect(list.audio.src).to.equal(list.tracks[1]);
+      expect(list.changes).to.deep.equal(name === 'goTo()' ? ['0>1'] : []);
+      expect(list.calls).to.deep.equal([]);
+    });
+  }
+
+  it('keeps an activeIndex set by an lr-ended listener between tracks that share one file', async () => {
+    const same = clip(1);
+    const list = await playlist([same, same, same]);
+    list.el.addEventListener('lr-ended', () => { list.el.activeIndex = 1; });
+    await end(list);
+    expect([list.el.activeIndex, list.calls.length]).to.deep.equal([1, 0]);
+  });
+
+  it('keeps a src set by an lr-ended listener, also with repeat="one"', async () => {
+    const el = await loaded();
+    el.repeat = 'one';
+    await el.updateComplete;
+    const audio = el.getAudioElement()!;
+    const calls = record(audio);
+    const next = clip(2);
+    el.addEventListener('lr-ended', () => { el.src = next; });
+    audio.dispatchEvent(new Event('ended'));
+    expect(calls).to.deep.equal([]);
+    await el.updateComplete;
+    expect(audio.src).to.equal(next);
+  });
+
+  it('reports only the last track when a listener of the pause chooses another one', async () => {
+    const list = await playlist([clip(1), '', clip(2)]);
+    await list.el.play();
+    list.el.addEventListener('lr-pause', () => list.el.goTo(2), { once: true });
+    list.el.goTo(1);
+    await list.el.updateComplete;
+    expect([list.el.activeIndex, list.audio.src]).to.deep.equal([2, list.tracks[2]]);
+    expect(list.changes).to.deep.equal(['1>2']);
+  });
+
+  it('skips a refused track from lr-render-error and keeps playing the next one', async () => {
+    const list = await playlist([clip(1), 'javascript:alert(1)', clip(2)]);
+    list.el.addEventListener('lr-render-error', () => {
+      list.el.next();
+      void list.el.play();
+    });
+    await end(list);
+    expect([list.el.activeIndex, list.el.playing, list.audio.src]).to.deep.equal([2, true, list.tracks[2]]);
+    expect(list.changes).to.deep.equal(['1>2']);
+    expect(list.el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
+  it('plays the replacement that an lr-render-error listener sets for a refused src', async () => {
+    const el = await loaded();
+    const audio = el.getAudioElement()!;
+    const calls = record(audio);
+    const fallback = clip(2);
+    el.addEventListener('lr-render-error', () => {
+      el.src = fallback;
+      void el.play();
+    });
+    el.src = 'javascript:alert(1)';
+    await waitUntil(() => el.playing);
+    await el.updateComplete;
+    expect(audio.src).to.equal(fallback);
+    expect(calls.at(-1)).to.equal(`play ${fallback}`);
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
+  it('loads the track that an lr-pause listener chooses while the source is replaced', async () => {
+    const list = await playlist();
+    await list.el.play();
+    list.el.addEventListener('lr-pause', () => { list.el.activeIndex = 2; });
+    list.el.activeIndex = 1;
+    await waitUntil(() => list.el.activeIndex === 2);
+    await list.el.updateComplete;
+    expect(list.audio.src).to.equal(list.tracks[2]);
+  });
+
+  it('refuses play() while removed and plays again after it returns', async () => {
+    const el = await loaded();
+    const parent = el.parentElement!;
+    const calls = record(el.getAudioElement()!);
+    el.remove();
+    await el.play();
+    await aTimeout(0);
+    await el.togglePlay();
+    expect(calls).to.deep.equal([]);
+    parent.append(el);
+    await el.play();
+    expect(calls.length).to.equal(1);
+  });
+});

@@ -292,3 +292,28 @@ it('handles pre-render show/hide and initial open with disabled cleanly', async 
   await earlyHide.hide({ focusTrigger: false });
   expect(earlyHide.open).to.equal(false);
 });
+
+it('removes or restores the open attribute when the change is refused', async () => {
+  const el = await mount(html`<lr-help disabled>Body</lr-help>`);
+  el.setAttribute('open', '');
+  await el.updateComplete;
+  expect([el.open, el.hasAttribute('open')]).to.deep.equal([false, false]);
+
+  el.disabled = false;
+  await el.updateComplete;
+  const veto = (event: Event): void => event.preventDefault();
+  el.addEventListener('lr-show', veto);
+  el.setAttribute('open', '');
+  await waitUntil(() => !el.hasAttribute('open'), 'a vetoed opening clears the attribute');
+  expect(el.open).to.equal(false);
+  el.removeEventListener('lr-show', veto);
+
+  await el.show();
+  el.addEventListener('lr-hide', veto);
+  el.removeAttribute('open');
+  await waitUntil(() => el.hasAttribute('open'), 'a vetoed closing restores the attribute');
+  expect(el.open).to.equal(true);
+  el.removeEventListener('lr-hide', veto);
+  await el.hide();
+  expect(el.hasAttribute('open')).to.equal(false);
+});

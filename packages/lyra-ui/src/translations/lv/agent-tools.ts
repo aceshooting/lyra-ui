@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Lejupielādēt žurnālu',
   terminalHighlightLine: 'Rinda {line}',
   terminalOutputTruncated: 'Daļa izvades tika izlaista, jo pārsniedza izmēra ierobežojumu.',
-  schemaViewerIssueLimit: 'Tiek rādītas tikai pirmās {count} validācijas problēmas.',
   schemaViewerIssueError: 'Kļūda:',
   schemaViewerIssueWarning: 'Brīdinājums:',
   schemaViewerIssueInfo: 'Piezīme:',

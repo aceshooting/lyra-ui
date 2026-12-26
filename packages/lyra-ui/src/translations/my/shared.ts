@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} ကို ပြထားသည်',
   legendTypeHidden: '{label} ကို ဖျောက်ထားသည်',
   jumpToLatest: 'နောက်ဆုံးသို့ သွားရန်',
+  schemaViewerIssueLimit: 'ပထမဆုံး အတည်ပြုချက်ပြဿနာ {count} ခုကိုသာ ပြထားသည်။',
   toolParamBooleanUnset: 'မသတ်မှတ်ရသေးပါ',
   loadMore: 'ထပ်မံတင်ရန်',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'လျစ်လျူရှုထားသည်',
   envListLimit: 'ပထမ {count} ခုကို ပြသနေသည်; နောက်ထပ် {omitted} ခုကို မပြသပါ။',
   envListValueHidden: 'တန်ဖိုးကို ဖျောက်ထားသည်',
+  entityCardPropertiesLimit: 'ပထမဆုံး ဂုဏ်သတ္တိ {count} ခုကိုသာ ပြထားသည်။',
   provenanceEntities: 'အရာဝတ္ထုများ',
   flowItemAnnouncement: '{item} ({total} ခုအနက် {index} ခုမြောက်)',
   neighborDirectionIn: 'အဝင်',

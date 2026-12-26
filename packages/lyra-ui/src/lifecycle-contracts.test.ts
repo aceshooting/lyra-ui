@@ -24,8 +24,8 @@ before(() => {
 
 /**
  * Universal lifecycle contracts, applied uniformly to every tag the all.js
- * compatibility entry registers (the optional-peer chart/map/graph families are excluded
- * because importing them requires peers this environment must not assume).
+ * compatibility entry registers, except the chart, map and graph families that the
+ * tag list below does not cover yet.
  *
  * Six contracts per tag use default behavior, with explicit names where required and
  * optional data loaders disabled by prepareDefaultElement(). No slotted content is supplied:

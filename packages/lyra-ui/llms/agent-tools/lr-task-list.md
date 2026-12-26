@@ -150,6 +150,9 @@ valid `reorderable` data), `status-icon`, `item-label`, `item-detail`, `limit` (
 source or render cap is exceeded), and `item-children` (the
 nested `role="list"` wrapper around a top-level item's children).
 
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
+
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
 or retry button), `source-status` (loading, full-source count or empty text), and `source-error`

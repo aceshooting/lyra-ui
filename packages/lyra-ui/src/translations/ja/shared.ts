@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} 表示中',
   legendTypeHidden: '{label} 非表示',
   jumpToLatest: '最新へ移動',
+  schemaViewerIssueLimit: '検証エラーは先頭の {count} 件のみ表示しています。',
   toolParamBooleanUnset: '未設定',
   loadMore: 'さらに読み込む',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: '無視',
   envListLimit: '最初の {count} 件を表示しています。ほか {omitted} 件は表示されていません。',
   envListValueHidden: '値は非表示です',
+  entityCardPropertiesLimit: '最初の {count} 件のプロパティのみを表示しています。',
   provenanceEntities: 'エンティティ',
   flowItemAnnouncement: '{item}（{total} 件中 {index} 件目）',
   neighborDirectionIn: '入方向',

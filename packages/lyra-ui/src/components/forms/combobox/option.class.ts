@@ -27,7 +27,7 @@ import {
 } from '../../../internal/option-selection.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { getRootNodeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 
 /** Removing one of these string attributes restores `''`, never Lit's `null` fallback. */
 const EMPTY_STRING_DEFAULT = declaredDefaultConverter('');
@@ -98,7 +98,7 @@ function registerOptionAvailability(option: LyraOption): OptionAvailabilityBucke
   }
   const ancestorsByRoot = new Map<Node, Set<Element>>();
   for (let ancestor: Element | null = parent; ancestor; ancestor = composedParentElement(ancestor)) {
-    const root = ancestor.getRootNode();
+    const root = getRootNodeOf(ancestor);
     let elements = ancestorsByRoot.get(root);
     if (!elements) ancestorsByRoot.set(root, (elements = new Set()));
     elements.add(ancestor);

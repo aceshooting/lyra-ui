@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Nabigo',
   liveToolSteps: 'Mga tool na ginamit: {tools}',
   liveMetrics: 'Na-render sa loob ng {ms} ms',
+  liveTableRowLimit: 'Ipinapakita ang {shown} sa {total} row.',
+  liveTableColumnLimit: 'Ipinapakita ang {shown} sa {total} column ng value.',
   liveDashboardReady: 'Na-update ang dashboard: {title}',
   livePanelsUpdated: 'Na-update ang mga panel',
   liveProvisional: 'Burador: inaayos pa ng modelo ang dashboard na ito.',

@@ -121,7 +121,8 @@ describe('unusual input to the shared helpers', () => {
 
   it('places nodes at the largest supported coordinates or refuses them', () => {
     const limit = Number.MAX_SAFE_INTEGER;
-    for (const [x, width] of [[limit - 1, 1], [limit / 2, 3], [limit - 3, 3]] as const) {
+    // One unit from the limit the rounding leaves no other place, so only the side is certain there.
+    for (const [x, width, expected] of [[limit - 1, 1, null], [limit / 2, 3, limit / 2 + 3.5], [limit - 3, 3, 'RangeError']] as const) {
       let placed: number | string;
       try {
         placed = layeredLayout({
@@ -129,7 +130,8 @@ describe('unusual input to the shared helpers', () => {
           options: { gapX: 0, fixedPositions: new Map([['a', { x, y: 1 }]]) },
         }).positions.get('b')!.x;
       } catch (error) { placed = (error as Error).name; }
-      expect(placed === 'RangeError' || (placed as number) >= x, String(placed)).to.equal(true);
+      if (expected === null) expect(placed).to.be.at.least(x);
+      else expect(placed, `${width} wide at ${x}`).to.equal(expected);
     }
   });
 
@@ -162,7 +164,7 @@ describe('unusual input to the shared helpers', () => {
     it('formats numbers for a tag no engine knows', () => {
       expect(resolveLyraStringWithLocale(() => '!!', 'missing', undefined, '{n} rows', { n: 2 })).to.equal('2 rows');
       expect(resolveLyraStringWithLocale(() => 'en', 3 as never, undefined, undefined, { n: 2 })).to.equal('');
-      expect(resolveLyraStringWithLocale(() => 'en', 'bad', undefined, undefined, undefined, { bad: 3 } as never)).to.be.a('string');
+      expect(resolveLyraStringWithLocale(() => 'en', 'bad', undefined, undefined, undefined, { bad: 3 } as never)).to.equal('bad');
     });
   });
 
@@ -223,10 +225,10 @@ describe('unusual input to the shared helpers', () => {
 
     it('reads as much text as its limit allows, up to a space or a soft hyphen', async () => {
       const root = await fixture<HTMLElement>(html`<p></p>`);
-      for (const [text, limit, expected] of [['abc def', 3, 'abc'], ['abc def', 4, 'abc '], ['a\u00ad\u00adb c', 9, 'ab c'], ['e\u0301\u00ad \u00a8x', 9, null]] as const) {
+      for (const [text, limit, expected] of [['abc def', 3, 'abc'], ['abc def', 4, 'abc '], ['a\u00ad\u00adb c', 9, 'ab c'], ['e\u0301\u00ad \u00a8x', 9, '\u00e9 \u00a8x']] as const) {
         root.textContent = text;
         const scope = scopeFromElement(root, { maxCorpusCodeUnits: limit });
-        if (expected !== null) expect(scope.text, text).to.equal(expected);
+        expect(scope.text, text).to.equal(expected);
         expect([...findTextQuoteMatches(scope, 'zz')].length).to.equal(0);
       }
     });

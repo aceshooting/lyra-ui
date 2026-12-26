@@ -100,7 +100,7 @@ export interface LyraOpenapiViewerEventMap {
  * @csspart nav-operation - Operation jump button inside `navigation`.
  * @csspart content - Main search and operation list column.
  * @csspart search-input - Search field above the operations.
- * @csspart error - Localized load error message.
+ * @csspart error - Localized load error message, and the notice, above the content, that a part of the viewer could not be loaded.
  * @csspart spinner - Loading state.
  * @csspart tag-link - Link around a tag heading, rendered when `hash-prefix` is set.
  * @csspart tag-description - Description of a tag above its operations.
@@ -481,9 +481,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     if (changed.has('operationFetcher') || sourceChanged) this.tryIt.cancel();
     if (changed.has('hashPrefix')) this.bindHashWindow();
     if (this.withNavigation) this.navigationBridge.ensureLoaded();
+    else this.lazyParts.forget('navigation');
     if (this.operationFetcher) this.tryIt.ensureLoaded();
+    else this.lazyParts.forget('try-it');
     if (!sourceChanged) {
       if (this.selected) this.detailBridge.ensureLoaded();
+      else this.lazyParts.forget('operation');
       return;
     }
     this.sourceEpoch++;
@@ -499,6 +502,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.activeOperation = '';
     this.readHash('settle');
     if (this.selected) this.detailBridge.ensureLoaded();
+    else this.lazyParts.forget('operation');
     if (this.spec !== undefined) this.accept(this.spec);
     else if (this.src) {
       this.status = 'loading';
@@ -521,6 +525,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (this.reference) void this.lazyParts.children(OPENAPI_VIEWER_CHILDREN);
+    else this.lazyParts.forget('children');
     if (this.withNavigation && this.navigationHeld) this.scheduleAfterUpdate(() => { this.requestUpdate(); }, 'navigation');
     this.navigationBridge.observe(this.withNavigation ? [...this.renderRoot.querySelectorAll('.entry')] : []);
     this.revealPending();

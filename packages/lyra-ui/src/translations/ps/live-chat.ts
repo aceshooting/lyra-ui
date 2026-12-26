@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'ناکام شو',
   liveToolSteps: 'کارول شوې وسیلې: {tools}',
   liveMetrics: 'د ښودلو لپاره لګېدلی وخت: {ms} ms',
+  liveTableRowLimit: 'له {total} کتارونو څخه {shown} ښودل کېږي.',
+  liveTableColumnLimit: 'د ارزښت له {total} ستونونو څخه {shown} ښودل کېږي.',
   liveDashboardReady: 'ډشبورډ تازه شو: {title}',
   livePanelsUpdated: 'پینلونه تازه شول',
   liveProvisional: 'مسوده: ماډل دا ډشبورډ سموي.',

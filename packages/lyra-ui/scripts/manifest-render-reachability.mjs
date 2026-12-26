@@ -141,6 +141,8 @@ function unshadowedReferences(program) {
 const TEMPLATE_TAG_RE = /^(?:html|staticHtml|svg|mathml)$/;
 const RENDER_HELPER_RE = /^(?:render|create[A-Za-z0-9_$]*Template)/i;
 const RENDER_METHOD_RE = /^render[A-Z]/;
+// A collaborator may simply call its one template method `render`; its receiver is already resolved.
+const COLLABORATOR_RENDER_METHOD_RE = /^render(?:[A-Z]|$)/;
 const CUSTOM_ELEMENT_BASES = new Set(["LyraElement", "LitElement", "HTMLElement"]);
 
 function unwrapExpr(node) {
@@ -424,6 +426,28 @@ function resolveFeatureLoaderTarget(loaderModulePath, loaderSource, importedName
   return undefined;
 }
 
+/** The import() specifiers of the entries of an exported loader table that `program` really calls. */
+function calledLoaderSpecifiers(program, localName, tablePath, tableSource, exportName) {
+  if (!tableSource || !tableSource.includes("import(")) return [];
+  const table = parseSync(tablePath, tableSource, { lang: "ts", sourceType: "module" }).program.body
+    .filter((statement) => statement.type === "ExportNamedDeclaration" && statement.declaration?.type === "VariableDeclaration")
+    .flatMap((statement) => statement.declaration.declarations)
+    .find((declaration) => declaration.id?.name === exportName);
+  const object = unwrapExpr(table?.init);
+  if (object?.type !== "ObjectExpression") return [];
+  return object.properties.flatMap((property) => {
+    const load = property.type === "Property" && !property.computed ? unwrapExpr(property.value) : undefined;
+    const imported = load?.type === "ArrowFunctionExpression" ? unwrapExpr(load.body) : undefined;
+    if (imported?.type !== "ImportExpression" || typeof imported.source?.value !== "string") return [];
+    const name = property.key.name ?? property.key.value;
+    const called = someNode(program, (node) => node.type === "CallExpression" &&
+      node.callee?.type === "MemberExpression" && !node.callee.computed &&
+      node.callee.object?.type === "Identifier" && node.callee.object.name === localName &&
+      node.callee.property?.name === name);
+    return called ? [imported.source.value] : [];
+  });
+}
+
 function isLoadedPropertyOf(node, loaderLocalName, shadowed) {
   const expr = unwrapExpr(node);
   return (
@@ -656,7 +680,7 @@ function collaboratorRenderMethodCalls(program, importedClassNames) {
           callee?.type !== "MemberExpression" ||
           callee.computed ||
           callee.property?.type !== "Identifier" ||
-          !RENDER_METHOD_RE.test(callee.property.name)
+          !COLLABORATOR_RENDER_METHOD_RE.test(callee.property.name)
         ) {
           return;
         }
@@ -870,6 +894,7 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports, ancestorR
   const localRenderMethods = invokedRenderMethodNames(parsed.program);
   const allRenderMethods = new Set([...ancestorRenderMethods, ...localRenderMethods]);
   const collaboratorImports = new Map();
+  const loaderTables = [];
 
   for (const statement of parsed.program.body) {
     if (statement.type !== "ImportDeclaration") continue;
@@ -884,6 +909,7 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports, ancestorR
         specifier.type === "ImportSpecifier"
           ? specifier.imported?.name ?? specifier.imported?.value ?? localName
           : localName;
+      if (!typeOnly) loaderTables.push({ target, importedName, localName });
       if (!target.endsWith(".class.ts")) {
         collaboratorImports.set(localName, { target, importedName });
       }
@@ -955,6 +981,13 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports, ancestorR
       const target = resolveSibling(modulePath, specifier, sources);
       if (target && !/(?:^|\.)styles\.ts$/.test(target)) {
         targets.set(target, targets.get(target) || false);
+      }
+    }
+    // `chunks.svg()` on an imported table of loaders reaches the module that this one entry imports.
+    for (const { target, importedName, localName } of loaderTables) {
+      for (const specifier of calledLoaderSpecifiers(parsed.program, localName, target, sources.get(target), importedName)) {
+        const chunk = resolveSibling(target, specifier, sources);
+        if (chunk && !/(?:^|\.)styles\.ts$/.test(chunk)) targets.set(chunk, targets.get(chunk) || false);
       }
     }
     // A helper reached through a shared loader has no import() here: the controller names it, and the

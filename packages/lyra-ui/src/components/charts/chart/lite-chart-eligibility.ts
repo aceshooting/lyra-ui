@@ -1,6 +1,6 @@
 /** Which paint and append path a lite chart uses. Read on every render, so it stays apart from the
  *  ring buffer and the canvas painter, which load when a chart first needs them. */
-import { finiteCount } from '../../../internal/numbers.js';
+import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { chartSeriesValueLimit } from './chart-series-bounds.js';
 import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit } from './chart-table-sampling.js';
 import type { LiteChartHost, LyraLiteChartScale, LyraLiteChartType } from './lite-chart-host.js';
@@ -52,7 +52,8 @@ export function isLiteChartCanvasEligible(
   if (host.renderer === 'svg') return false;
   if (host.loading || preparedInvalid) return false;
   if (model.polar || host.layout === 'scroll' || model.preparedActive) return false;
-  if (model.type === 'bar' && (host.barX !== undefined || model.categoryInteraction)) return false;
+  // The canvas spreads bars over the whole plot, so own origins and slot widths need SVG.
+  if (model.type === 'bar' && (host.barX !== undefined || finiteNumber(host.barSlotWidth ?? 0, 0) > 0 || model.categoryInteraction)) return false;
   if (host.renderer === 'canvas') return true;
   const threshold = finiteCount(host.canvasThreshold, 1_000);
   const zoom = model.zoomWindow();

@@ -761,6 +761,18 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek-request', (
     expect(changes.at(-1)).to.be.closeTo(60, 2);
   });
 
+  it('does not move a clip that an lr-seek-request listener puts in place of the old one', async () => {
+    const [first, second] = [createFakeMedia({ duration: 20, readyState: 4 }), createFakeMedia({ duration: 30, readyState: 4 })];
+    const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform .media=${first.media} .peaks=${PEAKS}></lr-audio-waveform>`);
+    let changes = 0;
+    el.addEventListener('lr-time-change', () => { changes += 1; });
+    el.addEventListener('lr-seek-request', () => { el.media = second.media; }, { once: true });
+    el.seek(12);
+    expect([first.state.currentTime, second.state.currentTime, changes]).to.deep.equal([0, 0, 0]);
+    el.seek(12);
+    expect([second.state.currentTime, changes]).to.deep.equal([12, 1]);
+  });
+
   it('prevents external media.currentTime mutation when lr-seek-request is canceled', async () => {
     const fake = createFakeMedia({ duration: 50, currentTime: 10 });
     const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform .media=${fake.media} .peaks=${PEAKS}></lr-audio-waveform>`);

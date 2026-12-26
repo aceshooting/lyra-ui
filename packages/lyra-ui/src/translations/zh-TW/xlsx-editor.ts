@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorUnsupportedFormula: '無法在此輸入這種公式。',
   xlsxEditorTooMuch: '一次最多變更 {cells} 個儲存格，每個儲存格最多 {characters} 個字元。',
   xlsxEditorNothingToUndo: '沒有可復原的操作。',
-  xlsxEditorNothingToRedo: '沒有可重做的操作。',
+  xlsxEditorNothingToRedo: '沒有可取消復原的操作。',
 };
 
 registerLyraLocale('zh-TW', strings);

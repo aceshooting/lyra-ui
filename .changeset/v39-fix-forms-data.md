@@ -5,3 +5,36 @@
 - `lr-select`, `lr-combobox` and the pickers built on them: the second line of a hovered or active option has readable contrast on solid (not glass) surfaces, in light and dark mode.
 - `lr-combobox`: `show()` and `hide()` in one task announce nothing instead of a lone `lr-hide`, and both promises settle.
 - `lr-log-viewer`: with `regex`, a pattern whose bounded repeats can still take seconds on a long line, such as `a{0,99}a{0,99}a{0,99}`, shows the invalid-pattern notice and is searched as plain text. Ordinary bounded patterns, such as one for an IP address, still work.
+- `lr-combobox`: a `hide()` promise no longer stays pending after disabling the combobox interrupted an earlier opening. When an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`.
+- `lr-number-input`, `lr-input` and the other text fields with `debounce`: when a step or edit is vetoed, `lr-input-settled` still reports the accepted value that was waiting before it.
+- `lr-tree-select`: in single mode `defaultValue` reports the first of `defaultValues` when they are set, the value a form reset restores.
+- `lr-table`: focus inside an end-aligned cell stays when a table with `stack="auto"` starts or stops stacking.
+- `lr-condition-builder`: the nested-group button, labels and announcements (`queryBuilderAddGroup`, `queryBuilderRemoveGroup`, `queryBuilderGroupLabel`, `queryBuilderGroupAdded`, `queryBuilderGroupRemoved`) are translated in every locale instead of always being English.
+- Translations: 237 messages in 47 locales are corrected, among them the workbook editor's formula help, the org chart's dotted-line relation, and the word for a spreadsheet cell in Hausa and Igbo.
+- `lr-scheduler` and `lr-gantt`: with `editable`, clicking an event or a task bar with a mouse or pen selects it again. Until now only touch and the keyboard could select.
+- `lr-data-grid`: a failed load of an on-demand part no longer leaves the grid without an answer. A copy always ends in `lr-copy` or `lr-copy-error`, editing is tried again after a reconnect, and `error` and `groupBy` show their text at once, also in server-rendered markup. A checkbox or expand button used before the selection code has arrived takes effect when it does.
+- `lr-data-view`: SVG and PNG export of a visible chart works after the element moves in the document.
+- `lr-time-strip`: `auto-thin` keeps following the width of its container after a move.
+- `lr-tree-item`: children added after a move, or while the item was out of the document, are shown.
+- `lr-kanban`: lists that leave a windowed board are no longer kept in memory.
+- `lr-select`, `lr-tree-select`: when an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`. A `hide()` promise no longer stays pending after disabling the control interrupted an earlier opening.
+- `lr-tree-select`, `lr-search-query-input`: a popup whose positioning code cannot load closes instead of staying open unseen. `show()` settles, and Enter in the query input runs the search instead of picking an invisible suggestion.
+- `lr-tree-select`: the arrow key that enters an expanded branch reaches its first visible child while a filter hides earlier ones.
+- `lr-input`: when the code for `keypad`, `mask` or `formatValue` cannot load, the field stays usable and the load is tried again on focus or reconnect, not on every keystroke.
+- `lr-input`: with a `mask` whose literal text has letters or digits, such as `+1 (999) 999-9999`, a typed character equal to one of them is kept. With `mask`, `formatValue` or `parseValue`, text composed with an input method is formatted once the composition ends.
+- `lr-button`: the first Enter in a form with one native field submits once, through the button.
+- `lr-time-input`: the picker keeps to `min` and `max` with `step="any"`.
+- `lr-date-input`: a typed date that does not exist, such as "Feb 30, 2026", is rejected, and a pasted timestamp keeps the calendar day it is written with.
+- `lr-date-picker`: Page Down moves to the last available day when `max` falls inside the next month.
+- `lr-time-zone-picker`: with `trigger-display="compact"`, the retry action works after the search filter failed to load.
+- `lr-rich-text-editor`: an editor that could not load tries again when it reconnects.
+- `lr-transfer-list`: `aria-activedescendant` no longer names a row scrolled out of a long list.
+- `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`: `:state(blank)` matches from the first render. The text fields drop their invalid look in the same task as a form reset.
+- `lr-time-range`: `:state(disabled)` matches, also inside a disabled fieldset. `lr-checkbox`: an unknown `size` reads as `m`.
+- `lr-tree-select`: assigning a string or `null` to `defaultValue` replaces `defaultValues`, as assigning an array already does. Before, the assignment was ignored while `defaultValues` was set.
+- `lr-key-value-input`: `key-pattern` checks nested repetition such as `(a+)+` in linear time instead of ignoring it. A pattern with a backreference is still ignored.
+- `lr-log-viewer`: with `regex`, a pattern whose parts differ only in upper and lower case can no longer freeze the page.
+- `lr-log-viewer`: with `regex`, a search that takes longer than one second over all entries stops, shows the invalid-pattern notice and searches for the plain text. Before, a slow pattern could stop the page for minutes on a long log.
+- `lr-data-grid`: a paste of more than 1,000,000 characters or 100,000 cells is refused as a whole, with a message (part `paste-limit`). Before, a part of it was pasted without a word.
+- `lr-condition-builder`: the `limit` note also appears at the built-in limits of 200 conditions and 50 groups, where Add is disabled.
+- `lr-code-editor`: a list of more than 50 diagnostics ends with a row that says so (part `diagnostics-limit`).

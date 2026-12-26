@@ -365,17 +365,17 @@ function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
   if (!isPlainObject(candidate)) fail('invalid-response', 'Expected plain TileJSON object.');
   const tiles = ownField(candidate, 'tiles', 'invalid-response');
   if (!Array.isArray(tiles) || tiles.length === 0) fail('invalid-response', 'TileJSON must provide a non-empty tiles list.');
-  for (let index = 0; index < tiles.length; index++) {
-    const template = ownField(tiles, String(index), 'invalid-response');
-    if (typeof template !== 'string') fail('invalid-response', 'TileJSON tiles entries must be strings.');
-    const probe = template.replaceAll('{z}', '0').replaceAll('{x}', '0').replaceAll('{y}', '0');
-    const verified = parseWithPolicy(probe, policy);
-    if (verified.kind !== 'tile') fail('invalid-response', 'TileJSON tiles entries must resolve to valid tile URLs.');
-  }
+  // The copy is bounded, so it comes before the check of each tile address.
   const clean = copyTileJsonData(candidate);
   const serialized = JSON.stringify(clean);
   if (serialized.length > maxTileJsonBytes || textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {
     fail('byte-limit', 'TileJSON payload exceeds maxTileJsonBytes.');
+  }
+  for (const template of clean.tiles) {
+    if (typeof template !== 'string') fail('invalid-response', 'TileJSON tiles entries must be strings.');
+    const probe = template.replaceAll('{z}', '0').replaceAll('{x}', '0').replaceAll('{y}', '0');
+    const verified = parseWithPolicy(probe, policy);
+    if (verified.kind !== 'tile') fail('invalid-response', 'TileJSON tiles entries must resolve to valid tile URLs.');
   }
   return clean;
 }

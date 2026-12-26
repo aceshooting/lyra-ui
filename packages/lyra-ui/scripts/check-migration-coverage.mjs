@@ -286,11 +286,13 @@ function namedReadmeUpstream(readme) {
  * Profile `globals` against the real public surface (RFC 0003): a `module` entry's old subpath must
  * be gone from the package exports and its replacement present in the target package's exports, an
  * `export` entry's old name must be absent from its barrel (the root, or a `./components/<family>`
- * barrel) and its replacement exported, a `retired-export` name must be absent from its one package
+ * barrel, or one exact module) and its replacement exported, while its `keptBy` modules still export
+ * the old name, a `retired-export` name must be absent from its one package
  * entry, and a `locale-key` entry's old key must be gone from the
- * default strings with its replacement present. `surface` is
+ * default strings with its replacement present. A `moduleReviews` entry's `reexportedBy` must be exactly
+ * the registration entries that export the same name, while the deprecated export exists. `surface` is
  * `{ exports, packages: { [name]: exports }, rootBarrel, barrels: { [module]: text }, stringKeys,
- * exportStatus(module, name) }`;
+ * exportStatus(module, name), registrationsOf(module) }`;
  * a barrel's text includes the modules it re-exports with `export *`.
  */
 export function analyzeGlobalsSurface(renameLedger, surface) {
@@ -302,6 +304,15 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
   };
   const hasName = (text, name) => new RegExp(`(?<![$\\w])${name}(?![$\\w])`).test(text);
   for (const profile of Array.isArray(renameLedger?.profiles) ? renameLedger.profiles : []) {
+    for (const entry of profile.moduleReviews ?? []) {
+      // A retired name is gone from every module, so there is no graph left to compare with.
+      if (!/^\.\/components\/.+\.class\.js$/.test(entry.module ?? '') || surface.exportStatus?.(entry.module, entry.name) !== 'present') continue;
+      const actual = (surface.registrationsOf?.(entry.module) ?? []).filter((module) => surface.exportStatus(module, entry.name) === 'present');
+      const listed = entry.reexportedBy ?? [];
+      if (JSON.stringify(actual) !== JSON.stringify(listed)) {
+        errors.push(`${profile.origin}: module review ${entry.name}: reexportedBy must be ${JSON.stringify(actual)}, the registration entries that export it`);
+      }
+    }
     for (const entry of profile.globals ?? []) {
       const label = `${profile.origin}: global ${entry.kind} ${entry.from}`;
       if (entry.kind === 'module') {
@@ -324,6 +335,14 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
           if (!Object.keys(surface.exports).some((key) => key.startsWith(kept.subpath))) errors.push(`${label}: excepted prefix ${prefix} is not exported by ${kept.packageName}`);
         }
       } else if (entry.kind === 'export') {
+        for (const module of entry.keptBy ?? []) {
+          if (surface.exportStatus(module, entry.from) !== 'present') errors.push(`${label}: ${module} no longer exports ${entry.from}`);
+        }
+        if (entry.module.endsWith('.js')) {
+          if (surface.exportStatus(entry.module, entry.from) !== 'absent') errors.push(`${label}: ${entry.from} is still exported by ${entry.module}`);
+          if (surface.exportStatus(entry.module, entry.to) !== 'present') errors.push(`${label}: ${entry.to} is not exported by ${entry.module}`);
+          continue;
+        }
         const barrel = entry.module === '.' ? surface.rootBarrel : surface.barrels?.[entry.module];
         const owner = entry.module === '.' ? 'the package root' : entry.module;
         if (typeof barrel !== 'string') errors.push(`${label}: ${entry.module} is not an exported barrel`);
@@ -668,8 +687,19 @@ function readGlobalsSurface() {
     }
     return false;
   };
+  // Registration entries and family barrels re-export class modules, a barrel through the registration.
+  const entrySources = Object.keys(packages['@aceshooting/lyra-ui']?.exports ?? {}).flatMap((module) => {
+    const target = /^\.\/components\/(?:lr-[a-z0-9-]+\.js|[a-z][a-z0-9-]*)$/.test(module)
+      ? inspectExportContract({ kind: 'entry-point', name: module }, { packageJson }).sourcePath : null;
+    return target ? [[module, fs.readFileSync(path.join(packageDir, target), 'utf8')]] : [];
+  });
+  const importersOf = (basename) => entrySources.filter(([, text]) => text.includes(`/${basename}'`)).map(([module]) => module);
   return {
     exports: packages['@aceshooting/lyra-ui'] ?? {},
+    registrationsOf: (module) => {
+      const direct = importersOf(path.posix.basename(module));
+      return [...new Set([...direct, ...direct.flatMap((entry) => importersOf(path.posix.basename(entry)))])].sort();
+    },
     packages,
     rootBarrel: fs.readFileSync(path.join(packageDir, 'src', 'lyra.ts'), 'utf8'),
     barrels: readFamilyBarrels(packages['@aceshooting/lyra-ui'] ?? {}),

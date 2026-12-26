@@ -83,6 +83,9 @@ only while a wide custom renderer overflows it, so it can be scrolled — then i
 controls. If a focused `result` stops overflowing, focus returns to the header. Collapsing while
 focus is inside the details returns focus to the header.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base` (the card), `header` (the disclosure `<button>`), `toggle` (the chevron,
 first in the header), `icon` (status glyph wrapper), `label`, `status-text` (only while `label` is
 set), `duration` (only while finite), `body` (the disclosed region), `args`, `args-label`,

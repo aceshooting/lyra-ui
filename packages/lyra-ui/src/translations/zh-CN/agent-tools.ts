@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: '下载日志',
   terminalHighlightLine: '第{line}行',
   terminalOutputTruncated: '由于超出大小限制，部分输出已省略。',
-  schemaViewerIssueLimit: '仅显示前{count}个校验问题。',
   schemaViewerIssueError: '错误：',
   schemaViewerIssueWarning: '警告：',
   schemaViewerIssueInfo: '注意：',

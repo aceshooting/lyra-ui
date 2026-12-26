@@ -904,6 +904,7 @@ export class LyraCheckboxGroup extends FormAssociated(
 
   override formResetCallback(): void {
     this.pendingValues = undefined;
+    this.pendingRestoreValues = undefined;
     this.suppressCheckboxSync = true;
     try {
       // An option that has not upgraded yet has no reset hook; its own upgrade reads its defaults.

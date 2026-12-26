@@ -143,12 +143,18 @@ export class SelectLifecycleController {
     this.host.requestUpdate('open', old);
   }
 
+  /** Stops a running transition and releases every show() and hide() caller. */
+  private cancelTransition(): void {
+    this.settling = undefined;
+    this.popupController.cancel();
+  }
+
   forceCloseOpenState(): void {
     this.restoreFocusOnClose = false;
     this.bind.setListboxHidden(true);
     this.bind.setListboxRendered(false);
     const isClosing = this.bind.rawOpen() || this.pendingOpenTransitionStart === true;
-    this.popupController.cancel();
+    this.cancelTransition();
     if (!this.bind.rawOpen()) {
       if (isClosing) this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
       if (this.host.hasAttribute('open')) this.host.removeAttribute('open');
@@ -247,7 +253,7 @@ export class SelectLifecycleController {
       // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
       // running in this direction releases the callers itself.
       this.openVetoed = true;
-      if (!this.settling) this.popupController.cancel();
+      if (!this.settling) this.cancelTransition();
       return;
     }
     const opening = this.host.open;
@@ -273,7 +279,11 @@ export class SelectLifecycleController {
     }
     if (!this.host.isConnected || this.openStateGeneration !== generation || opening !== this.host.open) {
       this.openVetoed = this.host.open === changed.get('open');
-      if (this.openVetoed) this.popupController.cancel();
+      if (!this.openVetoed) return;
+      // A listener reversed the request. A transition still running the other way is the result, so
+      // it finishes and releases its callers itself.
+      if (this.settling) this.popupController.release(opening ? 'lr-after-show' : 'lr-after-hide');
+      else this.cancelTransition();
       return;
     }
     // A listener can disable the control while cancelling a close; the platform close still wins.
@@ -481,7 +491,7 @@ export class SelectLifecycleController {
     this.bind.setVirtualScrollTop(0);
     this.lastVirtualSliceKey = '';
     this.releaseExternalDescription();
-    this.popupController.cancel();
+    this.cancelTransition();
     this.bind.cleanup()?.();
     this.bind.setCleanup(undefined);
     this.positionedDirection = undefined;
@@ -494,7 +504,7 @@ export class SelectLifecycleController {
 
   adopted(reconnect: () => void): void {
     markVetoGuardWrite(this.sel.selectionWriteGuard);
-    this.popupController.cancel();
+    this.cancelTransition();
     this.releaseExternalDescription();
     if (this.host.hasUpdated) this.syncExternalDescription();
     this.bind.cleanup()?.();

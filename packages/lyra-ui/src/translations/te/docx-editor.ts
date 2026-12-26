@@ -139,7 +139,7 @@ const strings: LyraLocaleStrings = {
   docxEditorColorGray: 'బూడిద',
   docxEditorColorDarkGray: 'ముదురు బూడిద',
   docxEditorColorLightGray: 'లేత బూడిద',
-  docxEditorUndo: 'రద్దు చేయండి',
+  docxEditorUndo: 'చర్యను రద్దు చేయండి',
   docxEditorRedo: 'మళ్లీ చేయండి',
   docxEditorUntitled: 'శీర్షిక లేని పత్రం',
   docxEditorIdle: 'పత్రాన్ని తెరవండి లేదా కొత్తదాన్ని సృష్టించండి.',

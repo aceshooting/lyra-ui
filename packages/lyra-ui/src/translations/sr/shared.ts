@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label}: приказано',
   legendTypeHidden: '{label}: скривено',
   jumpToLatest: 'Иди на најновије',
+  schemaViewerIssueLimit: 'Приказује се само првих {count} проблема при провери.',
   toolParamBooleanUnset: 'Није подешено',
   loadMore: 'Учитај још',
   viewerSearchMatchCount: {
@@ -196,6 +197,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Занемарено',
   envListLimit: 'Приказано је првих {count} уноса; још {omitted} није приказано.',
   envListValueHidden: 'Вредност је скривена',
+  entityCardPropertiesLimit: 'Приказује се само првих {count} својстава.',
   provenanceEntities: 'Ентитети',
   flowItemAnnouncement: '{item} ({index} од {total})',
   neighborDirectionIn: 'Долазне',

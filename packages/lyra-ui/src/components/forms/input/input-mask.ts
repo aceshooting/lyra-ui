@@ -15,6 +15,47 @@ function isMaskSlot(ch: string): boolean {
   return ch === '9' || ch === '#' || ch === 'a' || ch === '*';
 }
 
+function countCharacters(text: string, from: number, matches: (ch: string) => boolean): number {
+  let count = 0;
+  for (let index = from; index < text.length; index += 1) {
+    if (matches(text[index]!)) count += 1;
+  }
+  return count;
+}
+
+const isAlphanumeric = (ch: string): boolean => matchesMaskSlot('*', ch);
+
+/** Length of the literal text `mask` shows before its first slot. */
+export function maskPrefixLength(mask: string): number {
+  let length = 0;
+  while (length < mask.length && !isMaskSlot(mask[length]!)) length += 1;
+  return length;
+}
+
+/**
+ * How much of `text` at `textIndex` is the literal run `mask[runStart..runEnd)`, tolerating
+ * characters an edit removed from it. A letter or digit of the run can equally be a typed value
+ * (the `1` of `+1 (999)`), so without the run's punctuation it counts as literal only when `text`
+ * holds more characters than the slots left, or repeats all of a longer run before more text.
+ */
+function consumedLiteralLength(text: string, textIndex: number, mask: string, runStart: number, runEnd: number): number {
+  let end = textIndex;
+  let punctuation = false;
+  let matched = 0;
+  for (let index = runStart; index < runEnd; index += 1) {
+    if (text[end] !== mask[index]) continue;
+    end += 1;
+    if (isAlphanumeric(mask[index]!)) matched += 1;
+    else punctuation = true;
+  }
+  if (matched === 0 || punctuation) return end - textIndex;
+  const run = mask.slice(runStart, runEnd);
+  const literals = countCharacters(run, 0, isAlphanumeric);
+  const repeated = matched === literals && end < text.length && (literals > 1 || run.length === 1);
+  const overflows = countCharacters(text, textIndex, isAlphanumeric) > countCharacters(mask, runEnd, isMaskSlot);
+  return repeated || overflows ? end - textIndex : 0;
+}
+
 /**
  * Extracts clean unmasked slot characters from `text` according to `mask`.
  * Literal separators present at their expected mask positions are consumed without entering the
@@ -27,7 +68,10 @@ export function parseMaskedValue(text: string, mask: string): string {
   for (let maskIndex = 0; maskIndex < mask.length && textIndex < text.length; maskIndex += 1) {
     const token = mask[maskIndex]!;
     if (!isMaskSlot(token)) {
-      if (text[textIndex] === token) textIndex += 1;
+      let runEnd = maskIndex + 1;
+      while (runEnd < mask.length && !isMaskSlot(mask[runEnd]!)) runEnd += 1;
+      textIndex += consumedLiteralLength(text, textIndex, mask, maskIndex, runEnd);
+      maskIndex = runEnd - 1;
       continue;
     }
     while (textIndex < text.length && !matchesMaskSlot(token, text[textIndex]!)) {
@@ -70,19 +114,21 @@ export function formatMaskedValue(raw: string, mask: string): string {
 
 /**
  * Computes the caret offset in `formattedText` that corresponds to `editedCaret` in `editedText`,
- * preserving the number of logical (canonical) characters preceding the caret.
+ * preserving the number of logical (canonical) characters preceding the caret. `prefixLength` is
+ * the literal text before the first editable character, where a caret after typed text never lands.
  */
 export function projectCaretAfterFormat(
   editedText: string,
   editedCaret: number,
   formattedText: string,
   toLogical: (text: string) => string,
+  prefixLength = 0,
 ): number {
   const clampedCaret = Math.max(0, Math.min(editedCaret, editedText.length));
   if (clampedCaret === 0 || formattedText.length === 0) return 0;
   const targetLogicalLength = toLogical(editedText.slice(0, clampedCaret)).length;
   if (targetLogicalLength === 0) return 0;
-  for (let index = 1; index <= formattedText.length; index += 1) {
+  for (let index = prefixLength + 1; index <= formattedText.length; index += 1) {
     if (toLogical(formattedText.slice(0, index)).length >= targetLogicalLength) {
       return index;
     }

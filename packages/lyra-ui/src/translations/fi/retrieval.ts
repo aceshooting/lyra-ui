@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Osa miellekartan aiheista jätettiin pois syöterajan täyttymisen vuoksi.',
   entityDegree: 'Yhteydet',
   entityCommunity: 'Yhteisö',
-  entityCardPropertiesLimit: 'Vain ensimmäiset {count} ominaisuutta näytetään.',
   focusInGraph: 'Kohdista graafissa',
   focusInGraphWithContext: 'Kohdista graafissa: {label}',
   untitledEntity: 'Nimetön entiteetti',

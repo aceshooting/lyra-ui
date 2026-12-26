@@ -219,6 +219,20 @@ it('renders the condition-limit notice as a quiet note part and announces reachi
     .to.deep.equal([1, false]);
 });
 
+it('names the built-in limits of 200 conditions and 50 groups', async () => {
+  const conditions = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `c${index}`, field: 'name', operator: 'eq' as const }));
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder max-depth="1" .fields=${NAME_FIELD} .value=${rows(...conditions(199))}></lr-condition-builder>`);
+  const note = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent ?? null;
+  expect(note()).to.equal(null);
+  el.value = rows(...conditions(200));
+  await el.updateComplete;
+  expect(note()).to.equal('200 of 200 used');
+  const groups = Array.from({ length: 50 }, (_, index) => ({ id: `g${index}`, combinator: 'and' as const, conditions: [] }));
+  el.value = { ...rows(...conditions(1)), groups } as typeof el.value;
+  await el.updateComplete;
+  expect(note()).to.equal('50 of 50 used');
+});
+
 it('falls back to field-select when removing a focused row leaves add-button disabled', async () => {
   const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${NAME_FIELD}
     .value=${rows({ id: 'a', field: 'name', operator: 'eq', value: 'x' }, { id: 'b', field: 'name', operator: 'eq', value: 'y' })}></lr-condition-builder>`);

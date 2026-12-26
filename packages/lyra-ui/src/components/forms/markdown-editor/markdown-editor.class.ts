@@ -46,7 +46,7 @@ import { styles } from './markdown-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_markdownEditorBold, LYRA_DEFAULT_markdownEditorBulletedList, LYRA_DEFAULT_markdownEditorCode, LYRA_DEFAULT_markdownEditorFormatting, LYRA_DEFAULT_markdownEditorHeading, LYRA_DEFAULT_markdownEditorItalic, LYRA_DEFAULT_markdownEditorLabel, LYRA_DEFAULT_markdownEditorLink, LYRA_DEFAULT_markdownEditorModes, LYRA_DEFAULT_markdownEditorNumberedList, LYRA_DEFAULT_markdownEditorPreview, LYRA_DEFAULT_markdownEditorPreviewUnavailable, LYRA_DEFAULT_markdownEditorQuote, LYRA_DEFAULT_markdownEditorSplit, LYRA_DEFAULT_markdownEditorToolbar, LYRA_DEFAULT_markdownEditorWrite } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdControlVisual, LYRA_DEFAULT_kbdShiftWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdControlVisual, LYRA_DEFAULT_kbdShiftWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraMarkdownEditorAction } from './markdown-editor-format.js';
@@ -271,6 +271,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
@@ -580,8 +581,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   override formResetCallback(): void {
     this.nativeText.invalidate();
-    super.formResetCallback();
     this.touched = false;
+    super.formResetCallback();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -649,10 +650,14 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     }
   }
 
+  protected override publishCustomStates(): void {
+    super.publishCustomStates();
+    setCustomState(this.internals, 'blank', this.value === '');
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
-    if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
     // A mode change moves the validation anchor between the source and the mode switch.
     if (changed.has('mode')) this.updateValidity();
     this.toggleAttribute(

@@ -1052,29 +1052,31 @@ function restoreMarkdownHighlightStylesInRoot(root: DocumentFragment): boolean {
 /** SVG presentation attributes that can name an image or an external resource with `url(...)`. */
 const SVG_RESOURCE_SELECTOR = [...SVG_URL_PRESENTATION_ATTRIBUTES].map((name) => `[${name}]`).join();
 const MARKDOWN_IMAGE_MARKUP = new RegExp(
-  `<(?:img|image|feimage|input|source|video)\\b|\\b(?:background|${[...SVG_URL_PRESENTATION_ATTRIBUTES].join('|')})\\s*=`, 'i',
+  `<(?:img|image|feimage|input|source|video|audio|track|mglyph)\\b|\\b(?:background|${[...SVG_URL_PRESENTATION_ATTRIBUTES].join('|')})\\s*=`, 'i',
 );
 
 /**
  * `withoutImages` enforcement over the finished markup, whatever produced it (raw HTML in any mode,
  * or a consumer parser extension). Runs inside an inert `<template>`, so no image ever loads:
  * `<img>` and `<input type="image">` become their alt text (as a refused Markdown image does),
- * `<picture>` sources and SVG `<image>`/`<feImage>` are removed, and `<video poster>`, the
+ * MathML `<mglyph>` too; `<picture>` sources and SVG `<image>`/`<feImage>` are removed, `<audio>` and
+ * `<video>` lose their sources, tracks and poster, and the
  * `background` attribute and an SVG attribute that names an external resource are dropped.
  */
 function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
   const doc = root.ownerDocument;
   let changed = false;
-  for (const element of root.querySelectorAll('img, input')) {
+  for (const element of root.querySelectorAll('img, input, mglyph')) {
     if (element.localName === 'input' && element.getAttribute('type')?.trim().toLowerCase() !== 'image') continue;
     element.replaceWith(doc.createTextNode(element.getAttribute('alt') ?? ''));
     changed = true;
   }
-  for (const element of root.querySelectorAll('picture source, image, feImage')) {
+  for (const element of root.querySelectorAll('picture source, audio source, video source, track, image, feImage')) {
     element.remove();
     changed = true;
   }
-  for (const element of root.querySelectorAll('video[poster]')) {
+  for (const element of root.querySelectorAll('audio[src], video[src], video[poster]')) {
+    element.removeAttribute('src');
     element.removeAttribute('poster');
     changed = true;
   }
@@ -1098,7 +1100,8 @@ const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
  * `linkSchemes` enforcement over the finished markup, whatever produced it (raw HTML in any mode,
  * or a consumer renderer or extension). Runs inside an inert `<template>`: an `<a>` (HTML or SVG)
  * whose `href`/`xlink:href` falls outside the allowlist is replaced by its own children, so its
- * text stays and no anchor survives; such an `<area>` is removed.
+ * text stays and no anchor survives; such an `<area>` is removed. A MathML element, which can be a
+ * link itself, only loses the reference.
  */
 function enforceMarkdownLinkSchemesInRoot(root: DocumentFragment, allowed: ReadonlySet<string>): boolean {
   let changed = false;
@@ -1108,6 +1111,14 @@ function enforceMarkdownLinkSchemesInRoot(root: DocumentFragment, allowed: Reado
     if (link.localName === 'area') link.remove();
     else link.replaceWith(...link.childNodes);
     changed = true;
+  }
+  for (const element of root.querySelectorAll('math, math *')) {
+    for (const attribute of [...element.attributes]) {
+      if (attribute.localName !== 'href' && attribute.name.toLowerCase() !== 'xlink:href') continue;
+      if (element.localName === 'a' || safeLinkHrefWithin(attribute.value, allowed) !== null) continue;
+      element.removeAttributeNode(attribute);
+      changed = true;
+    }
   }
   return changed;
 }
@@ -1425,7 +1436,7 @@ export function finishMarkdownHtml(
     const mayNeedInputs = /<input\b/i.test(rawHtml);
     const mayNeedHighlights = /data-lr-shiki-/i.test(rawHtml);
     const mayNeedRelGuard = hasRawHtml && /target/i.test(rawHtml);
-    const mayNeedLinkSchemes = linkSchemes !== null && /<(?:a|area)[\s/>]/i.test(rawHtml);
+    const mayNeedLinkSchemes = linkSchemes !== null && /<(?:a|area|math)[\s/>]/i.test(rawHtml);
     const mayNeedStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(rawHtml);
     if (hasDocument && (mayNeedInputs || mayNeedHighlights || mayNeedRelGuard || mayNeedLinkSchemes || mayNeedStripImages)) {
       const sanitized = deps.DOMPurify.sanitize(rawHtml, { ...policy, RETURN_DOM_FRAGMENT: true });
@@ -1465,7 +1476,7 @@ function postProcessMarkdownHtmlString(
   const needInputs = sanitized && /<input\b/i.test(result);
   const needHighlights = /data-lr-shiki-/i.test(result);
   const needRelGuard = hasRawHtml && /target/i.test(result);
-  const needLinkSchemes = linkSchemes !== null && /<(?:a|area)[\s/>]/i.test(result);
+  const needLinkSchemes = linkSchemes !== null && /<(?:a|area|math)[\s/>]/i.test(result);
   const needStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(result);
   if (!needInputs && !needHighlights && !needRelGuard && !needLinkSchemes && !needStripImages) {
     return result;

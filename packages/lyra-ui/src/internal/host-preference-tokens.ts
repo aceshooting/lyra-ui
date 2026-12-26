@@ -61,7 +61,6 @@ function getDocState(doc: Document): DocumentPreferenceState | undefined {
     roots: new Set(),
     mql,
     active: mql?.matches === true,
-    checked: false,
   };
   docStates.set(doc, state);
   if (mql && typeof mql.addEventListener === 'function') {
@@ -77,15 +76,9 @@ function getDocState(doc: Document): DocumentPreferenceState | undefined {
   return state;
 }
 
-function preferenceMatches(doc: Document, state: DocumentPreferenceState): boolean {
-  if (state.active || state.mql?.matches === true) return true;
-  if (state.checked) return false;
-  state.checked = true;
-  queueMicrotask(() => {
-    state.checked = false;
-  });
-  const view = doc.defaultView;
-  return view ? queryPreferences(view)?.matches === true : false;
+/** Runs on every update of every element, so it reads the document's one live query list. */
+function preferenceMatches(state: DocumentPreferenceState): boolean {
+  return state.active || state.mql?.matches === true;
 }
 
 /**
@@ -120,7 +113,7 @@ export function ensureHostPreferenceTokens(
     rootDocs.set(root, doc);
     state.roots.add(root);
   }
-  if (preferenceMatches(doc, state)) {
+  if (preferenceMatches(state)) {
     if (runtime && state.sheet) {
       state.active = true;
       runtime.insertPreferenceSheet(root, state.sheet);
@@ -151,7 +144,7 @@ export function disconnectHostPreferenceTokens(root: ShadowRoot | null | undefin
 export function hostPreferencePending(doc: Document | null | undefined): Promise<void> | undefined {
   if (runtime || !doc) return undefined;
   const state = docStates.get(doc);
-  if (!state || !preferenceMatches(doc, state)) return undefined;
+  if (!state || !preferenceMatches(state)) return undefined;
   activateDocument(doc, state);
   return runtimeLoad;
 }

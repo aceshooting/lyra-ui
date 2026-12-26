@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} emonisami',
   legendTypeHidden: '{label} ebombami',
   jumpToLatest: 'Kende na oyo ya sika koleka',
+  schemaViewerIssueLimit: 'Ba problème ya validation {count} ya liboso nde emonisami.',
   toolParamBooleanUnset: 'Etie naino te',
   loadMore: 'Lakisa mosusu',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Etalelami te',
   envListLimit: 'Emonisi bikomami {count} ya liboso; {omitted} mosusu emonisami te.',
   envListValueHidden: 'Valeur ebombami',
+  entityCardPropertiesLimit: 'Ba propriété {count} ya liboso nde emonisami.',
   provenanceEntities: 'Biloko',
   flowItemAnnouncement: '{item} ({index} kati na {total})',
   neighborDirectionIn: 'Ezali kokota',

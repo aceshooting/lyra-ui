@@ -1309,12 +1309,14 @@ describe('lr-barcode-scanner', () => {
 
       const errPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraBarcodeScannerErrorDetail>>;
       await el.start();
-      // Attempt 1 (InvalidStateError) schedules attempt 2 (AbortError) -> stops loop silently.
+      // Attempt 1 (InvalidStateError) schedules attempt 2, whose abort nobody asked for: a failure.
       const wait2 = Date.now() + 1000;
       while (attempt < 2 && Date.now() < wait2) {
         await new Promise((r) => setTimeout(r, 20));
       }
       expect(attempt).to.equal(2);
+      expect((await errPromise).detail.code).to.equal('decode-failed');
+      expect(el.state).to.equal('error');
 
       // Attempt 3: stop while async live decoder is in flight, then resolve stale frame.
       await el.start();
@@ -1327,8 +1329,9 @@ describe('lr-barcode-scanner', () => {
       await Promise.resolve();
 
       // Attempt 4 triggers fatal decode-failed error.
+      const fatalPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraBarcodeScannerErrorDetail>>;
       await el.start();
-      const fatalEv = await errPromise;
+      const fatalEv = await fatalPromise;
       expect(fatalEv.detail.code).to.equal('decode-failed');
       expect(el.state).to.equal('error');
       expect(el.active).to.equal(false);

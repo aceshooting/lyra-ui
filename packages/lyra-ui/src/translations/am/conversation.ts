@@ -214,7 +214,7 @@ const strings: LyraLocaleStrings = {
   realtimeSessionConnectionFailed: 'የቅጽበታዊ ግንኙነቱ አልተሳካም።',
   streamStatusIdle: 'ሥራ ፈት',
   streamStatusConnecting: 'በመገናኘት ላይ',
-  streamStatusStalled: 'ቆሟል',
+  streamStatusStalled: 'ግንኙነቱ ቆሟል',
   generationStatusTokens: {
     one: '{count} ቶከን',
     other: '{count} ቶከኖች',

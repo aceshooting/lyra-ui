@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'הורד יומן',
   terminalHighlightLine: 'שורה {line}',
   terminalOutputTruncated: 'חלק מהפלט הושמט מפני שחרג ממגבלת הגודל.',
-  schemaViewerIssueLimit: 'מוצגות רק {count} בעיות האימות הראשונות.',
   schemaViewerIssueError: 'שגיאה:',
   schemaViewerIssueWarning: 'אזהרה:',
   schemaViewerIssueInfo: 'הערה:',

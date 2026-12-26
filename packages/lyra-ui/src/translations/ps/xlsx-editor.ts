@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'دا د جدول د سرلیک یا ټولټال خانه ده او دلته نه شي بدلېدای.',
   xlsxEditorPivotCell: 'دا خانه په یوه پیوټ جدول پورې اړه لري.',
   xlsxEditorLockedCell: 'دا خانه د پاڼې په ساتنه تړل شوې ده.',
-  xlsxEditorInvalidFormula: 'دا فورمول بشپړ نه دی. د دندو انګلیسي نومونه او د ارزښتونو ترمنځ انګلیسي کامې (,) وکاروئ.',
+  xlsxEditorInvalidFormula: 'دا فورمول بشپړ نه دی. د فنکشنونو انګلیسي نومونه وکاروئ او د پارامیټرونو ترمنځ انګلیسي کامې (,) کېږدئ.',
   xlsxEditorUnsafeFormula: 'دا فورمول د کاري کتاب بهر یو څه ته اشاره کوي او اجازه نه لري.',
   xlsxEditorUnsupportedFormula: 'دا ډول فورمول دلته نه شي لیکل کېدای.',
   xlsxEditorTooMuch: 'په یوه وار تر {cells} پورې خانې بدلې کړئ، په هره خانه کې تر {characters} پورې توري.',

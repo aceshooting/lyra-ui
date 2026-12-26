@@ -222,6 +222,8 @@ describe('flame-graph-model', () => {
     const disjointView = buildFlameZoomView(disjointTree, undefined, 'match');
     expect(disjointView.matchCount).to.equal(2);
     expect(disjointView.matchedFraction).to.be.closeTo(0.5, 1e-6);
+    const elsewhere = buildFlameZoomView(disjointTree, 'b', 'match');
+    expect([elsewhere.matchCount, elsewhere.matchedFraction, elsewhere.matches.size]).to.deep.equal([0, 0, 2]);
 
     // Adjacent touching siblings: a (30) + b (40) = 70%
     const adjacentTree = buildFlameTree({

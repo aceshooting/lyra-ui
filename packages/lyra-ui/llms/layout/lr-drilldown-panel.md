@@ -37,7 +37,8 @@ accepted records, nested arrays, and entity property maps; ignores accessors, ma
 whitespace-unstable identities, and later duplicate IDs; and bounds the retained model to 256 path
 nodes, 1,000 records per category, 256 type styles, and 128 entity properties. A localized range
 under `limit` truthfully reports source input omitted by a ceiling; a path whose bounded tail holds
-no valid node renders the empty state and announces no range.
+no valid node renders the empty state and announces no range. An entity whose properties are cut has
+its own `limit` note.
 
 The host's `strings` overrides are forwarded to the composed breadcrumb, tab group, source cards,
 document previews and entity cards, so one `.strings` assignment reaches their messages too.

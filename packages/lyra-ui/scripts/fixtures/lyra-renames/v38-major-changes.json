@@ -3987,7 +3987,7 @@
     "syntax": "react",
     "input": "<lr-comment-thread onlr-thread-resolve={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-thread-resolve"
+      "DETAIL_SHAPE_REVIEW:lr-thread-resolve"
     ]
   },
   {
@@ -3995,7 +3995,7 @@
     "syntax": "react",
     "input": "<lr-lite-chart onlr-zoom={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-zoom"
+      "DETAIL_SHAPE_REVIEW:lr-zoom"
     ]
   },
   {
@@ -4003,7 +4003,7 @@
     "syntax": "react",
     "input": "<lr-poll-status onlr-poll-due={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-poll-due"
+      "DETAIL_SHAPE_REVIEW:lr-poll-due"
     ]
   },
   {
@@ -4011,7 +4011,7 @@
     "syntax": "react",
     "input": "<lr-thread-list onlr-source-page-change-request={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-source-page-change-request"
+      "DETAIL_SHAPE_REVIEW:lr-source-page-change-request"
     ]
   },
   {
@@ -4019,7 +4019,7 @@
     "syntax": "react",
     "input": "<lr-thread-list onlr-source-page-change={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-source-page-change"
+      "DETAIL_SHAPE_REVIEW:lr-source-page-change"
     ]
   },
   {
@@ -4027,7 +4027,7 @@
     "syntax": "react",
     "input": "<lr-tree-select onlr-input={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-input"
+      "DETAIL_SHAPE_REVIEW:lr-input"
     ]
   },
   {
@@ -4035,7 +4035,7 @@
     "syntax": "react",
     "input": "<lr-tree-select onlr-change={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-change"
+      "DETAIL_SHAPE_REVIEW:lr-change"
     ]
   },
   {
@@ -4043,7 +4043,7 @@
     "syntax": "react",
     "input": "<lr-editable onlr-cancel={onEvent} />",
     "reports": [
-      "DETAIL_CHANGE_REVIEW:lr-cancel"
+      "DETAIL_SHAPE_REVIEW:lr-cancel"
     ]
   },
   {
@@ -4051,7 +4051,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-document-library'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4059,7 +4059,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-eval-dataset'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4067,7 +4067,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-eval-result'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4075,7 +4075,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-flow-canvas'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4083,7 +4083,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-graph'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4091,7 +4091,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-ingestion-queue'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4099,7 +4099,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-knowledge-base'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4107,7 +4107,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-knowledge-graph-explorer'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4115,7 +4115,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-neighbor-list'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4123,7 +4123,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-retrieval-results'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4131,7 +4131,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-test-results'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4139,15 +4139,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-thread-list'); el.sourcePage = saved;</script>",
     "reports": [
-      "PROPERTY_CHANGE_REVIEW:sourcePage"
-    ]
-  },
-  {
-    "entry": "propertyChanges lr-agent-workspace withoutImages",
-    "syntax": "html",
-    "input": "<lr-agent-workspace without-images=\"false\"></lr-agent-workspace>",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:withoutImages"
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
     ]
   },
   {
@@ -4155,6 +4147,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-mcp-app'); el.protocol = mode;</script>",
     "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-mcp-app",
       "PROPERTY_CHANGE_REVIEW:protocol"
     ]
   },
@@ -4195,6 +4188,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-native-time-input'); el.min = 9;</script>",
     "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
       "PROPERTY_CHANGE_REVIEW:min"
     ]
   },
@@ -4203,6 +4197,7 @@
     "syntax": "html",
     "input": "<script>const el = document.querySelector('lr-native-time-input'); el.max = 9;</script>",
     "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
       "PROPERTY_CHANGE_REVIEW:max"
     ]
   },
@@ -4719,14 +4714,6 @@
     ]
   },
   {
-    "entry": "globals retired-export localeNativeName ./components/media/flag/language-map.js",
-    "syntax": "ts",
-    "input": "import { localeNativeName } from '@aceshooting/lyra-ui/components/media/flag/language-map.js';",
-    "reports": [
-      "GLOBAL_REVIEW:localeNativeName"
-    ]
-  },
-  {
     "entry": "defaults lr-mcp-app protocol",
     "syntax": "html",
     "input": "<lr-mcp-app></lr-mcp-app>",
@@ -4811,5 +4798,1645 @@
     "reports": [
       "RETIRED_EVENT_REVIEW:lr-annotation-delete"
     ]
+  },
+  {
+    "entry": "propertyChanges lr-graph sourcePageNumber",
+    "syntax": "html",
+    "input": "<lr-graph source-page=\"0\"></lr-graph>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePageNumber"
+    ]
+  },
+  {
+    "entry": "globals lr-key-value-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-key-value-input slot error-text",
+    "syntax": "lit",
+    "input": "html`<lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-key-value-input slot error-text",
+    "syntax": "react",
+    "input": "const el = <lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-key-value-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-key-value-input><template #error-text>Text</template></lr-key-value-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-key-value-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-key-value-input error-text=\"Text\"><span slot=\"error\">Text</span></lr-key-value-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-search-query-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-search-query-input slot error-text",
+    "syntax": "lit",
+    "input": "html`<lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-search-query-input slot error-text",
+    "syntax": "react",
+    "input": "const el = <lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-search-query-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-search-query-input><template #error-text>Text</template></lr-search-query-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-search-query-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-search-query-input error-text=\"Text\"><span slot=\"error\">Text</span></lr-search-query-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-transfer-list slot error-text",
+    "syntax": "html",
+    "input": "<lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-transfer-list slot error-text",
+    "syntax": "lit",
+    "input": "html`<lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>`;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-transfer-list slot error-text",
+    "syntax": "react",
+    "input": "const el = <lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-transfer-list slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-transfer-list><template #error-text>Text</template></lr-transfer-list></template>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-transfer-list slot error-text",
+    "syntax": "html",
+    "input": "<lr-transfer-list error-text=\"Text\"><span slot=\"error\">Text</span></lr-transfer-list>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "html",
+    "input": "<lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "lit",
+    "input": "html`<lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>`;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "react",
+    "input": "const el = <lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>;",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-tree-select><template #error-text>Text</template></lr-tree-select></template>",
+    "reports": [
+      "GLOBAL_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "html",
+    "input": "<lr-tree-select error-text=\"Text\"><span slot=\"error\">Text</span></lr-tree-select>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-native-time-input slot hide-password-icon",
+    "syntax": "html",
+    "input": "<lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot hide-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot hide-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot hide-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-native-time-input><template #hide-password-icon>Text</template></lr-native-time-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot show-password-icon",
+    "syntax": "html",
+    "input": "<lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot show-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot show-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input slot show-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-native-time-input><template #show-password-icon>Text</template></lr-native-time-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot hide-password-icon",
+    "syntax": "html",
+    "input": "<lr-number-input><span slot=\"hide-password-icon\">Text</span></lr-number-input>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot hide-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-number-input><span slot=\"hide-password-icon\">Text</span></lr-number-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot hide-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-number-input><span slot=\"hide-password-icon\">Text</span></lr-number-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot hide-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-number-input><template #hide-password-icon>Text</template></lr-number-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot show-password-icon",
+    "syntax": "html",
+    "input": "<lr-number-input><span slot=\"show-password-icon\">Text</span></lr-number-input>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot show-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-number-input><span slot=\"show-password-icon\">Text</span></lr-number-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot show-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-number-input><span slot=\"show-password-icon\">Text</span></lr-number-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input slot show-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-number-input><template #show-password-icon>Text</template></lr-number-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot hide-password-icon",
+    "syntax": "html",
+    "input": "<lr-recurrence-input><span slot=\"hide-password-icon\">Text</span></lr-recurrence-input>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot hide-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-recurrence-input><span slot=\"hide-password-icon\">Text</span></lr-recurrence-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot hide-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-recurrence-input><span slot=\"hide-password-icon\">Text</span></lr-recurrence-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot hide-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-recurrence-input><template #hide-password-icon>Text</template></lr-recurrence-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:hide-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot show-password-icon",
+    "syntax": "html",
+    "input": "<lr-recurrence-input><span slot=\"show-password-icon\">Text</span></lr-recurrence-input>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot show-password-icon",
+    "syntax": "lit",
+    "input": "html`<lr-recurrence-input><span slot=\"show-password-icon\">Text</span></lr-recurrence-input>`;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot show-password-icon",
+    "syntax": "react",
+    "input": "const el = <lr-recurrence-input><span slot=\"show-password-icon\">Text</span></lr-recurrence-input>;",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input slot show-password-icon",
+    "syntax": "vue",
+    "input": "<template><lr-recurrence-input><template #show-password-icon>Text</template></lr-recurrence-input></template>",
+    "reports": [
+      "GLOBAL_REVIEW:show-password-icon"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select slot error-text",
+    "syntax": "html",
+    "input": "<lr-select><span slot=\"error-text\">Text</span></lr-select>",
+    "reports": []
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationDeleteEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraAnnotationDeleteEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationDeleteEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationDeleteEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraAnnotationDeleteEvent as Old } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationDeleteEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationDeleteEvent ./events",
+    "syntax": "ts",
+    "input": "import type { LyraAnnotationDeleteEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationDeleteEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationDeleteEvent ./events",
+    "syntax": "ts",
+    "input": "import type { LyraAnnotationDeleteEvent as Old } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationDeleteEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationUpdateEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraAnnotationUpdateEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationUpdateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationUpdateEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraAnnotationUpdateEvent as Old } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationUpdateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationUpdateEvent ./events",
+    "syntax": "ts",
+    "input": "import type { LyraAnnotationUpdateEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationUpdateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAnnotationUpdateEvent ./events",
+    "syntax": "ts",
+    "input": "import type { LyraAnnotationUpdateEvent as Old } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAnnotationUpdateEvent"
+    ]
+  },
+  {
+    "entry": "globals export localeNativeName ./components/media/flag/language-map.js",
+    "syntax": "ts",
+    "input": "import { localeNativeName } from '@aceshooting/lyra-ui/components/media/flag/language-map.js';",
+    "expected": "import { languageNativeName as localeNativeName } from '@aceshooting/lyra-ui/components/media/flag/language-map.js';",
+    "reports": []
+  },
+  {
+    "entry": "globals export localeNativeName .",
+    "syntax": "ts",
+    "input": "import { localeNativeName } from '@aceshooting/lyra-ui/locale-names.js';\nlocaleNativeName('fr');",
+    "reports": []
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumn as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumn"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumn as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumn"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumnField ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumnField as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumnField"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumnField ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumnField as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumnField"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependency ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependency as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependency"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependency ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependency as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependency"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependencyType ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependencyType as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependencyType"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependencyType ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependencyType as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependencyType"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttMoveDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttMoveDetail as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttMoveDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttMoveDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttMoveDetail as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttMoveDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResizeDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResizeDetail as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResizeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResizeDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResizeDetail as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResizeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResource ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResource as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResource"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResource ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResource as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResource"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttScale ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttScale as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttScale"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttScale ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttScale as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttScale"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttTask ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttTask as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttTask"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttTask ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttTask as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttTask"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttView ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttView as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttView ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttView as Old } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerChangeDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerChangeDetail as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerChangeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerChangeDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerChangeDetail as Old } from '@aceshooting/lyra-ui/components/lr-scheduler.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerChangeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerCreateDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerCreateDetail as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerCreateDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerCreateDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerCreateDetail as Old } from '@aceshooting/lyra-ui/components/lr-scheduler.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerCreateDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerEvent ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerEvent as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerEvent"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerEvent ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerEvent as Old } from '@aceshooting/lyra-ui/components/lr-scheduler.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerEvent"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerView ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerView as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerView ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerView as Old } from '@aceshooting/lyra-ui/components/lr-scheduler.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraSparklineAppearance ./components/data/sparkline/sparkline.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraSparklineAppearance as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraSparklineAppearance"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraSparklineAppearance ./components/data/sparkline/sparkline.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraSparklineAppearance as Old } from '@aceshooting/lyra-ui/components/lr-sparkline.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraSparklineAppearance"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapLayout ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapLayout as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapLayout"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapLayout ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapLayout as Old } from '@aceshooting/lyra-ui/components/lr-tile-map.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapLayout"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapPosition ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapPosition as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapPosition"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapPosition ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapPosition as Old } from '@aceshooting/lyra-ui/components/lr-tile-map.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapPosition"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapRegion ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapRegion as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapRegion"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapRegion ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapRegion as Old } from '@aceshooting/lyra-ui/components/lr-tile-map.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapRegion"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripAnnotation ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripAnnotation as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripAnnotation"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripAnnotation ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripAnnotation as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripAnnotation"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripBandPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripBandPlacement as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripBandPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripBandPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripBandPlacement as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripBandPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripEdge ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripEdge as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripEdge"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripEdge ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripEdge as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripEdge"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripHatch ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripHatch as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripHatch"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripHatch ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripHatch as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripHatch"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripKind ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripKind as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripKind"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripKind ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripKind as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripKind"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripLaneMode ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripLaneMode as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripLaneMode"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripLaneMode ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripLaneMode as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripLaneMode"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMark ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMark as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMark"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMark ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMark as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMark"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMarkLabelPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMarkLabelPlacement as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMarkLabelPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMarkLabelPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMarkLabelPlacement as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMarkLabelPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionFormatter ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionFormatter as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionFormatter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionFormatter ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionFormatter as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionFormatter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionRole ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionRole as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionRole"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionRole ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionRole as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionRole"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripSegment ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripSegment as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripSegment"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripSegment ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripSegment as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripSegment"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripStyle ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripStyle as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripStyle"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripStyle ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripStyle as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripStyle"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTable ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTable as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTable"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTable ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTable as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTable"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTick ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTick as Old } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTick"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTick ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTick as Old } from '@aceshooting/lyra-ui/components/lr-time-strip.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTick"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryColumns ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryColumns as Old } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryColumns"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryColumns ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryColumns as Old } from '@aceshooting/lyra-ui/components/lr-masonry.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryColumns"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryItemPlacement ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryItemPlacement as Old } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryItemPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryItemPlacement ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryItemPlacement as Old } from '@aceshooting/lyra-ui/components/lr-masonry.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryItemPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutInput ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutInput as Old } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutInput"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutInput ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutInput as Old } from '@aceshooting/lyra-ui/components/lr-masonry.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutInput"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutResult ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutResult as Old } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutResult ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutResult as Old } from '@aceshooting/lyra-ui/components/lr-masonry.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryPacking ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryPacking as Old } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryPacking"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryPacking ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryPacking as Old } from '@aceshooting/lyra-ui/components/lr-masonry.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryPacking"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeBarRun ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeBarRun as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeBarRun"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeBarRun ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeBarRun as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeBarRun"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeError ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeError as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeError"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeError ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeError as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeError"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeOptions ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeOptions as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeOptions"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeOptions ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeOptions as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeOptions"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeResult ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeResult as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeResult ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeResult as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeSuccess ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeSuccess as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeSuccess"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeSuccess ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeSuccess as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeSuccess"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeErrorReason ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeErrorReason as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeErrorReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeErrorReason ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeErrorReason as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeErrorReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeFormat ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeFormat as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeFormat"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeFormat ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeFormat as Old } from '@aceshooting/lyra-ui/components/lr-barcode.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeFormat"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraImageEditorDensity ./components/media/image-editor/image-editor.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraImageEditorDensity as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraImageEditorDensity"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraImageEditorDensity ./components/media/image-editor/image-editor.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraImageEditorDensity as Old } from '@aceshooting/lyra-ui/components/lr-image-editor.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraImageEditorDensity"
+    ]
+  },
+  {
+    "entry": "moduleReviews type VideoState ./components/media/video/video.class.js",
+    "syntax": "ts",
+    "input": "import type { VideoState as Old } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:VideoState"
+    ]
+  },
+  {
+    "entry": "moduleReviews type VideoState ./components/media/video/video.class.js",
+    "syntax": "ts",
+    "input": "import type { VideoState as Old } from '@aceshooting/lyra-ui/components/lr-video.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:VideoState"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarClearReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarClearReason as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarClearReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarClearReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarClearReason as Old } from '@aceshooting/lyra-ui/components/lr-action-bar.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarClearReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarCloseReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarCloseReason as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarCloseReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarCloseReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarCloseReason as Old } from '@aceshooting/lyra-ui/components/lr-action-bar.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarCloseReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarPlacement ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarPlacement as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarPlacement ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarPlacement as Old } from '@aceshooting/lyra-ui/components/lr-action-bar.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationListItem ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationListItem as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationListItem"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationListItem ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationListItem as Old } from '@aceshooting/lyra-ui/components/lr-notification-list.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationListItem"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationOpenDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationOpenDetail as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationOpenDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationOpenDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationOpenDetail as Old } from '@aceshooting/lyra-ui/components/lr-notification-list.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationOpenDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationReadRequestDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationReadRequestDetail as Old } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationReadRequestDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationReadRequestDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationReadRequestDetail as Old } from '@aceshooting/lyra-ui/components/lr-notification-list.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationReadRequestDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiHashHistory ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiHashHistory as Old } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiHashHistory"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiHashHistory ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiHashHistory as Old } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiHashHistory"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationFetcher ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationFetcher as Old } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationFetcher"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationFetcher ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationFetcher as Old } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationFetcher"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationParameter ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationParameter as Old } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationParameter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationParameter ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationParameter as Old } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationParameter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationRequest ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest as Old } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationRequest ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest as Old } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import '@aceshooting/lyra-ui/components/lr-gantt.js';\nawait import('@aceshooting/lyra-ui/components/lr-gantt.js');\nimport { LyraGantt } from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": []
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "type Column = import('@aceshooting/lyra-ui/components/lr-gantt.js').GanttColumn;",
+    "reports": [
+      "MODULE_NAMESPACE_REVIEW:@aceshooting/lyra-ui/components/lr-gantt.js"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import * as gantt from '@aceshooting/lyra-ui/components/lr-gantt.js';",
+    "reports": [
+      "MODULE_NAMESPACE_REVIEW:@aceshooting/lyra-ui/components/lr-gantt.js"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-action-bar lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-action-bar @lr-show=${onShow}></lr-action-bar>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "defaults lr-agent-workspace without-images",
+    "syntax": "html",
+    "input": "<lr-agent-workspace></lr-agent-workspace>",
+    "expected": "<lr-agent-workspace streaming-render=\"plain\"></lr-agent-workspace>",
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images"
+    ]
+  },
+  {
+    "entry": "defaults lr-agent-workspace without-images",
+    "syntax": "html",
+    "input": "<lr-agent-workspace streaming-render=\"plain\" without-images=\"false\"></lr-agent-workspace>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-agent-workspace without-images",
+    "syntax": "html",
+    "input": "<lr-agent-workspace streaming-render=\"plain\" without-images></lr-agent-workspace>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-agent-workspace without-images",
+    "syntax": "react",
+    "input": "const el = <lr-agent-workspace streamingRender=\"plain\" withoutImages={false} />;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-code-block highlights",
+    "syntax": "react",
+    "input": "const el = <lr-code-block highlights={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:highlights"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-code-block highlights",
+    "syntax": "html",
+    "input": "<lr-code-block highlights=\"x\"></lr-code-block>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-code-block-core highlights",
+    "syntax": "react",
+    "input": "const el = <lr-code-block-core highlights={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:highlights"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-code-block-core highlights",
+    "syntax": "html",
+    "input": "<lr-code-block-core highlights=\"x\"></lr-code-block-core>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-code-editor diagnostics",
+    "syntax": "react",
+    "input": "const el = <lr-code-editor diagnostics={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:diagnostics"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-code-editor diagnostics",
+    "syntax": "html",
+    "input": "<lr-code-editor diagnostics=\"x\"></lr-code-editor>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-data-grid columns",
+    "syntax": "react",
+    "input": "const el = <lr-data-grid columns={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:columns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid columns",
+    "syntax": "html",
+    "input": "<lr-data-grid columns=\"x\"></lr-data-grid>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel path",
+    "syntax": "react",
+    "input": "const el = <lr-drilldown-panel path={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:path"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel path",
+    "syntax": "html",
+    "input": "<lr-drilldown-panel path=\"x\"></lr-drilldown-panel>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel types",
+    "syntax": "react",
+    "input": "const el = <lr-drilldown-panel types={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:types"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel types",
+    "syntax": "html",
+    "input": "<lr-drilldown-panel types=\"x\"></lr-drilldown-panel>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-file-input hint",
+    "syntax": "react",
+    "input": "const el = <lr-file-input hint={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:hint"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input hint",
+    "syntax": "html",
+    "input": "<lr-file-input hint=\"x\"></lr-file-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-file-input label",
+    "syntax": "react",
+    "input": "const el = <lr-file-input label={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:label"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input label",
+    "syntax": "html",
+    "input": "<lr-file-input label=\"x\"></lr-file-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-file-tree nodes",
+    "syntax": "react",
+    "input": "const el = <lr-file-tree nodes={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:nodes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-tree nodes",
+    "syntax": "html",
+    "input": "<lr-file-tree nodes=\"x\"></lr-file-tree>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-json-schema-viewer schema",
+    "syntax": "react",
+    "input": "const el = <lr-json-schema-viewer schema={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:schema"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-json-schema-viewer schema",
+    "syntax": "html",
+    "input": "<lr-json-schema-viewer schema=\"x\"></lr-json-schema-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input max",
+    "syntax": "react",
+    "input": "const el = <lr-native-time-input appearance=\"filled-outlined\" max={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:max"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input max",
+    "syntax": "html",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\" max=\"x\"></lr-native-time-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input min",
+    "syntax": "react",
+    "input": "const el = <lr-native-time-input appearance=\"filled-outlined\" min={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:min"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input min",
+    "syntax": "html",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\" min=\"x\"></lr-native-time-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "react",
+    "input": "const el = <lr-table rows={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:rows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "html",
+    "input": "<lr-table rows=\"x\"></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-time-strip segments",
+    "syntax": "react",
+    "input": "const el = <lr-time-strip segments={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:segments"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-time-strip segments",
+    "syntax": "html",
+    "input": "<lr-time-strip segments=\"x\"></lr-time-strip>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "react",
+    "input": "const el = <lr-tree data={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "html",
+    "input": "<lr-tree data=\"x\"></lr-tree>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-tree-select value",
+    "syntax": "react",
+    "input": "const el = <lr-tree-select value={value} />;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:value"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree-select value",
+    "syntax": "html",
+    "input": "<lr-tree-select value=\"x\"></lr-tree-select>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-data-grid setState",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-data-grid').setState(JSON.parse(saved));",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:setState"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid setState",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid?.setState(saved);",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:setState"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid setState",
+    "syntax": "react",
+    "input": "const el = <lr-data-grid ref={grid} />;\nthis.setState({ open: true });",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-data-grid setState",
+    "syntax": "ts",
+    "input": "store.setState(saved);",
+    "reports": []
   }
 ]

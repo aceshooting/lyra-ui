@@ -54,7 +54,12 @@ function pair(value: unknown, exact = false): ChoroplethPoint {
   }
   return [ordinates[0]!, ordinates[1]!];
 }
-function geographic(x: number, y: number): ChoroplethPoint {
+/** Decoding a quantized map can land one rounding step past the edge of the world. */
+function snap(value: number, limit: number): number {
+  return Math.abs(value) > limit && Math.abs(value) - limit < 1e-9 ? Math.sign(value) * limit : value;
+}
+function geographic(longitude: number, latitude: number): ChoroplethPoint {
+  const x = snap(longitude, 180), y = snap(latitude, 90);
   if (!(x >= -180 && x <= 180 && y >= -90 && y <= 90)) throw INVALID;
   return [x, y];
 }

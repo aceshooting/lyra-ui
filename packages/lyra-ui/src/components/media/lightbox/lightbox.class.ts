@@ -766,7 +766,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.applyOpenState(false);
       const generation = ++this.transitionGeneration;
       this.emit('lr-hide', { reason });
-      this.emit('lr-close', { reason });
+      // An lr-hide listener may have reopened it.
+      if (!this._open) this.emit('lr-close', { reason });
       await this.updateComplete;
       if (generation !== this.transitionGeneration || this._open) {
         if (this._open) {

@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorUnsupportedFormula: 'Te vrste formule tukaj ni mogoče zapisati.',
   xlsxEditorTooMuch: 'Hkrati spremenite največ {cells} celic, z največ {characters} znaki v celici.',
   xlsxEditorNothingToUndo: 'Ničesar ni za razveljaviti.',
-  xlsxEditorNothingToRedo: 'Ničesar ni za uveljaviti.',
+  xlsxEditorNothingToRedo: 'Ničesar ni za ponoviti.',
 };
 
 registerLyraLocale('sl', strings);

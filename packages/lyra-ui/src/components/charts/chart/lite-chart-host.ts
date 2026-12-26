@@ -171,6 +171,7 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   layout: LyraLiteChartLayout;
   maxLabels?: number | 'auto';
   barX?: ((index: number) => number) | undefined;
+  barSlotWidth?: number | undefined;
   categoryAlignment?: LyraLiteChartCategoryAlignment | undefined;
   pointText?: (label: string, value: number, datasetIndex: number) => string;
   axisLabelText?: ((

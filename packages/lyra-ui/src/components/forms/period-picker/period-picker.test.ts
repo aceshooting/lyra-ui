@@ -983,3 +983,16 @@ describe('<lr-period-picker> trigger and control tokens', () => {
     expect(getComputedStyle(endpoint.shadowRoot!.querySelector('[part~="field-input"]')!).wordSpacing).to.equal('6px');
   });
 });
+
+it('starts the mode list at the padding edge of the popup', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await mount(html`<lr-period-picker dir=${dir} value="month:2026-03"></lr-period-picker>`);
+    await openPopup(el);
+    const popup = part(el, 'popup');
+    const style = getComputedStyle(popup);
+    const outer = popup.getBoundingClientRect();
+    const list = part(el, 'granularities').getBoundingClientRect();
+    const inset = dir === 'ltr' ? list.left - outer.left : outer.right - list.right;
+    expect(inset, dir).to.be.closeTo(parseFloat(style.paddingInlineStart) + parseFloat(style.borderInlineStartWidth), 1);
+  }
+});

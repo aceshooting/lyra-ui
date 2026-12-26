@@ -163,6 +163,14 @@ it('commits only the newest loaded look and preserves intervening style changes'
     expect((await pending).look).to.equal('shadcn');
     expect(getLyraStyle().look).to.equal('shadcn');
     expect(exportLyraStyle()).to.equal(preset);
+
+    const slow = deferredLoad();
+    doc[loaderKey] = { failed: '', pending: '', ensure: look => look === 'terminal' ? Promise.resolve(true) : slow.promise };
+    const replaced = selectLyraLook('terminal');
+    const newer = selectLyraLook('data');
+    expect((await replaced).look, 'the previous look while the newer sheet loads').to.equal('shadcn');
+    slow.resolve(true);
+    expect((await newer).look).to.equal('data');
   } finally {
     if (previousLoader) doc[loaderKey] = previousLoader;
     else delete doc[loaderKey];

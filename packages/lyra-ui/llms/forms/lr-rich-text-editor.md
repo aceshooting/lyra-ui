@@ -12,7 +12,7 @@ are opt-in. For DOCX documents use `lr-docx-editor` from `@aceshooting/lyra-docs
 `dompurify`. Pages that never render the editor load none of them. While they load the field matches
 `:state(loading)`. If any is missing it fails closed: it shows the value as plain text with a
 localized notice, matches `:state(unavailable)`, fires `lr-editor-error`, announces once, and still
-submits the value unchanged. There is no unsanitized editing mode.
+submits the value unchanged; removing and adding the element again starts a new attempt. There is no unsanitized editing mode.
 
 **Value.** The canonical HTML the editor serializes, using only `p`, `h1`–`h6`, `blockquote`, `ul`,
 `ol`, `li`, `pre`, `code`, `hr`, `br`, `img`, `strong`, `em`, `u`, `s`, `a` and the attributes `href`,

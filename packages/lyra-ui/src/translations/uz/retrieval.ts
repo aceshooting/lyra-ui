@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Kiritish chegarasiga yetilgani sababli aql xaritasidagi ayrim mavzular tushirib qoldirildi.',
   entityDegree: 'Ulanishlar',
   entityCommunity: 'Hamjamiyat',
-  entityCardPropertiesLimit: 'Faqat dastlabki {count} ta xususiyat koʻrsatilmoqda.',
   focusInGraph: 'Grafda markazga olish',
   focusInGraphWithContext: 'Grafda fokuslash: {label}',
   untitledEntity: 'Nomsiz obyekt',

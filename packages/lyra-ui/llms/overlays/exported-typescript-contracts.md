@@ -85,10 +85,6 @@ These named interfaces and helper signatures are available to typed integrations
     activateExternal(): void;
     deactivateExternal(): void;
   }`
-  Import: `@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js`.
-  `LyraDialogRequestCloseDetail {
-    source: LyraDialogRequestCloseSource;
-  }`
 
 - **`components-overlays-kbd-kbd-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/overlays/kbd/kbd.class.js`.

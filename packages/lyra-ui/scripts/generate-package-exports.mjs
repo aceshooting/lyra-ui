@@ -366,7 +366,7 @@ export function deriveExplicitComponentExports(
     );
     assertSourceExists(packageDir, entryModule);
     const [entryExport, entryTarget] = exportedModule(entryModule);
-    const serverModule = ssrComponentRegistration(component.tag);
+    const serverModule = ssrComponentRegistration(component.tag, packageDir);
     const serverTarget = serverModule ? `./${serverModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}` : undefined;
     if (serverModule) assertSourceExists(packageDir, serverModule);
     addRoute(routes, entryExport, {

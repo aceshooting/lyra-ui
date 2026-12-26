@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} показано',
   legendTypeHidden: '{label} приховано',
   jumpToLatest: 'Перейти до останнього',
+  schemaViewerIssueLimit: 'Показано лише перші {count} помилок перевірки.',
   toolParamBooleanUnset: 'Не задано',
   loadMore: 'Завантажити ще',
   viewerSearchMatchCount: {
@@ -204,6 +205,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ігнорується',
   envListLimit: 'Показано перші записи: {count}; не показано ще: {omitted}.',
   envListValueHidden: 'Значення приховано',
+  entityCardPropertiesLimit: 'Показано лише перші {count} властивостей.',
   provenanceEntities: 'Сутності',
   flowItemAnnouncement: '{item} ({index} із {total})',
   neighborDirectionIn: 'Вхідний',

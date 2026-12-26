@@ -159,10 +159,6 @@ export const ringStyles = css`
       --lr-progress-ring-size,
       var(--size, var(--_lr-progress-ring-size))
     );
-    --_lr-progress-ring-track-w: var(
-      --lr-progress-ring-track-width,
-      var(--track-width, var(--lr-theme-progress-ring-track-width, var(--lr-size-4px)))
-    );
   }
   /* [variant] is always present ('variant' reflects its 'brand' default on first render), but the
      bare :host default above still guards a not-yet-updated element. */
@@ -208,6 +204,10 @@ export const ringStyles = css`
     transform: rotate(-90deg);
   }
   circle {
+    --_lr-progress-ring-track-w: var(
+      --lr-progress-ring-track-width,
+      var(--track-width, var(--lr-theme-progress-ring-track-width, var(--lr-size-4px)))
+    );
     fill: none;
     stroke-linecap: round;
   }

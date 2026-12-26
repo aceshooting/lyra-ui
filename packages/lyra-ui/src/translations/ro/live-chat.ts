@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Eșuat',
   liveToolSteps: 'Instrumente folosite: {tools}',
   liveMetrics: 'Afișat în {ms} ms',
+  liveTableRowLimit: 'Se afișează {shown} din {total} rânduri.',
+  liveTableColumnLimit: 'Se afișează {shown} din {total} coloane de valori.',
   liveDashboardReady: 'Tablou de bord actualizat: {title}',
   livePanelsUpdated: 'Panourile au fost actualizate',
   liveProvisional: 'Ciornă: modelul revizuiește acest tablou de bord.',

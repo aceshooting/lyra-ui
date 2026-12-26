@@ -378,7 +378,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       return finish();
     }
     this.applyDetent(this.preflightDetent ?? detentIndex, false);
-    this.cancelDrag(false);
+    this.cancelDrag(true);
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     this.applyOpenState(true);
@@ -413,6 +413,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       this.applyDetent(this.preflightDetent, true);
       return finish();
     }
+    // The panel leaves from where the drag left it; settleTransition() clears the size.
     this.cancelDrag(false);
     this.cancelTransitionAnimations();
     const animateExit = this.isConnected && !prefersReducedMotion(this);
@@ -444,8 +445,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   /** Snaps the sheet to `detentIndex` (clamped to valid bounds), emitting `lr-snap-change` if changed. */
   snapTo(detentIndex: number): void {
-    this.cancelDrag(false);
-    this.clearDragInlineStyles();
+    this.cancelDrag(true);
     this.applyDetent(detentIndex, true);
   }
 
@@ -463,7 +463,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.cancelDrag(false);
+    this.cancelDrag(true);
     this.releaseClickSuppression?.();
     this.releaseClickSuppression = undefined;
     this.transitionToken += 1;
@@ -490,7 +490,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.cancelDrag(false);
+    this.cancelDrag(true);
     this.announcer.adopted();
     this.hostDescription.adopted();
     this.closeNativeDialog();
@@ -657,7 +657,12 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   private activateSheetOverlay(): void {
-    if (!this.isConnected || this.overlay?.isActive()) return;
+    if (!this.isConnected) return;
+    if (this.overlay?.isActive()) {
+      // A move in the page suspended it.
+      this.overlay.resume();
+      return;
+    }
     const restoreFocusTo = this.focusReturnOpener ?? undefined;
     this.overlay = activateOverlay({
       ...(restoreFocusTo ? { restoreFocusTo } : {}),
@@ -766,6 +771,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
       this.closeNativeDialog();
       this.flushPendingScrollLockRelease();
+      this.clearDragInlineStyles();
     }
     this.emit(event);
   }
@@ -933,9 +939,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   private cancelDrag(restoreStyles: boolean): void {
-    const drag = this.dragState;
-    if (!drag) return;
-    this.finishDragCleanup(drag);
+    if (this.dragState) this.finishDragCleanup(this.dragState);
     if (restoreStyles) this.clearDragInlineStyles();
   }
 

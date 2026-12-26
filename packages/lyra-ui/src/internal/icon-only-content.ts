@@ -1,4 +1,5 @@
 import { tag } from './prefix.js';
+import { attributeOf } from './safe-dom-read.js';
 
 /**
  * Whether `element` paints nothing while staying in the accessibility tree (or is hidden
@@ -31,7 +32,7 @@ function isVisuallyHidden(element: Element): boolean {
 export function hasIconOnlyDefaultContent(host: Element): boolean {
   const childElements = (host as unknown as { children?: HTMLCollection }).children;
   const elements = (childElements ? Array.from(childElements) : [])
-    .filter((element) => !element.getAttribute('slot'))
+    .filter((element) => !attributeOf(element, 'slot'))
     // A visually hidden label names the action for assistive technology and paints nothing, so
     // counting it as content made an icon+`.sr-only` control render as a wide labelled one with a
     // blank second column. It is invisible content; the icon-only treatment applies.
@@ -50,7 +51,7 @@ function hasDefaultSlotElementChild(host: Element): boolean {
   const childElements = (host as unknown as { children?: HTMLCollection }).children;
   if (!childElements) return false;
   for (let index = 0; index < childElements.length; index += 1) {
-    if (!childElements[index]!.getAttribute('slot')) return true;
+    if (!attributeOf(childElements[index]!, 'slot')) return true;
   }
   return false;
 }

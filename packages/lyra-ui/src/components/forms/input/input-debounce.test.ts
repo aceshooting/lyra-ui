@@ -420,3 +420,20 @@ for (const [name, template, button] of [
     expect(settled).to.deep.equal([el.value]);
   });
 }
+
+it('still settles an accepted step when the next step is vetoed within the debounce', async () => {
+  const el = await fixture<LyraInput>(html`<lr-number-input debounce="60" value="4" label="Amount"></lr-number-input>`);
+  const settled: string[] = [];
+  let requests = 0;
+  el.addEventListener('lr-input-settled', (event) => settled.push(event.detail.value));
+  el.addEventListener('lr-change-request', (event) => {
+    requests += 1;
+    if (requests === 2) event.preventDefault();
+  });
+  const step = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="stepper-increment"]')!;
+  step.click();
+  step.click();
+  expect([requests, el.value]).to.deep.equal([2, '5']);
+  await waitUntil(() => settled.length > 0, 'the accepted step never settled');
+  expect(settled).to.deep.equal(['5']);
+});

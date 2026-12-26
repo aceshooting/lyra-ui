@@ -196,7 +196,9 @@ export {
 } from './localization.js';
 
 export type {
-  CheckedFormAssociatedInterface, FormAssociatedInterface, FormOwnerValue, FormSubmissionValue,
+  CheckedFormAssociatedInterface, FormAssociatedCoreInterface, FormAssociatedDefaultValueMember,
+  FormAssociatedInterface, FormAssociatedOptionalMember, FormAssociatedRequiredMember,
+  FormAssociatedValueMember, FormAssociatedWithout, FormOwnerValue, FormSubmissionValue,
   FormValueAdapter,
 } from './internal/form-associated.js';
 export type { IntrinsicValidityMessage } from './internal/anchored-validity.js';

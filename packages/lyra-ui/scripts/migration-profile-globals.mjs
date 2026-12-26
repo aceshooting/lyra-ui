@@ -13,10 +13,11 @@ const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYR
  * it is provably a specifier (import/export-from, dynamic import, require, CSS @import, `<link href>`
  * and `<script src>`, a `node_modules/...` path, any string in a JSON file) and reports it anywhere
  * else; without `to` it reports every use. An `export` entry rewrites a named import or re-export from its barrel (the package root, or
- * the `./components/<family>` barrel its `module` names) to `New as Old` (or `New as Local` when
- * already aliased), so no scope analysis is needed, and reports every other use.
+ * the `./components/<family>` barrel or exact module its `module` names) to `New as Old` (or `New as
+ * Local` when already aliased), so no scope analysis is needed, and reports every other use, except in
+ * the `keptBy` modules, whose export of the same name stays.
  * A `css-property` entry whose `to` is one custom property rewrites the exact name; a prefix or prose
- * guidance reports. A `locale-key` entry only reports, and so does a `retired-export` entry, for
+ * guidance reports. A `slot` entry is reported by the slot scan of migration-renames.mjs. A `locale-key` entry only reports, and so does a `retired-export` entry, for
  * imports from its own `module` only.
  */
 export function applyGlobals(text, file, entries, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn }) {
@@ -76,8 +77,9 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
       const bodyStart = match.index + match[0].indexOf('{') + 1;
       for (const part of match.groups.body.matchAll(/[^,]+/g)) {
         const parsed = segment.exec(part[0]);
-        const entry = parsed && exported.find((candidate) => candidate.from === parsed[2]);
-        if (!entry) continue;
+        const named = parsed ? exported.filter((candidate) => candidate.from === parsed[2]) : [];
+        const entry = named.find((candidate) => match.groups.source === exportSpecifier(candidate)) ?? named[0];
+        if (!entry || named.some((candidate) => candidate.keptBy?.some((module) => match.groups.source === exportSpecifier({ module })))) continue;
         const nameStart = bodyStart + part.index + parsed.indices[2][0];
         if (inComment(nameStart)) continue;
         if (match.groups.source === exportSpecifier(entry)) {

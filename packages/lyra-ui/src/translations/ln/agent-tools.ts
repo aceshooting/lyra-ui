@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Télécharger log',
   terminalHighlightLine: 'Molɔngɔ {line}',
   terminalOutputTruncated: 'Ndambo ya sortie emonisami te mpo eleki ndelo ya bonene.',
-  schemaViewerIssueLimit: 'Ba problème ya validation {count} ya liboso nde emonisami.',
   schemaViewerIssueError: 'Libunga:',
   schemaViewerIssueWarning: 'Likebisi:',
   schemaViewerIssueInfo: 'Liyebisi:',
@@ -120,7 +119,7 @@ const strings: LyraLocaleStrings = {
   activityFeedLabel: 'Activité',
   activityFeedCompletedSteps: {
     one: 'Étape {count} esili',
-    other: 'Étape {count} esili',
+    other: 'Ba étape {count} esili',
   },
   thoughtFor: 'Akanisaki mpo na {duration}',
   toolApprovalHeading: 'Ondima appel ya {tool}?',

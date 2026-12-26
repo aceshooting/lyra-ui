@@ -372,6 +372,25 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     expect(errors).to.equal(0);
   });
 
+  it('loads editing again after a reconnect when the first load failed while the grid was detached', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" .columns=${columns} .data=${items()}></lr-data-grid>
+    `);
+    type Module = typeof import('./data-grid-editing.js');
+    const parent = element.parentElement!;
+    let rejectLoad: ((error: Error) => void) | undefined;
+    const target = element as unknown as { loadEditing(): Promise<Module> };
+    target.loadEditing = () => new Promise<Module>((_resolve, reject) => { rejectLoad = reject; });
+    element.editable = true;
+    await nextFrame();
+    element.remove();
+    rejectLoad!(new Error('chunk failed'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    target.loadEditing = () => import('./data-grid-editing.js');
+    parent.append(element);
+    await waitUntil(() => element.startEditing(1, 'qty'), 'editing works after the reconnect');
+  });
+
   it('lays the validation message below the editor with an inset focus ring and themed options', async () => {
     const element = await dataGrid<Item>(html`
       <lr-data-grid label="Parts" row-key="id" editable style="--background-color: rgb(1, 2, 3); --text-color: rgb(4, 5, 6)"

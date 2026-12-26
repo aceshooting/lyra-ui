@@ -5,6 +5,7 @@ import {
   isImmutableBlob,
 } from '../../../internal/collection-snapshot.js';
 import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
+import { sameApprovalArgs } from '../../../internal/approval-args.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -161,13 +162,30 @@ function resolveResource(
   return resolved ? { resource: resource!, uri, src: resolved.href, srcOrigin: resolved.origin } : null;
 }
 
+/** Rebuilds a snapshot value from arrays and records only, so that maps, sets and dates compare by
+ *  content. A Blob stays itself and compares by identity. Throws when the budget is spent. */
+function comparable(value: unknown, budget: { remaining: number }): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (--budget.remaining < 0) throw new RangeError('Too many values to compare');
+  const visit = (child: unknown): unknown => comparable(child, budget);
+  const collection = getCollectionSnapshotEntries(value);
+  if (collection?.kind === 'map') return ['map', ...Array.from(collection.entries, (entry) => entry.map(visit))];
+  if (collection) return ['set', ...Array.from(collection.values, visit)];
+  const time = getCollectionDateTime(value);
+  if (time !== undefined) return ['date', time];
+  if (Array.isArray(value)) return value.map(visit);
+  if (!isPlainDataRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)]));
+}
+
 /** Equal app documents (`title` aside) keep the mounted frame, its port and pending replies. */
 function sameAppDocument(a: ResolvedMcpAppResource | null, b: ResolvedMcpAppResource | null): boolean {
   if (!a || !b || a.uri !== b.uri || a.html !== b.html || a.src !== b.src) return false;
-  const policy = ({ csp, permissions, metadata }: McpAppResource): string =>
-    JSON.stringify([csp, permissions, metadata]);
+  const budget = { remaining: MAX_CLONE_NODES };
+  const policy = ({ csp, permissions, metadata }: McpAppResource): unknown =>
+    comparable([csp, permissions, metadata], budget);
   try {
-    return policy(a.resource) === policy(b.resource);
+    return sameApprovalArgs(policy(a.resource), policy(b.resource));
   } catch {
     return false;
   }

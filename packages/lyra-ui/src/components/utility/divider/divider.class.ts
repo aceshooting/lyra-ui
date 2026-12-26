@@ -1,4 +1,5 @@
 import { literalSetConverter } from '../../../internal/converters.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -128,7 +129,7 @@ export class LyraDivider extends LyraElement {
     let text = '';
     for (let node = this.firstChild; node; node = node.nextSibling) {
       if (node.nodeType === 3) text += node.textContent!;
-      else if (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '') return undefined;
+      else if (node.nodeType === 1 && (attributeOf(node, 'slot') ?? '') === '') return undefined;
     }
     return normalizeLabel(text.replace(/\s+/g, ' '));
   }

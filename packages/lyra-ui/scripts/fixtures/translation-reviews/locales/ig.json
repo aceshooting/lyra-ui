@@ -67,10 +67,6 @@
       "rationale": "Coordinate axis letter kept as the conventional Latin symbol, as this catalog does for other axis labels."
     },
     {
-      "messagePath": "chartBubblePointCoordinates",
-      "rationale": "This is chart notation, a short chart taxonomy term, or a numeric label template whose conventional notation is shared across locales. The retained value for chartBubblePointCoordinates is \"x {x}, y {y}, radius {radius}\"."
-    },
-    {
       "messagePath": "chartLabeledPoint",
       "rationale": "This is chart notation, a short chart taxonomy term, or a numeric label template whose conventional notation is shared across locales. The retained value for chartLabeledPoint is \"{label}: {coordinates}\"."
     },

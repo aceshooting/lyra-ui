@@ -395,6 +395,23 @@ test('a package whose shipped source changed since its last tag needs a planned 
   assert.doesNotThrow(check(plan('@aceshooting/lyra-ui', '@aceshooting/lyra-map'), ['packages/lyra-map/src/pmtiles.mjs']));
 });
 
+test('build inputs outside src count as shipped source', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  for (const [name, file, other] of [
+    ['lyra-map', 'scripts/worker-transform.mjs', 'scripts/browser-test.mjs'],
+    ['lyra-cdn', 'scripts/lyra-ui.loader.mjs', 'scripts/smoke.mjs'],
+    ['lyra-docs', 'scripts/engine/source.mjs', 'scripts/engine/source.test.mjs'],
+    ['lyra-flags', 'index.js', 'scripts/generate-index.test.mjs'],
+    ['lyra-translations', 'scripts/package-exports.mjs', 'scripts/coverage.mjs'],
+  ]) {
+    const check = (candidate) => () => validateUnreleasedSources({ releases: [] }, [{ name: `@aceshooting/${name}`, version: '1.0.0' }],
+      (_tag, pathspecs) => execFileSync('git', ['ls-files', '-z', '--', ...pathspecs], { cwd: root, encoding: 'utf8' })
+        .split('\0').filter((path) => path === `packages/${name}/${candidate}`));
+    assert.throws(check(file), /1 shipped source file/u, file);
+    assert.doesNotThrow(check(other), other);
+  }
+});
+
 test('release preparation runs every per-package generator in dependency order', () => {
   const lines = render(releasePreparationSteps(['@aceshooting/lyra-ui']));
   let cursor = -1;

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Mislukkast',
   liveToolSteps: 'Verktøy som vart brukte: {tools}',
   liveMetrics: 'Visingstid: {ms} ms',
+  liveTableRowLimit: 'Viser {shown} av {total} rader.',
+  liveTableColumnLimit: 'Viser {shown} av {total} verdikolonnar.',
   liveDashboardReady: 'Kontrollpanelet er oppdatert: {title}',
   livePanelsUpdated: 'Panela er oppdaterte',
   liveProvisional: 'Utkast: Modellen arbeider vidare med dette kontrollpanelet.',

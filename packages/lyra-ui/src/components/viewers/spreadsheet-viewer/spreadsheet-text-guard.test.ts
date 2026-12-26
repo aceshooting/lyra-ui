@@ -68,4 +68,20 @@ describe('spreadsheet text guard', () => {
       expect((caught as Error | undefined)?.name, JSON.stringify(text)).to.equal('Error');
     }
   });
+
+  it('counts text behind an angle bracket as SheetJS decodes invalid UTF-8', async () => {
+    for (const [text, rows, cells] of [
+      // The lead byte takes the ">", so the first separator comes before any tag end.
+      ['<a\u00c3>,1,1\n2,3,4', 2, 6],
+      // It takes the quote, which would otherwise hide the separators and line ends after it.
+      ['<b,\u00c3"x,y\nz,"\n', 2, 5],
+    ] as const) {
+      const source = latin(text);
+      const parsed = parsedSize(source);
+      expect(parsed.rows, JSON.stringify(text)).to.equal(rows);
+      await admit(source, rows, cells);
+      await expectResourceLimit(() => admit(source, rows - 1, cells));
+      await expectResourceLimit(() => admit(source, rows, cells - 1));
+    }
+  });
 });

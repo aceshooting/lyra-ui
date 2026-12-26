@@ -38,6 +38,7 @@ export type LyraBarcodeScannerDecodeSource =
 
 export interface LyraBarcodeScannerDecodeOptions {
   readonly formats?: readonly string[] | undefined;
+  /** Aborted when the scan ends. An `AbortError` thrown while it is not aborted is a failed decode. */
   readonly signal: AbortSignal;
 }
 
@@ -289,16 +290,6 @@ export function classifyCameraError(error: unknown): LyraBarcodeScannerErrorCode
     default:
       return 'camera-error';
   }
-}
-
-/** Whether a thrown error represents an intentional `AbortSignal` cancellation. */
-export function isAbortError(error: unknown): boolean {
-  return Boolean(
-    error &&
-      typeof error === 'object' &&
-      'name' in error &&
-      String((error as { name?: unknown }).name) === 'AbortError',
-  );
 }
 
 /** Infers camera facing mode from track settings first, then device label heuristics. */

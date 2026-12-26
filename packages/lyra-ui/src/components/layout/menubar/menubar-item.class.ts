@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -312,7 +313,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   private syncLabel = (requireRendered = true): void => {
     const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
     const nodes = slot?.assignedNodes({ flatten: true }) ?? Array.from(this.childNodes).filter(node =>
-      node.nodeType !== 1 || !(node as Element).getAttribute('slot'));
+      node.nodeType !== 1 || !attributeOf(node, 'slot'));
     this.label = composedAccessibilityText(nodes, {
       // Only while this item renders: an unrendered ancestor outside it would otherwise empty an
       // element-wrapped label for good. Author exclusions still prune.

@@ -2,6 +2,10 @@ import type { ComplexAttributeConverter } from 'lit';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { clampDate, localDate } from './calendar-core.js';
 
+/** Internal hook allowing `<lr-date-input>` to sync dynamic day slots synchronously before awaiting updateComplete.
+ * It lives here so that the field does not load the calendar's templates. */
+export const SYNC_DAY_SLOTS = Symbol('lyra.datePicker.syncDaySlots');
+
 /** First weekday column vocabulary shared by `<lr-date-picker>` and `<lr-date-input>`. */
 export type LyraDateFirstDayOfWeek =
   | 'auto'

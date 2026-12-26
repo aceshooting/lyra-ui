@@ -280,7 +280,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   relative dates) needs a matching `parseValue`. Paste (Ctrl/Cmd+V, with `editable`) reads `text/plain` TSV,
   else the first `text/html` table (parsed inert, text only), at most 1,000,000 characters and
   100,000 cells; one value fills the whole range, a block pastes from the range's top-left and clips
-  at the grid edge (no rows are added). Events inside an open editor stay native.
+  at the grid edge (no rows are added). A paste over these limits is refused as a whole, with a
+  localized `paste-limit` notice until the next accepted paste. Events inside an open editor stay native.
 - The editing row scrolled out of the virtual window keeps its draft (the editor returns with it
   when scrolled back) and focus moves to the `body` viewport; a data, sort, filter or column change
   that removes the editing cell cancels the edit. With `cell-selection` and `selection-mode="single"`
@@ -450,7 +451,7 @@ glyph the component resets; rendered only while it has a value), `first-button`,
 and `search-clear`), `search-clear` (clears the global row-search input, replacing the native
 search-cancel glyph the component resets; rendered only while it has a value),
 `select-all-checkbox`, `sort-indicator`,
-`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`.
+`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`, `paste-limit`.
 
 The numbered pager marks the applied page with `page-current`, `aria-current="page"`, and a
 solid brand fill that remains visible when focus moves elsewhere. Activating a numbered button

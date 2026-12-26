@@ -5,15 +5,16 @@ import { FULL_SCOPE, changeScope, changedPaths } from './ci-change-scope.mjs';
 test('lyra-docs sources skip only the lyra-ui runtime lanes and the docs site', () => {
   assert.deepEqual(
     changeScope(['packages/lyra-docs/src/docx/session.ts', 'packages/lyra-docs/scripts/browser-test.mjs', '.changeset/x.md']),
-    { runtime: false, packages: true, docsSite: false },
+    { runtime: false, packages: true, docsSite: false, publicApi: true },
   );
 });
 
 test('contributor text skips the runtime and packed lanes but keeps the docs site', () => {
   for (const path of ['docs/agents/testing.md', 'plugins/lyra-ui/skills/lyra-ui/SKILL.md', 'skills/lyra-ui.skill', 'README.md', 'CONTRIBUTING.md']) {
-    assert.deepEqual(changeScope([path, '.changeset/y.md']), { runtime: false, packages: false, docsSite: true }, path);
+    assert.deepEqual(changeScope([path]), { runtime: false, packages: false, docsSite: true, publicApi: false }, path);
   }
-  assert.deepEqual(changeScope(['.changeset/only.md']), { runtime: false, packages: false, docsSite: false });
+  assert.deepEqual(changeScope(['.changeset/only.md']), { runtime: false, packages: false, docsSite: false, publicApi: true },
+    'a changeset decides the version bump that the public API check verifies');
 });
 
 test('anything else runs every lane', () => {
@@ -56,6 +57,6 @@ test('an unusable base or an unreadable diff yields no change set', () => {
 
 test('map companion sources retain every dependent qualification lane', () => {
   for (const source of ['packages/lyra-map/src/index.ts', 'packages/lyra-map/scripts/build.mjs', 'packages/lyra-map/package.json']) {
-    assert.deepEqual(changeScope([source]), { runtime: true, packages: true, docsSite: true });
+    assert.deepEqual(changeScope([source]), FULL_SCOPE);
   }
 });

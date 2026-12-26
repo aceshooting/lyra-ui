@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Yehlulekile',
   liveToolSteps: 'Amathuluzi asetshenzisiwe: {tools}',
   liveMetrics: 'Kuboniswe ngo-{ms} ms',
+  liveTableRowLimit: 'Kuboniswa imigqa engu-{shown} kwengu-{total}.',
+  liveTableColumnLimit: 'Kuboniswa amakholomu amanani angu-{shown} kwangu-{total}.',
   liveDashboardReady: 'Ideshibhodi ibuyekeziwe: {title}',
   livePanelsUpdated: 'Amaphaneli abuyekeziwe',
   liveProvisional: 'Okusalungiswa: imodeli isalungisa le deshibhodi.',

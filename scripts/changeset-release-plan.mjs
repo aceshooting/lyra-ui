@@ -68,12 +68,23 @@ export function validateCompanionPeerBumps(status, workspacePackages) {
 
 /** Package directories that hold shipped sources; dist/ and the generated root files follow them. */
 const SHIPPED_SOURCE_DIRS = ['src', 'types', 'bin', 'flags', 'protocol'];
+/** Files of single packages that their build turns into, or their tarball ships as, published code. */
+const PACKAGE_SHIPPED_SOURCES = {
+  'lyra-cdn': ['scripts/build.mjs', 'scripts/*.entry.mjs', 'scripts/*.loader.mjs'],
+  'lyra-docs': ['scripts/engine', 'scripts/build-engine.mjs', 'scripts/engine-source.lock.json'],
+  'lyra-flags': ['*.js', '*.d.ts'],
+  'lyra-map': [
+    'UPSTREAM.json', 'scripts/build.mjs', 'scripts/*-transform.mjs', 'scripts/transform-utils.mjs', 'scripts/code-serialization.mjs',
+    'scripts/feature-requirements.mjs', 'scripts/preparation-runtime.mjs', 'scripts/prepared-mutations.mjs',
+  ],
+  'lyra-translations': ['scripts/build.mjs', 'scripts/package-exports.mjs'],
+};
 const UNSHIPPED_SOURCE = /\.(?:test|stories|test-helpers?)\.[cm]?[jt]s$|(?:^|\/)(?:test|fixtures)\//u;
 
 /**
  * Fails closed when a publishable package's shipped source changed since its last release tag but no
  * changeset plans a release for it: its fixes would stay unpublished without anyone noticing.
- * `changedSources(tag, directories)` lists the changed repository paths, or null without the tag.
+ * `changedSources(tag, pathspecs)` lists the changed repository paths, or null without the tag.
  */
 export function validateUnreleasedSources(status, workspacePackages, changedSources) {
   if (!status || !Array.isArray(status.releases)) return;
@@ -83,7 +94,7 @@ export function validateUnreleasedSources(status, workspacePackages, changedSour
     if (!pkg?.name || pkg.private === true || planned.has(pkg.name)) continue;
     const directory = pkg.name.replace(/^@[^/]+\//u, '');
     const tag = `${directory}@${pkg.version}`;
-    const changed = changedSources(tag, SHIPPED_SOURCE_DIRS.map((name) => `packages/${directory}/${name}`))
+    const changed = changedSources(tag, [...SHIPPED_SOURCE_DIRS, ...PACKAGE_SHIPPED_SOURCES[directory] ?? []].map((name) => `packages/${directory}/${name}`))
       ?.filter((file) => !UNSHIPPED_SOURCE.test(file));
     if (!changed) violations.push(`${pkg.name}: release tag ${tag} is missing, so its changes cannot be checked; fetch the tags.`);
     else if (changed.length > 0) violations.push(`${pkg.name}: ${changed.length} shipped source file(s) changed since ${tag}, for example ${changed[0]}.`);

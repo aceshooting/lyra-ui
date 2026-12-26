@@ -74,6 +74,8 @@ export const styles: CSSResultGroup = [
       --_lr-tree-select-tag-font-size: var(--lr-font-size-sm);
       --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
       --_lr-tree-select-indent: var(--lr-tree-select-indent, var(--lr-size-1-25rem));
+      /* Not inherited from a surrounding picker. */
+      --_lr-picker-search-border-color: initial;
       --_lr-picker-search-clear-hover-bg: var(
         --lr-tree-select-search-clear-hover-bg,
         var(--lr-color-brand-quiet)

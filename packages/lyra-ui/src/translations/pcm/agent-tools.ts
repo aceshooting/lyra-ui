@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Download di log',
   terminalHighlightLine: 'Line number {line}',
   terminalOutputTruncated: 'Part of di output no show because e pass di size limit.',
-  schemaViewerIssueLimit: 'Na only di first {count} validation issues dem show.',
   schemaViewerIssueError: 'Wahala:',
   schemaViewerIssueWarning: 'Make you watch out:',
   schemaViewerIssueInfo: 'Make you know:',

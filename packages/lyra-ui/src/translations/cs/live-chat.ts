@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Selhalo',
   liveToolSteps: 'Použité nástroje: {tools}',
   liveMetrics: 'Vykresleno za {ms} ms',
+  liveTableRowLimit: 'Zobrazeno {shown} z {total} řádků.',
+  liveTableColumnLimit: 'Zobrazeno {shown} z {total} sloupců hodnot.',
   liveDashboardReady: 'Přehled byl aktualizován: {title}',
   livePanelsUpdated: 'Panely byly aktualizovány',
   liveProvisional: 'Koncept: model tento přehled ještě upravuje.',

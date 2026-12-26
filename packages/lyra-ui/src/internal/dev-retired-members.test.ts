@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { captureKeyedWarnings } from '../../test/expected-dev-warnings.js';
+import { warnRetiredListener } from './dev-retired-members.js';
 import '../components/lr-chip.js';
 import '../components/lr-chip-group.js';
 import '../components/lr-eval-dataset.js';
@@ -28,6 +29,22 @@ for (const [tag, type, replacement] of [
     expect(String(warnings[0]!.args[0])).to.include(replacement);
   });
 }
+
+it('knows every event the migration ledger lists as removed in this major', async () => {
+  const ledger = (await import(new URL('../../scripts/fixtures/lyra-renames.json', import.meta.url).href) as {
+    default: { profiles: { origin: string; retiredEvents: { tag: string; event: string; replacement: string }[] }[] };
+  }).default;
+  const events = ledger.profiles.find(({ origin }) => origin === 'lyra-v38')!.retiredEvents
+    // Icons and images inside those elements still send an lr-error through them.
+    .filter(({ event }) => event !== 'lr-error');
+  expect(events.length).to.be.greaterThan(40);
+  const warnings = await retired(() => {
+    for (const { tag, event } of events) warnRetiredListener({ localName: tag } as Element, event);
+  });
+  const missing = events.filter(({ tag, event, replacement }) => !warnings.some(({ key, args }) =>
+    key === `lyra-retired:${tag}:event:${event}` && String(args[0]).includes(replacement)));
+  expect(missing.map(({ tag, event }) => `${tag} ${event}`)).to.deep.equal([]);
+});
 
 it('reports a write to the removed sourcePage before and after connection, and does not apply it', async () => {
   for (const [tag, connected] of [['lr-eval-dataset', false], ['lr-thread-list', true]] as const) {

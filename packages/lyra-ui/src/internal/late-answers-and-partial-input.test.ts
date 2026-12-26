@@ -220,13 +220,15 @@ describe('late answers and partial input', () => {
     animation?.cancel();
   });
 
-  it('keeps the label of a checkbox in step with its nested text', async () => {
-    const el = await fixture<LyraCheckbox>(html`<lr-checkbox><span>Ok <b></b></span></lr-checkbox>`);
+  it('shows the label of a checkbox only while it holds text', async () => {
+    const el = await fixture<LyraCheckbox>(html`<lr-checkbox> </lr-checkbox>`);
     const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="label"]')!;
-    const width = label.getBoundingClientRect().width;
-    el.querySelector('b')!.textContent = 'and I agree to the terms';
-    await waitUntil(() => label.getBoundingClientRect().width > width);
-    expect(label.hidden).to.equal(false);
+    const words = [...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE) as Text;
+    expect(label.hidden).to.equal(true);
+    words.data = 'I agree to the terms';
+    await waitUntil(() => !label.hidden && label.getBoundingClientRect().width > 0, 'label shown');
+    words.data = '';
+    await waitUntil(() => label.hidden, 'label hidden again');
   });
 
   it('stops following the styles of a component that no longer surrounds its host', async () => {
@@ -344,12 +346,14 @@ describe('late answers and partial input', () => {
     host.attachShadow({ mode: 'open' }).innerHTML = '<div class="panel" style="overflow: auto; block-size: 20px"><p style="block-size: 90px"></p></div>';
     const glass = new GlassScrollLayer(host, '.panel');
     const panel = host.shadowRoot!.querySelector<HTMLElement>('.panel')!;
+    const markup = panel.outerHTML, listeners: string[] = [];
+    panel.addEventListener = (type: string) => { listeners.push(type); };
     glass.hostUpdated();
     await nextFrame();
     await nextFrame();
     panel.scrollTop = 20;
     await nextFrame();
-    expect(panel.querySelector('[style*="glass"]') === null).to.equal(true);
+    expect([panel.outerHTML, listeners]).to.deep.equal([markup, []]);
     glass.hostDisconnected();
   });
 

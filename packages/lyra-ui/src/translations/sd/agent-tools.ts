@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'لاگ ڊائونلوڊ ڪريو',
   terminalHighlightLine: 'سٽ {line}',
   terminalOutputTruncated: 'سائيز جي حد کان وڌڻ ڪري آئوٽ پٽ جو ڪجهه حصو ڇڏيو ويو.',
-  schemaViewerIssueLimit: 'رڳو پهريون {count} تصديق جا مسئلا ڏيکاريل آهن.',
   schemaViewerIssueError: 'غلطي:',
   schemaViewerIssueWarning: 'خبرداري:',
   schemaViewerIssueInfo: 'نوٽ:',

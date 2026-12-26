@@ -1,5 +1,6 @@
 // Leases the named slots of author-supplied node cards and pushes node state onto them.
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { DEFAULT_FLOW_INPUTS, DEFAULT_FLOW_OUTPUTS } from '../../../internal/flow-model.js';
 import type { LyraOrientation, LyraToolStatus } from '../../../internal/shared-unions.js';
 import type { FlowHandle, FlowNode, FlowRunDecoration } from './flow-types.js';
@@ -77,23 +78,23 @@ export class FlowAuthoredCards {
   private lease(child: Element, nodeId: string): void {
     let lease = this.leases.get(child);
     if (!lease) {
-      const slot = child.getAttribute('slot');
+      const slot = attributeOf(child, 'slot');
       lease = { authoredSlot: slot, appliedSlot: slot, authorOwnsSlot: false };
       this.leases.set(child, lease);
     }
-    if (lease.authorOwnsSlot || child.getAttribute('slot') !== lease.appliedSlot) {
+    if (lease.authorOwnsSlot || attributeOf(child, 'slot') !== lease.appliedSlot) {
       lease.authorOwnsSlot = true;
       return;
     }
     const slot = `node-${nodeId}`;
-    if (child.getAttribute('slot') !== slot) child.setAttribute('slot', slot);
-    lease.appliedSlot = child.getAttribute('slot');
+    if (attributeOf(child, 'slot') !== slot) child.setAttribute('slot', slot);
+    lease.appliedSlot = attributeOf(child, 'slot');
   }
 
   private release(child: Element): void {
     const lease = this.leases.get(child);
     if (!lease) return;
-    if (!lease.authorOwnsSlot && child.getAttribute('slot') === lease.appliedSlot) {
+    if (!lease.authorOwnsSlot && attributeOf(child, 'slot') === lease.appliedSlot) {
       if (lease.authoredSlot === null) child.removeAttribute('slot');
       else child.setAttribute('slot', lease.authoredSlot);
     }

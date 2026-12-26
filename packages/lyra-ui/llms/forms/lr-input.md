@@ -36,7 +36,8 @@ an outside pointer press discards the draft cleanly without emitting events.
 field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
 `lr-number-input keypad` instead. Server-rendered markup holds the field without its pad and with the
-unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated.
+unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated. If their on-demand code cannot
+load, the field works as plain text and tries again when it takes focus or reconnects.
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
@@ -49,7 +50,7 @@ Attribute `input-dir` (`'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, defaul
 
 ### Display masking and formatting hooks
 
-`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits.
+`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits. A letter or digit in the literal text (`+1 (999)`) never swallows the same character typed by the user, and text composed with an input method is formatted when the composition ends.
 
 For custom formatting rules, assign `formatValue?: (value: string) => string` and `parseValue?: (formatted: string) => string` as JavaScript properties. Both are opt-in and leave default behavior unchanged when unset.
 

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: '失败',
   liveToolSteps: '使用的工具：{tools}',
   liveMetrics: '渲染耗时 {ms} ms',
+  liveTableRowLimit: '显示 {total} 行中的 {shown} 行。',
+  liveTableColumnLimit: '显示 {total} 个值列中的 {shown} 个。',
   liveDashboardReady: '仪表板已更新：{title}',
   livePanelsUpdated: '面板已更新',
   liveProvisional: '草稿：模型正在修改此仪表板。',

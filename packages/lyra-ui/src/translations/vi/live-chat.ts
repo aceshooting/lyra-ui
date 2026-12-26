@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Thất bại',
   liveToolSteps: 'Công cụ đã dùng: {tools}',
   liveMetrics: 'Đã hiển thị trong {ms} ms',
+  liveTableRowLimit: 'Đang hiển thị {shown} trên {total} hàng.',
+  liveTableColumnLimit: 'Đang hiển thị {shown} trên {total} cột giá trị.',
   liveDashboardReady: 'Đã cập nhật bảng điều khiển: {title}',
   livePanelsUpdated: 'Đã cập nhật các bảng',
   liveProvisional: 'Bản nháp: mô hình đang chỉnh sửa bảng điều khiển này.',

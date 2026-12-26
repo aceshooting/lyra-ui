@@ -71,13 +71,23 @@ describe('map controls, overlays and locale updates', () => {
   it('shows and announces a part whose code failed to load, until a later use loads it', async () => {
     const { element } = await mount();
     const { view } = (element as unknown as { session: { view: { lazyPart<T>(name: string, work: Promise<T | undefined>): Promise<T | undefined> } } }).session;
-    await view.lazyPart('legend', Promise.resolve(undefined));
+    await view.lazyPart('part', Promise.resolve(undefined));
     await element.updateComplete;
     expect(banner(element)?.textContent).to.equal('A map control could not be loaded');
     await waitUntil(() => sinkTexts('assertive').includes('A map control could not be loaded'), 'announced');
-    await view.lazyPart('legend', Promise.resolve({}));
+    await view.lazyPart('part', Promise.resolve({}));
     await element.updateComplete;
     expect(banner(element) === null).to.equal(true);
+  });
+
+  it('drops the notice of a placeholder or a legend that the loaded map no longer needs', async () => {
+    const { element } = await mount();
+    const { view } = (element as unknown as { session: { view: { lazyParts: { settle(part: string, loaded: boolean): void } } } }).session;
+    for (const part of ['children', 'legend']) {
+      view.lazyParts.settle(part, false);
+      await element.updateComplete;
+      await waitUntil(() => banner(element) === null, part);
+    }
   });
 
   it('paints a configuration error above the map container where a sighted user can read it', async () => {

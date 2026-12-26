@@ -476,13 +476,14 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(invalidActivated).to.deep.equal([null]);
 
-    // RTL scatter swaps ArrowLeft (forward) and ArrowRight (backward).
+    // The plot keeps left-to-right order under RTL, so ArrowRight still moves right.
     el.dir = 'rtl';
     await el.updateComplete;
     const activated: number[] = [];
     el.addEventListener('lr-datum-activate', (e) => activated.push(e.detail.index));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(Number.parseFloat(crosshair.style.transform.slice('translate3d('.length))).to.be.greaterThan(xAt0);
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     expect(activated).to.deep.equal([1]);
 
@@ -549,7 +550,6 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     const state = {
       cursorIndex: 0,
       lastHit: undefined,
-      effectiveDirection: 'ltr' as const,
       locale: 'en',
       emitPoint: (di: number, idx: number) => emitted.push([di, idx]),
       announce: (text: string) => announced.push(text),

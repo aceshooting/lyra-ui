@@ -306,6 +306,10 @@ export class LyraInput extends LyraInputShared {
     return this.mask ? stagedKeypadModule.parseMaskedValue(parsed, this.mask) : parsed;
   }
 
+  protected override get rewritesNativeText(): boolean {
+    return this.hasFormattingHook && stagedKeypadModule !== undefined;
+  }
+
   protected override afterNativeInput(editedText: string, editedCaret: number | null): void {
     if (!this.hasFormattingHook || !stagedKeypadModule) return;
     const input = this.input;
@@ -322,6 +326,7 @@ export class LyraInput extends LyraInputShared {
         editedCaret,
         formatted,
         sample => this.valueFromNativeText(sample),
+        this.mask && typeof this.formatValue !== 'function' ? stagedKeypadModule.maskPrefixLength(this.mask) : 0,
       );
       try {
         input.setSelectionRange(nextCaret, nextCaret);
@@ -352,9 +357,27 @@ export class LyraInput extends LyraInputShared {
     }
   }
 
+  /** A failed load is not repeated by every render: the field stays usable without the keypad and
+   *  formatting until it takes focus or connects again. */
+  private stagedKeypadFailed = false;
+  private loadStagedKeypad = loadStagedKeypadModule;
+  private readonly retryStagedKeypad = (): void => {
+    this.removeEventListener('focus', this.retryStagedKeypad);
+    if (!this.stagedKeypadFailed) return;
+    this.stagedKeypadFailed = false;
+    this.requestUpdate();
+  };
+
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (!stagedKeypadModule && ((this.keypad && TEXT_KEYPAD_TYPES.has(this.type)) || this.hasFormattingHook)) {
-      return loadStagedKeypadModule().then(() => super.scheduleUpdate());
+    if (!stagedKeypadModule && !this.stagedKeypadFailed &&
+        ((this.keypad && TEXT_KEYPAD_TYPES.has(this.type)) || this.hasFormattingHook)) {
+      return this.loadStagedKeypad().then((mod) => {
+        if (!mod) {
+          this.stagedKeypadFailed = true;
+          this.addEventListener('focus', this.retryStagedKeypad);
+        }
+        return super.scheduleUpdate();
+      });
     }
     return super.scheduleUpdate();
   }
@@ -381,6 +404,7 @@ export class LyraInput extends LyraInputShared {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.retryStagedKeypad();
     if (this.stagedKeypadDraft) this.addEventListener('keydown', this.onStagedKeydown);
   }
 

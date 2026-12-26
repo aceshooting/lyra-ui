@@ -31,7 +31,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorSheetShown: 'ሉህ {sheet}',
   xlsxEditorStale: 'የተመን ሉህ ፕሮግራም የተቀመጠውን ፋይል ሲከፍት አዲሱን ውጤት ያሰላል።',
   xlsxEditorFormulaHidden: 'የሉህ ጥበቃ ይህን ቀመር ይደብቃል።',
-  xlsxEditorMacros: 'ማክሮዎች ይጠበቃሉ፣ በፍጹም አይሄዱም።',
+  xlsxEditorMacros: 'ማክሮዎች ይጠበቃሉ፣ በፍጹም አይፈጸሙም።',
   xlsxEditorDiscardQuestion: 'ያልተቀመጡ ለውጦች ይጣሉ?',
   xlsxEditorDiscard: 'ለውጦችን ጣል',
   xlsxEditorKeep: 'አርትዖቱን ቀጥል',

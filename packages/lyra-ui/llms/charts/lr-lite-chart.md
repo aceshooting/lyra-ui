@@ -393,7 +393,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `plotW / labels.length` slot. Bar group width follows from that slot and `barGapRatio` as usual,
   default x-origins stay `plotX + index * barSlotWidth`, and `barX` still overrides each origin — so
   bars can share an external column pitch (e.g. a sibling `<lr-heatmap>`'s cell pitch) without
-  `layout="scroll"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
+  `layout="scroll"`. A bar chart with a fixed slot width is drawn as SVG, also with
+  `renderer="canvas"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
   gridlines span the whole plot, and a pitch too wide for the host is clipped at the chart's edge.
   Under `dir="rtl"` category order stays physical left-to-right exactly like the derived slot (the
   plot starts after the small left-hand pad because the value axis sits on the right), with no

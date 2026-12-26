@@ -443,6 +443,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     // change rebuilds them from the estimate.
     const anchorIndex = !this.follow ? this.rowOffsets.indexAt(base.scrollTop) : -1;
     const anchorSubOffset = anchorIndex >= 0 ? base.scrollTop - this.rowOffsets.offsetOf(anchorIndex) : 0;
+    // Past the last final row the reader is in the interim area, which has no row of its own.
+    const pastRow = anchorSubOffset - this.rowOffsets.heightAt(anchorIndex);
 
     let changed = false;
     if (this.lastMeasuredWidth > 0 && Math.abs(viewportWidth - this.lastMeasuredWidth) >= 1) {
@@ -519,7 +521,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       this.pendingPinToTail = true;
     } else if (anchorIndex >= 0) {
       // Stay inside the same row when it became shorter.
-      const subOffset = Math.min(anchorSubOffset, Math.max(0, this.rowOffsets.heightAt(anchorIndex) - 1));
+      const height = this.rowOffsets.heightAt(anchorIndex);
+      const subOffset = pastRow >= 0 ? height + pastRow : Math.min(anchorSubOffset, Math.max(0, height - 1));
       const nextTop = Math.max(0, this.rowOffsets.offsetOf(anchorIndex) + subOffset);
       if (Math.abs(nextTop - base.scrollTop) >= 1) this.pendingScrollTop = nextTop;
       this.virtualScrollTop = nextTop;

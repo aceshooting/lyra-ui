@@ -172,7 +172,7 @@ const strings: LyraLocaleStrings = {
   geojsonViewFeatureCount: {
     other: 'fitur {count}',
   },
-  geojsonViewMissingMapLibrary: 'Pasang peer maplibre-gl opsional pikeun mintonkeun berkas ieu dina peta. GeoJSON atah dipintonkeun minangka gantina.',
+  geojsonViewMissingMapLibrary: 'Pasang paket maplibre-gl opsional pikeun mintonkeun berkas ieu dina peta. GeoJSON atah dipintonkeun minangka gantina.',
   documentCompareNoVersion: 'Teu aya vérsi nu disadiakeun.',
   documentCompareLabel: 'Babandingan dokumén',
   documentCompareOldVersion: 'Vérsi heubeul',

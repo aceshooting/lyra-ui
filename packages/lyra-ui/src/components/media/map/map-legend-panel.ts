@@ -95,7 +95,9 @@ export class MapLegendPanel {
   }
 
   renderRegion(hasLegendCard: boolean, hasLegendStack: boolean): TemplateResult | typeof nothing {
-    if (isServer || (!hasLegendCard && !hasLegendStack)) return nothing;
+    const unused = !hasLegendCard && !hasLegendStack;
+    if (unused || legendRendererModule) this.session.view.lazyParts.forget('legend');
+    if (isServer || unused) return nothing;
     if (legendRendererModule) {
       return legendRendererModule.renderLegendRegion(this, this.session, this.host, hasLegendCard, hasLegendStack);
     }

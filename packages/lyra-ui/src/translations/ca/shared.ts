@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} visible',
   legendTypeHidden: '{label} amagat',
   jumpToLatest: 'Ves al més recent',
+  schemaViewerIssueLimit: 'Només es mostren els primers {count} problemes de validació.',
   toolParamBooleanUnset: 'No definit',
   loadMore: 'Carrega’n més',
   viewerSearchMatchCount: {
@@ -196,6 +197,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignorat',
   envListLimit: 'Es mostren les primeres {count} entrades; {omitted} més no es mostren.',
   envListValueHidden: 'Valor amagat',
+  entityCardPropertiesLimit: 'Només es mostren les primeres {count} propietats.',
   provenanceEntities: 'Entitats',
   flowItemAnnouncement: '{item} ({index} de {total})',
   neighborDirectionIn: 'Entrant',

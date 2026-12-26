@@ -50,12 +50,12 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'Bu jadvalning sarlavha yoki jami katagi, uni bu yerda oʻzgartirib boʻlmaydi.',
   xlsxEditorPivotCell: 'Bu katak yigʻma jadvalga tegishli.',
   xlsxEditorLockedCell: 'Bu katak varaq himoyasi bilan qulflangan.',
-  xlsxEditorInvalidFormula: 'Bu formula toʻliq emas. Funksiyalarning inglizcha nomlari va argumentlar orasida vergullardan foydalaning.',
+  xlsxEditorInvalidFormula: 'Bu formula toʻliq emas. Funksiyalarning inglizcha nomlaridan foydalaning va argumentlar orasiga vergul qoʻying.',
   xlsxEditorUnsafeFormula: 'Bu formula ish kitobidan tashqaridagi narsaga murojaat qiladi va unga ruxsat yoʻq.',
   xlsxEditorUnsupportedFormula: 'Bunday formulani bu yerda yozib boʻlmaydi.',
   xlsxEditorTooMuch: 'Bir martada koʻpi bilan {cells} katakni, har bir katakda koʻpi bilan {characters} belgi bilan oʻzgartiring.',
   xlsxEditorNothingToUndo: 'Bekor qiladigan narsa yoʻq.',
-  xlsxEditorNothingToRedo: 'Qaytaradigan narsa yoʻq.',
+  xlsxEditorNothingToRedo: 'Qayta bajaradigan narsa yoʻq.',
 };
 
 registerLyraLocale('uz', strings);

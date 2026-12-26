@@ -281,7 +281,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
     this.cleanupPositioner = place(anchor, tooltip, {
       placement: 'top-start',
       ...topLayerPlacement(this.topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
-    });
+    }, () => this.hideTooltip());
   }
 
   override disconnectedCallback(): void {

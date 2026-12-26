@@ -115,18 +115,28 @@ function releasePendingPopup(popup: HTMLElement, pending: PendingVisibility): vo
   popup.style.setProperty('visibility', value, priority);
 }
 
-/** Starts positioning after the shared runtime chunk resolves and remains synchronously disposable. */
-export function deferredPlace(...args: Parameters<AnchoredSurfacePlacement>): () => void {
-  // The same operation without a caller for its readiness: a placement failure keeps the surface
-  // concealed and a later generation retries, just as when the runtime chunk cannot load.
-  return deferredPlaceReady(...args);
+/**
+ * Starts positioning after the shared runtime chunk resolves and remains synchronously disposable.
+ * `onUnavailable` runs when this placement cannot start, because the runtime could not be loaded or
+ * its setup failed. The surface stays concealed then, so the caller has to close it instead of
+ * leaving it open unseen; the next opening tries again.
+ */
+export function deferredPlace(
+  anchor: Element | VirtualAnchor,
+  popup: HTMLElement,
+  options: AnchoredSurfaceOptions | undefined,
+  onUnavailable: () => void,
+): () => void {
+  return deferredPlaceReady(anchor, popup, options, onUnavailable);
 }
 
 /** Adds first-placement readiness for callers whose open lifecycle must wait for real geometry. */
 export function deferredPlaceReady(
-  ...args: Parameters<AnchoredSurfacePlacement>
+  anchor: Element | VirtualAnchor,
+  popup: HTMLElement,
+  options: AnchoredSurfaceOptions = {},
+  onUnavailable?: () => void,
 ): DeferredOperationHandle {
-  const [anchor, popup, options = {}] = args;
   if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
   const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
   let active = true;
@@ -147,6 +157,12 @@ export function deferredPlaceReady(
     settle?.(false);
   }) as DeferredOperationHandle;
   activePlacementByPopup.set(popup, dispose);
+  const fail = (): void => {
+    if (!settle || !active) return;
+    settle(false);
+    settle = undefined;
+    onUnavailable?.();
+  };
 
   void loadAnchoredOverlayRuntime()
     .then((runtime) => {
@@ -167,9 +183,9 @@ export function deferredPlaceReady(
         if (active) cleanup = next;
         else next();
       } catch {
-        settle?.(false);
+        fail();
       }
-    }, () => settle?.(false));
+    }, fail);
 
   dispose.ready = ready;
   return dispose;

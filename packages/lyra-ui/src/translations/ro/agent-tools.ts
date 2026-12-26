@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Descărcați jurnalul',
   terminalHighlightLine: 'Linia {line}',
   terminalOutputTruncated: 'O parte din ieșire a fost omisă deoarece a depășit limita de dimensiune.',
-  schemaViewerIssueLimit: 'Sunt afișate doar primele {count} probleme de validare.',
   schemaViewerIssueError: 'Eroare:',
   schemaViewerIssueWarning: 'Avertisment:',
   schemaViewerIssueInfo: 'Notă:',

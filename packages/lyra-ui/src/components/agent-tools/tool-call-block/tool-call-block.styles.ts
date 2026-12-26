@@ -15,6 +15,12 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     --_lr-tool-call-block-accent: var(--lr-color-text-quiet);
   }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
   :host(:where([status='running'])) {
     --_lr-tool-call-block-accent: var(--lr-color-brand);
   }

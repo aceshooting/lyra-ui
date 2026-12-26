@@ -83,4 +83,24 @@ it('shows a localized failed-import fallback and recovers after clearing the pat
  expect(el.shadowRoot!.querySelector('lr-path-strip')!==null).to.equal(true);
 });
 
+it('asks again for a failed path or details part with the next path or node', async () => {
+ const el=await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer .nodes=${[{id:'a',label:'A'},{id:'b',label:'B'}]}></lr-knowledge-graph-explorer>`);
+ const seam=el as unknown as PathLoader&{loadOptionalDetails():Promise<void>};
+ const loadPath=seam.loadOptionalPath;const loadDetails=seam.loadOptionalDetails;let loads=0;
+ seam.loadOptionalPath=async()=>{loads++;throw new Error('offline');};
+ seam.loadOptionalDetails=async()=>{loads++;throw new Error('offline');};
+ el.path=path;await el.updateComplete;el.requestUpdate();await el.updateComplete;
+ expect(loads).to.equal(1);
+ seam.loadOptionalPath=loadPath;
+ el.path=[{kind:'node',node:{id:'b',label:'B'}}];await el.updateComplete;
+ expect(el.shadowRoot!.querySelector('lr-path-strip')!==null).to.equal(true);
+ el.strings={statusError:'Details unavailable'};el.selectedNodeId='a';await el.updateComplete;
+ expect(el.shadowRoot!.querySelector('p[part="detail-card"]')?.textContent).to.equal('Details unavailable');
+ expect(el.shadowRoot!.querySelector('lr-entity-card')===null).to.equal(true);
+ seam.loadOptionalDetails=loadDetails;
+ el.selectedNodeId='b';await el.updateComplete;
+ expect(el.shadowRoot!.querySelector('lr-entity-card')?.entity?.label).to.equal('B');
+ expect(el.shadowRoot!.querySelector('p[part="detail-card"]')===null).to.equal(true);
+});
+
 });

@@ -22,6 +22,8 @@ export interface TreeRenderState {
   readonly limitText: () => string;
   readonly emptyHeading: () => string;
   readonly sourceSummary: () => string;
+  /** Shown until the code of the provider-backed view has loaded. */
+  readonly sourceLoadNotice: () => TemplateResult;
   readonly localize: (key: 'loading' | 'treeSourceError' | 'noData' | 'retry' | 'expand' | 'collapse') => string;
   readonly onPointerDown: (event: PointerEvent) => void;
   readonly onFocusIn: (event: FocusEvent) => void;
@@ -79,7 +81,7 @@ export function renderTreeTemplate(state: TreeRenderState): TemplateResult {
             );
           },
         })
-      : html``;
+      : state.sourceLoadNotice();
   }
 
   return html`

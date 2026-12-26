@@ -305,13 +305,19 @@ async function withWorkSlot<Result>(context: LoaderContext, task: () => Promise<
 }
 
 /**
- * Constructors of the children a tag composes. A child whose import fails is left to ordinary
- * discovery, which reports and retries it once the host renders it.
+ * Constructors of the children a tag composes. A child the peer policy leaves out is not loaded, and
+ * one whose import fails is left to ordinary discovery, which reports and retries it once the host
+ * renders it.
  */
 async function loadDefinitionChildren(
   tag: AutoloadableTagName,
+  { options, root }: LoaderContext,
 ): Promise<ReadonlyArray<readonly [AutoloadableTagName, CustomElementConstructor]>> {
-  const children = await autoloaderDefinitionChildren(tag);
+  const ownerDocument = ownerDocumentFor(root);
+  const integrationFor = ownerDocument &&
+    autoloaderIntegrationsFor(ownerDocument, options.namesPeers ? options.optionalPeers : undefined);
+  const children = (await autoloaderDefinitionChildren(tag))
+    .filter((child) => isEligible(child, options) || integrationFor?.(child) !== undefined);
   const loads = await Promise.allSettled(
     children.map(async (child) => [child, await loadAutoloaderConstructor(child)] as const),
   );
@@ -354,7 +360,7 @@ async function defineTag(
       // guarantees they exist by importing their registrations first, so define them first too.
       const [constructor, children] = await Promise.all([
         loadAutoloaderConstructor(tag),
-        loadDefinitionChildren(tag),
+        loadDefinitionChildren(tag, context),
       ]);
       if (!context.active) return;
       defineChildren(registry, children);

@@ -994,7 +994,7 @@ export class LyraCombobox<
   get selectionEnd(): number | null { return this.inputEl?.selectionEnd ?? null; }
   set selectionEnd(value: number | null) { if (this.inputEl) this.inputEl.selectionEnd = value; }
   get selectionDirection(): LyraComboboxSelectionDirection | null {
-    return this.inputEl?.selectionDirection as LyraComboboxSelectionDirection | null;
+    return (this.inputEl?.selectionDirection ?? null) as LyraComboboxSelectionDirection | null;
   }
   set selectionDirection(value: LyraComboboxSelectionDirection | null) {
     if (this.inputEl) this.inputEl.selectionDirection = value;

@@ -141,6 +141,8 @@ export class PdfSearchBridge {
     const search = new searchModules.search.PdfSearch(this.host, this.pages, text, this.state, this.navigate);
     this.#text = text;
     this.#search = search;
+    // Another viewer may have loaded the module after this one failed to; the same holds below.
+    this.failures?.forget('text');
     for (const [pageNumber, layer] of this.#layers) {
       search.highlightLayerRef(pageNumber)(layer);
     }
@@ -390,6 +392,7 @@ export class PdfFormsBridge {
     this.#pageGeometries.clear();
     this.#mountedPages.clear();
     this.#controller = controller;
+    this.failures?.forget('forms');
     return controller;
   }
 
@@ -562,6 +565,7 @@ export class PdfAnnotationsBridge {
     this.#signatureRequest = undefined;
     this.#signatureDrawn = false;
     this.#controller = controller;
+    this.failures?.forget('annotations');
     return controller;
   }
 
@@ -703,6 +707,7 @@ export class PdfAnnotationsBridge {
       this.#pendingAnnotationsChanged = true;
     }
     if (this.#needsController()) this.ensureLoaded();
+    else this.failures?.forget('annotations');
     this.#mounted = true;
   }
 

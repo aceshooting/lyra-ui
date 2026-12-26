@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorUnsupportedFormula: 'Rumus jenis ieu teu bisa ditulis di dieu.',
   xlsxEditorTooMuch: 'Robah panglobana {cells} sél sakaligus, kalawan panglobana {characters} karakter unggal sél.',
   xlsxEditorNothingToUndo: 'Euweuh nu bisa dibolaykeun.',
-  xlsxEditorNothingToRedo: 'Euweuh nu bisa dibalikan deui.',
+  xlsxEditorNothingToRedo: 'Euweuh nu bisa dilakukeun deui.',
 };
 
 registerLyraLocale('su', strings);

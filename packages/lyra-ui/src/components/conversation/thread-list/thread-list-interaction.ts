@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
@@ -220,7 +221,7 @@ export class ThreadListInteractionController implements ReactiveController {
   }
 
   private defaultSlottedElements(): Element[] {
-    return Array.from(this.host.element.children).filter((el) => !el.getAttribute('slot'));
+    return Array.from(this.host.element.children).filter((el) => !attributeOf(el, 'slot'));
   }
 
   // Slotted rows need listitem semantics here. Preserve any role the caller supplied.

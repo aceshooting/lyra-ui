@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'ଏହା ଟେବୁଲର ଶୀର୍ଷକ କିମ୍ବା ମୋଟ ସେଲ୍ ଏବଂ ଏଠାରେ ବଦଳାଯାଇପାରିବ ନାହିଁ।',
   xlsxEditorPivotCell: 'ଏହି ସେଲ୍ ଏକ ପିଭଟ୍ ଟେବୁଲର।',
   xlsxEditorLockedCell: 'ଏହି ସେଲ୍ ସିଟ୍ ସୁରକ୍ଷା ଦ୍ୱାରା ଲକ୍ ହୋଇଛି।',
-  xlsxEditorInvalidFormula: 'ଏହି ସୂତ୍ର ସମ୍ପୂର୍ଣ୍ଣ ନୁହେଁ। ଇଂରାଜୀ ଫଙ୍କସନ୍ ନାମ ଏବଂ ଆର୍ଗୁମେଣ୍ଟ ମଧ୍ୟରେ କମା ବ୍ୟବହାର କରନ୍ତୁ।',
+  xlsxEditorInvalidFormula: 'ଏହି ସୂତ୍ର ସମ୍ପୂର୍ଣ୍ଣ ନୁହେଁ। ଇଂରାଜୀ ଫଙ୍କସନ୍ ନାମ ବ୍ୟବହାର କରନ୍ତୁ ଏବଂ ଆର୍ଗୁମେଣ୍ଟଗୁଡ଼ିକ ମଧ୍ୟରେ କମା ଦିଅନ୍ତୁ।',
   xlsxEditorUnsafeFormula: 'ଏହି ସୂତ୍ର ୱର୍କବୁକ୍ ବାହାରର କିଛିକୁ ସୂଚାଏ ଏବଂ ଏହାର ଅନୁମତି ନାହିଁ।',
   xlsxEditorUnsupportedFormula: 'ଏହି ପ୍ରକାରର ସୂତ୍ର ଏଠାରେ ଲେଖାଯାଇପାରିବ ନାହିଁ।',
   xlsxEditorTooMuch: 'ଥରକେ ସର୍ବାଧିକ {cells} ସେଲ୍ ବଦଳାନ୍ତୁ, ପ୍ରତି ସେଲ୍‌ରେ ସର୍ବାଧିକ {characters} ଅକ୍ଷର ସହିତ।',

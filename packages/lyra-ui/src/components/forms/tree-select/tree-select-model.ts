@@ -676,13 +676,13 @@ export function findParentRowIndex(
   return rows.findIndex((candidate) => candidate.node.id === row.node.parentId);
 }
 
-/** Finds the visible index of `row`'s first child when expanded, or `-1`. */
+/** Finds the index of `row`'s first visible child when expanded, or `-1`; a filter can hide earlier ones. */
 export function findFirstChildRowIndex(
   rows: readonly VisibleTreeSelectRow[],
   currentIndex: number,
 ): number {
   const row = rows[currentIndex];
   if (!row || !row.expanded || row.node.children.length === 0) return -1;
-  const firstChildId = row.node.children[0]!.id;
-  return rows.findIndex((candidate) => candidate.node.id === firstChildId);
+  // Rows are in depth-first order, so a visible child directly follows its parent.
+  return rows[currentIndex + 1]?.node.parentId === row.node.id ? currentIndex + 1 : -1;
 }

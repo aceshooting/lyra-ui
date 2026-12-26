@@ -135,14 +135,22 @@ export function resolveNamedDeclaration(graph, module, localName, collection) {
   return undefined;
 }
 
+/** `FormAssociated(Base, valueAdapter, omitted?)`: the extra arguments only shape the form value. */
+function isFormAdapterCall(module, call) {
+  const name = module.imports.get(call.callee.name)?.imported ?? call.callee.name;
+  const [, adapter, omitted] = call.arguments;
+  return name === 'FormAssociated' && call.arguments.length <= 3 && adapter?.type === 'Identifier' &&
+    (omitted === undefined || omitted.type === 'ArrayExpression');
+}
+
 export function resolveBaseClass(graph, module, classDeclaration) {
   let base = classDeclaration.superClass;
   if (
     base?.type === 'CallExpression' &&
     base.callee.type === 'Identifier' &&
     RUNTIME_EVENT_MIXINS.has(module.imports.get(base.callee.name)?.imported ?? base.callee.name) &&
-    base.arguments.length === 1 &&
-    base.arguments[0]?.type === 'Identifier'
+    base.arguments[0]?.type === 'Identifier' &&
+    (base.arguments.length === 1 || isFormAdapterCall(module, base))
   ) {
     base = base.arguments[0];
   }

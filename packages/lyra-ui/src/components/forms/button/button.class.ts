@@ -42,7 +42,7 @@ import {
   type LyraFormValidator,
 } from '../form-validator.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { appendOf, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
+import { appendOf, attributeOf, formElementsOf, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
 import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -58,19 +58,21 @@ let pendingButtonExtras: Set<() => void> | undefined;
 
 function loadButtonExtras(onReady?: () => void): Promise<ButtonExtras | undefined> {
   if (onReady) (pendingButtonExtras ??= new Set()).add(onReady);
+  const settle = (): void => {
+    const callbacks = [...pendingButtonExtras ?? []];
+    pendingButtonExtras = undefined;
+    for (const callback of callbacks) callback();
+  };
   buttonExtrasLoad ??= import('./button-extras-runtime.js').then(
     (mod) => {
       buttonExtras = mod._be;
-      if (pendingButtonExtras) {
-        for (const callback of [...pendingButtonExtras]) {
-          pendingButtonExtras.delete(callback);
-          callback();
-        }
-      }
+      settle();
       return buttonExtras;
     },
     () => {
       buttonExtrasLoad = undefined;
+      // Without the extras each callback only lets its button ask again, and no removed button is kept.
+      settle();
       return undefined;
     },
   );
@@ -82,7 +84,7 @@ function hasDefaultSlotElementChild(host: Element): boolean {
   const childElements = (host as unknown as { children?: HTMLCollection }).children;
   if (!childElements || childElements.length === 0) return false;
   for (let index = 0; index < childElements.length; index += 1) {
-    if (!childElements[index]!.getAttribute('slot')) return true;
+    if (!attributeOf(childElements[index]!, 'slot')) return true;
   }
   return false;
 }
@@ -107,6 +109,8 @@ export type ButtonFormEnctype =
 /** Native `formmethod` vocabulary. `'dialog'` closes an ancestor `<dialog>` instead of submitting. */
 export type ButtonFormMethod = 'get' | 'post' | 'dialog';
 
+/** Native inputs where Enter is not implicit submission from a text field. */
+const NON_TEXT_INPUT = /^(?:button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/;
 const BUTTON_TYPE = /* @__PURE__ */ literalSetConverter<ButtonType>(['button', 'submit', 'reset'], 'button');
 const BUTTON_APPEARANCE = /* @__PURE__ */ literalSetConverter<ButtonAppearance>(
   ['accent', 'filled', 'outlined', 'filled-outlined', 'plain', 'quiet', 'link'],
@@ -955,10 +959,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.implicitForm = next;
     if (next) {
       EventTarget.prototype.addEventListener.call(next, 'keydown', this.onFormKeyDown as EventListener);
-      if (!buttonExtras) {
-        this.buttonExtrasRequested = true;
-        void loadButtonExtras();
-      }
     }
   }
 
@@ -968,7 +968,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private onFormKeyDown = (event: KeyboardEvent): void => {
-    const field = event.target;
     const form = this.implicitForm;
     if (
       !form ||
@@ -982,19 +981,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       event.keyCode === 229 ||
       this.resolvedHref !== null
     ) return;
-    if (buttonExtras) {
-      if (!buttonExtras[3](field) || field.form !== form || buttonExtras[4](form) !== this) return;
-      event.preventDefault();
-      buttonExtras[5](form);
-      return;
-    }
-    const element = field as Element | null;
-    if (!element || element.localName !== 'input' || (element as HTMLInputElement).form !== form) return;
-    void loadButtonExtras().then((extras) => {
-      if (!extras || !this.isConnected || this.implicitForm !== form || this.resolvedHref !== null) return;
-      if (!extras[3](field) || field.form !== form || extras[4](form) !== this) return;
-      extras[5](form);
-    });
+    // Decided at once: unless the key is claimed here, the browser submits a one-field form itself,
+    // without this button.
+    const input = event.target as HTMLInputElement | null;
+    if (
+      input?.localName !== 'input' || input.form !== form || NON_TEXT_INPUT.test(input.type) ||
+      Array.prototype.find.call(formElementsOf(form), (el: { type?: unknown }) => el.type === 'submit') !== this
+    ) return;
+    event.preventDefault();
+    if (!this.actionBarred) this.click();
   };
 
   /** Runs the form action after every listener on the composed click path had its veto turn. */

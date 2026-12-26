@@ -32,7 +32,8 @@ describe('lr-diff-view boundaries', () => {
     failing.newText = newLines.join('\n');
     failHost.append(failing);
     await failing.updateComplete;
-    expect(failing.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(failing.shadowRoot!.querySelector('lr-virtual-list') === null, 'a list that cannot load is not left empty').to.equal(true);
+    expect(failing.shadowRoot!.querySelectorAll('[part~="line"]').length).to.be.greaterThan(259);
     // Restoring loader lets ensureVirtualList() load and register the real lr-virtual-list element.
     Reflect.set(failing, 'loadVirtualList', originalLoader);
     failing.oldText = [...oldLines, 'extra-old'].join('\n');

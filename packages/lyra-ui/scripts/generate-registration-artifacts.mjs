@@ -1,14 +1,14 @@
 import { isMainModule } from './is-main-module.mjs';
 
 // Generates the component-registration imports for the two compatibility entries
-// (`src/all.ts`, `src/ssr/all.ts`), the root-registration allowlist, and package.json#sideEffects
+// (`src/all.ts`, `src/ssr/all.ts`), the server wrappers in `src/ssr`, the root-registration allowlist, and package.json#sideEffects
 // from the authoritative component inventory. The package root (`src/lyra.ts`) is deliberately
 // registration-free and is not written by this script: its named exports stay curated by hand.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveSideEffects, generateSideEffects } from './generate-side-effects.mjs';
-import { ssrRegistrationSpecifier } from './lib/ssr-component-registration.mjs';
+import { ssrRegistrationSpecifier, staleServerWrappers, writeServerWrappers } from './lib/ssr-component-registration.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
@@ -257,6 +257,7 @@ export function checkRegistrationArtifacts(packageDir = defaultPackageDir) {
   if (!existsSync(expected.paths.allowlist) || readFileSync(expected.paths.allowlist, 'utf8') !== expected.allowlist) {
     findings.push('src/internal/root-registration-allowlist.ts is stale');
   }
+  for (const module of staleServerWrappers(expected.artifacts.allTags, packageDir)) findings.push(`${module} is stale`);
   const pkg = JSON.parse(readFileSync(expected.paths.packageJson, 'utf8'));
   if (JSON.stringify(pkg.sideEffects) !== JSON.stringify(expected.sideEffects)) {
     findings.push('package.json#sideEffects is stale');
@@ -269,6 +270,7 @@ export function generateRegistrationArtifacts(packageDir = defaultPackageDir) {
   writeFileSync(expected.paths.allBarrel, expected.allBarrel);
   writeFileSync(expected.paths.ssrAllBarrel, expected.ssrAllBarrel);
   writeFileSync(expected.paths.allowlist, expected.allowlist);
+  writeServerWrappers(expected.artifacts.allTags, packageDir);
   generateSideEffects(packageDir);
   return expected.artifacts;
 }

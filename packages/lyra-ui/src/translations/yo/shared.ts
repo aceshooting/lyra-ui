@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'A ti fi {label} hàn',
   legendTypeHidden: 'A ti fi {label} pamọ́',
   jumpToLatest: 'Lọ sí èyí tó ṣẹ̀ṣẹ̀ dé',
+  schemaViewerIssueLimit: 'Àwọn ìṣòro ìmúdájú àkọ́kọ́ {count} nìkan ni a fi hàn.',
   toolParamBooleanUnset: 'A kò ṣètò',
   loadMore: 'Gbé sí i',
   viewerSearchMatchCount: {
@@ -180,6 +181,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'A kọ̀ sílẹ̀',
   envListLimit: 'Ó ń fi àwọn àkọsílẹ̀ {count} àkọ́kọ́ hàn; a kò fi {omitted} mìíràn hàn.',
   envListValueHidden: 'A fi iye náà pamọ́',
+  entityCardPropertiesLimit: 'Àwọn ohun-ìní àkọ́kọ́ {count} nìkan ni a fi hàn.',
   provenanceEntities: 'Àwọn ohun',
   flowItemAnnouncement: '{item} ({index} nínú {total})',
   neighborDirectionIn: 'Tó ń wọlé',

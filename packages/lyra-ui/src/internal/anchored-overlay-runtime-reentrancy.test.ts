@@ -13,7 +13,10 @@ import {
 
 afterEach(() => __setAnchoredOverlayRuntimeLoaderForTesting(undefined));
 
-for (const [name, place] of [['lean', deferredPlace], ['ready', deferredPlaceReady]] as const) {
+const deferredPlaceLean = (...[anchor, popup, options]: Parameters<typeof deferredPlaceReady>): (() => void) =>
+  deferredPlace(anchor, popup, options, () => undefined);
+
+for (const [name, place] of [['lean', deferredPlaceLean], ['ready', deferredPlaceReady]] as const) {
   it(`releases ${name} placement when its first callback disposes it during setup`, async () => {
     let starts = 0, stops = 0;
     __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
@@ -131,7 +134,7 @@ for (const retained of [false, true]) {
   }
 }
 
-for (const [name, place] of [['lean', deferredPlace], ['ready', deferredPlaceReady], ['session', deferredPlaceSession]] as const) {
+for (const [name, place] of [['lean', deferredPlaceLean], ['ready', deferredPlaceReady], ['session', deferredPlaceSession]] as const) {
   it(`keeps a conceal that ${name} placement cleanup starts re-entrantly`, async () => {
     let started = 0;
     let next: (() => void) | undefined;
@@ -140,7 +143,7 @@ for (const [name, place] of [['lean', deferredPlace], ['ready', deferredPlaceRea
     __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
       place: () => {
         started++;
-        return () => { next ??= deferredPlace(document.createElement('button'), popup); };
+        return () => { next ??= deferredPlace(document.createElement('button'), popup, undefined, () => undefined); };
       },
       trackRect: () => () => undefined,
     }));

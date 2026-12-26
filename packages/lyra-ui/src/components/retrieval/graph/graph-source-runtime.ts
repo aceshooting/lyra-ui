@@ -308,7 +308,8 @@ export class GraphSourceRuntime {
     }
   }
 
-  #captureSourceActionFocus(): void {
+  /** Keeps focus in the navigator when the update removes the control that had it. */
+  captureSourceActionFocus(): void {
     const navigator = this.host.shadowRoot?.querySelector<HTMLElement>('[part="source-navigator"]');
     this.bridge.sourceRestoreFocus = navigator ? captureComposedFocusRepair(navigator, navigator) : null;
     this.#sourceRestorePager = false;
@@ -502,11 +503,11 @@ export class GraphSourceRuntime {
           spellcheck: false,
           autocorrect: 'off',
           onValue: search => this.#setSourceQuery({ ...this.#sourceQuery, search: search.slice(0, 65_536) }),
-        })}</span>`}${this.#sourceQuery.centerKey ? html`<button type="button" part="source-action" @click=${() => { this.#captureSourceActionFocus(); this.#setSourceQuery({ ...this.#sourceQuery, centerKey: null, direction: 'both' }); }}>${this.messages.localize('graphSourceAllRecords')}</button
+        })}</span>`}${this.#sourceQuery.centerKey ? html`<button type="button" part="source-action" @click=${() => { this.captureSourceActionFocus(); this.#setSourceQuery({ ...this.#sourceQuery, centerKey: null, direction: 'both' }); }}>${this.messages.localize('graphSourceAllRecords')}</button
           ><select part="source-direction" aria-label=${this.messages.localize('graphSourceDirection')} .value=${live(this.#sourceQuery.direction)} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.#setSourceQuery({ ...this.#sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}
             ><option value="both">${this.messages.localize('graphSourceBothDirections')}</option><option value="in">${this.messages.localize('neighborDirectionIn')}</option><option value="out">${this.messages.localize('neighborDirectionOut')}</option
           ></select>` : nothing}</div
-      >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.#sourceMissing ? html`<p part="source-status">${this.messages.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.#captureSourceActionFocus(); this.host.requestUpdate(); } }}>${this.messages.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {
+      >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.#sourceMissing ? html`<p part="source-status">${this.messages.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.captureSourceActionFocus(); this.host.requestUpdate(); } }}>${this.messages.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {
         const value = record.value.value;
         const label = value.accessibleLabel || value.label || value.id;
         const selected = this.options.isSelected(record.value.kind === 'node' ? 'node' : 'link', value.id);
@@ -518,7 +519,7 @@ export class GraphSourceRuntime {
           >${record.value.kind === 'node' ? html`<button type="button" part="source-incident" tabindex=${active === record.key ? '0' : '-1'} data-source-incident=${record.key} aria-label=${this.messages.localize('graphSourceIncidentEdges', undefined, { label })}
             @click=${() => {
               if (currentPage() && !state.pending && !bindingError && this.#sourceRows.includes(record)) {
-                this.#captureSourceActionFocus();
+                this.captureSourceActionFocus();
                 this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: 'edges', centerKey: record.key });
               }
             }}>${this.messages.localize('graphSourceIncidentEdges', undefined, { label })}</button>` : nothing}</li>`;

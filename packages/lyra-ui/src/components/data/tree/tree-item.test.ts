@@ -1595,3 +1595,27 @@ describe('lr-tree-item selection paint, disclosure orientation and pointer edges
     }
   });
 });
+
+it('shows a child appended after a move, and one appended while the item was detached', async () => {
+  const tree = await fixture<LyraTree>(html`<lr-tree aria-label="Files"><lr-tree-item id="folder" label="Folder" expanded><lr-tree-item label="First"></lr-tree-item></lr-tree-item><lr-tree-item id="other" label="Other"></lr-tree-item></lr-tree>`);
+  await tree.updateComplete;
+  const add = (parent: LyraTreeItem, label: string): LyraTreeItem => {
+    const child = document.createElement('lr-tree-item') as LyraTreeItem;
+    child.label = label;
+    parent.append(child);
+    return child;
+  };
+  const folder = tree.querySelector<LyraTreeItem>('#folder')!;
+  await folder.updateComplete;
+  const next = document.createElement('div');
+  tree.parentElement!.append(next);
+  next.append(tree);
+  await tree.updateComplete;
+  await folder.updateComplete;
+  const late = add(folder, 'Late');
+  await waitUntil(() => late.slot === 'children' && late.getBoundingClientRect().height > 0, 'a child added after the move');
+  folder.remove();
+  const detached = add(folder, 'Detached');
+  tree.append(folder);
+  await waitUntil(() => detached.slot === 'children' && detached.getBoundingClientRect().height > 0, 'a child added while detached');
+});

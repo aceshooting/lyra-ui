@@ -274,7 +274,7 @@ it('keeps the lean handle concealed until its first real placement', async () =>
   const popup = document.createElement('div');
   popup.style.visibility = 'visible';
 
-  const cleanup = deferredPlace(anchor, popup);
+  const cleanup = deferredPlace(anchor, popup, undefined, () => undefined);
   expect(popup.style.visibility).to.equal('hidden');
   await waitUntil(() => onPlaced !== undefined, 'deferred lean placement did not start');
   expect(popup.style.visibility).to.equal('hidden');
@@ -296,14 +296,14 @@ it('keeps a lean popup concealed after setup fails and lets a replacement placem
   }));
   const anchor = document.createElement('button'), popup = document.createElement('div');
   popup.style.setProperty('visibility', 'visible', 'important');
-  const first = deferredPlace(anchor, popup, { onPlaced: () => { placed++; } });
+  const first = deferredPlace(anchor, popup, { onPlaced: () => { placed++; } }, () => undefined);
   let next: (() => void) | undefined;
   try {
     await waitUntil(() => attempts === 1, 'the positioning runtime rejects setup');
     expect(popup.style.visibility).to.equal('hidden');
     expect(popup.style.getPropertyPriority('visibility')).to.equal('important');
     expect(placed).to.equal(0);
-    next = deferredPlace(anchor, popup, { onPlaced: () => { placed++; } });
+    next = deferredPlace(anchor, popup, { onPlaced: () => { placed++; } }, () => undefined);
     await waitUntil(() => placed === 1, 'replacement geometry is published');
     expect(popup.style.visibility).to.equal('visible');
     expect(popup.style.getPropertyPriority('visibility')).to.equal('important');
@@ -328,9 +328,9 @@ it('does not let an older placement generation reveal a replacement popup', asyn
   const popup = document.createElement('div');
   popup.style.visibility = 'visible';
 
-  const first = deferredPlace(anchor, popup);
+  const first = deferredPlace(anchor, popup, undefined, () => undefined);
   await waitUntil(() => placements.length === 1, 'first placement did not start');
-  const second = deferredPlace(anchor, popup);
+  const second = deferredPlace(anchor, popup, undefined, () => undefined);
   await waitUntil(() => placements.length === 2, 'replacement placements did not start');
   expect(stopped).to.equal(1);
   placements[0]?.();
@@ -352,7 +352,7 @@ it('cancels deferred positioning and rect tracking before an unresolved chunk ca
   __setAnchoredOverlayRuntimeLoaderForTesting(() => pending);
   const target = document.createElement('div');
 
-  deferredPlace(target, target)();
+  deferredPlace(target, target, undefined, () => undefined)();
   deferredTrackRect(target, () => undefined)();
   resolve({
     place: () => {

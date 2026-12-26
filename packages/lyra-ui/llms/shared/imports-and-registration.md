@@ -144,9 +144,10 @@ The entry points, then:
 - **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
   366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
   be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
-  page, and shows its localized fallback when they are missing. A bundler that treats an unresolved
-  dynamic import as an error needs the missing peers marked as external. It is the one import that defeats tree-shaking, so
-  prefer tag imports for smaller bundles.
+  page, and shows its localized fallback when they are missing. Vite, esbuild and
+  webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
+  package needs the peers installed or marked as external. It is the one import that defeats
+  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -364,7 +365,7 @@ independent. Importing it has no side effects or registrations.
   `start()` preflights its currently rendered tree and rejects a traversal-limit failure before
   loading it. Newly rendered shadow content remains under the same cumulative ceilings, but a
   failure found there necessarily follows the parent definition that rendered it.
-- Defining a tag first defines the children it composes, the same set its granular `lr-<tag>.js`
+- Defining a tag first defines the children it composes and that `optionalPeers` allows, the same set its granular `lr-<tag>.js`
   entry registers, so a host can rely on them during its first update. A child whose import fails
   is left to ordinary discovery, which reports and retries it once the host renders it.
 - A discovered element carries `data-lr-autoload-pending` until its class is defined and its first

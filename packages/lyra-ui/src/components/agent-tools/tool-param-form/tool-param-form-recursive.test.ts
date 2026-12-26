@@ -216,10 +216,22 @@ describe('lr-tool-param-form recursive schemas, arrays, patterns, and local $ref
     expect(el.checkValidity()).to.equal(false);
     expect(Boolean(el.errors['broken'])).to.equal(true);
 
-    // Nested-quantifier catastrophic-backtracking pattern fails closed.
+    // A nested quantifier is matched in linear time instead of blocking every keystroke.
     el.schema = {
       type: 'object',
-      properties: { unsafe: { type: 'string', pattern: '(a+)+' } },
+      properties: { nested: { type: 'string', pattern: '^((a)+)+$' } },
+    };
+    const start = performance.now();
+    el.value = { nested: `${'a'.repeat(40)}!` };
+    expect(el.checkValidity()).to.equal(false);
+    el.value = { nested: 'aaaa' };
+    expect(el.checkValidity()).to.equal(true);
+    expect(performance.now() - start).to.be.lessThan(1_000);
+
+    // A pattern that cannot be matched cheaply fails closed.
+    el.schema = {
+      type: 'object',
+      properties: { unsafe: { type: 'string', pattern: '(a+)\\1' } },
     };
     el.value = { unsafe: 'aaaa' };
     expect(el.checkValidity()).to.equal(false);

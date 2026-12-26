@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'यो तालिकाको शीर्षक वा जम्मा कक्ष हो र यहाँ परिवर्तन गर्न सकिँदैन।',
   xlsxEditorPivotCell: 'यो कक्ष पिभट तालिकाको हो।',
   xlsxEditorLockedCell: 'यो कक्ष पानाको सुरक्षाले बन्द गरिएको छ।',
-  xlsxEditorInvalidFormula: 'यो सूत्र पूरा छैन। अङ्ग्रेजी फङ्सन नाम र मानहरूबीच अल्पविराम प्रयोग गर्नुहोस्।',
+  xlsxEditorInvalidFormula: 'यो सूत्र पूरा छैन। अङ्ग्रेजी फङ्सन नाम प्रयोग गर्नुहोस् र आर्गुमेन्टहरूबीच अल्पविराम राख्नुहोस्।',
   xlsxEditorUnsafeFormula: 'यो सूत्रले कार्यपुस्तिकाबाहिरको कुरालाई जनाउँछ र यसलाई अनुमति छैन।',
   xlsxEditorUnsupportedFormula: 'यस प्रकारको सूत्र यहाँ लेख्न सकिँदैन।',
   xlsxEditorTooMuch: 'एक पटकमा बढीमा {cells} कक्ष परिवर्तन गर्नुहोस्, प्रति कक्ष बढीमा {characters} अक्षरसहित।',

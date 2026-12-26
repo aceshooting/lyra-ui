@@ -83,6 +83,7 @@ const MANAGED_ITEM_PROPERTIES = [
 type ManagedItemProperty = (typeof MANAGED_ITEM_PROPERTIES)[number];
 
 interface ManagedItemRecord {
+  ownership: MasonryItemOwnership;
   positioned: boolean;
   lastWidth: number;
   lastHeight: number;
@@ -380,11 +381,13 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       };
       itemOwnership.set(item, shared);
     }
-    const reclaimed = shared.owner !== this;
-    shared.owner = this;
     let record = this.managedItems.get(item);
+    // Another owner wrote or restored the inline styles since this record was made.
+    const reclaimed = shared.owner !== this || record?.ownership !== shared;
+    shared.owner = this;
     if (!record) {
       record = {
+        ownership: shared,
         positioned: false,
         lastWidth: -1,
         lastHeight: -1,
@@ -392,6 +395,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       };
       this.managedItems.set(item, record);
     } else if (reclaimed) {
+      record.ownership = shared;
       record.positioned = false;
       record.lastWidth = -1;
       record.lastHeight = -1;

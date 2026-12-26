@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Sikertelen',
   liveToolSteps: 'Használt eszközök: {tools}',
   liveMetrics: 'Megjelenítési idő: {ms} ms',
+  liveTableRowLimit: '{shown}/{total} sor látható.',
+  liveTableColumnLimit: '{shown}/{total} értékoszlop látható.',
   liveDashboardReady: 'Az irányítópult frissült: {title}',
   livePanelsUpdated: 'A panelek frissültek',
   liveProvisional: 'Vázlat: a modell még dolgozik az irányítópulton.',

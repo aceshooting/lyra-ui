@@ -24,7 +24,7 @@ export const styles = css`
   }
   :host([reveal-on-interaction]) {
     opacity: 0;
-    transition: opacity var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast));
   }
   :host([reveal-on-interaction][data-revealed]) {
     opacity: 1;

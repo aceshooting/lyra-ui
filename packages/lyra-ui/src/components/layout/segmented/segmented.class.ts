@@ -1,4 +1,5 @@
 import { finiteCount } from '../../../internal/numbers.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
@@ -394,7 +395,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     const assigned = (name: string): boolean => {
       const slot = this.renderRoot?.querySelector<HTMLSlotElement>(`slot[name="${name}"]`);
       if (slot) return slot.assignedNodes().length > 0;
-      return Array.from(this.children).some(child => child.getAttribute('slot') === name);
+      return Array.from(this.children).some(child => attributeOf(child, 'slot') === name);
     };
     this.hasNativeLabelAssignment = assigned('label');
     this.hasNativeHintAssignment = assigned('hint');
@@ -571,9 +572,16 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   }
 
   private segmentButtonAt(index: number): HTMLElement | null {
-    return this.renderRoot.querySelector(
-      `[part="segment"][data-index="${index}"]`
-    ) as HTMLElement | null;
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="segment"]')]
+      .find((segment) => this.renderedItemIndex(segment) === index) ?? null;
+  }
+
+  /** The index in `items` of the item a rendered segment shows, or -1. `items` may already hold a
+   *  new order that has not rendered yet, so the value decides, not the rendered position. */
+  private renderedItemIndex(segment: HTMLElement): number {
+    const index = Number(segment.dataset['index']);
+    const value = segment.dataset['value'];
+    return this.items[index]?.value === value ? index : this.items.findIndex((item) => item.value === value);
   }
 
   private tabbableSegment(): HTMLButtonElement | null {
@@ -705,10 +713,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
       (focused?.getAttribute('part') === 'segment'
         ? (focused as HTMLElement)
         : undefined);
-    const index = Number(candidate?.dataset['index']);
-    return Number.isInteger(index) && index >= 0 && index < this.items.length
-      ? index
-      : -1;
+    return candidate ? this.renderedItemIndex(candidate) : -1;
   }
 
   private onBaseClick = (event: MouseEvent): void => {
@@ -716,9 +721,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
     const button = element?.closest<HTMLButtonElement>('[part="segment"]');
     if (!button || button.getRootNode() !== this.renderRoot) return;
-    const index = Number(button.dataset['index']);
-    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return;
-    const item = this.items[index];
+    const item = this.items[this.renderedItemIndex(button)];
     if (!item || item.disabled || this.disabled) return;
     this.select(item);
   };
@@ -730,7 +733,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
       .filter(({ item }) => !item.disabled);
     if (navigable.length === 0) return;
     const focusedIndex = this.keyboardOriginIndex(e);
-    const selectedIndex = this.items.indexOf(this.selectedItem!);
+    let selectedIndex = this.items.indexOf(this.selectedItem!);
+    // Replaced items that have not rendered yet: the selection is still known by its value.
+    if (selectedIndex < 0) selectedIndex = this.items.findIndex((item) => item.value === this.value && !item.disabled);
     const originIndex = focusedIndex >= 0 ? focusedIndex : selectedIndex;
     // A fresh group deliberately makes its first available item the sequential entry point. Its
     // first arrow press selects that entry (the long-standing APG behavior); a consumer that has

@@ -345,3 +345,41 @@ test('direct retirements need no published policy record but never bypass one', 
   malformed.profiles.find(entry => entry.origin === 'lyra-v31').retiredEvents[0].direct = false;
   assertFinding(validateRenameLedgerShape(malformed), /direct must be true when present/);
 });
+
+test('a JSX expression on a lowercase name reaches the property, in every origin and once', () => {
+  const contract = checkedV26();
+  const run = (origin, text, file) => migrateText(text, contract, { file, origin });
+  const codes = (result) => result.warnings.map((entry) => `${entry.warningCode}:${entry.upstreamMember}`);
+  const reported = [
+    ['lyra-v21', 'lr-thread-list', 'size'],
+    ['lyra-v26', 'lr-context-inspector', 'label'],
+    ['lyra-v32', 'lr-token-input', 'delimiter'],
+    ['lyra-v38', 'lr-table', 'rows'],
+    ['lyra-v38', 'lr-tree', 'data'],
+  ];
+  for (const [origin, tag, name] of reported) {
+    const jsx = run(origin, `const el = <${tag} ${name}={value} />;`, 'a.tsx');
+    assert.deepEqual(codes(jsx), [`PROPERTY_CHANGE_REVIEW:${name}`], `${origin} ${tag}`);
+    assert.deepEqual(codes(run(origin, `<${tag} ${name}={value} />`, 'a.svelte')), [`PROPERTY_CHANGE_REVIEW:${name}`], `${origin} ${tag} svelte`);
+    for (const [text, file] of [
+      [`<${tag} ${name}="x"></${tag}>`, 'a.html'],
+      [`<${tag} ${name}={value}></${tag}>`, 'a.html'],
+      [`html\`<${tag} ${name}=\${value}></${tag}>\`;`, 'a.ts'],
+    ]) assert.deepEqual(codes(run(origin, text, file)), [], `${origin} ${file} ${text}`);
+  }
+  const renamed = run('lyra-v21', 'const el = <lr-graph links={value} />;', 'a.tsx');
+  assert.equal(renamed.content, 'const el = <lr-graph edges={value} />;');
+  assert.equal(renamed.changes.length, 1);
+  const twice = run('lyra-v21', 'const el = <lr-graph links={value} edges={other} />;', 'a.tsx');
+  assert.equal(twice.changes.length, 0);
+  assert.deepEqual(codes(twice), ['RENAME_CONFLICT_REVIEW:links']);
+});
+
+test('names in the CSS comments of a script are neither rewritten nor reported', () => {
+  const live = 'lr-attachment-trigger::part(trigger-control)';
+  const old = 'lr-attachment-trigger::part(trigger__control)';
+  for (const [open, close] of [['css`', '`;'], ['html`<style>', '</style>`;']]) {
+    const result = migrateText(`${open}/* ${old} */ ${old} { color: red; }${close}`, checkedV26(), { file: 'a.ts', origin: 'lyra-v21' });
+    assert.equal(result.content, `${open}/* ${old} */ ${live} { color: red; }${close}`);
+  }
+});

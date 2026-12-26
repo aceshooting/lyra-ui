@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'ವಿಫಲವಾಗಿದೆ',
   liveToolSteps: 'ಬಳಸಿದ ಟೂಲ್‌ಗಳು: {tools}',
   liveMetrics: 'ಪ್ರದರ್ಶಿಸಲು ತೆಗೆದುಕೊಂಡ ಸಮಯ: {ms} ms',
+  liveTableRowLimit: '{total} ಸಾಲುಗಳಲ್ಲಿ {shown} ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
+  liveTableColumnLimit: '{total} ಮೌಲ್ಯ ಕಾಲಮ್‌ಗಳಲ್ಲಿ {shown} ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   liveDashboardReady: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ: {title}',
   livePanelsUpdated: 'ಪ್ಯಾನೆಲ್‌ಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ',
   liveProvisional: 'ಕರಡು: ಮಾದರಿ ಈ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಅನ್ನು ಪರಿಷ್ಕರಿಸುತ್ತಿದೆ.',

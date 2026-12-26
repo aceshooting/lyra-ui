@@ -1,5 +1,6 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraPageSource, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
 
@@ -28,7 +29,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_statusSkipped, LYRA_DEFAULT_testResultsCompleteAnnounce, LYRA_DEFAULT_testResultsFailed, LYRA_DEFAULT_testResultsFilterLabel, LYRA_DEFAULT_testResultsInputTooLarge, LYRA_DEFAULT_testResultsLabel, LYRA_DEFAULT_testResultsLimit, LYRA_DEFAULT_testResultsPassed, LYRA_DEFAULT_testResultsRunning, LYRA_DEFAULT_testResultsShownAnnounce, LYRA_DEFAULT_testResultsSkipped, LYRA_DEFAULT_testResultsToggleTest, LYRA_DEFAULT_testResultsUnnamedTest } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_tableLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_tableLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type TestStatus = 'passed' | 'failed' | 'skipped' | 'running';
@@ -166,6 +167,7 @@ export interface LyraTestResultsEventMap {
  * @csspart base - The root wrapper; carries the localized "Test results" `role="group"` semantics
  *   unless a non-empty host `aria-label` already makes the host the overall semantic owner.
  *   Explicit `aria-label=""` remains empty instead of restoring the fallback.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart summary - The status-count strip.
  * @csspart count - One status count; carries `data-status`.
  * @csspart filter - The filter-toggle row.
@@ -212,6 +214,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     details: LYRA_DEFAULT_details,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
@@ -628,6 +631,11 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     step();
   }
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override async getUpdateComplete(): Promise<boolean> {
     let result = await super.getUpdateComplete();
     while (!this.sourceMode && (this.legacyPending || this.legacyNeedsNormalization) && this.isConnected && Boolean(this.ownerDocument?.defaultView)) {
@@ -672,7 +680,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('test-results', this.renderRoot) ?? this.childRegistration;
+    this.childRegistration = this.lazyParts.children('test-results') ?? this.childRegistration;
     const status = this.sourceMode
       ? this.sourcePages.state.pending ? this.localize('loading') : !this.sourcePages.state.result ? this.localize('tableLoadFailed') : ''
       : this.legacyError ? this.localize('testResultsInputTooLarge') : this.legacyPending ? this.localize('loading') : '';
@@ -743,7 +751,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private rebuildDetailSlotNames(): void {
     this.detailSlotNames = new Set(
       [...(this.children ?? [])]
-        .map((child) => child.getAttribute('slot'))
+        .map((child) => attributeOf(child, 'slot'))
         .filter((name): name is string => name !== null),
     );
   }
@@ -921,6 +929,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
           >${run.rows.map(({ value, index }) => this.renderTest(value.suiteId, value.suiteName, value.test, index, 0))}</div
         ></div>`)}
       ${result && !rows.length ? html`<lr-empty part="empty" heading=${this.localize(result.summary!.total ? 'noMatches' : 'noData')}></lr-empty>` : nothing}
+      ${this.loadNotice()}
       <lr-pagination part="source-pagination" format="compact" with-edges .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${this.sourceTotal ?? -1} .disabled=${!result}
         .strings=${this.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => {

@@ -406,6 +406,8 @@ export class ChartLifecycleController {
       .then(() => {
         if (!this.#host.isConnected || !this.#state.usesChartJs) return;
         this.getCanvasRuntime()?.features.syncRenderer();
+        // A spatial source also fails while this code is missing, so it gets another attempt.
+        if (this.#preparedController?.preparedInvalid) this.#model.dirty = true;
         this.#host.requestUpdate('canvasRuntime', null);
       }, () => {
         if (!this.#host.isConnected || !this.#state.usesChartJs) return;
@@ -473,7 +475,7 @@ export class ChartLifecycleController {
     return loadChartPreparedRuntime().then(() => {
       if (!this.#host.isConnected) return false;
       return this.getPreparedController()!.revealSourcePoint(ref);
-    });
+    }, () => false);
   }
 
   materializeAndClearStreamBuffer(keepLabels: boolean, keepDatasets: boolean): void {

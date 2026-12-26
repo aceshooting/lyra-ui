@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: '失敗',
   liveToolSteps: '使用したツール：{tools}',
   liveMetrics: '{ms} ms で描画',
+  liveTableRowLimit: '{total} 行中 {shown} 行を表示しています。',
+  liveTableColumnLimit: '{total} 個の値列のうち {shown} 個を表示しています。',
   liveDashboardReady: 'ダッシュボードを更新しました：{title}',
   livePanelsUpdated: 'パネルを更新しました',
   liveProvisional: '下書き：モデルがこのダッシュボードを修正しています。',

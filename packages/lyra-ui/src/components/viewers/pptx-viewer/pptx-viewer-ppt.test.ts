@@ -37,6 +37,39 @@ it('opens a binary presentation without the peer, and pages and searches it', as
   expect(slides.querySelectorAll('i').length).to.equal(0);
 });
 
+it('opens a binary presentation from an address that does not announce it, without the peer', async () => {
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+  let requested = 0;
+  el.loadRenderer = async () => { requested += 1; return null; };
+  const url = URL.createObjectURL(new Blob([deck()]));
+  try {
+    const settled = Promise.race([oneEvent(el, 'lr-load'), oneEvent(el, 'lr-render-error')]);
+    el.src = url;
+    expect((await settled).type).to.equal('lr-load');
+    expect(requested).to.equal(0);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+
+it('is busy and searches nothing until the presentation has opened, although its first slide shows', async () => {
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+  const loadTextRuntime = el.loadTextRuntime;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  el.loadTextRuntime = async () => { await held; return loadTextRuntime(); };
+  const loaded = oneEvent(el, 'lr-load');
+  el.data = deck();
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="container"]')?.textContent.includes('Opening') === true, 'the first slide');
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-busy')).to.equal('true');
+  expect(await el.search('Point a.b')).to.equal(0);
+  release();
+  await loaded;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-busy')).to.equal('false');
+  expect(await el.search('Point a.b')).to.equal(1);
+});
+
 it('shows a metafile picture as a decoded image', async () => {
   const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
   const loaded = oneEvent(el, 'lr-load');

@@ -249,7 +249,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   editable picker; readonly and disabled pickers preview no pending range or week
 
 PageUp moves to the same day of the previous month, or the nearest enabled day before it (only
-when none exists does it move forward, never back to the current day); PageDown looks forward.
+when none exists does it move forward, never back to the current day); PageDown
+looks forward, and moves back from its target only when nothing after it is enabled.
 Under `forced-colors: active` the keyboard focus ring wins over hover, press, selected, today and
 range outlines.
 

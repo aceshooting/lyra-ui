@@ -1,5 +1,7 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -40,6 +42,7 @@ import { resolveDateSource } from '../../../internal/locale-date.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface ActivityEntry {
@@ -164,6 +167,7 @@ function variantDotPart(variant: LyraVariant): string {
  * @cssprop [--lr-activity-feed-header-hover-bg] - Hover fill of the header.
  * @cssprop [--lr-activity-feed-header-active-bg] - Pressed fill of the header.
  * @csspart limit - Notice of input entries omitted by retention limits.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The outer container.
  * @csspart header - The clickable header (`<button>`).
  * @csspart status-dot - The decorative mode indicator dot; pulses while `mode="live"`.
@@ -224,6 +228,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     activityFeedCompletedSteps: LYRA_DEFAULT_activityFeedCompletedSteps,
     activityFeedInputLimit: LYRA_DEFAULT_activityFeedInputLimit,
     activityFeedLabel: LYRA_DEFAULT_activityFeedLabel,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -509,13 +514,19 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     super.requestUpdate(...args);
   }
 
+  private readonly loadAnnouncements = new AnnouncementSinkController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.loadAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'activity-feed');
+    this.lazyParts.children('activity-feed');
     const explicitRefresh = this.explicitRowRefresh;
     this.explicitRowRefresh = false;
     if (
@@ -873,6 +884,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
     return html`
       <div part="base">
+        ${this.loadNotice()}
         ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
         <button
           part="header"

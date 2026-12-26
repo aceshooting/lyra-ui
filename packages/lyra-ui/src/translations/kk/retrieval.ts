@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Енгізу шегіне жеткендіктен, ой картасының кейбір тақырыптары алынып тасталды.',
   entityDegree: 'Байланыстар',
   entityCommunity: 'Қауымдастық',
-  entityCardPropertiesLimit: 'Тек алғашқы {count} қасиет көрсетіледі.',
   focusInGraph: 'Графта фокустау',
   focusInGraphWithContext: 'Графта фокустау: {label}',
   untitledEntity: 'Атаусыз нысан',

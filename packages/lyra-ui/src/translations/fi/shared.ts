@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} näkyvissä',
   legendTypeHidden: '{label} piilotettu',
   jumpToLatest: 'Siirry uusimpaan',
+  schemaViewerIssueLimit: 'Vain ensimmäiset {count} validointiongelmaa näytetään.',
   toolParamBooleanUnset: 'Ei asetettu',
   loadMore: 'Lataa lisää',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ohitettu',
   envListLimit: 'Näytetään ensimmäiset {count} kohtaa; {omitted} muuta ei näytetä.',
   envListValueHidden: 'Arvo piilotettu',
+  entityCardPropertiesLimit: 'Vain ensimmäiset {count} ominaisuutta näytetään.',
   provenanceEntities: 'Entiteetit',
   flowItemAnnouncement: '{item} ({index}/{total})',
   neighborDirectionIn: 'Saapuvat',

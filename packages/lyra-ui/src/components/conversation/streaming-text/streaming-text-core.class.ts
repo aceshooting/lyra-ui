@@ -6,6 +6,11 @@ import {
   StreamingTextRuntimeBase,
   type LyraStreamingTextEventMap as StreamingTextRuntimeEventMap,
 } from './streaming-text-base.class.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 const markdownElement = unsafeStatic(tag('markdown-core'));
 
@@ -43,7 +48,7 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
  *
  * @customElement lr-streaming-text-core
  * @event lr-content-settled - Fired after newly-coalesced content actually reaches the rendered
- *   DOM (plain-text mode only -- see `<lr-streaming-text>`'s class doc). `detail: null`.
+ *   DOM (in Markdown mode from the composed element -- see `<lr-streaming-text>`'s class doc). `detail: null`.
  * @event lr-link-activate - Passthrough from composed Markdown when a rendered link matches
  *   `internal-link-prefix`; navigation is prevented and `detail: { href }` carries the raw URL.
  * @csspart base - The root container.
@@ -92,6 +97,14 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
  * @since 16.0.0
  */
 export class LyraStreamingTextCore extends StreamingTextRuntimeBase {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   protected readonly lazyChildrenOwner = 'streaming-text-core';
 
   /** Enables source-copy headers in the composed `<lr-markdown-core>`. */

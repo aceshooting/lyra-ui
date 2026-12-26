@@ -21,8 +21,12 @@ export interface LyraChartPreloadResult {
 }
 
 async function preloadBoxPlot(): Promise<boolean> {
-  const { loadBoxPlotPlugin } = await import('./box-plot-loader.js');
-  return (await loadBoxPlotPlugin()) !== null;
+  try {
+    const { loadBoxPlotPlugin } = await import('./box-plot-loader.js');
+    return (await loadBoxPlotPlugin()) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /**

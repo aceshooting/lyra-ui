@@ -265,7 +265,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerErrorNotReadable: 'Kamera je že v uporabi ali je ni bilo mogoče odpreti.',
   barcodeScannerErrorOverconstrained: 'Ta naprava ne podpira zahtevanih nastavitev kamere.',
   barcodeScannerErrorUnsupported: 'Skeniranje s kamero v živo v tem brskalniku ni podprto.',
-  barcodeScannerErrorDecoderUnavailable: 'V tem brskalniku ni na voljo dekodirnik črtnih kod.',
+  barcodeScannerErrorDecoderUnavailable: 'V tem brskalniku ni na voljo nobenega dekodirnika črtnih kod.',
   barcodeScannerErrorDecodeFailed: 'Črtne kode ni bilo mogoče dekodirati.',
   barcodeScannerErrorImageLoadFailed: 'Izbrane slike ni bilo mogoče naložiti.',
   barcodeScannerErrorCamera: 'Kamere ni bilo mogoče zagnati.',

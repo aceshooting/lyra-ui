@@ -341,6 +341,8 @@ const callStatements = {
   'if-for-of': 'if (kinds.length) { for (const kind of kinds) void install(kind); }',
   'labelled': 'outer: for (const kind of kinds) { for (const other of kinds) { if (other) continue outer; install(kind); } }',
   'logical': 'ready && install();',
+  'logical-left': 'install() && ready;',
+  'conditional-test': 'install() ? ready : undefined;',
   'optional-call': 'registry.install?.();',
   'sequence': '(prepare, install());',
   'switch': "switch (mode) { case 'a': break; default: install(); }",

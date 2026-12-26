@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'An nuna {label}',
   legendTypeHidden: 'An ɓoye {label}',
   jumpToLatest: 'Je zuwa na baya-bayan nan',
+  schemaViewerIssueLimit: 'Ana nuna matsalolin tabbatarwa {count} na farko kawai.',
   toolParamBooleanUnset: 'Ba a saita ba',
   loadMore: 'Loda ƙari',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'An yi watsi da shi',
   envListLimit: 'Ana nuna shigarwa {count} na farko; ƙarin {omitted} ba a nuna su ba.',
   envListValueHidden: 'An ɓoye ƙima',
+  entityCardPropertiesLimit: 'Ana nuna siffofi {count} na farko kawai.',
   provenanceEntities: 'Abubuwa',
   flowItemAnnouncement: '{item} ({index} cikin {total})',
   neighborDirectionIn: 'Mai shigowa',

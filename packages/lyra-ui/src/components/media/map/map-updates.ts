@@ -154,6 +154,7 @@ export class MapUpdates {
     const { view, drawing, scene, camera, engine, resources, state, controls, symbols, pointer,
       chrome, anchors, markers, lease } = session;
     if (view.loading || (!view.failure && !session.map)) void view.lazyParts.children('map');
+    else view.lazyParts.forget('children');
     this.#repairActionBarFocus();
     if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') ||
       changed.has('playbackFollowZoom') || changed.has('playbackFollowMinZoom')) {

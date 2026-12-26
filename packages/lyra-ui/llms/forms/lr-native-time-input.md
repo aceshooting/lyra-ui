@@ -13,7 +13,7 @@ Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label
 The Lyra 7 browser-native time field preserved under an explicit tag. It shares the input
 implementation with `lr-input`, always edits a native `type="time"` input (assigning `type` is ignored), and retypes
 `min`/`max` so time-shaped attributes such as `09:00:30` are forwarded verbatim instead of parsed
-as numbers. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
+as numbers; the `min` and `max` properties take strings only, unlike those of `lr-input`. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
 use the segmented `lr-time-input` above.
 
 The `inputMinimum` and `inputMaximum` validation messages format the bound as a local clock

@@ -164,6 +164,29 @@ describe('data-grid editing', () => {
     expect(names(element)[0]).to.equal('Bolt:3:false:s');
   });
 
+  it('refuses a paste over the limits as a whole, and says so until another paste is accepted', async () => {
+    const element = await editableGrid();
+    const notice = () => element.shadowRoot!.querySelector('[part="paste-limit"]')?.textContent ?? null;
+    await focusByKeyboard(cell(element, 0, 0));
+    const before = names(element);
+    expect(element.pasteText(Array.from({ length: 50_001 }, () => 'A\tB').join('\n'))).to.equal(0);
+    await element.updateComplete;
+    expect(names(element)).to.deep.equal(before);
+    expect(notice()).to.equal('The data cannot be displayed because it exceeds the limit of 100,000.');
+    expect(element.shadowRoot!.querySelector('[part="live-region"]')!.textContent).to.equal(notice());
+    await expect(element).to.be.accessible();
+    element.strings = { largeDataLimit: 'Limit: {limit}' };
+    expect(element.pasteText('x'.repeat(1_000_001))).to.equal(0);
+    await element.updateComplete;
+    expect(notice()).to.equal('Limit: 1,000,000');
+    expect(element.pasteText('Washer')).to.equal(1);
+    await element.updateComplete;
+    expect(notice()).to.equal(null);
+    // Exactly the limit is still a complete paste.
+    expect(element.pasteText(Array.from({ length: 50_000 }, () => 'Rivet\t1').join('\n'))).to.equal(6);
+    expect(element.data.map((row) => row.name)).to.deep.equal(['Rivet', 'Rivet', 'Rivet']);
+  });
+
   it('parses locale numbers and rejects unparsable text', async () => {
     const element = await editableGrid();
     element.lang = 'de';

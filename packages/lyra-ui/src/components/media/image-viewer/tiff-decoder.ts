@@ -6,6 +6,14 @@ const MAX_TIFF_PAGES = 200;
 const MAX_TIFF_IFD_ENTRIES = 512;
 const MAX_TIFF_DIMENSION = 16_384;
 const MAX_TIFF_PIXELS = 33_554_432;
+/** One tile, which may be larger than its page. */
+const MAX_TIFF_TILE_PIXELS = 4_096 * 4_096;
+/** Every strip or tile of one page, decoded: eight 16-bit samples for each of the pixels above. */
+const MAX_TIFF_DECODED_BYTES = MAX_TIFF_PIXELS * 16;
+/** Tag values kept for the whole document; pages can point at the same bytes. */
+const MAX_TIFF_TAG_VALUES = 4_000_000;
+const MAX_TIFF_SAMPLES = 8;
+const DEFLATE_INPUT_SLICE_BYTES = 16 * 1024;
 
 const TAG_IMAGE_WIDTH = 256;
 const TAG_IMAGE_LENGTH = 257;
@@ -101,6 +109,7 @@ function readTagNumbers(
   type: number,
   count: number,
   littleEndian: boolean,
+  maxValues = count,
 ): number[] {
   const unitSize = TYPE_SIZES[type];
   if (!unitSize || count === 0) return [];
@@ -112,8 +121,9 @@ function readTagNumbers(
     dataOffset = view.getUint32(entryOffset + 8, littleEndian);
     if (dataOffset + totalBytes > byteLength) throw malformed();
   }
-  const values = new Array<number>(count);
-  for (let i = 0; i < count; i += 1) {
+  const kept = Math.min(count, maxValues);
+  const values = new Array<number>(kept);
+  for (let i = 0; i < kept; i += 1) {
     const pos = dataOffset + i * unitSize;
     if (type === 1 || type === 7) values[i] = view.getUint8(pos);
     else if (type === 3) values[i] = view.getUint16(pos, littleEndian);
@@ -143,6 +153,11 @@ export function parseTiffDocument(buffer: ArrayBuffer): ParsedTiffDocument {
   let ifdOffset = view.getUint32(4, littleEndian);
   const seenOffsets = new Set<number>();
   const pages: TiffPageDescriptor[] = [];
+  let tagValues = 0;
+  const chargeTagValues = (count: number): void => {
+    tagValues += count;
+    if (tagValues > MAX_TIFF_TAG_VALUES) throw new LyraResourceLimitError('The TIFF image contains too many tag values.');
+  };
 
   while (ifdOffset !== 0) {
     if (seenOffsets.has(ifdOffset)) throw malformed('Cyclic TIFF IFD chain.');
@@ -182,6 +197,7 @@ export function parseTiffDocument(buffer: ArrayBuffer): ParsedTiffDocument {
       const count = view.getUint32(entryOffset + 4, littleEndian);
       if (tag === TAG_COLOR_MAP) {
         if (count > 3 * 65_536) throw new LyraResourceLimitError('The TIFF color map is too large.');
+        chargeTagValues(count);
         const vals = readTagNumbers(view, bytes.byteLength, entryOffset, type, count, littleEndian);
         colorMap = Uint16Array.from(vals);
         continue;
@@ -191,6 +207,7 @@ export function parseTiffDocument(buffer: ArrayBuffer): ParsedTiffDocument {
       if (isOffsetTag && count > 65_536) {
         throw new LyraResourceLimitError('The TIFF page contains too many strips or tiles.');
       }
+      if (isOffsetTag) chargeTagValues(count);
       if (
         !isOffsetTag
         && tag !== TAG_IMAGE_WIDTH && tag !== TAG_IMAGE_LENGTH && tag !== TAG_BITS_PER_SAMPLE
@@ -200,7 +217,8 @@ export function parseTiffDocument(buffer: ArrayBuffer): ParsedTiffDocument {
       ) {
         continue;
       }
-      const values = readTagNumbers(view, bytes.byteLength, entryOffset, type, count, littleEndian);
+      const maxValues = isOffsetTag ? count : tag === TAG_BITS_PER_SAMPLE ? MAX_TIFF_SAMPLES : 1;
+      const values = readTagNumbers(view, bytes.byteLength, entryOffset, type, count, littleEndian, maxValues);
       const first = values[0] ?? 0;
       switch (tag) {
         case TAG_IMAGE_WIDTH: width = first; break;
@@ -225,7 +243,10 @@ export function parseTiffDocument(buffer: ArrayBuffer): ParsedTiffDocument {
     if (width > MAX_TIFF_DIMENSION || height > MAX_TIFF_DIMENSION || width * height > MAX_TIFF_PIXELS) {
       throw new LyraResourceLimitError('The TIFF page dimensions exceed limits.');
     }
-    if (samplesPerPixel < 1 || samplesPerPixel > 8) throw malformed();
+    if (samplesPerPixel < 1 || samplesPerPixel > MAX_TIFF_SAMPLES) throw malformed();
+    if (tileWidth > MAX_TIFF_DIMENSION || tileLength > MAX_TIFF_DIMENSION || tileWidth * tileLength > MAX_TIFF_TILE_PIXELS) {
+      throw new LyraResourceLimitError('The TIFF tile dimensions exceed limits.');
+    }
     if (bitsPerSample.length === 1 && samplesPerPixel > 1) {
       bitsPerSample = new Array<number>(samplesPerPixel).fill(bitsPerSample[0]!);
     }
@@ -364,7 +385,17 @@ async function decompressDeflate(input: Uint8Array, expectedBytes: number): Prom
   const stream = new DecompressionStream('deflate');
   const writer = stream.writable.getWriter();
   const reader = stream.readable.getReader();
-  const writePromise = writer.write(input as Uint8Array<ArrayBuffer>).then(() => writer.close());
+  let stopped = false;
+  const writePromise = (async () => {
+    try {
+      for (let offset = 0; offset < input.byteLength && !stopped; offset += DEFLATE_INPUT_SLICE_BYTES) {
+        await writer.write(input.subarray(offset, offset + DEFLATE_INPUT_SLICE_BYTES) as Uint8Array<ArrayBuffer>);
+      }
+      if (!stopped) await writer.close();
+    } finally {
+      writer.releaseLock();
+    }
+  })();
   const output = new Uint8Array(expectedBytes);
   let outPos = 0;
   try {
@@ -377,13 +408,14 @@ async function decompressDeflate(input: Uint8Array, expectedBytes: number): Prom
         outPos += take;
       }
       if (outPos >= expectedBytes && value.byteLength > take) {
-        await reader.cancel().catch(() => undefined);
         throw new LyraResourceLimitError('Decompressed TIFF strip exceeds expected pixel size.');
       }
     }
     await writePromise;
   } catch (error) {
+    stopped = true;
     void writePromise.catch(() => undefined);
+    void reader.cancel().catch(() => undefined);
     throw error;
   } finally {
     reader.releaseLock();
@@ -530,6 +562,18 @@ function writeBlockToRgba(
   }
 }
 
+/**
+ * Refuses a page whose strips or tiles name more compressed or decoded bytes than a real page has:
+ * each one may point at the same bytes, so a small file could otherwise be decoded thousands of times.
+ */
+function assertBlockBudgets(byteCounts: readonly number[], blocks: number, blockBytes: number): void {
+  let compressed = 0;
+  for (let index = 0; index < blocks; index += 1) compressed += byteCounts[index] ?? 0;
+  if (compressed > MAX_TIFF_BYTES || blocks * blockBytes > MAX_TIFF_DECODED_BYTES) {
+    throw new LyraResourceLimitError('The TIFF page expands too far.');
+  }
+}
+
 /** Decodes a single zero-based page of a parsed TIFF document into RGBA pixel data. */
 export async function decodeTiffPage(doc: ParsedTiffDocument, pageIndex: number): Promise<DecodedTiffPage> {
   const page = doc.pages[pageIndex];
@@ -550,6 +594,7 @@ export async function decodeTiffPage(doc: ParsedTiffDocument, pageIndex: number)
     const planeCount = planar ? page.samplesPerPixel : 1;
     const samplesPerBlock = planar ? 1 : page.samplesPerPixel;
     const expectedTileBytes = Math.ceil((page.tileWidth * samplesPerBlock * bps) / 8) * page.tileLength;
+    assertBlockBudgets(page.tileByteCounts, planeCount * tilesPerPlane, expectedTileBytes);
     for (let plane = 0; plane < planeCount; plane += 1) {
       for (let ty = 0; ty < tilesDown; ty += 1) {
         for (let tx = 0; tx < tilesAcross; tx += 1) {
@@ -576,6 +621,7 @@ export async function decodeTiffPage(doc: ParsedTiffDocument, pageIndex: number)
   const stripsPerPlane = Math.ceil(page.height / page.rowsPerStrip);
   const planeCount = planar ? page.samplesPerPixel : 1;
   const samplesPerBlock = planar ? 1 : page.samplesPerPixel;
+  assertBlockBudgets(page.stripByteCounts, planeCount * stripsPerPlane, 0);
 
   for (let plane = 0; plane < planeCount; plane += 1) {
     for (let s = 0; s < stripsPerPlane; s += 1) {

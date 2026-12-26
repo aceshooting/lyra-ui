@@ -52,6 +52,8 @@ export class DocxTextBridge {
     if (this.#runtime) return this.#runtime;
     if (!runtimeModule) return undefined;
     this.#runtime = new runtimeModule.DocxTextRuntime(this.host, this.hooks);
+    // Another viewer may have loaded the module after this one failed to.
+    this.failures?.forget('text');
     return this.#runtime;
   }
 

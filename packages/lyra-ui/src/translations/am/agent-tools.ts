@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'ምዝግቡን አውርድ',
   terminalHighlightLine: 'መስመር {line}',
   terminalOutputTruncated: 'ከመጠን ገደብ በላይ በመሆኑ የውጤቱ አንድ ክፍል ተዘሏል።',
-  schemaViewerIssueLimit: 'የመጀመሪያዎቹ {count} የማረጋገጫ ችግሮች ብቻ ይታያሉ።',
   schemaViewerIssueError: 'ስህተት፦',
   schemaViewerIssueWarning: 'ማስጠንቀቂያ፦',
   schemaViewerIssueInfo: 'ማስታወሻ፦',

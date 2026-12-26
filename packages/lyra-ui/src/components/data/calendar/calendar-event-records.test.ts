@@ -303,3 +303,45 @@ it('handles non-array events inputs safely across month, agenda, and year views'
   expect(root.querySelectorAll('[part="event"]').length).to.equal(1);
   expect(root.querySelector('[part="event"]')?.textContent?.trim()).to.equal('Recovered');
 });
+
+describe('calendar activation while new data waits for its render', () => {
+  const eventA = { date: '2026-07-15', title: 'A' };
+  const eventB = { date: '2026-07-15', title: 'B' };
+  for (const [view, part] of [['month', 'event'], ['agenda', 'agenda-event']] as const) {
+    for (const when of ['before the click', 'in a capturing click listener'] as const) {
+      it(`selects the ${view} event on screen when events change ${when}`, async () => {
+        const el = await fixture<LyraCalendar>(html`<lr-calendar view=${view} view-date="2026-07-01" .events=${[eventA]}></lr-calendar>`);
+        const marker = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+        const titles: string[] = [];
+        el.addEventListener('lr-event-select', (event) => titles.push(event.detail.event.title));
+        const replace = (): void => { el.events = [eventB]; };
+        if (when === 'before the click') replace();
+        else el.addEventListener('click', replace, { capture: true, once: true });
+        marker.click();
+        expect(titles).to.deep.equal(['A']);
+        await el.updateComplete;
+        el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!.click();
+        expect(titles).to.deep.equal(['A', 'B']);
+      });
+    }
+  }
+
+  it('selects the agenda event on screen while another month is pending', async () => {
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view="agenda" view-date="2026-07-01"
+      .events=${[eventA, { date: '2026-08-02', title: 'August' }]}></lr-calendar>`);
+    const titles: string[] = [];
+    el.addEventListener('lr-event-select', (event) => titles.push(event.detail.event.title));
+    el.viewDate = '2026-08-01';
+    el.shadowRoot!.querySelector<HTMLElement>('[part="agenda-event"]')!.click();
+    expect(titles).to.deep.equal(['A']);
+  });
+
+  it('opens the month of the year on screen while another year is pending', async () => {
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2026-07-01"></lr-calendar>`);
+    const months: string[] = [];
+    el.addEventListener('lr-month-select', (event) => months.push(event.detail.viewDate));
+    el.viewDate = '2027-07-01';
+    el.shadowRoot!.querySelector<HTMLElement>('[part="month-select"][data-month-index="2"]')!.click();
+    expect(months).to.deep.equal(['2026-03-01']);
+  });
+});

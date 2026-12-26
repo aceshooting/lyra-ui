@@ -1072,9 +1072,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const { day, minute } = this.pointAt(columns, event.clientX, event.clientY);
     const target = event.currentTarget as HTMLElement;
     this.gesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, target, kind, item, day, minute, moved: false };
-    // Capture is an optimization; without it, window-edge drags may end early.
-    trySetPointerCapture(target, event.pointerId);
+    // Capture is an optimization; without it, window-edge drags may end early. On an event it waits
+    // for the drag threshold: a captured press sends its click to the grid, never to the event.
     if (kind === 'create') {
+      trySetPointerCapture(target, event.pointerId);
       event.preventDefault();
       this.updateCreatePreview(this.gesture, minute);
     }
@@ -1089,8 +1090,17 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < DRAG_THRESHOLD) return;
-    gesture.moved = true;
+    if (!gesture.moved) {
+      gesture.moved = true;
+      if (gesture.kind !== 'create') trySetPointerCapture(gesture.target, gesture.pointerId);
+    }
     this.updateDrag(gesture, event);
+  }
+
+  /** A press that leaves before the threshold keeps its drag, so its release is never missed. */
+  private onPointerLeave(event: PointerEvent): void {
+    const gesture = this.gesture;
+    if (gesture?.pointerId === event.pointerId && gesture.target === event.currentTarget) trySetPointerCapture(gesture.target, gesture.pointerId);
   }
 
   private updateDrag(gesture: SchedulerGesture, event: PointerEvent): void {
@@ -1274,12 +1284,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
             : (day === shown && multi ? 'day-header day-header-active' : 'day-header');
           const date = dayDates[dayIndex]!;
           return html`<button type="button" part=${parts} data-day=${day} data-active=${String(day === shown)} aria-current=${day === today ? 'date' : nothing} aria-pressed=${multi && this.collapsed ? String(day === shown) : nothing}><span part="day-header-weekday">${weekday.format(date)}</span><span part="day-header-date">${dayNumber.format(date)}</span><span class="sr-only">${fullDayLabels[dayIndex]!}</span></button>`;
-        })}</div><div part="all-day-row"><span part="all-day-label">${this.localize('schedulerAllDay')}</span><div part="all-day" style=${styleMap({ '--_lr-scheduler-lanes': String(Math.max(visibleLanes, 1)) })} @pointerdown=${allDayInteractive ? this.onPointerDown : nothing} @pointermove=${allDayInteractive ? this.onPointerMove : nothing} @pointerup=${allDayInteractive ? this.onPointerUp : nothing} @pointercancel=${allDayInteractive ? this.onPointerCancel : nothing} @lostpointercapture=${allDayInteractive ? this.onPointerCancel : nothing} @click=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keydown=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keyup=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusin=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusout=${allDayEventsActive ? this.onDelegatedEvent : nothing}>${shownBars.length === 0 ? nothing : repeat(shownBars, bar => `${bar.key}`, bar => {
+        })}</div><div part="all-day-row"><span part="all-day-label">${this.localize('schedulerAllDay')}</span><div part="all-day" style=${styleMap({ '--_lr-scheduler-lanes': String(Math.max(visibleLanes, 1)) })} @pointerdown=${allDayInteractive ? this.onPointerDown : nothing} @pointermove=${allDayInteractive ? this.onPointerMove : nothing} @pointerup=${allDayInteractive ? this.onPointerUp : nothing} @pointerleave=${allDayInteractive ? this.onPointerLeave : nothing} @pointercancel=${allDayInteractive ? this.onPointerCancel : nothing} @lostpointercapture=${allDayInteractive ? this.onPointerCancel : nothing} @click=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keydown=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keyup=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusin=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusout=${allDayEventsActive ? this.onDelegatedEvent : nothing}>${shownBars.length === 0 ? nothing : repeat(shownBars, bar => `${bar.key}`, bar => {
             const time = this.itemTime(bar.item, false);
             const covers = shown >= days[bar.first]! && shown <= days[bar.last]!;
             // hit-area-exempt: an all-day bar spans its days' columns at the row's text height; the whole bar is the target.
             return html`<button type="button" part=${bar.preview ? 'all-day-event event-preview' : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first} data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)} tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'} style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}>${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
-          })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.onPointerDown : nothing} @pointermove=${this.editable ? this.onPointerMove : nothing} @pointerup=${this.editable ? this.onPointerUp : nothing} @pointercancel=${this.editable ? this.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
+          })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.onPointerDown : nothing} @pointermove=${this.editable ? this.onPointerMove : nothing} @pointerup=${this.editable ? this.onPointerUp : nothing} @pointerleave=${this.editable ? this.onPointerLeave : nothing} @pointercancel=${this.editable ? this.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
             const daySegments = segmentsByDayIndex.get(dayIndex);
             const dayLabel = fullDayLabels[dayIndex]!;
             return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${dayLabel} role="group">${offHours.map(([from, to]) => html`<span part="off-hours" aria-hidden="true" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(from)), '--_lr-scheduler-length': String(toFraction(to) - toFraction(from)) })}></span>`)}${!daySegments?.length ? nothing : repeat(daySegments, segment => segment.key, segment => {

@@ -9,7 +9,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { tag } from '../../../internal/prefix.js';
 import { styles } from './widget-renderer.styles.js';
 import {
@@ -21,6 +20,11 @@ import {
 } from '../../../internal/widget-document.js';
 import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-registry.js';
 import { DEFAULT_WIDGET_TYPE_REGISTRY } from '../../../internal/widget-default-registry.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 // `unsafeStatic()` must return the SAME StaticValue instance for the same tag string on every
 // render -- Lit's static-html caches a call site's expanded template by that instance's identity,
@@ -370,6 +374,14 @@ export interface LyraWidgetRendererEventMap {
  * @since 4.0.0
  */
 export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'document',

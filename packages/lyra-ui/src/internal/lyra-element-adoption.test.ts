@@ -72,6 +72,28 @@ it('preserves existing component styles, caller styles and Lit content across re
   }
 });
 
+it('replaces the inline styles of an inert document with constructed sheets in a live one', async () => {
+  const element = createStyled();
+  const inert = document.implementation.createHTMLDocument('inert');
+  inert.body.append(inert.adoptNode(element));
+  await element.updateComplete;
+  const root = element.shadowRoot!;
+  try {
+    // One authored style in the template, the others are the fallback.
+    expect(root.querySelectorAll('style').length).to.be.greaterThan(1);
+    document.body.append(document.adoptNode(element));
+    element.label = 'moved';
+    await element.updateComplete;
+    expect(root.querySelectorAll('style').length).to.equal(1);
+    expect(root.adoptedStyleSheets.length).to.be.greaterThan(0);
+    expect(root.querySelector('span')!.textContent).to.equal('moved');
+    expect(getComputedStyle(element).paddingTop).to.equal('7px');
+    expect(getComputedStyle(root.querySelector('span')!).color).to.equal('rgb(1, 2, 3)');
+  } finally {
+    element.remove();
+  }
+});
+
 it('keeps nested real virtual-list viewport sizing after its styled parent is adopted', async () => {
   const iframe = await frame();
   const parent = createStyled();

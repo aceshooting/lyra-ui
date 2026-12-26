@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'ইনপুটের সীমা পূর্ণ হওয়ায় মাইন্ড ম্যাপের কিছু বিষয় বাদ দেওয়া হয়েছে।',
   entityDegree: 'সংযোগ',
   entityCommunity: 'কমিউনিটি',
-  entityCardPropertiesLimit: 'শুধু প্রথম {count}টি বৈশিষ্ট্য দেখানো হচ্ছে।',
   focusInGraph: 'গ্রাফে ফোকাস করুন',
   focusInGraphWithContext: 'গ্রাফে ফোকাস করুন: {label}',
   untitledEntity: 'নামহীন সত্তা',

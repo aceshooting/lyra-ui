@@ -69,3 +69,20 @@ it('shows images as their alternative text unless without-images="false" is set'
   el.setAttribute('without-images', 'false');
   await waitUntil(() => body().querySelectorAll('img').length === 1, 'image after the opt-in');
 });
+
+it('streams text messages and streaming text parts, and keeps the body of a part by its id', async () => {
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace streaming-render="plain" .messages=${[
+    { id: 'text', role: 'assistant', status: 'streaming', text: 'Partial' },
+    { id: 'parts', role: 'assistant', parts: [{ id: 'a', type: 'text', text: 'Done' }, { id: 'b', type: 'text', text: 'Partial', state: 'streaming' }] },
+  ]}></lr-agent-workspace>`);
+  const bodies = () => [...el.shadowRoot!.querySelectorAll('lr-markdown-core')];
+  expect(bodies().map(body => [body.streaming, body.streamingRender])).to.deep.equal([[true, 'plain'], [false, 'plain'], [true, 'plain']]);
+  const last = bodies()[2]!;
+  el.messages = [
+    { id: 'text', role: 'assistant', status: 'sent', text: 'Complete' },
+    { id: 'parts', role: 'assistant', parts: [{ id: 'b', type: 'text', text: 'Complete' }] },
+  ];
+  await el.updateComplete;
+  expect(bodies().map(body => [body.streaming, body.content])).to.deep.equal([[false, 'Complete'], [false, 'Complete']]);
+  expect(bodies()[1] === last).to.equal(true);
+});

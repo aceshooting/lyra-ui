@@ -8,6 +8,8 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import {
   LyraElement,
+  type LyraEmitArgs,
+  type LyraEmittedEvent,
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -26,13 +28,14 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { attributeOf, nodeTypeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, childrenOf, localNameOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
 import {
   applyTreeItemOwnerContext,
   childTreeItemOwnerContext,
   fromInteractiveDescendant,
+  TREE_ITEM_CANCEL_REQUEST,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
   TREE_ITEM_RELEASE,
   TREE_ITEM_SYNC_EXPANDED,
@@ -43,6 +46,7 @@ import {
   type TreeItemBulkMotion,
   type TreeBulkMotionStyle,
   type TreeItemOwnerContext,
+  type TreeRowHost,
 } from './tree-owner-controller.js';
 import { TREE_MAX_RENDER_DEPTH, type LyraTreeNodeData } from './tree-types.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
@@ -402,6 +406,35 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private get ownerContext(): TreeItemOwnerContext {
     return treeItemOwnerContext(this);
   }
+
+  /** The windowed tree that acts for this row while the row is in its data but not in the document. */
+  private get unmountedHost(): TreeRowHost | undefined {
+    const { rowHost } = this.ownerContext;
+    return rowHost && !this.parentNode && rowHost.current(this) ? rowHost : undefined;
+  }
+
+  /** Whether the row belongs to a live tree, in the document or as an unmounted row. */
+  private get live(): boolean {
+    return this.isConnected || this.unmountedHost !== undefined;
+  }
+
+  protected override emit<K extends keyof LyraTreeItemEventMap & string>(
+    name: K,
+    ...args: LyraEmitArgs<LyraTreeItemEventMap, K>
+  ): LyraEmittedEvent<LyraTreeItemEventMap, K> {
+    const host = this.unmountedHost;
+    return host
+      ? host.emit(this, name, args[0]) as LyraEmittedEvent<LyraTreeItemEventMap, K>
+      : super.emit(name, ...args);
+  }
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    // An unmounted row does not update, so clearing `lazy` ends its request here.
+    if (args[0] === 'lazy' && this._loading && !this.lazy && this.item?.lazy && this.unmountedHost) {
+      this.finishLazyLoad(this.lazyGeneration, Boolean(this.item.children?.length));
+    }
+  }
   private lifecycleGeneration = 0;
   /** Bumped per committed toggle only, so a listener's nested toggle supersedes this report. */
   private commitGeneration = 0;
@@ -519,7 +552,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       return result;
     }
     const result: LyraTreeItem[] = [];
-    for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
+    for (const child of childrenOf(this)) {
       if (child.localName === itemTag) result.push(child as LyraTreeItem);
     }
     return result;
@@ -532,7 +565,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   }
 
   private isChildItem(node: Node): boolean {
-    return node.nodeType === 1 && (node as Element).localName === tag('tree-item');
+    return nodeTypeOf(node) === 1 && localNameOf(node) === tag('tree-item');
   }
 
   private isDeclarativeLabelNode(node: Node): boolean {
@@ -556,7 +589,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       requireRendered: false,
       shouldPruneNode: (node) => {
         if (this.contains(node)) return false;
-        const target = node.nodeType === 1 ? node as Element : node.parentElement;
+        const target = nodeTypeOf(node) === 1 ? node as Element : parentElementOf(node);
         return target === null || !isAccessibilityVisible(target);
       },
       skipRootAncestorValidation: true,
@@ -602,7 +635,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private assignChildSlots(): void {
     for (const child of this.children) {
       if (!this.isChildItem(child)) continue;
-      if (child.getAttribute('slot') !== CHILDREN_SLOT) child.setAttribute('slot', CHILDREN_SLOT);
+      if (attributeOf(child, 'slot') !== CHILDREN_SLOT) child.setAttribute('slot', CHILDREN_SLOT);
     }
   }
 
@@ -704,7 +737,14 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     super.connectedCallback();
     // The observer is intentionally absent while detached. A reconnect must therefore sample once
     // before relying on future mutations; first connections remain hydration-aware in willUpdate().
-    if (this.hasUpdated) this.sampleLightDomState();
+    if (this.hasUpdated) {
+      this.sampleLightDomState();
+      if (!this.item) {
+        // willUpdate() places children added while detached; otherwise only the observer has to resume.
+        if (Array.from(this.children).some((child) => this.isChildItem(child) && child.slot !== CHILDREN_SLOT)) this.requestUpdate();
+        else this.syncDeclarativeLabelObservation();
+      }
+    }
     if (this.item && this.lazy) this.requestUpdate();
     this.addEventListener('slotchange', this.handleLabelSlotChange);
     this.addEventListener('focusin', this.onOwnedFocus);
@@ -715,14 +755,16 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     this.removeEventListener('focusin', this.onOwnedFocus);
     this.lightChildrenObserver.clear();
     this.lifecycleGeneration++;
-    this.lazyGeneration++;
     this.cancelLifecycleTimer();
     // A press interrupted by removal never delivers its pointerup to the detached toggle.
     this.shadowRoot?.querySelector('[part="toggle"]')?.removeAttribute('data-pressed');
     // Loading is transient request state. A reconnected item can be expanded again to issue a
     // fresh generation, but a response to the detached request must never expand it later.
-    if (this._loading && !this.expansionOwner) this.setExpanded(false);
-    this._loading = false;
+    // A row that only left the window of its tree keeps its request.
+    if (!this._loading || !this.ownerContext.rowHost?.current(this)) {
+      if (this._loading && !this.expansionOwner) this.setExpanded(false);
+      this.cancelLazyLoad(false);
+    }
     this._collapsing = false;
     this.iconRevealed = false;
     super.disconnectedCallback();
@@ -750,6 +792,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** @internal */
   [TREE_ITEM_RELEASE](): void {
     if (this.hasUpdated && !this.isConnected) renderTemplate(nothing, this.renderRoot, this.renderOptions);
+  }
+
+  /** @internal */
+  [TREE_ITEM_CANCEL_REQUEST](): void {
+    this.cancelLazyLoad(false);
   }
 
   /** @internal */
@@ -931,7 +978,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (!this._loading || generation !== this.lazyGeneration) return;
     this._loading = false;
     this.emit('lr-lazy-change', { item: this, loading: false });
-    if (!this.isConnected || this.isDisabled || generation !== this.lazyGeneration || !hasResolvedChildren) return;
+    if (!this.live || this.isDisabled || generation !== this.lazyGeneration || !hasResolvedChildren) return;
     this.commitExpanded(true);
   }
 
@@ -951,7 +998,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (!owner) return;
     const isCurrent = (): boolean =>
       generation === this.lifecycleGeneration &&
-      this.isConnected &&
+      this.live &&
       this.expanded === expanded &&
       this.ownerDocument.defaultView === owner;
     const report = (): void => {
@@ -1083,15 +1130,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    */
   select(): void {
     if (this.isDisabled) return;
-    const retainsFocus = captureFocusContinuity(this);
+    const host = this.unmountedHost;
+    const retainsFocus = captureFocusContinuity(host?.element ?? this);
     this.emit('lr-node-select', { nodeId: this.nodeId });
-    if (retainsFocus()) this.focus();
+    if (!retainsFocus()) return;
+    if (host) host.focus(this);
+    else this.focus();
   }
 
   /** Activates the same row-selection path as a pointer click, with disabled gating. */
   override click(): void {
     if (this.isDisabled) return;
-    const row = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
+    const row = this.hasUpdated ? this.renderRoot.querySelector<HTMLElement>('[part="row"]') : null;
     if (row) row.click();
     else this.select();
   }
@@ -1103,6 +1153,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /** See `cascadeUpdateComplete` and the matching override on `<lr-tree>`. */
   protected override async getUpdateComplete(): Promise<boolean> {
+    // Lit starts updating at the first connection, which an unmounted row may never have had.
+    if (!this.hasUpdated && this.unmountedHost) return true;
     const result = await super.getUpdateComplete();
     const context = this.ownerContext;
     if (
@@ -1196,7 +1248,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private showsBuiltInChevron(): boolean {
     if (this._loading || !this.hasChildren) return false;
     const slotName = this.expanded ? 'expand-icon' : 'collapse-icon';
-    for (const child of this.children) if (child.getAttribute('slot') === slotName) return false;
+    for (const child of this.children) if (attributeOf(child, 'slot') === slotName) return false;
     const context = this.ownerContext;
     return !(this.expanded ? context.expandIcon : context.collapseIcon);
   }

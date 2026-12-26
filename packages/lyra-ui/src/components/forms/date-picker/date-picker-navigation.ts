@@ -188,8 +188,15 @@ function resolveDayGridKey(options: {
       }
       return { kind: 'move', date: next };
     }
-    case 'PageDown':
-      return { kind: 'move', date: firstEnabledFrom(addMonthsClampingDay(options.current, 1), 1) };
+    case 'PageDown': {
+      const target = addMonthsClampingDay(options.current, 1);
+      let next = firstEnabledFrom(target, 1);
+      if (!next) {
+        const backward = firstEnabledFrom(target, -1);
+        next = backward && backward > options.current ? backward : null;
+      }
+      return { kind: 'move', date: next };
+    }
     case 'Home':
       return {
         kind: 'move',

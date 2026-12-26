@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Stáhnout protokol',
   terminalHighlightLine: 'Řádek {line}',
   terminalOutputTruncated: 'Část výstupu byla vynechána, protože překročila limit velikosti.',
-  schemaViewerIssueLimit: 'Zobrazeno je pouze prvních {count} chyb ověření.',
   schemaViewerIssueError: 'Chyba:',
   schemaViewerIssueWarning: 'Upozornění:',
   schemaViewerIssueInfo: 'Poznámka:',

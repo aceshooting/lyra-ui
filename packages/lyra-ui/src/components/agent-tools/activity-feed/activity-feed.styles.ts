@@ -25,6 +25,12 @@ export const styles: CSSResultGroup = [
       --_lr-panel-header-hover-bg: var(--lr-activity-feed-header-hover-bg);
       --_lr-panel-header-active-bg: var(--lr-activity-feed-header-active-bg);
     }
+  [part='load-error'] {
+    margin: 0;
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
     :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='entry'],
     :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) lr-virtual-list::part(entry) {
       padding: var(

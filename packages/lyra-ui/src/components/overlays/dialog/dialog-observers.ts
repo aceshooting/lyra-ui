@@ -1,4 +1,5 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { attributeOf, getRootNodeOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { labelledByReferences } from '../../../internal/visible-text.js';
 import { idReferenceRecordsMatter } from '../../../internal/id-reference-records.js';
 
@@ -79,7 +80,7 @@ export class DialogHeadingObserver {
     for (const child of this.host.children) {
       children.push(child);
       observer.observe(child, { attributes: true, attributeFilter: ['slot'] });
-      if (!heading && child.getAttribute('slot') === null && child.matches(DIALOG_HEADING_SELECTOR)) {
+      if (!heading && attributeOf(child, 'slot') === null && matchesOf(child, DIALOG_HEADING_SELECTOR)) {
         heading = child as HTMLElement;
       }
     }
@@ -96,7 +97,7 @@ export class DialogHeadingObserver {
     const { ids, elements } = labelledByReferences(heading);
     if (ids.size > 0 || elements.length > 0) {
       const roots = new Set<Node>([heading.getRootNode()]);
-      for (const element of elements) roots.add(element.getRootNode());
+      for (const element of elements) roots.add(getRootNodeOf(element));
       this.references = new OwnedMutationObserver(this.host, (records) => {
         if (idReferenceRecordsMatter(records, ids, new Set(elements), roots)) this.handleMutation();
       });

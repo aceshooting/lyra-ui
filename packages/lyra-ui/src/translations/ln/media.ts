@@ -238,7 +238,7 @@ const strings: LyraLocaleStrings = {
   barcodeScannerLabel: 'Scanner ya code-barres',
   barcodeScannerControls: 'Ba contrôles ya scanner',
   barcodeScannerStart: 'Banda caméra',
-  barcodeScannerStop: 'Telema caméra',
+  barcodeScannerStop: 'Telemisa caméra',
   barcodeScannerPause: 'Telemisa scan mwa moke',
   barcodeScannerResume: 'Bandela scan lisusu',
   barcodeScannerSwitchCamera: 'Bongola caméra',

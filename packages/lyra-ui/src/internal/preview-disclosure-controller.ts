@@ -42,7 +42,7 @@ export class PreviewDisclosureController {
     this.#cleanupPositioner = deferredPlace(anchor, surface, {
       placement: 'top-start',
       strategy: resolveEffectivePositioningStrategy(host, undefined, 'fixed'),
-    });
+    }, () => this.closeNow());
     this.#overlayHandle = activateNonmodalOverlay({
       host,
       panel: () => panel() ?? null,

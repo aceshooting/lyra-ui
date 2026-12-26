@@ -86,7 +86,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Xi temi tħallew barra għax intlaħaq limitu tal-input.',
   entityDegree: 'Konnessjonijiet',
   entityCommunity: 'Komunità',
-  entityCardPropertiesLimit: 'Qed jintwerew biss l-ewwel {count} proprjetajiet.',
   focusInGraph: 'Iffoka fil-graff',
   focusInGraphWithContext: 'Iffoka fil-graff: {label}',
   untitledEntity: 'Entità bla titlu',

@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'ناڪام ٿيو',
   liveToolSteps: 'استعمال ڪيل ٽول: {tools}',
   liveMetrics: '{ms} ms ۾ ڏيکاريو ويو',
+  liveTableRowLimit: '{total} مان {shown} قطارون ڏيکاريون پيون وڃن.',
+  liveTableColumnLimit: '{total} مان {shown} قدر ڪالم ڏيکاريا پيا وڃن.',
   liveDashboardReady: 'ڊيش بورڊ اپڊيٽ ٿيو: {title}',
   livePanelsUpdated: 'پينل اپڊيٽ ٿي ويا آهن',
   liveProvisional: 'مسودو: ماڊل هن ڊيش بورڊ ۾ سڌارا آڻي رهيو آهي.',

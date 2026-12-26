@@ -47,7 +47,7 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentWorkspaceContext, LYRA_DEFAULT_agentWorkspaceConversation, LYRA_DEFAULT_agentWorkspaceDetails, LYRA_DEFAULT_agentWorkspaceEmpty, LYRA_DEFAULT_agentWorkspaceGrounding, LYRA_DEFAULT_agentWorkspaceInputLimit, LYRA_DEFAULT_agentWorkspaceLabel, LYRA_DEFAULT_agentWorkspaceRetrieval, LYRA_DEFAULT_agentWorkspaceRun, LYRA_DEFAULT_agentWorkspaceTools, LYRA_DEFAULT_composerPlaceholder } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Generic control-state events of the built-in children, which would otherwise read as the
@@ -163,7 +163,7 @@ const INPUT_LIMIT_PROPERTIES = Object.keys(INPUT_LIMIT_LABELS) as ReadonlyArray<
  * @event lr-run-cancel - Forwarded from the built-in agent run.
  * @event lr-run-retry - Forwarded from the built-in agent run.
  * @event lr-render-error - Forwarded from composed message renderers (including `fenceRenderers` failures on `message.text` and `message.parts`). `detail: { error }`.
- * @csspart input-limit - Original collection admission-loss notices.
+ * @csspart input-limit - Notices for collections of which only a part is kept or shown.
  * @cssprop [--lr-agent-workspace-radius] - Corner radius of the base surface.
  * @cssprop [--lr-agent-workspace-bg] - Background color of the base surface.
  * @cssprop [--lr-agent-workspace-border-color] - Border color of the base surface.
@@ -192,6 +192,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     agentWorkspaceContext: LYRA_DEFAULT_agentWorkspaceContext,
     agentWorkspaceConversation: LYRA_DEFAULT_agentWorkspaceConversation,
     agentWorkspaceDetails: LYRA_DEFAULT_agentWorkspaceDetails,
@@ -239,7 +240,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Forwarded to each message's `<lr-message-parts>`; see `lr-markdown`'s `streamingRender`. */
+  /** Forwarded to each message's Markdown; see `lr-markdown`'s `streamingRender`. A message with only
+   *  `text` streams while its `status` is `'streaming'`. */
   @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
 
   /** Shows every image of the built-in messages as its alternative text, so that text written by a
@@ -412,6 +414,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
   private lastInputNotice = '';
+  private lastMessagesWindowed = false;
   private inputNoticeMounted = false;
 
   override connectedCallback(): void {
@@ -449,18 +452,30 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     if (!this.withoutDetails && !this.slots.hasResolved('details') && this.hasBuiltInDetails) {
       ensureLazyChildren(this, 'agent-workspace');
     }
-    const notice = this.inputLimitMessages().join(' ');
+    // The transcript's window moves with every message, so only its start is announced.
+    const windowed = this.hiddenMessageCount > 0;
+    const notice = this.inputLimitMessages(windowed && this.lastMessagesWindowed).join(' ');
+    this.lastMessagesWindowed = windowed;
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
     this.lastInputNotice = notice;
     this.inputNoticeMounted = true;
   }
 
-  private inputLimitMessages(): string[] {
+  /** Earlier messages that the built-in transcript does not render. */
+  private get hiddenMessageCount(): number {
+    return this.slots.hasResolved('messages') ? 0 : this.messageWindowOffsetFor(this.effectiveMessages);
+  }
+
+  private inputLimitMessages(withoutMessages = false): string[] {
     const format = getNumberFormat(this.effectiveLocale);
     return INPUT_LIMIT_PROPERTIES.flatMap((property) => {
+      if (withoutMessages && property === 'messages') return [];
       const loss = publicCollectionTruncation(this, property);
-      return loss ? [this.localize('agentWorkspaceInputLimit', undefined, {
-        collection: this.localize(INPUT_LIMIT_LABELS[property]), count: format.format(loss.retained), total: format.format(loss.source),
+      const windowed = property === 'messages' && this.hiddenMessageCount > 0;
+      const retained = windowed ? MAX_RENDERED_MESSAGES : loss?.retained;
+      return retained !== undefined ? [this.localize('agentWorkspaceInputLimit', undefined, {
+        collection: this.localize(INPUT_LIMIT_LABELS[property]), count: format.format(retained),
+        total: format.format(loss?.source ?? this.effectiveMessages.length),
       })] : [];
     });
   }
@@ -603,6 +618,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
       ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender} .withoutImages=${this.withoutImages} .fenceRenderers=${this.fenceRenderers}></lr-message-parts>`
       : html`<lr-markdown .strings=${this.strings} .withoutImages=${this.withoutImages} .fenceRenderers=${this.fenceRenderers}
           .content=${message.text ?? ''}
+          .streaming=${message.status === 'streaming'}
+          .streamingRender=${this.streamingRender}
           @lr-highlight-activate=${this.stopOwnedEvent}
           @lr-text-select=${this.stopOwnedEvent}
           @lr-anchor-result=${this.stopOwnedEvent}

@@ -1,4 +1,4 @@
-import { hasCfbfMagic } from '../../../internal/file-signatures.js';
+import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -709,12 +709,19 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    if (isMsgHint(response, this.src, this.name)) {
+    // The bytes decide the format, because an Outlook message needs no mail parser peer. Only an
+    // announced internet message is refused before its body is downloaded.
+    if (hasFormatHint(response, this.src, this.name, ['.eml'], ['message/rfc822'])) {
+      const { PostalMime } = await loadEmailDeps();
+      if (this.sourceHost.isStale(token)) return;
+      if (!PostalMime) this.failMissingParser();
+    }
+    const buffer = await this.sourceHost.readArrayBuffer(response);
+    if (this.sourceHost.isStale(token)) return;
+    this.acquiringMessage = false;
+    if (isMsgHint(response, this.src, this.name) || hasCfbfMagic(new Uint8Array(buffer))) {
       const DOMPurify = await loadEmailSanitizer();
       if (this.sourceHost.isStale(token)) return;
-      const buffer = await this.sourceHost.readArrayBuffer(response);
-      if (this.sourceHost.isStale(token)) return;
-      this.acquiringMessage = false;
       const { parseMsgBuffer } = await import('./msg-parser.js');
       if (this.sourceHost.isStale(token)) return;
       const msg = parseMsgBuffer(buffer);
@@ -730,32 +737,20 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     }
     const { PostalMime, DOMPurify } = await loadEmailDeps();
     if (this.sourceHost.isStale(token)) return;
-    if (!PostalMime) {
-      throw new LyraUserFacingError(
-        this.localize('emailViewerMissingParser'),
-        (localize) => localize('emailViewerMissingParser'),
-      );
-    }
-    const buffer = await this.sourceHost.readArrayBuffer(response);
+    if (!PostalMime) return this.failMissingParser();
+    const rawParsed: unknown = await PostalMime.parse(buffer);
     if (this.sourceHost.isStale(token)) return;
-    this.acquiringMessage = false;
-    let rawParsed: unknown;
-    if (hasCfbfMagic(new Uint8Array(buffer))) {
-      const { parseMsgBuffer } = await import('./msg-parser.js');
-      if (this.sourceHost.isStale(token)) return;
-      const msg = parseMsgBuffer(buffer);
-      rawParsed = {
-        ...msg,
-        to: [...msg.to, ...msg.cc],
-      };
-    } else {
-      rawParsed = await PostalMime.parse(buffer);
-      if (this.sourceHost.isStale(token)) return;
-    }
     const result = this.finalizeParsed(rawParsed, token, DOMPurify);
     if (result && !this.sourceHost.isStale(token)) {
       this.fetchState = { kind: 'loaded', ...result };
     }
+  }
+
+  private failMissingParser(): never {
+    throw new LyraUserFacingError(
+      this.localize('emailViewerMissingParser'),
+      (localize) => localize('emailViewerMissingParser'),
+    );
   }
 
   private finalizeParsed(

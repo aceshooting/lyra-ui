@@ -1,4 +1,5 @@
 import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
+import { assignedSlotOf, getRootNodeOf, parentNodeOf, safeNodeType, shadowRootHostOf } from '../../../internal/safe-dom-read.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { adoptChartSyncStyles } from './chart-sync-style-adoption.js';
@@ -86,7 +87,7 @@ export class ChartSyncController {
     const roots = new Set<EventTarget>([doc]);
     if (this.host.shadowRoot) roots.add(this.host.shadowRoot);
     for (let node: Node | null = this.host; node; node = this.composedParent(node)) {
-      roots.add(node.getRootNode());
+      roots.add(getRootNodeOf(node));
     }
     const next = [...roots];
     if (
@@ -212,8 +213,7 @@ export class ChartSyncController {
     if (event.key === 'Escape' && !shouldIgnoreNavigationKey(event)) this.clear();
   };
   private composedParent(node: Node): Node | null {
-    return (node as Element).assignedSlot ?? node.parentNode ??
-      (node.nodeType === 11 ? (node as ShadowRoot).host ?? null : null);
+    return assignedSlotOf(node) ?? parentNodeOf(node) ?? shadowRootHostOf(node);
   }
 
   private includesComposed(ancestor: Node, descendant: Node): boolean {
@@ -227,7 +227,7 @@ export class ChartSyncController {
     // Nothing to move or clear while idle; scrolling must not repaint every synchronized chart.
     if (!this.shown && (!this.group?.active || this.group.frame !== undefined)) return;
     const target = event.target as Node | null;
-    if (target && typeof target.nodeType === 'number' &&
+    if (target && safeNodeType(target) !== undefined &&
       (target === this.document || this.includesComposed(target, this.host) || this.includesComposed(this.host, target))) {
       this.clear();
       this.receive();
@@ -235,7 +235,7 @@ export class ChartSyncController {
   };
   private readonly onBlur = (event: FocusEvent): void => {
     const target = event.relatedTarget as Node | null;
-    if (target && typeof target.nodeType === 'number' && (this.isNavigationTarget ? this.isNavigationTarget(target) : this.includesComposed(this.host, target))) return;
+    if (target && safeNodeType(target) !== undefined && (this.isNavigationTarget ? this.isNavigationTarget(target) : this.includesComposed(this.host, target))) return;
     this.clear();
   };
 

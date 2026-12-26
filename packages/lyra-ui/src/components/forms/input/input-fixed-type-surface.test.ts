@@ -14,7 +14,7 @@ const cases = [
   ['lr-recurrence-input', 'text', '0 9 * * MON'],
 ] as const;
 
-// An authored type (or password attribute) on a fixed-type field stays inert since 39.0.0.
+// An authored type (or password attribute) on a fixed-type field stays inert.
 for (const [tag] of cases) for (const name of ['type', 'password-toggle', 'password-visible']) expectStaleAttribute(tag, name);
 
 const native = (el: Element): HTMLInputElement => el.shadowRoot!.querySelector('input')!;

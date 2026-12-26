@@ -459,3 +459,21 @@ it('strips non-hash href and xlink:href attributes in fragmentFromSanitized defe
   expect(fragment?.querySelector('a')?.hasAttribute('href')).to.equal(false);
   expect(fragment?.querySelector('svg a')?.hasAttribute('xlink:href')).to.equal(false);
 });
+
+it('keeps ordinary text that mentions url( and still rebases SVG references', async () => {
+  const original = window.fetch;
+  window.fetch = (async () => response(`<p title="Uses CSS url(icon.svg)" data-tip="libcurl(3)"><a href="#paint" aria-label="Read curl(1) examples">curl</a></p>
+    <svg aria-label="curl(1)"><linearGradient id="paint"></linearGradient><rect fill="url(#paint)" stroke="url(#gone)"></rect></svg>`)) as typeof window.fetch;
+  try {
+    const el = await fixture<LyraInclude>(html`<lr-include src="https://example.test/curl.html"></lr-include>`);
+    await waitUntil(() => el.querySelector('rect') !== null);
+    expect(el.querySelector('p')!.title).to.equal('Uses CSS url(icon.svg)');
+    expect(el.querySelector('p')!.dataset['tip']).to.equal('libcurl(3)');
+    expect(el.querySelector('a')!.getAttribute('aria-label')).to.equal('Read curl(1) examples');
+    expect(el.querySelector('svg')!.getAttribute('aria-label')).to.equal('curl(1)');
+    expect(el.querySelector('rect')!.getAttribute('fill')).to.equal(`url(#${el.querySelector('linearGradient')!.id})`);
+    expect(el.querySelector('rect')!.hasAttribute('stroke')).to.equal(false);
+  } finally {
+    window.fetch = original;
+  }
+});

@@ -1,5 +1,6 @@
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -30,7 +31,7 @@ import { containShadowChildEvents } from '../../../internal/child-event-containm
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_evaluationDashboardLabel, LYRA_DEFAULT_evaluationDashboardMetricUnavailable, LYRA_DEFAULT_evaluationDashboardNoRuns, LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type EvaluationMetricFormat = 'number' | 'percent' | 'milliseconds' | 'currency';
@@ -74,6 +75,7 @@ function ownMetricValue(run: AgentEvaluationDashboardRun, metricId: string): num
  *   `detail: { metricId }`.
  * @event lr-run-activate - A run row was activated. `detail: { runId, run }`.
  * @csspart base - The root dashboard wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart heading - The visible heading.
  * @csspart metrics - The metric-card grid.
  * @csspart metric - One metric card. At most the first 100 metrics render as cards, plus the active one.
@@ -100,6 +102,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     agentRunStatusCancelled: LYRA_DEFAULT_agentRunStatusCancelled,
     agentRunStatusCollecting: LYRA_DEFAULT_agentRunStatusCollecting,
     agentRunStatusDone: LYRA_DEFAULT_agentRunStatusDone,
@@ -187,13 +190,18 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);
   }
   private readonly localizeBound = this.localize.bind(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.limitAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
+  private loadNotice(): TemplateResult | typeof nothing {
+    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.withoutChart && this.activeMetric && this.normalizedRuns.length > 0) {
-      ensureLazyChildren(this, 'agent-eval-dashboard');
+      this.lazyParts.children('agent-eval-dashboard');
     }
   }
   private slicedFor?: { source: readonly AgentEvaluationDashboardRun[]; limit: number; runs: AgentEvaluationDashboardRun[] };
@@ -282,6 +290,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     const metrics = active && !baseMetrics.includes(active) ? [...baseMetrics, active] : baseMetrics;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`<section part="base" aria-label=${semanticLabel ?? nothing}>
+      ${this.loadNotice()}
       ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}
       ${metrics.length
         ? html`<div part="metrics">${repeat(metrics, (metric) => metric.id, (metric) => {

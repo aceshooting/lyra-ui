@@ -680,7 +680,7 @@ class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
  * @csspart output-stream-label - Visually hidden "Error output" prefix on a stderr stream.
  * @csspart output-toggle - Expands/collapses a long text output; its visible name stays
  *   constant (`notebookViewerFullOutput`) while `aria-expanded` reports the state.
- * @csspart error - The error region.
+ * @csspart error - The error region, and the notice, above the content, that a part of the viewer could not be loaded.
  * @csspart spinner - Visible ordinary loading content with a motion-safe progress indicator.
  * @cssprop [--lr-notebook-viewer-max-height=none] - Maximum block size of the scrollable body
  *   before it scrolls internally. Also settable via the `max-height` property. Unset, the cell
@@ -901,6 +901,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.loadState.kind === 'loaded') this.#ensureNotebookCellChildren();
+    else this.#lazyParts.forget('children');
     this.#sourceHost.announceLoad(this.loadState);
     if (changed.has('src') && this.#_notebook === undefined) this.#scheduleSourceLoad();
     const locale = this.effectiveLocale;

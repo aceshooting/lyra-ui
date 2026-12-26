@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Ipinapakita ang {label}',
   legendTypeHidden: 'Nakatago ang {label}',
   jumpToLatest: 'Pumunta sa pinakabago',
+  schemaViewerIssueLimit: 'Ang unang {count} isyu lang sa beripikasyon ang ipinapakita.',
   toolParamBooleanUnset: 'Hindi itinakda',
   loadMore: 'Mag-load pa',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Binalewala',
   envListLimit: 'Ipinapakita ang unang {count} entry; {omitted} pa ang hindi ipinapakita.',
   envListValueHidden: 'Nakatago ang value',
+  entityCardPropertiesLimit: 'Ang unang {count} katangian lang ang ipinapakita.',
   provenanceEntities: 'Mga entity',
   flowItemAnnouncement: '{item} ({index} sa {total})',
   neighborDirectionIn: 'Papasok',

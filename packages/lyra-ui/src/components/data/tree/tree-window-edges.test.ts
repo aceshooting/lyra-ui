@@ -239,7 +239,7 @@ describe('rows of a windowed tree', () => {
     expect(list.scrollElement === port).to.equal(true);
   });
 
-  it('retains inert/aria-hidden branches offscreen without slot leak and keeps hidden rows in selectedItems', async () => {
+  it('follows inert/hidden branches outside the window without keeping them mounted, and keeps hidden rows in selectedItems', async () => {
     const data = folders(20, 49, { expanded: true }).map((folder, idx) =>
       idx === 0 ? { ...folder, selected: true } : folder);
     const tree = await mount(data, { selection: 'multiple' });
@@ -253,18 +253,21 @@ describe('rows of a windowed tree', () => {
     f0.hidden = false;
     await settled(tree);
 
-    // inert branch scrolled offscreen stays retained, keeps slot isolation, and un-excludes children when cleared.
+    // An inert branch that left the window still excludes its rows until the attribute is cleared.
     f0.inert = true;
     await settled(tree);
     port.scrollTop = 20000;
     await twoFrames();
     await settled(tree);
-    expect(f0.parentNode === tree).to.equal(true);
-    expect(f0.slot).to.not.equal('');
-    expect(f0.assignedSlot === null).to.equal(true);
+    expect(f0.parentNode === null).to.equal(true);
+    port.scrollTop = 600;
+    await twoFrames();
+    await settled(tree);
+    expect(item(tree, 'f0-20')!.assignedSlot!.hasAttribute('inert')).to.equal(true);
 
     f0.inert = false;
     await settled(tree);
+    expect(item(tree, 'f0-20')!.assignedSlot!.hasAttribute('inert')).to.equal(false);
     port.scrollTop = 0;
     await twoFrames();
     await settled(tree);
@@ -293,7 +296,7 @@ describe('rows of a windowed tree', () => {
     const reveal = tree.revealNode('f19-10');
     tree.data = data2;
     expect(await reveal).to.equal(true);
-    expect(tree.shadowRoot!.activeElement ?? document.activeElement).to.not.equal(null);
+    expect((document.activeElement as LyraTreeItem).nodeId).to.equal('f19-10');
     const gone = tree.revealNode('f18-10');
     tree.data = folders(5, 3);
     expect(await gone).to.equal(false);

@@ -155,6 +155,25 @@ for (const tag of TAGS) {
       for (const url of urls) expect(requested(url), url).to.equal(false);
     });
 
+    it('drops media sources and MathML glyph images', async () => {
+      const urls = [beaconUrl(), beaconUrl(), beaconUrl(), beaconUrl()];
+      const el = mount(tag, (host) => {
+        host.withoutImages = true;
+        host.content = [
+          `<audio controls src="${urls[0]}"></audio>`,
+          '',
+          `<video controls src="${urls[1]}"><source src="${urls[2]}"><track default src="${urls[2]}"></video>`,
+          '',
+          `<p><math><mi><mglyph src="${urls[3]}" alt="glyph"></mglyph></mi></math> end</p>`,
+        ].join('\n');
+      });
+      const root = await rendered(el, 'end');
+      expect(root.querySelectorAll('audio[src], video[src], source, track, mglyph').length).to.equal(0);
+      expect(root.querySelectorAll('audio, video').length).to.equal(2);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      for (const url of urls) expect(requested(url), url).to.equal(false);
+    });
+
     it('keeps escape mode showing raw HTML as text while dropping Markdown images', async () => {
       const el = mount(tag, (host) => {
         host.withoutImages = true;

@@ -1,4 +1,5 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { PropertyValues } from 'lit';
@@ -229,7 +230,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
-      this.hasCodeSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'code');
+      this.hasCodeSlot = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'code');
     });
     if (!this.renderSlotPresence(this.hasCodeSlot) && this.view === 'code') {
       this.view = 'preview';
@@ -249,7 +250,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private onCodeSlotChange = (): void => {
     this.updateBrowserDerivedState(() => {
-      this.hasCodeSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'code');
+      this.hasCodeSlot = Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'code');
       if (!this.hasCodeSlot && this.view === 'code') {
         this.view = 'preview';
         this.emit('lr-artifact-view-change', { view: 'preview' });

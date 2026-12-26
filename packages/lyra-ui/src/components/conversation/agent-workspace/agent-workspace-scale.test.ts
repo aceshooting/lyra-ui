@@ -23,6 +23,22 @@ it('retains newest tools and maps unread source positions through the retained m
   recordScaleMeasurement('lr-agent-workspace', 'n=12000 source offsets', { retained: loss.retained, mounted: host.shadowRoot!.querySelectorAll('lr-chat-message').length });
 });
 
+it('says that the transcript shows the newest 500 messages, and announces it once', async () => {
+  const messages = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `m${i}`, role: 'assistant' as const, text: '' }));
+  const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer .messages=${messages(500)}></lr-agent-workspace>`);
+  const notice = () => host.shadowRoot!.querySelector('[part="input-limit"]')?.textContent ?? null;
+  const announced: string[] = [];
+  const sink = (host as unknown as { inputAnnouncements: { announcePolite(text: string): void } }).inputAnnouncements;
+  const announce = sink.announcePolite.bind(sink);
+  sink.announcePolite = (text) => { announced.push(text); announce(text); };
+  expect(notice()).to.equal(null);
+  for (const count of [501, 502]) { host.messages = messages(count); await host.updateComplete; }
+  expect(notice()).to.equal('Conversation: only 500 of 502 entries are retained.');
+  expect(announced).to.deep.equal(['Conversation: only 500 of 501 entries are retained.']);
+  host.messages = messages(3); await host.updateComplete;
+  expect(notice()).to.equal(null);
+});
+
 it('does not evaluate assigned slot fallbacks and restores them after removal and reconnect', async () => {
   const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer .messages=${[{ id: 'm', role: 'assistant', text: '' }]} .tools=${[{ id: 't', name: 'Tool', args: {}, status: 'success' }]}><div slot="messages">Custom messages</div><div slot="details">Custom details</div></lr-agent-workspace>`);
   expect(host.shadowRoot!.querySelectorAll('lr-chat-message,lr-tool-timeline').length).to.equal(0);

@@ -308,6 +308,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
    * @renderController HierarchySourceHostController */
   private readonly sourceHost = new HierarchySourceHostController<FileTreeNode>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
+    loadFailed: () => { this.sourceAnnouncer.announceAssertive(this.localize('treeSourceError')); },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     controller: (_runtime, onChange) => ({
@@ -859,7 +860,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceHost.summary(),
         name: value => this.rowName(value), content: value => this.sourceRowContent(value),
         select: (row: LyraHierarchyRow<FileTreeNode>) => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
-      }) ?? html``) : html``;
+      }) ?? html``) : this.sourceHost.loadNotice(this.localize('treeSourceError'), this.localize('retry'));
     }
 
     return html`<div part="base"><lr-tree

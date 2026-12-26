@@ -116,8 +116,10 @@ describe('lr-map anchor close appearance', () => {
 
   it('switches between appearances on an open anchor without losing the close action', async () => {
     const element = await open();
+    const button = closeOf(element); button.focus();
     element.anchorCloseAppearance = 'icon'; await element.updateComplete;
     expect(closeOf(element).getAttribute('data-appearance')).to.equal('icon');
+    expect(closeOf(element) === button && element.shadowRoot!.activeElement === button, 'focus stays').to.equal(true);
     element.removeAttribute('anchor-close-appearance'); await element.updateComplete;
     expect(element.anchorCloseAppearance).to.equal('text');
     expect(closeOf(element).hasAttribute('aria-label')).to.equal(false);

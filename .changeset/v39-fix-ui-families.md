@@ -5,3 +5,21 @@
 - `lr-filter-bar`: relayed `focus` and `blur` events of its controls stay inside the bar; use `focusin` and `focusout`. Native `input` and `change` still leave it.
 - `lr-step` and `lr-stepper`: when a prefixed and an unprefixed custom property are both set, the prefixed one (`--lr-stepper-marker-size`, `--lr-stepper-connector-*`, `--lr-stepper-step-gap`, `--lr-step-pulse-color`) now wins. Remove it where you want the unprefixed value.
 - `lr-model-settings-panel`: a temperature corrected by a new range or step no longer emits `lr-change`. Read `temperature` after changing the range.
+- `lr-export-button`: after `preventDefault()` on `lr-export-request` the format menu closes, focus returns to the trigger unless the listener moved it, and an earlier export error is cleared. The menu stayed open before.
+- `lr-notification-list`: a list with more than 200 rows has a "Show more" button that adds 200 at a time; the rows after the first 200 could not be reached.
+- `lr-selection-toolbar`: when it closes while one of its actions has focus, focus returns to the element that had it before.
+- `lr-tool-approval-dialog` and `lr-confirm-bar`: Approve is disabled until the arguments are visible. When the JSON viewer cannot be loaded they appear as plain text; arguments that have no text form keep Approve disabled. Before, a call could be approved with its arguments missing from the screen.
+- `lr-approval-queue`: when the review dialog cannot be loaded, the review closes with `lr-approval-close` reason `'load-failed'`, a message is shown and announced (part `load-error`), and opening the request again tries again. Before, the request could not be opened any more.
+- `lr-tool-param-form`: no `pattern` in a schema can freeze the page. Patterns with nested repetition, which were refused or slow, are now checked in linear time; patterns with backreferences are refused.
+- `lr-activity-feed`, `lr-agent-eval-dashboard`, `lr-agent-run`, `lr-context-inspector`, `lr-eval-dataset`, `lr-eval-result`, `lr-eval-run`, `lr-test-results`, `lr-tool-call-block`, `lr-tool-param-form` and `lr-tool-result-view`: when the code of a part cannot be loaded, they show and announce a message (part `load-error`), and the next update tries again.
+- `lr-task-list`, `lr-trace-tree` and `lr-span-waterfall`: when the code of the `treeSource` view cannot be loaded, they show and announce a message with a Retry button instead of staying empty.
+- `lr-task-list`: with `reorderable` and more than 1,000 tasks, the focused task keeps its focus and tab stop when it is scrolled away, and the arrow keys, Home and End reach every task.
+- `lr-trace-tree`: the scroll range of a long tree is right before the first scroll.
+- `lr-mcp-app`: a change inside a Map, Set, Date or Blob in the resource `metadata` reloads the app.
+- `lr-element-picker`: picking works on forms whose controls are named like DOM members, for example `children`.
+- Forms whose controls are named like DOM members (`parentNode`, `shadowRoot`, `getAttribute`, `matches` and others): components inside or around such a form no longer fail or freeze the page. Before, no Lyra component worked directly inside a form with a control named `shadowRoot`.
+- `lr-filter-bar`, `lr-prompt-studio`, `lr-tool-param-form`, `lr-file-input`, `lr-video-playlist`, `lr-knowledge-graph-explorer` and the columns menu of `lr-data-grid`: when a row is added or removed above the focused one, focus and typed text stay with their row. Before, they moved to another row.
+- `lr-knowledge-graph-explorer`: when the focused search result or pin is removed, focus moves to its neighbour.
+- `lr-map`: a change of `anchor-close-appearance` keeps the focus on the close button.
+- `lr-agent-workspace`: when the conversation has more than 500 messages, a note (part `input-limit`) says that only the newest 500 are shown.
+- `lr-drilldown-panel`: an entity with more than 128 properties has a `limit` note.

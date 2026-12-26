@@ -175,7 +175,7 @@ const strings: LyraLocaleStrings = {
     one: '{count} ځانګړنه',
     other: '{count} ځانګړنې',
   },
-  geojsonViewMissingMapLibrary: 'دا دوتنه پر نقشه د ښودلو لپاره اختیاري maplibre-gl peer نصب کړئ. پر ځای یې خام GeoJSON ښودل کېږي.',
+  geojsonViewMissingMapLibrary: 'دا دوتنه پر نقشه د ښودلو لپاره اختیاري maplibre-gl بسته نصب کړئ. پر ځای یې خام GeoJSON ښودل کېږي.',
   documentCompareNoVersion: 'نسخه نه ده ورکړل شوې.',
   documentCompareLabel: 'د سند پرتله',
   documentCompareOldVersion: 'پخوانۍ نسخه',

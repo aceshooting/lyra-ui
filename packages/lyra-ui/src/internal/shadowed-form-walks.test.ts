@@ -1,8 +1,10 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import '../components/lr-context-menu.js';
 import '../components/lr-details.js';
+import '../components/lr-map-anchor.js';
 import '../components/lr-menu-item.js';
 import '../components/lr-option.js';
+import '../components/lr-page-rail.js';
 import '../components/lr-radio.js';
 import '../components/lr-radio-group.js';
 import '../components/lr-responsive-panel.js';
@@ -13,6 +15,7 @@ import '../components/lr-toggle.js';
 import '../components/lr-toggle-group.js';
 import '../components/lr-tree.js';
 import '../components/lr-tree-item.js';
+import { MAP_ANCHOR_SEAM } from '../components/media/map/map-anchor-seam.js';
 import { defaultLabelForwardingSlots } from './default-label-forwarding.js';
 import { findFixedContainingBlockAncestor } from './fixed-containing-block.js';
 import { collectFocusableElements } from './focus-navigation.js';
@@ -131,6 +134,27 @@ describe('ancestor walks from inside a form whose controls are named after DOM p
     } finally {
       group.remove();
     }
+  });
+
+  it('binds a page rail to a viewer inside the form', () => inShadowingForm(async (outer, target) => {
+    target.id = 'shadowed-form-viewer';
+    const rail = Object.assign(document.createElement('lr-page-rail'), { for: target.id });
+    outer.append(rail);
+    await rail.updateComplete;
+    const bound = () => (rail as unknown as { boundViewer: Element | null }).boundViewer;
+    expect(bound() === target).to.equal(true);
+    outer.firstElementChild!.remove();
+    await waitUntil(() => bound() === null, 'the rail sees the form leave');
+  }));
+
+  it('finds the map around a wrapped map anchor before the map has rendered', () => {
+    const map = Object.assign(document.createElement('div'), { [MAP_ANCHOR_SEAM]: () => false });
+    inShadowingForm((_outer, target) => {
+      target.parentElement!.slot = 'anchors';
+      const anchor = document.createElement('lr-map-anchor');
+      target.append(anchor);
+      expect((anchor as unknown as { connectionOwner?: Element }).connectionOwner === map).to.equal(true);
+    }, map);
   });
 
   it('opens a context menu over the form', () => inShadowingForm(async (_outer, target) => {

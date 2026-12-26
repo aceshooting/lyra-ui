@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Ma rnexxiex',
   liveToolSteps: 'Għodod użati: {tools}',
   liveMetrics: 'Ħin tal-wiri: {ms} ms',
+  liveTableRowLimit: 'Qed jintwerew {shown} minn {total} ringiela.',
+  liveTableColumnLimit: 'Qed jintwerew {shown} minn {total} kolonna tal-valuri.',
   liveDashboardReady: 'Id-dashboard ġie aġġornat: {title}',
   livePanelsUpdated: 'Il-pannelli ġew aġġornati',
   liveProvisional: 'Abbozz: il-mudell qed jirrevedi dan id-dashboard.',

@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import {
   AnnouncementSinkController,
@@ -322,7 +323,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   }
 
   private isAnnouncementSlotNode(node: Node): boolean {
-    return isDefaultLabelNode(node) || (node as Element).getAttribute('slot') === 'heading';
+    return isDefaultLabelNode(node) || attributeOf(node, 'slot') === 'heading';
   }
 
   private normalizedText(value: string | null | undefined): string {
@@ -350,7 +351,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         .filter(
           (node) =>
             node.nodeType === 1 &&
-            (node as Element).getAttribute('slot') === 'heading'
+            attributeOf(node, 'slot') === 'heading'
         )
         .map((node) => collectSeed([node])),
     ];
@@ -376,7 +377,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         .filter(
           (node) =>
             node.nodeType === 1 &&
-            (node as Element).getAttribute('slot') === 'heading'
+            attributeOf(node, 'slot') === 'heading'
         )
         .map((node) => controller.collect(node)),
     ];

@@ -1459,3 +1459,41 @@ it('renders no break-shaped template whitespace under inherited white-space: pre
   expect(el.shadowRoot!.querySelector('[part="jump-pill"]') !== null).to.equal(true);
   expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });
+
+it('releases follow for keyboard scrolling while the transcript grows in every frame', async () => {
+  for (const key of ['PageUp', 'ArrowUp']) {
+    const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:240px" .bottomThreshold=${key === 'ArrowUp' ? 0 : 24}>${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}<div id="answer"></div></lr-chat-viewport>`);
+    const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+    await waitUntil(() => scroll.scrollTop > 2000, 'Initial transcript is scrolled to its end');
+    await focusByKeyboard(scroll);
+    const answer = el.querySelector<HTMLElement>('#answer')!;
+    let height = 0;
+    let frame = requestAnimationFrame(function grow() {
+      answer.style.blockSize = `${(height += 2)}px`;
+      frame = requestAnimationFrame(grow);
+    });
+    try {
+      await nextFrame();
+      const atEnd = (): boolean => scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 24;
+      expect(atEnd(), 'the growing answer is followed').to.equal(true);
+      await sendKeys({ press: key });
+      await waitUntil(() => !el.follow, `${key} releases following`, { timeout: 5000 });
+      const position = scroll.scrollTop;
+      await nextFrame();
+      expect(scroll.scrollTop, 'the reader stays above the end').to.be.at.most(position + 1);
+    } finally {
+      cancelAnimationFrame(frame);
+    }
+  }
+});
+
+it('follows again after a key press that did not scroll', async () => {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}<div id="answer"></div></lr-chat-viewport>`);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  await focusByKeyboard(scroll);
+  await sendKeys({ press: 'ArrowUp' });
+  el.querySelector<HTMLElement>('#answer')!.style.blockSize = '60px';
+  await waitUntil(() => scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2, 'the short scroll ends and the end is followed', { timeout: 5000 });
+  expect(el.follow).to.equal(true);
+});

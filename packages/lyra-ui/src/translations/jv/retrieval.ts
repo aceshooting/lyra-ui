@@ -82,7 +82,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Sawetara topik peta pikiran ora dilebokake amarga wates input wis tekan.',
   entityDegree: 'Sambungan',
   entityCommunity: 'Komunitas',
-  entityCardPropertiesLimit: 'Mung {count} properti kapisan sing ditampilake.',
   focusInGraph: 'Fokus ing graf',
   focusInGraphWithContext: 'Fokus ing graf: {label}',
   untitledEntity: 'Entitas tanpa irah-irahan',

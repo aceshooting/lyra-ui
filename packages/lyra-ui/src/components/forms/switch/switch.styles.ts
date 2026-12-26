@@ -15,10 +15,13 @@ export const styles: CSSResultGroup = [
        (internal/sizes.styles.ts): half the tier's control height, inline size at the control's
        long-standing 1.8:1 ratio. */
     --_lr-switch-track-block-size: calc(var(--lr-form-control-height) * 0.5);
+    --_lr-switch-thumb-offset: var(--lr-size-2px);
+  }
+  /* Declared again on the part, so a public size token set through ::part() changes the part. */
+  :host, [part~='track'] {
     --_lr-switch-track-block: var(--lr-switch-track-block-size, var(--_lr-switch-track-block-size));
     --_lr-switch-track-inline-size: calc(var(--_lr-switch-track-block) * 1.8);
     --_lr-switch-track-w: var(--width, var(--lr-switch-track-inline-size, var(--_lr-switch-track-inline-size)));
-    --_lr-switch-thumb-offset: var(--lr-size-2px);
   }
   .switch-layout {
     display: inline-flex;

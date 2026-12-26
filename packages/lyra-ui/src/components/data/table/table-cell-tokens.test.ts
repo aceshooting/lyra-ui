@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
@@ -216,4 +216,19 @@ describe('lr-table numeric variant, cell-editor min-inline-size and cell white-s
     const keepHeader = el.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="keep"]')!;
     expect(keepHeader.style.getPropertyValue('--lr-table-sticky-offset'), 'offset ignores priority-hidden earlier sticky column on first pass').to.equal('0px');
   });
+});
+
+it('keeps focus inside an end-aligned cell when the table starts and stops stacking', async () => {
+  const el = await make('', [
+    { key: 'name', label: 'Name', cell: (r) => r.name },
+    { key: 'score', label: 'Score', align: 'end', cell: (r) => html`<button>${r.score}</button>` },
+  ], 'stack="auto"', '900px');
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="cell"][data-col-key="score"] button')!;
+  button.focus();
+  for (const [width, stacked] of [['320px', true], ['900px', false]] as const) {
+    el.parentElement!.style.inlineSize = width;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-stacked') === stacked);
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === button, width).to.equal(true);
+  }
 });

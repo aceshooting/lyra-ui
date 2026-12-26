@@ -86,7 +86,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Fágadh roinnt ábhar ar lár mar gur sroicheadh teorainn ionchuir.',
   entityDegree: 'Naisc',
   entityCommunity: 'Pobal',
-  entityCardPropertiesLimit: 'Ní thaispeántar ach an chéad {count} airí.',
   focusInGraph: 'Fócasaigh sa ghraf',
   focusInGraphWithContext: 'Fócasaigh sa ghraf: {label}',
   untitledEntity: 'Aonán gan teideal',

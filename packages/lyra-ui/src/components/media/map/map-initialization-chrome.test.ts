@@ -57,6 +57,14 @@ describe('lr-map deferred initialization chrome', () => {
     restoreEnv?.();
     restoreEnv = undefined;
   });
+  it('takes a control size and gap set on the placeholder part', async () => {
+    const { root, wrapper } = await mount((element) => { element.controls = { geolocate: true, attribution: false }; });
+    const style = document.createElement('style');
+    style.textContent = 'lr-map::part(initialization-control) { --lr-map-control-size: 31px; --lr-map-control-gap: 13px; }';
+    wrapper.prepend(style);
+    const computed = getComputedStyle(part(root, 'initialization-geolocate'));
+    expect([computed.inlineSize, computed.marginTop]).to.deep.equal(['31px', '13px']);
+  });
   it('keeps unset controls empty and exposes the skeleton and independent activation label', async () => {
     const h = await mount();
     expect(h.element.controls).to.equal(undefined);

@@ -11,8 +11,7 @@ When the tour ends, focus returns to the element that held it when the tour star
 
 **Properties:**
 
-- `open: boolean = false` (reflected) — no separate `show()`/`hide()`; after the initial silent
-  render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
+- `open: boolean = false` (reflected) — after the initial silent render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
   `lr-close-request`. An `open` declared at mount while `steps` is still empty waits (reflected,
   nothing rendered, no event) for the next `steps` assignment, however late: non-empty steps start
   the tour, an empty array ends it with `lr-tour-end` reason `unavailable`, and unsetting `open`

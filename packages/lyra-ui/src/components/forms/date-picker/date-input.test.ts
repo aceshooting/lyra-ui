@@ -899,6 +899,26 @@ it("parses a non-ambiguous, human-readable date string via Date.parse() as a las
   expect(el.value).to.equal("2026-07-15");
 });
 
+for (const [text, value] of [
+  ["Feb 30, 2026", ""],
+  ["31 April 2026", ""],
+  ["15 January 2026", "2026-01-15"],
+  ["2026-01-15T00:00:00Z", "2026-01-15"],
+  ["2026-01-15T23:30:00-11:00", "2026-01-15"],
+  ["Thu, 15 Jan 2026 23:59:00 GMT", "2026-01-15"],
+  ["Thu, 15 Jan 2026 00:00:00 GMT", "2026-01-15"],
+] as const) {
+  it(`reads "${text}" as ${value || "no date"}, never as another day`, async () => {
+    const el = (await fixture(html`<lr-date-input></lr-date-input>`)) as LyraDateInput;
+    const input = el.shadowRoot!.querySelector('[part="input"]') as HTMLInputElement;
+    input.value = text;
+    input.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    expect(el.value).to.equal(value);
+    expect(el.internals.validity.badInput).to.equal(value === "");
+  });
+}
+
 // -- Outside dismissal and slotted supporting text --------------------------
 it("closes an open calendar on an outside pointerdown but not one inside the host", async () => {
   const el = (await fixture(

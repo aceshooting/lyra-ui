@@ -179,7 +179,7 @@ class LyraDocxViewerBase extends LyraElement<LyraDocxViewerEventMap> {}
  * @csspart base - The root container with explicit `aria-busy` loading state.
  * @csspart body - The scrollable document body.
  * @csspart content - The semantic document content.
- * @csspart error - The error message region.
+ * @csspart error - The error message region, and the notice, above the content, that a part of the viewer could not be loaded.
  * @csspart spinner - The visible tokenized loading treatment and ordinary text label.
  * @csspart highlight - A painted `text-quote` highlight (`<mark>`, `<mark>`-wrap fallback path only).
  * @csspart highlight-actions - Keyboard-accessible actions for the resolved text highlights.

@@ -261,12 +261,21 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   private sourceModuleFailed = false;
 
+  private loadSourceController(): Promise<typeof import('./sequence-strip-source-controller.js')> {
+    return import('./sequence-strip-source-controller.js');
+  }
+
+  private retrySourceModule(): void {
+    this.previousSourceStatus = '';
+    this.sourceModuleFailed = false;
+    this.requestUpdate('source');
+  }
+
   protected override async scheduleUpdate(): Promise<unknown> {
-    if (this.sourceMode && !this.sequenceController) {
-      this.sourceModuleFailed = false;
+    // One attempt per source, retry and connection: a repeated one would delay every later render.
+    if (this.sourceMode && !this.sequenceController && !this.sourceModuleFailed) {
       try {
-        const module = await import('./sequence-strip-source-controller.js');
-        this.sourceModuleFailed = false;
+        const module = await this.loadSourceController();
         if (this.sourceMode && this.isConnected) {
           this.sequenceController = new module.SequenceStripSourceController(this, () => { this.requestUpdate('sourceVersion', null); }, () => this.effectiveLocale);
         }
@@ -310,7 +319,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     this.focusRestoreGeneration += 1;
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === undefined && this.sequenceController) this.invalidateSource();
+    if (args[0] === undefined && (this.sequenceController || this.sourceModuleFailed)) this.invalidateSource();
     super.requestUpdate(...args);
   }
   /** A source written while this one is read (from one of its accessors) runs one more pass: Lit
@@ -350,6 +359,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     if (!this.sourceMode || !this.isConnected) return false;
     if (!this.sequenceController) {
       const epoch = this.sourceEpoch;
+      if (this.sourceModuleFailed) this.retrySourceModule();
       await this.updateComplete;
       if (!this.sequenceController || epoch !== this.sourceEpoch || !this.isConnected) return false;
     }
@@ -624,10 +634,12 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     super.updated(changed);
     this.syncTooltip();
     if (this.sourceMode) {
-      if (!this.sequenceController) return;
-      const status = this.sourceController.pending ? this.localize('loading') : this.sourceController.error ? this.localize('sequenceStripSourceError')
-        : this.sourceController.exactUnavailable ? this.localize('sequenceStripSourceItemUnavailable') : '';
-      if (this.sourceStatusInitialized && status && status !== this.previousSourceStatus) this.sourceAnnouncements?.announcePolite(status);
+      const controller = this.sequenceController;
+      if (!controller && !this.sourceModuleFailed) return;
+      const status = controller?.pending ? this.localize('loading') : !controller || controller.error ? this.localize('sequenceStripSourceError')
+        : controller.exactUnavailable ? this.localize('sequenceStripSourceItemUnavailable') : '';
+      // A failed module is known only after its fetch, so even the first render reports news.
+      if ((this.sourceStatusInitialized || !controller) && status && status !== this.previousSourceStatus) this.sourceAnnouncements?.announcePolite(status);
       this.sourceStatusInitialized = true; this.previousSourceStatus = status;
       return;
     }
@@ -977,7 +989,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private renderSource(): TemplateResult {
     if (!this.sequenceController && !this.sourceModuleFailed) return html`<div part="source-status" aria-busy="true">${this.localize('loading')}</div>`;
     if (!this.sequenceController) return html`<div part="source-status" aria-busy="false">${this.localize('sequenceStripSourceError')}</div>
-      <button part="source-retry" type="button" @click=${() => this.requestUpdate('source')}>${this.localize('retry')}</button>`;
+      <button part="source-retry" type="button" @click=${() => { this.retrySourceModule(); }}>${this.localize('retry')}</button>`;
     const controller = this.sourceController;
     const snapshot = controller.snapshot;
     const source = this.source;

@@ -1,5 +1,7 @@
 import type { html as htmlFn, nothing as nothingVal, TemplateResult } from 'lit';
 import type { live as liveFn } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -230,6 +232,7 @@ function userToggleColumn<Row>(h: HeaderPanelOwner<Row>, id: string, visible: bo
 export function renderColumnsMenu<Row>(u: HeaderPanelUtils, h: HeaderPanelOwner<Row>): TemplateResult {
   const { html, stopChildEvent } = u;
   const label = h.services.localize('dataGridColumns');
+  const keys = occurrenceKeys(h.model.orderedColumns, ({ id }) => id);
   return html`
     <lr-dropdown without-arrow
       part="columns-menu"
@@ -251,7 +254,7 @@ export function renderColumnsMenu<Row>(u: HeaderPanelUtils, h: HeaderPanelOwner<
       @lr-select=${stopChildEvent}
     >
       <lr-button slot="trigger" appearance="outlined" .strings=${h.host.strings}>${label}</lr-button>
-      ${h.model.orderedColumns.map(({ column, id }) => {
+      ${repeat(h.model.orderedColumns, (_, index) => keys[index], ({ column, id }) => {
         const visible = h.settings.visibility.get(id) ?? column.hidden !== true;
         return html`<lr-dropdown-item
           type="checkbox"

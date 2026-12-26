@@ -237,3 +237,129 @@ describe('lr-barcode-scanner camera sessions', () => {
     el.stop();
   });
 });
+
+describe('lr-barcode-scanner listeners that end the scan', () => {
+  const CODES = [{ value: 'first', format: 'qr_code' }, { value: 'second', format: 'qr_code' }];
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+  const canvas = (): HTMLCanvasElement => document.createElement('canvas');
+
+  async function mountWithCodes(onFirst?: (el: LyraBarcodeScanner) => void): Promise<{ el: LyraBarcodeScanner; seen: string[] }> {
+    const el = await mount();
+    el.scanIntervalMs = 50;
+    el.decoder = () => CODES;
+    const seen: string[] = [];
+    el.addEventListener('lr-detect', (event) => {
+      seen.push(event.detail.value);
+      if (seen.length === 1) onFirst?.(el);
+    });
+    return { el, seen };
+  }
+
+  it('reports every code of an image and of a frame when no listener interferes', async () => {
+    installCameras();
+    const { el, seen } = await mountWithCodes();
+    expect((await el.scanImage(canvas())).map((code) => code.value)).to.deep.equal(['first', 'second']);
+    seen.length = 0;
+    await el.start();
+    await waitUntil(() => seen.length === 2);
+    expect(el.lastDetection?.value).to.equal('second');
+    el.stop();
+  });
+
+  for (const [name, end] of [
+    ['stop()', (el: LyraBarcodeScanner) => el.stop()],
+    ['removal', (el: LyraBarcodeScanner) => el.remove()],
+  ] as const) {
+    it(`reports no further code of an image after ${name} from lr-detect`, async () => {
+      const { el, seen } = await mountWithCodes(end);
+      expect((await el.scanImage(canvas())).length).to.equal(0);
+      expect(seen).to.deep.equal(['first']);
+      expect(el.lastDetection).to.equal(null);
+    });
+  }
+
+  it('reports no further code of an image that a listener replaced', async () => {
+    let replacement: Promise<readonly unknown[]> | undefined;
+    const { el, seen } = await mountWithCodes((scanner) => {
+      scanner.decoder = () => [{ value: 'other', format: 'qr_code' }];
+      replacement = scanner.scanImage(canvas());
+    });
+    expect((await el.scanImage(canvas())).length).to.equal(0);
+    expect((await replacement!).length).to.equal(1);
+    expect(seen).to.deep.equal(['first', 'other']);
+  });
+
+  it('drops an image result when the listener of the recovery from an error stops the scanner', async () => {
+    const { el, seen } = await mountWithCodes();
+    el.decoder = () => { throw new Error('unreadable'); };
+    await el.scanImage(canvas());
+    expect(el.state).to.equal('error');
+    el.decoder = () => CODES;
+    el.addEventListener('lr-state-change', () => el.stop(), { once: true });
+    expect((await el.scanImage(canvas())).length).to.equal(0);
+    expect(seen).to.deep.equal([]);
+  });
+
+  for (const [name, end, state] of [
+    ['stop()', (el: LyraBarcodeScanner) => el.stop(), 'idle'],
+    ['removal', (el: LyraBarcodeScanner) => el.remove(), 'idle'],
+    ['active = false', (el: LyraBarcodeScanner) => { el.active = false; }, 'idle'],
+    ['pause()', (el: LyraBarcodeScanner) => el.pause(), 'paused'],
+    ['paused = true', (el: LyraBarcodeScanner) => { el.paused = true; }, 'paused'],
+  ] as const) {
+    it(`ends a live frame after ${name} from lr-detect`, async () => {
+      const cameras = installCameras();
+      const { el, seen } = await mountWithCodes(end);
+      await el.start();
+      await waitUntil(() => seen.length > 0);
+      await pause(150);
+      expect(seen).to.deep.equal(['first']);
+      expect(el.state).to.equal(state);
+      expect(el.lastDetection?.value ?? null).to.equal(state === 'paused' ? 'first' : null);
+      expect(cameras.tracks.map((track) => track.readyState)).to.deep.equal(['ended']);
+    });
+
+    it(`opens no camera after ${name} from the starting event`, async () => {
+      const cameras = installCameras();
+      const { el } = await mountWithCodes();
+      el.addEventListener('lr-state-change', () => end(el), { once: true });
+      expect(await el.start()).to.equal(false);
+      expect(el.state).to.equal(state);
+      await pause(50);
+      expect(cameras.requests.length).to.equal(0);
+    });
+  }
+
+  for (const type of ['lr-state-change', 'lr-camera-change'] as const) {
+    it(`announces and scans nothing after stop() from ${type} of a camera that opened`, async () => {
+      const cameras = installCameras();
+      const { el, seen } = await mountWithCodes();
+      const events: string[] = [];
+      el.addEventListener('lr-camera-change', () => events.push('camera'));
+      el.addEventListener(type, () => { if (el.state === 'scanning') el.stop(); });
+      expect(await el.start()).to.equal(false);
+      await pause(100);
+      expect(events.length).to.equal(type === 'lr-camera-change' ? 1 : 0);
+      expect([el.state, seen.length, cameras.tracks[0]!.readyState]).to.deep.equal(['idle', 0, 'ended']);
+    });
+  }
+
+  it('reports an abort that nobody asked for as a failed decode', async () => {
+    const cameras = installCameras();
+    const { el } = await mountWithCodes();
+    const signals: AbortSignal[] = [];
+    el.decoder = (_source, options) => {
+      signals.push(options.signal);
+      throw new DOMException('aborted frame', 'AbortError');
+    };
+    const codes: string[] = [];
+    el.addEventListener('lr-error', (event) => codes.push(event.detail.code));
+    await el.start();
+    await waitUntil(() => codes.length > 0);
+    expect([el.state, el.active, signals[0]!.aborted]).to.deep.equal(['error', false, true]);
+    expect(cameras.tracks[0]!.readyState).to.equal('ended');
+
+    expect((await el.scanImage(canvas())).length).to.equal(0);
+    expect(codes).to.deep.equal(['decode-failed', 'decode-failed']);
+  });
+});

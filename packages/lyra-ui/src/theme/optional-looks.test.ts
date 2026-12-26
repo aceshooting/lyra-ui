@@ -7,7 +7,7 @@ import { applyLyraPreferences } from './preferences.js';
 import { resolveLyraChartPalette } from './chart-palette.js';
 import { GEMSTONE_KEYS } from './gemstones-data.js';
 import { contrastRatio, resolvedColorToken, toRgba } from '../../test/color-contrast.js';
-import { setForcedColors, setReducedMotion } from '../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../test/wtr-media.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import '../components/lr-button.js';
@@ -178,8 +178,8 @@ describe('optional authored looks', () => {
     await button.updateComplete;
     try {
       applyLyraStyleScope(scope, { look, mode: 'dark' });
-      await setForcedColors('active');
-      expect(matchMedia('(forced-colors: active)').matches).to.equal(true);
+      // Also finishes the button's color transition, so the colors read below are the settled ones.
+      expect(await enterForcedColors()).to.equal(true);
       const base = button.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
       expect(getComputedStyle(base).forcedColorAdjust).to.equal('auto');
       expect(toRgba(getComputedStyle(base).color)[3]).to.equal(255);

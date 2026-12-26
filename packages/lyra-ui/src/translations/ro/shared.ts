@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} afișat',
   legendTypeHidden: '{label} ascuns',
   jumpToLatest: 'Salt la cel mai recent',
+  schemaViewerIssueLimit: 'Sunt afișate doar primele {count} probleme de validare.',
   toolParamBooleanUnset: 'Nesetat',
   loadMore: 'Încărcați mai multe',
   viewerSearchMatchCount: {
@@ -196,6 +197,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignorat',
   envListLimit: 'Se afișează primele {count} intrări; încă {omitted} nu sunt afișate.',
   envListValueHidden: 'Valoare ascunsă',
+  entityCardPropertiesLimit: 'Sunt afișate doar primele {count} proprietăți.',
   provenanceEntities: 'Entități',
   flowItemAnnouncement: '{item} ({index} din {total})',
   neighborDirectionIn: 'Intrantă',

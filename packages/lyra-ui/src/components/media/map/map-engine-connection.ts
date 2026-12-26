@@ -1,6 +1,7 @@
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { SEED_FIRST_RENDER_STATE } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
 import { registerMapCustomLayers } from '../../../internal/map-custom-layer-attachment.js';
@@ -187,21 +188,26 @@ export class MapEngineConnection {
     this.constructionMode = this.initializationMode;
     this.constructionDelay = view.safeInitializationDelay;
     scheduler.connect(this.constructionMode, this.constructionDelay);
+    // The server renders the loading state, and the engine can settle before the update that adopts
+    // that markup, so its result waits for it. A client render applies the result at once.
+    const settle = (apply: () => void): void => {
+      host[SEED_FIRST_RENDER_STATE](() => {
+        if (generation === session.connection && host.isConnected) apply();
+      });
+    };
+    const failMissingPeer = (): void => { settle(() => { this.failInitialization('missing-peer'); }); };
     let libraryLoad: ReturnType<typeof loadMaplibre>;
     try {
       libraryLoad = view.loadLibrary(host.engine);
     } catch {
-      if (generation === session.connection && host.isConnected) {
-        this.failInitialization('missing-peer');
-      }
+      failMissingPeer();
       return;
     }
     void loadMapMarkerRuntimeStyles().catch(() => undefined);
     void loadMapEngineChromeStyles().catch(() => undefined);
     session.pendingLoads.observe(
       libraryLoad,
-      (mod) => {
-        if (generation !== session.connection || !host.isConnected) return;
+      (mod) => settle(() => {
         view.loading = false;
         // Check WebGL2 alongside the library load so failure and loading settle in one render, even when
         // construction is deferred.
@@ -259,12 +265,8 @@ export class MapEngineConnection {
             () => finishReady(undefined, undefined),
           );
         });
-      },
-      () => {
-        if (generation === session.connection && host.isConnected) {
-          this.failInitialization('missing-peer');
-        }
-      },
+      }),
+      failMissingPeer,
     );
   }
 

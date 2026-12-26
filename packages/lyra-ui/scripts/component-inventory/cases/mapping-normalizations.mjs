@@ -650,6 +650,13 @@ test('Shoelace lifecycle cancelability differences require migration warnings', 
       'lr-alert',
       [
         {
+          code: 'default-mismatch',
+          section: 'attributes',
+          member: 'variant',
+          expected: 'primary',
+          actual: 'brand',
+        },
+        {
           code: 'cancelability-mismatch',
           section: 'events',
           member: 'sl-show',

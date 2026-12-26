@@ -3,7 +3,7 @@ import { assignedSlotOf, sameNodes } from './composed-tree.js';
 import { OwnedMutationObserver } from './owned-observer.js';
 import { tag } from './prefix.js';
 import { isSlotElement } from './slot-content.js';
-import { parentElementOf } from './safe-dom-read.js';
+import { getRootNodeOf, localNameOf, parentElementOf, shadowRootOf } from './safe-dom-read.js';
 
 type SlottedOverlayHost = ReactiveControllerHost & HTMLElement;
 
@@ -54,12 +54,12 @@ function isAssignedToSlot(slot: HTMLSlotElement, overlay: Element): boolean {
     const parent: Element | null = parentElementOf(current);
     if (parent) {
       // Unslotted light-DOM child of a shadow host, or inactive fallback child of an assigned slot.
-      if (parent.shadowRoot) return false;
+      if (shadowRootOf(parent)) return false;
       if (isSlotElement(parent) && parent.assignedNodes().length > 0) return false;
       current = parent;
       continue;
     }
-    const root = current.getRootNode();
+    const root = getRootNodeOf(current);
     current = root.nodeType === 11 ? ((root as ShadowRoot).host ?? null) : null;
   }
   return false;
@@ -210,13 +210,13 @@ export class SlottedOverlayController implements ReactiveController {
       while (pending.length > 0 && visited < MAX_RECONCILE_NODES) {
         const current = pending.pop()!;
         visited++;
-        if (tags.has(current.localName) && isOpenOverlay(current)) {
+        if (tags.has(localNameOf(current)) && isOpenOverlay(current)) {
           this.#tracked.add(current);
         }
         for (let child = current.lastElementChild; child; child = child.previousElementSibling) {
           pending.push(child);
         }
-        const shadow = current.shadowRoot;
+        const shadow = shadowRootOf(current);
         if (shadow) {
           for (let child = shadow.lastElementChild; child; child = child.previousElementSibling) {
             pending.push(child);

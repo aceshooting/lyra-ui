@@ -1,4 +1,5 @@
 import type { ReactiveControllerHost } from 'lit';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
@@ -30,7 +31,7 @@ export function createDividerLabelRuntime(
       for (let node = host.firstChild; node; node = node.nextSibling) {
         if (
           node.nodeType === 3 ||
-          (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '')
+          (node.nodeType === 1 && (attributeOf(node, 'slot') ?? '') === '')
         ) {
           nodes.push(node);
         }

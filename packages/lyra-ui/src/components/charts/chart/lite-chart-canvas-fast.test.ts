@@ -668,7 +668,7 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     expect(fast.paintStream(canvas, geom, buffer, model, el, opts)).to.equal(true);
     expect(fast.paintCount).to.equal(3);
 
-    // RTL handleKeyDown swaps ArrowLeft (forward) and ArrowRight (backward), handles Home/End/Enter/Escape.
+    // A reversed axis swaps ArrowLeft (forward) and ArrowRight (backward); handleKeyDown also handles Home/End/Enter/Escape.
     const activated: [number, number][] = [];
     const announced: string[] = [];
     let cursorIndex = 0;
@@ -678,7 +678,6 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
       const next = fast.handleKeyDown(event, geom, model, crosshair, {
         cursorIndex,
         lastHit: currentHit,
-        effectiveDirection: 'rtl',
         locale: 'en',
         emitPoint: (di, idx) => activated.push([di, idx]),
         announce: (text) => announced.push(text),

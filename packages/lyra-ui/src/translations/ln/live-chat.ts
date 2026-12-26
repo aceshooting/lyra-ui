@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Elongi te',
   liveToolSteps: 'Bisaleli oyo esalelaki: {tools}',
   liveMetrics: 'Emonisamaki na {ms} ms',
+  liveTableRowLimit: 'Ezali kolakisa milɔngɔ {shown} na kati ya {total}.',
+  liveTableColumnLimit: 'Ezali kolakisa ba colonne ya motuya {shown} na kati ya {total}.',
   liveDashboardReady: 'Tablo ya bokambi ebongisami: {title}',
   livePanelsUpdated: 'Biteni ya tablo esili kozongisama sika',
   liveProvisional: 'Brouillon: modèle ezali naino kobongisa tablo oyo ya bokambi.',

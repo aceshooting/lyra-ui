@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'अयशस्वी झाले',
   liveToolSteps: 'वापरलेली साधने: {tools}',
   liveMetrics: 'दाखवण्यासाठी लागलेला वेळ: {ms} ms',
+  liveTableRowLimit: '{total} पैकी {shown} ओळी दाखवत आहे.',
+  liveTableColumnLimit: '{total} पैकी {shown} मूल्य स्तंभ दाखवत आहे.',
   liveDashboardReady: 'डॅशबोर्ड अद्ययावत केला: {title}',
   livePanelsUpdated: 'पॅनेल अद्ययावत झाली आहेत',
   liveProvisional: 'मसुदा: मॉडेल या डॅशबोर्डमध्ये अजून सुधारणा करत आहे.',

@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Zobrazené: {label}',
   legendTypeHidden: 'Skryté: {label}',
   jumpToLatest: 'Prejsť na najnovšie',
+  schemaViewerIssueLimit: 'Zobrazuje sa len prvých {count} problémov s validáciou.',
   toolParamBooleanUnset: 'Nenastavené',
   loadMore: 'Načítať ďalšie',
   viewerSearchMatchCount: {
@@ -204,6 +205,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignorované',
   envListLimit: 'Zobrazuje sa prvých {count} položiek; ďalších {omitted} sa nezobrazuje.',
   envListValueHidden: 'Hodnota skrytá',
+  entityCardPropertiesLimit: 'Zobrazuje sa len prvých {count} vlastností.',
   provenanceEntities: 'Entity',
   flowItemAnnouncement: '{item} ({index} z {total})',
   neighborDirectionIn: 'Prichádzajúce',

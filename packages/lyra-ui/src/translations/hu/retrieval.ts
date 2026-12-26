@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'A bemeneti korlát elérése miatt egyes gondolattérkép-témák kimaradtak.',
   entityDegree: 'Kapcsolatok',
   entityCommunity: 'Közösség',
-  entityCardPropertiesLimit: 'Csak az első {count} tulajdonság látható.',
   focusInGraph: 'Fókuszálás a gráfban',
   focusInGraphWithContext: 'Fókuszálás a gráfban: {label}',
   untitledEntity: 'Névtelen entitás',

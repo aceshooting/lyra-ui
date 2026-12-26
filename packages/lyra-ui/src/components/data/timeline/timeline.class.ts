@@ -1,4 +1,5 @@
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { attributeOf, childrenOf } from '../../../internal/safe-dom-read.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
@@ -606,8 +607,8 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       // `applyTimeScale()` and `onSlotChange()` avoid re-scanning thousands of children.
       const itemTag = tag('timeline-item');
       const initial: LyraTimelineItem[] = [];
-      for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
-        if (!child.getAttribute('slot') && child.localName === itemTag) {
+      for (const child of childrenOf(this)) {
+        if (child.localName === itemTag && !attributeOf(child, 'slot')) {
           initial.push(child as LyraTimelineItem);
         }
       }
@@ -856,7 +857,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     const elements = slot
       ? slot.assignedElements({ flatten: true })
       : Array.from(this.children).filter(
-          (element) => !element.getAttribute('slot')
+          (element) => !attributeOf(element, 'slot')
         );
     return elements
       .filter(

@@ -15,6 +15,11 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './description-list.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export type LyraDescriptionListColumns = 'auto' | '1' | '2';
 
@@ -95,6 +100,14 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
  * @since 35.0.0
  */
 export class LyraDescriptionList extends LyraElement {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   static override styles = [LyraElement.styles, styles];
 
   private readonly itemsSnapshot = new SnapshotProperty<readonly LyraDescriptionListItem[]>(

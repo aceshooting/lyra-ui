@@ -185,7 +185,11 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && !this._disabled;
-    if (normalized === this.open) return;
+    if (normalized === this.open) {
+      // A refused attribute write leaves no property change for Lit to reflect.
+      if (next && !normalized) this.toggleAttribute('open', false);
+      return;
+    }
     if (!this.hasUpdated) {
       const old = this._open;
       this._open = normalized;
@@ -292,7 +296,10 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     const popover = this.popoverEl;
     if (!popover) return;
     const next = popover.open;
-    if (this._open === next) return;
+    if (this._open === next) {
+      this.toggleAttribute('open', next);
+      return;
+    }
     const old = this._open;
     this._open = next;
     this.requestUpdate('open', old);

@@ -175,7 +175,7 @@ const strings: LyraLocaleStrings = {
     one: '{count} feature',
     other: '{count} feature',
   },
-  geojsonViewMissingMapLibrary: 'I-install ang opsyonal na peer na maplibre-gl upang maipakita sa mapa ang file na ito. Ipinapakita na lang ang raw na GeoJSON.',
+  geojsonViewMissingMapLibrary: 'I-install ang opsyonal na package na maplibre-gl upang maipakita sa mapa ang file na ito. Ipinapakita na lang ang raw na GeoJSON.',
   documentCompareNoVersion: 'Walang ibinigay na bersyon.',
   documentCompareLabel: 'Paghahambing ng dokumento',
   documentCompareOldVersion: 'Lumang bersyon',

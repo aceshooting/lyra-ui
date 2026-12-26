@@ -1,4 +1,5 @@
 import { isServer } from 'lit';
+import { attributeOf } from './safe-dom-read.js';
 
 /**
  * Whether an element carries its own heading semantics: a native `h1`-`h6`, or an explicit
@@ -18,7 +19,7 @@ export function slottedElements(host: HTMLElement, slotName: string): Element[] 
   if (isServer) return [];
   const slot = host.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${slotName}"]`);
   if (slot) return slot.assignedElements({ flatten: true });
-  return Array.from(host.children).filter((child) => child.getAttribute('slot') === slotName);
+  return Array.from(host.children).filter((child) => attributeOf(child, 'slot') === slotName);
 }
 
 /**

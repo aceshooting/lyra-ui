@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'यह तालिका का शीर्षक या योग सेल है और इसे यहाँ बदला नहीं जा सकता।',
   xlsxEditorPivotCell: 'यह सेल एक पिवट तालिका का है।',
   xlsxEditorLockedCell: 'यह सेल शीट सुरक्षा से लॉक है।',
-  xlsxEditorInvalidFormula: 'यह सूत्र पूरा नहीं है। अंग्रेज़ी फ़ंक्शन नाम और तर्कों के बीच अल्पविराम का उपयोग करें।',
+  xlsxEditorInvalidFormula: 'यह सूत्र पूरा नहीं है। अंग्रेज़ी फ़ंक्शन नामों का उपयोग करें और आर्ग्युमेंट के बीच अल्पविराम लगाएँ।',
   xlsxEditorUnsafeFormula: 'यह सूत्र कार्यपुस्तिका के बाहर की किसी चीज़ का संदर्भ देता है और इसकी अनुमति नहीं है।',
   xlsxEditorUnsupportedFormula: 'इस प्रकार का सूत्र यहाँ नहीं लिखा जा सकता।',
   xlsxEditorTooMuch: 'एक बार में अधिकतम {cells} सेल बदलें, प्रति सेल अधिकतम {characters} वर्णों के साथ।',

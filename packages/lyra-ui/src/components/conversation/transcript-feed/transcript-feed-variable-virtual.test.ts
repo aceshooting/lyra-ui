@@ -173,4 +173,29 @@ describe('lr-transcript-feed variable-height measured virtualization', () => {
     await waitUntil(() => !el.follow, 'scrolling up did not release the tail');
     expect(changes).to.deep.equal([false]);
   });
+
+  it('keeps the reader in a tall interim entry when the feed is resized', async () => {
+    const interim = { id: 'live', text: 'Still being transcribed. '.repeat(200), interim: true };
+    const el = await fixture<LyraTranscriptFeed>(html`
+      <lr-transcript-feed
+        style="display: block; inline-size: 320px; block-size: 240px"
+        max-rendered-entries="0"
+        .follow=${false}
+        .entries=${[...variableTurns(250), interim]}
+      ></lr-transcript-feed>
+    `);
+    const base = baseEl(el);
+    const into = (): number =>
+      base.getBoundingClientRect().top - el.shadowRoot!.querySelector('[part~="interim"]')!.getBoundingClientRect().top;
+    // Rows are measured on the way down, which moves the interim entry.
+    for (let pass = 0; pass < 8; pass += 1) {
+      base.scrollTop += 300 - into();
+      for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+    }
+    expect(into()).to.be.closeTo(300, 2);
+    el.style.blockSize = '200px';
+    for (let frame = 0; frame < 6; frame += 1) await nextFrame();
+    expect(into()).to.be.closeTo(300, 2);
+    expect(el.follow).to.equal(false);
+  });
 });

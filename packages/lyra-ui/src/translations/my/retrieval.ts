@@ -82,7 +82,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'ထည့်သွင်းမှုကန့်သတ်ချက်သို့ ရောက်ရှိသွားသောကြောင့် စိတ်ကူးမြေပုံ၏ အကြောင်းအရာများ အချို့ကို ချန်လှပ်ထားသည်။',
   entityDegree: 'ချိတ်ဆက်မှုများ',
   entityCommunity: 'အသိုင်းအဝိုင်း',
-  entityCardPropertiesLimit: 'ပထမဆုံး ဂုဏ်သတ္တိ {count} ခုကိုသာ ပြထားသည်။',
   focusInGraph: 'ဂရပ်တွင် အာရုံစိုက်ရန်',
   focusInGraphWithContext: 'ဂရပ်တွင် အာရုံစိုက်ရန်: {label}',
   untitledEntity: 'ခေါင်းစဉ်မရှိသော အရာဝတ္ထု',

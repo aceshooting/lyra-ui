@@ -264,3 +264,26 @@ describe('lr-kanban unlabeled columns, lanes and limits', () => {
     expect(el.cards.find((entry) => entry.id === 'a')!.column).to.equal('open');
   });
 });
+
+describe('lr-kanban windowed cell observation', () => {
+  const observed = (el: LyraKanban) => [...(el as unknown as { observedCells: Set<HTMLElement> }).observedCells];
+
+  it('follows its new container after a move and forgets lists that left the board or its window', async () => {
+    const parents = await fixture<HTMLDivElement>(html`<div><div><lr-kanban virtualize-threshold="20" .columns=${COLUMNS}
+      .cards=${[...manyCards(200, 'todo'), ...manyCards(200, 'done')]} style="--lr-kanban-cell-max-block-size: 200px"></lr-kanban></div><div></div></div>`);
+    const el = parents.querySelector<LyraKanban>('lr-kanban')!;
+    await el.updateComplete;
+    await twoFrames();
+    expect(observed(el).length).to.equal(2);
+    parents.lastElementChild!.append(el);
+    await twoFrames();
+    await el.updateComplete;
+    expect(observed(el).length, 'observed again after the move').to.equal(2);
+    el.cards = [...manyCards(200, 'todo'), ...manyCards(5, 'done')];
+    await el.updateComplete;
+    expect(observed(el).map((list) => list.dataset['key']!.startsWith('todo')), 'a cell below the threshold').to.deep.equal([true]);
+    el.columns = COLUMNS.filter((column) => column.id !== 'todo');
+    await el.updateComplete;
+    expect(observed(el).length, 'a removed column').to.equal(0);
+  });
+});

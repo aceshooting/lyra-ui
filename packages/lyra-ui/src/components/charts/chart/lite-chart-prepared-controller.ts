@@ -1,21 +1,17 @@
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
-import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { SourceRequestController } from '../../../internal/source-request-controller.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
 import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit } from './chart-table-sampling.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
-import { pointerSvgPosition, type LiteChartPlot, type LiteChartPreparedModule } from './lite-chart-plot.js';
+import { liteChartParts, pointerSvgPosition, type LiteChartPlot, type LiteChartPreparedModule } from './lite-chart-plot.js';
 import type { LiteChartTable } from './lite-chart-table.js';
-
-const loadPreparedModule = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-prepared.js'));
 
 export interface LiteChartPreparedControllerHooks {
   readonly svgEl: () => SVGSVGElement | undefined;
   readonly updateComplete: () => Promise<boolean>;
-  readonly requestUpdate: () => void;
   readonly effectiveLocale: () => string;
   readonly effectiveDirection: () => 'ltr' | 'rtl';
   readonly localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string;
@@ -35,7 +31,6 @@ export class LiteChartPreparedController {
   invalid = false;
   announcedInvalid = false;
   #requests?: SourceRequestController<'point'>;
-  #pendingLoad?: Promise<void>;
 
   constructor(
     private readonly host: LiteChartPreparedHost,
@@ -46,26 +41,7 @@ export class LiteChartPreparedController {
   ) {}
 
   get loadedModule(): LiteChartPreparedModule | undefined {
-    return loadPreparedModule.loaded;
-  }
-
-  get pendingLoad(): Promise<void> | undefined {
-    return this.#pendingLoad;
-  }
-
-  ensureModule(rerender: boolean): Promise<LiteChartPreparedModule | undefined> {
-    if (loadPreparedModule.loaded) return Promise.resolve(loadPreparedModule.loaded);
-    const load = loadPreparedModule().then((mod) => {
-      if (rerender && this.host.isConnected) this.hooks.requestUpdate();
-      return mod;
-    }, () => undefined);
-    if (rerender && !this.#pendingLoad) {
-      const pending = load.then(() => undefined).finally(() => {
-        if (this.#pendingLoad === pending) this.#pendingLoad = undefined;
-      });
-      this.#pendingLoad = pending;
-    }
-    return load;
+    return liteChartParts.prepared.loaded;
   }
 
   refreshModel(): void {
@@ -103,7 +79,7 @@ export class LiteChartPreparedController {
 
   async revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean> {
     if (!this.host.isConnected || !ref || typeof ref.seriesId !== 'string') return false;
-    const mod = loadPreparedModule.loaded ?? await this.ensureModule(false);
+    const mod = liteChartParts.prepared.loaded ?? await liteChartParts.prepared().catch(() => undefined);
     if (!mod || !this.host.isConnected) return false;
     if (this.model.dirty) await this.hooks.updateComplete();
     if (!this.host.isConnected) return false;
@@ -144,12 +120,12 @@ export class LiteChartPreparedController {
       !this.model.prepared?.series ||
       !this.host.timeComparison ||
       this.host.withoutTooltip ||
-      !loadPreparedModule.loaded
+      !liteChartParts.prepared.loaded
     ) {
       output.textContent = '';
       return;
     }
-    const text = loadPreparedModule.loaded.formatTimeComparisonReading(
+    const text = liteChartParts.prepared.loaded.formatTimeComparisonReading(
       this.model,
       this.host.timeComparison,
       this.host.timeZone,
@@ -181,7 +157,7 @@ export class LiteChartPreparedController {
   description(): string {
     const model = this.model.prepared;
     if (!model) return this.host.description ?? '';
-    const mod = loadPreparedModule.loaded;
+    const mod = liteChartParts.prepared.loaded;
     if (!mod) return this.host.description ?? '';
     const locale = this.hooks.effectiveLocale();
     return mod.formatPreparedSeriesSummary({

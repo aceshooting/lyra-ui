@@ -255,3 +255,14 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
     expect(tree.shadowRoot!.querySelector<HTMLElement>('[part="row"]')?.getAttribute('tabindex')).to.equal('0');
   });
 });
+
+it('sizes the scroll range by the measured row height without waiting for a scroll', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree style="display: block; block-size: 300px; overflow: auto; font-size: 32px; --lr-font-size-sm: 32px"
+    .maxNodes=${1_500} .spans=${flatSpans(1_500)}></lr-trace-tree>`);
+  await el.updateComplete;
+  await twoFrames();
+  const row = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.offsetHeight;
+  const spacer = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.virtual-spacer')].at(-1)!.offsetHeight;
+  const mounted = el.shadowRoot!.querySelectorAll('[role="treeitem"]').length;
+  expect(Math.abs(spacer - (1_500 - mounted) * row)).to.be.lessThan(row);
+});

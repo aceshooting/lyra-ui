@@ -50,7 +50,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorTableCell: 'ਇਹ ਟੇਬਲ ਦਾ ਸਿਰਲੇਖ ਜਾਂ ਜੋੜ ਵਾਲਾ ਸੈੱਲ ਹੈ ਅਤੇ ਇੱਥੇ ਬਦਲਿਆ ਨਹੀਂ ਜਾ ਸਕਦਾ।',
   xlsxEditorPivotCell: 'ਇਹ ਸੈੱਲ ਇੱਕ ਪਿਵਟ ਟੇਬਲ ਦਾ ਹੈ।',
   xlsxEditorLockedCell: 'ਇਹ ਸੈੱਲ ਸ਼ੀਟ ਦੀ ਸੁਰੱਖਿਆ ਨਾਲ ਲੌਕ ਹੈ।',
-  xlsxEditorInvalidFormula: 'ਇਹ ਫਾਰਮੂਲਾ ਪੂਰਾ ਨਹੀਂ ਹੈ। ਅੰਗਰੇਜ਼ੀ ਫੰਕਸ਼ਨ ਨਾਂ ਅਤੇ ਆਰਗੂਮੈਂਟਾਂ ਵਿਚਕਾਰ ਕਾਮੇ ਵਰਤੋ।',
+  xlsxEditorInvalidFormula: 'ਇਹ ਫਾਰਮੂਲਾ ਪੂਰਾ ਨਹੀਂ ਹੈ। ਅੰਗਰੇਜ਼ੀ ਫੰਕਸ਼ਨ ਨਾਂ ਵਰਤੋ ਅਤੇ ਆਰਗੂਮੈਂਟਾਂ ਵਿਚਕਾਰ ਕਾਮੇ ਪਾਓ।',
   xlsxEditorUnsafeFormula: 'ਇਹ ਫਾਰਮੂਲਾ ਵਰਕਬੁੱਕ ਤੋਂ ਬਾਹਰ ਕਿਸੇ ਚੀਜ਼ ਦਾ ਹਵਾਲਾ ਦਿੰਦਾ ਹੈ ਅਤੇ ਇਸਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।',
   xlsxEditorUnsupportedFormula: 'ਇਸ ਕਿਸਮ ਦਾ ਫਾਰਮੂਲਾ ਇੱਥੇ ਨਹੀਂ ਲਿਖਿਆ ਜਾ ਸਕਦਾ।',
   xlsxEditorTooMuch: 'ਇੱਕ ਵਾਰ ਵਿੱਚ ਵੱਧ ਤੋਂ ਵੱਧ {cells} ਸੈੱਲ ਬਦਲੋ, ਹਰ ਸੈੱਲ ਵਿੱਚ ਵੱਧ ਤੋਂ ਵੱਧ {characters} ਅੱਖਰਾਂ ਨਾਲ।',

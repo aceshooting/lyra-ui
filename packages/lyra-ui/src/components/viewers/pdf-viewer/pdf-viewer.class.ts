@@ -236,7 +236,8 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @csspart text-span - One generated text run inside a page's text layer.
  * @csspart search-match - A painted in-document search match.
  * @csspart search-match-active - The currently active search match (also carries `search-match`).
- * @csspart error - Visible ordinary error text; transitions announce through the shared
+ * @csspart error - Visible ordinary error text, and the notice, above the content, that a part
+ *   of the viewer could not be loaded; transitions announce through the shared
  *   document-level assertive region.
  * @csspart spinner - The shared loading treatment; transitions announce through the shared
  *   document-level polite region.
@@ -244,7 +245,7 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @csspart annotation-tool - One annotation tool or action button.
  * @csspart annotation-tool-pressed - The selected tool (also carries `annotation-tool`).
  * @csspart comment-editor - The comment form shown while writing a note or editing a comment.
- * @csspart annotation-error - The localized notice shown when the annotation tools cannot load.
+ * @csspart annotation-error - The localized notice shown when the annotation or form tools cannot load.
  * @csspart annotation-layer - The SVG painting a page's annotations.
  * @csspart annotation-highlight - One painted highlight rectangle.
  * @csspart annotation-ink - One painted drawing.
@@ -715,6 +716,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (changed.has('activeHighlightId')) this.finder.updateActiveHighlight();
     this.annotationsController.onUpdated(changed);
     if (changed.has('forms') && this.forms) this.formsController.ensureLoaded();
+    // Forms and page links share one module.
+    if (!this.forms && this.links === 'off') this.lazyTools.forget('forms');
     if (changed.has('links')) this.formsController.ensureMountedLinks();
     if (
       changed.has('annotations') || changed.has('activeAnnotationId') || changed.has('annotate')
@@ -1300,7 +1303,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (!ready) return;
     const scrollToTarget = (): boolean => {
       const list = this.#virtualList();
-      if (!list || !this.#hasVisibleViewport()) return false;
+      if (typeof list?.scrollToIndex !== 'function' || !this.#hasVisibleViewport()) return false;
       list.scrollToIndex(target - 1, { align: 'start', behavior: 'instant' });
       return true;
     };

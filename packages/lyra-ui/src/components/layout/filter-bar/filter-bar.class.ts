@@ -5,6 +5,7 @@ import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js'
 import type { LyraDateRangePreset } from '../../forms/date-picker/date-picker.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -61,7 +62,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_filterBarActiveFilters, LYRA_DEFAULT_filterBarReset } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_retrievalFilterChipLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_retrievalFilterChipLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -339,6 +340,7 @@ export class LyraFilterBar<
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     filterBarActiveFilters: LYRA_DEFAULT_filterBarActiveFilters,
     filterBarReset: LYRA_DEFAULT_filterBarReset,
@@ -1205,11 +1207,12 @@ export class LyraFilterBar<
     // Bind flush to avoid blank lines under inherited preserving white-space.
     return html`<div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}
       ><div part="controls"
-        >${this._filters
+        >${repeat(this._filters
             // Exclude chip filters before rendering wrappers to avoid empty validation-spacer
             // columns. Unknown types must still fall back to select.
-            .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
-            .map((def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
+            .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip'),
+            (def) => def.filterId,
+            (def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
               >${renderFilterControl(controlHost, def, activeDisplay.get(def.filterId))}${reserveSpacer
                 ? html`<span
                     class="validation-spacer"
@@ -1248,7 +1251,9 @@ export class LyraFilterBar<
               role="group"
               aria-label=${this.localize('filterBarActiveFilters')}
             ><lr-chip-group part="chips" .strings=${this.strings}
-                >${active.map(
+                >${repeat(
+                  active,
+                  ({ def }) => def.filterId,
                   ({ def, display }) => html`<lr-chip
                     part="chip"
                     .strings=${this.strings}

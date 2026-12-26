@@ -8,7 +8,8 @@ export interface CrossDocumentStyleHost extends HTMLElement {
 }
 
 interface HostStyleAdoptionState {
-  inline: boolean;
+  /** The `<style>` fallbacks in the root, until a live document takes constructed sheets. */
+  inline?: readonly HTMLStyleElement[] | undefined;
   installed?: readonly CSSStyleSheet[];
 }
 
@@ -33,7 +34,7 @@ function isCrossDocumentStyleSheetRejection(error: unknown): boolean {
 
 function getHostStyleState(host: CrossDocumentStyleHost): HostStyleAdoptionState {
   let state = hostStyleStates.get(host);
-  if (!state) hostStyleStates.set(host, (state = { inline: false }));
+  if (!state) hostStyleStates.set(host, (state = {}));
   return state;
 }
 
@@ -97,15 +98,20 @@ export function adoptOwnerComponentStylesOnCreate(
     host.renderOptions.renderBefore ??= renderRoot.firstChild;
     return;
   }
+  const inline: HTMLStyleElement[] = [];
+  // Lit renders before this anchor and keeps it as its end marker, so it must outlive the styles.
+  const anchor = owner.createComment('');
+  renderRoot.appendChild(anchor);
   for (const style of host.constructor.elementStyles) {
     // policy-allow(inline-style): fallback only for viewless/inert documents or when
     // owner-realm constructed stylesheet adoption fails.
     const element = owner.createElement('style');
     element.textContent = 'cssRules' in style ? cssRulesText(style) : style.cssText;
     renderRoot.appendChild(element);
+    inline.push(element);
   }
-  getHostStyleState(host).inline = true;
-  host.renderOptions.renderBefore ??= renderRoot.firstChild;
+  getHostStyleState(host).inline = inline;
+  host.renderOptions.renderBefore ??= anchor;
 }
 
 /** Restores constructed component and retained sheets when an element is adopted across documents. */
@@ -116,10 +122,10 @@ export function restoreAdoptedComponentStyles(
   const root = host.renderRoot as ShadowRoot | undefined;
   const owner = host.ownerDocument;
   const state = hostStyleStates.get(host);
-  // Inline fallbacks move with their root. Inert/SSR documents have no rendering realm;
-  // a later adoption into a live document restores constructed sheets there.
+  // Inert/SSR documents have no rendering realm; a later adoption into a live document restores
+  // constructed sheets there and drops inline fallbacks, which a strict `style-src` would block.
   const Sheet = ownerSheetCtor(owner);
-  if (!root || state?.inline || !Sheet || !('adoptedStyleSheets' in root)) return;
+  if (!root || !Sheet || !('adoptedStyleSheets' in root)) return;
   const componentSheets = resolveComponentSheets(host);
   if (!componentSheets) return;
   const retained = root.adoptedStyleSheets.filter(
@@ -133,6 +139,9 @@ export function restoreAdoptedComponentStyles(
     getHostStyleState(host).installed = componentSheets;
   } catch (error) {
     if (!isCrossDocumentStyleSheetRejection(error)) throw error;
-    adoptOwnerComponentStyles(host, root, owner, retained);
+    if (!adoptOwnerComponentStyles(host, root, owner, retained)) return;
   }
+  if (!state?.inline) return;
+  for (const style of state.inline) style.remove();
+  state.inline = undefined;
 }

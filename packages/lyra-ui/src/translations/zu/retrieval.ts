@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Ezinye izihloko zemephu yomqondo zishiyiwe ngoba kufinyelelwe emkhawulweni wokufaka.',
   entityDegree: 'Ukuxhumana',
   entityCommunity: 'Umphakathi',
-  entityCardPropertiesLimit: 'Kuboniswa izici zokuqala ezingu-{count} kuphela.',
   focusInGraph: 'Gxila kugrafu',
   focusInGraphWithContext: 'Gxila kugrafu: {label}',
   untitledEntity: 'Into engenasihloko',

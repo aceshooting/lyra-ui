@@ -107,11 +107,20 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
         '',
       );
     }
-    if (profile.defaults.length) {
+    const reportedDefaults = profile.defaults.filter((entry) => entry.summary);
+    if (reportedDefaults.length) {
+      lines.push(
+        `| Component | Attribute | Default changed in ${to} (reported where the attribute is absent, never inserted) |`,
+        '|---|---|---|',
+        ...reportedDefaults.map((entry) => `| \`<${entry.tag}>\` | \`${entry.attribute}\` | ${escapeCell(entry.summary)} |`),
+        '',
+      );
+    }
+    if (profile.defaults.length > reportedDefaults.length) {
       lines.push(
         `| Component | Attribute | Inserted when absent to keep the ${from} default |`,
         '|---|---|---|',
-        ...profile.defaults.map((entry) =>
+        ...profile.defaults.filter((entry) => !entry.summary).map((entry) =>
           `| \`<${entry.tag}>\` | \`${entry.attribute}\` | ${entry.value === true ? `presence \`${entry.attribute}\`` : `\`${entry.attribute}="${escapeCell(entry.value)}"\``} |`),
         '',
       );
@@ -140,7 +149,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       lines.push(
         `| Component | Property | Semantic change in ${to} (reported, never rewritten) |`,
         '|---|---|---|',
-        ...profile.propertyChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.property}\` | ${escapeCell(entry.summary)} |`),
+        ...profile.propertyChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.property}${entry.method ? '()' : ''}\` | ${escapeCell(entry.summary)} |`),
         '',
       );
     }
@@ -178,7 +187,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
         '| Kind | Deprecated module or name | Replacement (manual) | Removal no earlier than |',
         '|---|---|---|---|',
         ...profile.moduleReviews.map((entry) => {
-          return `| ${entry.kind} | \`${escapeCell(entry.module ? `${entry.module}#${entry.name}` : entry.name)}\` | ${escapeCell(entry.replacement)} | ${entry.removedIn ? `Removed in ${entry.removedIn}` : entry.removalNotBefore} |`;
+          return `| ${entry.kind} | \`${escapeCell(entry.module ? `${entry.module}#${entry.name}` : entry.name)}\`${(entry.reexportedBy ?? []).map((module) => `, \`${escapeCell(module)}\``).join('')} | ${escapeCell(entry.replacement)} | ${entry.removedIn ? `Removed in ${entry.removedIn}` : entry.removalNotBefore} |`;
         }),
         '',
       );
@@ -201,6 +210,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
           const from = ['export', 'retired-export', 'changed-export'].includes(entry.kind) ? `${entry.from} (${entry.module === '.' ? 'package root' : entry.module})`
             : entry.kind === 'retired-member' ? `LyraElement.${entry.from}`
               : entry.kind === 'part' ? `<${entry.tag}> ::part(${entry.from})`
+                : entry.kind === 'slot' ? `<${entry.tag}> slot="${entry.from}"`
                 : entry.kind === 'locale-key' && entry.tag ? `<${entry.tag}> ${entry.from}` : entry.prefix ? `${entry.from}*` : entry.from;
           const removed = ['retired-export', 'retired-member'].includes(entry.kind) || (entry.kind === 'module' && entry.to === undefined);
           const changed = entry.kind === 'changed-export';
@@ -209,7 +219,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
             : entry.kind === 'export' ? `Import clause re-bound; other uses reported. ${entry.summary}`
               : entry.kind === 'css-property' && !entry.prefix && /^--[\w-]+$/.test(entry.to) ? `Rewritten; custom properties inherit, so the reach is unchanged. ${entry.summary}`
                 : `Reported only. ${entry.summary}`;
-          const to = removed ? 'Removed' : changed ? 'Changed' : entry.kind === 'part' || entry.kind === 'css-property' ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
+          const to = removed ? 'Removed' : changed ? 'Changed' : ['part', 'slot', 'css-property'].includes(entry.kind) ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
           return `| ${entry.kind} | \`${escapeCell(from)}\` | ${to} | ${escapeCell(handling)} |`;
         }),
         '',

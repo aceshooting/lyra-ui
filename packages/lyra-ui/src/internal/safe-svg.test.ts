@@ -262,4 +262,21 @@ describe('cloneSafeSvg', () => {
     const capped = cloneSafeSvg(parse(`<svg><defs><g id="chunk">${paths}</g></defs>${siblings}</svg>`), document)!;
     expect(capped.querySelectorAll(':scope > use').length).to.equal(9);
   });
+
+  it('follows a percent-encoded <use> reference, as browsers do', () => {
+    const cycle = cloneSafeSvg(parse('<svg><g id="a"><use href="#%61"></use><path d="M0 0"></path></g></svg>'), document)!;
+    expect(cycle.querySelectorAll('use').length).to.equal(0);
+    expect(cycle.querySelectorAll('path').length).to.equal(1);
+    let bomb = '<svg><defs><g id="g0"><path d="M0 0"></path></g>';
+    for (let i = 1; i <= 20; i += 1) bomb += `<g id="g${i}">${`<use href="#%67${i - 1}"></use>`.repeat(2)}</g>`;
+    const copy = cloneSafeSvg(parse(`${bomb}</defs><use xlink:href="#%6720"></use></svg>`), document)!;
+    expect(copy.querySelector(':scope > use') === null).to.equal(true);
+    // Escapes that are not UTF-8 reach different ids in different engines.
+    expect(cloneSafeSvg(parse('<svg><g id="\u00e9"></g><use href="#%E9"></use></svg>'), document)!.querySelector('use') === null).to.equal(true);
+    expect(cloneSafeSvg(parse('<use href="#%E9"></use>'), document)).to.equal(null);
+    // An id spelled with escapes is found by its own text, and ordinary encoded ids keep working.
+    expect(cloneSafeSvg(parse('<svg><g id="%62"><use href="#%2562"></use></g></svg>'), document)!.querySelector('use') === null).to.equal(true);
+    const plain = cloneSafeSvg(parse('<svg><g id="\u00e9 1"><path></path></g><use href="#%C3%A9%201"></use></svg>'), document)!;
+    expect(plain.querySelector('use')!.getAttribute('href')).to.equal('#%C3%A9%201');
+  });
 });

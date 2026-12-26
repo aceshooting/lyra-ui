@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -247,4 +247,39 @@ it('announces nothing when show() and hide() cancel out in one task', async () =
   await Promise.all([el.hide(), el.show()]);
   await opening;
   expect(events).to.deep.equal(['lr-show', 'lr-after-show']);
+});
+
+for (const [running, request, after] of [['hide', 'lr-show', 'lr-after-hide'], ['show', 'lr-hide', 'lr-after-show']] as const) {
+  it(`finishes a running ${running}() when an ${request} listener reverses the opposite request`, async () => {
+    const el = await fixture<LyraSelect>(html`<lr-select label="Fruit" style="--show-duration: 300ms; --hide-duration: 300ms">${options}</lr-select>`);
+    const opposite = running === 'hide' ? 'show' : 'hide';
+    if (running === 'hide') await el.show();
+    const events: string[] = [];
+    for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) el.addEventListener(name, () => events.push(name));
+    const finished = el[running]();
+    await el.updateComplete;
+    let reversed = false;
+    el.addEventListener(request, () => { void el[running]().then(() => { reversed = true; }); }, { once: true });
+    await el[opposite]();
+    await waitUntil(() => events.includes(after), `${after} never fired`);
+    await finished;
+    await waitUntil(() => reversed, 'the reversing call stayed pending');
+    expect(events).to.deep.equal([`lr-${running}`, request, after]);
+    expect(el.open).to.equal(running === 'show');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="listbox"]')!).display !== 'none').to.equal(running === 'show');
+  });
+}
+
+it('settles hide() after disabling the control interrupted an opening', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Fruit" style="--show-duration: 300ms; --hide-duration: 300ms">${options}</lr-select>`);
+  void el.show();
+  await el.updateComplete;
+  el.disabled = true;
+  await el.updateComplete;
+  el.disabled = false;
+  await el.updateComplete;
+  let hidden = false;
+  void el.show();
+  void el.hide().then(() => { hidden = true; });
+  await waitUntil(() => hidden, 'hide() stayed pending');
 });

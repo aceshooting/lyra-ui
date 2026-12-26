@@ -519,3 +519,19 @@ it('suppresses spurious host blur and focus events when moving focus across vide
   outside.focus();
   expect(hostBlur).to.equal(1);
 });
+
+it('refuses play() and togglePlay() while removed and plays again after it returns', async () => {
+  const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
+  const parent = el.parentElement!;
+  let plays = 0;
+  el.getVideoElement()!.play = async () => { plays += 1; };
+  el.remove();
+  await el.play();
+  await aTimeout(0);
+  await el.play();
+  el.togglePlay();
+  expect(plays).to.equal(0);
+  parent.append(el);
+  await el.play();
+  expect(plays).to.equal(1);
+});

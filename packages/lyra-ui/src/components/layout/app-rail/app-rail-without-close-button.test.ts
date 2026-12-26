@@ -162,3 +162,20 @@ it('passes axe while open without the close control', async () => {
   await rail.updateComplete;
   await expect(rail).to.be.accessible();
 });
+
+for (const property of ['withoutClose', 'withoutCloseButton'] as const) {
+  it(`shows the close control again after ${property} = false while the old attribute is still present`, async () => {
+    await captureDeprecationWarnings([{ tag: 'lr-app-rail', kind: 'property', name: 'withoutCloseButton' }], async () => {
+      const rail = await fixture<LyraAppRail>(html`<lr-app-rail without-close-button style="--lr-transition-base:0ms"><button>Inbox</button></lr-app-rail>`);
+      setMobile(rail, true);
+      rail.open = true;
+      await rail.updateComplete;
+      expect(getComputedStyle(toggleOf(rail)).display).to.equal('none');
+      rail[property] = false;
+      await rail.updateComplete;
+      expect(rail.withoutClose).to.equal(false);
+      expect(rail.hasAttribute('without-close-button')).to.equal(true);
+      expect(getComputedStyle(toggleOf(rail)).display).to.equal('flex');
+    });
+  });
+}

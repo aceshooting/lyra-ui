@@ -1,4 +1,5 @@
 import { composedParentElement } from '../../../internal/active-element.js';
+import { attributeOf, childrenOf, hasAttributeOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { collectComposedFocusTargets, isSemanticActionElement } from '../../../internal/focus-navigation.js';
 import { FORMAT_BASE_ACTIONS, isFormatAction } from '../../../internal/format-actions.js';
@@ -209,7 +210,7 @@ export type RichTextToolbarStop =
 /** Whether `element` sits inside a nested composite widget that owns its own roving focus. */
 function insideComposite(element: Element, root: Element): boolean {
   for (let node = composedParentElement(element); node && node !== root; node = composedParentElement(node)) {
-    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+    if (COMPOSITE_ROLES.has(attributeOf(node, 'role') ?? '')) return true;
   }
   return false;
 }
@@ -220,7 +221,7 @@ function isAuthoredSlottedStop(
 ): boolean {
   const lease = leases.get(element);
   if (lease) return lease.hasAuthored(element);
-  return element.hasAttribute('tabindex') && element.tabIndex >= 0;
+  return hasAttributeOf(element, 'tabindex') && element.tabIndex >= 0;
 }
 
 /** Collects assigned light-DOM roots from one named toolbar slot. */
@@ -240,7 +241,7 @@ export function collectSlottedToolbarStops(
   const stops: RichTextToolbarStop[] = [];
   const visit = (element: Element): void => {
     if (insideComposite(element, toolbar)) return;
-    if (element.hasAttribute('hidden') || element.hasAttribute('inert')) return;
+    if (hasAttributeOf(element, 'hidden') || hasAttributeOf(element, 'inert')) return;
     if (isLyraToolbarActionProvider(element)) {
       let provided: readonly LyraToolbarAction[];
       try {
@@ -265,7 +266,7 @@ export function collectSlottedToolbarStops(
       stops.push({ kind: 'slotted-element', element });
       return;
     }
-    if (element.shadowRoot) {
+    if (shadowRootOf(element)) {
       for (const target of collectComposedFocusTargets(element, { mode: 'programmatic', includeRoot: false }).elements) {
         if (
           !insideComposite(target, toolbar) &&
@@ -276,7 +277,7 @@ export function collectSlottedToolbarStops(
       }
       return;
     }
-    for (const child of element.children) visit(child);
+    for (const child of childrenOf(element)) visit(child);
   };
   for (const root of slottedToolbarRoots(renderRoot, name)) visit(root);
   return stops;

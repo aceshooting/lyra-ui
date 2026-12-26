@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Last ned loggen',
   terminalHighlightLine: 'Linje {line}',
   terminalOutputTruncated: 'Noko av utdataa vart utelate fordi det overskreid storleiksgrensa.',
-  schemaViewerIssueLimit: 'Berre dei første {count} valideringsproblema blir viste.',
   schemaViewerIssueError: 'Feil:',
   schemaViewerIssueWarning: 'Åtvaring:',
   schemaViewerIssueInfo: 'Merk:',

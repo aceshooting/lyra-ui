@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraFlameGraph, LyraFlameNode } from './flame-graph.class.js';
 import '../../lr-flame-graph.js';
@@ -46,4 +46,20 @@ describe('<lr-flame-graph> reduced motion qualification', () => {
     expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
     expect(maxTransitionSeconds(toggle)).to.equal(0);
   });
+});
+
+it('repaints with the current theme when it is reattached at the same width', async () => {
+  const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph style="inline-size: 320px" .data=${PROFILE}></lr-flame-graph>`);
+  await waitUntil(() => el.paintStats !== null, 'first paint');
+  const parent = el.parentElement!;
+  const canvas = el.shadowRoot!.querySelector('canvas')!;
+  await nextFrame();
+  await nextFrame();
+  canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
+  const inked = () => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0);
+  expect(inked()).to.equal(false);
+  el.remove();
+  await nextFrame();
+  parent.append(el);
+  await waitUntil(inked, 'repainted after reattaching');
 });

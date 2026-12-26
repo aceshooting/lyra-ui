@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Landa irekhodi',
   terminalHighlightLine: 'Umugqa {line}',
   terminalOutputTruncated: 'Ingxenye yokuphumayo yeqiwe ngoba idlule umkhawulo wosayizi.',
-  schemaViewerIssueLimit: 'Kuboniswa kuphela izinkinga zokuqinisekisa eziyi-{count} zokuqala.',
   schemaViewerIssueError: 'Iphutha:',
   schemaViewerIssueWarning: 'Isexwayiso:',
   schemaViewerIssueInfo: 'Qaphela:',

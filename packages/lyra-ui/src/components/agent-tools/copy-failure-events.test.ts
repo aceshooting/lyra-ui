@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import '../lr-code-block.js';
 import '../lr-context-inspector.js';
@@ -40,6 +40,8 @@ for (const { name, template, button, events } of cases) {
     const seen: string[] = [];
     for (const type of ['lr-error', 'lr-copy-error']) parent.addEventListener(type, () => seen.push(type));
     const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(button)!;
+    // Some hosts register their copy control on first render, so it can upgrade after them.
+    await waitUntil(() => control.localName === 'button' || control.shadowRoot?.querySelector('[part~="base"], button'));
     await control.updateComplete;
     await withClipboard(rejecting, async () => {
       const failed = oneEvent(parent, 'lr-copy-error');

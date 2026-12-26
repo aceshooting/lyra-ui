@@ -348,7 +348,7 @@ export class XmlTreeSourceController implements ReactiveController {
     const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     const search = this.sourceSearch;
-    if (!runtime || !control || !search) return html``;
+    if (!runtime || !control || !search) return this.sourceHost.loadNotice(this.hooks.localize('treeSourceError'), this.hooks.localize('retry'));
     const partial = !search.exact && Boolean(this.sourceQuery);
     const count = search.count;
     this.#renderedHighlights = this.hooks.resolveHighlights();

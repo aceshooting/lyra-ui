@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Epäonnistui',
   liveToolSteps: 'Käytetyt työkalut: {tools}',
   liveMetrics: 'Piirtoon kului {ms} ms',
+  liveTableRowLimit: 'Näytetään {shown}/{total} riviä.',
+  liveTableColumnLimit: 'Näytetään {shown}/{total} arvosaraketta.',
   liveDashboardReady: 'Koontinäyttö päivitetty: {title}',
   livePanelsUpdated: 'Paneelit päivitetty',
   liveProvisional: 'Luonnos: malli muokkaa vielä tätä koontinäyttöä.',

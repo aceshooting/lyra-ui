@@ -428,6 +428,7 @@ export interface GanttFrameRenderParams {
   readonly onPointerDown: (event: PointerEvent) => void;
   readonly onPointerMove: (event: PointerEvent) => void;
   readonly onPointerUp: (event: PointerEvent) => void;
+  readonly onPointerLeave: (event: PointerEvent) => void;
   readonly onPointerCancel: (event: PointerEvent) => void;
   readonly onLostCapture: (event: PointerEvent) => void;
   readonly onSplitterDown: (event: PointerEvent) => void;
@@ -475,7 +476,7 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
       <div data-grid role=${params.tasksView ? 'treegrid' : 'grid'} aria-label=${params.label} aria-rowcount=${rows.length + 1} aria-colcount=${params.columnCount + 1}
         @keydown=${params.onGridKeyDown} @focusin=${params.onGridFocusIn} @focusout=${params.onGridFocusOut}
         @pointerdown=${params.onPointerDown} @pointermove=${params.onPointerMove} @pointerup=${params.onPointerUp}
-        @pointercancel=${params.onPointerCancel} @lostpointercapture=${params.onLostCapture}>
+        @pointerleave=${params.onPointerLeave} @pointercancel=${params.onPointerCancel} @lostpointercapture=${params.onLostCapture}>
         <div role="row" class="head" aria-rowindex="1">
           <div part="table-header" role="none" data-probe="table">${columns.map((column, col) => html`<div role="columnheader" part="column-header" class=${col === 0 ? 'first' : nothing}
             >${col === 0 && !params.tasksView ? params.localize('ganttColumnResource') : column.label ?? params.localize(GANTT_FIELD_KEYS[column.field])}</div>`)}</div>

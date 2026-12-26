@@ -399,6 +399,13 @@ try {
   await writeFile(path.join(internal, 'dev-mode-attribute-warning.production.js'), `
     export function warnUnknownAttributes(_host, _observed = [], _known = []) {}
     export function warnThemeScopeUsage(_host) {}
+    export function warnRetiredListener(_host, _type) {}
+    export function watchRetiredProperties(_host) {}
+    export function flushAliasWarnings(_host) {}
+    export function settleAliasDefault(_host, _name, _constructed) {}
+    export function supersedeAliasDefault(_host, _name, _constructed) {}
+    export function warnAliasAttribute(_host, _attribute, _value, _reflecting) {}
+    export function warnAliasWrite(_host, _alias, _partner, _next, _oldValue, _constructed) {}
   `);
   await compactBuildJavaScript(diagnosticsFixture);
   const compacted = await readFile(path.join(internal, 'dev-warning.production.js'), 'utf8');
@@ -408,12 +415,16 @@ try {
   const consumer = await esbuild.build({
     stdin: {
       contents: `import { devWarnOnce, devWarn, warnDeprecatedUsage, litDevWarnings, deprecationWarningKey } from './internal/dev-warning.production.js';
-        import { warnUnknownAttributes } from './internal/dev-mode-attribute-warning.production.js';
+        import { warnUnknownAttributes, warnRetiredListener, watchRetiredProperties, settleAliasDefault, warnAliasWrite } from './internal/dev-mode-attribute-warning.production.js';
         export function run(host) {
           devWarnOnce('key', \`<\${host.localName}>: discarded warning text\`);
           devWarn('discarded plain text');
           warnDeprecatedUsage(host, 'property', 'old', 'discarded replacement');
           warnUnknownAttributes(host, ['discarded-attribute']);
+          warnRetiredListener(host, 'discarded-event');
+          watchRetiredProperties(host, 'discarded-property');
+          settleAliasDefault(host, 'discarded-alias', false);
+          warnAliasWrite(host, 'discarded-alias', 'discarded-partner', 1, 2, true);
           return [litDevWarnings(), deprecationWarningKey('lr-x', 'property', 'kept')];
         }`,
       resolveDir: diagnosticsFixture,

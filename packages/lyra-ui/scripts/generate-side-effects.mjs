@@ -98,8 +98,8 @@ function isEffectCall(expression, localClasses) {
     case 'NewExpression': return !isLocalPrototypeSetup(node, localClasses);
     case 'ChainExpression':
     case 'ParenthesizedExpression': return isEffectCall(node.expression, localClasses);
-    case 'LogicalExpression': return isEffectCall(node.right, localClasses);
-    case 'ConditionalExpression': return [node.consequent, node.alternate].some((branch) => isEffectCall(branch, localClasses));
+    case 'LogicalExpression': return [node.left, node.right].some((part) => isEffectCall(part, localClasses));
+    case 'ConditionalExpression': return [node.test, node.consequent, node.alternate].some((branch) => isEffectCall(branch, localClasses));
     case 'SequenceExpression': return node.expressions.some((part) => isEffectCall(part, localClasses));
     default: return false;
   }
@@ -281,7 +281,7 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
   }
 
   for (const component of inventory.components) {
-    const wrapper = ssrComponentRegistration(component.tag);
+    const wrapper = ssrComponentRegistration(component.tag, packageDir);
     if (!wrapper) continue;
     required.add(`./${wrapper}`);
     required.add(`./${wrapper.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`);
@@ -336,6 +336,8 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
   const groups = [
     { pattern: './src/translations/**/*.ts', match: /^\.\/src\/translations\/.*\.ts$/u },
     { pattern: './src/components/lr-*.ts', match: /^\.\/src\/components\/lr-[^/]+\.ts$/u },
+    { pattern: './src/ssr/*.ts', match: /^\.\/src\/ssr\/[^/]+\.ts$/u },
+    { pattern: './dist/ssr/*.js', match: /^\.\/dist\/ssr\/[^/]+\.js$/u },
     { pattern: './dist/components/lr-*.js', match: /^\.\/dist\/components\/lr-[^/]+\.js$/u },
   ];
   for (const { pattern, match } of groups) {

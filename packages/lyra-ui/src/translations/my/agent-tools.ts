@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'မှတ်တမ်း ဒေါင်းလုဒ်လုပ်ရန်',
   terminalHighlightLine: 'စာကြောင်း {line}',
   terminalOutputTruncated: 'အရွယ်အစားကန့်သတ်ချက် ကျော်လွန်သဖြင့် ထွက်ရှိမှုအချို့ကို ကျော်ထားသည်။',
-  schemaViewerIssueLimit: 'ပထမဆုံး အတည်ပြုချက်ပြဿနာ {count} ခုကိုသာ ပြထားသည်။',
   schemaViewerIssueError: 'အမှား:',
   schemaViewerIssueWarning: 'သတိပေးချက်:',
   schemaViewerIssueInfo: 'မှတ်ချက်:',

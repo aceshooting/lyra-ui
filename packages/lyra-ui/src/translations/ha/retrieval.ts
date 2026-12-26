@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'An tsallake wasu batutuwan taswirar tunani saboda an kai iyakar shigarwa.',
   entityDegree: 'Haɗe-haɗe',
   entityCommunity: 'Ƙungiya',
-  entityCardPropertiesLimit: 'Ana nuna siffofi {count} na farko kawai.',
   focusInGraph: 'Mayar da hankali cikin graf',
   focusInGraphWithContext: 'Mayar da hankali cikin graf: {label}',
   untitledEntity: 'Abu marar suna',

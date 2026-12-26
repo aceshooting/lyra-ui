@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Preuzmi dnevnik',
   terminalHighlightLine: 'Red {line}',
   terminalOutputTruncated: 'Deo izlaza je izostavljen jer premašuje ograničenje veličine.',
-  schemaViewerIssueLimit: 'Prikazuje se samo prvih {count} problema pri proveri.',
   schemaViewerIssueError: 'Greška:',
   schemaViewerIssueWarning: 'Upozorenje:',
   schemaViewerIssueInfo: 'Napomena:',

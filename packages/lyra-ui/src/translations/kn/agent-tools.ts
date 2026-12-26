@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'ಲಾಗ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
   terminalHighlightLine: 'ಸಾಲು {line}',
   terminalOutputTruncated: 'ಗಾತ್ರದ ಮಿತಿ ಮೀರಿದ್ದರಿಂದ ಔಟ್‌ಪುಟ್‌ನ ಕೆಲವು ಭಾಗವನ್ನು ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ.',
-  schemaViewerIssueLimit: 'ಮೊದಲ {count} ಪರಿಶೀಲನಾ ಸಮಸ್ಯೆಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',
   schemaViewerIssueError: 'ದೋಷ:',
   schemaViewerIssueWarning: 'ಎಚ್ಚರಿಕೆ:',
   schemaViewerIssueInfo: 'ಟಿಪ್ಪಣಿ:',

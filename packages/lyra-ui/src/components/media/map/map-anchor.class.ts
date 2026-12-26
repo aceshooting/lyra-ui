@@ -13,6 +13,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
+import { parentElementOf } from '../../../internal/safe-dom-read.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChildOperation, type MapAnchorOwner } from './map-anchor-seam.js';
@@ -288,8 +289,8 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     // A direct or wrapped anchor may leave before its map has rendered the anchors slot.
     this.connectionOwner = owner;
     if (!owner && detachment === 'map') {
-      for (let child: Element = this; child.parentElement; child = child.parentElement) {
-        const parent = child.parentElement as Partial<MapAnchorOwner>;
+      for (let child: Element = this, next = parentElementOf(child); next; child = next, next = parentElementOf(child)) {
+        const parent = next as Partial<MapAnchorOwner>;
         if (parent.localName === this.localName) break;
         if (typeof parent[MAP_ANCHOR_SEAM] === 'function') {
           if (child.slot === 'anchors') this.connectionOwner = parent as MapAnchorOwner;

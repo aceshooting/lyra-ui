@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-graph.js';
 import type { LyraGraph } from './graph.class.js';
 import { graphChunks } from './graph-chunks.js';
@@ -101,7 +103,10 @@ it('shows a failed source chunk with a retry button and settles pending lookups'
   expect(await graph.revealSourceKey('node:a')).to.equal(false);
 
   Object.assign(graphChunks, original);
-  part(graph, 'source-action')!.click();
+  await focusByKeyboard(part(graph, 'source-action')!);
+  await sendKeys({ press: 'Enter' });
   await waitUntil(() => !part(graph, 'source-navigator')!.textContent!.includes(recordsError), 'the source loads after a retry');
+  await waitUntil(() => graph.shadowRoot!.activeElement?.getAttribute('part') === 'source-navigator',
+    'focus moves from the removed button to the navigator');
   await graph.updateComplete;
 });

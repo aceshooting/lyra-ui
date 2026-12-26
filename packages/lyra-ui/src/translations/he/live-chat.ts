@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'נכשל',
   liveToolSteps: 'כלים שנעשה בהם שימוש: {tools}',
   liveMetrics: 'זמן העיבוד לתצוגה: {ms} מילישניות',
+  liveTableRowLimit: 'מוצגות {shown} מתוך {total} שורות.',
+  liveTableColumnLimit: 'מוצגות {shown} מתוך {total} עמודות ערכים.',
   liveDashboardReady: 'לוח המחוונים עודכן: {title}',
   livePanelsUpdated: 'החלוניות עודכנו',
   liveProvisional: 'טיוטה: המודל עדיין עורך את לוח המחוונים הזה.',

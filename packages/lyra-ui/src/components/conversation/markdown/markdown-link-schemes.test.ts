@@ -71,6 +71,17 @@ for (const tag of TAGS) {
       expect(root.textContent).to.include('a b c d end');
     });
 
+    it('applies to MathML elements, which can be links themselves', async () => {
+      const el = mount(tag, (host) => {
+        host.setAttribute('link-schemes', 'https');
+        host.content = '<p><math href="http://example.com"><mi href="http://example.com">x</mi><mn href="https://example.com/n">1</mn></math> end</p>';
+      });
+      const root = await rendered(el, 'end');
+      expect([...root.querySelectorAll('math, math *')].map((node) => node.getAttribute('href')).filter(Boolean))
+        .to.deep.equal(['https://example.com/n']);
+      expect(root.querySelector('mi')?.textContent).to.equal('x');
+    });
+
     it('admits scheme-less URLs only with the relative token', async () => {
       const el = mount(tag, (host) => {
         host.linkSchemes = 'HTTPS: relative';

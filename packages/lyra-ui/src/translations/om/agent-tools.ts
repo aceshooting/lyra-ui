@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Galmee buusi',
   terminalHighlightLine: 'Sarara {line}',
   terminalOutputTruncated: 'Kutaan ba\'aa tokko daangaa hammamtaa waan darbeef dhiifameera.',
-  schemaViewerIssueLimit: 'Rakkoolee mirkaneessaa jalqabaa {count} qofa agarsiifameera.',
   schemaViewerIssueError: 'Dogoggora:',
   schemaViewerIssueWarning: 'Akeekkachiisa:',
   schemaViewerIssueInfo: 'Yaadannoo:',

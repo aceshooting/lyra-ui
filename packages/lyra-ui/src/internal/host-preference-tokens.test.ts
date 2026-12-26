@@ -55,6 +55,19 @@ describe('conditional host preference-arm adoption', () => {
     expect(read(explicit, '--lr-color-border')).to.equal('currentColor');
   });
 
+  it('asks for the media state once per document, not on every update', () => {
+    let queries = 0;
+    const list = { matches: false, addEventListener() {} };
+    const doc = { defaultView: { CSSStyleSheet, matchMedia: () => { queries += 1; return list; } } } as unknown as Document;
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    for (let index = 0; index < 3; index += 1) {
+      ensureHostPreferenceTokens(root, doc);
+      hostPreferencePending(doc);
+    }
+    expect(queries).to.equal(1);
+    disconnectHostPreferenceTokens(root);
+  });
+
   it('loads and adopts preference arms onto already-mounted elements on dynamic matchMedia transition', async () => {
     const override = document.createElement('style');
     override.textContent = ':root { --lr-duration-fast: 400ms; --lr-transition-fast: 400ms ease; }';

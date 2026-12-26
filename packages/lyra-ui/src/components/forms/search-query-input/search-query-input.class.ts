@@ -1,5 +1,6 @@
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -726,13 +727,18 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const anchor = this.wrapperEl;
     const listbox = this.listboxEl;
     if (!anchor || !listbox) return;
-    this.positionCleanup = deferredPlaceReady(anchor, listbox, {
+    const operation = deferredPlaceReady(anchor, listbox, {
       placement: 'bottom-start',
       sync: 'width',
       offset: 4,
       onPlaced: () => {
         this.popupPositioned = true;
       },
+    });
+    this.positionCleanup = operation;
+    void operation.ready.then((positioned) => {
+      // Suggestions that cannot be placed stay invisible, so Enter must not pick from them.
+      if (!positioned && this.positionCleanup === operation && this.popupOpen) this.closePopup(false);
     });
   }
 
@@ -1104,7 +1110,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     });
     const { hasHint, hasError, describedBy } = supporting;
 
-    const explicitAriaLabel = normalizeLabel(this.accessibleLabel);
+    const explicitAriaLabel = hostAriaLabel(this) ?? undefined;
     const inputAriaLabel =
       explicitAriaLabel ??
       (hasLabel

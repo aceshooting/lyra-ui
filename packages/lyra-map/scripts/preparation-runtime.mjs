@@ -41,7 +41,7 @@ export function createPreparationRuntime({
       for (let index = 0; index < length; index++) result.push(read(Object.getOwnPropertyDescriptor(value, index)));
     } else {
       const [style, sources] = ancestors;
-      const source = ancestors.size === 3 && sources === style.sources;
+      const source = ancestors.size === 3 && sources === Object.getOwnPropertyDescriptor(style, 'sources')?.value;
       const entries = [];
       for (const key of Reflect.ownKeys(value)) {
         if (typeof key !== 'string') continue;

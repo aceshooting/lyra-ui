@@ -6,4 +6,19 @@
 - `lr-video`: a volume, caption or speed chosen before hydration is kept.
 - `lr-flag`: a load failure is announced reliably by screen readers, also for the first failure on a page.
 - `lr-highlight-layer`: hit areas sized in container units follow the size of their container.
-- `lr-attachment-trigger`, `lr-av-player`, `lr-image-editor`, `lr-map`, `lr-document-compare`, `lr-document-preview`, `lr-document-viewer`, `lr-docx-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`, `lr-pptx-viewer` and `lr-spreadsheet-viewer`: when the code of one of their parts cannot be loaded, they show and announce a message, and the next use tries again. `lr-attachment-trigger`, `lr-document-compare` and `lr-image-editor` have a new part `error` for it.
+- `lr-attachment-trigger`, `lr-av-player`, `lr-image-editor`, `lr-map`, `lr-document-compare`, `lr-document-preview`, `lr-document-viewer`, `lr-docx-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`, `lr-pptx-viewer` and `lr-spreadsheet-viewer`: when the code of one of their parts cannot be loaded, they show and announce a message, and the next use tries again. The message goes away once the part is loaded or no longer needed. `lr-attachment-trigger`, `lr-document-compare` and `lr-image-editor` have a new part `error` for it.
+- `lr-attachment-trigger`: when its menu loads slowly, it no longer takes the focus back from a field the user moved to.
+- `lr-dataset-viewer`: a Parquet column that is stored in several pages shows every row; before, later pages replaced the first rows and left the last ones empty. Booleans in version 2 data pages are read correctly.
+- `lr-dataset-viewer`, `lr-svg-viewer` and `lr-email-viewer`: Parquet files, Windows metafiles, Visio drawings and Outlook messages are recognized by their content, so an object URL or a download address without a file name works, also when the optional package for the other format is not installed.
+- `lr-spreadsheet-viewer`: a date before 1900 shows as a date; before, only its time was shown.
+- `lr-pptx-viewer`: a binary PowerPoint file opens without the optional renderer also when neither its address nor its type announces the format.
+- `lr-dataset-viewer`, `lr-image-viewer` and `lr-spreadsheet-viewer`: small Parquet, TIFF and spreadsheet files made to use very much memory are refused.
+- `lr-include`: `aria-label`, `title`, `alt` and `data-*` attributes that contain `url(`, for example "curl(1)", are kept.
+- `lr-icon` and `lr-icon-button`: the limits on `<use>` references in slotted SVG also cover percent-encoded references.
+- `lr-markdown`, `lr-markdown-core` and the components that use them: `without-images` also stops audio, video and MathML images from loading, and `link-schemes` also applies to MathML links.
+- `lr-image-viewer`: with `annotatable`, a click on an existing highlight activates it again instead of starting a new region.
+- `lr-pdf-viewer`: form fields and links of a page are read again after a failed read.
+- `lr-av-player` and `lr-video`: `play()` and `toggle()` on a player that was removed from the document no longer start playback nobody can see or stop. They resolve without playing, as in `lr-audio-waveform`.
+- `lr-av-player`: a listener of `lr-render-error` for a refused `src` can set another `src` and call `play()` right away.
+- `lr-video-playlist`: when an `ended` listener removes the playlist, the next video no longer starts.
+- `lr-audio-waveform`: when a listener of `lr-seek-request` replaces `media`, the new clip keeps its position.

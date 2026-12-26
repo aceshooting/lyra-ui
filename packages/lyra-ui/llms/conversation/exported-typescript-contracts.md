@@ -384,7 +384,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-conversation-thread-list-thread-list-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/conversation/thread-list/thread-list.class.js`.
   `ThreadListSourcePageChangeDetail {
-    page: number;
+    readonly pageNumber: number;
   }`
   `ThreadRowDragDetail {
     readonly conversationId: string;

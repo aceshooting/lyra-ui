@@ -1,4 +1,4 @@
-import type { ReactiveControllerHost, TemplateResult } from 'lit';
+import { html, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import type { LyraHierarchyQuery, LyraHierarchySource } from '../data-sources.js';
 import type * as HierarchySourceControllerModule from './hierarchy-source-controller.js';
 import type * as HierarchySourceSearchModule from './hierarchy-source-search.js';
@@ -167,6 +167,10 @@ export interface HierarchySourceHostOptions<TValue, TSource = LyraHierarchySourc
   ) => string;
   readonly effects?: HierarchySourceHostEffectsOptions;
   readonly deduplicateBinding?: HierarchySourceHostBindingDeduplication;
+  /** Runs when the runtime could not be loaded for the current source, so the host can announce it;
+   *  {@link HierarchySourceHostController.loadNotice} shows it. The host's own updates start no
+   *  further attempt: `sync(true)`, a new source or a reconnection does. */
+  readonly loadFailed?: () => void;
 }
 
 export interface HierarchySourceInvalidationOptions {
@@ -187,6 +191,10 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
   readonly gate: HierarchySourceRuntimeGate;
   #version = 0;
   #paintVersion = 0;
+  /** The source whose runtime load failed and was reported; an unforced sync does not repeat it. */
+  #failedSource?: TSource;
+  /** The source whose load failure is shown. A retry keeps it, so the focused button stays. */
+  #noticeSource?: TSource;
   #wrapper?: LyraHierarchySource<TValue, LyraHierarchyQuery>;
   #binding?: { readonly source: TSource | undefined; readonly query: string; readonly locale: string };
   #announcement?: string;
@@ -198,6 +206,18 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
     private readonly options: HierarchySourceHostOptions<TValue, TSource>,
   ) {
     this.gate = options.gate ?? new HierarchySourceRuntimeGate(host, options.registerElements);
+    host.addController({
+      hostConnected: () => {
+        if (this.#failedSource === undefined) return;
+        this.#failedSource = undefined;
+        this.#repaint();
+      },
+    });
+  }
+
+  /** Named, because a plain request reads the provider again. */
+  #repaint(): void {
+    this.host.requestUpdate(this.options.paintProperty ?? 'sourcePaintVersion', null);
   }
 
   /** The loaded hierarchy runtime, if already resolved. */
@@ -251,6 +271,8 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
 
   /** Bumps version and clears the selected lifecycle state slots on source replacement, refresh or disconnect. */
   invalidate(opts: HierarchySourceInvalidationOptions = {}): number {
+    this.#failedSource = undefined;
+    this.#noticeSource = undefined;
     if (opts.bumpVersion !== false) this.#version += 1;
     if (opts.clearWrapper) this.#wrapper = undefined;
     if (opts.clearReveal) this.#revealMark = undefined;
@@ -276,6 +298,16 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
     this.#provider?.adopted();
   }
 
+  #requestRuntime(source: TSource, force: boolean): void {
+    if (!force && this.#failedSource === source) return;
+    this.#failedSource = undefined;
+    this.gate.request(() => this.options.source() !== undefined, () => {
+      this.#failedSource = this.#noticeSource = this.options.source();
+      this.options.loadFailed?.();
+      this.#repaint();
+    });
+  }
+
   /** Synchronizes the current source, locale and query with the lazy controller, triggering a lazy
    *  runtime load when a source is assigned before the runtime arrives. */
   sync(force = false): void {
@@ -288,7 +320,7 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
       const query = this.options.query?.()?.search ?? '';
       const locale = this.options.locale();
       if (source !== undefined && !runtime) {
-        this.gate.request(() => this.options.source() !== undefined);
+        this.#requestRuntime(source, force);
         return;
       }
       if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
@@ -308,7 +340,7 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
     }
 
     if (source !== undefined && !runtime) {
-      this.gate.request(() => this.options.source() !== undefined);
+      this.#requestRuntime(source, force);
       return;
     }
     if (source !== undefined && runtime && this.options.wrap) {
@@ -384,6 +416,13 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
       this.#revealMark = runtime.summary.revealActiveHierarchyKey(control, snapshot, effects.activeKey, this.#revealMark);
     }
     effects.onApplied?.(status, snapshot);
+  }
+
+  /** What a host shows while its view has no code yet: nothing, or the failure with a retry button. */
+  loadNotice(error: string, retry: string): TemplateResult {
+    const source = this.options.source();
+    if (source === undefined || this.#noticeSource !== source) return html``;
+    return html`<div part="source-error">${error}<button part="source-toggle" type="button" @click=${() => { this.sync(true); }}>${retry}</button></div>`;
   }
 
   /** Renders the shared virtualized hierarchy source view once the runtime and controller are ready. */

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Girdi sınırına ulaşıldığı için bazı zihin haritası konuları atlandı.',
   entityDegree: 'Bağlantılar',
   entityCommunity: 'Topluluk',
-  entityCardPropertiesLimit: 'Yalnızca ilk {count} özellik gösteriliyor.',
   focusInGraph: 'Çizgede odaklan',
   focusInGraphWithContext: 'Çizgede odaklan: {label}',
   untitledEntity: 'Adsız varlık',

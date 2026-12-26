@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} ugewisen',
   legendTypeHidden: '{label} verstoppt',
   jumpToLatest: 'Bei dat Neiste sprangen',
+  schemaViewerIssueLimit: 'Nëmmen déi éischt {count} Validatiounsproblemer ginn ugewisen.',
   toolParamBooleanUnset: 'Net festgeluecht',
   loadMore: 'Méi lueden',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Ignoréiert',
   envListLimit: 'Déi éischt {count} Entréeë ginn ugewisen; {omitted} weider ginn net ugewisen.',
   envListValueHidden: 'Wäert verstoppt',
+  entityCardPropertiesLimit: 'Nëmmen déi éischt {count} Eegenschafte ginn ugewisen.',
   provenanceEntities: 'Entitéiten',
   flowItemAnnouncement: '{item} ({index} vun {total})',
   neighborDirectionIn: 'Erakommend',

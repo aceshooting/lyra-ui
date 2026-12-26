@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'لاگ ڈاؤن لوڈ کرو',
   terminalHighlightLine: 'لائن {line}',
   terminalOutputTruncated: 'سائز دی حد توں ودھ ہون پاروں آؤٹ پٹ دا کجھ حصہ چھڈ دتا گیا۔',
-  schemaViewerIssueLimit: 'صرف پہلے {count} توثیقی مسئلے وکھائے گئے نیں۔',
   schemaViewerIssueError: 'خرابی:',
   schemaViewerIssueWarning: 'چتاؤنی:',
   schemaViewerIssueInfo: 'نوٹ:',

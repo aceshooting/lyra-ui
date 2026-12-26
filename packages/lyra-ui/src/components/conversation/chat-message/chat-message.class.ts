@@ -1,4 +1,5 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -473,7 +474,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     const active = activeElementIn(!this.isConnected || root.nodeType === Node.ELEMENT_NODE ? null : root);
     try {
       if (!active || active.nodeType !== Node.ELEMENT_NODE) return false;
-      return Array.from(this.children).some((el) => el.getAttribute('slot') === 'failure' && el.contains(active));
+      return Array.from(this.children).some((el) => attributeOf(el, 'slot') === 'failure' && el.contains(active));
     } catch {
       return false;
     }

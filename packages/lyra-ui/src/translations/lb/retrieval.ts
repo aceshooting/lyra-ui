@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'Verschidden Theme goufen ewechgelooss, well eng Agabelimitt erreecht gouf.',
   entityDegree: 'Verbindungen',
   entityCommunity: 'Communautéit',
-  entityCardPropertiesLimit: 'Nëmmen déi éischt {count} Eegenschafte ginn ugewisen.',
   focusInGraph: 'Am Graph fokusséieren',
   focusInGraphWithContext: 'Am Graph fokusséieren: {label}',
   untitledEntity: 'Entitéit ouni Titel',

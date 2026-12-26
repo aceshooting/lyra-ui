@@ -1,7 +1,9 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import '../../lr-svg-viewer.js';
+import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import type { LyraSvgViewer } from '../../lr-svg-viewer.js';
 import { findDocumentRenderer } from '../document-viewer/registry.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { COLOR_DIB, emfStretch } from '../../../../test/metafile-fixtures.js';
 import { buildEmf, buildVsdx, buildWmf, emfRecord, longs, visioCells, wmfRecord } from '../../../../test/legacy-office-fixtures.js';
 
@@ -62,5 +64,20 @@ it('registers the drawing types with the document viewer', () => {
   const src = 'https://example.test/file';
   for (const file of [{ name: 'x', mimeType: 'image/x-wmf' }, { name: 'plan.VSDX', mimeType: '' }, { name: 'a.emf', mimeType: '' }]) {
     expect(findDocumentRenderer({ ...file, src })?.capabilities?.anchors, file.name).to.deep.equal(['region']);
+  }
+});
+
+it('draws an unannounced drawing without the sanitizer peer, which SVG still needs', async () => {
+  expectDevWarning('lyra-dompurify-unavailable');
+  __setDompurifyImporterForTesting(() => Promise.reject(new Error('not installed')));
+  try {
+    for (const [, bytes] of samples) {
+      const el = await load('download', bytes);
+      expect(el.shadowRoot!.querySelectorAll('[part="svg"] > svg').length).to.equal(1);
+    }
+    const el = await load('download', new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'lr-render-error');
+    expect(el.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(1);
+  } finally {
+    __setDompurifyImporterForTesting();
   }
 });

@@ -51,3 +51,25 @@ it('serves a named trigger without a label, and only the slotted label when ther
     expect(shown(await ssrFixture(template))).to.equal(name);
   }
 });
+
+it('shows its own label after hydration when a forwarded label slot received nothing', async () => {
+  const template = html`<lr-accordion-item label="Shipping">Body</lr-accordion-item>`;
+  await ssrFixture(template);
+  const served = await ssrStaticDocument(template);
+  const markup = served.body.getHTML({ shadowRoots: [...served.querySelectorAll('*')].flatMap(node => node.shadowRoot ?? []) });
+  const parse = (Document as unknown as { parseHTMLUnsafe(html: string): Document }).parseHTMLUnsafe;
+  const item = parse(`<!doctype html><body>${markup}`).querySelector<HTMLElement>('lr-accordion-item')!;
+  // A forwarding slot only renders inside a component on the server, so it joins the served item here.
+  item.insertAdjacentHTML('afterbegin', '<slot name="label" slot="label"></slot>');
+  const container = document.createElement('div');
+  document.body.append(container);
+  try {
+    container.append(item);
+    const label = item.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    const own = (): string => [...label.childNodes].map(node => (node.nodeType === 3 ? node.textContent!.trim() : '')).join('');
+    await waitUntil(() => own() === 'Shipping', 'the label of the item is shown');
+    expect(label.querySelector('#label')!.getClientRects().length).to.equal(0);
+  } finally {
+    container.remove();
+  }
+});

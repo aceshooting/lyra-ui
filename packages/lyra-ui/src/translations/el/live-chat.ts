@@ -25,6 +25,8 @@ const strings: LyraLocaleStrings = {
   liveStepError: 'Απέτυχε',
   liveToolSteps: 'Εργαλεία που χρησιμοποιήθηκαν: {tools}',
   liveMetrics: 'Αποδόθηκε σε {ms} ms',
+  liveTableRowLimit: 'Εμφανίζονται {shown} από {total} γραμμές.',
+  liveTableColumnLimit: 'Εμφανίζονται {shown} από {total} στήλες τιμών.',
   liveDashboardReady: 'Ο πίνακας ελέγχου ενημερώθηκε: {title}',
   livePanelsUpdated: 'Ενημερώθηκαν τα πλαίσια',
   liveProvisional: 'Προσχέδιο: το μοντέλο αναθεωρεί αυτόν τον πίνακα ελέγχου.',

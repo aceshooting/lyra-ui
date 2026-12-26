@@ -1,12 +1,10 @@
-import { deferredPlace as place } from './anchored-overlay-runtime.js';
-
 export type AnchoredPopoverPlacer = (anchor: Element, popup: HTMLElement) => () => void;
 
 /** Owns the replace/cleanup lifecycle for one anchored floating surface. */
 export class AnchoredPopoverController {
   #cleanup?: () => void;
 
-  constructor(private readonly placer: AnchoredPopoverPlacer = place) {}
+  constructor(private readonly placer: AnchoredPopoverPlacer) {}
 
   reposition(anchor: Element, popup: HTMLElement): void {
     this.disconnect();

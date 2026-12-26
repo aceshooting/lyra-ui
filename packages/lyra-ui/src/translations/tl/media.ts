@@ -277,7 +277,7 @@ const strings: LyraLocaleStrings = {
   audioPlayerRateOption: '{rate}×',
   audioPlayerSeek: 'Posisyon ng playback',
   audioPlayerSkipBackward: 'Bumalik nang {seconds} segundo',
-  audioPlayerSkipForward: 'Laktawan pasulong nang {seconds} segundo',
+  audioPlayerSkipForward: 'Lumaktaw pasulong nang {seconds} segundo',
   audioPlayerTimePosition: '{current} sa {duration}',
   audioPlayerUnmute: 'I-unmute',
   audioPlayerUntitledTrack: 'Track {position}',

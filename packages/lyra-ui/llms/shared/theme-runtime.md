@@ -318,14 +318,15 @@ bundled Shadcn look appears and the saved choice stays available for retry.
 `await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
 place until the new stylesheet loads, then resolves with the style in effect. It rejects when the
 stylesheet fails to load, with `axis: 'look'` on the error. When a newer choice arrives during the
-load, the older promise resolves with the newer style, so compare its `look` with the one you asked for:
+load, the older promise resolves with the style in effect at that moment: the newer look, or the
+previous one while the newer stylesheet still loads. Compare its `look` with the one you asked for:
 
 ```js
 import { selectLyraLook } from "@aceshooting/lyra-ui/theme.js";
 
 try {
   const style = await selectLyraLook("material");
-  if (style.look === "material") showSaved(style.look); // otherwise a newer choice won
+  if (style.look === "material") showSaved(style.look); // otherwise a newer choice replaced this one
 } catch {
   showLoadError(); // the previous look is still in place
 }

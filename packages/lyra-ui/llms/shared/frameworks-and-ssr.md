@@ -45,7 +45,9 @@ has the ordered upgrade steps and environment-specific import mapping.
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
 `@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
 `all.js`, registers the complete inventory. Defining a tag never imports its optional peers: each
-component loads its own lazily, client-side. Use the public
+component loads its own lazily, client-side. In a browser, an entry loads some elements it renders
+inside itself on first use; in Node (the `node` export condition) the same import registers them at
+once, because a synchronous server render cannot wait. Use the public
 `@aceshooting/lyra-ui/ssr.js` entry for the tested Lit SSR contract. Its exported
 `LYRA_SSR_SUPPORT_MATRIX`, `LYRA_SSR_RENDER_AND_HYDRATE_TAGS`, and
 `LYRA_SSR_CLIENT_RENDER_TAGS` classify every inventory tag exactly once:

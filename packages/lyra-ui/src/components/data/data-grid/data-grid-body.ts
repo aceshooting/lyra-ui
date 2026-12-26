@@ -521,7 +521,8 @@ export class DataGridBody<Row> {
   ): TemplateResult | typeof nothing {
     if (!this.#renderGroupRowImpl) {
       this.ensureGrouping();
-      return nothing;
+      // Also what a server render and a failed module load show.
+      return html`<div part="group-row" role="row" aria-rowindex=${ariaRowIndex} aria-level=${item.depth + 1} ?data-virtual-pooled=${pooled !== undefined} style=${styleMap(pooled ? { transform: `translate3d(0, ${pooled.visualY}px, 0)` } : {})}><div part="group-value" role="gridcell" aria-colspan=${this.model.ariaColumnCount}>${safeText(item.value)}</div></div>`;
     }
     return this.#renderGroupRowImpl(
       {
@@ -552,7 +553,8 @@ export class DataGridBody<Row> {
       this.#usingFastPool = false;
       if (!this.#renderErrorRowImpl) {
         this.ensureErrorState();
-        return nothing;
+        // Also what a server render and a failed module load show.
+        return html`<div role="row" aria-rowindex="2" part="error-row"><div part="error-cell" role="gridcell" aria-colspan=${this.model.ariaColumnCount}>${this.host.errorHeading ?? this.services.localize('tableLoadFailed')}</div></div>`;
       }
       return this.#renderErrorRowImpl(html, css, this.host, this.services, this.model.ariaColumnCount, this.#onErrorRetry);
     }

@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Ṣe ìgbàsílẹ̀ àkọsílẹ̀',
   terminalHighlightLine: 'Ìlà {line}',
   terminalOutputTruncated: 'A fo apá kan nínú àbájáde nítorí pé ó ju ààlà ìwọ̀n lọ.',
-  schemaViewerIssueLimit: 'Àwọn ìṣòro ìmúdájú àkọ́kọ́ {count} nìkan ni a fi hàn.',
   schemaViewerIssueError: 'Àṣìṣe:',
   schemaViewerIssueWarning: 'Ìkìlọ̀:',
   schemaViewerIssueInfo: 'Àkíyèsí:',

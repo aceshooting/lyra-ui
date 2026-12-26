@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: 'Megjelenítve: {label}',
   legendTypeHidden: 'Elrejtve: {label}',
   jumpToLatest: 'Ugrás a legújabbra',
+  schemaViewerIssueLimit: 'Csak az első {count} érvényesítési hiba látható.',
   toolParamBooleanUnset: 'Nincs beállítva',
   loadMore: 'Továbbiak betöltése',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'Figyelmen kívül hagyva',
   envListLimit: 'Az első {count} bejegyzés látható; további {omitted} nem jelenik meg.',
   envListValueHidden: 'Rejtett érték',
+  entityCardPropertiesLimit: 'Csak az első {count} tulajdonság látható.',
   provenanceEntities: 'Entitások',
   flowItemAnnouncement: '{item} ({index}/{total})',
   neighborDirectionIn: 'Bejövő',

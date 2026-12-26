@@ -10,6 +10,7 @@ import {
   compactBuildCss,
   compactCssModule,
   collapseCssWhitespaceChunks,
+  expandForcedColors,
 } from './compact-build-css.mjs';
 
 const source =
@@ -66,6 +67,27 @@ assert.deepEqual(collapseCssWhitespaceChunks(["[part='base'] [part~=\"a b\"] [x=
   const frozen = "const shared={};export const a=Object.freeze({x:1,y:[2,'z'],f:()=>0});export const b=Object.freeze(shared);export const c=Object.freeze([make()]);";
   assert.equal(compactCssModule(frozen, 'frozen.js').code,
     "const shared={};export const a=/* @__PURE__ */(()=>Object.freeze({x:1,y:[2,'z'],f:()=>0}))();export const b=Object.freeze(shared);export const c=Object.freeze([make()]);");
+}
+
+// Forced-colors helper calls with literal arguments become text; the unused import goes with them.
+{
+  const css = (strings, ...values) => ({ cssText: String.raw({ raw: strings }, ...values.map((value) => value.cssText ?? value)) });
+  const helpers = {
+    forcedColorsPart: (selector, { insetFocus = false } = {}) => css`${selector}${insetFocus ? ' b' : ''} { color: red; content: '\\201c'; }`,
+    forcedColorsDivider: (rest) => css`${rest} { color: blue; }`,
+  };
+  const from = "import{css}from'lit';import{forcedColorsPart,forcedColorsDivider}from'../forced-colors.styles.js';";
+  assert.equal(
+    expandForcedColors(`${from}const s='.c';export const styles=[css\`.x{} \${forcedColorsPart('.a',{insetFocus:!0})}\`,forcedColorsPart('.b'),css\`\${forcedColorsDivider(s)}\`];`, helpers),
+    "import{css}from'lit';import{forcedColorsDivider}from'../forced-colors.styles.js';const s='.c';" +
+      "export const styles=[css`.x{} .a b { color: red; content: '\\\\201c'; }`,css`.b { color: red; content: '\\\\201c'; }`,css`${forcedColorsDivider(s)}`];",
+  );
+  assert.equal(
+    expandForcedColors(`${from}export const styles=css\`\${forcedColorsPart('.a')}\${forcedColorsDivider('.b')}\`;`, helpers),
+    "import{css}from'lit';export const styles=css`.a { color: red; content: '\\\\201c'; }.b { color: blue; }`;",
+  );
+  const reexported = `${from}export{forcedColorsPart};export const styles=css\`\${forcedColorsPart(\`.a\`)}\`;`;
+  assert.match(expandForcedColors(reexported, helpers), /import\{forcedColorsPart\}from/u, 'a name used elsewhere keeps its import');
 }
 
 const fixture = await mkdtemp(path.join(tmpdir(), 'lyra-compact-css-'));

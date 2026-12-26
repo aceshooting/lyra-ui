@@ -1,9 +1,10 @@
 import { isMainModule } from './is-main-module.mjs';
 
+import { existsSync } from 'node:fs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { visitAst } from './lib/ast.mjs';
 import {
   assertStyleTemplateRewrite,
@@ -348,6 +349,88 @@ function droppableFragmentInitializers(program) {
   return found;
 }
 
+const FORCED_COLORS_MODULE = 'internal/forced-colors.styles.js';
+const FORCED_COLORS_HELPER = /^forcedColors(?:Part|InsetFocus|Divider|HoverOutline|InteractiveOutline)$/u;
+const NOT_LITERAL = Symbol('not literal');
+
+/** The value of a literal argument (text, boolean, or a flat object of them), else NOT_LITERAL. */
+function literalValue(node) {
+  if (node.type === 'Literal' && ['string', 'boolean'].includes(typeof node.value)) return node.value;
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+  if (node.type === 'UnaryExpression' && node.operator === '!' && node.argument.type === 'Literal') return !node.argument.value;
+  if (node.type !== 'ObjectExpression') return NOT_LITERAL;
+  const result = {};
+  for (const property of node.properties) {
+    if (property.type !== 'Property' || property.computed || property.key.type !== 'Identifier') return NOT_LITERAL;
+    const value = literalValue(property.value);
+    if (value === NOT_LITERAL) return NOT_LITERAL;
+    result[property.key.name] = value;
+  }
+  return result;
+}
+
+/**
+ * Writes the text of each forced-colors helper call with literal arguments into the template that
+ * interpolates it, so a browser does not load the selector parser behind those helpers. A call
+ * outside a template becomes a template of its own; a call with any other argument stays.
+ */
+export function expandForcedColors(source, helpers, filename = 'module.js') {
+  if (!source.includes('forced-colors.styles.js')) return source;
+  const program = parseCssModule(source, filename);
+  const { imports } = moduleBindings(program);
+  const declaration = program.body.find((node) =>
+    node.type === 'ImportDeclaration' && node.source.value.endsWith('/forced-colors.styles.js'));
+  if (!declaration) return source;
+  const names = new Set(declaration.specifiers
+    .filter(({ local, imported }) => imported?.name === local.name && FORCED_COLORS_HELPER.test(local.name))
+    .map(({ local }) => local.name));
+  const expandable = (node) => {
+    if (node?.type !== 'CallExpression' || node.callee.type !== 'Identifier' || !names.has(node.callee.name)) return undefined;
+    const values = node.arguments.map(literalValue);
+    return values.includes(NOT_LITERAL) ? undefined : encodeTemplateChunk(helpers[node.callee.name](...values).cssText);
+  };
+
+  const edits = [];
+  const expanded = new Set();
+  for (const template of collectStyleTemplates(program)) {
+    for (const [index, expression] of template.expressions.entries()) {
+      const text = expandable(expression);
+      if (text === undefined) continue;
+      expanded.add(expression);
+      edits.push({ start: template.quasis[index].end, end: template.quasis[index + 1].start, text });
+    }
+  }
+  const uses = new Map();
+  visitAst(program, (node) => {
+    if (node.type === 'Identifier' && (node.start < declaration.start || node.start >= declaration.end)) {
+      uses.set(node.name, (uses.get(node.name) ?? 0) + 1);
+    }
+    if (expanded.has(node) || !imports.get('css')?.lit) return;
+    const text = expandable(node);
+    if (text === undefined) return;
+    expanded.add(node);
+    edits.push({ start: node.start, end: node.end, text: `css\`${text}\`` });
+  });
+  if (expanded.size === 0) return source;
+
+  for (const call of expanded) uses.set(call.callee.name, uses.get(call.callee.name) - 1);
+  const kept = declaration.specifiers.filter(({ local }) => uses.get(local.name) > 0);
+  if (kept.length < declaration.specifiers.length) {
+    edits.push(kept.length === 0
+      ? { start: declaration.start, end: declaration.end, text: '' }
+      : {
+          start: declaration.specifiers[0].start,
+          end: declaration.specifiers.at(-1).end,
+          text: kept.map(({ start, end }) => source.slice(start, end)).join(','),
+        });
+  }
+  let code = source;
+  for (const { start, end, text } of edits.sort((left, right) => right.start - left.start)) {
+    code = code.slice(0, start) + text + code.slice(end);
+  }
+  return code;
+}
+
 export function compactCssModule(source, filename = 'module.js') {
   const program = parseCssModule(source, filename);
   const templates = collectStyleTemplates(program);
@@ -452,15 +535,21 @@ export async function compactBuildCss(directory) {
   let minifiedTemplates = 0;
   let removedBytes = 0;
 
+  // Read before any module is rewritten: the helpers come from the same build they are expanded into.
+  const helperFile = path.join(directory, FORCED_COLORS_MODULE);
+  const forcedColors = existsSync(helperFile) ? await import(pathToFileURL(helperFile).href) : undefined;
+
   await mapLimit(modules, COMPACT_CONCURRENCY, async (file) => {
     const source = await readFile(file, 'utf8');
     if (!source.includes('css') && !source.includes('Object.freeze')) return;
-    const result = compactCssModule(source, path.relative(directory, file));
+    const relative = path.relative(directory, file);
+    const expanded = forcedColors ? expandForcedColors(source, forcedColors, relative) : source;
+    const result = compactCssModule(expanded, relative);
     templates += result.templates;
     minifiedTemplates += result.minifiedTemplates;
     if (result.code === source) return;
     modulesChanged += 1;
-    removedBytes += result.removedBytes;
+    removedBytes += Buffer.byteLength(source) - Buffer.byteLength(result.code);
     await writeFile(file, result.code);
   });
 

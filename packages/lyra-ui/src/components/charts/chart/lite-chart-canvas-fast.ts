@@ -1324,7 +1324,6 @@ export class LiteChartCanvasFast {
     state: {
       cursorIndex: number;
       lastHit: CanvasHitResult | undefined;
-      effectiveDirection: 'ltr' | 'rtl';
       locale: string;
       emitPoint(datasetIndex: number, index: number): void;
       announce(text: string): void;
@@ -1339,8 +1338,8 @@ export class LiteChartCanvasFast {
     }
     const count = geom.endIndex - geom.startIndex + 1;
     if (count <= 0) return undefined;
-    const isRtl = state.effectiveDirection === 'rtl';
-    const mirrored = model.categoriesReversed || (isRtl && geom.kind === 'scatter');
+    // The plot keeps left-to-right order under RTL, so the arrows follow the visible axis.
+    const mirrored = model.categoriesReversed;
     const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
     const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.cursorIndex));

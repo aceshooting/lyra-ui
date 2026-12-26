@@ -1,4 +1,5 @@
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { getRootNodeOf, localNameOf, nodeTypeOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import {
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
@@ -290,15 +291,16 @@ export class TooltipContentController {
       const elementStates = new Map<Element, Readonly<AccessibilityElementState>>();
       const accessibilityText = composedAccessibilityTextResult(activeSlot, {
         shouldPruneNode: (node) => {
-          if (node.getRootNode() !== renderRoot && !this.host.contains(node)) {
+          if (getRootNodeOf(node) !== renderRoot && !this.host.contains(node)) {
             snapshot.externalRoots.add(node);
           }
-          if (node.nodeType !== 1) return false;
+          if (nodeTypeOf(node) !== 1) return false;
           const element = node as Element;
+          const shadow = shadowRootOf(element);
           visitedContentElements.add(element);
           if (element.localName === 'slot') snapshot.forwardingSlots.add(element as HTMLSlotElement);
-          if (element.shadowRoot) snapshot.shadowRoots.add(element.shadowRoot);
-          else if (element.localName.includes('-')) snapshot.awaitingShadowRoot = true;
+          if (shadow) snapshot.shadowRoots.add(shadow);
+          else if (localNameOf(element).includes('-')) snapshot.awaitingShadowRoot = true;
           return false;
         },
         onElementState: (element, state) => elementStates.set(element, state),

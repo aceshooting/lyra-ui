@@ -396,6 +396,21 @@ try {
   assert.deepEqual(narrowed, { skipped: true, refused: 'TypeError' });
   await narrow.page.waitForFunction(() => customElements.get('lr-gen-devtools') !== undefined, undefined, { timeout: 20000 });
 
+  // A scan of another document gets the companions too, and a document without `lang` does not end it.
+  const other = await open('/narrow-discover.html');
+  await other.page.waitForFunction(() => window.discoverOnce !== undefined, undefined, { timeout: 15000 });
+  const otherDocuments = await other.page.evaluate(async () => {
+    const { start, stop } = await import('/lyra-ui.loader.js');
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    frame.contentDocument.body.append(frame.contentDocument.createElement('lr-gen-devtools'));
+    await window.discoverOnce(frame.contentDocument);
+    const xml = await start(new DOMParser().parseFromString('<root/>', 'application/xml')).then(() => 'started', (error) => String(error));
+    stop();
+    return { framed: customElements.get('lr-gen-devtools') !== undefined, xml };
+  });
+  assert.deepEqual(otherDocuments, { framed: true, xml: 'started' });
+
   const early = await open('/early-discover.html');
   await early.page.waitForFunction(() => window.defined !== undefined, undefined, { timeout: 20000 });
   assert.deepEqual(await early.page.evaluate(() => [window.early, window.defined]), ['loading', true], 'a scan before DOMContentLoaded loads companions');

@@ -84,7 +84,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'חלק מנושאי מפת החשיבה הושמטו משום שהקלט הגיע למגבלה.',
   entityDegree: 'חיבורים',
   entityCommunity: 'קהילה',
-  entityCardPropertiesLimit: 'מוצגים רק {count} המאפיינים הראשונים.',
   focusInGraph: 'התמקד בגרף',
   focusInGraphWithContext: 'התמקד בגרף: {label}',
   untitledEntity: 'ישות ללא כותרת',

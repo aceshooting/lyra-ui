@@ -216,7 +216,8 @@ class LyraAvPlayerBase extends LyraElement<LyraAvPlayerEventMap> {}
  * @csspart cue-time - A cue's timestamp label.
  * @csspart cue-speaker - A cue's speaker label.
  * @csspart cue-text - A cue's text.
- * @csspart error - Visible media, transcript, search, or unavailable-waveform failure text. Fresh post-mount failures append
+ * @csspart error - Visible media, transcript, search, or unavailable-waveform failure text, and the notice that
+ *   a part of the player could not be loaded. Fresh post-mount failures append
  *   the localized message to the shared light-DOM assertive announcement sink; an already-unsafe
  *   initial `src` renders visibly without interrupting on mount.
  * @cssprop [--lr-av-player-transcript-height=var(--lr-size-16rem)] - Block size of the
@@ -761,10 +762,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.mediaController.startGeneration();
       if (changed.has('src') && this.authoredSrc && !safeMediaSrcFor(this, this.authoredSrc)) {
         const error = new TypeError('The media source URL is not allowed.');
-        if (mayEmitConnectionTransition) {
-          this.announceRenderError();
-          this.emit('lr-render-error', { error });
-        }
+        if (mayEmitConnectionTransition) this.refusedSourceError = error;
       }
     }
     if (
@@ -936,6 +934,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   };
 
   private committingMediaUpdate = false;
+  /** Reported after the update, so that a listener can set another `src` and play it at once. */
+  private refusedSourceError: TypeError | undefined;
 
   protected override performUpdate(): void {
     this.committingMediaUpdate = true;
@@ -944,6 +944,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     } finally {
       this.committingMediaUpdate = false;
     }
+    const error = this.refusedSourceError;
+    if (!error) return;
+    this.refusedSourceError = undefined;
+    this.announceRenderError();
+    this.emit('lr-render-error', { error });
   }
 
   private nativeMediaForPlayback(): HTMLMediaElement | undefined {
@@ -964,9 +969,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   /** Proxies the native media element's `play()` and preserves its promise/rejection. Resolves
-   *  immediately before the element mounts. */
+   *  immediately, without playing, before the element mounts and while the player is not in a document. */
   play(): Promise<void> {
-    return this.nativeMediaForPlayback() ? this.mediaController.play() : Promise.resolve();
+    return this.isConnected && this.nativeMediaForPlayback() ? this.mediaController.play() : Promise.resolve();
   }
   /** Proxies the native media element's `pause()`. A no-op before the element mounts. */
   pause(): void {

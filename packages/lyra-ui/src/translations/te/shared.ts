@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} చూపబడింది',
   legendTypeHidden: '{label} దాచబడింది',
   jumpToLatest: 'తాజా అంశానికి వెళ్లండి',
+  schemaViewerIssueLimit: 'మొదటి {count} ధ్రువీకరణ సమస్యలు మాత్రమే చూపబడతాయి.',
   toolParamBooleanUnset: 'సెట్ చేయలేదు',
   loadMore: 'మరిన్ని లోడ్ చేయండి',
   viewerSearchMatchCount: {
@@ -188,6 +189,7 @@ const strings: LyraLocaleStrings = {
   gitStatusIgnored: 'విస్మరించారు',
   envListLimit: 'మొదటి {count} ఎంట్రీలు చూపబడుతున్నాయి; మరో {omitted} చూపబడలేదు.',
   envListValueHidden: 'విలువ దాచబడింది',
+  entityCardPropertiesLimit: 'మొదటి {count} లక్షణాలు మాత్రమే చూపబడుతున్నాయి.',
   provenanceEntities: 'ఎంటిటీలు',
   flowItemAnnouncement: '{item} ({total}లో {index})',
   neighborDirectionIn: 'లోపలికి వచ్చే',

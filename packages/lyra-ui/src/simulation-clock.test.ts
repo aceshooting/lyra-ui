@@ -679,8 +679,10 @@ it('returns to live time and stops playback, and keeps the clock usable when a m
   const before = clock.snapshot;
   clock.setMode('replay');
   expect(clock.snapshot.revision).to.equal(before.revision);
+  clock.play();
+  expect(clock.snapshot.playing).to.equal(true);
   clock.setMode('live');
-  expect([clock.snapshot.mode, clock.snapshot.instant]).to.deep.equal(['live', 5000]);
+  expect([clock.snapshot.mode, clock.snapshot.instant, clock.snapshot.playing]).to.deep.equal(['live', 5000, false]);
   clock.setMode('live');
   clock.setMode('replay');
   expect(clock.snapshot.mode).to.equal('replay');

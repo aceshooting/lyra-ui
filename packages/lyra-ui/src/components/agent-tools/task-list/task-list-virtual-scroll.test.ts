@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
 import '../../lr-task-list.js';
 import type { LyraTaskList, TaskItem } from '../../lr-task-list.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const items = (count: number): TaskItem[] => Array.from({ length: count }, (_, i) => ({ id: `t${i}`, label: `Task ${i}`, status: 'pending' }));
 const item = (el: LyraTaskList, id: string): Element | null => el.shadowRoot!.querySelector(`[part="item"][data-id="${id}"]`);
@@ -40,5 +43,54 @@ describe('lr-task-list virtual rows', () => {
     } finally {
       window.scrollTo({ top: before, behavior: 'instant' });
     }
+  });
+});
+
+describe('lr-task-list virtual rows that can be reordered', () => {
+  const active = (el: LyraTaskList): string | undefined => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id'];
+  const stops = (el: LyraTaskList): string[] => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][tabindex="0"]')].map((row) => row.dataset['id']!);
+  const nested = (count: number): TaskItem[] => items(count).map((task) => ({ ...task, children: [{ id: `${task.id}c`, label: 'Child', status: 'pending' }] }));
+
+  it('keeps the focused row and its tab stop while it is scrolled away', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-task-list reorderable .maxNodes=${5_000} .items=${nested(700)}></lr-task-list></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    await el.updateComplete;
+    await focusByKeyboard(item(el, 't1c') as HTMLElement);
+    const row = item(el, 't1');
+    // The browser may still bring the newly focused row into view.
+    await twoFrames();
+    scroller.scrollTop = scroller.scrollHeight;
+    try {
+      await waitUntil(() => item(el, 't699') !== null);
+    } catch {
+      const ids = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-depth="0"]')].map((task) => task.dataset['id']);
+      throw new Error(`last task missing at ${scroller.scrollTop} of ${scroller.scrollHeight}: ${ids.slice(0, 3).join()}..${ids.at(-1)}`);
+    }
+    expect([item(el, 't1') === row, active(el)]).to.deep.equal([true, 't1c']);
+    expect(stops(el)).to.deep.equal(['t1c']);
+    expect(mounted(el)).to.be.lessThan(200);
+    scroller.scrollTop = 0;
+    await waitUntil(() => item(el, 't0') !== null && item(el, 't699') === null);
+    expect([active(el), stops(el).length]).to.deep.equal(['t1c', 1]);
+  });
+
+  it('moves over every task with Home, End and the arrow keys', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-task-list reorderable .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    await el.updateComplete;
+    await focusByKeyboard(item(el, 't0') as HTMLElement);
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => active(el) === 't1499', 'End reaches the last task');
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => active(el) === 't1498');
+    await sendKeys({ press: 'Home' });
+    await waitUntil(() => active(el) === 't0', 'Home reaches the first task');
+    for (let step = 1; step <= 40; step += 1) {
+      await sendKeys({ press: 'ArrowDown' });
+      await waitUntil(() => active(el) === `t${step}`, `ArrowDown reaches task ${step}`);
+    }
+    expect(stops(el)).to.deep.equal(['t40']);
   });
 });

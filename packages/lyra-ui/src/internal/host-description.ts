@@ -4,8 +4,11 @@ import type { HostDescriptionController } from './aria-controls.js';
 let Bridge: typeof HostDescriptionController | undefined;
 let loading: Promise<void> | undefined;
 
-/** Loads the relationship bridge once per page; a failed load is tried again by the next update. */
-const loadBridge = (): Promise<void> => (loading ??= import('./aria-controls.js').then(
+const importBridge = (): Promise<typeof import('./aria-controls.js')> => import('./aria-controls.js');
+let importer = importBridge;
+
+/** Loads the relationship bridge once per page; a failed load is forgotten, so it can be tried again. */
+const loadBridge = (): Promise<void> => (loading ??= importer().then(
   (module) => { Bridge = module.HostDescriptionController; },
   () => { loading = undefined; },
 ));
@@ -18,22 +21,31 @@ const loadBridge = (): Promise<void> => (loading ??= import('./aria-controls.js'
  */
 export class HostDescription {
   private bridge?: HostDescriptionController;
+  /** The description an update already waited for. A failed load is not repeated for it, so typing
+   *  into a described control does not start and await one request per keystroke. */
+  private attempted?: string;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & {
       ariaDescribedByElements?: readonly Element[] | null;
     },
     private readonly target: () => HTMLElement | null,
-  ) {}
+  ) {
+    host.addController({ hostConnected: () => { this.attempted = undefined; } });
+  }
 
   /** Whether the host has a description that is not forwarded yet. */
   get missing(): boolean {
     return !this.bridge && (this.host.hasAttribute('aria-describedby') || Boolean(this.host.ariaDescribedByElements?.length));
   }
 
-  /** The load an update has to wait for, if any. */
+  /** The load an update has to wait for, if any: one per description and per connection. */
   pending(): Promise<void> | undefined {
-    return !Bridge && this.missing ? loadBridge() : undefined;
+    if (Bridge || !this.missing) return undefined;
+    const description = this.host.getAttribute('aria-describedby') ?? '';
+    if (!loading && this.attempted === description) return undefined;
+    this.attempted = description;
+    return loadBridge();
   }
 
   sync(): void {
@@ -45,4 +57,11 @@ export class HostDescription {
     this.bridge?.adopted();
     this.sync();
   }
+}
+
+/** @internal Replaces the loader and forgets the loaded bridge, for tests of a failed load. */
+export function __setHostDescriptionLoaderForTesting(loader: typeof importBridge | undefined): void {
+  importer = loader ?? importBridge;
+  Bridge = undefined;
+  loading = undefined;
 }

@@ -1,4 +1,5 @@
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { getCollator } from '../../../internal/intl-cache.js';
@@ -81,9 +82,9 @@ function rowSlotBucket(selected: boolean, expanded: boolean): RowSlotBucket {
 
 function rowTokenInBody(target: Node | null, tbody: Element | null): string | undefined {
   if (!target || !tbody) return undefined;
-  let current: Element | null = target.nodeType === 1 ? (target as Element) : target.parentElement;
-  while (current && current.parentNode !== tbody) current = composedParentElement(current);
-  if (!current || current.parentNode !== tbody) return undefined;
+  let current: Element | null = nodeTypeOf(target) === 1 ? (target as Element) : parentElementOf(target);
+  while (current && parentNodeOf(current) !== tbody) current = composedParentElement(current);
+  if (!current) return undefined;
   const part = current.getAttribute('part');
   // A group header belongs to the row below it, a subtotal to the row or detail panel above it.
   const owner = (
@@ -134,6 +135,8 @@ export class TableRowSlots {
   /** Capture listener for `ROW_INTERACTIONS` on the table's root. */
   handleEvent(event: Event): void {
     const tbody = this.#tbody();
+    // Without rows (loading, empty, error) the event comes from slotted content.
+    if (this.host && !tbody) return;
     const token = tbody
       ? rowTokenInBody(event.target as Node | null, tbody)
       : (() => {

@@ -83,7 +83,6 @@ const strings: LyraLocaleStrings = {
   mindMapInputLimit: 'برخی موضوعات نقشهٔ ذهنی به‌دلیل رسیدن به حد ورودی حذف شدند.',
   entityDegree: 'پیوندها',
   entityCommunity: 'گروه',
-  entityCardPropertiesLimit: 'تنها نخستین {count} ویژگی نمایش داده می‌شود.',
   focusInGraph: 'تمرکز در گراف',
   focusInGraphWithContext: 'تمرکز در گراف: {label}',
   untitledEntity: 'موجودیت بی‌عنوان',

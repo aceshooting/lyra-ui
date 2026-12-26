@@ -26,6 +26,18 @@ describe('choropleth geometry admission', () => {
     }
   });
 
+  it('snaps a rounding error past the edge of the world, and still refuses a position outside it', () => {
+    const min = -179.9999, steps = 1e5 - 1, scale = (180 - min) / steps;
+    expect(steps * scale + min).to.be.greaterThan(180);
+    const world = topology([[[0, 0], [0, 10], [steps, 0], [-steps, -10]]], [0], { scale: [scale, 1], translate: [min, 0] });
+    const result = decodeChoroplethGeometry(world);
+    expect(result.status).to.equal('ready');
+    expect(result.regions[0]!.polygons[0]![0]![2]![0]).to.equal(180);
+    const edge = (y: number) => collection({ type: 'Feature', geometry: polygon([[[0, 0], [0, y], [10, y], [0, 0]]]) });
+    expect(decodeChoroplethGeometry(edge(-90.00000000000001)).status).to.equal('ready');
+    expect(decodeChoroplethGeometry(edge(90.001)).status).to.equal('invalid');
+  });
+
   it('refuses the whole input for any malformed part', () => {
     const unreadable = new Proxy([ring], {
       getOwnPropertyDescriptor(target, key) {

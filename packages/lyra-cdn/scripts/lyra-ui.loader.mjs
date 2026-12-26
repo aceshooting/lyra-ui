@@ -57,14 +57,20 @@ function ownScript() {
 
 const pendingIntegrations = new Map();
 
+/** The document a scan of `root` belongs to, which may be the one of a frame; the page's own without a root. */
+function documentOf(root) {
+  if (root?.nodeType === 9) return root;
+  return root?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
+}
+
 /**
- * Offers every companion and flag entry to the scans of this document. Each scan applies the peers it
+ * Offers every companion and flag entry to the scans of `doc`. Each scan applies the peers it
  * names; one that names none follows the loader tag, so a narrow scan never strips a running one.
  */
-function registerIntegrations(script = ownScript()) {
-  if (typeof document === 'undefined') return;
+function registerIntegrations(script = ownScript(), doc = documentOf()) {
+  if (!doc) return;
   const peers = optionalPeers(script);
-  installAutoloaderIntegrations(document, new Map(INTEGRATIONS.map(([name, peer, load]) => {
+  installAutoloaderIntegrations(doc, new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
     const discover = () => {
       if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
@@ -156,7 +162,8 @@ function watchDocumentLocale(doc = typeof document === 'undefined' ? undefined :
   if (!root) return Promise.resolve();
   const load = async () => {
     const generation = ++localeGeneration;
-    const lang = root.lang.trim();
+    // The root of an XML document has no `lang` property.
+    const lang = (root.lang ?? root.getAttribute('lang') ?? '').trim();
     if (!lang) return;
     for (const tag of localeCandidates(lang)) {
       try {
@@ -236,10 +243,8 @@ if (typeof document !== 'undefined') {
 export async function start(root, options) {
   cancelPendingRun();
   const script = ownScript();
-  registerIntegrations(script);
-  const doc = root?.nodeType === 9
-    ? root
-    : root?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
+  const doc = documentOf(root);
+  registerIntegrations(script, doc);
   const [discovered] = await Promise.all([
     startCore(root, resolveScanOptions(script, options)),
     watchDocumentLocale(doc),
@@ -250,7 +255,7 @@ export async function start(root, options) {
 /** Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. */
 export async function discover(root, options) {
   const script = ownScript();
-  registerIntegrations(script);
+  registerIntegrations(script, documentOf(root));
   return discoverCore(root, resolveScanOptions(script, options));
 }
 

@@ -7,6 +7,7 @@ import { formatFileSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -443,9 +444,9 @@ export class LyraFileInput extends FormAssociated<
    *  customize that with the `dropzone` slot or the `fileInputDefaultLabel` string. Omitted, `''`
    *  and whitespace-only values render identically: no visible label, and the button is named by
    *  the instruction. */
-  @property() label = '';
+  @property() label: string | null = '';
   /** Optional hint copy. Removing the attribute removes its text and description association. */
-  @property() hint = '';
+  @property() hint: string | null = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -1196,7 +1197,12 @@ export class LyraFileInput extends FormAssociated<
             ><span part="dropzone-text"><slot name="dropzone"><slot>${instruction}</slot></slot></span></div
           ></div
         >${this._files.length
-          ? html`<div part="file-list" data-form-control-row>${this._files.slice(0, MAX_RENDERED_FILE_ROWS).map((file, index) => this.renderFile(file, index))}${this._files.length > MAX_RENDERED_FILE_ROWS
+          ? html`<div part="file-list" data-form-control-row>${repeat(
+              this._files.slice(0, MAX_RENDERED_FILE_ROWS),
+              // The same File may be listed twice.
+              (file, index) => (this._files.indexOf(file) === index ? file : index),
+              (file, index) => this.renderFile(file, index),
+            )}${this._files.length > MAX_RENDERED_FILE_ROWS
               ? html`<div part="file-more">${this.localize('fileInputRejectionsMore', undefined, {
                   count: this.formatLocaleNumber(this._files.length - MAX_RENDERED_FILE_ROWS),
                   pluralCount: this._files.length - MAX_RENDERED_FILE_ROWS,

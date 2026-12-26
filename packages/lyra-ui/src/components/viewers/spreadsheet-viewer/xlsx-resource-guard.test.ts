@@ -442,4 +442,33 @@ describe('xlsx resource guard', () => {
       }
     });
   });
+
+  it('counts UTF-16 markup in an exempt binary part, whichever byte order', async () => {
+    const rows = '<worksheet><sheetData><row><c/></row><row><c/></row></sheetData></worksheet>';
+    for (const littleEndian of [true, false]) {
+      const view = new DataView(new ArrayBuffer(2 + rows.length * 2));
+      view.setUint16(0, 0xfeff, littleEndian);
+      [...rows].forEach((char, index) => view.setUint16(2 + index * 2, char.charCodeAt(0), littleEndian));
+      for (const name of ['xl/printerSettings/sheet1.xml', 'xl/model/item.data']) {
+        const source = await new JSZip().file(name, view.buffer).generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+        await assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 2, maxCells: 2 });
+        await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 1 }));
+        await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxXmlNodes: 5 }));
+      }
+    }
+  });
+
+  it('counts a non-ZIP workbook as SheetJS decodes invalid UTF-8', async () => {
+    const latin = (text: string): ArrayBuffer => Uint8Array.from(text, char => char.charCodeAt(0)).buffer;
+    const flat = (hidden: string): ArrayBuffer => latin('<?xml version="1.0"?><office:document><office:body><office:spreadsheet>'
+      + `<table:table table:name="S">${hidden}</table:table></office:spreadsheet></office:body></office:document>`);
+    const row = '<table:table-row table:number-rows-repeated="50"><table:table-cell office:value-type="float" office:value="1"/></table:table-row>';
+    const limits = { maxRows: 5, maxCells: 5 };
+    // The lead byte takes the "<" of the comment, so its content is live markup.
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(flat(`\u00c3<!-- >${row.replace('/></', '>1</table:table-cell></')}-->`), 10, 10_000, limits));
+    // An overlong form of "<".
+    const overlong = '<table:table-row/>'.repeat(6).replaceAll('<', '\u00c0\u00bc');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(flat(overlong), 10, 10_000, limits));
+    await assertXlsxArchiveWithinLimits(flat(`<!-- ${row} -->`), 10, 10_000, limits);
+  });
 });

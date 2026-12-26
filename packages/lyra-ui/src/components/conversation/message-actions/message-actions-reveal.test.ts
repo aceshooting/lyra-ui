@@ -1,3 +1,4 @@
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { aTimeout, fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-message-actions.js";
 import "../../lr-branch-picker.js";
@@ -221,4 +222,18 @@ describe('reveal-on-interaction with an open feedback form', () => {
     await el.updateComplete;
     expect(el.hasAttribute('data-revealed')).to.equal(false);
   });
+});
+
+it('has no reveal transition with reduced motion', async () => {
+  await setReducedMotion('reduce');
+  try {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = '<lr-message-actions reveal-on-interaction></lr-message-actions>';
+    document.body.append(wrapper);
+    const duration = getComputedStyle(wrapper.firstElementChild!).transitionDuration;
+    wrapper.remove();
+    expect(duration.split(',').every((value) => Number.parseFloat(value) === 0)).to.equal(true);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
 });

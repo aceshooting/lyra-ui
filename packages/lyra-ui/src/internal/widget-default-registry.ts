@@ -82,12 +82,14 @@ const imageFreeRegistries = new WeakMap<LyraWidgetTypeRegistry, LyraWidgetTypeRe
 /** What `definition` must force so that its element cannot load an image, or `undefined`. */
 function imageFreeProps(definition: LyraWidgetTypeDefinition): Readonly<Record<string, unknown>> | undefined {
   if (definition.tag === tag('markdown') || definition.tag === tag('markdown-core')) return { withoutImages: true };
-  // A media card without a source keeps its name and never requests the image.
+  // A media card without a source keeps its name and never requests the image. A kind that is not
+  // forced comes from the message, so it counts as an image.
   const kind = definition.forcedProps?.['kind'];
   return definition.tag === tag('media-card') && kind !== 'video' && kind !== 'file' ? { src: '' } : undefined;
 }
 
-/** `registry` with every Lyra element that shows an image kept from loading it, cached per registry. */
+/** `registry` whose `lr-markdown`, `lr-markdown-core` and `lr-media-card` types cannot load an image,
+ *  cached per registry. */
 export function widgetRegistryWithoutImages(registry: LyraWidgetTypeRegistry): LyraWidgetTypeRegistry {
   if (!isWidgetTypeRegistry(registry)) return registry;
   let imageFree = imageFreeRegistries.get(registry);

@@ -105,7 +105,10 @@ export class OpenapiNavigationBridge {
   }
 
   ensureLoaded(): boolean {
-    if (navigationModule) return true;
+    if (navigationModule) {
+      this.failures?.forget('navigation');
+      return true;
+    }
     if (this.#pending) return false;
     const work = loadNavigationModule().then(
       () => {
@@ -193,7 +196,10 @@ export class OpenapiDetailBridge {
   }
 
   ensureLoaded(): boolean {
-    if (detailModules) return true;
+    if (detailModules) {
+      this.failures?.forget('operation');
+      return true;
+    }
     if (this.#pending) return false;
     const work = loadDetailModules().then(
       () => {
@@ -293,7 +299,10 @@ export class OpenapiTryItBridge {
   get running(): boolean { return this.#execution?.running === true; }
 
   ensureLoaded(): boolean {
-    if (tryItModule) return true;
+    if (tryItModule) {
+      this.failures?.forget('try-it');
+      return true;
+    }
     if (this.#pending) return false;
     const work = loadTryItModule().then(
       (mod) => {
