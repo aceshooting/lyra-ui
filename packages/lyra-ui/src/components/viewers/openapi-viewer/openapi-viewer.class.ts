@@ -1,6 +1,6 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { html, nothing, type PropertyValues } from 'lit';
-import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -21,19 +21,15 @@ import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
-import { createViewContext, renderLimitNotice, renderProse, type OpenapiMessageKey, type OpenapiViewContext } from './openapi-context.js';
-import { renderOperationDetail, type SchemaParts } from './openapi-detail.js';
-import { OperationExecution } from './openapi-execution.js';
-import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
-import { OperationScrollSpy, renderNavigation, revealCurrentEntry, type OperationGroup } from './openapi-navigation.js';
-import { resolveOperationDetail, type ResolvedOperationDetail } from './openapi-operation.js';
 import {
-  buildRequest, DEFAULT_MAX_BODY_LENGTH, MAX_BODY_LENGTH_CEILING, type OpenapiOperationFetcher,
-} from './openapi-request.js';
-import { DEFAULT_MAX_RESPONSE_BYTES, MAX_RESPONSE_BYTES_CEILING, saveAnswer } from './openapi-response.js';
-import { renderSamples } from './openapi-samples.js';
-import { MAX_SCHEMA_PARTS, schemaPart } from './openapi-schema-pages.js';
-import { checkJsonFields, chosenMedia, formatHttpStatus, renderTryIt } from './openapi-try-it.js';
+  createViewContext, DEFAULT_MAX_BODY_LENGTH, DEFAULT_MAX_RESPONSE_BYTES, MAX_BODY_LENGTH_CEILING,
+  MAX_RESPONSE_BYTES_CEILING, renderLimitNotice, renderProse, type OpenapiMessageKey, type OpenapiViewContext,
+} from './openapi-context.js';
+import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
+import { OpenapiDetailBridge, OpenapiNavigationBridge, OpenapiTryItBridge } from './openapi-lazy-bridges.js';
+import type { OperationGroup } from './openapi-navigation.js';
+import type { ResolvedOperationDetail } from './openapi-operation.js';
+import type { OpenapiOperationFetcher } from './openapi-request.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -42,6 +38,8 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 
 const OPENAPI_VIEWER_CHILDREN = {
   'markdown-core': () => import('../../lr-markdown-core.js'),
+  'code-block-core': () => import('../../lr-code-block-core.js'),
+  'json-schema-viewer': () => import('../../lr-json-schema-viewer.js'),
 };
 
 export type { OpenapiOperationFetcher, OpenapiOperationParameter, OpenapiOperationRequest } from './openapi-request.js';
@@ -218,7 +216,24 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     onError: error => this.fail(isResourceLimitError(error)),
   });
 
-  private readonly execution = new OperationExecution(this, () => { this.requestUpdate(); });
+  private async refreshAfterLazyLoad(): Promise<boolean> {
+    if (this.isUpdatePending) await super.getUpdateComplete();
+    if (!this.isConnected) return false;
+    this.requestUpdate();
+    return super.getUpdateComplete();
+  }
+
+  // @renderController OpenapiTryItBridge
+  private readonly tryIt = new OpenapiTryItBridge(
+    this,
+    () => { this.requestUpdate(); },
+    () => this.refreshAfterLazyLoad(),
+  );
+  // @renderController OpenapiDetailBridge
+  private readonly detailBridge = new OpenapiDetailBridge(
+    this,
+    () => this.refreshAfterLazyLoad(),
+  );
   private readonly documentLinks = new ViewerLinks(
     this,
     () => this.reference,
@@ -236,11 +251,16 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private hashWindow?: Window | null;
   private pendingReveal: { readonly target: FragmentTarget; readonly settle: boolean } | undefined;
   private stopSettling: (() => void) | undefined;
-  private readonly spy = new OperationScrollSpy(this, entry => {
-    const index = Number(entry.closest<HTMLElement>('.tag-section')?.dataset['tagIndex']);
-    this.activeTag = this.groups[index]?.[0];
-    this.activeOperation = (entry as HTMLElement).dataset['operation'] ?? '';
-  });
+  // @renderController OpenapiNavigationBridge
+  private readonly navigationBridge = new OpenapiNavigationBridge(
+    this,
+    entry => {
+      const index = Number(entry.closest<HTMLElement>('.tag-section')?.dataset['tagIndex']);
+      this.activeTag = this.groups[index]?.[0];
+      this.activeOperation = (entry as HTMLElement).dataset['operation'] ?? '';
+    },
+    () => this.refreshAfterLazyLoad(),
+  );
 
   private readonly onHashChange = (): void => { this.readHash('scroll'); };
 
@@ -262,7 +282,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   }
 
   private ownerView(): Window & typeof globalThis {
-    return (this.ownerDocument.defaultView ?? globalThis) as Window & typeof globalThis;
+    return (this.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
   }
 
   private bindHashWindow(): void {
@@ -281,7 +301,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   /** Expands an operation, or none, dropping everything entered or shown for the previous one. */
   private showOperation(key: string): void {
-    this.execution.cancel();
+    this.tryIt.cancel();
     this.selected = key;
     this.schemaParts = new Map();
     this.bodyType = '';
@@ -357,7 +377,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.stopSettling?.();
     const entry = this.entryFor(pending.target);
     if (!entry) return;
-    if (this.withNavigation) this.spy.pin(entry);
+    if (this.withNavigation) this.navigationBridge.pin(entry);
     if (pending.settle) this.settleOn(entry);
     else entry.scrollIntoView({ block: 'start', behavior: motionScrollBehavior(this) });
   }
@@ -385,9 +405,9 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** A same-task DOM move keeps the reference, selection and pending request; a genuine
    *  disconnect ends them. */
   private readonly detached = new DeferredTeardown(() => {
-    this.execution.cancel();
+    this.tryIt.cancel();
     this.stopSettling?.();
-    this.spy.disconnect();
+    this.navigationBridge.disconnect();
     this.hashWindow?.removeEventListener('hashchange', this.onHashChange);
     this.hashWindow = undefined;
   });
@@ -401,8 +421,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     super.adoptedCallback();
     this.detached.flush();
     this.source.cancel();
-    this.execution.cancel();
-    this.spy.resume();
+    this.tryIt.cancel();
+    this.navigationBridge.resume();
     this.announcements.adopted();
     this.bindHashWindow();
   }
@@ -415,7 +435,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.eventsSealed = true;
     }
     if (this.detached.cancel()) return;
-    this.spy.resume();
+    this.navigationBridge.resume();
     this.bindHashWindow();
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
   }
@@ -428,13 +448,17 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     super.willUpdate(changed);
     // A defined spec takes precedence, so a src change alone is inert while it is set.
     const sourceChanged = changed.has('spec') || (this.spec === undefined && (changed.has('src') || changed.has('maxBytes')));
-    if (changed.has('operationFetcher') || sourceChanged) this.execution.cancel();
+    if (changed.has('operationFetcher') || sourceChanged) this.tryIt.cancel();
     if (changed.has('hashPrefix')) this.bindHashWindow();
-    if (!sourceChanged) return;
+    if (this.withNavigation) this.navigationBridge.ensureLoaded();
+    if (this.operationFetcher) this.tryIt.ensureLoaded();
+    if (!sourceChanged) {
+      if (this.selected) this.detailBridge.ensureLoaded();
+      return;
+    }
     this.sourceEpoch++;
     this.searchText = new WeakMap();
-    this.resolvedOperations = new WeakMap();
-    this.resolvedParts = new WeakMap();
+    this.detailBridge.clearCaches();
     this.navigationGroups = new Map();
     this.source.cancel();
     this.reference = undefined;
@@ -444,6 +468,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.pendingReveal = undefined;
     this.activeOperation = '';
     this.readHash('settle');
+    if (this.selected) this.detailBridge.ensureLoaded();
     if (this.spec !== undefined) this.accept(this.spec);
     else if (this.src) {
       this.status = 'loading';
@@ -466,10 +491,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (this.reference) ensureLazyChildren(this, OPENAPI_VIEWER_CHILDREN);
-    this.spy.observe(this.withNavigation ? [...this.renderRoot.querySelectorAll('.entry')] : []);
+    this.navigationBridge.observe(this.withNavigation ? [...this.renderRoot.querySelectorAll('.entry')] : []);
     this.revealPending();
     if (this.withNavigation && ['activeTag', 'activeOperation'].some(name => (changed as ReadonlyMap<PropertyKey, unknown>).has(name))) {
-      revealCurrentEntry(this.renderRoot);
+      this.navigationBridge.revealCurrentEntry(this.renderRoot);
     }
     this.announcements.transition(
       'source',
@@ -481,10 +506,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.reportedEpoch = this.sourceEpoch;
       this.emit('lr-error', { reason: this.tooLarge ? 'size-limit' : 'load-error' });
     }
-    const { outcome, attempt } = this.execution;
+    const { outcome, attempt } = this.tryIt;
     if (outcome?.pending) this.announcements.transition('execution', `loading:${attempt}`, this.localize('loading'), 'polite');
     else if (outcome?.failed) this.announcements.transition('execution', `error:${attempt}`, this.localize('statusError'), 'assertive');
-    else if (outcome?.answer) this.announcements.transition('execution', `complete:${attempt}`, `HTTP ${formatHttpStatus(outcome.answer.status, this.effectiveLocale)}`, 'polite');
+    else if (outcome?.answer) this.announcements.transition('execution', `complete:${attempt}`, `HTTP ${this.tryIt.formatHttpStatus(outcome.answer.status, this.effectiveLocale)}`, 'polite');
     else this.announcements.transition('execution', 'idle');
     this.keepActionFocus();
   }
@@ -493,7 +518,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
    *  whenever the focused control was disabled or removed under it. */
   private keepActionFocus(): void {
     if (!this.actionFocus) return;
-    const pending = this.execution.outcome?.pending === true;
+    const pending = this.tryIt.outcome?.pending === true;
     if (!pending) this.actionFocus = false;
     const form = this.renderRoot.querySelector('form');
     const target = form?.querySelector<HTMLButtonElement>(pending ? 'button[data-action="cancel"]' : 'button[type="submit"]');
@@ -529,23 +554,26 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private async submitOperation(event: SubmitEvent, item: Operation, detail: ResolvedOperationDetail): Promise<void> {
     event.preventDefault();
     const handler = this.operationFetcher;
-    if (!handler || this.execution.running || this.selected !== operationKey(item) || !this.isConnected) return;
+    if (!handler || this.tryIt.running || this.selected !== operationKey(item) || !this.isConnected) return;
     const form = event.currentTarget as HTMLFormElement;
-    if (!checkJsonFields(form, this.localize('invalidJson'))) return;
-    if (this.focusInForm(form)) this.actionFocus = true;
     const view = this.ownerView();
-    const data = new view.FormData(form);
     const { spec, src } = this;
-    await this.execution.run(
+    await this.tryIt.submit({
+      form,
       handler,
-      signal => buildRequest(data, {
-        method: item.method, path: item.path, operationId: stringField(item.operation['operationId']),
-        detail, media: chosenMedia(detail, this.bodyType), maxBodyLength: this.bodyLimit, signal,
-      }, view),
-      new view.AbortController(),
-      finiteInteger(this.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES, 1, MAX_RESPONSE_BYTES_CEILING),
-      () => this.operationFetcher === handler && this.isConnected && this.spec === spec && (spec !== undefined || this.src === src),
-    );
+      item,
+      operationId: stringField(item.operation['operationId']),
+      detail,
+      mediaType: this.bodyType,
+      maxBodyLength: this.bodyLimit,
+      maxResponseBytes: finiteInteger(this.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES, 1, MAX_RESPONSE_BYTES_CEILING),
+      invalidJsonMessage: this.localize('invalidJson'),
+      view,
+      onFocusInForm: () => {
+        if (this.focusInForm(form)) this.actionFocus = true;
+      },
+      isCurrent: () => this.operationFetcher === handler && this.isConnected && this.spec === spec && (spec !== undefined || this.src === src),
+    });
   }
 
   private get bodyLimit(): number {
@@ -554,77 +582,52 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   private executionForm(item: Operation, detail: ResolvedOperationDetail) {
     if (!this.operationFetcher) return nothing;
-    return renderTryIt(this.context, {
+    return this.tryIt.render(this.context, {
       detail,
       mediaType: this.bodyType,
       maxBodyLength: this.bodyLimit,
       indentJson: this.indentJson,
-      outcome: this.execution.outcome,
+      outcome: this.tryIt.outcome,
       onSubmit: event => { void this.submitOperation(event, item, detail); },
       onMediaType: type => { this.bodyType = type; },
       onCancel: event => {
         if (this.focusInForm(event.currentTarget as Element)) this.actionFocus = true;
-        this.execution.stop();
+        this.tryIt.stop();
       },
-      onSave: answer => { saveAnswer(answer, this.ownerDocument); },
+      onSave: answer => { this.tryIt.saveAnswer(answer, this.ownerDocument); },
     });
   }
 
-  private resolvedOperations = new WeakMap<object, ResolvedOperationDetail>();
-
-  private operationDetail(item: Operation): ResolvedOperationDetail {
-    let resolved = this.resolvedOperations.get(item);
-    if (!resolved) this.resolvedOperations.set(item, resolved = resolveOperationDetail(this.reference!.doc, item));
-    return resolved;
-  }
-
-  /** Later parts of large schemas, resolved when asked for and kept until the source changes. */
-  private resolvedParts = new WeakMap<object, ReturnType<typeof schemaPart>[]>();
-
-  private readonly parts: SchemaParts = {
-    extra: (slot, schema) => {
-      const wanted = this.schemaParts.get(slot) ?? 0;
-      let known = this.resolvedParts.get(schema);
-      if (!known) this.resolvedParts.set(schema, known = []);
-      while (known.length < wanted) known.push(schemaPart(this.reference!.doc, schema.source, known.length + 1));
-      const shown = known.slice(0, wanted);
-      const hasMoreAfterShown = shown.at(-1)?.more ?? schema.more;
-      const more = wanted < MAX_SCHEMA_PARTS - 1 && hasMoreAfterShown;
-      return {
-        schemas: shown.map(part => part.schema),
-        more,
-        capped: wanted >= MAX_SCHEMA_PARTS - 1 && hasMoreAfterShown,
-      };
-    },
-    showMore: (slot, event) => {
-      const button = event.currentTarget as HTMLElement;
-      const focused = shadowFocusTarget(this) === button;
-      this.schemaParts = new Map(this.schemaParts).set(slot, (this.schemaParts.get(slot) ?? 0) + 1);
-      // With the last part the button goes, so focus moves to what it revealed.
-      const container = button.parentElement;
-      void this.updateComplete.then(() => {
-        if (!focused || button.isConnected) return;
-        [...container?.querySelectorAll<HTMLElement>(':scope > .schema-part') ?? []].at(-1)?.focus({ preventScroll: true });
-      });
-    },
+  private readonly onShowMoreSchema = (slot: string, event: Event): void => {
+    const button = event.currentTarget as HTMLElement;
+    const focused = shadowFocusTarget(this) === button;
+    this.schemaParts = new Map(this.schemaParts).set(slot, (this.schemaParts.get(slot) ?? 0) + 1);
+    // With the last part the button goes, so focus moves to what it revealed.
+    const container = button.parentElement;
+    void this.updateComplete.then(() => {
+      if (!focused || button.isConnected) return;
+      [...container?.querySelectorAll<HTMLElement>(':scope > .schema-part') ?? []].at(-1)?.focus({ preventScroll: true });
+    });
   };
 
   private detail(item: Operation) {
-    const detail = this.operationDetail(item);
-    const { context } = this;
-    return html`<article part="operation">
-      ${renderOperationDetail(context, this.parts, detail)}
-      ${renderSamples(context, {
-        item, detail, clients: this.clients, view: this.ownerView(), base: this.documentAddress,
-      })}
-      ${keyed(item.operation, this.executionForm(item, detail))}
-    </article>`;
+    return this.detailBridge.renderOperation({
+      doc: this.reference!.doc,
+      item,
+      context: this.context,
+      clients: this.clients,
+      view: this.ownerView(),
+      base: this.documentAddress,
+      schemaParts: this.schemaParts,
+      showMore: this.onShowMoreSchema,
+      renderExecution: detail => this.executionForm(item, detail),
+    });
   }
 
   /** Address of a fetched document; its relative servers are resolved against it. */
   private get documentAddress(): string | undefined {
     if (this.spec !== undefined) return undefined;
-    try { return new (this.ownerView().URL)(this.src, this.ownerDocument.baseURI).href; } catch { return undefined; }
+    try { return new (this.ownerView().URL)(this.src, this.ownerDocument?.baseURI).href; } catch { return undefined; }
   }
 
   private searchText = new WeakMap<object, { locale: string; text: string }>();
@@ -676,7 +679,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   private navigation(activeTag: string) {
     const expanded = (group: string): boolean => this.navigationGroups.get(group) ?? group === activeTag;
-    return renderNavigation(this.context, {
+    return this.navigationBridge.render(this.context, {
       groups: this.groups,
       activeTag,
       activeOperation: this.activeOperation,
@@ -693,7 +696,13 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     return stringField(fields(this.reference?.doc['info'])['description']).trim();
   }
 
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string | readonly string[] {
+    return this.tryIt.serverTextareaText();
+  }
+
   protected override render() {
+    this.tryIt.clearServerTextareaTexts();
     // A host aria-label names the whole reference, so the host becomes the named region.
     const info = fields(this.reference?.doc['info']);
     const infoTitle = normalizeLabel(stringField(info['title']));

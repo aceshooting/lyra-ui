@@ -1,0 +1,357 @@
+import { nothing, type TemplateResult } from 'lit';
+import type { LyraGraphOverview, LyraGraphScene, LyraSourceBounds } from '../../../data-sources.js';
+import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import type { FlowEditing, FlowEditingHost, FlowEditingOptions } from './flow-editing.js';
+import type { FlowAllocation, FlowListRenderOptions } from './flow-list.js';
+import type { FlowModelIndex } from './flow-model-index.js';
+import type { FlowSourceController, FlowSourceHost, FlowSourceOptions } from './flow-source-controller.js';
+import type { FlowEdge, FlowListEntry, FlowNode } from './flow-types.js';
+import type { FlowViewport } from './flow-viewport.js';
+
+type FlowSourceModule = typeof import('./flow-source-controller.js');
+type FlowEditingModule = typeof import('./flow-editing.js');
+type FlowListModule = typeof import('./flow-list.js');
+
+const EMPTY_FLOW_NODES: readonly FlowNode[] = Object.freeze([]);
+const EMPTY_FLOW_EDGES: readonly FlowEdge[] = Object.freeze([]);
+const EMPTY_LIST_ENTRIES: readonly FlowListEntry[] = Object.freeze([]);
+
+let sourceModule: FlowSourceModule | undefined;
+let sourceModulePromise: Promise<FlowSourceModule> | undefined;
+let editingModule: FlowEditingModule | undefined;
+let editingModulePromise: Promise<FlowEditingModule> | undefined;
+let listModule: FlowListModule | undefined;
+let listModulePromise: Promise<FlowListModule> | undefined;
+
+function loadFlowSourceModule(): Promise<FlowSourceModule> {
+  if (sourceModule) return Promise.resolve(sourceModule);
+  return (sourceModulePromise ??= import('./flow-source-controller.js').then(
+    (mod) => {
+      sourceModule = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      sourceModulePromise = undefined;
+      throw error;
+    },
+  ));
+}
+
+function loadFlowEditingModule(): Promise<FlowEditingModule> {
+  if (editingModule) return Promise.resolve(editingModule);
+  return (editingModulePromise ??= import('./flow-editing.js').then(
+    (mod) => {
+      editingModule = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      editingModulePromise = undefined;
+      throw error;
+    },
+  ));
+}
+
+function loadFlowListModule(): Promise<FlowListModule> {
+  if (listModule) return Promise.resolve(listModule);
+  return (listModulePromise ??= import('./flow-list.js').then(
+    (mod) => {
+      listModule = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      listModulePromise = undefined;
+      throw error;
+    },
+  ));
+}
+
+/** Lazy host bridge for `FlowSourceController`; stays inert until `graphSource` is assigned. */
+export class FlowSourceBridge {
+  #controller?: FlowSourceController;
+  #pending?: Promise<FlowSourceController | undefined>;
+  #epoch = 0;
+
+  constructor(
+    private readonly host: FlowSourceHost,
+    private readonly options: FlowSourceOptions,
+  ) {}
+
+  get controller(): FlowSourceController | undefined { return this.#controller; }
+  get nodes(): readonly FlowNode[] { return this.#controller?.nodes ?? EMPTY_FLOW_NODES; }
+  get edges(): readonly FlowEdge[] { return this.#controller?.edges ?? EMPTY_FLOW_EDGES; }
+  get total(): number | null { return this.#controller?.total ?? null; }
+  get world(): LyraSourceBounds | undefined { return this.#controller?.world; }
+  get overview(): LyraGraphOverview | null { return this.#controller?.overview ?? null; }
+  get acceptedScene(): LyraGraphScene<FlowNode, FlowEdge> | undefined { return this.#controller?.acceptedScene; }
+
+  #attachSync(): FlowSourceController | undefined {
+    if (this.#controller) return this.#controller;
+    if (!sourceModule || !this.host.isConnected || this.host.renderRoot === undefined) return undefined;
+    this.#controller = new sourceModule.FlowSourceController(this.host, this.options);
+    return this.#controller;
+  }
+
+  #ensureLoaded(): Promise<FlowSourceController | undefined> {
+    const ready = this.#attachSync();
+    if (ready) return Promise.resolve(ready);
+    if (this.#pending) return this.#pending;
+    const epoch = this.#epoch;
+    const work = loadFlowSourceModule().then(
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        if (epoch !== this.#epoch || !this.host.isConnected || this.host.graphSource === undefined) return undefined;
+        const controller = this.#attachSync();
+        if (!controller) return undefined;
+        controller.sync();
+        controller.requestScene();
+        controller.requestOverview();
+        this.options.invalidate();
+        return controller;
+      },
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        return undefined;
+      },
+    );
+    this.#pending = work;
+    trackLazyChildLoad(this.host, work);
+    return work;
+  }
+
+  preload(): void {
+    if (this.host.graphSource !== undefined) void this.#ensureLoaded();
+  }
+
+  reset(): void {
+    this.#epoch += 1;
+    this.#pending = undefined;
+    this.#controller?.reset();
+  }
+
+  pageChanged(resized = false): void {
+    if (this.#controller) this.#controller.pageChanged(resized);
+    else if (this.host.graphSource !== undefined) void this.#ensureLoaded();
+  }
+
+  authority(): () => boolean {
+    if (this.#controller) return this.#controller.authority();
+    const source = this.host.graphSource;
+    const owner = this.host.ownerDocument;
+    const epoch = this.#epoch;
+    const owned = (): boolean =>
+      this.host.isConnected && this.host.graphSource === source && this.#epoch === epoch && this.host.ownerDocument === owner;
+    if (!source) return owned;
+    let revision: unknown;
+    try { revision = source.revision; } catch { return () => false; }
+    if (!owned()) return () => false;
+    return () => {
+      if (!owned()) return false;
+      try {
+        return owned() && source.revision === revision;
+      } catch {
+        return false;
+      }
+    };
+  }
+
+  sync(): void {
+    if (!this.host.isConnected || this.host.graphSource === undefined) return;
+    const controller = this.#attachSync();
+    if (controller) controller.sync();
+    else void this.#ensureLoaded();
+  }
+
+  requestScene(): void {
+    if (!this.host.isConnected || this.host.graphSource === undefined) return;
+    const controller = this.#attachSync();
+    if (controller) controller.requestScene();
+    else void this.#ensureLoaded();
+  }
+
+  requestOverview(): void {
+    if (!this.host.isConnected || this.host.graphSource === undefined) return;
+    const controller = this.#attachSync();
+    if (controller) controller.requestOverview();
+    else void this.#ensureLoaded();
+  }
+
+  async reveal(key: string): Promise<boolean> {
+    if (this.host.graphSource === undefined) return false;
+    const epoch = this.#epoch;
+    const controller = this.#controller ?? await this.#ensureLoaded();
+    if (!controller || epoch !== this.#epoch || !this.host.isConnected || this.host.graphSource === undefined) return false;
+    return controller.reveal(key);
+  }
+
+  recordStatus(): string {
+    return this.#controller?.recordStatus() ?? '';
+  }
+
+  renderSceneStatus(): TemplateResult | typeof nothing {
+    return this.#controller?.renderSceneStatus() ?? nothing;
+  }
+
+  renderNavigator(): TemplateResult | typeof nothing {
+    return this.#controller?.renderNavigator() ?? nothing;
+  }
+}
+
+/** Lazy host bridge for `FlowEditing`; loads only when dragging, connecting, or dropping is opted in. */
+export class FlowEditingBridge {
+  #controller?: FlowEditing;
+  #pending?: Promise<FlowEditing | undefined>;
+  #surface?: HTMLElement;
+
+  constructor(
+    private readonly host: FlowEditingHost,
+    private readonly camera: FlowViewport,
+    private readonly model: FlowModelIndex,
+    private readonly options: FlowEditingOptions,
+  ) {}
+
+  get controller(): FlowEditing | undefined { return this.#controller; }
+  get connectionLineEl(): SVGPathElement | undefined {
+    return (this.#controller as unknown as { connectionLineEl?: SVGPathElement } | undefined)?.connectionLineEl;
+  }
+
+  #editingEnabled(): boolean {
+    return this.host.nodesDraggable || this.host.connectable || this.host.droppable;
+  }
+
+  #attachSync(): FlowEditing | undefined {
+    if (this.#controller) return this.#controller;
+    if (!editingModule) return undefined;
+    const controller = new editingModule.FlowEditing(this.host, this.camera, this.model, this.options);
+    this.#controller = controller;
+    if (this.#surface) controller.bindDropTarget(this.#surface);
+    return controller;
+  }
+
+  ensureReady(): Promise<FlowEditing | undefined> {
+    if (!this.#editingEnabled()) return Promise.resolve(undefined);
+    const ready = this.#attachSync();
+    if (ready) return Promise.resolve(ready);
+    if (this.#pending) return this.#pending;
+    const work = loadFlowEditingModule().then(
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        return this.#attachSync();
+      },
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        return undefined;
+      },
+    );
+    this.#pending = work;
+    trackLazyChildLoad(this.host, work);
+    return work;
+  }
+
+  bindDropTarget(surface: HTMLElement): void {
+    this.#surface = surface;
+    if (this.#controller) this.#controller.bindDropTarget(surface);
+    else void this.ensureReady();
+  }
+
+  reserveNodes(ids: Set<string>): void {
+    this.#controller?.reserveNodes(ids);
+  }
+
+  clearClickSuppression(): void {
+    this.#controller?.clearClickSuppression();
+  }
+
+  suppressesClick(event: MouseEvent): boolean {
+    return this.#controller?.suppressesClick(event) ?? false;
+  }
+
+  onNodePointerDown(event: PointerEvent, node: FlowNode): void {
+    const controller = this.#attachSync();
+    if (controller) controller.onNodePointerDown(event, node);
+    else if (this.host.nodesDraggable) void this.ensureReady();
+  }
+
+  readonly onWorldPointerDown = (event: PointerEvent): void => {
+    const controller = this.#attachSync();
+    if (controller) controller.onWorldPointerDown(event);
+    else if (this.host.connectable) void this.ensureReady();
+  };
+
+  endNodeDrag(commit: boolean): void {
+    this.#controller?.endNodeDrag(commit);
+  }
+
+  cancelConnect(): void {
+    this.#controller?.cancelConnect();
+  }
+
+  endConnect(): void {
+    this.#controller?.endConnect();
+  }
+}
+
+/** Lazy host bridge for the narrow/list presentation and its allocation observer. */
+export class FlowListBridge {
+  #allocation?: FlowAllocation;
+  #pending?: Promise<unknown>;
+  #listOrder?: { nodes: readonly FlowNode[]; edges: readonly FlowEdge[]; entries: readonly FlowListEntry[] };
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly onResize: () => void,
+    private readonly onLoaded: () => Promise<unknown> | void,
+  ) {}
+
+  get ready(): boolean {
+    return listModule !== undefined;
+  }
+
+  ensureLoaded(): boolean {
+    if (listModule) return true;
+    if (this.#pending) return false;
+    const work = loadFlowListModule().then(
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        if (!this.host.isConnected) return;
+        return this.onLoaded();
+      },
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+      },
+    );
+    this.#pending = work;
+    trackLazyChildLoad(this.host, work);
+    return false;
+  }
+
+  observeAllocation(active: boolean): void {
+    if (!active) {
+      this.#allocation?.observe(false);
+      return;
+    }
+    if (!listModule) {
+      this.ensureLoaded();
+      return;
+    }
+    this.#allocation ??= new listModule.FlowAllocation(this.host, this.onResize);
+    this.#allocation.observe(true);
+  }
+
+  isNarrow(previous: boolean): boolean {
+    if (!listModule) return previous;
+    this.#allocation ??= new listModule.FlowAllocation(this.host, this.onResize);
+    return this.#allocation.isNarrow(previous);
+  }
+
+  entries(nodes: readonly FlowNode[], edges: readonly FlowEdge[]): readonly FlowListEntry[] {
+    if (!listModule) return EMPTY_LIST_ENTRIES;
+    if (this.#listOrder?.nodes !== nodes || this.#listOrder.edges !== edges) {
+      this.#listOrder = { nodes, edges, entries: listModule.flowListEntries(nodes, edges) };
+    }
+    return this.#listOrder.entries;
+  }
+
+  render(options: FlowListRenderOptions): TemplateResult | typeof nothing {
+    return listModule ? listModule.renderFlowList(options) : nothing;
+  }
+}

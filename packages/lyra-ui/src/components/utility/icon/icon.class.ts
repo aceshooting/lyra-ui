@@ -1,31 +1,42 @@
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hostAriaLabel, isAccessibilityVisible, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { BUILTIN_ICON_PATHS, isBuiltInIconName } from '../../../internal/builtin-icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { safeFetchUrl } from '../../../internal/safe-url.js';
-import { cloneSafeSvg } from '../../../internal/safe-svg.js';
-import { resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import type { ResourceCacheLease } from '../../../internal/safe-resource-cache.js';
 import {
-  getDefaultIconFamily,
-  getDefaultIconVariant,
   getIconLibrary,
   ICON_DEFAULTS_CHANGED,
   subscribeIconLibrary,
   type LyraIconLibraryMutator,
 } from './icon-library.js';
-import { resolveSpriteSheetHref } from './icon-sprite.js';
-import { acquireSanitizedIconResource, acquireSanitizedInlineIconResource, IconResourceError } from './icon-resource.js';
+import type { IconErrorSinkHandle, IconRemoteHost } from './icon-remote-runtime.js';
 import { styles } from './icon.styles.js';
 import { blankNumberConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEFAULT_iconTooLarge } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+type IconRemoteRuntimeModule = typeof import('./icon-remote-runtime.js');
+type CloneSafeSvgFn = (node: Element, ownerDocument: Document) => SVGElement | null;
+
+let remoteRuntimeModule: IconRemoteRuntimeModule | undefined;
+let remoteRuntimePromise: Promise<IconRemoteRuntimeModule> | undefined;
+let cloneSafeSvgFn: CloneSafeSvgFn | undefined;
+let cloneSafeSvgPromise: Promise<CloneSafeSvgFn> | undefined;
+
+function loadIconRemoteRuntime(): Promise<IconRemoteRuntimeModule> {
+  if (remoteRuntimeModule) return Promise.resolve(remoteRuntimeModule);
+  return (remoteRuntimePromise ??= import('./icon-remote-runtime.js').then((mod) => (remoteRuntimeModule = mod)));
+}
+
+function loadCloneSafeSvg(): Promise<CloneSafeSvgFn> {
+  if (cloneSafeSvgFn) return Promise.resolve(cloneSafeSvgFn);
+  return (cloneSafeSvgPromise ??= import('../../../internal/safe-svg.js').then((mod) => (cloneSafeSvgFn = mod.cloneSafeSvg)));
+}
 
 
 /** Which side of a remote load failed, so the alert stays localized (and re-localizes when the
@@ -244,10 +255,13 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   private customContentObserver?: MutationObserver;
   private stopLibrarySubscription?: () => void;
   private resourceLease?: ResourceCacheLease<SVGSVGElement | null>;
-  private readonly errorAnnouncementSink = new AnnouncementSinkController(this);
+  private errorAnnouncementSink?: IconErrorSinkHandle;
   /** Bumped by every load start and by disconnect, and re-checked after every `await`, so a
    *  superseded response can never paint over a newer one. */
   private generation = 0;
+  private customSyncGeneration = 0;
+  private pendingCustomSync?: Promise<void>;
+  private pendingRemoteRuntime?: Promise<void>;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -264,6 +278,9 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
 
   override disconnectedCallback(): void {
     this.generation++;
+    this.customSyncGeneration++;
+    this.pendingCustomSync = undefined;
+    this.pendingRemoteRuntime = undefined;
     this.releaseResourceLease();
     this.stopLibrarySubscription?.();
     this.stopLibrarySubscription = undefined;
@@ -274,6 +291,27 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     // update re-clones slotted geometry the observer has deliberately stopped tracking.
     if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.errorAnnouncementSink?.adopted();
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    const base = super.getUpdateComplete();
+    if (!this.pendingCustomSync && !this.pendingRemoteRuntime) return base;
+    return (async () => {
+      const result = await base;
+      while (this.pendingCustomSync || this.pendingRemoteRuntime) {
+        const custom = this.pendingCustomSync;
+        const remote = this.pendingRemoteRuntime;
+        if (custom) await custom;
+        if (remote) await remote;
+        if (this.pendingCustomSync === custom && this.pendingRemoteRuntime === remote) break;
+      }
+      return result;
+    })();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -296,6 +334,13 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     ) {
       this.generation++;
       this.releaseResourceLease();
+      if (!remoteRuntimeModule && this.hasResolvedSource()) {
+        const loading = loadIconRemoteRuntime().then(
+          () => { if (this.pendingRemoteRuntime === loading) this.pendingRemoteRuntime = undefined; },
+          () => { if (this.pendingRemoteRuntime === loading) this.pendingRemoteRuntime = undefined; },
+        );
+        this.pendingRemoteRuntime = loading;
+      }
       this.scheduleAfterUpdate(() => void this.load());
     }
   }
@@ -320,16 +365,34 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
 
     const slot = this.customSlot;
     if (!slot) return;
-    for (const node of slot.assignedNodes({ flatten: true })) {
-      const copy = node.nodeType === 1 ? cloneSafeSvg(node as Element, this.ownerDocument) : null;
+    const elements = slot.assignedNodes({ flatten: true }).filter((node): node is Element => node.nodeType === 1);
+    if (elements.length === 0) {
+      this.customSyncGeneration++;
+      return;
+    }
+
+    const clone = cloneSafeSvgFn;
+    if (!clone) {
+      const generation = ++this.customSyncGeneration;
+      const pending = loadCloneSafeSvg().then(() => {
+        if (this.pendingCustomSync === pending) this.pendingCustomSync = undefined;
+        if (!this.isConnected || generation !== this.customSyncGeneration || this.fetchState.kind !== 'idle') return;
+        this.syncCustomNodes();
+      });
+      this.pendingCustomSync = pending;
+      return;
+    }
+
+    for (const node of elements) {
+      const copy = clone(node, this.ownerDocument);
       if (!copy) continue;
       copy.setAttribute('data-lr-custom-copy', '');
       svgEl.append(copy);
     }
-    this.observeCustomContent(slot);
+    this.observeCustomContent(elements);
   }
 
-  private observeCustomContent(slot: HTMLSlotElement): void {
+  private observeCustomContent(elements: readonly Element[]): void {
     this.customContentObserver?.disconnect();
     if (!this.isConnected) return;
     const MutationObserverCtor = this.ownerDocument.defaultView?.MutationObserver;
@@ -337,15 +400,13 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     this.customContentObserver ??= new MutationObserverCtor(() => {
       if (this.isConnected) this.syncCustomNodes();
     });
-    for (const node of slot.assignedNodes({ flatten: true })) {
-      if (node.nodeType === 1) {
-        this.customContentObserver.observe(node, {
-          attributes: true,
-          characterData: true,
-          childList: true,
-          subtree: true,
-        });
-      }
+    for (const node of elements) {
+      this.customContentObserver.observe(node, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
     }
   }
 
@@ -364,9 +425,53 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     return Boolean(this.name && this.library && getIconLibrary(this.library) && (!this.family || !this.variant));
   }
 
-  private releaseResourceLease(): void {
+  private releaseResourceLease(expected?: ResourceCacheLease<SVGSVGElement | null>): void {
+    if (expected !== undefined) {
+      if (this.resourceLease === expected) this.resourceLease = undefined;
+      return;
+    }
     this.resourceLease?.release();
     this.resourceLease = undefined;
+  }
+
+  private createRemoteHost(): IconRemoteHost {
+    return {
+      element: this,
+      src: this.src,
+      family: this.family,
+      variant: this.variant,
+      isCurrentLoad: (generation: number) => this.isConnected && generation === this.generation,
+      ensureErrorSink: <T extends IconErrorSinkHandle>(create: () => T): T => {
+        this.errorAnnouncementSink ??= create();
+        return this.errorAnnouncementSink as T;
+      },
+      setResourceLease: (lease: ResourceCacheLease<SVGSVGElement | null>) => {
+        this.resourceLease = lease;
+      },
+      releaseResourceLease: (expected?: ResourceCacheLease<SVGSVGElement | null>) => {
+        this.releaseResourceLease(expected);
+      },
+      clearToIdle: (generation: number) => {
+        if (this.isConnected && generation === this.generation) this.fetchState = { kind: 'idle' };
+      },
+      publishSanitizedIcon: (
+        canonical: SVGSVGElement | null,
+        generation: number,
+        src: string,
+        mutator: LyraIconLibraryMutator | undefined,
+      ) => this.publishSanitizedIcon(canonical, generation, src, mutator),
+      publishSpriteIcon: (href: string, generation: number) => this.publishSpriteIcon(href, generation),
+      applyErrorState: async (reason: IconErrorReason, generation: number) => {
+        if (!this.isConnected || generation !== this.generation) return;
+        this.fetchState = { kind: 'error', reason };
+        await this.updateComplete;
+      },
+      readAccessibleLabel: () => this.accessibleLabel(),
+      formatErrorMessage: (reason: IconErrorReason) => this.errorMessage(reason),
+      emitError: (src: string, error: unknown) => {
+        this.emit('lr-error', { src, error });
+      },
+    };
   }
 
   private async load(): Promise<void> {
@@ -384,85 +489,28 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       return;
     }
 
-    // Mount the region before any resource failure text.
-    this.errorAnnouncementSink.current('assertive');
     this.fetchState = { kind: 'loading' };
-    let source = this.src;
+    let runtime: IconRemoteRuntimeModule;
     try {
-      if (library) {
-        source = await library.resolver(
-          name,
-          this.family || getDefaultIconFamily(),
-          this.variant || getDefaultIconVariant(),
-        );
-        if (!this.isConnected || generation !== this.generation) return;
-        if (typeof source !== 'string') throw new TypeError('icon resolver did not return a string');
-      }
+      runtime = remoteRuntimeModule ?? await loadIconRemoteRuntime();
     } catch (error) {
-      await this.fail('load', generation, name, error);
-      return;
-    }
-    if (!source) {
-      if (this.isConnected && generation === this.generation) this.fetchState = { kind: 'idle' };
-      return;
-    }
-
-    if (library?.inlineSvg) {
-      let lease: ResourceCacheLease<SVGSVGElement | null> | undefined;
-      try {
-        if (library.spriteSheet) throw new TypeError('inline SVG and sprite sheet modes cannot be combined');
-        lease = acquireSanitizedInlineIconResource(source, this.ownerDocument);
-        this.resourceLease = lease;
-        const canonical = await lease.promise;
-        await this.publishSanitizedIcon(canonical, generation, name, library.mutator);
-      } catch (error) {
-        const reason = error instanceof IconResourceError ? error.reason : 'load';
-        await this.fail(reason, generation, name, error);
-      } finally {
-        if (this.resourceLease === lease) this.resourceLease = undefined;
-        lease?.release();
-      }
-      return;
-    }
-
-    if (library?.spriteSheet) {
-      const href = resolveSpriteSheetHref(source, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.location ?? null);
-      if (!href) {
-        await this.fail('load', generation, source, new Error('icon sprite URL is not allowed'));
-        return;
-      }
-      this.fetchState = { kind: 'sprite', href };
+      if (!this.isConnected || generation !== this.generation) return;
+      this.fetchState = { kind: 'error', reason: 'load' };
       await this.updateComplete;
       if (!this.isConnected || generation !== this.generation) return;
-      this.emit('lr-load', { src: href });
+      this.emit('lr-error', { src: library ? name : this.src, error });
       return;
     }
+    if (!this.isConnected || generation !== this.generation) return;
+    await runtime.runIconRemoteLoad(this.createRemoteHost(), generation, name, library);
+  }
 
-    const view = this.ownerDocument.defaultView;
-    const safeSource = safeFetchUrl(source, view?.URL, view?.location ?? null);
-    if (!safeSource) {
-      await this.fail('load', generation, source, new Error('icon URL is not allowed'));
-      return;
-    }
-    const fetchTarget = resolveOwnerFetchTarget(this, safeSource);
-    if (!fetchTarget) {
-      await this.fail('load', generation, safeSource, new Error('icon URL is not available'));
-      return;
-    }
-
-    let lease: ResourceCacheLease<SVGSVGElement | null> | undefined;
-    try {
-      lease = acquireSanitizedIconResource(fetchTarget);
-      this.resourceLease = lease;
-      const canonical = await lease.promise;
-      await this.publishSanitizedIcon(canonical, generation, safeSource, library?.mutator);
-    } catch (error) {
-      const reason = error instanceof IconResourceError ? error.reason : 'load';
-      await this.fail(reason, generation, safeSource, error);
-    } finally {
-      if (this.resourceLease === lease) this.resourceLease = undefined;
-      lease?.release();
-    }
+  private async publishSpriteIcon(href: string, generation: number): Promise<void> {
+    if (!this.isConnected || generation !== this.generation) return;
+    this.fetchState = { kind: 'sprite', href };
+    await this.updateComplete;
+    if (!this.isConnected || generation !== this.generation) return;
+    this.emit('lr-load', { src: href });
   }
 
   private async publishSanitizedIcon(
@@ -484,17 +532,6 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     await this.updateComplete;
     if (!this.isConnected || generation !== this.generation) return;
     this.emit('lr-load', { src });
-  }
-
-  private async fail(reason: IconErrorReason, generation: number, src: string, error: unknown): Promise<void> {
-    if (!this.isConnected || generation !== this.generation) return;
-    this.fetchState = { kind: 'error', reason };
-    await this.updateComplete;
-    if (!this.isConnected || generation !== this.generation) return;
-    if (isAccessibilityVisible(this) && normalizeLabel(this.accessibleLabel()) !== undefined) {
-      this.errorAnnouncementSink.announceAssertive(this.errorMessage(reason));
-    }
-    this.emit('lr-error', { src, error });
   }
 
   private errorMessage(reason: IconErrorReason): string {

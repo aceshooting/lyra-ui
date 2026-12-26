@@ -1,0 +1,172 @@
+import { nothing, type TemplateResult } from 'lit';
+import type { LyraAnchor } from '../../../internal/document-anchors.js';
+import type { HighlightHandle, ResolvedHighlightRange } from '../../../internal/text-highlights.js';
+import type { TextQuoteScope } from '../../../internal/text-quote.js';
+import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
+import type { DocxTextRuntime, DocxTextRuntimeHooks, DocxTextRuntimeHost } from './docx-text-runtime.js';
+
+type DocxTextRuntimeModule = typeof import('./docx-text-runtime.js');
+
+const EMPTY_RANGES: ResolvedHighlightRange[] = [];
+const EMPTY_MARKS: HTMLElement[] = [];
+
+let runtimeModule: DocxTextRuntimeModule | undefined;
+let runtimeModulePromise: Promise<DocxTextRuntimeModule> | undefined;
+
+function loadDocxTextRuntime(): Promise<DocxTextRuntimeModule> {
+  if (runtimeModule) return Promise.resolve(runtimeModule);
+  return (runtimeModulePromise ??= import('./docx-text-runtime.js').then(
+    (mod) => {
+      runtimeModule = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      runtimeModulePromise = undefined;
+      throw error;
+    },
+  ));
+}
+
+/** Lazy host bridge for `DocxTextRuntime`; keeps text-quote, search, and highlight machinery out of the eager bundle. */
+export class DocxTextBridge {
+  #runtime?: DocxTextRuntime;
+  #pending?: Promise<DocxTextRuntime | undefined>;
+
+  constructor(
+    private readonly host: DocxTextRuntimeHost,
+    private readonly hooks: DocxTextRuntimeHooks,
+  ) {}
+
+  #attachSync(): DocxTextRuntime | undefined {
+    if (this.#runtime) return this.#runtime;
+    if (!runtimeModule) return undefined;
+    this.#runtime = new runtimeModule.DocxTextRuntime(this.host, this.hooks);
+    return this.#runtime;
+  }
+
+  ensureLoaded(): Promise<DocxTextRuntime | undefined> {
+    const ready = this.#attachSync();
+    if (ready) return Promise.resolve(ready);
+    if (this.#pending) return this.#pending;
+    const work = loadDocxTextRuntime().then(
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        return this.#attachSync();
+      },
+      () => {
+        if (this.#pending === work) this.#pending = undefined;
+        return undefined;
+      },
+    );
+    this.#pending = work;
+    return work;
+  }
+
+  get highlightHandle(): HighlightHandle | undefined {
+    return this.#runtime?.highlightHandle;
+  }
+
+  get resolvedHighlightRanges(): ResolvedHighlightRange[] {
+    return this.#runtime?.resolvedHighlightRanges ?? EMPTY_RANGES;
+  }
+
+  get paintedSearchMarks(): HTMLElement[] {
+    return this.#runtime?.paintedSearchMarks ?? EMPTY_MARKS;
+  }
+
+  get textIndexCache(): { scope: TextQuoteScope; index: TextQuoteIndex; locale: string } | null {
+    return this.#runtime?.textIndexCache ?? null;
+  }
+
+  set textIndexCache(value: { scope: TextQuoteScope; index: TextQuoteIndex; locale: string } | null) {
+    if (this.#runtime) this.#runtime.textIndexCache = value;
+  }
+
+  get searchQuery(): string {
+    return this.#runtime?.searchQuery ?? '';
+  }
+
+  invalidateIndex(resetMappingDirty = false): void {
+    this.#runtime?.invalidateIndex(resetMappingDirty);
+  }
+
+  releaseDetached(): void {
+    this.#runtime?.releaseDetached();
+  }
+
+  resetSearchForContentChange(): void {
+    this.#runtime?.resetSearchForContentChange();
+  }
+
+  resetResolvedHighlightActions(): void {
+    if (this.#runtime) this.#runtime.resetResolvedHighlightActions();
+    else this.hooks.setResolvedHighlightActions([]);
+  }
+
+  async applyAnchor(root: Element, anchor: LyraAnchor): Promise<boolean> {
+    const runtime = await this.ensureLoaded();
+    return runtime ? runtime.applyAnchor(root, anchor) : false;
+  }
+
+  computeSelectionAnchor(root: Element, range: Range): LyraAnchor | null {
+    const runtime = this.#attachSync();
+    return runtime ? runtime.computeSelectionAnchor(root, range) : null;
+  }
+
+  repaintHighlights(): void {
+    const runtime = this.#attachSync();
+    if (runtime) {
+      runtime.repaintHighlights();
+      return;
+    }
+    if (this.host.highlights.length === 0) {
+      if (this.hooks.getResolvedHighlightActions().length > 0) {
+        queueMicrotask(() => {
+          if (this.host.isConnected && this.host.highlights.length === 0) {
+            this.hooks.setResolvedHighlightActions([]);
+          }
+        });
+      }
+      return;
+    }
+    void this.ensureLoaded().then((loaded) => {
+      if (loaded && this.host.isConnected) loaded.repaintHighlights();
+    });
+  }
+
+  updateActiveHighlight(): void {
+    const runtime = this.#attachSync();
+    if (runtime) runtime.updateActiveHighlight();
+    else if (this.host.highlights.length > 0) this.repaintHighlights();
+  }
+
+  onContentClick(event: MouseEvent): void {
+    this.#runtime?.onContentClick(event);
+  }
+
+  renderHighlightActions(): TemplateResult | typeof nothing {
+    return this.#runtime ? this.#runtime.renderHighlightActions() : nothing;
+  }
+
+  async search(query: string): Promise<number> {
+    const runtime = await this.ensureLoaded();
+    return runtime ? runtime.search(query) : 0;
+  }
+
+  stepSearch(direction: 1 | -1): boolean {
+    return this.#runtime ? this.#runtime.stepSearch(direction) : false;
+  }
+
+  clearSearch(): void {
+    if (this.#runtime) {
+      this.#runtime.clearSearch();
+      return;
+    }
+    this.hooks.emitSearchChange({
+      query: '',
+      matchCount: 0,
+      matchCountExact: true,
+      activeIndex: -1,
+    });
+  }
+}

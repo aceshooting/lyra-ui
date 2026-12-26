@@ -122,6 +122,28 @@ export class PdfFormsController implements ReactiveController {
 
   hostConnected(): void {}
 
+  syncInitialState(initial: {
+    readonly formValues: LyraPdfFormValues;
+    readonly source: unknown;
+    readonly pageGeometries: ReadonlyMap<number, PdfPageGeometry>;
+    readonly mountedPages: ReadonlyMap<number, { page: PdfPageApi; doc: PdfDocumentApi }>;
+  }): void {
+    this.#_formValues = initial.formValues;
+    this.#formValuesSource = initial.source;
+    for (const [pageNumber, geometry] of initial.pageGeometries) {
+      this.#pageGeometries.set(pageNumber, geometry);
+    }
+    for (const [pageNumber, entry] of initial.mountedPages) {
+      this.#mountedPages.set(pageNumber, entry);
+      if (this.host.forms && this.hooks.annotationRuntime()) {
+        void this.#loadPageFormFields(pageNumber, entry.page, entry.doc);
+      }
+      if (this.host.links !== 'off' && !this.#pageLinks.has(pageNumber) && typeof entry.page.getAnnotations === 'function') {
+        void this.#loadPageLinks(pageNumber, entry.page, entry.doc);
+      }
+    }
+  }
+
   get formValues(): LyraPdfFormValues {
     return this.#_formValues;
   }

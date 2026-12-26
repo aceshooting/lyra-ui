@@ -2,7 +2,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import type { Announcer } from '../../../internal/announcer.js';
 import { isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
 import { DEFAULT_FLOW_INPUTS, DEFAULT_FLOW_OUTPUTS } from '../../../internal/flow-model.js';
-import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
+import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import {
   isHandledOrComposingKey,
   isRepeatedActivationKey,
@@ -12,13 +12,21 @@ import {
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
 import { isRtl } from '../../../internal/rtl.js';
-import type { FlowEditing } from './flow-editing.js';
+import type { FlowEditingBridge, FlowSourceBridge } from './flow-lazy-bridges.js';
 import type { FlowPoint, ResolvedFlowNode } from './flow-geometry.js';
 import type { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
 import type { FlowModelIndex, RovingItem } from './flow-model-index.js';
-import type { FlowSourceController } from './flow-source-controller.js';
 import type { FlowEdge, FlowNode } from './flow-types.js';
 import { isFromTopLayerSurface, type FlowViewport } from './flow-viewport.js';
+
+/** Whether `event` started on an actionable element inside `boundary`, slotted content included. */
+function startedOnAction(event: Event, boundary: EventTarget | null): boolean {
+  for (const entry of event.composedPath()) {
+    if (entry === boundary) break;
+    if ((entry as Node).nodeType === 1 && isActionableElement(entry as Element)) return true;
+  }
+  return false;
+}
 
 const NAVIGATION_KEYS: ReadonlySet<string> = new Set([
   'ArrowLeft',
@@ -76,8 +84,8 @@ export class FlowKeyboardController {
     private readonly host: FlowKeyboardHost,
     private readonly camera: FlowViewport,
     private readonly model: FlowModelIndex,
-    private readonly editing: FlowEditing,
-    private readonly source: FlowSourceController,
+    private readonly editing: FlowEditingBridge,
+    private readonly source: FlowSourceBridge,
     private readonly layout: FlowLayoutCoordinator,
     private readonly announcer: Announcer,
     private readonly hooks: FlowKeyboardHooks,
@@ -291,7 +299,7 @@ export class FlowKeyboardController {
   onNodeClick(event: MouseEvent, node: FlowNode): void {
     // The click a browser synthesizes after a node drag is not an activation.
     if (this.editing.suppressesClick(event)) return;
-    if (this.editing.startedOnAction(event, event.currentTarget)) {
+    if (startedOnAction(event, event.currentTarget)) {
       event.stopPropagation();
       return;
     }

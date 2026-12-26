@@ -1,22 +1,20 @@
 import { CollectionSourceTracker, SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
-import { FlowSourceController } from './flow-source-controller.js';
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { FlowAuthoredCards } from './flow-authored-cards.js';
-import { FlowEditing } from './flow-editing.js';
 import type { FlowPoint, ResolvedFlowNode } from './flow-geometry.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
-import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import {
   horizontalOrientationConverter,
   type LyraOrientation,
@@ -27,26 +25,22 @@ import {
   snapshotFlowEdges,
   snapshotFlowNodes,
 } from '../../../internal/flow-model.js';
-import type {
-  FlowEdge,
-  FlowLayoutChangeDetail,
-  FlowNode,
-  FlowRunDecorations,
-  FlowStructureSnapshot,
+import {
+  FLOW_PRESENTATION,
+  type FlowEdge,
+  type FlowLayoutChangeDetail,
+  type FlowListEntry,
+  type FlowNode,
+  type FlowPresentation,
+  type FlowRunDecorations,
+  type FlowStructureSnapshot,
 } from './flow-types.js';
 import { styles } from './flow-canvas.styles.js';
 import { FlowModelIndex, FlowSelection, type RovingItem } from './flow-model-index.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { FlowViewport, type OwnedAnimationFrame } from './flow-viewport.js';
 import { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
-import {
-  FLOW_PRESENTATION,
-  FlowAllocation,
-  flowListEntries,
-  renderFlowList,
-  type FlowListEntry,
-  type FlowPresentation,
-} from './flow-list.js';
+import { FlowEditingBridge, FlowListBridge, FlowSourceBridge } from './flow-lazy-bridges.js';
 import { FlowKeyboardController } from './flow-keyboard-controller.js';
 import {
   flowDecorationOf,
@@ -66,7 +60,6 @@ import { LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_graphSourceAllRecords, 
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export * from './flow-types.js';
-export type { FlowPresentation } from './flow-list.js';
 export type FlowCanvasSource = LyraGraphSource<FlowNode, FlowEdge>;
 
 const FLOW_EDGE_TONES: readonly LyraVariant[] = [
@@ -354,13 +347,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   #lastRecordStatus?: string;
   // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('sourceState').
   @state() private sourceState = 0;
-  // @renderController FlowSourceController
-  private readonly source = new FlowSourceController(this, {
+  // @renderController FlowSourceBridge
+  private readonly source = new FlowSourceBridge(this, {
     locale: () => this.effectiveLocale,
     localize: this.localize.bind(this),
     formatNumber: (value) => this.formatLocaleNumber(value),
-    page: (size) => normalizeSourcePage(this.sourcePage, size),
-    pageSize: () => normalizeSourcePageSize(this.sourcePageSize),
     acceptPage: (page) => { this._sourcePage = page; },
     bounds: () => this.camera.sourceViewportBounds(),
     invalidate: () => { this.sourceState += 1; },
@@ -423,6 +414,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.#lastRecordStatus = undefined;
     this._sourcePage = 0;
     this.source.reset();
+    if (this.#hasSource) this.source.preload();
     this.#cancelModelBoundGestures();
     this.layout.resetSourceCaches();
     this.model.rovingCache = undefined;
@@ -599,15 +591,24 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   @state() private viewportRevision = 0;
   @state() private listShown = false;
   @state() private narrowAllocation = false;
-  #listOrder?: { nodes: readonly FlowNode[]; edges: readonly FlowEdge[]; entries: readonly FlowListEntry[] };
   readonly #listId = nextId('flow-canvas-list-relation');
-  readonly #allocation = new FlowAllocation(this, () => {
-    // Applied on the next frame: the list changes the canvas's own height, which an observer
-    // callback must not do.
-    this.requestOwnerAnimationFrame(() => {
-      if (this.isConnected) this.narrowAllocation = this.#allocation.isNarrow(this.narrowAllocation);
-    });
-  });
+  // @renderController FlowListBridge
+  readonly #list = new FlowListBridge(
+    this,
+    () => {
+      // Applied on the next frame: the list changes the canvas's own height, which an observer
+      // callback must not do.
+      this.requestOwnerAnimationFrame(() => {
+        if (this.isConnected) this.narrowAllocation = this.#list.isNarrow(this.narrowAllocation);
+      });
+    },
+    async () => {
+      if (this.isUpdatePending) await super.getUpdateComplete();
+      if (!this.isConnected) return false;
+      this.requestUpdate('presentation', undefined);
+      return super.getUpdateComplete();
+    },
+  );
   // Lit calls requestUpdate() from super(), before native private fields exist.
   private explicitRefresh = false;
   #renderEpoch = 0;
@@ -691,7 +692,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     },
   );
 
-  private readonly editing = new FlowEditing(this, this.camera, this.model, {
+  private readonly editing = new FlowEditingBridge(this, this.camera, this.model, {
     grid: () => this.#safeGrid,
     dragEdges: (id) => this.layout.buildDragEdgeRefs(id),
     resolve: (node) => this.resolvedNode(node),
@@ -774,7 +775,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.layout.scheduleCompanionNotify();
     // Reparenting can reconnect without a render. Re-observe the existing wrappers.
     if (this.hasUpdated) {
-      this.#allocation.observe(this.presentation === 'auto');
+      this.#list.observeAllocation(this.presentation === 'auto');
       this.layout.observeNodeWrappers();
       if (this.camera.surface) this.layout.resizeObserver.observe(this.camera.surface);
       if (this.#modelNodes.length > 0) this.layout.scheduleLayoutPass();
@@ -799,7 +800,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.announcer.cancel();
     this.#mirrorAnnouncement('');
     this.layout.disconnect();
-    this.#allocation.observe(false);
+    this.#list.observeAllocation(false);
     if (this.viewportChangeRaf != null) {
       this.viewportChangeRaf.owner.cancelAnimationFrame(this.viewportChangeRaf.handle);
       this.viewportChangeRaf = null;
@@ -868,6 +869,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     )
       this.#announcements.announcePolite(this.localize('flowCanvasInputLimit'));
     this.model.ensure();
+    void this.editing.ensureReady();
+    if (!this.#hasSource && this.model.hasUnpositionedNodes) this.layout.preloadAutoLayout();
     this.#syncPresentation(changed);
     let transient = !this.explicitRefresh;
     let templateStable = transient;
@@ -920,19 +923,23 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   get #listEntries(): readonly FlowListEntry[] {
-    const nodes = this.#modelNodes, edges = this.#modelEdges;
-    if (this.#listOrder?.nodes !== nodes || this.#listOrder.edges !== edges) {
-      this.#listOrder = { nodes, edges, entries: flowListEntries(nodes, edges) };
-    }
-    return this.#listOrder.entries;
+    return this.#list.entries(this.#modelNodes, this.#modelEdges);
   }
 
   /** Chooses the presentation before anything reads the roving order, which differs between them. */
   #syncPresentation(changed: PropertyValues): void {
+    const wantsList = this.presentation === 'list' || this.presentation === 'auto';
+    if (wantsList && !this.#list.ensureLoaded()) {
+      if (this.listShown) {
+        this.listShown = false;
+        this.model.rovingCache = undefined;
+      }
+      return;
+    }
     if (changed.has('presentation')) {
       const auto = this.presentation === 'auto';
-      this.#allocation.observe(auto && this.isConnected);
-      this.narrowAllocation = auto && this.#allocation.isNarrow(this.narrowAllocation);
+      this.#list.observeAllocation(auto && this.isConnected);
+      this.narrowAllocation = auto && this.#list.isNarrow(this.narrowAllocation);
     }
     const shown = !this.#hasSource && this.#modelNodes.length > 0 &&
       (this.presentation === 'list' || (this.presentation === 'auto' && this.narrowAllocation));
@@ -944,8 +951,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.activeItemIndex = active ? Math.max(0, this.spatialItemIndex(active.kind, active.id)) : 0;
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.#modelNodes.length === 0 && !this.#hasSource) ensureLazyChildren(this, 'flow-canvas');
     this.toggleAttribute('data-list-presentation', this.listShown);
     if (this.listShown && this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
     if (this.#hasSource) {
@@ -1188,9 +1200,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return undefined;
   }
 
-  #renderList(options: FlowNodesRenderOptions, label: string): TemplateResult {
+  #renderList(options: FlowNodesRenderOptions, label: string): TemplateResult | typeof nothing {
     const renderNode = flowNodeRenderer(options, true);
-    return renderFlowList({
+    return this.#list.render({
       entries: this.#listEntries,
       label,
       idPrefix: this.#listId,

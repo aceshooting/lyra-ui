@@ -2,8 +2,10 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { ltrIsolate } from '../../../internal/bidi.js';
 import type { Fields } from './openapi-reference.js';
 import { renderLimitNotice, renderProse, type OpenapiViewContext } from './openapi-context.js';
-import type { ResolvedContent, ResolvedHeader, ResolvedOperationDetail, ResolvedSchema } from './openapi-operation.js';
-import { MAX_SCHEMA_PARTS, SCHEMA_PART_NODES } from './openapi-schema-pages.js';
+import { resolveOperationDetail, type ResolvedContent, type ResolvedHeader, type ResolvedOperationDetail, type ResolvedSchema } from './openapi-operation.js';
+import { MAX_SCHEMA_PARTS, SCHEMA_PART_NODES, schemaPart } from './openapi-schema-pages.js';
+
+export { MAX_SCHEMA_PARTS, resolveOperationDetail, schemaPart };
 
 /** Access to the parts of a schema behind "Show more"; `slot` names its place in the operation. */
 export interface SchemaParts {

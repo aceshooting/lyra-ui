@@ -1,7 +1,8 @@
-import { html, nothing, type TemplateResult } from 'lit';
-import { property } from 'lit/decorators.js';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property, query } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { helpIcon } from '../../../internal/icons.js';
 import { isBuiltInIconName } from '../../../internal/builtin-icons.js';
@@ -9,11 +10,19 @@ import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getIconLibrary, subscribeIconLibrary } from '../../../internal/icon-library.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import type { LyraPopover } from '../overlay/popover.class.js';
 import { styles } from './help.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export interface LyraHelpEventMap {
+  'lr-show': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-hide': CustomEvent<null>;
+  'lr-after-hide': CustomEvent<null>;
+}
 
 /** Whether a named `icon` can resolve: a default-library glyph, or a registered library. An unknown name keeps the "?". */
 function iconResolves(icon: string, library: string | undefined): boolean {
@@ -56,6 +65,15 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  * @slot - The explanation shown in the popover.
  * @slot icon - Decorative glyph replacing the built-in "?" (and the `icon` glyph). It is hidden
  *   from assistive technology and inert; name the trigger with `label`.
+ * @event lr-show - The explanation popover is about to open. Cancelable — `preventDefault()` keeps it closed.
+ * @event lr-after-show - The explanation popover is open and its transition has finished.
+ * @event lr-hide - The explanation popover is about to close. Cancelable — `preventDefault()` keeps it open.
+ * @event lr-after-hide - The explanation popover is closed and its transition has finished.
+ * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` —
+ *   programmatically open the explanation popover and resolve after `lr-after-show`.
+ * @method hide - `hide(options?: { focusTrigger?: boolean }): Promise<void>` —
+ *   programmatically close the explanation popover and resolve after `lr-after-hide`.
+ * @method toggle - `toggle(): Promise<void>` — programmatically toggle the explanation popover.
  * @csspart trigger - The `<lr-icon-button>` trigger host.
  * @csspart trigger-control - The trigger's native button, forwarded from `<lr-icon-button>`.
  * @csspart popover - The `<lr-popover>` host.
@@ -70,7 +88,7 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  * @status experimental
  * @since 32.0.0
  */
-export class LyraHelp extends LyraElement {
+export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -135,6 +153,50 @@ export class LyraHelp extends LyraElement {
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
+  private _disabled = false;
+  /** Disables the help trigger and closes an already-open explanation while set.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get disabled(): boolean {
+    return this._disabled;
+  }
+  set disabled(next: boolean) {
+    const normalized = Boolean(next);
+    if (normalized === this._disabled) return;
+    const old = this._disabled;
+    this._disabled = normalized;
+    this.requestUpdate('disabled', old);
+    if (this.popoverEl?.hasUpdated) {
+      this.popoverEl.disabled = normalized;
+      this.syncOpenFromPopover();
+    } else if (normalized && this._open) {
+      this._open = false;
+      this.requestUpdate('open', true);
+    }
+  }
+
+  private _open = false;
+  /** Whether the explanation popover is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get open(): boolean {
+    const popover = this.popoverEl;
+    return popover && this.hasUpdated ? popover.open : this._open;
+  }
+  set open(next: boolean) {
+    const normalized = Boolean(next) && !this._disabled;
+    if (normalized === this.open) return;
+    if (!this.hasUpdated) {
+      const old = this._open;
+      this._open = normalized;
+      this.requestUpdate('open', old);
+      return;
+    }
+    if (normalized) void this.show();
+    else void this.hide();
+  }
+
+  @query('[part~="popover"]') private popoverEl?: LyraPopover;
   private readonly slotPresence = new SlotPresenceController(this);
   private stopLibrarySubscription?: () => void;
 
@@ -153,6 +215,99 @@ export class LyraHelp extends LyraElement {
     super.disconnectedCallback();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    // Initial peer reconciliation on the nested popover may close an initially open peer.
+    queueMicrotask(() => {
+      if (this.isConnected) this.syncOpenFromPopover();
+    });
+  }
+
+  /** Programmatically open the explanation popover and resolve after `lr-after-show`. */
+  show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
+    if (this._disabled) return Promise.resolve();
+    const popover = this.popoverEl;
+    if (popover?.hasUpdated) {
+      const pending = popover.show(options);
+      this.syncOpenFromPopover();
+      return pending.then(() => {
+        this.syncOpenFromPopover();
+      });
+    }
+    return this.showAfterRender(options);
+  }
+
+  private async showAfterRender(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
+    if (this._disabled) return;
+    if (!this.popoverEl) await this.updateComplete;
+    const popover = this.popoverEl;
+    if (!this.isConnected || this._disabled || !popover) return;
+    await popover.updateComplete;
+    if (!this.isConnected || this._disabled) return;
+    const pending = popover.show(options);
+    this.syncOpenFromPopover();
+    await pending;
+    this.syncOpenFromPopover();
+  }
+
+  /** Programmatically close the explanation popover and resolve after `lr-after-hide`. */
+  hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
+    const popover = this.popoverEl;
+    if (popover?.hasUpdated) {
+      const pending = popover.hide(options);
+      this.syncOpenFromPopover();
+      return pending.then(() => {
+        this.syncOpenFromPopover();
+      });
+    }
+    return this.hideAfterRender(options);
+  }
+
+  private async hideAfterRender(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
+    if (!this.popoverEl) {
+      if (!this.isConnected) {
+        if (this._open) {
+          this._open = false;
+          this.requestUpdate('open', true);
+        }
+        return;
+      }
+      await this.updateComplete;
+    }
+    const popover = this.popoverEl;
+    if (!popover) return;
+    await popover.updateComplete;
+    const pending = popover.hide(options);
+    this.syncOpenFromPopover();
+    await pending;
+    this.syncOpenFromPopover();
+  }
+
+  /** Programmatically toggle the explanation popover open or closed. */
+  toggle(): Promise<void> {
+    return this.open ? this.hide() : this.show();
+  }
+
+  private syncOpenFromPopover(): void {
+    const popover = this.popoverEl;
+    if (!popover) return;
+    const next = popover.open;
+    if (this._open === next) return;
+    const old = this._open;
+    this._open = next;
+    this.requestUpdate('open', old);
+  }
+
+  private readonly onPopoverLifecycle = (): void => {
+    // External listeners on the host may prevent lr-show/lr-hide after this handler runs; sync
+    // once dispatch completes so reflected `open` matches the popover's final state.
+    queueMicrotask(() => this.syncOpenFromPopover());
+  };
+
+  private readonly onPopoverSettled = (): void => {
+    this.syncOpenFromPopover();
+  };
+
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.focus(options);
@@ -163,6 +318,7 @@ export class LyraHelp extends LyraElement {
   }
 
   override click(): void {
+    if (this._disabled) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.click();
   }
 
@@ -177,10 +333,14 @@ export class LyraHelp extends LyraElement {
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
     const fallbackName = this.localize('details');
     const name = resolveAccessibleName(this, this.label, fallbackName) ?? fallbackName;
+    const locale = this.renderMessageLocale;
     return html`<lr-popover
       part="popover"
       exportparts="popup, content"
+      .locale=${locale}
       .strings=${this.strings}
+      ?disabled=${this.disabled}
+      ?open=${this.open}
       .trigger=${this.trigger}
       .showDelay=${this.showDelay}
       .hideDelay=${this.hideDelay}
@@ -189,10 +349,17 @@ export class LyraHelp extends LyraElement {
       .topLayer=${this.topLayer}
       placement=${this.placement}
       aria-label=${name}
+      @lr-show=${this.onPopoverLifecycle}
+      @lr-after-show=${this.onPopoverSettled}
+      @lr-hide=${this.onPopoverLifecycle}
+      @lr-after-hide=${this.onPopoverSettled}
       ><lr-icon-button
         slot="trigger"
         part="trigger"
         exportparts="button:trigger-control"
+        .locale=${locale}
+        .strings=${this.strings}
+        ?disabled=${this.disabled}
         aria-label=${name}
         .icon=${named ? this.icon : ''}
         .library=${this.library}

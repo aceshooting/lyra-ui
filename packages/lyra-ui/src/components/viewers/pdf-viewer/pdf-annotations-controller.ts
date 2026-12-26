@@ -182,6 +182,33 @@ export class PdfAnnotationsController implements ReactiveController {
 
   hostConnected(): void {}
 
+  syncInitialState(initial: {
+    readonly annotations: readonly LyraPdfAnnotation[];
+    readonly source: unknown;
+    readonly dropped: number;
+    readonly mounted: boolean;
+    readonly lastTextSelection?: Range | undefined;
+    readonly commentEditor?: PdfCommentEditorState | undefined;
+    readonly commentOpener: HTMLElement | null;
+    readonly signatureRequest?: PdfSignatureRequestState | undefined;
+    readonly signatureDrawn: boolean;
+  }): void {
+    this.#_annotations = initial.annotations;
+    this.#annotationsSource = initial.source;
+    this.#annotationsDropped = initial.dropped;
+    this.#annotationsMounted = initial.mounted;
+    this.lastTextSelection = initial.lastTextSelection;
+    const editor = initial.commentEditor;
+    this.#commentEditor = editor;
+    this.#commentDraft = editor && 'id' in editor
+      ? initial.annotations.find((annotation) => annotation.id === editor.id)?.text ?? ''
+      : '';
+    this.commentOpener = initial.commentOpener;
+    this.#signatureRequest = initial.signatureRequest;
+    this.#signatureDrawn = initial.signatureDrawn;
+    if (this.host.activeAnnotationId !== null) this.#focusedAnnotationId = this.host.activeAnnotationId;
+  }
+
   get runtime(): PdfAnnotationRuntime | undefined {
     return this.#annotationRuntime;
   }

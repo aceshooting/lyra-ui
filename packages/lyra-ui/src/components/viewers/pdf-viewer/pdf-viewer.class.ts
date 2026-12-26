@@ -67,23 +67,22 @@ import type {
   LyraPdfFormValues,
   LyraPdfRect,
 } from './pdf-annotation-model.js';
-import {
-  PDF_ANNOTATION_TOOLS,
-  PdfAnnotationsController,
-  type LyraPdfAnnotationChangeDetail,
-  type LyraPdfAnnotationRequestDetail,
-  type PdfAnnotationRuntime,
-  type PdfCommentEditorState,
-  type PdfSignatureRequestState,
+import type {
+  LyraPdfAnnotationChangeDetail,
+  LyraPdfAnnotationRequestDetail,
+  PdfAnnotationRuntime,
+  PdfCommentEditorState,
+  PdfSignatureRequestState,
 } from './pdf-annotations-controller.js';
-import { PdfFormsController, type LyraPdfFormFieldChangeDetail } from './pdf-forms-controller.js';
-import { readPdfOutline, type PdfOutlineItem } from './pdf-outline.js';
+import type { LyraPdfFormFieldChangeDetail } from './pdf-forms-controller.js';
+import type { PdfOutlineItem } from './pdf-outline.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, virtualListScrollContainer, type PdfLoadState, type PdfPages } from './pdf-page-renderer.js';
-import { PdfPageText } from './pdf-page-text.js';
-import { PdfSearch, type PdfSearchMatch } from './pdf-search.js';
+import type { PdfSearchMatch } from './pdf-search.js';
+import { PdfAnnotationsBridge, PdfFormsBridge, PdfSearchBridge } from './pdf-lazy-bridges.js';
 import { keepPdfToolbarFocus, renderPdfToolbar } from './pdf-toolbar.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -111,6 +110,15 @@ export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
 export type LyraPdfViewerFit = 'none' | 'width' | 'page';
 export type LyraPdfViewerToolbar = 'standard' | 'compact';
+
+const PDF_ANNOTATION_TOOLS: readonly LyraPdfAnnotationTool[] = [
+  'select',
+  'highlight',
+  'ink',
+  'rect',
+  'note',
+  'signature',
+];
 
 const FIT_CONVERTER = literalSetConverter<LyraPdfViewerFit>(['none', 'width', 'page'], 'none');
 const TOOLBAR_CONVERTER = literalSetConverter<LyraPdfViewerToolbar>(['standard', 'compact'], 'standard');
@@ -473,7 +481,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   readonly #revealFrame = new OwnedFrame(this);
   private loadLibrary: (workerSrc?: string | null, context?: PdfWorkerUrlContext) => Promise<PdfJsApi | null> = loadPdfJs;
   /** @internal Replaced by tests to observe or fail the lazy annotation runtime. */
-  private loadAnnotationRuntime: () => Promise<PdfAnnotationRuntime> = () => PdfAnnotationsController.loadDefaultRuntime();
+  private loadAnnotationRuntime: () => Promise<PdfAnnotationRuntime> = () => PdfAnnotationsBridge.loadDefaultRuntime();
   #loadSrc: Blob | ArrayBuffer | string = '';
   #loadWorkerSrc = '';
   #loadCMapUrl = '';
@@ -514,14 +522,19 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   readonly #pages = this.#bindPages();
   readonly #announcements = new ViewerAnnouncementController(this);
-  private readonly pageText = new PdfPageText(this, this.#pages);
-  // @renderController PdfSearch
-  private readonly finder = new PdfSearch(this, this.#pages, this.pageText, this.searchState, (page) => {
-    this.scrollDrivenPage = false;
-    this.page = page;
-  });
-  // @renderController PdfFormsController
-  private readonly formsController = new PdfFormsController(this, {
+  // @renderController PdfSearchBridge
+  private readonly finder = new PdfSearchBridge(
+    this,
+    this.#pages,
+    this.searchState,
+    (page) => {
+      this.scrollDrivenPage = false;
+      this.page = page;
+    },
+    () => this.#ensureHighlightLayerChild(),
+  );
+  // @renderController PdfFormsBridge
+  private readonly formsController = new PdfFormsBridge(this, {
     locale: () => this.effectiveLocale,
     localize: (key, fallback, values) => this.localize(key as keyof LyraLocaleStrings, fallback, values),
     currentDocument: () => this.#currentDocument(),
@@ -539,8 +552,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     },
     emitLinkActivate: (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
   });
-  // @renderController PdfAnnotationsController
-  private readonly annotationsController = new PdfAnnotationsController(this, {
+  // @renderController PdfAnnotationsBridge
+  private readonly annotationsController = new PdfAnnotationsBridge(this, {
     locale: () => this.effectiveLocale,
     direction: () => this.effectiveDirection,
     localize: (key, fallback, values) => this.localize(key as keyof LyraLocaleStrings, fallback, values),
@@ -576,6 +589,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   });
 
   // Internal controller seams preserved for focused white-box tests.
+  protected get pageText() { return this.finder.textController; }
   protected get annotationRuntimeState() { return this.annotationsController.runtimeState; }
   protected get drawingController() { return this.annotationsController.drawingController; }
   protected get commentEditor() { return this.annotationsController.commentEditor; }
@@ -648,10 +662,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const locale = this.effectiveLocale;
     const localeChanged = this.#textIndexLocale !== undefined && this.#textIndexLocale !== locale;
     this.#textIndexLocale = locale;
-    if (localeChanged) this.pageText.clearIndexes();
+    if (localeChanged) this.finder.clearIndexes();
     if (localeChanged || changed.has('strings')) {
       this.renderer.refreshFailures();
       this.#refreshPageRows();
+    }
+    if (this.loadState.kind === 'ready' && this.isConnected) {
+      this.#ensureVirtualListChild();
     }
     if (changed.has('loadState') && this.loadState.kind === 'ready' && this.isConnected) {
       const base = this.shadowRoot?.querySelector('[part="base"]');
@@ -665,9 +682,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     );
     if (this.#sourceConfigChanged(changed)) {
       this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
-      this.finder.highlights.clear();
+      this.finder.clearHighlights();
       this.renderer.failures.clear();
-      this.pageText.clear();
+      this.finder.clearText();
       if (this.#pendingSearchResetEvent) {
         this.#pendingSearchResetEvent = false;
         this.searchState.emit();
@@ -712,6 +729,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
     if (changed.has('activeHighlightId')) this.finder.updateActiveHighlight();
     this.annotationsController.onUpdated(changed);
+    if (changed.has('forms') && this.forms) this.formsController.ensureLoaded();
     if (changed.has('links')) this.formsController.ensureMountedLinks();
     if (
       changed.has('annotations') || changed.has('activeAnnotationId') || changed.has('annotate')
@@ -730,7 +748,28 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.annotationsController.awaitUpdateComplete(super.getUpdateComplete());
+    return awaitLazyChildren(this, this.annotationsController.awaitUpdateComplete(super.getUpdateComplete()));
+  }
+
+  #ensureVirtualListChild(): void {
+    const pending = loadLazyChildren('pdf-viewer', this.renderRoot);
+    if (!pending) return;
+    trackLazyChildLoad(
+      this,
+      pending.then(() => {
+        if (this.isConnected && this.loadState.kind === 'ready') {
+          this.#syncViewportObserver();
+          this.renderer.scheduleUpdateFit();
+        }
+      }),
+    );
+  }
+
+  #ensureHighlightLayerChild(): void {
+    const listRoot = this.#virtualList()?.shadowRoot;
+    if (!listRoot) return;
+    const pending = loadLazyChildren('pdf-viewer', listRoot);
+    if (pending) trackLazyChildLoad(this, pending);
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -782,7 +821,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#retireDocumentWork();
     this.#resetDocumentOverlays();
     this.renderer.releasePages();
-    this.pageText.clear();
+    this.finder.clearText();
     this.#destroyLoadedDoc();
     this.#loadSrc = '';
     this.#virtualListCache = undefined;
@@ -866,7 +905,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#retirePendingDocument();
     this.#retireDocumentWork();
     this.#resetDocumentOverlays();
-    this.pageText.clear();
+    this.finder.clearText();
     this.#pageViewerState.advance();
     this.#destroyLoadedDoc();
     if (!src) {
@@ -925,6 +964,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.#isLoadStale(token)) return;
     const data = await this.source.readArrayBuffer(response);
     if (this.#isLoadStale(token)) return;
+    const virtualListReady = import('../../lr-virtual-list.js').catch(() => undefined);
     const pdfjsLib = await this.loadLibrary(this.workerSrc || null, this.#workerUrlContext());
     if (this.#isLoadStale(token)) return;
     if (!pdfjsLib) {
@@ -977,6 +1017,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         this.localize('documentPreviewResourceTooLarge'),
         (localize) => localize('documentPreviewResourceTooLarge'),
       );
+    }
+    await virtualListReady;
+    if (this.#isLoadStale(token)) {
+      await doc.destroy?.();
+      return;
     }
     this.page = 1;
     this.loadState = { kind: 'ready', doc, pageCount };
@@ -1057,10 +1102,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
-    const pageNumber = this.pageText.pageForNode(range.startContainer);
+    const pageNumber = this.finder.pageForNode(range.startContainer);
     if (pageNumber == null) return null;
     this.annotationsController.handleSelectionRange(range);
-    return this.pageText.selectionAnchor(pageNumber, range);
+    return this.finder.selectionAnchor(pageNumber, range);
   }
 
   protected override selectionShadowRoots(contentRoot: Element): ShadowRoot[] {
@@ -1077,7 +1122,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   /** Raw reading-order text of one page, independent of DOM materialization. */
   getPageText(page: number): Promise<string> {
-    return this.pageText.getPageText(page);
+    return this.finder.getPageText(page);
   }
 
   /** Renders `page` into `canvas` at `width` CSS px (default 96), devicePixelRatio-aware. */
@@ -1086,19 +1131,25 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   /** Maps pdf.js's `getOutline()` tree to `PdfOutlineItem[]`. */
-  getOutline(): Promise<PdfOutlineItem[]> {
+  async getOutline(): Promise<PdfOutlineItem[]> {
     const doc = this.#currentDocument()?.doc;
-    return readPdfOutline(doc, () => this.#currentDocument()?.doc === doc);
+    if (!doc?.getOutline) return [];
+    // Initiate `doc.getOutline()` synchronously while `doc` is still current, in parallel with the lazy outline mapper.
+    const pendingRaw = doc.getOutline();
+    pendingRaw.catch(() => undefined);
+    const { readPdfOutline } = await import('./pdf-outline.js');
+    if (this.#currentDocument()?.doc !== doc) return [];
+    return readPdfOutline(doc, () => this.#currentDocument()?.doc === doc, pendingRaw);
   }
 
   /** @internal Focused-test seam for one-scope-per-content-generation verification. */
   protected pdfTextScopeBuildCount(): number {
-    return this.pageText.scopeBuilds;
+    return this.finder.scopeBuilds;
   }
 
   /** @internal Focused-test seam for occurrence-index reuse on one mounted page. */
   protected pdfTextQuoteScanCount(pageNumber: number): number {
-    return this.pageText.scanCount(pageNumber);
+    return this.finder.scanCount(pageNumber);
   }
 
   /** Case-insensitive substring search over every page's text. */

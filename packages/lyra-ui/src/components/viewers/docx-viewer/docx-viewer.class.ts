@@ -1,16 +1,12 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { boundedViewerSearchQuery } from '../viewer-search-limits.js';
 import { srOnly } from '../../../internal/a11y.js';
 import {
   isResourceLimitError,
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
-import { scrollToHeadingAnchor, scrollToResolvedRange } from '../../../internal/heading-anchor.js';
-import { motionScrollBehavior } from '../../../internal/motion.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
   getOwnDataDescriptor,
@@ -18,37 +14,20 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
-import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { Slugger } from '../../../internal/slugger.js';
 import {
-  DocumentAnchorTarget,
+  DocumentAnchorTargetBase as DocumentAnchorTarget,
   type LyraAnchorTargetEventMap,
-} from '../../../internal/anchor-target.js';
-import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, TEXT_QUOTE_LIMITS, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from '../../../internal/text-quote.js';
-import { createTextQuoteIndex, emptyTextQuoteMatches, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
-import {
-  acquireHighlightHandle,
-  hitTestHighlightRanges,
-  paintHighlightTones,
-  paintResolvedHighlights,
-  supportsCustomHighlights,
-  wrapTextRangeInMarks,
-  unwrapTextMark,
-  type HighlightHandle,
-  type ResolvedHighlightRange,
-  type TextMarkPaintBudget,
-} from '../../../internal/text-highlights.js';
+} from '../../../internal/anchor-target-base.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import type {
   LyraAnchor,
   LyraHighlight,
 } from '../../../internal/document-anchors.js';
 import { loadDocxDeps, type DocxDeps } from './docx-loader.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { hasCfbfMagic } from '../../../internal/file-signatures.js';
-import { DOCX_ZIP_LIMITS } from '../../../internal/docx-zip-admission.js';
-import { assertDocxArchiveWithinLimits } from './docx-resource-guard.js';
 import { styles } from './docx-viewer.styles.js';
 import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -62,13 +41,12 @@ import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
-import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+import type { LyraViewerLinks, ViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
-import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { ViewerSearchState } from '../../../internal/viewer-search.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { DocxTextBridge } from './docx-lazy-bridge.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -92,11 +70,10 @@ export interface DocxHeadingItem {
   level: number;
 }
 
-const MAX_DOCX_SEARCH_MATCHES = 1_000;
-const MAX_DOCX_PAINTED_SEARCH_MATCHES = 200;
+/** Matches `DOCX_ZIP_LIMITS.input` (16 MiB) so transport caps stay enforced without eager ZIP guard imports. */
+const DOCX_MAX_INPUT_BYTES = 16 * 1024 * 1024;
 const MAX_DOCX_CONVERSION_MESSAGES = 100;
 const LARGE_DOCX_BLOCK_THRESHOLD = 64;
-const MAX_DOCX_PAINTED_HIGHLIGHTS = 100;
 
 interface NormalizedDocxConversion {
   readonly value: string;
@@ -131,12 +108,6 @@ function normalizeDocxConversion(value: unknown): NormalizedDocxConversion | nul
     messages.push(entry.value);
   }
   return Object.freeze({ value: markup.value, messages: Object.freeze(messages) });
-}
-
-/** Decorates bounded search marks while sharing the fallback painter. Search ranges start in
- *  text nodes, which always have an owner document. */
-function wrapRangeInSearchMarks(range: Range, part: string, budget: TextMarkPaintBudget): HTMLElement[] {
-  return wrapTextRangeInMarks(range, range.startContainer.ownerDocument!, budget, (mark) => mark.setAttribute('part', part));
 }
 
 export interface LyraDocxViewerEventMap extends LyraAnchorTargetEventMap {
@@ -298,12 +269,18 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   override readonly anchorKinds = ['fragment', 'text-quote'] as const;
 
   @state() private fetchState: FetchState = { kind: 'idle' };
-  private readonly searchState = new ViewerSearchState<TextQuoteMatches>(
-    emptyTextQuoteMatches,
-    (detail) => this.emit('lr-search-change', detail),
-    () => this.requestUpdate(),
-  );
   @state() private resolvedHighlightActions: LyraHighlight[] = [];
+  // @renderController DocxTextBridge
+  private readonly textRuntime = new DocxTextBridge(this, {
+    contentRoot: () => this.contentRoot(),
+    headingTree: () => this.headingTree,
+    locale: () => this.effectiveLocale,
+    localize: (key, fallback, values) => this.localize(key, fallback, values),
+    emitSearchChange: (detail) => this.emit('lr-search-change', detail),
+    emitHighlightActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
+    setResolvedHighlightActions: (highlights) => { this.resolvedHighlightActions = highlights; },
+    getResolvedHighlightActions: () => this.resolvedHighlightActions,
+  });
 
   private pendingTransport?: object;
   private readonly source = new ViewerSourceController(this, {
@@ -325,15 +302,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     },
     retainAcrossMove: () => this.pendingTransport === undefined,
     // Strict admission rejects anything larger, so stop reading the body there.
-    maxBytes: DOCX_ZIP_LIMITS.input,
+    maxBytes: DOCX_MAX_INPUT_BYTES,
   });
   private lastLoadSrc: Blob | ArrayBuffer | string = '';
   private loadedCaptureLinks = false;
-  private readonly documentLinks = new ViewerLinks(
-    this,
-    () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
-    (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
-  );
+  private documentLinks?: ViewerLinks;
   private loadLibrary: () => Promise<DocxDeps> = loadDocxDeps;
   private readonly announcements = new ViewerAnnouncementController(this);
 
@@ -341,31 +314,16 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private headingTree: DocxHeadingItem[] = [];
   /** A genuine disconnect ended the published outline; the reload on reconnect publishes it again. */
   private outlineReleased = false;
-
-  /** Lazily acquired the first time a highlight needs painting; released on disconnect. */
-  private highlightHandle?: HighlightHandle;
-
-  /** The most recently resolved `text-quote` highlight ranges, kept for `onContentClick()`'s
-   *  coordinate hit-test -- the CSS Custom Highlight API paints ranges without creating any DOM
-   *  element to attach a click listener to, so activation is resolved by comparing the click point
-   *  against each range's own `getClientRects()` instead, uniformly across both paint paths. */
-  private resolvedHighlightRanges: ResolvedHighlightRange[] = [];
-  private pendingResolvedHighlightActions: LyraHighlight[] = [];
-  private resolvedHighlightActionSyncPending = false;
-
-  private paintedSearchMarks: HTMLElement[] = [];
-  private paintedSearchMarksByMatch = new Map<number, HTMLElement[]>();
-  private paintedSearchWindowStart = -1;
-  private paintedSearchWindowEnd = -1;
-  private paintedSearchActiveMatchIndex = -1;
-  private paintedSearchMatchesRef?: TextQuoteMatches;
   private largeDocument = false;
   private detachedReloadPending = false;
-
-  /** Bounded normalized corpus plus reusable occurrence cache for the current loaded document. */
-  private textIndexCache: { scope: TextQuoteScope; index: TextQuoteIndex; locale: string } | null = null;
-  private textIndexMappingDirty = false;
   private textIndexLocale?: string;
+
+  // Internal seams preserved for focused white-box tests.
+  protected get highlightHandle() { return this.textRuntime.highlightHandle; }
+  protected get resolvedHighlightRanges() { return this.textRuntime.resolvedHighlightRanges; }
+  protected get paintedSearchMarks() { return this.textRuntime.paintedSearchMarks; }
+  protected get textIndexCache() { return this.textRuntime.textIndexCache; }
+  protected set textIndexCache(value) { this.textRuntime.textIndexCache = value; }
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
   /** Set when an update ran while detached, so the next connected update re-binds and repaints. */
@@ -407,17 +365,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   private releaseDetachedDocument(): void {
     this.source.cancel();
-    this.resetResolvedHighlightActions();
-    this.highlightHandle?.release();
-    this.highlightHandle = undefined;
-    this.clearSearchPaint(false);
-    this.searchState.reset();
+    this.textRuntime.releaseDetached();
     this.outlineReleased = true;
     this.largeDocument = false;
     this.detachedReloadPending = this.lastLoadSrc !== '';
     this.lastLoadSrc = '';
-    // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
-    this.textIndexCache = null;
   }
 
   override adoptedCallback(): void {
@@ -442,9 +394,9 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.largeDocument = false;
     }
     if (sourceChanged || changed.has('highlights')) {
-      this.resetResolvedHighlightActions();
+      this.textRuntime.resetResolvedHighlightActions();
     }
-    if (sourceChanged || changed.has('fetchState')) this.resetSearchForContentChange();
+    if (sourceChanged || changed.has('fetchState')) this.textRuntime.resetSearchForContentChange();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -467,7 +419,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     const locale = this.effectiveLocale;
     const localeChanged = this.textIndexLocale !== undefined && this.textIndexLocale !== locale;
     this.textIndexLocale = locale;
-    if (localeChanged) this.textIndexCache = null;
+    if (localeChanged) this.textRuntime.invalidateIndex();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -476,52 +428,24 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (changed.has('fetchState') || repaintOnReconnect) {
       const root = this.contentRoot();
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
-      this.textIndexCache = null;
-      this.textIndexMappingDirty = false;
+      this.textRuntime.invalidateIndex(true);
     }
     const needsFullHighlightRepaint = changed.has('fetchState')
       || changed.has('highlights')
       || (localeChanged && this.highlights.length > 0)
       || repaintOnReconnect;
     if (needsFullHighlightRepaint) {
-      this.repaintHighlights();
+      this.textRuntime.repaintHighlights();
     } else if (changed.has('activeHighlightId')) {
-      let activeRange: Range | null = null;
-      if (this.activeHighlightId !== null) {
-        for (const entry of this.resolvedHighlightRanges) {
-          if (entry.highlight.id === this.activeHighlightId) activeRange = entry.range;
-        }
-      }
-      if (
-        supportsCustomHighlights(this.ownerDocument)
-        && this.highlightHandle
-        && !this.textIndexMappingDirty
-        && (
-          this.highlights.length <= MAX_DOCX_PAINTED_HIGHLIGHTS
-          || this.activeHighlightId === null
-          || activeRange !== null
-        )
-      ) {
-        this.highlightHandle.setActive(activeRange);
-      } else {
-        this.repaintHighlights();
-      }
+      this.textRuntime.updateActiveHighlight();
     }
-    if (localeChanged && this.searchState.query.trim()) {
-      this.scheduleAfterUpdate(() => { void this.search(this.searchState.query); });
+    if (localeChanged && this.textRuntime.searchQuery.trim()) {
+      this.scheduleAfterUpdate(() => { void this.search(this.textRuntime.searchQuery); });
     }
   }
 
   private contentRoot(): Element | null {
     return this.renderRoot?.querySelector('[part="content"]') ?? null;
-  }
-
-  private resetSearchForContentChange(): void {
-    const shouldEmit = this.searchState.dirty;
-    this.searchState.reset();
-    // The content itself is being replaced; its highlights are re-resolved once it renders.
-    this.clearSearchPaint(false);
-    if (shouldEmit) this.searchState.emit();
   }
 
   private async load(): Promise<void> {
@@ -549,7 +473,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     const arrayBuffer = await this.source.readArrayBuffer(response);
     if (isStale()) return;
     if (hasCfbfMagic(new Uint8Array(arrayBuffer))) {
-      const [{ parseDoc }, { buildDocContent }] = await Promise.all([import('./doc-parser.js'), import('./doc-content.js')]);
+      const [{ parseDoc }, { buildDocContent }] = await Promise.all([
+        import('./doc-parser.js'),
+        import('./doc-content.js'),
+        this.textRuntime.ensureLoaded(),
+      ]);
       if (isStale()) return;
       const { blocks, storedPictures } = parseDoc(arrayBuffer);
       if (storedPictures.length > 0) {
@@ -564,6 +492,13 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.fetchState = { kind: 'loaded', content: this.stampHeadings(content) };
       return;
     }
+    const [{ assertDocxArchiveWithinLimits }, { sanitizePassiveMarkupFragment }, { ViewerLinks }] = await Promise.all([
+      import('./docx-resource-guard.js'),
+      import('../../../internal/passive-markup.js'),
+      import('../../../internal/viewer-links.js'),
+      this.textRuntime.ensureLoaded(),
+    ]);
+    if (isStale()) return;
     await assertDocxArchiveWithinLimits(arrayBuffer, undefined, undefined, { signal: token.signal, strictAdmission: true });
     if (isStale()) return;
     const { mammoth, DOMPurify } = await this.loadLibrary();
@@ -593,6 +528,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       captureLinks ? { captureLinks: true } : undefined,
     );
     if (isStale()) return;
+    this.documentLinks ??= new ViewerLinks(
+      this,
+      () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
+      (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
+    );
     this.loadedCaptureLinks = captureLinks;
     this.fetchState = {
       kind: 'loaded',
@@ -657,23 +597,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.contentRoot();
     if (!root) return false;
-    switch (anchor.kind) {
-      case 'fragment':
-        return scrollToHeadingAnchor(root, this.headingTree, anchor.id);
-      case 'text-quote':
-        return this.applyTextQuoteAnchor(root, anchor);
-      default:
-        return false;
-    }
-  }
-
-  private applyTextQuoteAnchor(root: Element, anchor: Extract<LyraAnchor, { kind: 'text-quote' }>): boolean {
-    const { scope, index } = this.currentTextIndex(root);
-    const match = index.resolve(anchor);
-    const range = match ? rangeFromTextQuoteMatch(scope, match) : null;
-    if (!range) return false;
-    scrollToResolvedRange(root, range);
-    return true;
+    return this.textRuntime.applyAnchor(root, anchor);
   }
 
   /** Overrides `DocumentAnchorTarget`'s default (whole render-root) selection scope -- only
@@ -681,334 +605,40 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
     const root = this.contentRoot();
     if (!root) return null;
-    return buildQuoteAnchor(range, this.currentTextIndex(root).scope);
-  }
-
-  private repaintHighlights(): void {
-    // Nothing to paint and nothing painted: acquiring a handle would only register empty state.
-    if (this.highlights.length === 0 && !this.highlightHandle) {
-      this.resolvedHighlightRanges = [];
-      this.syncResolvedHighlightActions([]);
-      return;
-    }
-    const root = this.contentRoot();
-    const handle = this.highlightHandle ??= acquireHighlightHandle(this, this.ownerDocument, { part: 'highlight' });
-    if (root) {
-      if (handle.prepareRepaint()) this.textIndexMappingDirty = true;
-      this.resolvedHighlightRanges = paintResolvedHighlights({
-        handle,
-        index: this.currentTextIndex(root).index,
-        highlights: this.highlights,
-        activeHighlightId: this.activeHighlightId,
-      });
-      if (!supportsCustomHighlights(this.ownerDocument)) this.textIndexMappingDirty = true;
-    } else {
-      this.resolvedHighlightRanges = [];
-      handle.prepareRepaint();
-      paintHighlightTones(handle, [], null);
-    }
-    this.syncResolvedHighlightActions(this.resolvedHighlightRanges.map(({ highlight }) => highlight));
-  }
-
-  /** Mirrors the synchronous range-resolution result into render state after the current Lit
-   * update has finished. Repainting runs from `updated()`, so assigning the state there directly
-   * would create a change-in-update warning; coalescing through one microtask also ensures a rapid
-   * loading -> loaded transition exposes only the latest document's resolved entries. */
-  private syncResolvedHighlightActions(highlights: LyraHighlight[]): void {
-    this.pendingResolvedHighlightActions = [...new Set(highlights)];
-    if (this.resolvedHighlightActionSyncPending) return;
-    this.resolvedHighlightActionSyncPending = true;
-    queueMicrotask(() => {
-      this.resolvedHighlightActionSyncPending = false;
-      if (!this.isConnected) return;
-      const next = this.pendingResolvedHighlightActions;
-      if (
-        next.length === this.resolvedHighlightActions.length
-        && next.every((highlight, index) => highlight === this.resolvedHighlightActions[index])
-      ) return;
-      this.resolvedHighlightActions = next;
-    });
-  }
-
-  /** Drops both live ranges and render-facing entries before a document can leave the loaded state.
-   * This is synchronous so neither a `src` transition nor reconnect can render an old document's
-   * enabled action beside idle/loading UI while the next repaint microtask is still pending. */
-  private resetResolvedHighlightActions(): void {
-    this.resolvedHighlightRanges = [];
-    this.pendingResolvedHighlightActions = [];
-    this.resolvedHighlightActions = [];
+    return this.textRuntime.computeSelectionAnchor(root, range);
   }
 
   private onContentClick = (e: MouseEvent): void => {
-    const selection = this.ownerDocument.defaultView?.getSelection();
-    if (selection && !selection.isCollapsed) return;
-    const highlightId = hitTestHighlightRanges(this.resolvedHighlightRanges, e.clientX, e.clientY);
-    if (highlightId) this.activateHighlight(highlightId);
+    this.textRuntime.onContentClick(e);
   };
 
-  private activateHighlight(highlightId: string): void {
-    this.activeHighlightId = highlightId;
-    this.emit('lr-highlight-activate', { highlightId });
-  }
-
-  private highlightActionLabel(highlight: LyraHighlight, index: number, total: number): string {
-    return regionHighlightLabel(highlight, index, total, this.effectiveLocale,
-      (key, values) => this.localize(key, undefined, values));
-  }
-
-  private activateHighlightAction(highlight: LyraHighlight): void {
-    const resolved = this.resolvedHighlightRanges.find((entry) => entry.highlight === highlight);
-    if (!resolved) return;
-    const target =
-      resolved.range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-        ? resolved.range.commonAncestorContainer as Element
-        : resolved.range.commonAncestorContainer.parentElement;
-    if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this, 'auto'));
-    this.activateHighlight(highlight.id);
-  }
-
-  private renderHighlightActions(): TemplateResult | typeof nothing {
-    const resolved = new Set(this.resolvedHighlightActions);
-    const highlights = this.highlights.filter(
-      (highlight) => highlight.anchor.kind === 'text-quote' && resolved.has(highlight),
-    );
-    if (highlights.length === 0) return nothing;
-    return html`
-      <div part="highlight-actions">
-        ${highlights.map((highlight, index) => {
-          const label = this.highlightActionLabel(highlight, index, highlights.length);
-          return html`
-            <button
-              part="highlight-action"
-              type="button"
-              aria-label=${label}
-              aria-current=${highlight.id === this.activeHighlightId ? 'true' : 'false'}
-              @click=${() => this.activateHighlightAction(highlight)}
-            >${normalizeLabel(highlight.label) ?? label}</button>
-          `;
-        })}
-      </div>
-    `;
-  }
-
-  // -- search ----------------------------------------------------------------------------------------
-
-  private getTextIndex(root: Element): { scope: TextQuoteScope; index: TextQuoteIndex; locale: string } {
-    const locale = this.effectiveLocale;
-    if (!this.textIndexCache || this.textIndexCache.locale !== locale) {
-      const scope = scopeFromElement(root);
-      this.textIndexCache = {
-        scope,
-        index: createTextQuoteIndex(scope, locale, { maxMatches: MAX_DOCX_SEARCH_MATCHES }),
-        locale,
-      };
-      this.textIndexMappingDirty = false;
-    }
-    return this.textIndexCache;
-  }
-
-  /** Rebuilds only the node-bearing scope after fallback `<mark>` writes, preserving occurrence
-   * offsets and the folded corpus when the normalized text is unchanged. */
-  private currentTextIndex(root: Element): { scope: TextQuoteScope; index: TextQuoteIndex; locale: string } {
-    const cached = this.getTextIndex(root);
-    if (!this.textIndexMappingDirty) return cached;
-    const scope = scopeFromElement(root);
-    if (cached.index.rebindScope(scope)) {
-      cached.scope = scope;
-      this.textIndexMappingDirty = false;
-      return cached;
-    }
-    this.textIndexCache = null;
-    this.textIndexMappingDirty = false;
-    return this.getTextIndex(root);
-  }
-
-  /** Case-insensitive substring search over the rendered content's text (via `getTextIndex()`).
+  /** Case-insensitive substring search over the rendered content's text.
    *  An empty/whitespace-only query, or no loaded content, behaves like `clearSearch()` and resolves
    *  `0`. Queries are limited to 4,096 code units, the indexed corpus to 1,000,000 code units and
    *  20,000 text nodes, and each pass to 4,000,000 scanned code units. Up to 1,000 matches are
-   *  retained and a 200-match window is painted (see
-   *  `paintSearchMatches()`), with the first one scrolled into view;
+   *  retained and a 200-match window is painted, with the first one scrolled into view;
    *  `lr-search-change.detail.matchCountExact=false` identifies the resolved return as a lower
    *  bound. */
   async search(query: string): Promise<number> {
-    // `lang` is a platform property rather than a Lit property, so it can change between user
-    // searches without scheduling a render pass to invalidate LyraElement's per-update locale
-    // memo. A search is itself a fresh locale-sensitive operation.
-    invalidateLyraLocaleCache(this);
-    // Caller data: a non-string query searches for nothing rather than throwing here or later.
-    if (typeof query !== 'string') query = '';
-    this.searchState.query = query;
-    if (!boundedViewerSearchQuery(query, this.effectiveLocale).accepted) {
-      this.clearSearchPaint();
-      this.searchState.publish(undefined, false);
-      return 0;
-    }
-    const root = this.contentRoot();
-    const trimmed = query.trim();
-    if (!root || !trimmed) {
-      this.clearSearchPaint();
-      this.searchState.publish();
-      return 0;
-    }
-    const { index } = this.getTextIndex(root);
-    const matches = index.search(trimmed, index.createWorkBudget());
-    if (!this.searchState.publish(matches, matches.matchCountExact)) return 0;
-    this.paintSearchMatches();
-    if (this.searchState.activeIndex >= 0) this.scrollToActiveSearchMatch();
-    return matches.length;
+    return this.textRuntime.search(query);
   }
 
   /** Advances to the next match, wrapping to the first after the last. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchNext(): Promise<boolean> {
-    return this.stepSearch(1);
+    return this.textRuntime.stepSearch(1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchPrevious(): Promise<boolean> {
-    return this.stepSearch(-1);
-  }
-
-  private stepSearch(direction: 1 | -1): boolean {
-    if (!this.searchState.step(direction)) return false;
-    this.paintSearchMatches();
-    this.scrollToActiveSearchMatch();
-    return true;
+    return this.textRuntime.stepSearch(-1);
   }
 
   /** Clears the query, matches, and any painted marks, and resets `lr-search-change` to a
    *  0-match/no-active-index state. */
   clearSearch(): void {
-    this.clearSearchPaint();
-    this.searchState.clear();
-  }
-
-  private scrollToActiveSearchMatch(): void {
-    const cached = this.paintedSearchMarksByMatch.get(this.paintedSearchActiveMatchIndex)?.[0];
-    const active = cached?.isConnected
-      ? cached
-      : this.renderRoot.querySelector('mark[part~="search-match-active"]') as HTMLElement | null;
-    if (active) revealInOwnScroller(active, 'center', motionScrollBehavior(this));
-  }
-
-  private resetSearchPaintTracking(): void {
-    this.paintedSearchMarks = [];
-    this.paintedSearchMarksByMatch.clear();
-    this.paintedSearchWindowStart = -1;
-    this.paintedSearchWindowEnd = -1;
-    this.paintedSearchActiveMatchIndex = -1;
-    this.paintedSearchMatchesRef = undefined;
-  }
-
-  /** Unwrapping merges and removes text nodes, which collapses any live highlight range bounded
-   *  by them, so painted highlights are re-resolved against the restored DOM. */
-  private clearSearchPaint(repaint = true): void {
-    if (this.paintedSearchMarks.length === 0) {
-      this.resetSearchPaintTracking();
-      return;
-    }
-    this.textIndexMappingDirty = true;
-    for (const mark of this.paintedSearchMarks) unwrapTextMark(mark);
-    this.resetSearchPaintTracking();
-    if (repaint) this.repaintHighlightsAfterSearchPaint();
-  }
-
-  private repaintHighlightsAfterSearchPaint(): void {
-    if (this.highlights.length > 0 && this.contentRoot()) this.repaintHighlights();
-  }
-
-  private arePaintedSearchMarksLive(root: Element): boolean {
-    if (this.paintedSearchMarks.length === 0) return false;
-    for (let index = 0; index < this.paintedSearchMarks.length; index++) {
-      const mark = this.paintedSearchMarks[index]!;
-      if (!mark.isConnected || !root.contains(mark)) return false;
-    }
-    return true;
-  }
-
-  /** Unwraps any previously-painted marks, then re-derives fresh `Range`s from the stored
-   *  `{ start, end }` matches in the active-centred 200-match window against the *current* DOM (`getTextIndex()`, cached per loaded document
-   *  rather than rebuilt on every call -- see `textIndexCache`) and wraps each in a `<mark
-   *  part="search-match">`. Matches are wrapped in descending offset order deliberately: two
-   *  matches sharing one text node would otherwise have the earlier match's stored offset
-   *  invalidated by the later match's own `splitText()` calls -- processing highest-offset first
-   *  only ever truncates the *end* of a shared node, which never shifts an earlier, not-yet-processed
-   *  offset. When stepping within an already-painted window whose marks remain intact, only the
-   *  previous and next active match parts flip in O(1) without unwrapping or re-walking the DOM. */
-  private paintSearchMatches(): void {
-    const root = this.contentRoot();
-    const totalMatches = this.searchState.matches.length;
-    if (!root || totalMatches === 0) {
-      const hadMarks = this.paintedSearchMarks.length > 0;
-      this.clearSearchPaint(false);
-      if (hadMarks) this.repaintHighlightsAfterSearchPaint();
-      return;
-    }
-    const count = Math.min(totalMatches, MAX_DOCX_PAINTED_SEARCH_MATCHES);
-    const half = MAX_DOCX_PAINTED_SEARCH_MATCHES >> 1;
-    const centre = Math.max(0, this.searchState.activeIndex);
-    const start = Math.max(0, Math.min(centre - half, totalMatches - count));
-    const end = start + count;
-    if (
-      this.paintedSearchMatchesRef === this.searchState.matches
-      && start === this.paintedSearchWindowStart
-      && end === this.paintedSearchWindowEnd
-      && this.arePaintedSearchMarksLive(root)
-    ) {
-      if (this.paintedSearchActiveMatchIndex !== this.searchState.activeIndex) {
-        const previousMarks = this.paintedSearchMarksByMatch.get(this.paintedSearchActiveMatchIndex);
-        if (previousMarks) {
-          for (const mark of previousMarks) mark.setAttribute('part', 'search-match');
-        }
-        const nextMarks = this.paintedSearchMarksByMatch.get(this.searchState.activeIndex);
-        if (nextMarks) {
-          for (const mark of nextMarks) mark.setAttribute('part', 'search-match search-match-active');
-        }
-        this.paintedSearchActiveMatchIndex = this.searchState.activeIndex;
-      }
-      return;
-    }
-    const hadMarks = this.paintedSearchMarks.length > 0;
-    this.clearSearchPaint(false);
-    const { scope } = this.currentTextIndex(root);
-    const marks: HTMLElement[] = [];
-    const marksByMatch = new Map<number, HTMLElement[]>();
-    const budget: TextMarkPaintBudget = {
-      traversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes,
-      codeUnits: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits,
-      marks: MAX_DOCX_PAINTED_SEARCH_MATCHES,
-    };
-    const window: Array<{ index: number; match: TextQuoteMatch }> = [];
-    for (let i = end - 1; i >= start; i--) {
-      const match = this.searchState.matches.at(i)!;
-      window.push({ index: i, match });
-    }
-    const resolvedRanges = rangesFromTextQuoteMatches(scope, window.map(({ match }) => match));
-    const ranges: Array<{ index: number; range: Range }> = [];
-    for (let position = 0; position < window.length; position++) {
-      const range = resolvedRanges[position];
-      if (!range) continue;
-      ranges.push({ index: window[position]!.index, range });
-    }
-    for (const { index, range } of ranges) {
-      const part = index === this.searchState.activeIndex ? 'search-match search-match-active' : 'search-match';
-      const wrapped = wrapRangeInSearchMarks(range, part, budget);
-      if (wrapped.length > 0) {
-        marksByMatch.set(index, wrapped);
-        marks.push(...wrapped);
-      }
-    }
-    this.paintedSearchMarks = marks;
-    this.paintedSearchMarksByMatch = marksByMatch;
-    this.paintedSearchWindowStart = start;
-    this.paintedSearchWindowEnd = end;
-    this.paintedSearchActiveMatchIndex = this.searchState.activeIndex;
-    this.paintedSearchMatchesRef = this.searchState.matches;
-    if (marks.length > 0) this.textIndexMappingDirty = true;
-    // Wrapping moves text nodes into marks, collapsing highlight ranges bounded by them.
-    if (marks.length > 0 || hadMarks) this.repaintHighlightsAfterSearchPaint();
+    this.textRuntime.clearSearch();
   }
 
   /**
@@ -1033,7 +663,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
             ?data-large-document=${this.skipsOffscreenBlocks()}
             role=${role ?? nothing}
             aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('docxViewerLabel')) ?? nothing}
-            ${this.documentLinks.surface('output')}
+            ${this.documentLinks?.surface('output') ?? nothing}
             @click=${this.onContentClick}
           >
             ${this.fetchState.content}
@@ -1057,7 +687,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'}
         style=${styleMap(maxHeight ? { '--lr-docx-viewer-max-height': maxHeight } : {})}
       >
-        <div part="body">${this.renderBody()}${this.renderHighlightActions()}</div>
+        <div part="body">${this.renderBody()}${this.textRuntime.renderHighlightActions()}</div>
         ${this.renderAnchorLiveRegion()}
       </div>
     `;

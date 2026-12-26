@@ -2,6 +2,13 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 
+/** Default length of the text body, and the most `max-body-length` allows. */
+export const DEFAULT_MAX_BODY_LENGTH = 16384;
+export const MAX_BODY_LENGTH_CEILING = 1_048_576;
+/** Default bytes of response text shown, and the most `max-response-bytes` allows. */
+export const DEFAULT_MAX_RESPONSE_BYTES = 65536;
+export const MAX_RESPONSE_BYTES_CEILING = 16 * 1024 * 1024;
+
 /** Every text the render helpers of the viewer show. */
 export type OpenapiMessageKey =
   | 'cancel' | 'download' | 'loading' | 'navigation' | 'openapiViewerBinaryResponse' | 'openapiViewerNoSecurity'

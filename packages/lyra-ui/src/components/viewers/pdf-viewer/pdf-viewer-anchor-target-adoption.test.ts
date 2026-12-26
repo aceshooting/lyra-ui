@@ -1598,7 +1598,8 @@ describe("anchor-target adoption", () => {
         bindTextSelection(root: Element): void;
         searchState: { matches: unknown; activeIndex: number };
         finder: {
-          paintSearchMatches(page: number): void;
+          prepareTextRuntime(): Promise<void>;
+          searchController: { paintSearchMatches(page: number): void };
         };
         renderer: { renderPage(page: number, canvas: HTMLCanvasElement): Promise<void> };
       };
@@ -1684,9 +1685,10 @@ describe("anchor-target adoption", () => {
         return originalCreateElement.call(frameDocument, name, options);
       }) as typeof frameDocument.createElement;
       try {
+        await internals.finder.prepareTextRuntime();
         internals.searchState.matches = [{ page: 1, start: 0, length: 7 }];
         internals.searchState.activeIndex = 0;
-        internals.finder.paintSearchMatches(1);
+        internals.finder.searchController.paintSearchMatches(1);
         expect(walkerCalls).to.be.greaterThan(0);
         expect(rangeCalls).to.be.greaterThan(0);
         expect(elementCalls).to.be.greaterThan(0);

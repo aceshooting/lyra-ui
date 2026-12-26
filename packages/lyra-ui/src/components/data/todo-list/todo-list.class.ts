@@ -139,7 +139,8 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       : severity === 'info' ? this.localize('todoListInfo') : this.localize('todoListNormal');
     const content = html`
       ${hasIcon(item) ? html`<lr-icon
-        aria-hidden="true" name=${ifDefined(iconText(item.icon))}
+        aria-hidden="true" .locale=${this.renderMessageLocale} .strings=${this.strings}
+        name=${ifDefined(iconText(item.icon))}
         path=${ifDefined(iconText(item.iconPath))}></lr-icon>` : nothing}
       <bdi part="text" title=${item.text}>${item.text}</bdi>
       <span part="severity">${severityLabel}</span>

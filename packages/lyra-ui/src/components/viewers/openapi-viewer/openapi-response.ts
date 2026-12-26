@@ -1,10 +1,8 @@
 import { downloadBlob } from '../../../internal/download.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, MAX_RESOURCE_STREAM_CHUNKS } from '../../../internal/resource-loader.js';
 import { isBinaryMedia, mediaEssence } from './openapi-request.js';
+export { DEFAULT_MAX_RESPONSE_BYTES, MAX_RESPONSE_BYTES_CEILING } from './openapi-context.js';
 
-/** Default bytes of response text shown, and the most `max-response-bytes` allows. */
-export const DEFAULT_MAX_RESPONSE_BYTES = 65536;
-export const MAX_RESPONSE_BYTES_CEILING = 16 * 1024 * 1024;
 const MAX_HEADERS = 64;
 const MAX_HEADER_LENGTH = 2048;
 const MAX_FILE_NAME_LENGTH = 128;

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { SERVER_TEXTAREA_TEXT, withServerTextareaText } from '../../../internal/server-textarea.js';
 import '../../lr-openapi-viewer.js';
 import type { LyraOpenapiViewer, OpenapiOperationRequest } from '../../lr-openapi-viewer.js';
 
@@ -221,5 +222,77 @@ describe('OpenAPI response', () => {
     expect(code?.length).to.equal(20);
     expect(form.querySelector('[part="response-note"]') !== null).to.equal(true);
     expect(cancelled).to.equal(true);
+  });
+
+  it('serializes Try-It initial values via value attributes and textarea text nodes while preserving user edits', async () => {
+    const { host, form } = await open({
+      parameters: [
+        { in: 'query', name: 'limit', schema: { type: 'integer', default: 25 } },
+      ],
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              properties: {
+                meta: { type: 'object', default: { k: 1 } },
+              },
+            },
+          },
+          'application/json': {
+            schema: { type: 'object' },
+            example: { ok: true },
+          },
+        },
+      },
+    });
+    const input = form.querySelector<HTMLInputElement>('input[name="p0"]')!;
+    const jsonField = form.querySelector<HTMLTextAreaElement>('textarea[data-json]')!;
+    expect(input.getAttribute('value')).to.equal('25');
+    expect(input.defaultValue).to.equal('25');
+    expect(jsonField.defaultValue).to.equal('{\n  "k": 1\n}');
+    const serverHost = host as unknown as { [SERVER_TEXTAREA_TEXT](): string | readonly string[] };
+    const singleFieldText = serverHost[SERVER_TEXTAREA_TEXT]();
+    expect(singleFieldText).to.equal('{\n  "k": 1\n}');
+    expect(withServerTextareaText('<textarea name="b0"></textarea>', singleFieldText as string)).to.equal(
+      '<textarea name="b0">{\n  &quot;k&quot;: 1\n}</textarea>',
+    );
+
+    input.value = '99';
+    jsonField.value = '{"k":2}';
+    host.indentJson = true;
+    await host.updateComplete;
+    expect(input.value).to.equal('99');
+    expect(jsonField.value).to.equal('{"k":2}');
+
+    const mediaSelect = form.querySelector<HTMLSelectElement>('[data-action="media-type"]')!;
+    mediaSelect.value = 'application/json';
+    mediaSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await host.updateComplete;
+    const bodyTextarea = form.querySelector<HTMLTextAreaElement>('textarea[name="body"]')!;
+    expect(bodyTextarea.defaultValue).to.equal('{\n  "ok": true\n}');
+    const bodyText = serverHost[SERVER_TEXTAREA_TEXT]();
+    expect(bodyText).to.equal('{\n  "ok": true\n}');
+    expect(withServerTextareaText('<textarea name="body"></textarea>', bodyText as string)).to.equal(
+      '<textarea name="body">{\n  &quot;ok&quot;: true\n}</textarea>',
+    );
+
+    const multi = await open({
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              properties: {
+                first: { type: 'object', default: { a: 1 } },
+                second: { type: 'object', default: { b: 2 } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const multiServerHost = multi.host as unknown as { [SERVER_TEXTAREA_TEXT](): string | readonly string[] };
+    expect(multiServerHost[SERVER_TEXTAREA_TEXT]()).to.deep.equal(['{\n  "a": 1\n}', '{\n  "b": 2\n}']);
   });
 });

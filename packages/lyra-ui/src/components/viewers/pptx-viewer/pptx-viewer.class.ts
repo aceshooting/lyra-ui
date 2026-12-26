@@ -1,4 +1,4 @@
-import { ViewerLinks, disableThumbnailLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+import type { LyraViewerLinks, ViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -6,10 +6,10 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
-import {
-  TextViewerTarget,
-  type LyraSearchChangeDetail,
-  type LyraTextViewerTargetEventMap,
+import { DocumentAnchorTargetBase } from '../../../internal/anchor-target-base.js';
+import type {
+  LyraSearchChangeDetail,
+  LyraTextViewerTargetEventMap,
 } from '../../../internal/text-viewer-target.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, LyraUserFacingError, resolveMaxResourceBytes, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
@@ -24,7 +24,6 @@ import {
   type PptxViewerAdapter,
   type PptxViewerAdapterEvent,
 } from './pptx-loader.js';
-import { assertPptxArchiveWithinLimits, pptxMetafileEntries } from './pptx-resource-guard.js';
 import { PPT_EXTENSIONS, PPT_MIME_TYPE } from './ppt-format.js';
 import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { styles } from './pptx-viewer.styles.js';
@@ -61,7 +60,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { alignPptxSpeakerNotes, readPptxSpeakerNotes } from './pptx-notes.js';
+import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -193,7 +192,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * @status stable
  * @since 4.0.0
  */
-export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
+export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -236,8 +235,44 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
    * after an uncanceled activation (`native`). */
   @property({ useDefault: true }) links: LyraViewerLinks = 'event';
 
-  private readonly documentLinks = new ViewerLinks(this, () => this.currentViewer(), href =>
-    !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented);
+  private documentLinks?: ViewerLinks;
+  private disableThumbnailLinksFn?: (root: HTMLElement) => void;
+  private textRuntime?: PptxTextRuntime;
+  private textRuntimePromise?: Promise<PptxTextRuntime | undefined>;
+  private selectionRoot: Element | null = null;
+  private selectionRootDocument?: Document;
+
+  private async ensureViewerLinks(): Promise<{
+    readonly documentLinks: ViewerLinks;
+    readonly disableThumbnailLinks: (root: HTMLElement) => void;
+  }> {
+    if (this.documentLinks && this.disableThumbnailLinksFn) {
+      return { documentLinks: this.documentLinks, disableThumbnailLinks: this.disableThumbnailLinksFn };
+    }
+    const { ViewerLinks, disableThumbnailLinks } = await import('../../../internal/viewer-links.js');
+    this.disableThumbnailLinksFn ??= disableThumbnailLinks;
+    this.documentLinks ??= new ViewerLinks(this, () => this.currentViewer(), href =>
+      !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented);
+    return { documentLinks: this.documentLinks, disableThumbnailLinks: this.disableThumbnailLinksFn };
+  }
+
+  private ensureTextRuntime(): Promise<PptxTextRuntime | undefined> {
+    if (this.textRuntime) return Promise.resolve(this.textRuntime);
+    if (this.textRuntimePromise) return this.textRuntimePromise;
+    const work = import('./pptx-text-runtime.js').then(
+      ({ PptxTextRuntime }) => {
+        if (this.textRuntimePromise === work) this.textRuntimePromise = undefined;
+        this.textRuntime ??= new PptxTextRuntime(this, () => this.effectiveLocale);
+        return this.textRuntime;
+      },
+      () => {
+        if (this.textRuntimePromise === work) this.textRuntimePromise = undefined;
+        return undefined;
+      },
+    );
+    this.textRuntimePromise = work;
+    return work;
+  }
   /** Local presentation bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
   @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
 
@@ -282,7 +317,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
    * Resolves `0` without querying the outgoing deck after a same-task `src`/`data` change, and
    * without events on a detached viewer.
    */
-  override async search(query: string): Promise<number> {
+  async search(query: string): Promise<number> {
     // `lang` can change without a Lit property update; validate against a fresh effective locale.
     invalidateLyraLocaleCache(this);
     // A detached viewer neither searches nor reports; its deck is being retired.
@@ -334,7 +369,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     }
   }
 
-  override async searchNext(): Promise<boolean> {
+  async searchNext(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
     const generation = ++this.pptxSearchGeneration;
@@ -344,7 +379,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
-  override async searchPrevious(): Promise<boolean> {
+  async searchPrevious(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
     const generation = ++this.pptxSearchGeneration;
@@ -356,7 +391,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
-  override clearSearch(): void {
+  clearSearch(): void {
     this.pptxSearchGeneration++;
     this.pptxSearchQuery = '';
     this.pptxSearchMatches = [];
@@ -450,9 +485,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // Deliberate no-op; see getter doc comment above.
   }
 
-  protected override textContentRoot(): Element | null {
+  protected textContentRoot(): Element | null {
     // Only renderer output is document text; the header, notice, spinner and error are chrome.
     return this.phase === 'mounted' && !this.opening ? this.renderRoot.querySelector('[part="container"]') : null;
+  }
+
+  protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
+    const root = this.textContentRoot();
+    return root && this.textRuntime ? this.textRuntime.computeSelectionAnchor(root, range) : null;
   }
 
   /** Deck-wide `text-quote`, one-based `page`, and `fragment` ids in the mounted output. */
@@ -482,12 +522,15 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     return found && this.isCurrentViewer(viewer);
   }
 
-  /** The mixin's `applyAnchor()`. */
-  private applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
-    const base = Object.getPrototypeOf(LyraPptxViewer.prototype) as {
-      applyAnchor(this: LyraPptxViewer, anchorTarget: LyraAnchor): Promise<boolean>;
-    };
-    return base.applyAnchor.call(this, anchor);
+  /** Resolves `fragment` and `text-quote` anchors against the mounted slide output. */
+  private async applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
+    const root = this.textContentRoot();
+    if (!root) return false;
+    const runtime = await this.ensureTextRuntime();
+    const liveRoot = this.textContentRoot();
+    if (!runtime || !liveRoot || !this.isConnected) return false;
+    runtime.syncRoot(liveRoot);
+    return runtime.applyMountedAnchor(liveRoot, anchor);
   }
 
   /** Slide of the quote occurrence best matching its prefix/suffix, or -1. */
@@ -578,6 +621,22 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         }, 'search');
       }
     }
+    if (this.isConnected) {
+      const root = this.textContentRoot();
+      if (root !== this.selectionRoot || root?.ownerDocument !== this.selectionRootDocument) {
+        this.unbindTextSelection();
+        this.selectionRoot = root;
+        this.selectionRootDocument = root?.ownerDocument;
+        if (root) this.bindTextSelection(root);
+      }
+      if (this.textRuntime) {
+        this.textRuntime.syncRoot(root);
+      } else if (root && this.highlights.some((highlight) => highlight.anchor.kind === 'text-quote')) {
+        void this.ensureTextRuntime().then((runtime) => {
+          if (runtime && this.isConnected) runtime.syncRoot(this.textContentRoot());
+        });
+      }
+    }
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -621,6 +680,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // A move ends fullscreen without notifying this element.
     this.syncPresenting();
     const moved = this.detached.cancel();
+    if (this.hasUpdated) this.requestUpdate();
     // After a genuine disconnect updated()'s `src` gate won't fire again, so re-arm the mount.
     if (this.hasUpdated && this.documentSource && (!moved || this.phase === 'loading')) this.scheduleAfterUpdate(() => { void this.mount(); });
   }
@@ -632,6 +692,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // Removal ends fullscreen; the platform then notifies the document, not this element.
     this.syncPresenting();
     this.retainBaseFocus = false;
+    this.textRuntime?.release();
+    this.selectionRoot = null;
+    this.selectionRootDocument = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -799,6 +862,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     const task = (async () => {
       let notes: (string | null)[] | null = null;
       try {
+        const { alignPptxSpeakerNotes, readPptxSpeakerNotes } = await import('./pptx-notes.js');
+        if (abort.signal.aborted || viewer !== this.currentViewer()) return;
         notes = alignPptxSpeakerNotes(
           await readPptxSpeakerNotes(source, { signal: abort.signal }),
           viewer.slidePaths?.() ?? null,
@@ -1006,9 +1071,10 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         return false;
       };
       try {
+        const disableThumb = this.disableThumbnailLinksFn ?? (await this.ensureViewerLinks()).disableThumbnailLinks;
         const disableLinks = (): void => {
           for (const child of container.children) {
-            if (!previousChildSet?.has(child) && child.matches('[data-pptx-thumbnail]')) disableThumbnailLinks(child as HTMLElement);
+            if (!previousChildSet?.has(child) && child.matches('[data-pptx-thumbnail]')) disableThumb(child as HTMLElement);
           }
         };
         disableLinks();
@@ -1098,7 +1164,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.resetNotes();
     this.resetPptxSearchState();
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
-    this.documentLinks.resetPresentation();
+    this.documentLinks?.resetPresentation();
     try { viewer?.destroy(); } catch { /* Replacement and disconnect must finish. */ }
     this.containerEl?.replaceChildren();
     if (shouldEmitSearchReset) this.emitPptxSearchChange();
@@ -1270,7 +1336,11 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       if (this.isLoadStale(token)) return;
       if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);
     }
-    const module = await this.loadRenderer();
+    const [module, { assertPptxArchiveWithinLimits, pptxMetafileEntries }, links] = await Promise.all([
+      this.loadRenderer(),
+      import('./pptx-resource-guard.js'),
+      this.ensureViewerLinks(),
+    ]);
     if (this.isLoadStale(token)) return;
     if (!module) {
       const message = () => this.localize('pptxViewerMissingLibrary');
@@ -1314,14 +1384,18 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         destroyOpened();
         throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
       }
-      this.documentLinks.guardPresentation(openedViewer, index => { void this.goToSlide(index); });
+      links.documentLinks.guardPresentation(openedViewer, index => { void this.goToSlide(index); });
       return viewer;
     });
   }
 
   /** Opens a PowerPoint 97 to 2003 file with the built-in reader, loaded for this format only. */
   private async openBinaryPresentation(buffer: ArrayBuffer, token: ViewerSourceToken): Promise<void> {
-    const [{ parsePpt }, { mountPptDeck }] = await Promise.all([import('./ppt-parser.js'), import('./ppt-presentation.js')]);
+    const [{ parsePpt }, { mountPptDeck }] = await Promise.all([
+      import('./ppt-parser.js'),
+      import('./ppt-presentation.js'),
+      this.ensureViewerLinks(),
+    ]);
     if (this.isLoadStale(token)) return;
     const deck = parsePpt(buffer);
     if (deck.storedPictures.length > 0) {
@@ -1342,6 +1416,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     ) => PptxViewerAdapter | Promise<PptxViewerAdapter | null>,
   ): Promise<void> {
     // The renderer needs a laid-out container, so mount it now but stay busy until open settles.
+    const textRuntimeReady = this.ensureTextRuntime();
     this.phase = 'mounted';
     this.opening = true;
     await this.updateComplete;
@@ -1350,7 +1425,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     // The renderer's own defaults (width fit, 100%) are left implicit.
     const view = this.resolvedView();
     try {
-      const viewer = await open(this.containerEl, view);
+      const [viewer] = await Promise.all([open(this.containerEl, view), textRuntimeReady]);
       if (!viewer) return;
       if (this.isLoadStale(token)) { viewer.destroy(); return; }
       this.viewer = viewer;
@@ -1392,7 +1467,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         })}</span>
         ${renderViewerPagerButton('next', this.localize('pptxViewerNextSlide'), this.currentSlideIndex >= this.slideCount - 1, () => void this.goToSlide(this.currentSlideIndex + 1))}
       </div>
-      <div part="container" ${this.documentLinks.surface('slides', this.localize('pptxViewerShapeLink'))}></div>
+      <div part="container" ${this.documentLinks?.surface('slides', this.localize('pptxViewerShapeLink')) ?? nothing}></div>
       ${this.renderNotes()}
     `;
   }

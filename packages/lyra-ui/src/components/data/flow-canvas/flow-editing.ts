@@ -20,7 +20,7 @@ function isNode(value: EventTarget | null): value is Node {
   return typeof (value as Node | null)?.nodeType === 'number';
 }
 
-interface EditingHost extends HTMLElement {
+export interface FlowEditingHost extends HTMLElement {
   readonly graphSource?: unknown;
   readonly renderRoot: ParentNode;
   readonly orientation: LyraOrientation;
@@ -33,7 +33,7 @@ interface EditingHost extends HTMLElement {
   toContentPoint(clientX: number, clientY: number): FlowPoint;
 }
 
-interface EditingOptions {
+export interface FlowEditingOptions {
   grid(): number;
   dragEdges(id: string): DragEdgeRef[];
   resolve(node: FlowNode): ResolvedFlowNode;
@@ -49,10 +49,10 @@ interface EditingOptions {
 /** Pointer editing owns capture, transient SVG paint and drag click suppression. */
 export class FlowEditing {
   constructor(
-    private readonly host: EditingHost,
+    private readonly host: FlowEditingHost,
     private readonly camera: FlowViewport,
     private readonly model: FlowModelIndex,
-    private readonly options: EditingOptions,
+    private readonly options: FlowEditingOptions,
   ) {}
 
   get #hasSource(): boolean { return this.host.graphSource !== undefined; }

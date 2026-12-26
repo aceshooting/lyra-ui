@@ -296,4 +296,14 @@ describe('lr-todo-list', () => {
     expect(getComputedStyle(root.querySelector('[part="action"]')!).fontSize).to.equal('13px');
     expect(getComputedStyle(root.querySelector('[part="severity"]')!).fontWeight).to.equal('600');
   });
+
+  it('forwards locale and strings to composed lr-icon children', async () => {
+    const strings = { iconLoadError: 'Missing icon', todoListSummary: '{remaining}/{total}' };
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list open locale="fr" .strings=${strings} .items=${[
+      { text: 'Review', icon: 'calendar', action: 'review' },
+    ]}></lr-todo-list>`);
+    const icon = el.shadowRoot!.querySelector<HTMLElement & { locale?: string; strings?: Record<string, unknown> }>('lr-icon')!;
+    expect(icon.locale).to.equal('fr');
+    expect(icon.strings).to.deep.equal(strings);
+  });
 });

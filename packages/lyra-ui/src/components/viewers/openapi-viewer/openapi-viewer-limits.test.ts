@@ -213,8 +213,11 @@ describe('OpenAPI source limits', () => {
     expect(notices.some((text) => text.includes('8')), 'samples cap notice').to.equal(true);
 
     // Streaming execution timer binds to ownerDocument.defaultView, never ambient window.setTimeout.
-    const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><html><body></body></html>"></iframe>`);
-    await waitUntil(() => iframe.contentDocument?.body !== null);
+    const iframe = document.createElement('iframe');
+    const iframeLoaded = new Promise<void>((resolve) => iframe.addEventListener('load', () => resolve(), { once: true }));
+    iframe.srcdoc = '<!doctype html><html><body></body></html>';
+    document.body.append(iframe);
+    await iframeLoaded;
     const ownerDoc = iframe.contentDocument!;
     const ownerWin = iframe.contentWindow!;
     const adopted = document.createElement('lr-openapi-viewer') as LyraOpenapiViewer;
@@ -244,6 +247,7 @@ describe('OpenAPI source limits', () => {
     } finally {
       ownerWin.setTimeout = origOwnerSetTimeout;
       adopted.remove();
+      iframe.remove();
     }
   });
 });

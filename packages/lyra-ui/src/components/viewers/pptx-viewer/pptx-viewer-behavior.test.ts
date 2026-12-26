@@ -851,6 +851,50 @@ describe("lr-pptx-viewer", () => {
       expect(await el.scrollToAnchor({ kind: 'text-quote', quote: '   ' })).to.equal(false);
       expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'not on any slide' })).to.equal(false);
       expect(el.page).to.equal(2);
+
+      // Highlights, activeHighlightId, live DOM mutation repaints, fragment anchors, and text selection.
+      el.highlights = [{ id: 'h1', anchor: { kind: 'text-quote', quote: 'Quarterly revenue grew 12%' } }];
+      el.activeHighlightId = 'h1';
+      await el.updateComplete;
+      await el.goToSlide(2);
+      await el.updateComplete;
+      const para = container!.querySelector('p')!;
+      para.id = 'slide-para';
+      expect(await el.scrollToAnchor({ kind: 'fragment', id: 'slide-para' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'fragment', id: 'missing-fragment' })).to.equal(false);
+      // Trigger a DOM mutation inside the mounted slide container so MutationObserver refreshes text scope.
+      const extra = document.createElement('span');
+      extra.textContent = ' extra';
+      para.append(extra);
+      await waitUntil(() => el.highlights.length === 1);
+      await el.updateComplete;
+      // Selection inside the mounted slide builds a text-quote anchor.
+      const range = document.createRange();
+      range.selectNodeContents(para.firstChild!);
+      const selected = (el as unknown as { computeSelectionAnchor(r: Range): { kind: string; quote?: string } | null }).computeSelectionAnchor(range);
+      expect(selected?.kind).to.equal('text-quote');
+      expect(selected?.quote).to.include('Quarterly revenue');
+      // Fallback <mark> highlight path when CSS Custom Highlight API is unavailable.
+      const originalHighlight = (globalThis as { Highlight?: unknown }).Highlight;
+      (globalThis as { Highlight?: unknown }).Highlight = undefined;
+      try {
+        const fallbackEl = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+        fallbackEl.loadRenderer = async () => fake.module;
+        const fallbackLoaded = oneEvent(fallbackEl, 'lr-load');
+        fallbackEl.src = 'https://example.test/deck-fallback.pptx';
+        await fallbackLoaded;
+        await fallbackEl.goToSlide(2);
+        fallbackEl.highlights = [{ id: 'h2', anchor: { kind: 'text-quote', quote: 'Quarterly revenue' }, tone: 'warning' }];
+        fallbackEl.activeHighlightId = 'h2';
+        await fallbackEl.updateComplete;
+        expect(container!.querySelectorAll('mark').length).to.be.greaterThan(0);
+        expect(await fallbackEl.scrollToAnchor({ kind: 'text-quote', quote: 'Quarterly revenue' })).to.equal(true);
+        fallbackEl.highlights = [];
+        fallbackEl.activeHighlightId = null;
+        await fallbackEl.updateComplete;
+      } finally {
+        (globalThis as { Highlight?: unknown }).Highlight = originalHighlight;
+      }
     } finally {
       restore();
     }

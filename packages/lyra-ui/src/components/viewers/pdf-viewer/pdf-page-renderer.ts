@@ -3,7 +3,7 @@ import { resolveBoundedCanvasAllocation, type BoundedCanvasAllocation } from '..
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isPdfRenderCancellation } from '../../../internal/resource-loader.js';
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { boundedPdfTextLayerSource } from './pdf-text-layer-source.js';
 import type { PdfDocumentApi, PdfJsApi, PdfPageApi, PdfViewportApi } from './pdf-loader.js';
 
@@ -80,6 +80,7 @@ interface PageLayers {
   resizeHighlights(page: number, viewport: PdfViewportApi): void;
   releaseHighlights(page: number): void;
   invalidateTextLayer(page: number): void;
+  prepareTextRuntime?(): Promise<void>;
   textLayerReady(page: number): void;
 }
 
@@ -533,11 +534,15 @@ export class PdfPageRenderer {
     const current = (): boolean => this.host.isConnected
       && this.#textLayers.get(pageNumber) === textLayer
       && this.versions.get(pageNumber) === version;
+    const runtimeReady = this.layers.prepareTextRuntime?.();
     const renderPromise = textLayer.render().catch((error: unknown) => {
       if (current()) this.hooks.onRenderError(error);
     });
-    this.pages.ready.set(pageNumber, renderPromise);
-    await renderPromise;
+    const settled = runtimeReady
+      ? Promise.all([renderPromise, runtimeReady.catch(() => undefined)]).then(() => undefined)
+      : renderPromise;
+    this.pages.ready.set(pageNumber, settled);
+    await settled;
     if (current()) {
       this.#markTextRunParts(container);
       this.layers.textLayerReady(pageNumber);

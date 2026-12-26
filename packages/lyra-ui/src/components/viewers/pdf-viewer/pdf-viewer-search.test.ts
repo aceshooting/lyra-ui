@@ -22,15 +22,19 @@ for (const locale of ['el', 'lt', 'zz', 'fr']) {
   registerLyraLocale(locale, LYRA_DEFAULT_STRINGS);
 }
 
-function mountSearchPage(el: LyraPdfViewer, container: HTMLElement) {
+async function mountSearchPage(el: LyraPdfViewer, container: HTMLElement) {
   const internals = el as unknown as {
     textLayerContainers: Map<number, HTMLElement>;
     searchState: { matches: Array<{ page: number; start: number; length: number }>; activeIndex: number };
     finder: {
-      paintSearchMatches(page: number): void;
-      clearSearchPaint(container?: HTMLElement): void;
+      prepareTextRuntime(): Promise<void>;
+      searchController: {
+        paintSearchMatches(page: number): void;
+        clearSearchPaint(container?: HTMLElement): void;
+      };
     };
   };
+  await internals.finder.prepareTextRuntime();
   internals.textLayerContainers.set(1, container);
   return internals;
 }
@@ -392,9 +396,16 @@ describe("search", () => {
       await waitFor(el, '[part="toolbar"]');
       (el as unknown as { getPageText: () => Promise<string> }).getPageText =
         () => Promise.resolve("x ".repeat(10_001));
-      (
-        el as unknown as { finder: { focusSearchMatch: () => Promise<void> } }
-      ).finder.focusSearchMatch = () => Promise.resolve();
+      const finderBridge = (
+        el as unknown as {
+          finder: {
+            prepareTextRuntime(): Promise<void>;
+            searchController: { focusSearchMatch: () => Promise<void> };
+          };
+        }
+      ).finder;
+      await finderBridge.prepareTextRuntime();
+      finderBridge.searchController.focusSearchMatch = () => Promise.resolve();
       let detail: { matchCount: number; matchCountExact: boolean } | undefined;
       el.addEventListener("lr-search-change", (event) => {
         detail = event.detail;
@@ -516,7 +527,7 @@ describe("search", () => {
     const span = document.createElement("span");
     span.textContent = "x ".repeat(300);
     container.appendChild(span);
-    const internals = mountSearchPage(el, container);
+    const internals = await mountSearchPage(el, container);
     internals.searchState.matches = Array.from({ length: 300 }, (_, index) => ({
       page: 1,
       start: index * 2,
@@ -524,7 +535,7 @@ describe("search", () => {
     }));
     internals.searchState.activeIndex = 299;
 
-    internals.finder.paintSearchMatches(1);
+    internals.finder.searchController.paintSearchMatches(1);
 
     expect(
       container.querySelectorAll('mark[part~="search-match"]').length
@@ -777,16 +788,18 @@ describe("search", () => {
       const internals = el as unknown as {
         searchState: { matches: unknown; activeIndex: number };
         finder: {
-          paintSearchMatches(page: number): void;
+          prepareTextRuntime(): Promise<void>;
+          searchController: { paintSearchMatches(page: number): void };
         };
       };
+      await internals.finder.prepareTextRuntime();
       // The first rendered word is "Overall" (7 raw chars). [0,5) and [2,7) overlap within it.
       internals.searchState.matches = [
         { page: 1, start: 0, length: 5 },
         { page: 1, start: 2, length: 5 },
       ];
       internals.searchState.activeIndex = 0;
-      expect(() => internals.finder.paintSearchMatches(1)).not.to.throw();
+      expect(() => internals.finder.searchController.paintSearchMatches(1)).not.to.throw();
       const marks = listShadowRoot(el).querySelectorAll(
         'mark[part~="search-match"]'
       );
@@ -1328,9 +1341,12 @@ describe("search", () => {
     const secondRun = document.createElement('span');
     secondRun.append('world');
     container.append(firstRun, secondRun);
-    const scope = (el as unknown as {
+    const runtimeEl = el as unknown as {
+      finder: { prepareTextRuntime(): Promise<void> };
       pageText: { mountedScope(target: HTMLElement): { text: string; segments: unknown[]; truncated: boolean } };
-    }).pageText.mountedScope(container);
+    };
+    await runtimeEl.finder.prepareTextRuntime();
+    const scope = runtimeEl.pageText.mountedScope(container);
     expect(scope.text).to.equal('hello! world');
     expect(scope.segments.length).to.equal(4);
     expect(scope.truncated).to.be.false;
@@ -1345,10 +1361,12 @@ describe("search", () => {
       pageCanvases: Map<number, HTMLCanvasElement>;
       textLayerContainers: Map<number, HTMLElement>;
       finder: {
+        prepareTextRuntime(): Promise<void>;
         highlights: Map<number, Array<{ id: string }>>;
         resolveMountedPageHighlights(): void;
       };
     };
+    await internals.finder.prepareTextRuntime();
     internals.loadState = { kind: 'ready', doc: fakeDocument(2), pageCount: 2 };
     internals.pageCanvases.set(1, canvasOne);
     internals.pageCanvases.set(2, canvasTwo);
@@ -1373,19 +1391,19 @@ describe("search", () => {
     container.append(span);
     let normalizeCalls = 0;
     span.normalize = () => { normalizeCalls++; };
-    const internals = mountSearchPage(el, container);
+    const internals = await mountSearchPage(el, container);
     internals.searchState.matches = [{ page: 1, start: 0, length: 200 }];
     internals.searchState.activeIndex = 0;
-    internals.finder.paintSearchMatches(1);
+    internals.finder.searchController.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(200);
-    internals.finder.clearSearchPaint(container);
+    internals.finder.searchController.clearSearchPaint(container);
     expect(normalizeCalls).to.equal(0);
     expect(span.textContent).to.equal('x'.repeat(200));
     expect(span.childNodes.length).to.equal(1);
 
     span.replaceChildren(...new Array(201).fill(undefined).map(() => document.createTextNode('x')));
     internals.searchState.matches = [{ page: 1, start: 0, length: 201 }];
-    internals.finder.paintSearchMatches(1);
+    internals.finder.searchController.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
   });
 
@@ -1396,10 +1414,10 @@ describe("search", () => {
     const source = document.createTextNode(`x${'y'.repeat(1_000_000)}`);
     span.append(source);
     container.append(span);
-    const internals = mountSearchPage(el, container);
+    const internals = await mountSearchPage(el, container);
     internals.searchState.matches = [{ page: 1, start: 0, length: 1 }];
     internals.searchState.activeIndex = 0;
-    internals.finder.paintSearchMatches(1);
+    internals.finder.searchController.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
     expect(span.childNodes.length).to.equal(1);
     expect(source.data.length).to.equal(1_000_001);

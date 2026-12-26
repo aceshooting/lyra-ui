@@ -1,5 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -157,7 +159,7 @@ export class LyraDescriptionList extends LyraElement {
     const chip = swatch
       ? html`<span part="lead swatch" data-fill aria-hidden="true" style=${styleMap({ '--_lr-description-list-swatch': swatch })}></span>`
       : icon
-        ? html`<lr-icon part="lead" name=${icon} library=${this.iconLibrary ?? nothing} aria-hidden="true"></lr-icon>`
+        ? html`<lr-icon part="lead" name=${icon} library=${this.iconLibrary ?? nothing} .locale=${this.renderMessageLocale} .strings=${this.strings} aria-hidden="true"></lr-icon>`
         : nothing;
     const hintId = hint ? `hint-${index}` : undefined;
     return html`<dt part="label" data-lead=${chip === nothing ? nothing : ''}>${chip}${bdi(label)}</dt><dd part="value" data-align=${endAligned ? 'end' : nothing} title=${hint ?? nothing} aria-describedby=${hintId ?? nothing}>${bdi(text)}${hint ? html`<span id=${hintId!} hidden>${hint}</span>` : nothing}</dd>`;
@@ -175,7 +177,8 @@ export class LyraDescriptionList extends LyraElement {
   override render(): TemplateResult {
     this.rendersIcon = false;
     const items = this.slots.hasResolved() ? EMPTY_ITEMS : this.items;
-    return html`<dl part="base"><slot></slot>${items.map((item, index) => this.renderItem(item, index))}</dl>`;
+    const label = normalizeLabel(hostAriaLabel(this));
+    return html`<dl part="base" aria-label=${label ?? nothing}><slot></slot>${items.map((item, index) => this.renderItem(item, index))}</dl>`;
   }
 }
 

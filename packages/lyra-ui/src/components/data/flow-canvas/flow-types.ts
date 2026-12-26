@@ -1,6 +1,18 @@
 import type { LyraGraphSourceSummary, LyraSourceBounds, LyraGraphOverview } from '../../../data-sources.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import type { LyraOrientation, LyraToolStatus } from '../../../internal/shared-unions.js';
 import type { LyraVariant } from '../../../internal/variants.js';
+
+/** `canvas` always shows the pan/zoom surface, `list` always shows the layered list, and `auto`
+ *  shows the list while the canvas is narrower than `--lr-flow-canvas-list-breakpoint`. */
+export type FlowPresentation = 'canvas' | 'auto' | 'list';
+export const FLOW_PRESENTATION = literalSetConverter<FlowPresentation>(['canvas', 'auto', 'list'], 'canvas');
+
+export interface FlowListEntry {
+  readonly node: FlowNode;
+  /** Whether this node opens a new layer: it runs after the nodes listed before it. */
+  readonly startsLayer: boolean;
+}
 
 /** A named input/output connection point on a flow node. Collections retain the first valid
  * occurrence of each id; an unreadable optional label does not reserve that id. */

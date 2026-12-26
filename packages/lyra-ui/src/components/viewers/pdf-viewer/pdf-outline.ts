@@ -63,9 +63,10 @@ async function mapOutlineItems(
 export async function readPdfOutline(
   doc: PdfDocumentApi | undefined,
   isCurrent: () => boolean,
+  pendingRaw?: Promise<PdfOutlineEntryApi[] | null>,
 ): Promise<PdfOutlineItem[]> {
   if (!doc?.getOutline) return [];
-  const raw = await doc.getOutline();
+  const raw = await (pendingRaw ?? doc.getOutline());
   if (!Array.isArray(raw) || !isCurrent()) return [];
   const result = await mapOutlineItems(doc, raw, isCurrent);
   return isCurrent() ? result : [];

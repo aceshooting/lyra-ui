@@ -36,18 +36,23 @@ it("filters invalid public region rectangles before forwarding them to a page la
   const el = await fixture<LyraPdfViewer>(
     html`<lr-pdf-viewer></lr-pdf-viewer>`
   );
-  const finder = (
+  const finderBridge = (
     el as unknown as {
       finder: {
-        resolveHighlightRectsForPage(
-          anchor: unknown,
-          page: number,
-          pageRect: DOMRect,
-          budget: { remainingRects: number },
-        ): Array<{ x: number; y: number; width: number; height: number }>;
+        prepareTextRuntime(): Promise<void>;
+        searchController: {
+          resolveHighlightRectsForPage(
+            anchor: unknown,
+            page: number,
+            pageRect: DOMRect,
+            budget: { remainingRects: number },
+          ): Array<{ x: number; y: number; width: number; height: number }>;
+        };
       };
     }
   ).finder;
+  await finderBridge.prepareTextRuntime();
+  const finder = finderBridge.searchController;
   const resolve = finder.resolveHighlightRectsForPage.bind(finder);
   expect(
     resolve(

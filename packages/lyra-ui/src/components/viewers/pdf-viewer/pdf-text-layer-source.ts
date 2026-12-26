@@ -1,4 +1,4 @@
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 
 // Bounds the text content a PDF page may put in its text layer.
 

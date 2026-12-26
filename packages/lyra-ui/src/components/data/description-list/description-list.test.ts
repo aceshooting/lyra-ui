@@ -311,3 +311,29 @@ describe('lead and swatch tokens', () => {
     });
   }
 });
+
+it('forwards host aria-label to dl part="base" and forwards locale and strings to generated lr-icon children', async () => {
+  const strings = { iconLoadError: 'Glyph unavailable' };
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list
+      aria-label="System metadata"
+      locale="fr"
+      .strings=${strings}
+      .items=${[{ label: 'Status', value: 'Online', icon: 'check' }]}
+    ></lr-description-list>
+  `);
+  const dl = list.shadowRoot!.querySelector('dl[part="base"]')!;
+  expect(dl.getAttribute('aria-label')).to.equal('System metadata');
+  const icon = list.shadowRoot!.querySelector<HTMLElement & { locale?: string; strings?: Record<string, unknown> }>('lr-icon[part~="lead"]')!;
+  expect(icon.locale).to.equal('fr');
+  expect(icon.strings).to.deep.equal(strings);
+  await expect(list).to.be.accessible();
+
+  list.setAttribute('aria-label', '   ');
+  await list.updateComplete;
+  expect(dl.hasAttribute('aria-label')).to.equal(false);
+
+  list.setAttribute('aria-label', 'Updated facts');
+  await list.updateComplete;
+  expect(dl.getAttribute('aria-label')).to.equal('Updated facts');
+});

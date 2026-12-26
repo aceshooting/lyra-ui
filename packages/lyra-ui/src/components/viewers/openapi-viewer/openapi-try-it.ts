@@ -3,14 +3,16 @@ import { keyed } from 'lit/directives/keyed.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { OpenapiViewContext } from './openapi-context.js';
-import type { ExecutionOutcome } from './openapi-execution.js';
+import { OperationExecution, type ExecutionOutcome } from './openapi-execution.js';
 import type { ResolvedMedia, ResolvedOperationDetail } from './openapi-operation.js';
 import {
-  bodyFields, bodyMode, bodyPrefill, isJsonField, MAX_PARAMETER_LENGTH, mediaEssence, parameterField,
+  bodyFields, bodyMode, bodyPrefill, buildRequest, isJsonField, MAX_PARAMETER_LENGTH, mediaEssence, parameterField,
   requestParameters, type RequestField,
 } from './openapi-request.js';
 import { indentedAnswer } from './openapi-json-indent.js';
-import type { OperationAnswer } from './openapi-response.js';
+import { saveAnswer, type OperationAnswer } from './openapi-response.js';
+
+export { OperationExecution, buildRequest, saveAnswer };
 
 export interface TryItModel {
   readonly detail: ResolvedOperationDetail;
@@ -66,8 +68,8 @@ function renderControl(context: OpenapiViewContext, name: string, field: Request
       return html`<textarea name=${name} data-json maxlength=${limit} spellcheck="false" autocorrect="off" autocapitalize="off"
         ?required=${field.required} .defaultValue=${field.initial} @input=${clearValidity}></textarea>`;
     case 'text':
-      return html`<input name=${name} maxlength=${limit} spellcheck="false" autocorrect="off" autocapitalize="off"
-        ?required=${field.required} .defaultValue=${field.initial}>`;
+      // oxlint-disable-next-line lit/no-value-attribute -- uncontrolled Try-It input sets initial HTML value for SSR and preserves user edits across re-renders.
+      return html`<input name=${name} maxlength=${limit} spellcheck="false" autocorrect="off" autocapitalize="off" ?required=${field.required} value=${field.initial}>`;
   }
 }
 
@@ -106,6 +108,30 @@ function renderAnswer(context: OpenapiViewContext, model: TryItModel, answer: Op
     ${answer.headers.length ? html`<dl part="response-headers">${answer.headers.map(([name, value]) =>
       html`<div><dt><code>${name}</code></dt><dd><code>${value}</code></dd></div>`)}</dl>` : nothing}
   </div>`;
+}
+
+/** Document-order initial text for every `<textarea>` rendered by `renderTryIt()` for SSR emission. */
+export function tryItTextareaTexts(
+  model: Pick<TryItModel, 'detail' | 'mediaType' | 'maxBodyLength'>,
+): readonly string[] {
+  const texts: string[] = [];
+  for (const parameter of requestParameters(model.detail)) {
+    const field = parameterField(parameter);
+    if (field.kind === 'json') texts.push(field.initial);
+  }
+  const content = model.detail.requestBody;
+  if (content) {
+    const media = chosenMedia(model.detail, model.mediaType);
+    const mode = bodyMode(media);
+    if (mode === 'fields' && media) {
+      for (const field of bodyFields(media, model.maxBodyLength)) {
+        if (field.kind === 'json') texts.push(field.initial);
+      }
+    } else if (mode !== 'file') {
+      texts.push(bodyPrefill(media, model.maxBodyLength));
+    }
+  }
+  return texts;
 }
 
 /** The request form of an operation and what its last execution returned. */

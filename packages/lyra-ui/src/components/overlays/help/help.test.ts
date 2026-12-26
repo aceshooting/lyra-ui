@@ -194,3 +194,101 @@ it('resets inherited header typography inside its popover prose container', asyn
   expect(style.textAlign).to.equal('start');
   await popover.hide({ focusTrigger: false });
 });
+
+it('forwards locale and strings to both its popover and trigger icon-button', async () => {
+  registerLyraLocale('x-help-forward', { details: 'Aide', popover: 'Info', close: 'Fermer' });
+  const strings = { close: 'Dismiss', iconLoadError: 'Failed glyph' };
+  const el = await mount(html`<lr-help locale="x-help-forward" .strings=${strings}>Body</lr-help>`);
+  const { popover, trigger } = parts(el);
+  const triggerEl = trigger as HTMLElement & { locale?: string; strings?: Record<string, unknown> };
+  expect(popover.locale).to.equal('x-help-forward');
+  expect(triggerEl.locale).to.equal('x-help-forward');
+  expect(popover.strings).to.deep.equal(strings);
+  expect(triggerEl.strings).to.deep.equal(strings);
+});
+
+it('exposes open, show(), hide(), toggle(), disabled, and typed lr-show/lr-hide lifecycle events', async () => {
+  const el = await mount();
+  const { popover, trigger, control } = parts(el);
+  const seen: string[] = [];
+  el.addEventListener('lr-show', () => seen.push('show'));
+  el.addEventListener('lr-after-show', () => seen.push('after-show'));
+  el.addEventListener('lr-hide', () => seen.push('hide'));
+  el.addEventListener('lr-after-hide', () => seen.push('after-hide'));
+
+  await el.show();
+  expect(el.open).to.equal(true);
+  expect(el.hasAttribute('open')).to.equal(true);
+  expect(popover.open).to.equal(true);
+  expect(seen).to.deep.equal(['show', 'after-show']);
+
+  await el.toggle();
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+  expect(popover.open).to.equal(false);
+  expect(seen).to.deep.equal(['show', 'after-show', 'hide', 'after-hide']);
+
+  // Vetoing lr-show keeps open false on both host and popover.
+  const vetoShow = (event: Event) => event.preventDefault();
+  el.addEventListener('lr-show', vetoShow, { once: true });
+  el.open = true;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+
+  // Opening and closing via open property after first render syncs the popover.
+  const openedByProp = oneEvent(el, 'lr-after-show');
+  el.open = true;
+  await openedByProp;
+  expect(el.open).to.equal(true);
+  const closedByProp = oneEvent(el, 'lr-after-hide');
+  el.open = false;
+  await closedByProp;
+  expect(el.open).to.equal(false);
+
+  // Opening via property and disabling closes the explanation and disables the trigger.
+  await el.toggle();
+  expect(el.open).to.equal(true);
+  const hidden = oneEvent(el, 'lr-after-hide');
+  el.disabled = true;
+  await hidden;
+  await el.updateComplete;
+  await trigger.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('disabled')).to.equal(true);
+  expect(popover.disabled).to.equal(true);
+  expect(control().disabled).to.equal(true);
+
+  el.open = true;
+  await el.show();
+  el.click();
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+});
+
+it('handles pre-render show/hide and initial open with disabled cleanly', async () => {
+  const disabledOpen = await mount(html`<lr-help open disabled>Body</lr-help>`);
+  expect(disabledOpen.open).to.equal(false);
+  expect(parts(disabledOpen).popover.open).to.equal(false);
+
+  const detached = document.createElement('lr-help') as LyraHelp;
+  detached.open = true;
+  await detached.hide();
+  expect(detached.open).to.equal(false);
+
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const fresh = document.createElement('lr-help') as LyraHelp;
+  fresh.textContent = 'Early show.';
+  host.append(fresh);
+  await fresh.show();
+  expect(fresh.open).to.equal(true);
+  await fresh.hide({ focusTrigger: false });
+  expect(fresh.open).to.equal(false);
+
+  const earlyHide = document.createElement('lr-help') as LyraHelp;
+  earlyHide.open = true;
+  earlyHide.textContent = 'Early hide.';
+  host.append(earlyHide);
+  await earlyHide.hide({ focusTrigger: false });
+  expect(earlyHide.open).to.equal(false);
+});

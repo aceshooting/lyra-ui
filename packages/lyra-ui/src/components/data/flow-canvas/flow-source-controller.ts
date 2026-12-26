@@ -14,7 +14,7 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { normalizeSourcePage, sourcePageOfRecord } from '../../../internal/source-paging.js';
+import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import type { FlowNode, FlowEdge } from './flow-types.js';
 
 const EMPTY_FLOW_QUERY: LyraGraphSourceQuery = Object.freeze({ kind: 'nodes', search: '', centerKey: null, direction: 'both', nodeTypes: Object.freeze([]) });
@@ -23,7 +23,7 @@ const EMPTY_FLOW_EDGES: readonly FlowEdge[] = Object.freeze([]);
 
 type FlowCanvasSource = LyraGraphSource<FlowNode, FlowEdge>;
 
-interface FlowSourceHost extends HTMLElement, ReactiveControllerHost {
+export interface FlowSourceHost extends HTMLElement, ReactiveControllerHost {
   readonly graphSource?: FlowCanvasSource;
   readonly renderRoot: ParentNode;
   readonly selectedNodeIds: readonly string[];
@@ -34,12 +34,10 @@ interface FlowSourceHost extends HTMLElement, ReactiveControllerHost {
   revealSourceKey(key: string): Promise<boolean>;
 }
 
-interface SourceOptions {
+export interface FlowSourceOptions {
   locale(): string;
   localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
   formatNumber(value: number): string;
-  page(size: number): number;
-  pageSize(): number;
   acceptPage(page: number): void;
   bounds(): LyraSourceBounds;
   invalidate(): void;
@@ -57,7 +55,10 @@ function totalsDiffer(a: LyraGraphSourceSummary, b: LyraGraphSourceSummary): boo
 /** One source epoch owns the viewport, overview and independently paged record navigator.
  *  The three request controllers remain attached directly to the element. */
 export class FlowSourceController {
-  constructor(private readonly host: FlowSourceHost, private readonly options: SourceOptions) {}
+  constructor(private readonly host: FlowSourceHost, private readonly options: FlowSourceOptions) {}
+
+  #pageSize(): number { return normalizeSourcePageSize(this.host.sourcePageSize); }
+  #page(size: number): number { return normalizeSourcePage(this.host.sourcePage, size); }
 
   get #hasSource(): boolean { return this.host.graphSource !== undefined; }
 
@@ -198,7 +199,7 @@ export class FlowSourceController {
         this.#overviewRequests.setSource(source, revision); if (!owned()) return;
         this.#inputs = inputs; this.#pageInputs = undefined; this.#sceneInputs = '';
       }
-      const size = this.options.pageSize(), page = this.options.page(size);
+      const size = this.#pageSize(), page = this.#page(size);
       const pageInputs = [this.#query, page, size];
       if (!this.#pageInputs || pageInputs.some((value, index) => value !== this.#pageInputs![index])) {
         this.#pageInputs = pageInputs; this.#missing = false;
@@ -287,7 +288,7 @@ export class FlowSourceController {
     if (!authority() || this.#intent !== startIntent) return;
     const startPage = this.host.sourcePage;
     const startKey = origin.dataset['sourceKey'];
-    const size = this.options.pageSize();
+    const size = this.#pageSize();
     let intent = ++this.#intent;
     const current = () => {
       const focused = deepActiveElementIn(document);
@@ -367,7 +368,7 @@ export class FlowSourceController {
     const scene = this.#scene.state.scene;
     const state = this.#pages.state, query = this.#query, authority = this.authority(), error = this.#error;
     const current = () => authority() && this.#pages.state === state && this.#query === query && this.#error === error;
-    const size = this.options.pageSize(), page = this.options.page(size), total = this.host.sourceTotal;
+    const size = this.#pageSize(), page = this.#page(size), total = this.host.sourceTotal;
     const locale = this.options.locale();
     const localized = needsLocalizedNumberField(locale, this.host.ownerDocument);
     const pageLabel = localize('paginationPage');

@@ -1,18 +1,19 @@
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { fitTransform, type FitBounds } from '../../../internal/fit-transform.js';
+import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { flowAutoLayout } from './flow-auto-layout.js';
+import type { flowAutoLayout as FlowAutoLayoutFn } from './flow-auto-layout.js';
 import type { DragEdgeRef } from './flow-drag-edges.js';
 import {
   flowEdgeBounds,
   flowNodeBounds,
   type ResolvedFlowNode,
 } from './flow-geometry.js';
+import type { FlowSourceBridge } from './flow-lazy-bridges.js';
 import type { FlowModelIndex } from './flow-model-index.js';
-import type { FlowSourceController } from './flow-source-controller.js';
 import type {
   FlowEdge,
   FlowNode,
@@ -20,6 +21,23 @@ import type {
   FlowStructureSnapshot,
 } from './flow-types.js';
 import type { FlowViewport, OwnedAnimationFrame } from './flow-viewport.js';
+
+let autoLayoutFn: typeof FlowAutoLayoutFn | undefined;
+let autoLayoutPromise: Promise<typeof FlowAutoLayoutFn> | undefined;
+
+function loadFlowAutoLayout(): Promise<typeof FlowAutoLayoutFn> {
+  if (autoLayoutFn) return Promise.resolve(autoLayoutFn);
+  return (autoLayoutPromise ??= import('./flow-auto-layout.js').then(
+    (mod) => {
+      autoLayoutFn = mod.flowAutoLayout;
+      return mod.flowAutoLayout;
+    },
+    (error: unknown) => {
+      autoLayoutPromise = undefined;
+      throw error;
+    },
+  ));
+}
 
 const DEFAULT_FIT_PADDING = 24;
 
@@ -78,6 +96,7 @@ export class FlowLayoutCoordinator {
   #pendingFraming?: { readonly run: () => void; readonly focus: boolean };
   #hasConnectedLayoutBaseline = false;
   #layoutLimitAnnouncementPending = false;
+  #pendingAutoLayoutLoad?: Promise<void>;
   readonly #companionCallbacks = new Set<(snapshot: FlowStructureSnapshot) => void>();
 
   constructor(
@@ -85,10 +104,27 @@ export class FlowLayoutCoordinator {
     readonly autoPositions: Map<string, { x: number; y: number }>,
     private readonly camera: FlowViewport,
     private readonly model: FlowModelIndex,
-    private readonly source: FlowSourceController,
+    private readonly source: FlowSourceBridge,
     private readonly hooks: FlowLayoutCoordinatorHooks,
   ) {
     this.resizeObserver = new OwnedResizeObserver(host, (entries) => this.onNodesResized(entries));
+  }
+
+  preloadAutoLayout(): void {
+    if (autoLayoutFn || this.#pendingAutoLayoutLoad || this.hooks.hasSource() || !this.model.hasUnpositionedNodes) return;
+    const work = loadFlowAutoLayout().then(
+      () => {
+        if (this.#pendingAutoLayoutLoad === work) this.#pendingAutoLayoutLoad = undefined;
+        if (this.host.isConnected && !this.hooks.hasSource() && this.model.hasUnpositionedNodes) {
+          this.scheduleLayoutPass();
+        }
+      },
+      () => {
+        if (this.#pendingAutoLayoutLoad === work) this.#pendingAutoLayoutLoad = undefined;
+      },
+    );
+    this.#pendingAutoLayoutLoad = work;
+    trackLazyChildLoad(this.host, work);
   }
 
   get hasCompanions(): boolean {
@@ -353,7 +389,7 @@ export class FlowLayoutCoordinator {
       this.layoutRaf = null;
       if (!this.host.isConnected) return;
       if (!this.hooks.listShown()) this.measureNodeWrappers();
-      this.#runAutoLayoutIfNeeded();
+      if (!this.#runAutoLayoutIfNeeded()) return;
       this.hooks.onViewportRevision();
       this.host.requestUpdate();
       this.flushFraming();
@@ -373,16 +409,21 @@ export class FlowLayoutCoordinator {
     if (!previous && truncated) this.#layoutLimitAnnouncementPending = true;
   }
 
-  #runAutoLayoutIfNeeded(): void {
+  #runAutoLayoutIfNeeded(): boolean {
     return this.withFallbackSizes(() => {
-      if (this.hooks.hasSource()) return;
+      if (this.hooks.hasSource()) return true;
       this.#fallbackSizes.clear();
       this.model.ensure();
       if (!this.model.hasUnpositionedNodes) {
         this.setLayoutTruncated(false);
-        return;
+        return true;
       }
-      const result = flowAutoLayout({
+      const layout = autoLayoutFn;
+      if (!layout) {
+        this.preloadAutoLayout();
+        return false;
+      }
+      const result = layout({
         nodes: this.hooks.modelNodes(),
         nodeIds: this.model.nodesById,
         edges: this.hooks.modelEdges(),
@@ -399,6 +440,7 @@ export class FlowLayoutCoordinator {
         const positions = Object.fromEntries(result.positions);
         this.hooks.emitLayoutChange(positions, result.truncated);
       }
+      return true;
     });
   }
 

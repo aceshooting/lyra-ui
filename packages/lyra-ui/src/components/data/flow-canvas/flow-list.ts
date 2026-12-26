@@ -1,24 +1,13 @@
 // The layered list a small workflow shows instead of the pan/zoom surface.
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { literalSetConverter } from '../../../internal/converters.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { layeredLayout } from '../../../internal/layered-layout.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import type { FlowEdge, FlowNode } from './flow-types.js';
-
-/** `canvas` always shows the pan/zoom surface, `list` always shows the layered list, and `auto`
- *  shows the list while the canvas is narrower than `--lr-flow-canvas-list-breakpoint`. */
-export type FlowPresentation = 'canvas' | 'auto' | 'list';
-export const FLOW_PRESENTATION = literalSetConverter<FlowPresentation>(['canvas', 'auto', 'list'], 'canvas');
+import type { FlowEdge, FlowListEntry, FlowNode } from './flow-types.js';
+export { FLOW_PRESENTATION, type FlowListEntry, type FlowPresentation } from './flow-types.js';
 
 const DEFAULT_LIST_BREAKPOINT = 480;
-
-export interface FlowListEntry {
-  readonly node: FlowNode;
-  /** Whether this node opens a new layer: it runs after the nodes listed before it. */
-  readonly startsLayer: boolean;
-}
 
 /** Every node in downstream order, layer by layer, with the canvas's own layering and cycle handling. */
 export function flowListEntries(nodes: readonly FlowNode[], edges: readonly FlowEdge[]): readonly FlowListEntry[] {
