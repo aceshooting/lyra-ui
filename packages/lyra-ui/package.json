@@ -2899,10 +2899,11 @@
     "@web/test-runner-commands": "^1.1.1",
     "@web/test-runner-junit-reporter": "^1.0.2",
     "@web/test-runner-playwright": "^1.0.2",
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "chartjs-plugin-annotation": "^3.1.0",
     "chartjs-plugin-datalabels": "^2.2.0",
     "chartjs-plugin-zoom": "^3.0.2",
+    "css-tree": "^3.2.1",
     "d3-drag": "^3.0.1",
     "d3-force": "^3.0.1",
     "d3-selection": "^3.0.1",
@@ -2920,7 +2921,7 @@
     "jscpd": "5.4.4",
     "jsdom": "^31.3.0",
     "jszip": "^3.10.2",
-    "katex": "^0.19.1",
+    "katex": "^0.19.4",
     "libphonenumber-js": "^1.13.19",
     "mammoth": "^1.13.1",
     "maplibre-gl": "^6.23.1",
@@ -2931,7 +2932,7 @@
     "pixelmatch": "^8.0.0",
     "playwright": "^1.66.1",
     "pngjs": "^7.0.0",
-    "postal-mime": "^4.3.0",
+    "postal-mime": "^4.3.1",
     "prosemirror-commands": "1.7.2",
     "prosemirror-history": "1.5.3",
     "prosemirror-inputrules": "1.7.0",
@@ -2950,5 +2951,5 @@
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }

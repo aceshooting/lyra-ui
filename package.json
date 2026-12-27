@@ -83,7 +83,7 @@
     "@storybook/web-components-vite": "11.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "axe-core": "^4.14.1",
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "chartjs-plugin-zoom": "^3.0.2",
     "d3-drag": "^3.0.1",
     "d3-force": "^3.0.1",
@@ -95,7 +95,7 @@
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
-    "knip": "^6.58.0",
+    "knip": "^6.59.0",
     "lit": "^3.3.3",
     "maplibre-gl": "^6.23.1",
     "oxlint": "1.99.0",
@@ -106,7 +106,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remark-gfm": "^4.0.1",
-    "secretlint": "^15.1.0",
+    "secretlint": "^15.4.0",
     "sherif": "^1.13.0",
     "storybook": "11.1.0",
     "tailwindcss": "^4.3.5",
@@ -120,6 +120,6 @@
       "maplibre-gl"
     ]
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "customElements": "packages/lyra-ui/custom-elements.json"
 }

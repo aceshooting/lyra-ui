@@ -30,7 +30,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "sideEffects": [
     "./dist/worker.mjs",
     "./dist/map.css",
@@ -171,6 +171,6 @@
     "rolldown": "1.6.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "webpack": "^5.114.3"
+    "webpack": "^5.114.4"
   }
 }

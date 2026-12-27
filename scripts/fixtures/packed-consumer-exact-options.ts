@@ -389,9 +389,8 @@ avPlayer.mimeType.trim();
 mediaCard.mimeType.trim();
 // @ts-expect-error Removing label can expose null.
 avatar.label.trim();
-// @ts-expect-error Removing label can expose null.
+// label and hint of the file input are always strings.
 fileInput.label.trim();
-// @ts-expect-error Removing hint can expose null.
 fileInput.hint.trim();
 // @ts-expect-error Removing mime-type can expose null.
 documentPreview.mimeType.trim();

@@ -1,29 +1,7 @@
-import { createRequire } from 'node:module';
+import * as csstree from 'css-tree';
 import { lineAtOffset, parseProgram, visitAst } from './ast.mjs';
 
-function loadCssTree() {
-  const candidates = [
-    () => createRequire(import.meta.url)('css-tree'),
-    () => createRequire(new URL('../../package.json', import.meta.url))('css-tree'),
-    () => createRequire(new URL('../../../../package.json', import.meta.url))('css-tree'),
-    () => {
-      const flagsRequire = createRequire(new URL('../../../lyra-flags/package.json', import.meta.url));
-      const svgoRequire = createRequire(flagsRequire.resolve('svgo'));
-      return svgoRequire('css-tree');
-    },
-  ];
-  let lastError;
-  for (const load of candidates) {
-    try {
-      return load();
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw new Error(`Unable to resolve css-tree: ${lastError?.message ?? String(lastError)}`);
-}
-
-export const csstree = loadCssTree();
+export { csstree };
 
 const FORCED_COLORS_SELECTED_CSS =
   '@media (forced-colors: active) { ' +
