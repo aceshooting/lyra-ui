@@ -90,6 +90,11 @@ caller mutation. Limit changes revalidate the current snapshot. Byte admission c
 text of cells and field names; the independent 1,000,000-cell budget includes the header.
 Malformed or over-limit input displays a localized error and emits `lr-render-error`.
 
+Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
+request. This also holds when a row or column limit refused the document. The source is requested
+again only if it was not read completely, such as after a failed request or a file larger than
+`maxBytes`, or after the viewer was disconnected.
+
 **Host-owned source input:** A defined `dataSource` takes precedence over `table` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels

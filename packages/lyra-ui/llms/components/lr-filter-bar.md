@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 30 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 31 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `controls`: `--lr-filter-bar-gap`; `end`: `--lr-filter-bar-gap`; `field`: `--lr-filter-bar-field-basis`; `filter-control-start`: `--lr-filter-bar-control-start-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -32,14 +32,14 @@ chip-only definition requires neither options nor an adapter — a stable filter
 the whole schema, since a malformed `formatValue`/`isEmpty` still has a correct fallback and so is
 guarded where it is used rather than rejected outright.
 
-**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` and `<lr-chip>`/`<lr-chip-group>` up front
-and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
+**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` up front. It
+registers `<lr-chip>`/`<lr-chip-group>` when the first active-filter chip appears, and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
 `<lr-dropdown-item>` (the `'checkbox-menu'` branch), `<lr-date-input>`, `<lr-input>` — plus
 `<lr-spinner>` (the `loading` status) the first time a bar renders it, so a bar that only declares
 `'select'`/`'text'` filters never loads `<lr-combobox>` or `<lr-date-input>`. The control upgrades
 in place once its module resolves, and `updateComplete` waits for every registration the render
 started. The `components/layout` family barrel registers all of them up front. A consumer that
-needs every control defined synchronously, or wants no deferred imports in its graph, can import
+needs every control or the chip elements defined synchronously, or wants no deferred imports in its graph, can import
 `components/layout/filter-bar/filter-bar-register.js` instead, which registers `<lr-filter-bar>`
 and nothing else, then import each composed control's own registration entry for
 the filter `type`s actually declared:
@@ -160,7 +160,10 @@ unless the bar is disabled.
 action) rendered inside `controls`, next to the reset button. Hidden and claiming no layout
 space while nothing is slotted.
 
-**CSS parts:** `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
 `filter-control-label`, `filter-control-label-group`, `filter-control-field`,
 `filter-control-input`, `filter-control-start`, `filter-control-end`, `filter-control-listbox`,
 `filter-control-option`, `filter-control-tags`, `filter-control-tag`, `filter-control-tag-overflow`,
@@ -221,7 +224,7 @@ flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-siz
 `--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
 `end` slot, the reset button, and the loading status in the `controls` row. `--lr-filter-bar-control-height` gives every filter
-type (select, combobox, date, text and checkbox-menu) and the reset button one control height at any
+type (select, combobox, date, text, checkbox-menu and the Lyra controls of a custom filter) and the reset button one control height at any
 `size`, `--lr-filter-bar-control-font-size` sets one field font size, and `--lr-filter-bar-control-start-color` colours `[part="filter-control-start"]` start adornments across built-in filter controls (unset, field controls keep `var(--lr-color-text-quiet)` and `'checkbox-menu'` inherits its trigger button's colour); both sizing tokens are unset by default, so
 each control keeps its own tier and any value set on an ancestor through that control's own token. A
 control's own font token set on an ancestor still wins over `--lr-filter-bar-control-font-size`.

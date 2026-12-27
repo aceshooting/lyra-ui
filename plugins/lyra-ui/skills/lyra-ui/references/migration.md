@@ -662,7 +662,7 @@ hydration compares template strings.
 | `<lr-tool-result-dialog>` | `lr-close` | Close detail is now an object with reason. The notification follows the accepted state change and is not cancelable; use lr-close-request for available dismissal vetoes. |
 | `<lr-tool-select-dialog>` | `lr-change` | The change event is now a non-cancelable notification after the accepted state change. Move veto handlers to lr-change-request; preventing lr-change no longer cancels the proposal. |
 | `<lr-tool-select-dialog>` | `lr-close` | Close detail is now an object with reason. The notification follows the accepted state change and is not cancelable; use lr-close-request for available dismissal vetoes. |
-| `<lr-tour>` | `lr-tour-end` | Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-tour-end-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed. |
+| `<lr-tour>` | `lr-tour-end` | Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-close-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed. |
 
 The following aliases were still published in Lyra 21 and are removed in Lyra 22. They are
 reported without rewriting: move listeners and matching removals together, preserve unrelated
@@ -1603,9 +1603,9 @@ hydration compares template strings.
 ## Migrating from Lyra 26 to Lyra 27 (`--origin=lyra-v26`)
 
 Lyra 26 minor releases and Lyra 27 rename some Lyra-only attributes, properties, events, CSS parts,
-custom properties and slots. Previous names still supported by the installed release are deprecated aliases.
-A removal floor is not an automatic removal date. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
-Run the CLI of the installed package after upgrading, within Lyra 26 or to Lyra 27. It
+custom properties and slots. Old names that Lyra 27 replaced with an alias still work and are deprecated.
+Removed events, exports and keys, listed below, do not work in Lyra 27. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
+Run the CLI of Lyra 27 after upgrading; an earlier version may not know this origin. It
 applies only the entries the installed release ships, so running it again after a later upgrade
 picks up the rest:
 
@@ -1622,7 +1622,7 @@ selectors that name the component; and calls rooted at `querySelector('lr-…')`
 other component already dispatches the new name, and an unowned listener or any custom-property
 use only when, in addition, every component with the old name renamed it the same way and the
 scanned code never dispatches the old name itself. Everything else is reported with a location;
-the old name keeps working meanwhile.
+an alias keeps working meanwhile, a removed event or export does not.
 
 | Code | Reported when |
 |---|---|
@@ -1701,9 +1701,9 @@ markers inside loops, and stylesheet rules that set an input or a shared output 
 ## Migrating from Lyra 31 to Lyra 32 (`--origin=lyra-v31`)
 
 Lyra 31 minor releases and Lyra 32 rename some Lyra-only attributes, properties, events, CSS parts,
-custom properties and slots. Previous names still supported by the installed release are deprecated aliases.
-A removal floor is not an automatic removal date. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
-Run the CLI of the installed package after upgrading, within Lyra 31 or to Lyra 32. It
+custom properties and slots. Old names that Lyra 32 replaced with an alias still work and are deprecated.
+Removed events, exports and keys, listed below, do not work in Lyra 32. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
+Run the CLI of Lyra 32 after upgrading; an earlier version may not know this origin. It
 applies only the entries the installed release ships, so running it again after a later upgrade
 picks up the rest:
 
@@ -1720,7 +1720,7 @@ selectors that name the component; and calls rooted at `querySelector('lr-…')`
 other component already dispatches the new name, and an unowned listener or any custom-property
 use only when, in addition, every component with the old name renamed it the same way and the
 scanned code never dispatches the old name itself. Everything else is reported with a location;
-the old name keeps working meanwhile.
+an alias keeps working meanwhile, a removed event or export does not.
 
 | Code | Reported when |
 |---|---|
@@ -1900,9 +1900,9 @@ reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVI
 ## Migrating from Lyra 32 to Lyra 33 (`--origin=lyra-v32`)
 
 Lyra 32 minor releases and Lyra 33 rename some Lyra-only attributes, properties, events, CSS parts,
-custom properties and slots. Previous names still supported by the installed release are deprecated aliases.
-A removal floor is not an automatic removal date. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
-Run the CLI of the installed package after upgrading, within Lyra 32 or to Lyra 33. It
+custom properties and slots. Old names that Lyra 33 replaced with an alias still work and are deprecated.
+Removed events, exports and keys, listed below, do not work in Lyra 33. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
+Run the CLI of Lyra 33 after upgrading; an earlier version may not know this origin. It
 applies only the entries the installed release ships, so running it again after a later upgrade
 picks up the rest:
 
@@ -1919,7 +1919,7 @@ selectors that name the component; and calls rooted at `querySelector('lr-…')`
 other component already dispatches the new name, and an unowned listener or any custom-property
 use only when, in addition, every component with the old name renamed it the same way and the
 scanned code never dispatches the old name itself. Everything else is reported with a location;
-the old name keeps working meanwhile.
+an alias keeps working meanwhile, a removed event or export does not.
 
 | Code | Reported when |
 |---|---|
@@ -1965,9 +1965,9 @@ reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVI
 ## Migrating from Lyra 38 to Lyra 39 (`--origin=lyra-v38`)
 
 Lyra 38 minor releases and Lyra 39 rename some Lyra-only attributes, properties, events, CSS parts,
-custom properties and slots. Previous names still supported by the installed release are deprecated aliases.
-A removal floor is not an automatic removal date. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
-Run the CLI of the installed package after upgrading, within Lyra 38 or to Lyra 39. It
+custom properties and slots. Old names that Lyra 39 replaced with an alias still work and are deprecated.
+Removed events, exports and keys, listed below, do not work in Lyra 39. Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.
+Run the CLI of Lyra 39 after upgrading; an earlier version may not know this origin. It
 applies only the entries the installed release ships, so running it again after a later upgrade
 picks up the rest:
 
@@ -1984,7 +1984,7 @@ selectors that name the component; and calls rooted at `querySelector('lr-…')`
 other component already dispatches the new name, and an unowned listener or any custom-property
 use only when, in addition, every component with the old name renamed it the same way and the
 scanned code never dispatches the old name itself. Everything else is reported with a location;
-the old name keeps working meanwhile.
+an alias keeps working meanwhile, a removed event or export does not.
 
 | Code | Reported when |
 |---|---|
@@ -2071,6 +2071,7 @@ hydration compares template strings.
 | `<lr-gauge>` | property | `showThresholds` | `withThresholds` | Rewritten where the component is proven |
 | `<lr-key-value-input>` | attribute | `allow-reorder` | `reorderable` | Rewritten where the component is proven |
 | `<lr-key-value-input>` | property | `allowReorder` | `reorderable` | Rewritten where the component is proven |
+| `<lr-key-value-input>` | slot | `error-text` | `error` | Rewritten where the component is proven |
 | `<lr-lite-chart>` | attribute | `scale` | `scale-type` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-lite-chart>` | property | `scale` | `scaleType` | Rewritten where the component is proven |
 | `<lr-log-viewer>` | attribute | `show-sources` | `without-sources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
@@ -2086,6 +2087,7 @@ hydration compares template strings.
 | `<lr-prompt-input>` | property | `readOnly` | `readonly` | Rewritten where the component is proven |
 | `<lr-rich-text-editor>` | attribute | `input-rules` | `without-input-rules` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-rich-text-editor>` | property | `inputRules` | `withoutInputRules` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-search-query-input>` | slot | `error-text` | `error` | Rewritten where the component is proven |
 | `<lr-section-nav>` | attribute | `open-details` | `without-open-details` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-section-nav>` | property | `openDetails` | `withoutOpenDetails` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-sequence-playback>` | attribute | `autoplay-interval` | `interval-ms` | Rewritten on the component; selectors reported (not reflected) |
@@ -2112,6 +2114,8 @@ hydration compares template strings.
 | `<lr-transfer-list>` | attribute | `show-counts` | `without-counts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-transfer-list>` | property | `allowReorder` | `reorderable` | Rewritten where the component is proven |
 | `<lr-transfer-list>` | property | `showCounts` | `withoutCounts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-transfer-list>` | slot | `error-text` | `error` | Rewritten where the component is proven |
+| `<lr-tree-select>` | slot | `error-text` | `error` | Rewritten where the component is proven |
 | `<lr-waterfall-chart>` | attribute | `selected-id` | `selected-key` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-waterfall-chart>` | attribute | `show-connectors` | `without-connectors` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-waterfall-chart>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
@@ -2121,6 +2125,10 @@ hydration compares template strings.
 | `<lr-waterfall-chart>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
 | `<lr-waterfall-chart>` | property | `showValues` | `withoutValues` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 
+| Component | Attribute | Default changed in Lyra 39 (reported where the attribute is absent, never inserted) |
+|---|---|---|
+| `<lr-agent-workspace>` | `without-images` | Images in the built-in messages show their alternative text instead of loading. Set without-images="false" only when you trust the messages, or without-images to accept the new default. |
+
 | Component | Attribute | Inserted when absent to keep the Lyra 38 default |
 |---|---|---|
 | `<lr-agent-workspace>` | `streaming-render` | `streaming-render="plain"` |
@@ -2129,6 +2137,7 @@ hydration compares template strings.
 | `<lr-html-viewer>` | `links` | `links="off"` |
 | `<lr-markdown>` | `streaming-render` | `streaming-render="plain"` |
 | `<lr-markdown-core>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-mcp-app>` | `protocol` | `protocol="legacy"` |
 | `<lr-message-parts>` | `streaming-render` | `streaming-render="plain"` |
 | `<lr-native-time-input>` | `appearance` | `appearance="filled-outlined"` |
 | `<lr-streaming-text>` | `streaming-render` | `streaming-render="plain"` |
@@ -2137,32 +2146,45 @@ hydration compares template strings.
 | Component | Event | Detail change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
 | `<lr-action-bar>` | `lr-clear` | lr-clear is now a non-cancelable notification emitted after clearing is accepted; move preventDefault() to lr-clear-request. |
-| `<lr-action-bar>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } (LyraActionBarCloseDetail) instead of null; move preventDefault() to lr-close-request. |
+| `<lr-action-bar>` | `lr-hide` | detail now carries { reason } (LyraActionBarCloseDetail) instead of null. The event stays non-cancelable; the new lr-close-request can keep the bar open. |
+| `<lr-action-bar>` | `lr-show` | lr-show fires before the bar opens and can be canceled; it was a notification after opening. Move code that needs the open bar to lr-after-show. |
 | `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
 | `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
+| `<lr-combobox>` | `lr-filter` | Read detail.query; detail.value is deprecated and carries the same text. |
+| `<lr-comment-thread>` | `lr-thread-resolve` | lr-thread-resolve is now a non-cancelable notification after the thread is resolved or reopened; move preventDefault() to lr-thread-resolve-request. |
 | `<lr-country-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-currency-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-data-grid>` | `lr-activate` | detail.value is now 1-based (matching lr-pagination and lr-data-grid.page) instead of 0-based. |
 | `<lr-data-grid>` | `lr-before-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
 | `<lr-data-grid>` | `lr-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
+| `<lr-data-grid>` | `lr-request` | detail.page is now 1-based instead of 0-based, also in the mirrored request event. detail.offset is unchanged: the number of rows before the page. |
 | `<lr-data-grid>` | `lr-row-expand-request` | Read detail.rowKey; detail.key was removed to match lr-table. |
 | `<lr-data-grid>` | `lr-search-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-dialog>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-document-library>` | `lr-query-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-drawer>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
+| `<lr-editable>` | `lr-cancel` | detail.previousValue is renamed to detail.draft, with the same discarded text. lr-submit keeps previousValue, so check a handler that both events share. |
 | `<lr-emoji-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-entity-dossier>` | `lr-tab-show` | Read detail.name; detail.tabId is deprecated and carries the same tab. |
 | `<lr-knowledge-base-admin>` | `lr-tab-change` | Read detail.value; detail.activeTab is deprecated and carries the same tab. |
+| `<lr-lightbox>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
+| `<lr-lite-chart>` | `lr-zoom` | lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request. |
+| `<lr-poll-status>` | `lr-poll-due` | An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches. |
 | `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
-| `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' \| 'backdrop' \| 'close-button' \| 'drag') instead of { source } with 'keyboard'/'overlay'. |
+| `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason } instead of { source }: 'escape', 'backdrop', 'close-button' or 'drag' for a user's dismissal, 'api' or the caller's own string for hide(), close(reason) and open = false. A guard that must let the application close the sheet checks the reason first. |
 | `<lr-sheet>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason }; move preventDefault() to lr-close-request. |
 | `<lr-signature-pad>` | `lr-change` | detail now carries { value } (the PNG data URL, or '' when cleared) instead of null. |
 | `<lr-table>` | `lr-filter-change` | Read detail.query; detail.filterText is deprecated. |
 | `<lr-thread-list>` | `lr-filter-change` | Read detail.query; detail.text is deprecated. |
 | `<lr-thread-list>` | `lr-query-change` | Read detail.query; detail.text is deprecated. |
+| `<lr-thread-list>` | `lr-source-page-change` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
+| `<lr-thread-list>` | `lr-source-page-change-request` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-time-zone-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-toast-item>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
+| `<lr-tour>` | `lr-show` | lr-tour now asks with a cancelable lr-show before it opens. A listener on an ancestor that calls preventDefault() on every lr-show also keeps a tour closed; check the event target there. |
+| `<lr-tree-select>` | `lr-change` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
+| `<lr-tree-select>` | `lr-input` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
 | `<lr-unit-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 
 The following aliases were still published in Lyra 38 and are removed in Lyra 39. They are
@@ -2173,33 +2195,54 @@ events with the same name, and check nested event targets and existing canonical
 |---|---|---|---|
 | `<lr-agent-workspace>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
 | `<lr-artifact-panel>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-bar-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-box-plot>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-bubble-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-checkbox>` | `lr-checkbox-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-checkbox-group>` | `lr-checkbox-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The boxes inside the group no longer dispatch a request of their own. |
+| `<lr-chip>` | `lr-chip-change` | `lr-change` | The replacement carries the same detail. A listener on an ancestor also receives lr-change of other controls, so check event.target. |
 | `<lr-chip>` | `lr-chip-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-commit-card>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-context-inspector>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-data-grid>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error. A failure to load the editing module fires lr-editing-error. |
 | `<lr-diagram-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
 | `<lr-diff-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Both events fired for each accepted step with the same detail; listen to lr-resize only. |
 | `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-doughnut-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-drawer>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
 | `<lr-env-list>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-eval-run>` | `lr-example-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example. |
 | `<lr-gantt>` | `lr-task-move` | `lr-task-move-request` | Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request. |
 | `<lr-gantt>` | `lr-task-progress` | `lr-task-progress-request` | Cancelable task-progress proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-progress-request. |
 | `<lr-gantt>` | `lr-task-resize` | `lr-task-resize-request` | Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request. |
+| `<lr-histogram>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-histogram-core>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-json-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-line-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-lite-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-log-viewer>` | `lr-log-copy` | `lr-copy` | lr-copy fires after a success only; a failed copy fires lr-copy-error. A handler that looked at ok needs both listeners. |
+| `<lr-log-viewer>` | `lr-log-export` | `lr-export-request` | The replacement carries the same cancelable detail. |
 | `<lr-markdown>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-markdown-core>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-message-actions>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-pdf-viewer>` | `lr-annotation-create` | `lr-annotation-create-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pdf-viewer>` | `lr-annotation-delete` | `lr-annotation-delete-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pdf-viewer>` | `lr-annotation-update` | `lr-annotation-update-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pie-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-pivot-table>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-polar-area-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-radar-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-radio>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-radio-button>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-scatter-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-scheduler>` | `lr-event-create` | `lr-event-create-request` | Cancelable event-creation proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-create-request. |
 | `<lr-scheduler>` | `lr-event-move` | `lr-event-move-request` | Cancelable event-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-move-request. |
 | `<lr-scheduler>` | `lr-event-resize` | `lr-event-resize-request` | Cancelable event-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-resize-request. |
 | `<lr-selection-toolbar>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
-| `<lr-sheet>` | `lr-request-close` | `lr-close-request` | The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener. |
+| `<lr-sheet>` | `lr-request-close` | `lr-close-request` | The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. The replacement also covers hide(), close(reason) and open = false, with 'api' or the caller's own reason. Move preventDefault() to it, and check the reason if the application must still be able to close the sheet. |
 | `<lr-split-panel>` | `lr-reposition-request` | `lr-resize-request` | Both events fired for each proposed step with the same detail. Move preventDefault() to the lr-resize-request listener. |
 | `<lr-stack-trace>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-switch>` | `lr-switch-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
@@ -2208,10 +2251,15 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-toggle-group>` | `lr-toggle-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The toggles inside the group no longer dispatch a request of their own. |
 | `<lr-tool-approval-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-call-block>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-tool-call-chip>` | `lr-tool-activate` | `lr-tool-call-chip-select` | One activation is one event; its detail also has invocationId. lr-tool-timeline keeps lr-tool-activate. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-tool-result-dialog>` | `lr-after-maximize-change` | `lr-maximize-change` | The replacement carries the same detail and is not cancelable. Code from before 22.0.0 used lr-maximize-change for the request: migrate that to lr-maximize-change-request first. |
 | `<lr-tool-result-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-result-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-tool-select-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-timeline>` | `lr-tool-approval-close` | `lr-approval-close` | The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline. |
 | `<lr-tool-timeline>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
+| `<lr-tool-timeline>` | `lr-tool-approval-open` | `lr-approval-open` | The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline. |
+| `<lr-tour>` | `lr-tour-end-request` | `lr-close-request` | The replacement carries the same cancelable { reason }. Move preventDefault() to the replacement listener. |
 | `<lr-xml-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 
 | Component | Property | Semantic change in Lyra 39 (reported, never rewritten) |
@@ -2229,40 +2277,65 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-csv-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded CSV without refetching src; assign a new src to reload. |
 | `<lr-data-grid>` | `appearance` | Deprecated alias; migrate to frame ("card" \| "plain"), where "outlined" becomes frame="card". |
 | `<lr-data-grid>` | `columns` | A row whose column uses a formatter is now exactly as high as --row-height instead of one pixel taller; content that needs more room still expands the row. |
+| `<lr-data-grid>` | `dataSource` | The page of the request that the data source receives is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
 | `<lr-data-grid>` | `page` | page is now 1-based (default 1) instead of 0-based, matching lr-table and lr-pagination; DataGridRequest.offset is (page - 1) * pageSize. |
 | `<lr-data-grid>` | `searchTerm` | Deprecated alias; migrate to query. |
+| `<lr-data-grid>` | `setState()` | A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState({ ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is. |
 | `<lr-dataset-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded dataset without refetching src (files refused as too large still refetch); assign a new src to reload. |
 | `<lr-dataset-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
 | `<lr-dataset-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
 | `<lr-dialog>` | `open` | lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
-| `<lr-docx-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-document-library>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-docx-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
 | `<lr-drawer>` | `open` | lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
 | `<lr-drilldown-panel>` | `path` | An array changed in place and assigned again is ignored: assign a new array. |
 | `<lr-drilldown-panel>` | `types` | An array changed in place and assigned again is ignored: assign a new array. |
-| `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
+| `<lr-eval-dataset>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-eval-result>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-file-input>` | `hint` | Its type no longer accepts null; write '' to clear it. |
+| `<lr-file-input>` | `label` | Defaults to '' instead of undefined, and its type no longer accepts null. Test for an empty string. |
 | `<lr-file-tree>` | `nodes` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
-| `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-flow-canvas>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-graph>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
+| `<lr-ingestion-queue>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-json-schema-viewer>` | `schema` | schema and every JsonSchemaNode sub-schema now accept boolean schemas (true or false); TypeScript code reading sub-schemas must handle booleans. |
+| `<lr-knowledge-base>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-knowledge-graph-explorer>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-markdown>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-markdown-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-mcp-app>` | `protocol` | Defaults to 'mcp-apps' instead of 'legacy'. Set protocol="legacy" for an app written against lr-mcp-tool-call, lr-mcp-send-message and postToolResult(). |
 | `<lr-menu-item>` | `variant` | Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'. |
 | `<lr-message-parts>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-native-time-input>` | `appearance` | Defaults to 'outlined' instead of 'filled-outlined', matching lr-input and lr-time-input. Set appearance="filled-outlined" to keep the previous treatment. |
+| `<lr-native-time-input>` | `max` | Its type accepts only a time string such as '09:00'; a number was never a valid limit. |
+| `<lr-native-time-input>` | `min` | Its type accepts only a time string such as '09:00'; a number was never a valid limit. |
 | `<lr-native-time-input>` | `type` | type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. |
+| `<lr-neighbor-list>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. LyraNumberInput no longer extends LyraInput, so instanceof LyraInput is now false. |
 | `<lr-openapi-viewer>` | `operationFetcher` | Each OpenapiOperationRequest.parameters entry now has the exported OpenapiOperationParameter shape with schema, style and explode fields. |
+| `<lr-openapi-viewer>` | `spec` | Links in descriptions no longer open by themselves: they dispatch the cancelable lr-link-activate. Set links="native" to open them as before. Images in descriptions are not shown. |
+| `<lr-openapi-viewer>` | `src` | Links in descriptions no longer open by themselves: they dispatch the cancelable lr-link-activate. Set links="native" to open them as before. Images in descriptions are not shown. |
 | `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false. |
+| `<lr-retrieval-results>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-spreadsheet-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded workbook without refetching src (files refused as too large still refetch); assign a new src to reload. |
 | `<lr-spreadsheet-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
 | `<lr-spreadsheet-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
 | `<lr-streaming-text>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-streaming-text-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-table>` | `expandedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `maxSelected` | Lowering it below the number of selected rows cuts the selection without lr-selection-change; read selectedRowKeys afterwards. |
 | `<lr-table>` | `recycleRows` | Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows. |
 | `<lr-table>` | `rows` | Rows with only native content are reused in place across updates by default; if code attaches DOM state or listeners to rendered rows, set without-row-reuse (withoutRowReuse) to force new rows. |
 | `<lr-table>` | `selectedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `selectionMode` | Changing it to single or none cuts the selection without lr-selection-change; read selectedRowKeys afterwards. |
+| `<lr-test-results>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-thread-list>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-time-strip>` | `segments` | --lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap. |
 | `<lr-tree>` | `data` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
+| `<lr-tree-select>` | `defaultValue` | With multiple, an array of every selected value instead of the first one. Without multiple it stays a string. |
+| `<lr-tree-select>` | `value` | With multiple, an array of every selected value instead of the first one. Without multiple it stays a string. |
 
 | Component | Kind | Deprecated name | Replacement (manual) |
 |---|---|---|---|
@@ -2283,62 +2356,62 @@ need manual inspection. Review event detail, saved preferences and selector scop
 
 | Kind | Deprecated module or name | Replacement (manual) | Removal no earlier than |
 |---|---|---|---|
-| type | `./components/data/gantt/gantt.class.js#GanttColumn` | LyraGanttColumn | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttColumnField` | LyraGanttColumnField | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttDependency` | LyraGanttDependency | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttDependencyType` | LyraGanttDependencyType | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttMoveDetail` | LyraGanttMoveDetail | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttResizeDetail` | LyraGanttResizeDetail | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttResource` | LyraGanttResource | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttScale` | LyraGanttScale | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttTask` | LyraGanttTask | 41.0.0 |
-| type | `./components/data/gantt/gantt.class.js#GanttView` | LyraGanttView | 41.0.0 |
-| type | `./components/data/scheduler/scheduler.class.js#SchedulerChangeDetail` | LyraSchedulerChangeDetail | 41.0.0 |
-| type | `./components/data/scheduler/scheduler.class.js#SchedulerCreateDetail` | LyraSchedulerCreateDetail | 41.0.0 |
-| type | `./components/data/scheduler/scheduler.class.js#SchedulerEvent` | LyraSchedulerEvent | 41.0.0 |
-| type | `./components/data/scheduler/scheduler.class.js#SchedulerView` | LyraSchedulerView | 41.0.0 |
-| type | `./components/data/sparkline/sparkline.class.js#LyraSparklineAppearance` | LyraSparklineFillStyle | 41.0.0 |
-| type | `./components/data/tile-map/tile-map.class.js#TileMapLayout` | LyraTileMapLayout | 41.0.0 |
-| type | `./components/data/tile-map/tile-map.class.js#TileMapPosition` | LyraTileMapPosition | 41.0.0 |
-| type | `./components/data/tile-map/tile-map.class.js#TileMapRegion` | LyraTileMapRegion | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripAnnotation` | LyraTimeStripAnnotation | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripBandPlacement` | LyraTimeStripBandPlacement | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripEdge` | LyraTimeStripEdge | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripHatch` | LyraTimeStripHatch | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripKind` | LyraTimeStripKind | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripLaneMode` | LyraTimeStripLaneMode | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripMark` | LyraTimeStripMark | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripMarkLabelPlacement` | LyraTimeStripMarkLabelPlacement | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionFormatter` | LyraTimeStripPositionFormatter | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionRole` | LyraTimeStripPositionRole | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripSegment` | LyraTimeStripSegment | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripStyle` | LyraTimeStripStyle | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripTable` | LyraTimeStripTable | 41.0.0 |
-| type | `./components/data/time-strip/time-strip.class.js#TimeStripTick` | LyraTimeStripTick | 41.0.0 |
-| type | `./components/layout/masonry/masonry.class.js#MasonryColumns` | LyraMasonryColumns | 41.0.0 |
-| type | `./components/layout/masonry/masonry.class.js#MasonryItemPlacement` | LyraMasonryItemPlacement | 41.0.0 |
-| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutInput` | LyraMasonryLayoutInput | 41.0.0 |
-| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutResult` | LyraMasonryLayoutResult | 41.0.0 |
-| type | `./components/layout/masonry/masonry.class.js#MasonryPacking` | LyraMasonryPacking | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeBarRun` | LyraBarcodeBarRun | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeError` | LyraBarcodeEncodeError | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeOptions` | LyraBarcodeEncodeOptions | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeResult` | LyraBarcodeEncodeResult | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeSuccess` | LyraBarcodeEncodeSuccess | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeErrorReason` | LyraBarcodeErrorReason | 41.0.0 |
-| type | `./components/media/barcode/barcode.class.js#BarcodeFormat` | LyraBarcodeFormat | 41.0.0 |
-| type | `./components/media/image-editor/image-editor.class.js#LyraImageEditorDensity` | LyraSize | 41.0.0 |
-| type | `./components/media/video/video.class.js#VideoState` | LyraVideoState | 41.0.0 |
-| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarClearReason` | LyraActionBarClearReason | 41.0.0 |
-| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarCloseReason` | LyraActionBarCloseReason | 41.0.0 |
-| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarPlacement` | LyraActionBarPlacement | 41.0.0 |
-| type | `./components/overlays/notification-list/notification-list.class.js#NotificationListItem` | LyraNotificationListItem | 41.0.0 |
-| type | `./components/overlays/notification-list/notification-list.class.js#NotificationOpenDetail` | LyraNotificationOpenDetail | 41.0.0 |
-| type | `./components/overlays/notification-list/notification-list.class.js#NotificationReadRequestDetail` | LyraNotificationReadRequestDetail | 41.0.0 |
-| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiHashHistory` | LyraOpenapiHashHistory | 41.0.0 |
-| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationFetcher` | LyraOpenapiOperationFetcher | 41.0.0 |
-| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationParameter` | LyraOpenapiOperationParameter | 41.0.0 |
-| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationRequest` | LyraOpenapiOperationRequest | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttColumn`, `./components/data`, `./components/lr-gantt.js` | LyraGanttColumn | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttColumnField`, `./components/data`, `./components/lr-gantt.js` | LyraGanttColumnField | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttDependency`, `./components/data`, `./components/lr-gantt.js` | LyraGanttDependency | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttDependencyType`, `./components/data`, `./components/lr-gantt.js` | LyraGanttDependencyType | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttMoveDetail`, `./components/data`, `./components/lr-gantt.js` | LyraGanttMoveDetail | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttResizeDetail`, `./components/data`, `./components/lr-gantt.js` | LyraGanttResizeDetail | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttResource`, `./components/data`, `./components/lr-gantt.js` | LyraGanttResource | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttScale`, `./components/data`, `./components/lr-gantt.js` | LyraGanttScale | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttTask`, `./components/data`, `./components/lr-gantt.js` | LyraGanttTask | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttView`, `./components/data`, `./components/lr-gantt.js` | LyraGanttView | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerChangeDetail`, `./components/data`, `./components/lr-scheduler.js` | LyraSchedulerChangeDetail | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerCreateDetail`, `./components/data`, `./components/lr-scheduler.js` | LyraSchedulerCreateDetail | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerEvent`, `./components/data`, `./components/lr-scheduler.js` | LyraSchedulerEvent | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerView`, `./components/data`, `./components/lr-scheduler.js` | LyraSchedulerView | 41.0.0 |
+| type | `./components/data/sparkline/sparkline.class.js#LyraSparklineAppearance`, `./components/data`, `./components/lr-sparkline.js` | LyraSparklineFillStyle | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapLayout`, `./components/data`, `./components/lr-tile-map.js` | LyraTileMapLayout | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapPosition`, `./components/data`, `./components/lr-tile-map.js` | LyraTileMapPosition | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapRegion`, `./components/data`, `./components/lr-tile-map.js` | LyraTileMapRegion | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripAnnotation`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripAnnotation | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripBandPlacement`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripBandPlacement | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripEdge`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripEdge | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripHatch`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripHatch | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripKind`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripKind | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripLaneMode`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripLaneMode | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripMark`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripMark | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripMarkLabelPlacement`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripMarkLabelPlacement | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionFormatter`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripPositionFormatter | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionRole`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripPositionRole | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripSegment`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripSegment | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripStyle`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripStyle | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripTable`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripTable | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripTick`, `./components/data`, `./components/lr-time-strip.js` | LyraTimeStripTick | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryColumns`, `./components/layout`, `./components/lr-masonry.js` | LyraMasonryColumns | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryItemPlacement`, `./components/layout`, `./components/lr-masonry.js` | LyraMasonryItemPlacement | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutInput`, `./components/layout`, `./components/lr-masonry.js` | LyraMasonryLayoutInput | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutResult`, `./components/layout`, `./components/lr-masonry.js` | LyraMasonryLayoutResult | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryPacking`, `./components/layout`, `./components/lr-masonry.js` | LyraMasonryPacking | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeBarRun`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeBarRun | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeError`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeEncodeError | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeOptions`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeEncodeOptions | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeResult`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeEncodeResult | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeSuccess`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeEncodeSuccess | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeErrorReason`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeErrorReason | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeFormat`, `./components/lr-barcode.js`, `./components/media` | LyraBarcodeFormat | 41.0.0 |
+| type | `./components/media/image-editor/image-editor.class.js#LyraImageEditorDensity`, `./components/lr-image-editor.js`, `./components/media` | LyraSize | 41.0.0 |
+| type | `./components/media/video/video.class.js#VideoState`, `./components/lr-video.js`, `./components/media` | LyraVideoState | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarClearReason`, `./components/lr-action-bar.js`, `./components/overlays` | LyraActionBarClearReason | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarCloseReason`, `./components/lr-action-bar.js`, `./components/overlays` | LyraActionBarCloseReason | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarPlacement`, `./components/lr-action-bar.js`, `./components/overlays` | LyraActionBarPlacement | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationListItem`, `./components/lr-notification-list.js`, `./components/overlays` | LyraNotificationListItem | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationOpenDetail`, `./components/lr-notification-list.js`, `./components/overlays` | LyraNotificationOpenDetail | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationReadRequestDetail`, `./components/lr-notification-list.js`, `./components/overlays` | LyraNotificationReadRequestDetail | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiHashHistory`, `./components/lr-openapi-viewer.js`, `./components/viewers` | LyraOpenapiHashHistory | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationFetcher`, `./components/lr-openapi-viewer.js`, `./components/viewers` | LyraOpenapiOperationFetcher | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationParameter`, `./components/lr-openapi-viewer.js`, `./components/viewers` | LyraOpenapiOperationParameter | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationRequest`, `./components/lr-openapi-viewer.js`, `./components/viewers` | LyraOpenapiOperationRequest | 41.0.0 |
 
 Entries no component owns. A module specifier is rewritten where it is provably an import, re-export,
 dynamic import, `require()`, CSS `@import`, `<link href>`/`<script src>` or a `node_modules/` path, and in any
@@ -2352,21 +2425,48 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | Kind | From | To | Handling |
 |---|---|---|---|
 | changed-export | `JsonSchemaNode (package root)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `JsonSchemaNode (./components/agent-tools)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/agent-tools/schema-viewer/schema-viewer.class.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/lr-json-schema-viewer.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `LyraDialogHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDialogHideDetail (./components/lr-dialog.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDialogHideDetail (./components/overlays)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDialogHideDetail (./components/overlays/dialog/dialog.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (./components/lr-lightbox.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (./components/media)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (./components/media/lightbox/lightbox.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLogCopyDetail (package root)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraLogCopyDetail (./components/data)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraLogCopyDetail (./components/data/log-viewer/log-viewer.class.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraLogCopyDetail (./components/lr-log-viewer.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraNumberInput (./components/forms)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
 | changed-export | `LyraNumberInput (./components/forms/input/number-input.class.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
 | changed-export | `LyraNumberInput (./components/lr-number-input.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
+| changed-export | `LyraPageRequest (package root)` | Changed | Reported only. pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws. |
+| changed-export | `LyraPageRequest (./data-sources.js)` | Changed | Reported only. pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws. |
+| changed-export | `LyraRecurrenceInput (./components/forms)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraRecurrenceInput (./components/forms/input/recurrence-input.class.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraRecurrenceInput (./components/lr-recurrence-input.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
-| changed-export | `LyraSheetCloseSource (package root)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
-| changed-export | `LyraSheetCloseSource (./components/lr-sheet.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
-| changed-export | `LyraSheetCloseSource (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
+| changed-export | `LyraSheetCloseSource (package root)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
+| changed-export | `LyraSheetCloseSource (./components/lr-sheet.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
+| changed-export | `LyraSheetCloseSource (./components/overlays)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
+| changed-export | `LyraSheetCloseSource (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
 | changed-export | `LyraSheetRequestCloseDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/lr-sheet.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `LyraSheetRequestCloseDetail (./components/overlays)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `OpenapiOperationRequest (package root)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/lr-openapi-viewer.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `OpenapiOperationRequest (./components/viewers)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/viewers/openapi-viewer/openapi-viewer.class.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `selectLyraLook (./theme.js)` | Changed | Reported only. Always returns a promise of the style in effect and rejects when the stylesheet fails to load. Read .look instead of .style.look, and catch the failure. |
+| deprecated-member | `LyraElement.beginAbortableLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; manage an AbortController of your own in the subclass. |
+| deprecated-member | `LyraElement.effectiveIntlLocale` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; use this.effectiveLocale with Intl. |
+| deprecated-member | `LyraElement.endAbortableLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; manage an AbortController of your own in the subclass. |
+| deprecated-member | `LyraElement.resumeInterruptedLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; restart the load in connectedCallback() of the subclass. |
+| export | `localeNativeName (package root)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
+| export | `localeNativeName (./components/media/flag/language-map.js)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
 | module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
@@ -2392,12 +2492,28 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | part | `<lr-number-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-recurrence-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-log-viewer> ::part(row)` | Target ::part(expand-button) for aria-expanded styling and review styles that assumed [part="row"] was a <button>. | Reported only. Rows are now <div> elements instead of <button> so row text can be selected, and aria-expanded moved to [part="expand-button"]. |
+| retired-export | `LyraAfterMaximizeChangeEvent (./event-classes)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
+| retired-export | `LyraAfterMaximizeChangeEvent (./events)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
+| retired-export | `LyraAnnotationDeleteEvent (./event-classes)` | Removed | Reported only. The event lr-annotation-delete is gone; import LyraAnnotationDeleteRequestEvent for lr-annotation-delete-request. |
+| retired-export | `LyraAnnotationDeleteEvent (./events)` | Removed | Reported only. The event lr-annotation-delete is gone; import LyraAnnotationDeleteRequestEvent for lr-annotation-delete-request. |
+| retired-export | `LyraAnnotationUpdateEvent (./event-classes)` | Removed | Reported only. The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request. |
+| retired-export | `LyraAnnotationUpdateEvent (./events)` | Removed | Reported only. The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraChipChangeEvent (./event-classes)` | Removed | Reported only. The event lr-chip-change is gone; import LyraChangeEvent for lr-change. |
+| retired-export | `LyraChipChangeEvent (./events)` | Removed | Reported only. The event lr-chip-change is gone; import LyraChangeEvent for lr-change. |
 | retired-export | `LyraChipToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraChipToggleRequestEvent (./events)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraDialogRequestCloseDetail (package root)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/lr-dialog.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/overlays)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/overlays/dialog/dialog.class.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseSource (package root)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/lr-dialog.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/overlays)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/overlays/dialog/dialog.class.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
 | retired-export | `LyraEventCreateEvent (./event-classes)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
 | retired-export | `LyraEventCreateEvent (./events)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
 | retired-export | `LyraEventMoveEvent (./event-classes)` | Removed | Reported only. The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request. |
@@ -2406,10 +2522,18 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | retired-export | `LyraEventResizeEvent (./events)` | Removed | Reported only. The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request. |
 | retired-export | `LyraExampleToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
 | retired-export | `LyraExampleToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraLogCopyEvent (./event-classes)` | Removed | Reported only. The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error. |
+| retired-export | `LyraLogCopyEvent (./events)` | Removed | Reported only. The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error. |
+| retired-export | `LyraLogExportEvent (./event-classes)` | Removed | Reported only. The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request. |
+| retired-export | `LyraLogExportEvent (./events)` | Removed | Reported only. The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request. |
+| retired-export | `LyraPointActivateEvent (./event-classes)` | Removed | Reported only. The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate. |
+| retired-export | `LyraPointActivateEvent (./events)` | Removed | Reported only. The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate. |
 | retired-export | `LyraRadioSelectRequestEvent (./event-classes)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraRadioSelectRequestEvent (./events)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraRepositionRequestEvent (./event-classes)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
 | retired-export | `LyraRepositionRequestEvent (./events)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
+| retired-export | `LyraRequestCloseEvent (./event-classes)` | Removed | Reported only. The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }. |
+| retired-export | `LyraRequestCloseEvent (./events)` | Removed | Reported only. The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }. |
 | retired-export | `LyraResizeInputEvent (./event-classes)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
 | retired-export | `LyraResizeInputEvent (./events)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
 | retired-export | `LyraSwitchToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
@@ -2424,12 +2548,62 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | retired-export | `LyraToggleGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraToggleToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraToggleToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToolApprovalCloseEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close. |
+| retired-export | `LyraToolApprovalCloseEvent (./events)` | Removed | Reported only. The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close. |
 | retired-export | `LyraToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
 | retired-export | `LyraToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
-| retired-member | `LyraElement.beginAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
-| retired-member | `LyraElement.effectiveIntlLocale` | Removed | Reported only. Removed from LyraElement; use this.effectiveLocale directly with Intl APIs. |
-| retired-member | `LyraElement.endAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
-| retired-member | `LyraElement.resumeInterruptedLoad` | Removed | Reported only. Removed from LyraElement; manage load retries directly in custom subclasses. |
+| retired-export | `LyraToolApprovalOpenEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open. |
+| retired-export | `LyraToolApprovalOpenEvent (./events)` | Removed | Reported only. The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open. |
+| retired-export | `LyraTourEndRequestEvent (./event-classes)` | Removed | Reported only. The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request. |
+| retired-export | `LyraTourEndRequestEvent (./events)` | Removed | Reported only. The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request. |
+| retired-export | `clearDocxDepsCache (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearDocxDepsCache (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearDocxDepsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearIcalCache (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearIcalCache (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearIcalCache (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearSheetJsCache (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `clearSheetJsCache (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `clearSheetJsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadIcal (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcal (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcal (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadSheetJs (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJs (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJs (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| slot | `<lr-native-time-input> slot="hide-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
+| slot | `<lr-number-input> slot="hide-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
+| slot | `<lr-recurrence-input> slot="hide-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
+| slot | `<lr-native-time-input> slot="show-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
+| slot | `<lr-number-input> slot="show-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
+| slot | `<lr-recurrence-input> slot="show-password-icon"` | Use lr-input for a password field, or delete the element. | Reported only. The control has no password toggle, so content in the slot is not shown. |
 
 ## Upstream compatibility spellings
 
@@ -2477,7 +2651,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-comparison>` | `<lr-image-comparer>` | `exact` | Automatic: tag and supported side-effect registration import. Before/after slotted surfaces with a keyboard-accessible range divider. |
 | `<wa-copy-button>` | `<lr-copy-button>` | `rewritten` | Automatic: tag/import plus events: wa-copy → lr-copy; events: wa-error → lr-error. |
 | `<wa-counter>` | `<lr-counter>` | `rewritten` | Automatic: tag/import plus events: wa-finish → lr-finish. |
-| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed. |
+| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, starts page, and the page in its events, at 1 instead of 0 (add 1 to a page value written for wa-data-grid; offset is unchanged), deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed. |
 | `<wa-date-input>` | `<lr-date-input>` | `warning-required` | Manual: Since 20.0.0 lr-date-input accepts the full shared LyraAppearance vocabulary (accent and plain in addition to the three upstream values). Every upstream value keeps its meaning, so migrated markup is unaffected; only exhaustive TypeScript switches over the narrower upstream union need review. Its lr-hide is cancelable except when disabling the field or making it readonly closes an open popup, which a listener cannot veto; handlers that rely on vetoing every hide need review. |
 | `<wa-date-picker>` | `<lr-date-picker>` | `rewritten` | Automatic: tag/import plus events: wa-focus-day → lr-focus-day; events: wa-view-change → lr-view-change. |
 | `<wa-details>` | `<lr-details>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show. |
@@ -2557,7 +2731,7 @@ Shoelace relationships are classified independently; a same-suffix tag is never 
 
 | From | Lyra target or candidate | Classification | Disposition |
 |---|---|---|---|
-| `<sl-alert>` | `<lr-alert>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. |
+| `<sl-alert>` | `<lr-alert>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. The default variant looks the same but reads as brand; primary is an accepted name for it. |
 | `<sl-animated-image>` | `<lr-animated-image>` | `rewritten` | Automatic: tag/import plus events: sl-error → lr-error; events: sl-load → lr-load. |
 | `<sl-animation>` | `<lr-animation>` | `rewritten` | Automatic: tag/import plus events: sl-cancel → lr-cancel; events: sl-finish → lr-finish; events: sl-start → lr-start. |
 | `<sl-avatar>` | `<lr-avatar>` | `rewritten` | Automatic: tag/import plus events: sl-error → lr-error. |

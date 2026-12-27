@@ -322,7 +322,8 @@ later-connected instance wins and the earlier peer closes structurally without a
 event. `lr-dropdown`, `showAt()` virtual surfaces, popovers in separate document/shadow roots, and
 an open ancestor popover containing the newcomer or its trigger remain independent. Re-entering
 the same `show()` or `hide()` request from its own before-event coalesces onto one transition
-promise and emits the lifecycle once.
+promise and emits the lifecycle once. The opposite request from a before-event listener abandons the
+transition, as a veto does; the last request of the listener counts.
 
 `lr-show`/`lr-hide` fire _before_ the state changes and are cancelable —
 `preventDefault()` on `lr-show` leaves the popover closed for the trigger click, `show()` and

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `katex`, `marked`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 4 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -120,9 +120,10 @@ frozen built-in snapshot; there are no module-global register/clear/get mutation
 `value`, `unit`, `variant`, `caption`, `sub`), `result-card` → `lr-result-card` (`title`),
 `result-field` → `lr-result-field` (`label`, `value`), `markdown` → `lr-markdown` (`content`),
 `image` → `lr-media-card` (`src`, `alt`, `filename`; forced `{ kind: 'image' }`). The registration
-entry defines seven of those mapped custom elements and `lr-widget-renderer`, and loads
-`lr-markdown` the first time a rendered document contains a `markdown` node; it installs no mutable
-module-global registry state.
+entry defines `lr-widget-renderer` and loads each of those eight mapped elements the first time a
+rendered document uses it; import an element's own entry when your markup uses it, or before you
+render on a server. The entry installs no mutable module-global registry state. In `markdown` nodes,
+images show their alternative text.
 
 **Events:** `lr-widget-action` — `detail: { actionId, payload, nodeId, nodeKey, nodePath }`, the single bubbling action
 channel. `lr-render-error` — `detail: { error }`, the root or a reachable nested node was
@@ -135,7 +136,10 @@ prop (so a `checked` binding reads `checked` from `{ checked, value }`), else it
 else the control's current property. The renderer never mutates caller data; assign a new `bindingState`
 value to complete the update.
 
-**CSS parts:** `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
 structural nodes only — a mapped lyra component exposes its own parts instead).
 
 For predictable rendering, documents are limited to depth 32, 5,000 nodes, and 100 properties per
@@ -174,8 +178,8 @@ const view = html`<lr-widget-renderer
 For a controlled binding, use a per-instance registry and apply the event's requested value back to
 `bindingState` (this one-field example binds `/name`). The direct class route supplies the
 default type mappings but defines only `lr-widget-renderer`; register every mapped custom element
-you use yourself. The normal `components/lr-widget-renderer.js` entry also registers the eight default mapped
-elements, so do not import it on this route.
+you use yourself. The normal `components/lr-widget-renderer.js` entry also loads the eight default mapped
+elements on first use, so do not import it on this route.
 
 ```html
 <lr-widget-renderer id="bound-widget"></lr-widget-renderer>
@@ -213,8 +217,8 @@ renderer.addEventListener("lr-widget-state-change", (event) => {
 });
 ```
 
-**Optional peer deps:** none new — the normal registration entry directly imports seven of the
-mapped components and loads `lr-markdown` on first use (`markdown` keeps its own
+**Optional peer deps:** none new — the normal registration entry loads each mapped
+component on first use (`markdown` keeps its own
 `marked`/`dompurify` optional-peer fallback). The manual class
 route supplies the same default type mappings while leaving component registration under the
 consumer's control.

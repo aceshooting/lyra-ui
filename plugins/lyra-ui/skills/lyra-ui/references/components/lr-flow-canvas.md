@@ -91,10 +91,10 @@ import type { LyraGraphSource, LyraGraphSourceQuery, LyraGraphSourceSummary,
 be a nonempty string or finite number. `records` supplies `query`, `lookup` and `locate` for the
 complete logical workflow, separately from the bounded positioned scene.
 
-**Global record navigation:** `sourcePage: number = 0` (`source-page`) is zero-based;
+**Global record navigation:** `sourcePageNumber: number = 1` (`source-page-number`) is one-based;
 `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500. Readonly
 `sourceTotal: number | null` is the accepted current record-query total, or null while unavailable
-or without a source. Size/query changes reset page zero; an out-of-range page receives at most
+or without a source. Size/query changes return to page 1; an out-of-range page receives at most
 one corrective last-page request and publishes the accepted corrected page. The navigator offers
 nodes or edges, full-source search, incident-edge scope with in/out/both direction, endpoint
 links, page entry/previous/next and global Home/End/Up/Down record navigation.
@@ -102,7 +102,7 @@ links, page entry/previous/next and global Home/End/Up/Down record navigation.
 The navigator sends `LyraGraphSourceQuery`, initially
 `{ kind: 'nodes', search: '', centerKey: null, direction: 'both', nodeTypes: [] }`.
 Search is bounded to 65,536 UTF-16 units; these controls query the whole source rather than
-filtering a loaded scene/page. `records.query({ revision, locale, signal, page, pageSize, query })`
+filtering a loaded scene/page. `records.query({ revision, locale, signal, pageNumber, pageSize, query })`
 returns `{ rows, total, summary: { nodes, edges } }`. Each row is `{ key, order, value }`, where
 `value` is `{ kind: 'node', value: FlowNode }` or `{ kind: 'edge', value: FlowEdge }` and its key is
 exactly `node:<id>` or `edge:<id>` with a nonblank original ID. Safe nonnegative canonical `order`
@@ -227,7 +227,8 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   and arrow-key navigation keep working, and the wheel and touch swipes scroll the page.
 - `panWhileReadonly: boolean = false` (attribute `pan-while-readonly`, reflected) — keeps panning on a
   `readonly` canvas: dragging the background, the wheel (with Shift, or sideways on a trackpad) and
-  the arrow keys on the viewport move over the graph and stop at its ends. Zoom and editing stay
+  the arrow keys on the viewport move over the graph and stop at its ends. The viewport is then a
+  tab stop of its own, before the nodes. Zoom and editing stay
   locked. At an end the wheel scrolls the page; with `cooperativeGestures` a vertical wheel or swipe
   always does.
 - `cooperativeGestures: boolean = false` (attribute `cooperative-gestures`, reflected) — shares
@@ -287,7 +288,7 @@ does. The width is the canvas's own allocation, not the browser window's. The li
   handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
   `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
 - Edges are not drawn or focusable, so edge labels and `lr-edge-activate` are not available. Nodes
-  cannot be dragged or connected.
+  cannot be dragged, connected or deleted.
 - The canvas takes the height of its list; an explicit outer `block-size` makes it scroll inside.
   Overlay slots move above and below the list, and slotted `lr-flow-controls` and `lr-flow-minimap`
   are hidden.
@@ -350,7 +351,9 @@ normalizes to a safe part token also exposes `node-type-{value}`. A selected nod
 With `graphSource` set, additional CSS parts are `source-navigator` (complete-source record navigation), `source-controls`
 (query and page controls), `source-records` (the bounded current page), `source-record` (one record
 with incident-edge or endpoint actions), `source-status` (record/scene loading, failure and count
-text), and `source-coverage` (accepted scene coverage relative to complete node/edge totals).
+text), and `source-coverage` (accepted scene coverage relative to complete node/edge totals). `source-status` also appears, with a retry button
+and an announcement, when the code for a source or for the automatic layout could not be loaded; the
+canvas is then framed with the positions it has.
 
 `live-region` is a visually hidden, `aria-hidden` mirror of the latest item/gesture message. The
 actual messages are flushed to the document's shared light-DOM polite sink; mount is silent, and

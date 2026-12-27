@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean, and other controls use it.
 - **Optional peers** none
-- **Themeable via** 13 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -115,6 +115,9 @@ re-dispatched (no detail) when the internal search field (only rendered while `s
 loses focus, since native focus neither bubbles nor crosses the shadow boundary.
 All three built-in columns are sortable; activating one of their headers produces that commit for
 the host to apply to its controlled `examples` array, or for the source to order its query result.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,

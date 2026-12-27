@@ -157,14 +157,14 @@ queue.addEventListener('lr-item-action', ({ detail }) => {
   empty object (`readonly [key: string]: never`); the provider owns queue order and exact total.
   A present source takes precedence over `items`, including invalid sources, which fail visibly.
   Setting `undefined` restores the existing items route and virtualization defaults.
-- `sourcePage: number = 0` (attribute `source-page`) — zero-based provider page, normalized to a
+- `sourcePageNumber: number = 1` (attribute `source-page-number`) — one-based provider page, normalized to a
   finite nonnegative safe offset for the effective page size.
 - `sourcePageSize: number = 100` (attribute `source-page-size`) — normalized to 1–500; an effective
-  size change resets page zero. Pages above `virtualizeAt` use the existing virtual list.
+  size change returns to page 1. Pages above `virtualizeAt` use the existing virtual list.
 - `readonly sourceTotal: number | null` — null without a source, while pending or after failure;
   otherwise the exact global queue total, including settled zero. The compact child pager uses
   one-based pages and unknown total `-1`, disables navigation pending/error, and contains its
-  events. A valid stale page corrects once and synchronizes `sourcePage`.
+  events. A valid stale page corrects once and synchronizes `sourcePageNumber`.
 
 Only the current bounded page is retained; source mode never normalizes the legacy inventory.
 Closed row/document display fields are frozen copies with at most 65,536 aggregate UTF-16 text

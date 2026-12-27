@@ -65,7 +65,7 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   single tab stop) rather than filter-pill chrome, use `lr-toggle` / `lr-toggle-group`.
 - `value?: string` — opaque consumer bookkeeping value, never validated or rendered by this
   component itself, only echoed back verbatim (including `undefined` if never set) in the
-  `lr-remove`, `lr-change-request` and `lr-chip-change` details; an `lr-chip-group` with a
+  `lr-remove`, `lr-change-request` and `lr-change` details; an `lr-chip-group` with a
   `selection` mode reads it to decide which chips it presses
 - `wrap: boolean = false` (reflected) — wraps `[part='label']` onto multiple lines instead of
   ellipsis-truncating it to one line. `false` (the default) reproduces the chip's original
@@ -80,7 +80,7 @@ count, preserving authored hidden/inert state and releasing departed visibility 
 Enter/Space while focused; only rendered/reachable while `removable`), `lr-change-request`
 (`detail: { value, selected }` — cancelable; fired from the native toggle button on click or
 Enter/Space with the proposed next state when toggle mode is active and `removable` is not set.
-Calling `preventDefault()` keeps the current `selected` state unchanged), then `lr-chip-change`
+Calling `preventDefault()` keeps the current `selected` state unchanged), then `lr-change`
 (`detail: { value, selected }` — non-cancelable, fired after an accepted request has changed
 `selected`; setting `selected` directly fires neither).
 
@@ -233,7 +233,8 @@ revealing or re-collapsing the excess children; fires only from that click, i.e.
 `max-visible` is actually causing an overflow state — never as a side effect of `max-visible`/
 children changing on their own), `lr-change` (`detail: { value }` — a user press changed the
 selection while `selection` is `single` or `multiple`; a `string` in `single`, a `string[]` in
-`multiple`; assigning `value` never fires it)
+`multiple`; assigning `value` never fires it). A listener that captures on an ancestor also receives
+the pressed chip's own `lr-change`; compare `event.target` with the group
 
 When collapse, `max-visible`, or controlled child removal hides the focused chip action, focus moves
 to the nearest enabled visible chip control, then the overflow disclosure, then the stable group

@@ -152,6 +152,9 @@ when no visible span carries non-empty `detail`, so `name` reclaims the free wid
 `bar`, `empty` (shown when `spans` is empty), `limit` (source or projection truncation notice), and
 `live-region`.
 
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
+
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
 or retry button), `source-status` (loading, full-source count or empty text), and `source-error`

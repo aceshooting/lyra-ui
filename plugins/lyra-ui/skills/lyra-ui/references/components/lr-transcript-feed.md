@@ -53,7 +53,9 @@ render only records them. `follow: boolean = true`
 (reflected), `withTimestamps: boolean = false` (attribute `with-timestamps`), `formatTimestamp?:
 (date: Date) => string` (attribute: false; a formatter that throws, or returns `null`/`undefined`,
 falls back to the built-in short time), `maxRenderedEntries: number = 500` (attribute
-`max-rendered-entries`) — `0` explicitly renders every entry; a positive value keeps only the newest N,
+`max-rendered-entries`) — `0` offers every entry; a positive value keeps only the newest N.
+Above 200 final entries the feed mounts only the rows near the viewport at either setting, so browser
+find-in-page, select-all and print reach just those rows,
 `sessionId: string = ''` (attribute `session-id`) — changing session identity clears finalized-ID
 announcement history and treats the new session's current entries as a silent baseline,
 `label?: string` — accessible name for the `role="log"` region. Omitting it uses the localized

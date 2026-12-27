@@ -35,7 +35,8 @@ synchronous `LyraPhoneNumberAdapter`, or lazily create one from a `libphonenumbe
 with `loadLibphonenumberAdapter()`. Without an adapter, already-international E.164 input still
 normalizes and validates; national input remains editable with `incomplete` validity. Text that
 no further digits can complete (more than 15 digits, a plus anywhere but in front, or a `+0`
-country code) is `invalid` rather than `incomplete`. The loader
+country code) is `invalid` rather than `incomplete`. Decimal digits of any script (`+٣٥٢`) become
+ASCII digits before the text reaches the adapter. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
 For `default-country`, removing the attribute safely uses the existing country fallback while
@@ -164,8 +165,8 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   copy uses the localized `phoneInputIncomplete` message. Explicit nonempty text, including the
   English default, wins verbatim; an empty override retains the localized native error reason.
   Removing the attribute restores its declared English property default and resumes localization.
-- `invalidText: string = 'The value is invalid.'` (attribute `invalid-text`) — completed-invalid
-  validation message. Omitted copy uses localized `valueInvalid`; explicit nonempty text,
+- `invalidText: string = 'Enter a valid phone number.'` (attribute `invalid-text`) — completed-invalid
+  validation message. Omitted copy uses localized `phoneInputInvalid`; explicit nonempty text,
   including the English default, wins verbatim. An empty override retains the localized native
   error reason. Removing the attribute restores its declared English property default and resumes
   localization.

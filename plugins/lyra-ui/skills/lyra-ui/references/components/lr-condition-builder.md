@@ -16,7 +16,7 @@
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies. The `limit` note also appears at that bound and at the limit of 50 nested groups.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -34,7 +34,7 @@ Each edit updates the builder once and emits one `lr-input` carrying the complet
 `{ value: ConditionBuilderValue }` snapshot. Child native `input`/`change`, prefixed value aliases
 and listbox show/hide lifecycle events from every row control and the combinator stay inside the
 builder; events from slotted consumer content pass through. The owned pickers' `lr-change-request`,
-`lr-create`, `lr-retry-request`, `lr-source-error`, `lr-chip-change` and `lr-overflow-toggle` stay
+`lr-create`, `lr-retry-request`, `lr-source-error` and `lr-overflow-toggle` stay
 inside as well. Programmatic `value` assignments remain silent. Each row control's accessible name
 carries its row number (`Field, condition 2`), adding or removing a condition is announced politely,
 and a row's validation issue is shown as the error text of the control that owns it. Row controls

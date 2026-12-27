@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 24 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -140,7 +140,8 @@ the currently focused editor.
 rendered score/category/comment control's wrapper), `error` (a field-level validation message),
 `footer`, `submit`, `skip` (only rendered when `skippable`), `empty` (shown when `keys` has no
 entries), `limit` (the notice shown when `keys` holds more than 500 valid fields), and `unsupported`
-(the fallback note for a key whose `type` is outside the three supported ones).
+(the fallback note for a key whose `type` is outside the three supported ones). `load-error` and its
+`load-retry` button appear when the code of the category controls cannot be loaded.
 
 Field-level `error` content is ordinary visible validation text, not a shadow live region. Score
 controls compose the current message into the semantic control's accessible name; category/comment

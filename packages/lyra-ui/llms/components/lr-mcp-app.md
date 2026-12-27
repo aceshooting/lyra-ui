@@ -40,7 +40,7 @@ tools use the separate app capability direction: advertising them does not grant
 and this host does not discover or invoke them.
 
 Set `protocol="legacy"` for an app written against Lyra's own nonce and port envelope, which was the
-default before 39.0.0. Only that bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, uses
+earlier default. Only that bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, uses
 `postToolResult()` and works without `hostCapabilities`. An app that speaks one protocol gets no
 answer from the other:
 

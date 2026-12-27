@@ -451,7 +451,7 @@
   `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
   `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
   `selectLyraStyleDefaults(fields?: readonly LyraStyleField[]): Promise<Readonly<LyraStyle>>`
-  `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
+  `selectLyraLook(look: LyraLookId): Promise<Readonly<LyraStyle>>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
 - **`vue-contracts`** — Vue's global component declarations by tag.

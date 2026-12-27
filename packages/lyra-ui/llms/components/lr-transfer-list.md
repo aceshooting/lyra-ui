@@ -9,6 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `allowReorder` / `allow-reorder` since `unreleased`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
 - **Deprecated property** `showCounts` / `show-counts` since `unreleased`; use property `without-counts`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 46 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -41,7 +42,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 
 ### Events
 

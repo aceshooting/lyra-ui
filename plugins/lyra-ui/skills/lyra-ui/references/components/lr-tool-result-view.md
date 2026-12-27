@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 3 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 4 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -75,6 +75,9 @@ the standard `@aceshooting/lyra-ui/components/lr-tool-result-view.js` entry regi
 children before server rendering.
 
 **Slots:** none.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base` — the root wrapper around the resolved renderer's output (or the loading/
 fallback view); it keeps `aria-busy="true"` while a lazy renderer is loading and explicitly returns

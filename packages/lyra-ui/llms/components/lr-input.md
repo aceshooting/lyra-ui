@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -53,7 +53,8 @@ an outside pointer press discards the draft cleanly without emitting events.
 field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
 `lr-number-input keypad` instead. Server-rendered markup holds the field without its pad and with the
-unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated.
+unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated. If their on-demand code cannot
+load, the field shows unformatted text, still removes the mask from what is typed, and tries again when it takes focus or reconnects.
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
@@ -66,7 +67,7 @@ Attribute `input-dir` (`'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, defaul
 
 ### Display masking and formatting hooks
 
-`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits.
+`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits. A letter or digit in the literal text (`+1 (999)`) never swallows the same character typed by the user, and text composed with an input method is formatted when the composition ends.
 
 For custom formatting rules, assign `formatValue?: (value: string) => string` and `parseValue?: (formatted: string) => string` as JavaScript properties. Both are opt-in and leave default behavior unchanged when unset.
 
@@ -294,7 +295,8 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 `prefix` (alias of `start`), `suffix` (alias of `end`),
 `clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
 `hint`/`form-control-help-text` (compatibility names on the same hint node), `error`, and
-`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`).
+`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`). When the keypad code cannot be loaded,
+`load-error` (the message) and `load-retry` (its button) take the place of the keypad.
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment
 is shown the field keeps a four-character floor; only then do the adornments shrink: each is

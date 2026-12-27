@@ -39,8 +39,8 @@ instead of guessing.
 
 - **Register one stable tag path per tag**:
   `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. Root `@aceshooting/lyra-ui`
-  registers nothing; `all.js` omits optional-peer tags (charts, maps, graphs;
-  `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`).
+  registers nothing; `all.js` registers every tag, so keep it out of production bundles
+  (`node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`).
 - **Style via tokens and the style API.** Compose look, surface, density, mode and accent via the
   style API or `data-lr-*`; tune components via documented `--lr-*` tokens
   (`node_modules/@aceshooting/lyra-ui/llms/shared/styles-and-tokens.md`, `node_modules/@aceshooting/lyra-ui/llms/tokens.md`).
@@ -73,7 +73,7 @@ Verify each name in the component file before use.
 - Hand-written byte/duration/number/relative-time text → `formatBytes` (`unitNames: 'iec'`),
   `formatDuration`, `formatNumber`, `formatRelativeTime` (`utilities/format.js`) or `lr-format-*`.
 - Timer debounce → `lr-input` `debounce` + `lr-input-settled`. Post-commit undo → cancel
-  `lr-change-request`; dismissal veto → `lr-close-request` (`lr-request-close` on dialog and drawer).
+  `lr-change-request`; dismissal veto → `lr-close-request` (dialog and drawer too; their `lr-hide` cannot be vetoed).
 - Native/hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
   group/menu/typeahead/number/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
   `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,

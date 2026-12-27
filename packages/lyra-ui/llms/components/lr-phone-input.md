@@ -35,7 +35,8 @@ synchronous `LyraPhoneNumberAdapter`, or lazily create one from a `libphonenumbe
 with `loadLibphonenumberAdapter()`. Without an adapter, already-international E.164 input still
 normalizes and validates; national input remains editable with `incomplete` validity. Text that
 no further digits can complete (more than 15 digits, a plus anywhere but in front, or a `+0`
-country code) is `invalid` rather than `incomplete`. The loader
+country code) is `invalid` rather than `incomplete`. Decimal digits of any script (`+٣٥٢`) become
+ASCII digits before the text reaches the adapter. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
 For `default-country`, removing the attribute safely uses the existing country fallback while

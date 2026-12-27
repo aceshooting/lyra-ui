@@ -78,7 +78,8 @@ value is not added as a selectable option. A caller's `setCustomValidity()` mess
 names the actual control. `placeholder` defaults to localized Select, with explicit empty strings
 preserved. `name`, `form`, `required`, `disabled`, `defaultValue`, native form submission/reset,
 fieldset disablement, `checkValidity()`, `reportValidity()` and `setCustomValidity()` follow the
-shared form contracts. `size` defaults to `m`; `clearable` defaults to `false`. `focus()`, `blur()`
+shared form contracts. `size` defaults to `m`; `withClear` (`with-clear`, reflected; `clearable` is a
+second name) defaults to `false`. `focus()`, `blur()`
 and `click()` forward to the visible control.
 
 `customError: string | null = null` (attribute `custom-error`, reflected) supplies a consumer

@@ -16,7 +16,7 @@
 
 ## `lr-tool-call-chip`
 
-Event details include `invocationId` alongside `callId` for correlation. Activation also emits `lr-tool-activate` with `{ invocationId }`.
+Event details include `invocationId` alongside `callId` for correlation.
 
 A compact inline pill representing one tool/function call an agent made mid-conversation, e.g.
 `web_search: Searching web…` with a `running` spinner. First-party invention (no Web Awesome
@@ -61,8 +61,8 @@ its content.
   `--lr-layer-dropdown`
 
 **Events:** `lr-tool-call-chip-select` (`detail: { name: string; callId: string; invocationId: string }`) — fired on
-click or Enter/Space activation of the pill, exactly once per activation. `lr-tool-activate`
-(`detail: { invocationId: string }`) identifies the activated invocation.
+click or Enter/Space activation of the pill, exactly once per activation.
+It is the only event of an activation.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` delegate to the internal native chip
 button, so programmatic focus/activation reaches the same semantic owner as pointer and keyboard

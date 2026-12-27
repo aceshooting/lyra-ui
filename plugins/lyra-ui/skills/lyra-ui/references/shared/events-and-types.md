@@ -23,7 +23,7 @@ native form events. Submit/reset buttons have no value-edit quartet. Focus/blur 
 The veto rule applies to Lyra-only request actions. Shared overlay `show`, `hide`, `after-show` and
 `after-hide` lifecycle events, and native or upstream-pinned events, retain their own contracts.
 Table resize notifications are always non-cancelable. `lr-tour-end` is a permanent,
-non-cancelable after-close notification carrying `{ reason }`; `lr-tour-end-request` is the veto point.
+non-cancelable after-close notification carrying `{ reason }`; `lr-close-request` is the veto point.
 Neither notification has a deprecation notice while the contract survives.
 
 Every one of those names is also typed — per component through its own event map, and globally
@@ -152,7 +152,8 @@ inside the synchronous handler.
   these aliases have no runtime constructor for `new` or `instanceof`.
 - **`instanceof` narrowing.** `@aceshooting/lyra-ui/event-classes` exports a class per Lyra event,
   such as `LyraStepChangeEvent` for `lr-step-change`. Each extends `LyraEvent`, a bubbling,
-  composed `CustomEvent`. Use `instanceof` to match the event name and narrow `detail`.
+  composed `CustomEvent`; the `window` style events do not bubble and are not composed. Use
+  `instanceof` to match the event name and narrow `detail`.
 
   ```ts
   import { LyraChangeEvent } from "@aceshooting/lyra-ui/event-classes";
@@ -167,6 +168,10 @@ inside the synchronous handler.
   tree-shakable and side-effect free. Components never import them. Their names match the
   aliases in `@aceshooting/lyra-ui/events`, so choose one subpath per file. Events from elements
   adopted by another window retain its `CustomEvent` constructor and still match.
+- **Style events on `window`.** The style functions, the page bootstrap and `lr-style-panel` dispatch
+  `lr-style-change` (`detail: { style, changed }`) and `lr-style-fallback`
+  (`detail: { axis, requested, applied, error? }`). Their classes are `LyraStyleChangeEvent` and
+  `LyraStyleFallbackEvent`; `@aceshooting/lyra-ui/theme.js` exports `LyraStyleEventMap`.
 - **Shared names.** Global entries for `lr-select`, `lr-selection-change` and other shared names
   union the dispatchers' types. To access more than their common `detail` fields, index one
   component's map.
@@ -223,7 +228,7 @@ Choose the access shape that matches the host's data:
   optional for a generic range; `LyraHierarchyView<T>` requires direct key lookup so navigation
   does not scan the collection.
 - `LyraPageSource<T, Q, Summary>` supplies globally queried pages, stable-key lookup and absolute
-  query positions. `page` is zero-based; `locate` returns a zero-based index or `null`.
+  query positions. `pageNumber` is one-based (reading `page`, its zero-based predecessor, throws); `locate` returns a zero-based index or `null`.
   `total` describes every query match, not loaded rows; group ranges describe the globally
   ordered query and facets describe the full source catalogue. A declared `Summary` is required
   in each result, while the default `undefined` summary can be omitted.
@@ -250,7 +255,7 @@ Choose the access shape that matches the host's data:
 
 Cursor binding is supported by **`lr-document-library.cursorSource` only**; the type declaration
 does not enable it on other provider components. Choose exactly one of that input and its
-counted `dataSource`. The table shows the current batch, `sourcePage` is inactive, and
+counted `dataSource`. The table shows the current batch, `sourcePageNumber` is inactive, and
 `sourceTotal` remains `null`, including at the end. No facet catalogue, match total, absolute
 membership or global selection is inferred from batches. Selected IDs are explicit unverified
 intent; page selection preserves off-page IDs and the host validates them before mutations. A

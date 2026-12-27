@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 43 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 45 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-date-picker-padding`; `next`: `--lr-date-picker-nav-hover-bg`; `previous`: `--lr-date-picker-nav-hover-bg`
 - **Documented with** `lr-date-input` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -267,7 +267,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   editable picker; readonly and disabled pickers preview no pending range or week
 
 PageUp moves to the same day of the previous month, or the nearest enabled day before it (only
-when none exists does it move forward, never back to the current day); PageDown looks forward.
+when none exists does it move forward, never back to the current day); PageDown
+looks forward, and moves back from its target only when nothing after it is enabled.
 Under `forced-colors: active` the keyboard focus ring wins over hover, press, selected, today and
 range outlines.
 
@@ -321,13 +322,14 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (43):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (45):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
 `month-select` and `year-select` (the `caption-layout` selects), `months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
 `presets` (the quick-range buttons), `preset-button` (one button, marked with `data-active` when
 active), `times` (the time-field group), `start-time` and `end-time` (the localized time fields),
+`load-error` and `load-retry` (message and button when the time fields cannot be loaded),
 `view-item-disabled`, `view-item-selected`, `view-item-today`, `view-row`, `weekday`, `weekdays`,
 `weeknumber`, and `weeknumbers`. Lyra additionally retains the existing `week` part.
 
@@ -517,7 +519,8 @@ bubbling, composed, and non-cancelable. `show()` and `hide()` emit cancelable `l
 `lr-after-show`/`lr-after-hide` are non-cancelable and fire after rendering and popup animations
 settle. A close forced by disabling `lr-date-input` (directly or through a `<fieldset>`) or making
 it `readonly` still emits `lr-hide`, but non-cancelable, so a listener cannot hold the calendar open
-over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-invalid` **is**
+over a control that can no longer be used. An opening that `lr-show` announced also reports a
+non-cancelable `lr-hide` when the field is removed, without `lr-after-hide`. `lr-clear` is non-cancelable. `lr-invalid` **is**
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
 `reportValidity()`'s focus/scroll of this control, without making the control valid — see [The
 validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
@@ -542,20 +545,22 @@ rather than collapsing the field.
 exposes its validity states. The host carries `data-invalid` while it is invalid after interaction,
 the attribute every Lyra field publishes next to `:state(user-invalid)`.
 
-**CSS parts (21):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
+**CSS parts (23):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
 (forwarded from the nested `lr-date-picker` via `exportparts`, so the quick-range row is styleable
 from outside), `end`, `expand-button`,
 `expand-icon`, `form-control`, `form-control-input`, `form-control-label`, `hint`, `input`,
 `input-wrapper`, `popup`, `range-separator`, `segment`, `segment-literal`, `start`, permanent
 compatibility name `base` (a nested wrapper inside `date-input`), and permanent compatibility name
 `label` (the inner label-content wrapper inside `form-control-label`). Lyra additionally retains
-`error`. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
+`error`, and `load-error` with its `load-retry` button, shown in the popup when the calendar code
+cannot be loaded. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
 names Web Awesome's date input exports, which exist only while the calendar is rendered:
 `date-picker__date-picker`, `date-picker__day`, `date-picker__day-disabled`,
 `date-picker__day-label`, `date-picker__day-outside`, `date-picker__day-placeholder`,
 `date-picker__day-range-end`, `date-picker__day-range-inner`, `date-picker__day-range-preview`,
 `date-picker__day-range-start`, `date-picker__day-selected`, `date-picker__day-today`,
 `date-picker__day-weekend`, `date-picker__footer`, `date-picker__grid`, `date-picker__header`,
+`date-picker__load-error`, `date-picker__load-retry`,
 `date-picker__month`, `date-picker__month-label`, `date-picker__months`, `date-picker__next`,
 `date-picker__previous`, `date-picker__title`, `date-picker__view-cell`, `date-picker__view-grid`,
 `date-picker__view-item`, `date-picker__view-item-disabled`, `date-picker__view-item-selected`,

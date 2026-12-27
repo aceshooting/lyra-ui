@@ -87,7 +87,7 @@ adornments. `accessibleLabel=null` (attribute `aria-label`) overrides the actual
 otherwise labels or the localized Country, Time zone or Unit name apply. External
 `aria-labelledby` and `aria-describedby` relationships are forwarded to the control.
 `placeholder` defaults to localized Select; an explicit empty string stays empty.
-`size='m'`, `clearable=false`, `topLayer=false` (`top-layer`), and optional
+`size='m'`, `withClear=false` (`with-clear`, reflected; `clearable` is a second name), `topLayer=false` (`top-layer`), and optional
 `positioningStrategy: 'fixed' | 'absolute'` (`positioning-strategy`) follow the select contract.
 An omitted positioning strategy inherits `--lr-positioning-strategy`, else both modes use `absolute`.
 The filter control (`lr-combobox`) loads the first time `searchable` is enabled, so a plain picker

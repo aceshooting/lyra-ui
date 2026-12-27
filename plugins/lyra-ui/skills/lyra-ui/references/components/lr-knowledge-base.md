@@ -26,14 +26,14 @@ per-row create/sync/pause/delete requests. Composes `lr-table`, `lr-badge`, `lr-
 (attribute: false) takes precedence over `sources`. Only `undefined` restores the current legacy
 array; invalid defined providers, including untyped null, fail visibly. The provider stays
 caller-owned by identity, with an immutable revision and records for that revision.
-`sourcePage: number = 0` (`source-page`) is zero-based; `sourcePageSize: number = 100`
+`sourcePageNumber: number = 1` (`source-page-number`) is one-based; `sourcePageSize: number = 100`
 (`source-page-size`) normalizes to 1–500. Readonly `sourceTotal: number | null` is the accepted
 global total, or null outside source mode and while the current provider page is pending or failed.
 Page indices truncate/clamp to a safe nonnegative offset; nonfinite page/size inputs use 0/100.
-Page-size and accepted sort changes reset page zero. An out-of-range page receives at most one
+Page-size and accepted sort changes return to page 1. An out-of-range page receives at most one
 corrective last-page request; controlled page writes and correction emit no user page event.
 The table's compact server pagination navigates global pages; its internal one-based page-change
-event is consumed to update `sourcePage`. Legacy `sources` longer than one 100-row page get the
+event is consumed to update `sourcePageNumber`. Legacy `sources` longer than one 100-row page get the
 table's client pagination, and switching between the two routes shows the incoming route's own
 page. The per-row `lr-dropdown` lifecycle events (`lr-show`, `lr-after-show`, `lr-hide`,
 `lr-after-hide`) stay inside the component; a menu whose row is no longer current does not open.
@@ -67,7 +67,7 @@ inventory.dataSource = provider;
   readonly attention: number;
 }`
 
-`query({ revision, locale, signal, page, pageSize, query })` returns a promise for
+`query({ revision, locale, signal, pageNumber, pageSize, query })` returns a promise for
 `{ rows, total, summary }`; each row is `{ key, order, value: KnowledgeSource }`.
 The revision is a nonempty string or finite number. Counts/orders are safe nonnegative integers,
 `key === value.id` is nonblank, and keys/orders are unique within a page. Rows must exactly fill
@@ -105,7 +105,7 @@ newly assigned provider. The table's original
 cancelable `lr-sort-request { phase: 'request', sortKey, sortDir }` and accepted
 `lr-sort { phase: 'commit', sortKey, sortDir }` bubble once with their frozen readonly detail.
 A veto prevents a query change. Only a current accepted commit updates the global server order
-and resets page zero; synchronous source/page replacement prevents an obsolete commit from
+and returns to page 1; synchronous source/page replacement prevents an obsolete commit from
 changing the replacement view. These headers remain unsortable in the legacy route.
 
 Pending and failed pages clear accepted rows/counts and show localized `source-status`, including

@@ -27,7 +27,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 A locale-aware segmented field and column picker mirroring `wa-time-input`. Its wire and submitted
 value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when seconds are visible.
 Locale changes segment order, separators, digits, and day-period labels — never the wire value.
-Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
+Typing accepts decimal digits of any script and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
 An incomplete draft remains visible for editing but submits `''` and raises `badInput`. When a
 locale, `hour-format` or `step` change hides the only blank segment, the displayed complete time
@@ -123,7 +123,9 @@ opens (setting `readonly` closes an open one; the expand button is disabled) —
 fires `change` once. Entering a complete time also fires `change`.
 The aliases `lr-input` / `lr-change` carry `{ value }`. `focus` / `blur` cross the shadow boundary once.
 `lr-clear` follows activation of the clear button. Cancelable `lr-show` / `lr-hide`
-precede popup state changes; `lr-after-show` / `lr-after-hide` follow motion settlement.
+precede popup state changes; `lr-after-show` / `lr-after-hide` follow motion settlement. A close that
+disabling, `readonly`, removal or a failed placement forces still reports `lr-hide`, not cancelable,
+and then `lr-after-hide`, except after removal.
 `lr-invalid` follows a failed validity check.
 The hidden native autofill seam treats an intentional empty `input` followed by `change` as a
 single clear transaction, emitting `input`, `lr-input`, `change`, then `lr-change` exactly once.

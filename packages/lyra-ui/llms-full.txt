@@ -204,9 +204,10 @@ The entry points, then:
 - **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
   366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
   be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
-  page, and shows its localized fallback when they are missing. A bundler that treats an unresolved
-  dynamic import as an error needs the missing peers marked as external. It is the one import that defeats tree-shaking, so
-  prefer tag imports for smaller bundles.
+  page, and shows its localized fallback when they are missing. Vite, esbuild and
+  webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
+  package needs the peers installed or marked as external. It is the one import that defeats
+  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -397,6 +398,8 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
+- `start()` and `discover()` accept the document of a same-origin iframe: the loader runs a copy of
+  itself in that frame. They reject when the frame's CSP or `sandbox` refuses scripts.
 - Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
   descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
   `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
@@ -411,7 +414,7 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
 and `stop()`. It independently loads known tags for component splitting; granular imports stay
 independent. Importing it has no side effects or registrations.
 
-- `discover()` scans once. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
+- `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or
@@ -424,7 +427,7 @@ independent. Importing it has no side effects or registrations.
   `start()` preflights its currently rendered tree and rejects a traversal-limit failure before
   loading it. Newly rendered shadow content remains under the same cumulative ceilings, but a
   failure found there necessarily follows the parent definition that rendered it.
-- Defining a tag first defines the children it composes, the same set its granular `lr-<tag>.js`
+- Defining a tag first defines the children it composes and that `optionalPeers` allows, the same set its granular `lr-<tag>.js`
   entry registers, so a host can rely on them during its first update. A child whose import fails
   is left to ordinary discovery, which reports and retries it once the host renders it.
 - A discovered element carries `data-lr-autoload-pending` until its class is defined and its first
@@ -444,7 +447,7 @@ independent. Importing it has no side effects or registrations.
   group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
   `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
   holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
-  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `chart.js` (`lr-box-plot` also needs `@sgratzl/chartjs-chart-boxplot`), and Markdown tags need only `marked` and `dompurify`. Each component's page in
   `llms/components/` lists its needed peers first and the extra ones after them. The list selects
   tags, not imports: a loaded component still tries an extra peer when its feature is used, and
   falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
@@ -722,7 +725,8 @@ inside the synchronous handler.
   these aliases have no runtime constructor for `new` or `instanceof`.
 - **`instanceof` narrowing.** `@aceshooting/lyra-ui/event-classes` exports a class per Lyra event,
   such as `LyraStepChangeEvent` for `lr-step-change`. Each extends `LyraEvent`, a bubbling,
-  composed `CustomEvent`. Use `instanceof` to match the event name and narrow `detail`.
+  composed `CustomEvent`; the `window` style events do not bubble and are not composed. Use
+  `instanceof` to match the event name and narrow `detail`.
 
   ```ts
   import { LyraChangeEvent } from "@aceshooting/lyra-ui/event-classes";
@@ -737,6 +741,10 @@ inside the synchronous handler.
   tree-shakable and side-effect free. Components never import them. Their names match the
   aliases in `@aceshooting/lyra-ui/events`, so choose one subpath per file. Events from elements
   adopted by another window retain its `CustomEvent` constructor and still match.
+- **Style events on `window`.** The style functions, the page bootstrap and `lr-style-panel` dispatch
+  `lr-style-change` (`detail: { style, changed }`) and `lr-style-fallback`
+  (`detail: { axis, requested, applied, error? }`). Their classes are `LyraStyleChangeEvent` and
+  `LyraStyleFallbackEvent`; `@aceshooting/lyra-ui/theme.js` exports `LyraStyleEventMap`.
 - **Shared names.** Global entries for `lr-select`, `lr-selection-change` and other shared names
   union the dispatchers' types. To access more than their common `detail` fields, index one
   component's map.
@@ -2834,14 +2842,15 @@ bundled Shadcn look appears and the saved choice stays available for retry.
 `await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
 place until the new stylesheet loads, then resolves with the style in effect. It rejects when the
 stylesheet fails to load, with `axis: 'look'` on the error. When a newer choice arrives during the
-load, the older promise resolves with the newer style, so compare its `look` with the one you asked for:
+load, the older promise resolves with the style in effect at that moment: the newer look, or the
+previous one while the newer stylesheet still loads. Compare its `look` with the one you asked for:
 
 ```js
 import { selectLyraLook } from "@aceshooting/lyra-ui/theme.js";
 
 try {
   const style = await selectLyraLook("material");
-  if (style.look === "material") showSaved(style.look); // otherwise a newer choice won
+  if (style.look === "material") showSaved(style.look); // otherwise a newer choice replaced this one
 } catch {
   showLoadError(); // the previous look is still in place
 }
@@ -3872,7 +3881,10 @@ calendar output goes through `Intl`.
 **Locale-tag identity.** Registration, active selection, `getLyraLocale()`, registry enumeration,
 component resolution and `bridgeLyraLocale()` all use the same public spelling. `_` remains an input
 alias, and structurally valid BCP-47 tags go through the platform canonicalizer, so `PT_BR` becomes
-`pt-BR` and deprecated aliases collapse onto their current tag. Private-use-only and short legacy
+`pt-BR` and deprecated aliases collapse onto their current tag. Norwegian `no` is `nb` in every
+browser, also with a region: messages registered for both tags are one catalog in which the last write
+wins, and `createLocaleLoader()` rejects a configuration with both. Keep separate messages under a tag
+of their own, such as `nb-x-general`. `nn` stays separate. Private-use-only and short legacy
 application tags that the platform canonicalizer rejects remain supported as bounded lowercase
 identities. `registerLyraLocale()` and `setLyraLocale()` reject values that are neither valid BCP-47
 nor bounded alphanumeric custom tags; an inherited invalid over-complex `locale`/`lang` safely
@@ -4497,6 +4509,11 @@ run time, so sanitized content stays unrendered rather than falling back to raw 
 | webpack, Rspack, Rollup | Builds, with an unresolved-module warning for each peer. |
 | Parcel | Fails. Alias the peer to nothing, as below. |
 
+One case needs configuration: `@aceshooting/lyra-3d` installed without `three` in an application that uses
+`<lr-graph>` or `<lr-knowledge-graph-explorer>`. The bundler follows the companion's `/graph` entry into
+`three` and fails. Mark `three` as external: esbuild `external: ['three']`, webpack and Rspack
+`externals: { three: 'three' }`. Custom node meshes and glow then fall back to the built-in drawing.
+
 For Parcel, list each peer it reports, and its subpaths, in the application's `package.json`:
 
 ```json
@@ -4636,7 +4653,9 @@ has the ordered upgrade steps and environment-specific import mapping.
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
 `@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
 `all.js`, registers the complete inventory. Defining a tag never imports its optional peers: each
-component loads its own lazily, client-side. Use the public
+component loads its own lazily, client-side. In a browser, an entry loads some elements it renders
+inside itself on first use; in Node (the `node` export condition) the same import registers them at
+once, because a synchronous server render cannot wait. Use the public
 `@aceshooting/lyra-ui/ssr.js` entry for the tested Lit SSR contract. Its exported
 `LYRA_SSR_SUPPORT_MATRIX`, `LYRA_SSR_RENDER_AND_HYDRATE_TAGS`, and
 `LYRA_SSR_CLIENT_RENDER_TAGS` classify every inventory tag exactly once:
@@ -4664,9 +4683,11 @@ reach into a shadow root until hydration adopts the layer there. Without any lin
 JavaScript, server-rendered components paint without resolved tokens, as a page without Lyra's styles
 always did.
 
-Server setup (the fallback must precede Lit's renderer):
+Server setup. Register every component the template uses before `render()`; an unregistered tag is
+written without its shadow template. The fallback must precede Lit's renderer:
 
 ```ts
+import "@aceshooting/lyra-ui/components/lr-page.js";
 import { lyraSsrElementRenderers } from "@aceshooting/lyra-ui/ssr.js";
 import { render, LitElementRenderer } from "@lit-labs/ssr";
 import { html } from "lit";
@@ -5237,15 +5258,14 @@ custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-paginat
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
-`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }],
+`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, unregistered?, localeKeys }],
 integrations: [{ entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }] }`. Every
 `entries` row describes the stable per-tag alias above and always carries `tag`. `integrations`
-lists the published integration-bridge specifiers, which install an integration — an optional-peer
-resolver, a lazy document-format registrar — without being any single component's own alias, so
-they carry no `tag`: `components/media/flag/flag-peer.js`,
-`components/viewers/archive-viewer/archive-viewer-register.js` and
-`components/viewers/ebook-viewer/ebook-viewer-register.js`, the three imports a per-tag alias cannot
-stand in for. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
+lists every other published module below a component directory that registers elements — an
+optional-peer resolver such as `components/media/flag/flag-peer.js`, a document-format registrar such
+as `components/viewers/archive-viewer/archive-viewer-register.js`, or a separate registration module
+such as `components/conversation/agent-workspace/agent-workspace-core-register.js`. None is a
+component's own alias, so they carry no `tag`. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
 that keys `entries` by `tag` keeps working; `integrations`, `distModule`, `lazyRegisters` and
 `localeKeys` are all additive, which is why the schema version is unchanged. `registrationModule` is the `src/` path used
 internally; `distModule` is a retained published specifier and equals the stable `entry` for per-tag
@@ -5254,7 +5274,9 @@ importing `entry` defines, direct or transitive, derived from the same transitiv
 `scripts/check-component-dependencies.mjs` already performs against the real registration graph
 (not a second hand-maintained list). `lazyRegisters` is the subset of `registers` reached only
 through a lazy `import()`, defined on first use rather than when the import settles; every other
-`registers` tag is defined by then. `localeKeys` is every `LyraMessageKey` the registered tags can
+`registers` tag is defined by then. An `entries` row has `unregistered` when the element can render a
+tag that its entry never defines: `lr-menu-item` names `lr-menu`, which the menu around it registers.
+Import such a tag yourself if nothing else does. `localeKeys` is every `LyraMessageKey` the registered tags can
 reach — including a key reached only through an indirect lookup table (e.g. `lr-attachment-trigger`'s
 `{ triggerKey: 'attachmentTriggerFiles' }`-shaped map), because it reuses
 `generate-default-string-slices.mjs`'s own reachability walk rather than a literal-`localize()`-only
@@ -5464,8 +5486,11 @@ undefined, options?: FocusFormErrorOptions): boolean`.
   `prepareLyraCategoryData()`, `prepareLyraHistogram()`, `prepareLyraWordCloud()`, and
   `prepareLyraWaveform()`** — chunked, extrema-preserving overview preparation for large datasets.
   Pass `maxTotalEntries` to `prepareLyraSeriesData()` to cap combined sample and interior
-  `breakBefore` gap-separator entries to fit `<lr-lite-chart max-records>`; use
-  `countPreparedSeriesEntries()` to measure the rendered entry count. Import from
+  `breakBefore` gap-separator entries. `<lr-lite-chart max-records>` reserves two of its entries for
+  an exact point and admits at most 8,999 samples, so pass `maxTotalEntries: maxRecords - 2` and
+  verify that `countPreparedSeriesEntries()` returns no more: every series keeps at least its two
+  endpoints, which can exceed a very small cap. The count includes line-gap separators, which a bar
+  chart does not need. The lowest and highest sample of a series stay while the cap has room. Import from
   `@aceshooting/lyra-ui/utilities/data-preparation.js`.
 - **`form-associated` → `FormAssociated(Base)`**, plus `attachInternalsSafely()` and
   `createFallbackInternals()` — the mixin documented under "Form association" above, exposed so an
@@ -10158,7 +10183,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   editable picker; readonly and disabled pickers preview no pending range or week
 
 PageUp moves to the same day of the previous month, or the nearest enabled day before it (only
-when none exists does it move forward, never back to the current day); PageDown looks forward.
+when none exists does it move forward, never back to the current day); PageDown
+looks forward, and moves back from its target only when nothing after it is enabled.
 Under `forced-colors: active` the keyboard focus ring wins over hover, press, selected, today and
 range outlines.
 
@@ -10212,13 +10238,14 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (43):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (45):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
 `month-select` and `year-select` (the `caption-layout` selects), `months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
 `presets` (the quick-range buttons), `preset-button` (one button, marked with `data-active` when
 active), `times` (the time-field group), `start-time` and `end-time` (the localized time fields),
+`load-error` and `load-retry` (message and button when the time fields cannot be loaded),
 `view-item-disabled`, `view-item-selected`, `view-item-today`, `view-row`, `weekday`, `weekdays`,
 `weeknumber`, and `weeknumbers`. Lyra additionally retains the existing `week` part.
 
@@ -10408,7 +10435,8 @@ bubbling, composed, and non-cancelable. `show()` and `hide()` emit cancelable `l
 `lr-after-show`/`lr-after-hide` are non-cancelable and fire after rendering and popup animations
 settle. A close forced by disabling `lr-date-input` (directly or through a `<fieldset>`) or making
 it `readonly` still emits `lr-hide`, but non-cancelable, so a listener cannot hold the calendar open
-over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-invalid` **is**
+over a control that can no longer be used. An opening that `lr-show` announced also reports a
+non-cancelable `lr-hide` when the field is removed, without `lr-after-hide`. `lr-clear` is non-cancelable. `lr-invalid` **is**
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
 `reportValidity()`'s focus/scroll of this control, without making the control valid — see [The
 validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
@@ -10433,20 +10461,22 @@ rather than collapsing the field.
 exposes its validity states. The host carries `data-invalid` while it is invalid after interaction,
 the attribute every Lyra field publishes next to `:state(user-invalid)`.
 
-**CSS parts (21):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
+**CSS parts (23):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
 (forwarded from the nested `lr-date-picker` via `exportparts`, so the quick-range row is styleable
 from outside), `end`, `expand-button`,
 `expand-icon`, `form-control`, `form-control-input`, `form-control-label`, `hint`, `input`,
 `input-wrapper`, `popup`, `range-separator`, `segment`, `segment-literal`, `start`, permanent
 compatibility name `base` (a nested wrapper inside `date-input`), and permanent compatibility name
 `label` (the inner label-content wrapper inside `form-control-label`). Lyra additionally retains
-`error`. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
+`error`, and `load-error` with its `load-retry` button, shown in the popup when the calendar code
+cannot be loaded. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
 names Web Awesome's date input exports, which exist only while the calendar is rendered:
 `date-picker__date-picker`, `date-picker__day`, `date-picker__day-disabled`,
 `date-picker__day-label`, `date-picker__day-outside`, `date-picker__day-placeholder`,
 `date-picker__day-range-end`, `date-picker__day-range-inner`, `date-picker__day-range-preview`,
 `date-picker__day-range-start`, `date-picker__day-selected`, `date-picker__day-today`,
 `date-picker__day-weekend`, `date-picker__footer`, `date-picker__grid`, `date-picker__header`,
+`date-picker__load-error`, `date-picker__load-retry`,
 `date-picker__month`, `date-picker__month-label`, `date-picker__months`, `date-picker__next`,
 `date-picker__previous`, `date-picker__title`, `date-picker__view-cell`, `date-picker__view-grid`,
 `date-picker__view-item`, `date-picker__view-item-disabled`, `date-picker__view-item-selected`,
@@ -10670,7 +10700,8 @@ host, and its calendar and time editor render when the browser upgrades the elem
 - Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
   browser's local date and time.
 - `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
-  the epoch, counted on the wall clock of `time-zone`. Use `'any'` to allow any supported time.
+  the epoch, counted on the wall clock of `time-zone`; the clock offers the times of that day that
+  fit. Enter in a date or time field submits the form. Use `'any'` to allow any supported time.
 - `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
   form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
   support localized editing and validation, and a registered custom message locale reaches both
@@ -11721,7 +11752,8 @@ an outside pointer press discards the draft cleanly without emitting events.
 field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
 `lr-number-input keypad` instead. Server-rendered markup holds the field without its pad and with the
-unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated.
+unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated. If their on-demand code cannot
+load, the field shows unformatted text, still removes the mask from what is typed, and tries again when it takes focus or reconnects.
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
@@ -11734,7 +11766,7 @@ Attribute `input-dir` (`'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, defaul
 
 ### Display masking and formatting hooks
 
-`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits.
+`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits. A letter or digit in the literal text (`+1 (999)`) never swallows the same character typed by the user, and text composed with an input method is formatted when the composition ends.
 
 For custom formatting rules, assign `formatValue?: (value: string) => string` and `parseValue?: (formatted: string) => string` as JavaScript properties. Both are opt-in and leave default behavior unchanged when unset.
 
@@ -11962,7 +11994,8 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 `prefix` (alias of `start`), `suffix` (alias of `end`),
 `clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
 `hint`/`form-control-help-text` (compatibility names on the same hint node), `error`, and
-`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`).
+`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`). When the keypad code cannot be loaded,
+`load-error` (the message) and `load-retry` (its button) take the place of the keypad.
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment
 is shown the field keeps a four-character floor; only then do the adornments shrink: each is
@@ -12293,8 +12326,8 @@ As on the default field, `valueMissing` uses `fieldRequired`. Range and step fai
 formatting. Unparseable input uses `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
-entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
-(`ar-EG`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
+entry. Any space counts as the group of a space-grouping locale (`fr`), and decimal digits
+of any script (`١٢٣`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
 stepping and programmatic writes re-format immediately, and a locale change re-formats the shown
 value, including typed text that parsed; text that did not parse stays as typed and keeps reporting
 `badInput`. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
@@ -12514,7 +12547,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 A locale-aware segmented field and column picker mirroring `wa-time-input`. Its wire and submitted
 value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when seconds are visible.
 Locale changes segment order, separators, digits, and day-period labels — never the wire value.
-Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
+Typing accepts decimal digits of any script and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
 An incomplete draft remains visible for editing but submits `''` and raises `badInput`. When a
 locale, `hour-format` or `step` change hides the only blank segment, the displayed complete time
@@ -12610,7 +12643,9 @@ opens (setting `readonly` closes an open one; the expand button is disabled) —
 fires `change` once. Entering a complete time also fires `change`.
 The aliases `lr-input` / `lr-change` carry `{ value }`. `focus` / `blur` cross the shadow boundary once.
 `lr-clear` follows activation of the clear button. Cancelable `lr-show` / `lr-hide`
-precede popup state changes; `lr-after-show` / `lr-after-hide` follow motion settlement.
+precede popup state changes; `lr-after-show` / `lr-after-hide` follow motion settlement. A close that
+disabling, `readonly`, removal or a failed placement forces still reports `lr-hide`, not cancelable,
+and then `lr-after-hide`, except after removal.
 `lr-invalid` follows a failed validity check.
 The hidden native autofill seam treats an intentional empty `input` followed by `change` as a
 single clear transaction, emitting `input`, `lr-input`, `change`, then `lr-change` exactly once.
@@ -12756,7 +12791,7 @@ Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label
 The Lyra 7 browser-native time field preserved under an explicit tag. It shares the input
 implementation with `lr-input`, always edits a native `type="time"` input (assigning `type` is ignored), and retypes
 `min`/`max` so time-shaped attributes such as `09:00:30` are forwarded verbatim instead of parsed
-as numbers. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
+as numbers; the `min` and `max` properties take strings only, unlike those of `lr-input`. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
 use the segmented `lr-time-input` above.
 
 The `inputMinimum` and `inputMaximum` validation messages format the bound as a local clock
@@ -12880,7 +12915,8 @@ synchronous `LyraPhoneNumberAdapter`, or lazily create one from a `libphonenumbe
 with `loadLibphonenumberAdapter()`. Without an adapter, already-international E.164 input still
 normalizes and validates; national input remains editable with `incomplete` validity. Text that
 no further digits can complete (more than 15 digits, a plus anywhere but in front, or a `+0`
-country code) is `invalid` rather than `incomplete`. The loader
+country code) is `invalid` rather than `incomplete`. Decimal digits of any script (`+٣٥٢`) become
+ASCII digits before the text reaches the adapter. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
 For `default-country`, removing the attribute safely uses the existing country fallback while
@@ -13217,7 +13253,7 @@ semantics.
 - `min: number = 0`
 - `max: number = 100`
 - `start: number = 0`
-- `end: number = 100`
+- `end: number = 100` — a blank `start` or `end` attribute reads as this default, also at a form reset
 - `step: number = 1`
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (reflected) — visual size; proportionally
   scales the handle, track, and preset buttons via a single `--lr-time-range-size-scale` multiplier
@@ -14879,6 +14915,9 @@ disabled state.
 A whitespace-only host name falls back to the visible label or the localized verification-code
 name. An empty host name preserves an existing visible-label association.
 
+Typed and pasted decimal digits of any script (`١٢٣`) are read as ASCII digits; `value` holds only
+ASCII characters.
+
 The segments are **presentational**. A single real `<input>` sits transparently across them and owns
 focus, selection and the value. A native edit reveals the active segment when the row scrolls.
 The input remains the native integration point for SMS autofill
@@ -15712,7 +15751,8 @@ either holds the language, which never reaches the peer's full language table; a
 itself is a lazily imported chunk, so an editor without `syntax-highlighting` carries none of it.
 The editor falls back to the plain textarea, with no error state, when the peer is not installed
 or fails to load, the language has no grammar, or the source exceeds 8,192 UTF-16 code units
-(highlighting returns once it is back under the ceiling). Token colors follow the GitHub light
+(highlighting returns once it is back under the ceiling). Highlighting code that failed to load is
+tried again on the next focus or reconnect. Token colors follow the GitHub light
 theme and switch to its dark theme when the resolved `--lr-color-text`/`--lr-color-surface` palette
 is dark. Under `forced-colors` the layer is hidden and the textarea paints system colors. While
 highlighting, kerning and ligatures are disabled on the text layers so every glyph advance matches.
@@ -15758,7 +15798,8 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   standard and `forced-colors` palettes) and an accessible list (`part="diagnostics"`) wired into
   the textarea's `aria-describedby`. Entries with invalid lines, unsupported severities, or blank
   messages are ignored. Reassigning the same array reference after mutating it in place is ignored;
-  assign a new array to update diagnostics.
+  assign a new array to update diagnostics. The list shows the first 50; a last row
+  (`diagnostics-limit`) says so when there are more.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width
   shared by the native textarea and text measurement. Explicit property/attribute assignment wins
   over `--lr-code-editor-tab-size`; otherwise the token controls the rendered tab width. Sanitized
@@ -15833,7 +15874,8 @@ in this family uses), `editor` (the bordered frame and the single scroll viewpor
 numbers, `aria-hidden`, omitted while `withoutLineNumbers`), `diagnostic-marker` /
 `diagnostic-marker-error` / `diagnostic-marker-warning` / `diagnostic-marker-info` (gutter
 markers), `diagnostics` / `diagnostic` / `diagnostic-error` / `diagnostic-warning` /
-`diagnostic-info` / `diagnostic-line` / `diagnostic-message` (accessible diagnostic list),
+`diagnostic-info` / `diagnostic-line` / `diagnostic-message` / `diagnostics-limit` (accessible
+diagnostic list),
 `textarea`, `hint`, `error`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
@@ -16119,7 +16161,8 @@ the palette move focus with the selection it actually holds: a vetoed request le
 starting swatch.
 Also emitted are `lr-show` / `lr-after-show` and `lr-hide` / `lr-after-hide` (the panel opened
 or closed — never emitted for a declaratively-open picker's first render, nor for a close caused by
-disconnection; this panel has no opening animation, so `lr-after-hide` follows `lr-hide` in the
+disconnection; a panel that cannot be placed, or whose picker becomes disabled or readonly, closes
+and reports both hide events, `lr-hide` then not cancelable; this panel has no opening animation, so `lr-after-hide` follows `lr-hide` in the
 completed update and `lr-after-show` follows once the popup panel is placed, or in the same update
 when `inline`), and `focus`/`blur`
 (exactly one bubbling/composed native `FocusEvent` relay when focus
@@ -16680,7 +16723,8 @@ the currently focused editor.
 rendered score/category/comment control's wrapper), `error` (a field-level validation message),
 `footer`, `submit`, `skip` (only rendered when `skippable`), `empty` (shown when `keys` has no
 entries), `limit` (the notice shown when `keys` holds more than 500 valid fields), and `unsupported`
-(the fallback note for a key whose `type` is outside the three supported ones).
+(the fallback note for a key whose `type` is outside the three supported ones). `load-error` and its
+`load-retry` button appear when the code of the category controls cannot be loaded.
 
 Field-level `error` content is ordinary visible validation text, not a shadow live region. Score
 controls compose the current message into the semantic control's accessible name; category/comment
@@ -17140,6 +17184,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxFilterDetail {
     query: string;
+    value: string;
   }`
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxSourceResult {
@@ -17756,7 +17801,8 @@ value is not added as a selectable option. A caller's `setCustomValidity()` mess
 names the actual control. `placeholder` defaults to localized Select, with explicit empty strings
 preserved. `name`, `form`, `required`, `disabled`, `defaultValue`, native form submission/reset,
 fieldset disablement, `checkValidity()`, `reportValidity()` and `setCustomValidity()` follow the
-shared form contracts. `size` defaults to `m`; `clearable` defaults to `false`. `focus()`, `blur()`
+shared form contracts. `size` defaults to `m`; `withClear` (`with-clear`, reflected; `clearable` is a
+second name) defaults to `false`. `focus()`, `blur()`
 and `click()` forward to the visible control.
 
 `customError: string | null = null` (attribute `custom-error`, reflected) supplies a consumer
@@ -17973,7 +18019,7 @@ adornments. `accessibleLabel=null` (attribute `aria-label`) overrides the actual
 otherwise labels or the localized Country, Time zone or Unit name apply. External
 `aria-labelledby` and `aria-describedby` relationships are forwarded to the control.
 `placeholder` defaults to localized Select; an explicit empty string stays empty.
-`size='m'`, `clearable=false`, `topLayer=false` (`top-layer`), and optional
+`size='m'`, `withClear=false` (`with-clear`, reflected; `clearable` is a second name), `topLayer=false` (`top-layer`), and optional
 `positioningStrategy: 'fixed' | 'absolute'` (`positioning-strategy`) follow the select contract.
 An omitted positioning strategy inherits `--lr-positioning-strategy`, else both modes use `absolute`.
 The filter control (`lr-combobox`) loads the first time `searchable` is enabled, so a plain picker
@@ -18075,7 +18121,7 @@ follow the shared field contract.
 
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
-(`custom-error`), `size`, `clearable`, `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
+(`custom-error`), `size`, `withClear` (`with-clear`; `clearable` is a second name), `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
 default `'display'`), `triggerDisplay` (`trigger-display`, `'full' | 'compact'`, default `'full'`),
 `allowUnknownValue` (`allow-unknown-value`, default `false`), `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
@@ -18162,7 +18208,7 @@ follow the shared field contract.
 
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
-(`custom-error`), `size`, `clearable`, `searchable`, `topLayer` (`top-layer`),
+(`custom-error`), `size`, `withClear` (`with-clear`; `clearable` is a second name), `searchable`, `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
 Defaults and form/editing methods follow the
@@ -18425,7 +18471,8 @@ emits only `lr-change-request`/`lr-change`; persist `value` and restore it by as
 
 Parsing is lenient: the prefix's case and surrounding whitespace are ignored, `yearly`, `monthly`,
 `weekly`, `daily` and `range` are accepted as prefixes, a coarser prefix reads the period containing
-a finer date (`year:2026-11-05`), a week reads the week containing any of its days, reversed custom
+a finer date (`year:2026-11-05`), a week reads the week containing any of its days
+(cut at 0000-01-01 and 9999-12-31), reversed custom
 endpoints are swapped, and a bare `2026`, `2026-11`, `2026-11-30` or `a/b` infers its granularity.
 Anything else (impossible dates included) means no period: the trigger shows "Select period" and
 stepping is unavailable. Commits always write the canonical form.
@@ -18496,7 +18543,8 @@ granularities in menu order.
 **CSS parts:** `base` (the `role="group"`, named by a host `aria-label`, else "Period"), `previous`,
 `next`, `previous-icon`, `next-icon`, `trigger`, `label`, `caret`, `popup` (the `role="dialog"`),
 `granularities`, `granularity`, `granularity-pressed`, `panel`, `endpoint`, `endpoint-start`,
-`endpoint-end`, `date-picker`, `apply`. The composed `<lr-date-picker>` forwards its primary
+`endpoint-end`, `date-picker`, `apply`, and `load-error` with its `load-retry` button, shown when the
+calendar code cannot be loaded. The composed `<lr-date-picker>` forwards its primary
 surfaces through `exportparts` as `picker-header`, `picker-grid`, `picker-day`,
 `picker-day-selected`, `picker-day-today`, `picker-day-range-start`, `picker-day-range-end`,
 `picker-day-range-inner`, `picker-view-grid`, `picker-view-item`, and `picker-view-item-selected`;
@@ -18874,7 +18922,7 @@ are opt-in. For DOCX documents use `lr-docx-editor` from `@aceshooting/lyra-docs
 `dompurify`. Pages that never render the editor load none of them. While they load the field matches
 `:state(loading)`. If any is missing it fails closed: it shows the value as plain text with a
 localized notice, matches `:state(unavailable)`, fires `lr-editor-error`, announces once, and still
-submits the value unchanged. There is no unsanitized editing mode.
+submits the value unchanged; removing and adding the element again starts a new attempt. There is no unsanitized editing mode.
 
 **Value.** The canonical HTML the editor serializes, using only `p`, `h1`–`h6`, `blockquote`, `ul`,
 `ol`, `li`, `pre`, `code`, `hr`, `br`, `img`, `strong`, `em`, `u`, `s`, `a` and the attributes `href`,
@@ -19027,7 +19075,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `value: string | string[]` — the selection: a string in single mode, an array of every selected value in `multiple` mode. Either mode accepts a string or an array. Default `''`.
 - `defaultValue: string | string[]` (attribute `value`, reflected) — the selection a form reset restores, in the shape of `value`. The attribute names one value; assign an array for several. Default `''`.
 - `values: readonly string[]` — the selection, always as an array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
-- `defaultValues: readonly string[] | undefined` — optional reset default, always as an array. While set, it takes precedence over `defaultValue`.
+- `defaultValues: readonly string[] | undefined` — optional reset default, always as an array. While set, it takes precedence over the `value` attribute; a later `defaultValue` assignment replaces it.
 - `multiple: boolean` — enable multi-selection with checkboxes and removable chips. Default `false`.
 - `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
 - `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
@@ -19051,7 +19099,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 - `start` — decorative adornment at the inline-start of the trigger.
 - `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
 
@@ -19060,8 +19108,10 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`; `value` has the shape of the property, `values` is always an array.
 - `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
 - `lr-clear` — fired when the clear button empties the selection.
-- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup.
-- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles.
+- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup. `lr-hide` is
+  not cancelable when disabling, `readonly`, removal or a failed placement forces the close.
+- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles;
+  `lr-after-hide` does not follow a removal.
 - `lr-expand`, `lr-collapse` — fired when a branch expands or collapses with `{ id, node }`.
 - `lr-invalid` — cancelable event fired when constraint validation fails.
 - `focus`, `blur` — re-dispatched from the trigger button.
@@ -19151,7 +19201,7 @@ submit button emits `lr-search`.
 - `appearance: LyraAppearance = 'outlined'` (reflected) — `'outlined'`, `'filled-outlined'`, `'filled'`, `'plain'`, or `'accent'`.
 - `pill: boolean = false` (reflected) — Rounds the query bar and facet chips into pill shapes.
 - `readonly: boolean = false` (reflected) — Prevents editing, chip removal, clearing, and autocomplete while keeping the control focusable and submittable.
-- `maxTokens: number = 50` (attribute `max-tokens`) — Upper bound on retained tokens per query (clamped to `[1, 1000]`; blank or non-finite values default to `50`).
+- `maxTokens: number = 50` (attribute `max-tokens`) — Upper bound on retained tokens per query; terms past it are dropped from `value` too (clamped to `[1, 1000]`; blank or non-finite values default to `50`).
 - `name: string = ''` (reflected), `required: boolean = false` (reflected), `disabled: boolean = false` (reflected), `customError: string | null = null` (attribute `custom-error`, reflected), `form`, `labels`, `validity`, `validationMessage`, `willValidate`, `effectiveDisabled` — Standard `FormAssociated` surface.
 - `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `accessibleLabel: string = ''` (attribute `aria-label`).
 - Native text passthrough: `autocomplete: string = 'off'`, `inputMode` / `inputmode` (`inputmode`), `enterKeyHint` / `enterkeyhint` (`enterkeyhint`, default `'search'`), `spellcheck: boolean = false`, `autocapitalize: string = 'none'`, `autocorrect: boolean = false`.
@@ -19185,7 +19235,8 @@ submit button emits `lr-search`.
   readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
-**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`. The deprecated slot
+`error-text` is shown only while `error` is empty.
 
 **Events:**
 
@@ -19293,6 +19344,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
 - `reorderable: boolean = false` (attribute `reorderable`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
+- `spellcheck: boolean = true`, `autocapitalize: string = ''` and `autocorrect: boolean = true` — Editing hints for the key and value inputs. Set `spellcheck="false" autocapitalize="off" autocorrect="off"` for environment variables and other identifiers.
 - `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
 - `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
 - `keyPattern?: string` (attribute `key-pattern`) — Full-string ECMA-262 regular expression validated against each enabled entry's key, raising `patternMismatch` on failure.
@@ -19323,7 +19375,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 
 - `label` — Custom label content.
 - `hint` — Supporting hint content.
-- `error` — Validation error content.
+- `error` — Validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 
 ### Events
 
@@ -19422,7 +19474,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 
 ### Events
 
@@ -20109,8 +20161,7 @@ Pagination exposes the same page-local ARIA row model in client and server modes
 one; current-page display rows and expanded detail rows begin at two; a footer row, when any
 column declares `footer`, is the last row; and `aria-rowcount` covers only that page plus the
 header and footer. In server mode, `total` still drives `pageCount` and the pager, but
-does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page. Treat these
-ARIA values as page-local positions rather than as the dataset-wide total.
+does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page.
 
 Row details remain virtualized as part of their owning row's measured block. `--max-height: none`
 still opts out of row virtualization. Wide grids mount columns intersecting the inline viewport
@@ -20146,8 +20197,8 @@ changing borrowed row content or callback-dependent external state in place.
 - `maxRows: number = 10000` (`max-rows`) — client-row and tree-descendant admission limit,
   normalized to 1–100,000. Set it before assigning `data`; after raising it, reassign the source
   array to restore excluded rows. Admission reads at most `maxRows` source positions through own
-  data descriptors while preserving row object identities. Tree depth remains bounded to 64
-  descendant levels, and column definitions retain at most 10,000 entries. Controlled selected
+  data descriptors while preserving row object identities. Column definitions
+  retain at most 10,000 entries. Controlled selected
   and expanded keys remain independent of this row-admission cap.
 - `dataSource: ((request) => Promise<{ rows, total }>) | null = null` (JS-only) — providing it
   enables server behavior.
@@ -20262,7 +20313,7 @@ editing method and key works. Before then — or while neither property is set �
 inert: `startEditing()`, `undo()` and `redo()` return `false`, `pasteText()` and
 `copySelectedCells()` return `0`, `stopEditing()` returns `true`, and `canUndo`/`canRedo`/
 `editingCell` read `false`/`null`. A failed load emits `lr-editing-error` (`detail: null`, no platform text)
-once and leaves the grid read-only; clearing both properties and setting one again retries. A cell is editable when the grid sets `editable`, the row is a
+once and leaves the grid read-only; clearing both properties and setting one again, or connecting the grid again, retries. A cell is editable when the grid sets `editable`, the row is a
 root data row (nested tree rows, group, detail and footer rows stay read-only), the column has a
 `field` or `valueSetter`, and `column.editable` is not `false` (or its `(row) => boolean` callback
 returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
@@ -20360,7 +20411,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   relative dates) needs a matching `parseValue`. Paste (Ctrl/Cmd+V, with `editable`) reads `text/plain` TSV,
   else the first `text/html` table (parsed inert, text only), at most 1,000,000 characters and
   100,000 cells; one value fills the whole range, a block pastes from the range's top-left and clips
-  at the grid edge (no rows are added). Events inside an open editor stay native.
+  at the grid edge (no rows are added). A paste over these limits is refused as a whole, with a
+  localized `paste-limit` notice until the next accepted paste. Events inside an open editor stay native.
 - The editing row scrolled out of the virtual window keeps its draft (the editor returns with it
   when scrolled back) and focus moves to the `body` viewport; a data, sort, filter or column change
   that removes the editing cell cancels the edit. With `cell-selection` and `selection-mode="single"`
@@ -20530,7 +20582,7 @@ glyph the component resets; rendered only while it has a value), `first-button`,
 and `search-clear`), `search-clear` (clears the global row-search input, replacing the native
 search-cancel glyph the component resets; rendered only while it has a value),
 `select-all-checkbox`, `sort-indicator`,
-`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`.
+`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`, `paste-limit`.
 
 The numbered pager marks the applied page with `page-current`, `aria-current="page"`, and a
 solid brand fill that remains visible when focus moves elsewhere. Activating a numbered button
@@ -20641,8 +20693,7 @@ Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch
 
 `--lr-table-header-cell-padding` controls header spacing and follows `--lr-table-cell-padding`
 when unset. `--lr-table-header-white-space` accepts CSS white-space values. The default is
-`nowrap` in the standard table and `normal` in stacked layout. Both hooks leave body and footer
-cells at their own spacing and wrapping settings.
+`nowrap` in the standard table and `normal` in stacked layout. Neither changes body or footer cells.
 
 Sort/select-aware table with a bounded 100-row default page, filtering, pagination, and loading
 states. Sort requests are cancelable; accepted client requests update `sortKey`/`sortDir` and order
@@ -20676,8 +20727,8 @@ editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, fo
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
-  **`cell()` renders in the table's shadow root.** Inherited properties and custom properties
-  cross that boundary. Outer class rules cannot style cell templates. Use the table's
+  **`cell()` renders in the table's shadow root.** Inherited and custom properties
+  cross that boundary; outer class rules do not. Use the table's
   `.lr-visually-hidden` class for screen-reader-only text, for example
   ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
   Style cell content from outside with `::part()` instead —
@@ -20701,9 +20752,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   ```
   —
   `href(row) => string | undefined` makes that column's resting content a real link: a safe URL
-  wraps it in `<a part="cell-link">`, so row navigation keeps middle-click, open-in-new-tab, the
-  link context menu and a link announcement instead of a whole-row click target with no link
-  semantics. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
+  wraps it in `<a part="cell-link">`, so middle-click, open-in-new-tab, the link
+  context menu and the link announcement work. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
   content. `target` is forwarded and always adds `noopener noreferrer`; `rel` tokens merge with that
   guard and `opener` is dropped. Activating the link (click or Enter) navigates natively and does
   not emit `lr-row-activate`; clicks elsewhere in the row still do. The link takes the existing
@@ -20721,7 +20771,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   —
   `ariaLabel` overrides that column header's accessible name (applied as the `<th>`'s `aria-label`
   whenever set) — e.g. an icon-only `headerCell` with no plain-text `label` to fall back on; when
-  `label` is blank (or whitespace-only) and `ariaLabel` is also omitted, the header's accessible
+  `label` is blank and `ariaLabel` is also omitted, the header's accessible
   name falls back to `key` while the visible header itself stays blank, matching a deliberate
   icon-only column —
   `sortValue(row) => string | number | null | undefined` supplies the comparable value backing
@@ -21350,7 +21400,10 @@ from `columns`/`rows`. `error` — replaces the built-in failed-load state, incl
 button, while `error` is set. Left unfilled, the built-in `[part='error']` `<lr-empty>` renders as
 this slot's fallback content.
 
-**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
 `barValue` cell's content and bar), `bar-value` (the cell's own content), `bar` (the decorative
 `aria-hidden` bar track), `bar-fill` (the filled portion, sized by the value's share of the column
 maximum), `row-limit` (localized
@@ -22731,7 +22784,9 @@ with header `rowStart,rowEnd,columnStart,columnEnd,count,validCount,min,max,sum,
 Coordinates are half-open and zero-based; numbers are unlocalized and missing extrema/reducer
 values are blank. It performs no provider reads and is not a raw-cell export. Loading, error or
 obsolete snapshots export `''`. PNG follows the current bounded overview and existing canvas
-readiness gates. Additional parts are `source-status`, `source-error`, `source-summary`, and
+readiness gates. A failed source, or missing
+code for it, shows `source-error` with a `source-retry` button that reads the same source again. Additional
+parts are `source-status`, `source-error`, `source-retry`, `source-summary`, and
 `source-exact-window`; existing `base`, `canvas`, `cell`, `tooltip` and legend parts apply where
 rendered. The following dense matrix/calendar limits and geometry descriptions apply with
 `matrixSource` unset.
@@ -22847,7 +22902,9 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
 - `rowLabelWidth?: number | 'auto'` (attribute `row-label-width`, reflected) — width, in CSS px, of
   the **matrix** row-label gutter, or `'auto'` to measure the widest label and size the gutter to
   fit (never below the built-in `60`, never above 40% of the host width, so one long label cannot
-  squeeze out the cells it describes). Unset keeps the built-in `60`, so no existing chart reflows.
+  squeeze out the cells it describes). When labels are given but all are blank, `'auto'` removes
+  the gutter (`0`, or the target size while row selection makes it interactive); read the painted
+  offsets from `matrixGeometry`. Unset keeps the built-in `60`, so no existing chart reflows.
   Independently of this, a label too wide for the resolved gutter is truncated with an ellipsis
   rather than clipped mid-glyph — clipping read as a rendering fault, truncation reads as "there is
   more here". `cellText` still carries the full label to the tooltip and the keyboard announcement.
@@ -22857,7 +22914,9 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   11.0.0) — height, in CSS px, of the matrix column-label band, or `'auto'` to measure the labels
   and size the band to fit them. Under a non-zero `colLabelRotation` the measurement projects each
   label's width through the rotation, which is what makes a rotated axis usable without hand-tuning
-  a magic number. Never below the built-in `20`, and bounded above by a sanity ceiling so a
+  a magic number. Never below the built-in `20` while a label is painted, `0` when every label
+  that `colLabelInterval` leaves is blank (or the target size while column selection makes the band
+  interactive), and bounded above by a sanity ceiling so a
   pathological label cannot produce an absurd canvas. Note this deliberately does **not** use
   `rowLabelWidth`'s "40% of the host" rule: the row gutter steals width from the cells and so must
   be bounded relative to them, whereas the canvas simply grows taller for this band and the cells
@@ -23790,8 +23849,19 @@ from a smaller tree:
   attribute set on a branch item does not reach them, except `inert`, `hidden` and `aria-hidden`,
   which still exclude the whole subtree. `childItems()` works as before.
 - An item for an unmounted row, for example in `selectedItems`, is not in the document. Its identity
-  and your own classes and listeners on it last as long as its id stays in `data`.
+  and your own classes and listeners on it last as long as its id stays in `data`. Its `select()`,
+  `click()`, `expand()` and `collapse()` work as on a mounted row; `select()` and `click()` also
+  scroll to the row and focus it. No native `click` event is sent for it.
 - A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
+- `expandAll()` and `collapseAll()` create no items for unmounted rows, except for lazy rows without
+  children, whose items hold the request. When a listener reads `detail.item` of such an event, the
+  item is created, and it stays the same one when the row is scrolled in. `lr-node-toggle` and
+  `lr-bulk-toggle` name the rows by id, so use them when you do not need the items.
+- A lazy row keeps its pending request while it is not mounted, and when the tree passes the
+  threshold. If the tree shrinks below it, a nested loading row asks again. In an `lr-lazy-load` listener, check
+  `item.loading` and the `generation`, not `item.isConnected`.
+- A row with `inert`, `hidden` or `aria-hidden` is unmounted like any other. Keep its item, or find it
+  by id in your own data, to clear the attribute.
 - Expanding and collapsing is not animated. A motion in progress when the tree passes the threshold
   ends at once, with its `lr-after-expand` or `lr-after-collapse`.
 - Browser find-in-page finds unmounted rows (label, description and badges) in browsers that support
@@ -24531,7 +24601,7 @@ does. The width is the canvas's own allocation, not the browser window's. The li
   handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
   `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
 - Edges are not drawn or focusable, so edge labels and `lr-edge-activate` are not available. Nodes
-  cannot be dragged or connected.
+  cannot be dragged, connected or deleted.
 - The canvas takes the height of its list; an explicit outer `block-size` makes it scroll inside.
   Overlay slots move above and below the list, and slotted `lr-flow-controls` and `lr-flow-minimap`
   are hidden.
@@ -26245,7 +26315,10 @@ newer requests wait instead of overlapping it. The host owns callback cost and b
 **Slots:** `error` — replaces the nested table's built-in failed-load state, including its retry
 button, while a host or provider load error is shown.
 
-**CSS parts:** `base`, `toolbar`, `search`, `tag-filter`, `selection-bar`, `selection-count`,
+When the code of the tag filter cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `toolbar`, `search`, `tag-filter`, `selection-bar`, `selection-count`,
 `clear-selection`, `table`, `row`, `cell`, `header-cell`, `document-name`, `error-row`, `error-cell`,
 `error` (the nested table's built-in `lr-empty` host), `error-base`, `error-icon`, `error-heading`,
 `error-description`, `error-actions`, `retry-button`, `limit` (a note counting what was left out:
@@ -26411,7 +26484,7 @@ Further custom properties:
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies. The `limit` note also appears at that bound and at the limit of 50 nested groups.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -28359,7 +28432,7 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 - `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
   omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
 - `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — shows the ranked table visually, or starts it expanded when `dataTableToggle` is set
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology. In forced colors the table is always shown and the button is hidden
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in scale legend
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
@@ -28594,6 +28667,9 @@ The table shell renders on the server. Fitted chart geometry and the default exp
 
 `base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 ### Localization
 
 `dataViewTable`, `dataViewBarChart` and `dataViewPieChart` name the toggles; `dataViewViewChanged` (`Showing {view}`) is the announcement; `dataViewValueColumn` labels the picker; `dataViewOthers` names the grouped slice; `dataViewExportCsv`, `dataViewExportXlsx`, `dataViewExportSvg` and `dataViewExportPng` label the download formats. All are translated in every catalog.
@@ -28737,7 +28813,7 @@ all-day event) or an ISO date-time; a zone-less date-time is a wall time in `tim
 numeric offset makes it an instant. `end` is exclusive (an all-day event ending `2026-03-13` covers
 the days before it); without an end, or with one not after the start, an all-day event lasts one
 day and a timed event one slot. Rows without a usable `date` or a non-blank `title` are omitted.
-Input keeps the first 10,000 records by identity; at most 500 events mount per view, and a
+Input keeps the first 10,000 records by identity; at most 500 events with a visible day and hour mount per view, and a
 localized `limit` notice reports omitted input either way. Assign a new array to update. Parts of
 an event outside the visible hours are not drawn; timed events lasting several days draw one
 segment per day.
@@ -28803,7 +28879,8 @@ is midnight in `timeZone`) so the record stays all-day on the same days. Unless 
 and is announced as requested until `events`, `view`, `viewDate` or `timeZone` next changes or the
 element leaves the document; a prevented request restores the original placement and announces the
 cancellation. New `events` during a drag or keyboard pick-up keep following the same event (by
-identity, then `id`) or abandon the gesture when it is gone. A requested new event still drawn as
+identity, then `id`) and apply the change to its new time. They abandon the gesture when the event
+is gone, changes between timed and all-day, or leaves the visible hours. A requested new event still drawn as
 pending is not a record yet and cannot be picked up. A picked-up event's arrow moves stop at the
 visible hours and days; a timed move across midnight carries focus to the next day, which the
 collapsed layout then shows.
@@ -29081,7 +29158,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `entries: readonly LyraLogEntry[]` (attribute: false; defaults to `[]`; clone-owned, bounded, frozen snapshot retaining the newest entries up to `maxEntries`; reassign or use `append()` for incremental streaming updates)
 - `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
 - `search: string = ''` (attribute `search`; case-insensitive substring or safe regex when `regex` is set)
-- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too)
+- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too. A search that takes longer than one second over the retained entries falls back in the same way)
 - `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
 - `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
 - `withoutTimestamps: boolean = false` (attribute `without-timestamps`; leaves out the locale-formatted timestamps)
@@ -29470,7 +29547,9 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 - `orientation: LyraOrgChartOrientation = 'vertical'` (reflected) — `'vertical'` (top-down) or
   `'horizontal'` (inline-start to inline-end, mirrored automatically under RTL).
 - `frame: LyraFrame = 'card'` (reflected) — `'card'` or `'plain'`.
-- `selectedKey: string = ''` (attribute `selected-key`, reflected) — selected node id.
+- `selectedKey: string = ''` (attribute `selected-key`, reflected) — selected node id. Setting it moves
+  the tab stop to that card unless a card has focus: focus, and what Enter selects, stay with the
+  same person when `selectedKey` or `nodes` change.
 - `query: string = ''` — case-insensitive substring query matching name, title, department, badge,
   statusLabel, or id; highlights matches, dims non-matches, and temporarily reveals ancestors of
   matched nodes. A branch closed while the query is active stays closed until the query changes.
@@ -32360,7 +32439,8 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   row's stable reconciliation key. JS-only. Omitting it or assigning `undefined` uses the source index,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
-  position) can attach to the wrong row across a mutation.
+  position) can attach to the wrong row across a mutation. A row with its own key (from here or from the
+  source's `keyAt`) never takes over the content elements of another row while scrolling.
 - `groups?: LyraVirtualListGroup[]` (attribute: false) — renders a labeled marker at each group's
   `startIndex` as a measured virtual entry immediately before that row. Its live block size
   contributes to every following offset, so a variable-height or late-resizing marker never covers
@@ -33944,8 +34024,10 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
 **Methods:** `show(): void` opens the panel; `hide(): void` is an alias for `close()`.
 `close(reason: LyraResponsivePanelCloseReason = 'api'): void` requests a close by
 emitting `lr-close-request` with `{ reason }` before changing `open`. A listener can call `preventDefault()` to
-keep the panel open; otherwise it sets `open = false` and — only in the overlay presentation —
-returns focus to whichever element triggered the open. No-op if already closed. Built-in overlay
+keep the panel open; otherwise it sets `open = false`. The overlay presentation then returns focus
+to whichever element triggered the open. The inline presentation does so only when focus is still
+inside the panel as it closes; focus elsewhere on the page, or moved there by a listener, stays put.
+No-op if already closed. Built-in overlay
 triggers call this with `'escape'`/`'backdrop'`; a consumer's own close affordance (a footer button,
 a docked panel's own toggle) should call it directly with its own reason string.
 
@@ -34736,7 +34818,8 @@ The former dock-specific `parseLengthPx()` export is removed.
 pair, exactly as the built-in toggle does, so a consumer-owned control (in the content's own header
 row, or a rail item) keeps the panel's disclosure semantics without `collapsible`. `expand()` and
 `toggle()` return whether the panel is expanded afterwards, `collapse()` whether it is collapsed; a
-call that would not change the state emits nothing.
+call that would not change the state emits nothing. A call made by an `lr-toggle-request` listener
+answers that request: the last one decides.
 
 Events bubble and are composed, so a listener on an ancestor (for example an `lr-multi-split` that
 contains this panel and listens for its own `lr-resize-request`) should ignore events whose `target`
@@ -35311,7 +35394,8 @@ non-empty name in one document or shadow root are mutually exclusive; when an op
 `size`, or removing its attribute, normalizes to its default (property and reflected attribute
 alike); removing `summary` or `name` restores the empty default. A host `aria-describedby` describes
 the native summary and follows ids that appear or change later. A `lr-show`/`lr-hide` listener that
-disconnects or moves the element abandons the transition: nothing commits and no later event fires.
+disconnects or moves the element, or asks for the opposite state, abandons the transition: nothing
+commits and no later event fires.
 
 `lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so its
 content is not assigned, laid out, painted or exposed to assistive technology, and components inside
@@ -35889,7 +35973,8 @@ accepted records, nested arrays, and entity property maps; ignores accessors, ma
 whitespace-unstable identities, and later duplicate IDs; and bounds the retained model to 256 path
 nodes, 1,000 records per category, 256 type styles, and 128 entity properties. A localized range
 under `limit` truthfully reports source input omitted by a ceiling; a path whose bounded tail holds
-no valid node renders the empty state and announces no range.
+no valid node renders the empty state and announces no range. An entity whose properties are cut has
+its own `limit` note.
 
 The host's `strings` overrides are forwarded to the composed breadcrumb, tab group, source cards,
 document previews and entity cards, so one `.strings` assignment reaches their messages too.
@@ -35925,7 +36010,10 @@ arrowing across tabs does not request expensive categories until Enter/Space com
 `--lr-drilldown-panel-category-gap` spaces category entries (default `var(--lr-space-s)`).
 `--lr-drilldown-panel-pagination-gap` spaces the page controls (default `var(--lr-space-xs)`).
 
-**Slots:** `runs`. **CSS parts:** `base`, `breadcrumb`, `breadcrumb-item`, `breadcrumb-button`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**Slots:** `runs`. **CSS parts:** `load-error`, `base`, `breadcrumb`, `breadcrumb-item`, `breadcrumb-button`,
 `tabs`, `category`, `content`, `evidence-item`, `document-item`, `entity-item`, `pagination`,
 `pagination-summary`, `previous-button`, `next-button`, `limit`, `empty`.
 
@@ -35952,14 +36040,14 @@ chip-only definition requires neither options nor an adapter — a stable filter
 the whole schema, since a malformed `formatValue`/`isEmpty` still has a correct fallback and so is
 guarded where it is used rather than rejected outright.
 
-**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` and `<lr-chip>`/`<lr-chip-group>` up front
-and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
+**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` up front. It
+registers `<lr-chip>`/`<lr-chip-group>` when the first active-filter chip appears, and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
 `<lr-dropdown-item>` (the `'checkbox-menu'` branch), `<lr-date-input>`, `<lr-input>` — plus
 `<lr-spinner>` (the `loading` status) the first time a bar renders it, so a bar that only declares
 `'select'`/`'text'` filters never loads `<lr-combobox>` or `<lr-date-input>`. The control upgrades
 in place once its module resolves, and `updateComplete` waits for every registration the render
 started. The `components/layout` family barrel registers all of them up front. A consumer that
-needs every control defined synchronously, or wants no deferred imports in its graph, can import
+needs every control or the chip elements defined synchronously, or wants no deferred imports in its graph, can import
 `components/layout/filter-bar/filter-bar-register.js` instead, which registers `<lr-filter-bar>`
 and nothing else, then import each composed control's own registration entry for
 the filter `type`s actually declared:
@@ -36080,7 +36168,10 @@ unless the bar is disabled.
 action) rendered inside `controls`, next to the reset button. Hidden and claiming no layout
 space while nothing is slotted.
 
-**CSS parts:** `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
 `filter-control-label`, `filter-control-label-group`, `filter-control-field`,
 `filter-control-input`, `filter-control-start`, `filter-control-end`, `filter-control-listbox`,
 `filter-control-option`, `filter-control-tags`, `filter-control-tag`, `filter-control-tag-overflow`,
@@ -36141,7 +36232,7 @@ flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-siz
 `--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
 `end` slot, the reset button, and the loading status in the `controls` row. `--lr-filter-bar-control-height` gives every filter
-type (select, combobox, date, text and checkbox-menu) and the reset button one control height at any
+type (select, combobox, date, text, checkbox-menu and the Lyra controls of a custom filter) and the reset button one control height at any
 `size`, `--lr-filter-bar-control-font-size` sets one field font size, and `--lr-filter-bar-control-start-color` colours `[part="filter-control-start"]` start adornments across built-in filter controls (unset, field controls keep `var(--lr-color-text-quiet)` and `'checkbox-menu'` inherits its trigger button's colour); both sizing tokens are unset by default, so
 each control keeps its own tier and any value set on an ancestor through that control's own token. A
 control's own font token set on an ancestor still wins over `--lr-filter-bar-control-font-size`.
@@ -39373,7 +39464,8 @@ revealing or re-collapsing the excess children; fires only from that click, i.e.
 `max-visible` is actually causing an overflow state — never as a side effect of `max-visible`/
 children changing on their own), `lr-change` (`detail: { value }` — a user press changed the
 selection while `selection` is `single` or `multiple`; a `string` in `single`, a `string[]` in
-`multiple`; assigning `value` never fires it)
+`multiple`; assigning `value` never fires it). A listener that captures on an ancestor also receives
+the pressed chip's own `lr-change`; compare `event.target` with the group
 
 When collapse, `max-visible`, or controlled child removal hides the focused chip action, focus moves
 to the nearest enabled visible chip control, then the overflow disclosure, then the stable group
@@ -39954,7 +40046,8 @@ later-connected instance wins and the earlier peer closes structurally without a
 event. `lr-dropdown`, `showAt()` virtual surfaces, popovers in separate document/shadow roots, and
 an open ancestor popover containing the newcomer or its trigger remain independent. Re-entering
 the same `show()` or `hide()` request from its own before-event coalesces onto one transition
-promise and emits the lifecycle once.
+promise and emits the lifecycle once. The opposite request from a before-event listener abandons the
+transition, as a veto does; the last request of the listener counts.
 
 `lr-show`/`lr-hide` fire _before_ the state changes and are cancelable —
 `preventDefault()` on `lr-show` leaves the popover closed for the trigger click, `show()` and
@@ -41722,10 +41815,6 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraDialogModalController {
     activateExternal(): void;
     deactivateExternal(): void;
-  }`
-  Import: `@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js`.
-  `LyraDialogRequestCloseDetail {
-    source: LyraDialogRequestCloseSource;
   }`
 
 - **`components-overlays-kbd-kbd-contracts`** — Supporting data types and helpers for this component family.
@@ -44547,7 +44636,7 @@ the canonical ISO date or `''`, `day`/`month`/`year` are the live raw typed text
 detail right after their respective native events.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed alias when native validity fails.
 
-**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome).
+**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome; leave the matching property unset to show only the slotted text. Slotted `error` content replaces the browser's own validation message).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —
@@ -44791,8 +44880,7 @@ When the tour ends, focus returns to the element that held it when the tour star
 
 **Properties:**
 
-- `open: boolean = false` (reflected) — no separate `show()`/`hide()`; after the initial silent
-  render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
+- `open: boolean = false` (reflected) — after the initial silent render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
   `lr-close-request`. An `open` declared at mount while `steps` is still empty waits (reflected,
   nothing rendered, no event) for the next `steps` assignment, however late: non-empty steps start
   the tour, an empty array ends it with `lr-tour-end` reason `unavailable`, and unsetting `open`
@@ -44847,7 +44935,8 @@ opens, emits `lr-tour-start`), `next()` (on the last step ends with `'completed'
 `back()` (no-op on the first step), `goToStep(index)` (clamped), `skip()` (sugar for `end('skip')`),
 `end(reason: LyraTourEndReason = 'api')` / `close(reason = 'api')` / `hide()`.
 
-**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`), non-cancelable
+**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`; it bubbles, so a
+listener on the document that prevents every `lr-show` also keeps a tour closed: check `event.target`), non-cancelable
 `lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`, the only veto of an ordinary end), non-cancelable `lr-hide` and
 `lr-close` (`detail: { reason }`), and non-cancelable `lr-after-hide` — fire alongside the tour
 events: `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;
@@ -45219,9 +45308,11 @@ control edits the same accent as the gemstone picker and offers a no-accent acti
 picker registers on the first client render that uses it.
 
 The panel loads its button, segmented, select, option, slider and swatch-picker controls on the first
-client render. Import `lr-button.js`, `lr-segmented.js`, `lr-select.js`, `lr-option.js`, `lr-slider.js`
-and `lr-swatch-picker.js` before you render the panel on a server, and `lr-color-picker.js` when the
-`custom-accent` axis is present; otherwise the server HTML contains those controls empty.
+client render. In Node, `@aceshooting/lyra-ui/components/lr-style-panel.js` resolves to an entry that
+registers all of them, the color picker included, so server rendering needs no other import. Only a
+server or bundler that ignores the `node` export condition has to import `lr-button.js`,
+`lr-segmented.js`, `lr-select.js`, `lr-option.js`, `lr-slider.js` and `lr-swatch-picker.js` itself, and
+`lr-color-picker.js` for the `custom-accent` axis; otherwise its HTML contains those controls empty.
 
 **Properties:**
 
@@ -46469,7 +46560,9 @@ authorization and cancellation. Remove registrations with `removeProtocol()` whe
 map uses them. A protocol registration is peer setup, not an `lr-map` provider property.
 The fonts of a style are an exception: `glyphs` and `font-faces` addresses must be relative or
 HTTP(S). An address on a custom protocol, `data:` or `blob:` is left out with a development warning
-and the labels that need it stay blank, so serve the glyphs of a packaged map from an HTTP(S) route.
+and the basemap labels that need it stay blank. A `label` in `dataLayers` is stricter: when the style has
+no other accepted font source, the whole map fails to initialize. Serve the glyphs of a packaged map
+from an HTTP(S) route, or remove `label`.
 
 Use bounded `dataLayers` for changing selections or local overlays fetched by identity or spatial
 query. Only the first 100 descriptors are inspected, and `markers` inspects at most 2,000 entries;
@@ -49841,11 +49934,11 @@ The shared file-intake event detail and rejection types are available as type-on
 - `directory: boolean = false` (reflected) — enables native directory selection where supported
 - `withoutPaste: boolean = false` (reflected, attribute `without-paste`) — ignores files pasted
   into the dropzone, which are otherwise accepted.
-- `label: string = ''` — form-control label, rendered in `form-control-label` and naming the dropzone
+- `label: string | null = ''` — form-control label, rendered in `form-control-label` and naming the dropzone
   button unless the host has a nonblank `aria-label`. It never replaces the dropzone
   instruction — customize that with the `dropzone` slot or the `fileInputDefaultLabel` string.
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
-  named by the localized instruction. `hint: string = ''`
+  named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
   `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and
@@ -52259,7 +52352,8 @@ off-screen coalesce into one paint on re-entry; environments without that API re
 painting.
 
 **Methods:** `play(): Promise<void>` proxies the native media element and preserves its native
-promise/rejection (before the media mounts it returns an already-resolved promise). On a mounted
+promise/rejection (before the media mounts, and while the player is not in a document, it returns an
+already-resolved promise and plays nothing). On a mounted
 player, `play()` and `toggle()` apply a pending source assignment before acting. Assign `src` and
 call either method in the same task when switching clips. `pause()` proxies the native element.
 A toggle that cannot start playback renders the error state and emits `lr-render-error`.
@@ -52307,7 +52401,8 @@ shadow mirror of the latest anchor-jump message; the spoken copy is appended to 
 document-level polite sink only while the viewer and its composed ancestors are exposed to the
 accessibility tree).
 
-`error` is ordinary localized visible text, not a shadow live region. A fresh post-mount native,
+`error` is ordinary localized visible text, not a shadow live region. It is also the notice that a
+part of the player could not be loaded. A fresh post-mount native,
 playback, or unsafe-source failure appends the localized message to the document's pre-mounted
 `[data-lr-live-region="assertive"]` sink. An already-unsafe initial `src` remains visible but does
 not interrupt on mount; identical later failures append distinct children. `[part="base"]` remains
@@ -52464,7 +52559,8 @@ absolutely positioned player, set both block insets to reserve space above and b
 canonical upstream-compatible authoring type.
 `getVideoElement(): HTMLVideoElement | undefined` returns the private native element after mount;
 `play(): Promise<void>` applies a pending source assignment before starting native playback and
-returns the native promise, including any rejection. It also applies pending media when called
+returns the native promise, including any rejection. While the player is not in a document it resolves
+without playing. It also applies pending media when called
 on a connected player before its first render settles. Call `player.play()` immediately after
 assigning `player.src` from a click handler and handle rejection as usual. `pause()`,
 `togglePlay()` (alias `toggle()`, matching `lr-av-player`), `toggleMute()`, `seek(time)`, `setPlaybackRate(rate)`, and `setVolume(volume)` proxy
@@ -54367,6 +54463,9 @@ error, and `disconnectedCallback()`.
 - `start(deviceId?: string): Promise<boolean>` — starts live camera scanning, optionally selecting a
   specific video input `deviceId`.
 - `stop(): void` — stops live scanning and releases all tracks, timers, animation frames, and object URLs.
+  Called from an event listener it takes effect at once: no further code of the same frame or image is
+  reported, and during `starting` no camera is opened. The same holds for `pause()` and for removing
+  the element, except that `pause()` does not end `scanImage()`.
 - `pause(): void` — pauses live scanning and releases active camera tracks until resumed.
 - `resume(): Promise<boolean>` — resumes live scanning after `pause()`.
 - `switchCamera(deviceId?: string): Promise<boolean>` — switches to `deviceId`, cycles enumerated
@@ -54375,6 +54474,8 @@ error, and `disconnectedCallback()`.
 - `toggleTorch(): Promise<boolean>` — toggles the active track's torch when supported.
 - `scanImage(source: Blob | File | LyraBarcodeScannerDecodeSource): Promise<readonly LyraBarcodeScannerDetection[]>` —
   decodes a static image file, `Blob`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`, or `HTMLVideoElement`.
+  Resolves with an empty list when `stop()`, removal or another `scanImage()` ends the scan, also from
+  an `lr-detect` listener.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-barcode-scanner.js`):
 
@@ -54577,7 +54678,8 @@ event handler so locked mobile browsers preserve continuous playback.
 
 - `play(): Promise<void>` — starts or resumes playback of the active track. Right after a `src`,
   `items` or `activeIndex` change it plays the new source; after a `load-failed` error it loads the
-  source again, as the play button does.
+  source again, as the play button does. While the player is not in a document it resolves without
+  playing.
 - `pause(): void` — pauses playback.
 - `togglePlay(): Promise<void>` — toggles between playing and paused states.
 - `toggle(): Promise<void>` — the same as `togglePlay()`, under the name `lr-audio-waveform` uses.
@@ -54634,7 +54736,7 @@ event handler so locked mobile browsers preserve continuous playback.
 
 `LyraAudioPlayerErrorDetail {
   readonly code: LyraAudioPlayerErrorCode;
-  readonly error?: unknown;
+  readonly error: unknown;
 }`
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-audio-player.js`):**
@@ -54666,7 +54768,7 @@ event handler so locked mobile browsers preserve continuous playback.
 - `lr-close` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); optional close button
   activated.
 - `lr-render-error` (`CustomEvent<LyraAudioPlayerErrorDetail>`) — bubbles and composes (non-cancelable);
-  `{ code, error? }` with `code` `'unsafe-src' | 'load-failed' | 'playback-failed'`. Raw
+  `{ code, error }` with `code` `'unsafe-src' | 'load-failed' | 'playback-failed'`. Raw
   `error.message` values are never rendered into the DOM.
 
 **Slots:** `header`, `actions`.
@@ -54745,7 +54847,9 @@ empty playlist/source, or disconnect without clobbering a newer active player.
 - **Synchronous locked-screen advancement:** When the native `<audio>` element fires `ended` and
   `without-auto-advance` is not set, `<lr-audio-player>` assigns the next track's validated URL to
   `audio.src` and invokes `audio.play()` synchronously inside the `ended` callback rather than
-  deferring to a microtask.
+  deferring to a microtask. A track or source that an `lr-ended` listener chooses (`goTo()`,
+  `activeIndex`, `items` or `src`) wins: the player then does not advance. It stays paused until
+  `play()`, which the listener can call right away.
 - **Unsafe URLs fail closed:** Non-allowlisted `src` values (such as `javascript:`) never reach the
   native `<audio>` element and report `code: 'unsafe-src'`. Download links are independently gated
   through `safeDownloadHref()`.
@@ -56290,7 +56394,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `plotW / labels.length` slot. Bar group width follows from that slot and `barGapRatio` as usual,
   default x-origins stay `plotX + index * barSlotWidth`, and `barX` still overrides each origin — so
   bars can share an external column pitch (e.g. a sibling `<lr-heatmap>`'s cell pitch) without
-  `layout="scroll"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
+  `layout="scroll"`. A bar chart with a fixed slot width is drawn as SVG, also with
+  `renderer="canvas"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
   gridlines span the whole plot, and a pitch too wide for the host is clipped at the chart's edge.
   Under `dir="rtl"` category order stays physical left-to-right exactly like the derived slot (the
   plot starts after the small left-hand pad because the value axis sits on the right), with no
@@ -56854,8 +56959,8 @@ Their transparent pointer targets retain their own radius.
 
 ### High-density Canvas 2D fast path
 
-- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
-- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.
+- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when there are more numeric points than `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
+- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing for line charts. A scatter chart compares every point that is not farther away in x than the nearest one found so far: few near dense data, up to all points when the pointer is far from all of them or many share one x. It adds no SVG marks.
 
 ## Typed subclasses: `lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart`
 
@@ -58489,7 +58594,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 `spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
-fetch; error transitions use the shared document-level assertive sink), `download-link` (only
+fetch, and the notice that the zoom control could not be loaded; error transitions use the shared document-level assertive sink), `download-link` (only
 rendered for local `data`, or when `src` is set _and_ passes the link-safe scheme allowlist — see the URL-safety note
 above; excludes `data:` even though the other two sinks allow it), `highlight-layer` (wrapper around
 every rendered region highlight, image format only), `region-highlight` (one region highlight,
@@ -58704,7 +58809,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   that dialog's `lr-close` listener also observes this event — see `<lr-dialog>`'s own `lr-close`
   section (in `overlays.md`) for the full list of emitters and the guard pattern. This `lr-close`
   is not cancelable, and it is the viewer's only dismissal report: the shell dialog's own
-  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-request-close`, `lr-hide`, and
+  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-close-request`, `lr-hide`, and
   `lr-after-hide` stay inside the viewer. A registered renderer's descendant dialog keeps those
   events on their normal composed path.
 - `lr-download` — `detail: { src, filename }`, emitted when the native safe download action is
@@ -58743,7 +58848,8 @@ renderer's composed `lr-load` event.
 it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is ordinary non-live
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
-the generic error text inside `body`;
+the generic error text inside `body`, where `error` is also the notice that a part of the viewer
+could not be loaded;
 `download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
 and `without-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal
@@ -59026,7 +59132,8 @@ message positions are considered, malformed entries are omitted, and valid opaqu
 retained in their diagnostics. Sanitized document content remains visible while those non-fatal
 diagnostics are emitted.
 
-**CSS parts:** `base`, `body`, `content`, `spinner`, `error`, `highlight` (a painted `text-quote`
+**CSS parts:** `base`, `body`, `content`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `highlight` (a painted `text-quote`
 highlight), `highlight-actions` (keyboard-accessible actions for resolved highlights),
 `highlight-action` (one native highlight activation button), `search-match` (a painted in-document
 search match), and `search-match-active` (the currently active search match, also carries
@@ -59210,7 +59317,7 @@ without requiring `postal-mime`. Fail-closed behavior is explicit: an absent
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-`maxEvents` (attribute `max-events`) limits the number of events admitted per document (default 250, maximum 2,500). Changing it re-applies the limit to the already-loaded source without issuing a new network request (a new fetch runs only if the previous load failed or was refused as over-limit).
+`maxEvents` (attribute `max-events`) limits the number of events admitted per document (default 250, maximum 2,500). Changing it re-applies the limit to the already-loaded source without issuing a new network request (a new fetch runs only if the source was not read completely, such as after a failed request, or after the viewer was disconnected).
 
 Fetches and parses `.ics` calendars with the optional `ical.js` peer and renders each VEVENT as
 plain text, including its title, start/end time, location, and description. RFC 5545 `DATE` values
@@ -59651,10 +59758,13 @@ later resolves `false` and disposes its own preview without touching the newer o
 at most 10,000 validated results, navigates the matching slide, and paints a renderer-owned node
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
-results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+results. `scrollToAnchor()` remains available for renderer output that exposes DOM text. The newest
+request decides the slide: a slide opened by the reader, `goToSlide()` or `page` ends an older jump,
+which resolves `false`, and stays on screen when an older search finishes.
 Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
 change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
-viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events.
+viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events. Wait for `lr-load`:
+the first slide can show while the viewer is still opening, when a search also resolves `0`.
 When a focused slide button disables itself, the other one takes focus; when neither can (a
 one-slide replacement deck, or a load), the viewer region takes it until focus leaves.
 `getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
@@ -59707,7 +59817,8 @@ A whitespace-only `label` or `name` is ignored for the region name; an explicit
 while its content overflows.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `header`, `name`,
-`notice`, `spinner`, `error`, `nav`, `previous-button`, `previous-icon`, `slide-count`,
+`notice`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `nav`, `previous-button`, `previous-icon`, `slide-count`,
 `next-button`, `next-icon`, `container`, `notes` (with `with-notes`, the labelled notes region,
 `aria-busy="true"` while notes are read), `notes-label`, `notes-text` (the current slide's notes,
 line breaks kept), `notes-empty`, `notes-unavailable`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
@@ -60048,6 +60159,11 @@ caller mutation. Limit changes revalidate the current snapshot. Byte admission c
 text of cells and field names; the independent 1,000,000-cell budget includes the header.
 Malformed or over-limit input displays a localized error and emits `lr-render-error`.
 
+Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
+request. This also holds when a row or column limit refused the document. The source is requested
+again only if it was not read completely, such as after a failed request or a file larger than
+`maxBytes`, or after the viewer was disconnected.
+
 **Host-owned source input:** A defined `dataSource` takes precedence over `table` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
@@ -60173,7 +60289,7 @@ each parse pass remains synchronous.
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-`maxContacts` (attribute `max-contacts`) limits the number of contacts admitted per document (default 250, maximum 2,500). Changing it re-applies the limit to the already-loaded source without issuing a new network request (a new fetch runs only if the previous load failed or was refused as over-limit).
+`maxContacts` (attribute `max-contacts`) limits the number of contacts admitted per document (default 250, maximum 2,500). Changing it re-applies the limit to the already-loaded source without issuing a new network request (a new fetch runs only if the source was not read completely, such as after a failed request, or after the viewer was disconnected).
 
 Fetches a vCard document and renders one accessible card per contact. The document registry matches
 `.vcf` filenames and the `FN`, `ORG`, `TEL`, `EMAIL`, and `ADR` fields are displayed. `N` is parsed
@@ -60372,7 +60488,8 @@ rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` 
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
 of range. `goToPage(page)` scrolls the virtualized list to `page`, resolving `true` once mounted (or
 `false` for an out-of-range value, without changing `page`). `getOutline()` resolves the document's
-table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none;
+table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none or it
+cannot be read;
 peer output is capped at 10,000 unique items and 100 levels, with cycles ignored.
 `search(query)` resolves the match count across all pages (empty/whitespace query behaves like
 `clearSearch()`), accepting at most 4,096 query code units and scanning at most 1,000 pages,
@@ -60391,7 +60508,8 @@ inside a page's text layer — PDF.js creates these imperatively, and they carry
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's
 text layer around one search match), `search-match-active` (the currently active match, also carries
 `search-match`), `page-error` (names the failed page with `pdfViewerPageFailed`, announced politely
-once per page and document), `page-error-visible`, `spinner`, `error`, and `anchor-live-region` (an
+once per page and document), `page-error-visible`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), and `anchor-live-region` (an
 aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is appended
 to the shared document-level polite sink only while the viewer and its composed ancestors are
 exposed to the accessibility tree). The annotation and form parts are `annotation-toolbar`,
@@ -60484,7 +60602,9 @@ PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
 `documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
-prevents stale page/text/region work from scrolling or reporting success.
+prevents stale page/text/region work from scrolling or reporting success. A page change by the reader
+or the application does the same. A search that is still running then keeps the newer page on screen
+and still reports its matches; `searchNext()` and `searchPrevious()` move again.
 
 ### Annotations and AcroForm fields
 
@@ -60676,6 +60796,11 @@ snapshot. Byte admission counts UTF-8 cell text and sheet names, with nullish ce
 empty text. Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers.
 Malformed or over-limit input displays a localized error and emits `lr-render-error`.
 
+Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
+request. This also holds when a row or column limit refused the document. The source is requested
+again only if it was not read completely, such as after a failed request or a file larger than
+`maxBytes`, or after the viewer was disconnected.
+
 **Host-owned source input:** A defined `dataSource` takes precedence over `workbook` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
@@ -60764,7 +60889,8 @@ grid viewer's event contract; its registry capabilities advertise `textSelect: f
 structural cell covered by a `highlights` entry), `cell-highlight-action` (the native button
 filling a highlighted cell; focusable and emits `lr-highlight-activate`; its complete accessible
 name uses the localized `cellHighlightWithLabel` message with independent `{value}` and `{label}`
-placeholders), `rows`, `spinner`, `error`, `search-status` (global source-search unavailable notice), and `anchor-live-region` (an aria-hidden, non-live shadow
+placeholders), `rows`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `search-status` (global source-search unavailable notice), and `anchor-live-region` (an aria-hidden, non-live shadow
 mirror of the latest anchor-jump message; the spoken copy is appended to the shared document-level
 polite sink only while the viewer and its composed ancestors are exposed to the accessibility tree).
 `data-row`, `cell`, `cell-highlight`, and `cell-highlight-action` are rendered inside the internal
@@ -60902,6 +61028,11 @@ snapshot is a no-op while effective limits are unchanged; replace the outer arra
 mutation. Limit changes revalidate the current snapshot. Byte admission counts UTF-8 cell text,
 with nullish cells contributing empty text; the independent 1,000,000-cell ceiling includes the
 first row. Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+
+Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
+request. This also holds when a row or column limit refused the document. The source is requested
+again only if it was not read completely, such as after a failed request or a file larger than
+`maxBytes`, or after the viewer was disconnected.
 
 **Host-owned source input:** A defined `dataSource` takes precedence over `rows` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
@@ -61173,14 +61304,22 @@ same units relative to the rendered page.
 
 **Properties:** `items: HighlightLayerItem[] = []` (attribute: false), with IDs trimmed and required
 to be nonempty and the first item retained when IDs repeat; at most the first 10,000 items and, per
-item, the first 1,000 `rects` positions are read, all within the shared 50,000-value deep snapshot
-budget of one assignment; `activeHighlightId: string | null = null`
+item, the first 1,000 `rects` positions are read, all within 50,000 values for one assignment. An
+ignored item counts as one value, and a longer `rects` list is cut without losing the item
+(`itemsTruncated` tells when something was left out); `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`), and `withoutInteraction: boolean = false` (attribute
 `without-interaction`, reflected) — turns off click/keyboard activation. A rectangle is eligible
 only when `x`/`y`/`width`/`height` are finite numbers and both dimensions are nonnegative; an item
 with a missing/non-array `rects` collection and each invalid rectangle are omitted from paint, focus,
 and activation. With `without-interaction`, the base is `aria-hidden` pure paint with no group role,
 accessible name, or controls. If every rectangle is invalid, no shadow subtree is rendered.
+
+**Getters:** `itemsTruncated: boolean` (read-only, JS-only) — true when the latest `items` assignment
+lost highlights or rectangles to one of the limits above, or when an item could not be read. Records
+dropped for an invalid ID or invalid coordinates do not set it by themselves, but the limits count
+input positions before invalid records are dropped: an invalid rectangle after 1,000 valid ones
+still sets it. Read it after the assignment, for example to
+say beside the document that not all highlights are shown.
 
 **Methods:** `flash(id)` briefly re-triggers the flash styling for an already-rendered rect (e.g. a
 re-click of the same source citation). Reassigning the original array or the snapshot returned
@@ -61412,7 +61551,8 @@ an error output), `output-stream-label` (visually hidden "Error output" prefix o
 `output-image` (raster image output, shrinks to the cell width),
 `error-output-label` (the label introducing an error output's traceback),
 `output-toggle` (a long text output's disclosure, named by the constant `notebookViewerFullOutput`
-string while `aria-expanded` reports the state), `error`, `spinner`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror
+string while `aria-expanded` reports the state), `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `spinner`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror
 of the latest anchor-jump message; the spoken copy is appended to the shared document-level polite
 sink only while the viewer and its composed ancestors are exposed to the accessibility tree). The
 highlight/active state variants are separate part _names_ rather than attribute selectors, because
@@ -62711,7 +62851,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 ## `lr-docx-editor`
 
-Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared.md`) covers command search, the review panels and toolbar placement.
+Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared.md`) covers command search, the review panels and toolbar placement. Use `readonly`, also in selectors such as `lr-docx-editor[readonly]`: only `readonly` is reflected, and `read-only`/`readOnly` are deprecated.
 
 ## `lr-xlsx-editor`
 
@@ -62735,9 +62875,13 @@ without a change. Formulas are kept and can be written with English function nam
 never calculated: a spreadsheet program calculates the results when it opens the saved file.
 Macros are kept and never run.
 
-Methods return `{ ok: true, value }` or `{ ok: false, code }`: `open()`, `openUrl()`, `close()`,
-`save()`, `exportBytes()`, `acknowledgeSaved()`, `snapshot()`, `sheets()`, `readCells()`,
-`setCells()`, `undo()`, `redo()`, `selectRange()`. `setCells()` changes all given cells or none; a
+These methods return `{ ok: true, value }` or `{ ok: false, code }`: `sheets()`, `readCells()`,
+`setCells()`, `undo()`, `redo()`, `selectRange()`, `focusEditor()`, `acknowledgeSaved()`, and, as a
+promise, `open()`, `openUrl()`, `save()` and `exportBytes()`. `snapshot()` returns the state itself, or
+`null` while no workbook is open. `can()` returns `{ enabled, reason }`, and `close()` returns nothing.
+`open()` and `openUrl()` keep the current workbook with its unsaved changes until the new one has been
+read completely; a file that is refused or canceled changes nothing, and an edit in or after
+`lr-before-open` refuses the new file with `stale-revision`. `setCells()` changes all given cells or none; a
 string is always text, so write a formula as `{ formula: 'SUM(A1:A3)' }` and a date as
 `{ date: '2026-01-31' }`. `lr-open-request`, `lr-before-open` and `lr-cell-edit-request` are
 cancelable. `createXlsxSession()` from `@aceshooting/lyra-docs/xlsx` has the same editing without a
@@ -62788,7 +62932,8 @@ an application shortcut. It does nothing while no operation is available.
 button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
 and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
 main search and operations column, `search-input` is the search field, `tag-link` is the link of a tag heading, `tag-description` holds
-the description of a tag, `error` shows the localized load error, `spinner` exposes the
+the description of a tag, `error` shows the localized load error and, above the content,
+the notice that a part of the viewer could not be loaded, `spinner` exposes the
 loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
 authorization line, `headers` the documented headers of a response, `schema-more` is the button for the
 next part of a large schema, and `limit` shows the localized notice when a display cap omits
@@ -62962,7 +63107,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `zoom-out` — Zoom-out icon button.
 - `zoom-reset` — Reset-to-100% zoom button showing the localized current percentage.
 - `zoom-in` — Zoom-in icon button.
-- `source-toggle` — Toggle button switching between rendered SVG and raw source code (`aria-pressed`).
+- `source-toggle` — Toggle button switching between rendered SVG and raw source code. Its label names the view that it shows next.
 - `copy-button` — Copy-source button with confirmation feedback.
 - `viewport` — The scrollable diagram canvas viewport (supports pointer-drag panning when overflowing, Ctrl/Meta+wheel zoom, and `+`/`-`/`0` keyboard zoom).
 - `svg` — The transformed container holding the sanitized SVG output.
@@ -62976,7 +63121,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `--lr-diagram-viewer-min-height` (default `var(--lr-size-10rem)`) — Minimum block size of `[part="viewport"]`.
 - `--lr-diagram-viewer-max-height` (default `none`) — Maximum block size of `[part="viewport"]`.
 - `--lr-diagram-viewer-action-hover-bg` (default `var(--lr-color-brand-quiet)`) — Hover background of toolbar actions.
-- `--lr-diagram-viewer-toggle-active-bg` (default `var(--lr-color-brand-quiet)`) — Pressed background of `[part="source-toggle"]`.
+- `--lr-diagram-viewer-toggle-active-bg` (default `var(--lr-color-brand-quiet)`) — Background of `[part="source-toggle"]` while the source is shown.
 - Shared icon-button hooks: `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
 
 **Optional peer dependencies:** `dompurify` (required for sanitization; fails closed when absent). For full Mermaid syntax beyond built-in flowcharts and sequence diagrams, pass your own `mermaid` module to `registerDiagramRenderer('mermaid', createMermaidDiagramRenderer(mermaid))`.
@@ -63144,7 +63289,8 @@ uses for its own `[part="body"]`.
   page request an arbitrary URL as soon as it renders. With `without-images`, every Markdown image
   renders as its alt text, exactly like a refused URL, and the finished HTML is enforced too:
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
-  `<image>`/`<feImage>` are removed, `<video>` loses its `poster`, a table its `background`, and an
+  `<image>`/`<feImage>` are removed, MathML `<mglyph>` becomes its alt text, `<audio>` and `<video>`
+  lose their sources, tracks and `poster`, a table its `background`, and an
   SVG shape any attribute that names an external resource, such as `mask`. `sanitize` mode always removes
   authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
@@ -63170,7 +63316,7 @@ uses for its own `[part="body"]`.
   including `link-schemes=""`, allows no link at all. A refused link fails closed: it renders as its
   plain text, never as an anchor. When set, it applies in every `htmlMode`, `trusted` included, to
   Markdown links and GFM autolinks and, after sanitization, to raw-HTML and SVG `<a>` elements
-  (unwrapped to their content) and `<area>` elements (removed). Sanitization itself is unchanged.
+  (unwrapped to their content), `<area>` elements (removed) and MathML `href` (dropped). Sanitization itself is unchanged.
   Images are governed by `withoutImages`, not by this list. Changing it re-renders.
   `<lr-markdown link-schemes="https"></lr-markdown>` keeps only `https:` links;
   `link-schemes="https relative"` also keeps same-site paths.
@@ -64953,10 +65099,10 @@ visually-distinct row (dashed border, italic label, "not in catalog" badge) deri
   re-values the picker also stops the commit. Programmatic `value` writes never request.
 - `lr-show` / `lr-hide` (no detail) — fired before the listbox opens or closes, however `open`
   changed after the first render (trigger, keyboard, Escape, outside press or a property/attribute
-  write). Both are cancelable, except the close that disabling the picker forces; a vetoed write
+  write). Both are cancelable, except the close that disabling or removing the picker forces; a vetoed write
   leaves the reflected `open` attribute in step with the kept state.
 - `lr-after-show` / `lr-after-hide` (no detail) — the opened listbox finished its transition, or the
-  closed one finished and left layout.
+  closed one finished and left layout. `lr-after-hide` does not follow a removal.
 
 **Slots:** `label` (custom visible label content), `hint` (custom hint content), `error` (custom
 error content).
@@ -65197,7 +65343,9 @@ of the stream arrives.
 element does not emit the event itself; the composed `<lr-markdown>` it delegates rendering to
 already emits its own `lr-content-settled` at its own settle point, and — being composed — that
 event bubbles out through this element unmodified, so exactly one event per settle reaches a
-listener either way. A consumer composing this element inside a free-form container (e.g.
+listener either way. The exception is the time until the Markdown element has loaded: this element
+then shows the text and emits the event itself, and `<lr-markdown>` emits again when it takes over.
+A consumer composing this element inside a free-form container (e.g.
 `<lr-thinking-panel>`'s default slot) can listen for it to drive auto-scroll, since this component
 renders into its own shadow root and a plain light-DOM `MutationObserver` on the container can
 never see that update happen. See `<lr-thinking-panel>`'s own reference at `llms/components/lr-thinking-panel.md`.
@@ -66022,7 +66170,7 @@ const view = html`<lr-code-block-core
 `readonly` locks both controls. `size` sets the shared picker and slider size, with a default of `m`.
 The panel supplies localized field labels and a model placeholder. Use the standalone controls for custom validation text or field labels.
 
-When an updated temperature range or step corrects the current value, the panel changes `temperature` without emitting `lr-change`; read `temperature` after changing the range. `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`, `--lr-model-settings-panel-radius` and `--lr-model-settings-panel-padding` style its frame.
+The panel corrects a `temperature` outside its range or step, whether the application wrote that value or changed the range, without emitting `lr-change`; await `updateComplete` and read `temperature` before storing it. `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`, `--lr-model-settings-panel-radius` and `--lr-model-settings-panel-padding` style its frame.
 
 A fixed composition of `<lr-model-select>` and `<lr-slider>` into one agent-configuration card:
 pick a provider's model, then tune its sampling temperature. First-party invention (no Web Awesome
@@ -66788,7 +66936,8 @@ no longer reports work in progress: `aria-busy="true"` or `status="streaming"` o
 `lr-streaming-text`). The text is sampled every delay, so text rendered in a child's own shadow
 root is followed too; the announcement lands between one and two delays after the last change.
 Values below `50` are raised to `50`; a non-finite value uses `1000`. A child removed before it
-settles, or that never gains text, is not announced. Changing `live`, switching between eager
+settles, or that never gains text, is not announced. `status="streaming"` and `streaming` hold the announcement until they
+end; `aria-busy="true"` that nobody clears holds it for 60 checks at most. Changing `live`, switching between eager
 and settled mode, or disconnecting drops pending announcements from the old session. An `lr-chat-message` moving from
 `streaming` to `sent` still makes its own short "Message complete." announcement; the settled
 announcement follows with the reply text.
@@ -67701,7 +67850,10 @@ prop (so a `checked` binding reads `checked` from `{ checked, value }`), else it
 else the control's current property. The renderer never mutates caller data; assign a new `bindingState`
 value to complete the update.
 
-**CSS parts:** `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
 structural nodes only — a mapped lyra component exposes its own parts instead).
 
 For predictable rendering, documents are limited to depth 32, 5,000 nodes, and 100 properties per
@@ -67923,7 +68075,7 @@ Commit events omit `query`. Enter commits the active enabled suggestion or the t
 Escape or leaving the control dismisses the draft.
 `lr-change` — `detail: { value, inCatalog }`. Cancelable `lr-change-request` (frozen `{ value,
 inCatalog }`) precedes each pick or free-text commit, and `lr-show`/`lr-hide` (cancelable, except a
-close forced by disabling) plus `lr-after-show`/`lr-after-hide` report every listbox open and close
+close forced by disabling or removal) plus `lr-after-show`/`lr-after-hide` report every listbox open and close
 after the first render, exactly as on `lr-model-select`. `lr-preview-request` — `detail: {
 voiceId, previewUrl? }`, cancelable. `lr-preview-change` — `detail: { voiceId }`, internal playback
 started (`voiceId`, only after `play()` fulfills) or stopped (`null`); a pending rejection emits
@@ -68251,7 +68403,8 @@ frame), `header-actions` (model selection, settings, export controls).
 Supplying `messages` or `details` suppresses evaluation and mounting of that region's built-in
 fallback; removing the slot content restores it. Messages and tool calls retain a bounded newest
 tail, while retrieval, context, and citation inputs retain a bounded prefix. Localized
-`input-limit` notes disclose the original collection count when admission drops entries. Initial
+`input-limit` notes disclose the original collection count when admission drops entries, and when the
+built-in transcript, which renders the newest 500 messages, leaves earlier ones out. Initial
 and reconnect notices are quiet; a later changed omission is politely announced.
 
 **CSS parts:** `base`, `header`, `heading`, `header-actions`, `body`, `conversation`, `viewport` (the
@@ -68292,7 +68445,8 @@ component-owned custom property duplicates this, because a `::part()` rule from 
 wins over the shadow stylesheet regardless of specificity.
 
 `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
-reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
+reflected) forwards to the Markdown of each message. Text renders as it streams while its part has
+`state: 'streaming'`, or, for a message with only `text`, while the message has `status: 'streaming'`.
 
 `fenceRenderers?: MarkdownFenceRenderers` (property only) forwards to the Markdown of every message,
 with or without `parts`; see `lr-markdown`. Unset shows fenced blocks as code.
@@ -68304,7 +68458,7 @@ Set `label` to name the message-part group. A non-empty host `aria-label` takes 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.
 Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and renders
-as Markdown while it arrives. `streaming-render="plain"` displays accumulated plain text without
+as Markdown while it arrives. Until the Markdown element has loaded, or when it cannot be loaded, the source text shows. `streaming-render="plain"` displays accumulated plain text without
 parsing or highlighting instead. Replacing that same-id part with `state: 'complete'`
 parses and renders the final content.
 Built-in reasoning, tool, citation, attachment, JSON, widget and retry-button renderers register
@@ -68337,8 +68491,10 @@ defaults: `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute 
 `link-schemes`) here instead of re-implementing text parts through `renderPart`:
 `<lr-message-parts without-images link-schemes="https"></lr-message-parts>`.
 `without-images` also covers widget parts: an image widget shows its file name instead of the image.
-It knows `lr-media-card` and the Markdown elements in `widgetRegistry`; any other element that you
-register there, and everything that `renderPart` or `fenceRenderers` returns, stays yours.
+It knows `lr-media-card` and the Markdown elements in `widgetRegistry`. A media card type of your own
+keeps its source only when its `forcedProps` set `kind` to `'video'` or `'file'`, because a `kind` from
+the message is not trusted. Any other element that you register there, and everything that
+`renderPart` or `fenceRenderers` returns, stays yours.
 `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded the same way; renders fenced
 blocks of chosen languages, such as Mermaid diagrams (see `<lr-markdown>`).
 `maxRenderedParts: number = 0` (attribute `max-rendered-parts`) — `0` (the default) renders every
@@ -68628,7 +68784,10 @@ host can play its own TTS preview (call `preventDefault()`) for catalog entries 
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
 
-**CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
 The composed `<lr-chat-composer>` forwards `composer-base`, `composer-toolbar`, `composer-row`,
 `composer-textarea`, and `composer-action-button` via `exportparts`; `<lr-prompt-queue>` forwards
@@ -69289,7 +69448,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-conversation-thread-list-thread-list-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/conversation/thread-list/thread-list.class.js`.
   `ThreadListSourcePageChangeDetail {
-    page: number;
+    readonly pageNumber: number;
   }`
   `ThreadRowDragDetail {
     readonly conversationId: string;
@@ -69728,6 +69887,9 @@ children before server rendering.
 
 **Slots:** none.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base` — the root wrapper around the resolved renderer's output (or the loading/
 fallback view); it keeps `aria-busy="true"` while a lazy renderer is loading and explicitly returns
 to `aria-busy="false"` afterward. `fallback-text` — the `<pre>` element for the `fallback="text"` kind's preformatted
@@ -70153,8 +70315,8 @@ void` performs the reasoned API dismissal;
 **Events:** `lr-change-request` (`detail: ToolSelectionChangeDetail` — the proposed enabled-tool selection and
 `useDefaults` state) is cancelable and fires before either property changes. Calling
 `preventDefault()` retains the current `selectedToolIds`/`useDefaults` values, and the built-in
-checkbox or switch never flips at all — the proposal is raised from that control's own
-`lr-change-request`, before it writes its `checked` state, so a
+checkbox or switch never flips at all — the proposal is raised before that control
+writes its `checked` state, so a
 refused change shows no flip-and-snap-back. A host can prevent a proposal while it validates or
 persists it, then assign the desired detail values after that work succeeds. After acceptance,
 noncancelable `lr-change` carries the same complete state, with the host properties already
@@ -70168,9 +70330,8 @@ target-filtering guard). `lr-close-request` is cancelable before user dismissal;
 Its `detail.reason` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
 The dialog re-dispatches no-detail `focus` and `blur` events when the search input gains or loses focus.
 Native `input`/`change` and prefixed `lr-input`/`lr-change` events from the built-in checkbox and
-switch controls stop at the dialog boundary, as do their own
-`lr-change-request` proposals; listen for the single aggregate
-`lr-change-request` proposal.
+switch controls stop at the dialog boundary. These controls raise no `lr-change-request` of their
+own, so capturing and bubbling listeners get only the aggregate proposal.
 
 **Slots:** `footer` — optional action buttons (e.g. a "Done" button), rendered in a bottom row. Changes
 already apply live via `lr-change`, so this slot is purely optional; only visually shown once it has
@@ -70668,6 +70829,10 @@ finalize with `close('approve'|'deny')` or bounce back by clearing `.pendingActi
 **Slots:** `footer` — optional supplementary content (e.g. a "remember this choice" checkbox),
 rendered before the built-in Deny/Edit/Approve buttons.
 
+Approve stays disabled until the arguments are visible. When the JSON viewer cannot be loaded they
+appear as plain text; arguments without a text form (a circular object, for example) keep Approve
+disabled and show a notice. Deny always works.
+
 **CSS parts:** `backdrop`, `panel`, `header`, `tool-name`, `body`, `args-view`, `args-editor`, `error`,
 `footer`, `deny-button`, `edit-button`, `approve-button`,
 `deny-button-base`, `deny-button-label`, `deny-button-start`, `deny-button-end`,
@@ -70976,6 +71141,9 @@ error lists the displayed labels of up to 10 single-choice options, else a short
 message. Required fields set the nested control’s `required` property, which paints its marker and
 exposes `aria-required="true"` on the inner control. Use the aggregate form’s `checkValidity()` to
 validate JSON Schema property presence. A blank field title falls back to its property key.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
 `error`, `unsupported`, `empty`, `group` (nested object `<fieldset>`), `array` (repeatable array
@@ -71368,6 +71536,9 @@ when `spans` is empty), `limit` (the actual shown/source count for projection or
 The painted bar follows the visible span duration, with a one-border-width floor. Its transparent
 pointer target extends to the shared icon-button size inside the track (36px by default).
 
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
+
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
 or retry button), `source-status` (loading, full-source count or empty text), and `source-error`
@@ -71554,6 +71725,9 @@ indicator, not rendered while `without-collapse`), `body` (the list of items, `h
 valid `reorderable` data), `status-icon`, `item-label`, `item-detail`, `limit` (shown when the task
 source or render cap is exceeded), and `item-children` (the
 nested `role="list"` wrapper around a top-level item's children).
+
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
 
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
@@ -71898,6 +72072,9 @@ when no visible span carries non-empty `detail`, so `name` reclaims the free wid
 `bar`, `empty` (shown when `spans` is empty), `limit` (source or projection truncation notice), and
 `live-region`.
 
+When the code of the `treeSource` view cannot be loaded, `source-error` shows the message with a
+Retry button, and the failure is announced.
+
 With `treeSource` set, additional CSS parts are `source-list` (bounded provider virtual viewport), `source-row` (flat
 logical tree item and focus owner), `source-label` (row content), `source-toggle` (expand/collapse
 or retry button), `source-status` (loading, full-source count or empty text), and `source-error`
@@ -72021,6 +72198,9 @@ outer card goes.
 `lr-follow-change` (`detail: { following }`, `follow` released or re-engaged).
 
 **Toggle request, follow and threshold:** `lr-toggle-request` (`detail: { expanded }`) is a cancelable proposal dispatched before the header toggles. `follow` reflects like every `true`-defaulting boolean: absent while following, `follow="false"` once released. The body virtualizes when entries exceed (not equal) `virtualize-at`.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base`, `header` (a `<button>`), `status-dot` (pulses while `mode="live"`), `label`,
 `summary`, `toggle`, `limit` (input-loss notice), `body` (the scrollable region, or the internal virtual-list), `entry` (carries
@@ -72267,6 +72447,9 @@ adjacent localized status word carries the meaning. Running rows use the decorat
 
 **Statuses, durations and toggles:** a result whose `status` is `error`, `timedOut` or `broken` counts as `failed` (other unknown values stay `skipped`), and durations use the shared short format (`850ms`, `65.4s`). `lr-toggle-request` (`detail: { suiteId, testId, expanded }`) is a cancelable proposal dispatched before a failure detail toggles; preventing it keeps the row unchanged.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base`, `summary` (the status-count strip), `count` (carries `data-status`), `filter`,
 `filter-toggle` (carries `data-status`/`aria-pressed`), `suite`, `suite-header`, `test` (carries
 `data-status`), `test-status`, `test-name`, `test-duration`, `test-expand-toggle`, `failure`
@@ -72426,6 +72609,10 @@ announces and settles nothing — it never transitioned.
 
 `lr-deny-request`'s detail is `{ waitUntil }` and `lr-approve-request`'s is `{ args, waitUntil }`.
 Read the fields rather than comparing the whole detail object.
+
+Approve stays disabled until the arguments are visible. When the JSON viewer cannot be loaded they
+appear as plain text; arguments without a text form (a circular object, for example) keep Approve
+disabled and show a notice. Deny always works.
 
 **CSS parts:** `base` (`role="group"`), `heading`/`tool-name`, `body`, `args` (the
 details/json-viewer wrapper, only rendered when `args` is defined), `footer`, `deny-button`,
@@ -72780,6 +72967,9 @@ The fallback task list keeps its state across equivalent step updates and handle
 
 **Events and status:** `lr-run-cancel` (`detail: { runId }`) and `lr-run-retry` (`detail: { runId, attempt }`) carry the run id. A run whose `status` is missing or the compact string form renders through the same status normalizer as its steps.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base`, `header`, `status`, `status-badge`, `status-message`,
 `elapsed` (the live ticker), `elapsed-time` (forwarded from the ticker's own `elapsed` part),
 `elapsed-static` (a terminal run's frozen duration), `summary`, `model`,
@@ -72961,6 +73151,9 @@ toolbar action changes availability or backing trigger),
 complete), and the cancelable `lr-show` / `lr-hide` lifecycle events from the embedded export-format
 menu. These composed child events surface unchanged; the inspector does not emit duplicate copies.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base`, `toolbar`,
 `segments`, `segment`, `segment-header`, `segment-label`, `segment-text`, `segment-tokens`,
 `meter` (the embedded `lr-context-meter`), `citation`, `redaction` (one redaction placeholder
@@ -73068,6 +73261,9 @@ re-dispatched (no detail) when the internal search field (only rendered while `s
 loses focus, since native focus neither bubbles nor crosses the shadow boundary.
 All three built-in columns are sortable; activating one of their headers produces that commit for
 the host to apply to its controlled `examples` array, or for the source to order its query result.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,
@@ -73220,6 +73416,9 @@ In source mode, `lr-sort-request` is the original cancelable table proposal with
 `TableSortCommitDetail { phase: 'commit', sortKey, sortDir }`. Preventing the request suppresses
 the commit and leaves the current source sort unchanged.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
 `diff-labels`, `diff-label-old`, `diff-label-new`, `review`.
 
@@ -73302,7 +73501,7 @@ is announced when it first appears.
 `example-label`, `example-status`, `example-status-message`, `input-section`, `input`, `output-section`, `output`,
 `grounding-section`, `grounding-summary`, `tool-trace-section`, `tool-trace`, `section-heading`,
 `live-region`, `empty`, `limit` (localized notice shown when `examples` exceeds the 500-row render
-ceiling). Also `load-error` (the localized notice in an expanded example whose detail views failed to load).
+ceiling). Also `load-error` (the localized notice for views that failed to load, above the examples or in an expanded example).
 
 ## `lr-policy-summary`
 
@@ -73530,6 +73729,9 @@ At most the first 100 metrics render as cards (plus the active metric's card whe
 
 **Heading, events and window:** `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`) sets the title level, with the run history heading one level below (`'none'` drops heading semantics); an empty `label` renders no title. `lr-metric-change-request` (`detail: { metricId }`) is the request. `format: 'milliseconds'` metrics render as a localized short duration (`850ms`, `1.2s`). `max-rendered-runs` keeps the first N runs in input order, so pass newest-first history to chart the latest runs.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
 `run-label`, `run-meta`, `run-status`, `run-status-message`, `metric-unavailable`, `limit` (shown when run history exceeds
 `maxRenderedRuns`), `metrics-limit` (shown when more than 100 metrics are supplied), `empty`.
@@ -73581,6 +73783,10 @@ new arrays. A resolved decision is announced once, and focus lost with it moves 
 whose review the host closed or deselected is not announced when the request resolves later. Newly arriving pending requests (after the first render) announce the
 updated `approvalQueuePendingCount` politely. Rows are keyed by request id.
 
+When the review dialog cannot be loaded, the queue closes the review with
+`lr-approval-close` reason `'load-failed'`, shows and announces a notice (`load-error` part), and tries
+again the next time a request is opened.
+
 **CSS parts:** `base`, `heading-row`, `heading`, `count`, `list`, `request`, `request-info`,
 `tool-name`, `request-id`, `status`, `empty`, `limit` (localized notice shown when `requests`
 exceeds the 500-row render ceiling). The `[part='request']` row matching
@@ -73623,7 +73829,7 @@ tools use the separate app capability direction: advertising them does not grant
 and this host does not discover or invoke them.
 
 Set `protocol="legacy"` for an app written against Lyra's own nonce and port envelope, which was the
-default before 39.0.0. Only that bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, uses
+earlier default. Only that bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, uses
 `postToolResult()` and works without `hostCapabilities`. An app that speaks one protocol gets no
 answer from the other:
 
@@ -74828,6 +75034,9 @@ only while a wide custom renderer overflows it, so it can be scrolled — then i
 controls. If a focused `result` stops overflowing, focus returns to the header. Collapsing while
 focus is inside the details returns focus to the header.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 **CSS parts:** `base` (the card), `header` (the disclosure `<button>`), `toggle` (the chevron,
 first in the header), `icon` (status glyph wrapper), `label`, `status-text` (only while `label` is
 set), `duration` (only while finite), `body` (the disclosed region), `args`, `args-label`,
@@ -75432,7 +75641,8 @@ Both SVG and canvas expose up to 200 entries in the screen-reader data list. Sou
 
 **Optional WebGL engine:** `engine: Engine3dPreference = 'builtin'` accepts `'builtin'`
 or `'webgl'`; invalid values normalize to `'builtin'`. The 3D view lazily requests
-`@aceshooting/lyra-3d/graph` when WebGL is selected; 2D ignores this preference. Failure falls
+`@aceshooting/lyra-3d/graph-gl2` when WebGL is selected, or `@aceshooting/lyra-3d/graph`, which needs
+`three`, for custom node meshes or glow; 2D ignores this preference. Failure falls
 back to built-in spatial rendering and then the paginated list. Localized feedback accompanies
 `lr-engine-fallback` with `{ from, to, reason }`; reasons are `'unavailable'`, `'unsupported'`,
 `'context-lost'` or `'error'`. Re-assigning the current `engine` value retries a failed 3D
@@ -77672,7 +77882,10 @@ dossier.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 
 **Slots:** none.
 
-**CSS parts:** `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
 `header`, `entity-card`, `confidence` (only when `confidence` is set), `tabs`, `neighbor-list`,
 `chunk-inspector`, `provenance-panel`.
 
@@ -77737,7 +77950,9 @@ first valid occurrence wins.
 At most 500 citations render as `evidence-item` rows; a `citations` array past that length still
 reports its true count in `evidence-count` but renders a localized `limit` notice after the list
 rather than mounting an unbounded number of rows. The full citation set is still forwarded to the
-composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap.
+composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap: a claim
+shows its first 20 citations and their quotes, the claim activated last is selected and shows up to 500.
+The selection ends when that claim is no longer shown.
 Warnings follow the same 500-item budget: `warnings-count` reports every warning and a localized
 `warnings-limit` note (`groundingSummaryWarningsLimit`) follows a capped `warnings-list`.
 
@@ -78508,7 +78723,7 @@ one tab stop moved with ArrowUp/ArrowDown/Home/End, while the announced count co
 shown/total notice when more than 50 nodes match), `input-limit` (outer node/edge admission notice),
 `details-limit` (a localized shown/total notice when `entityDetails` is too large to keep), `pinned` (only while
 `pinnedNodeIds` is non-empty), `pinned-heading`, `graph` (the composed `lr-graph`), `path` (only
-while `path` is non-empty), `detail-popover`, `detail-card`.
+while `path` is non-empty), `detail-popover`, `detail-card` (a localized message in its place when its code cannot load; the next node tries again).
 Source-mode parts: `source-status` (filter error or all-types-hidden feedback) and `source-clear`
 (the action that clears hidden types). `detail-neighbors` is the details neighborhood;
 its provider binding is active only while source-mode details are open.
@@ -79211,7 +79426,10 @@ the Markdown renderer's housekeeping events stay inside.
 source list. Either slot renders from its assigned content without requiring the corresponding
 `answer` or `sources` data property; a slotted answer remains visible while `loading`.
 
-**CSS parts:** `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
 `loading`, `error` (neutral visible error message), `retry`,
 `grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`, `limit`
 (localized `role="note"` notice shown when the answer citations or the data-driven sources exceed 500
@@ -79509,7 +79727,8 @@ rendering, or events. An unrecognized runtime claim status renders as localized 
 the neutral treatment instead of asserting that evidence is unsupported.
 
 At most 500 claims render as `claim` rows; a `claims` array past that length renders a localized
-`limit` notice after the list rather than mounting an unbounded number of rows.
+`limit` notice after the list rather than mounting an unbounded number of rows. A claim shows its first
+20 citations, the selected claim its first 500; when it has more, its evidence ends with a `limit` notice.
 Claim selection buttons share one Tab stop and move with ArrowUp/ArrowDown/Home/End; each claim's
 evidence citation badges keep their own keyboard access.
 

@@ -11,7 +11,7 @@
 - **Deprecated property** `filterText` / `filter-text` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Deprecated property** `groupHeaders` / `group-headers` since `unreleased`; use property `without-group-headers`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
-- **Themeable via** 66 parts, 97 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 67 parts, 97 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -21,8 +21,7 @@
 
 `--lr-table-header-cell-padding` controls header spacing and follows `--lr-table-cell-padding`
 when unset. `--lr-table-header-white-space` accepts CSS white-space values. The default is
-`nowrap` in the standard table and `normal` in stacked layout. Both hooks leave body and footer
-cells at their own spacing and wrapping settings.
+`nowrap` in the standard table and `normal` in stacked layout. Neither changes body or footer cells.
 
 Sort/select-aware table with a bounded 100-row default page, filtering, pagination, and loading
 states. Sort requests are cancelable; accepted client requests update `sortKey`/`sortDir` and order
@@ -56,8 +55,8 @@ editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, fo
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
-  **`cell()` renders in the table's shadow root.** Inherited properties and custom properties
-  cross that boundary. Outer class rules cannot style cell templates. Use the table's
+  **`cell()` renders in the table's shadow root.** Inherited and custom properties
+  cross that boundary; outer class rules do not. Use the table's
   `.lr-visually-hidden` class for screen-reader-only text, for example
   ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
   Style cell content from outside with `::part()` instead —
@@ -81,9 +80,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   ```
   —
   `href(row) => string | undefined` makes that column's resting content a real link: a safe URL
-  wraps it in `<a part="cell-link">`, so row navigation keeps middle-click, open-in-new-tab, the
-  link context menu and a link announcement instead of a whole-row click target with no link
-  semantics. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
+  wraps it in `<a part="cell-link">`, so middle-click, open-in-new-tab, the link
+  context menu and the link announcement work. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
   content. `target` is forwarded and always adds `noopener noreferrer`; `rel` tokens merge with that
   guard and `opener` is dropped. Activating the link (click or Enter) navigates natively and does
   not emit `lr-row-activate`; clicks elsewhere in the row still do. The link takes the existing
@@ -101,7 +99,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   —
   `ariaLabel` overrides that column header's accessible name (applied as the `<th>`'s `aria-label`
   whenever set) — e.g. an icon-only `headerCell` with no plain-text `label` to fall back on; when
-  `label` is blank (or whitespace-only) and `ariaLabel` is also omitted, the header's accessible
+  `label` is blank and `ariaLabel` is also omitted, the header's accessible
   name falls back to `key` while the visible header itself stays blank, matching a deliberate
   icon-only column —
   `sortValue(row) => string | number | null | undefined` supplies the comparable value backing
@@ -730,7 +728,10 @@ from `columns`/`rows`. `error` — replaces the built-in failed-load state, incl
 button, while `error` is set. Left unfilled, the built-in `[part='error']` `<lr-empty>` renders as
 this slot's fallback content.
 
-**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
 `barValue` cell's content and bar), `bar-value` (the cell's own content), `bar` (the decorative
 `aria-hidden` bar track), `bar-fill` (the filled portion, sized by the value's share of the column
 maximum), `row-limit` (localized

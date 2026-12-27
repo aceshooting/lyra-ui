@@ -77,6 +77,11 @@ snapshot. Byte admission counts UTF-8 cell text and sheet names, with nullish ce
 empty text. Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers.
 Malformed or over-limit input displays a localized error and emits `lr-render-error`.
 
+Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
+request. This also holds when a row or column limit refused the document. The source is requested
+again only if it was not read completely, such as after a failed request or a file larger than
+`maxBytes`, or after the viewer was disconnected.
+
 **Host-owned source input:** A defined `dataSource` takes precedence over `workbook` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
@@ -165,7 +170,8 @@ grid viewer's event contract; its registry capabilities advertise `textSelect: f
 structural cell covered by a `highlights` entry), `cell-highlight-action` (the native button
 filling a highlighted cell; focusable and emits `lr-highlight-activate`; its complete accessible
 name uses the localized `cellHighlightWithLabel` message with independent `{value}` and `{label}`
-placeholders), `rows`, `spinner`, `error`, `search-status` (global source-search unavailable notice), and `anchor-live-region` (an aria-hidden, non-live shadow
+placeholders), `rows`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `search-status` (global source-search unavailable notice), and `anchor-live-region` (an aria-hidden, non-live shadow
 mirror of the latest anchor-jump message; the spoken copy is appended to the shared document-level
 polite sink only while the viewer and its composed ancestors are exposed to the accessibility tree).
 `data-row`, `cell`, `cell-highlight`, and `cell-highlight-action` are rendered inside the internal
@@ -236,8 +242,12 @@ archive expansion and XML-node ceilings proportionally while keeping hard bounds
 ceiling surfaces the localized `documentPreviewResourceTooLarge` message instead of the workbook.
 ZIP input must be an Office Open XML (`.xlsx`, `.xlsm`, `.xlsb`) or OpenDocument Spreadsheet
 (`.ods`) workbook: other OpenDocument and Numbers packages are refused, `.ods` `table-row` and
-`table-cell` counts are bounded alongside XML nodes, and binary (`.bin`) parts count against the
-cell ceiling by size. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+`table-cell` counts are bounded alongside XML nodes (a repeated row or cell counts once while it is
+empty, and once per repeat when it has content), and binary (`.bin`) parts count against the
+cell ceiling by size. A `.xls` file may also hold UTF-8 markup or delimited text, as many exports
+do, in UTF-8, a one-byte encoding, or UTF-16: its rows and cells are counted before SheetJS reads
+it. Other text formats that share the extension (SYLK, DIF, RTF, dBASE) are not supported and show
+the normal load failure, `documentPreviewFailedToLoad`. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
 `spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
 SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 

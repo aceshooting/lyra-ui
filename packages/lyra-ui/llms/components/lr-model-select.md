@@ -241,10 +241,10 @@ visually-distinct row (dashed border, italic label, "not in catalog" badge) deri
   re-values the picker also stops the commit. Programmatic `value` writes never request.
 - `lr-show` / `lr-hide` (no detail) — fired before the listbox opens or closes, however `open`
   changed after the first render (trigger, keyboard, Escape, outside press or a property/attribute
-  write). Both are cancelable, except the close that disabling the picker forces; a vetoed write
+  write). Both are cancelable, except the close that disabling or removing the picker forces; a vetoed write
   leaves the reflected `open` attribute in step with the kept state.
 - `lr-after-show` / `lr-after-hide` (no detail) — the opened listbox finished its transition, or the
-  closed one finished and left layout.
+  closed one finished and left layout. `lr-after-hide` does not follow a removal.
 
 **Slots:** `label` (custom visible label content), `hint` (custom hint content), `error` (custom
 error content).

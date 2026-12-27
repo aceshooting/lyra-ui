@@ -386,21 +386,19 @@ are already fully resolved.
 
 **Which tags an entry registers, and which message keys it can reach (`registrations.json`).** A
 stable per-tag entry (`@aceshooting/lyra-ui/components/lr-<name>.js`) can define more than one
-custom element. The table entry registers `<lr-empty>` and `<lr-spinner>` immediately. It loads
-`<lr-pagination>`, `<lr-skeleton>` and `<lr-number-input>` when a pager, skeleton row or localized
-numeric cell editor first renders.
+custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-pagination>`,
+`<lr-skeleton>` and `<lr-number-input>` when the table first renders them.
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
-`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }],
+`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, unregistered?, localeKeys }],
 integrations: [{ entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }] }`. Every
 `entries` row describes the stable per-tag alias above and always carries `tag`. `integrations`
-lists the published integration-bridge specifiers, which install an integration — an optional-peer
-resolver, a lazy document-format registrar — without being any single component's own alias, so
-they carry no `tag`: `components/media/flag/flag-peer.js`,
-`components/viewers/archive-viewer/archive-viewer-register.js` and
-`components/viewers/ebook-viewer/ebook-viewer-register.js`, the three imports a per-tag alias cannot
-stand in for. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
+lists every other published module below a component directory that registers elements — an
+optional-peer resolver such as `components/media/flag/flag-peer.js`, a document-format registrar such
+as `components/viewers/archive-viewer/archive-viewer-register.js`, or a separate registration module
+such as `components/conversation/agent-workspace/agent-workspace-core-register.js`. None is a
+component's own alias, so they carry no `tag`. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
 that keys `entries` by `tag` keeps working; `integrations`, `distModule`, `lazyRegisters` and
 `localeKeys` are all additive, which is why the schema version is unchanged. `registrationModule` is the `src/` path used
 internally; `distModule` is a retained published specifier and equals the stable `entry` for per-tag
@@ -409,7 +407,9 @@ importing `entry` defines, direct or transitive, derived from the same transitiv
 `scripts/check-component-dependencies.mjs` already performs against the real registration graph
 (not a second hand-maintained list). `lazyRegisters` is the subset of `registers` reached only
 through a lazy `import()`, defined on first use rather than when the import settles; every other
-`registers` tag is defined by then. `localeKeys` is every `LyraMessageKey` the registered tags can
+`registers` tag is defined by then. An `entries` row has `unregistered` when the element can render a
+tag that its entry never defines: `lr-menu-item` names `lr-menu`, which the menu around it registers.
+Import such a tag yourself if nothing else does. `localeKeys` is every `LyraMessageKey` the registered tags can
 reach — including a key reached only through an indirect lookup table (e.g. `lr-attachment-trigger`'s
 `{ triggerKey: 'attachmentTriggerFiles' }`-shaped map), because it reuses
 `generate-default-string-slices.mjs`'s own reachability walk rather than a literal-`localize()`-only
@@ -444,7 +444,7 @@ Each of the eleven component families has an entry point that registers every el
 `charts`, `conversation`, `data`, `layout`, `media`, `retrieval`, `utility` and `viewers`.
 
 A family barrel is **side-effectful by design**: importing it registers every tag in that family, the
-same way `all.js` registers its root-included tags (the package root itself registers nothing — see
+same way `all.js` registers every tag (the package root itself registers nothing — see
 "Importing and registering components"). Reach for one when you genuinely use most of a family
 and want a single import; reach for the granular
 `@aceshooting/lyra-ui/components/<tag>.js` path when you do not, because a barrel cannot be

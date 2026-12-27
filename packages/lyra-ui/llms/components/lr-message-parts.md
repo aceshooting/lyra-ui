@@ -21,7 +21,7 @@ Set `label` to name the message-part group. A non-empty host `aria-label` takes 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.
 Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and renders
-as Markdown while it arrives. `streaming-render="plain"` displays accumulated plain text without
+as Markdown while it arrives. Until the Markdown element has loaded, or when it cannot be loaded, the source text shows. `streaming-render="plain"` displays accumulated plain text without
 parsing or highlighting instead. Replacing that same-id part with `state: 'complete'`
 parses and renders the final content.
 Built-in reasoning, tool, citation, attachment, JSON, widget and retry-button renderers register
@@ -54,8 +54,10 @@ defaults: `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute 
 `link-schemes`) here instead of re-implementing text parts through `renderPart`:
 `<lr-message-parts without-images link-schemes="https"></lr-message-parts>`.
 `without-images` also covers widget parts: an image widget shows its file name instead of the image.
-It knows `lr-media-card` and the Markdown elements in `widgetRegistry`; any other element that you
-register there, and everything that `renderPart` or `fenceRenderers` returns, stays yours.
+It knows `lr-media-card` and the Markdown elements in `widgetRegistry`. A media card type of your own
+keeps its source only when its `forcedProps` set `kind` to `'video'` or `'file'`, because a `kind` from
+the message is not trusted. Any other element that you register there, and everything that
+`renderPart` or `fenceRenderers` returns, stays yours.
 `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded the same way; renders fenced
 blocks of chosen languages, such as Mermaid diagrams (see `<lr-markdown>`).
 `maxRenderedParts: number = 0` (attribute `max-rendered-parts`) — `0` (the default) renders every

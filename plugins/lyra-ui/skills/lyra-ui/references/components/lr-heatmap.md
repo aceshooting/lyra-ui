@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 27 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 28 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -168,7 +168,9 @@ with header `rowStart,rowEnd,columnStart,columnEnd,count,validCount,min,max,sum,
 Coordinates are half-open and zero-based; numbers are unlocalized and missing extrema/reducer
 values are blank. It performs no provider reads and is not a raw-cell export. Loading, error or
 obsolete snapshots export `''`. PNG follows the current bounded overview and existing canvas
-readiness gates. Additional parts are `source-status`, `source-error`, `source-summary`, and
+readiness gates. A failed source, or missing
+code for it, shows `source-error` with a `source-retry` button that reads the same source again. Additional
+parts are `source-status`, `source-error`, `source-retry`, `source-summary`, and
 `source-exact-window`; existing `base`, `canvas`, `cell`, `tooltip` and legend parts apply where
 rendered. The following dense matrix/calendar limits and geometry descriptions apply with
 `matrixSource` unset.
@@ -284,7 +286,9 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
 - `rowLabelWidth?: number | 'auto'` (attribute `row-label-width`, reflected) — width, in CSS px, of
   the **matrix** row-label gutter, or `'auto'` to measure the widest label and size the gutter to
   fit (never below the built-in `60`, never above 40% of the host width, so one long label cannot
-  squeeze out the cells it describes). Unset keeps the built-in `60`, so no existing chart reflows.
+  squeeze out the cells it describes). When labels are given but all are blank, `'auto'` removes
+  the gutter (`0`, or the target size while row selection makes it interactive); read the painted
+  offsets from `matrixGeometry`. Unset keeps the built-in `60`, so no existing chart reflows.
   Independently of this, a label too wide for the resolved gutter is truncated with an ellipsis
   rather than clipped mid-glyph — clipping read as a rendering fault, truncation reads as "there is
   more here". `cellText` still carries the full label to the tooltip and the keyboard announcement.
@@ -294,7 +298,9 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   11.0.0) — height, in CSS px, of the matrix column-label band, or `'auto'` to measure the labels
   and size the band to fit them. Under a non-zero `colLabelRotation` the measurement projects each
   label's width through the rotation, which is what makes a rotated axis usable without hand-tuning
-  a magic number. Never below the built-in `20`, and bounded above by a sanity ceiling so a
+  a magic number. Never below the built-in `20` while a label is painted, `0` when every label
+  that `colLabelInterval` leaves is blank (or the target size while column selection makes the band
+  interactive), and bounded above by a sanity ceiling so a
   pathological label cannot produce an absurd canvas. Note this deliberately does **not** use
   `rowLabelWidth`'s "40% of the host" rule: the row gutter steals width from the cells and so must
   be bounded relative to them, whereas the canvas simply grows taller for this band and the cells

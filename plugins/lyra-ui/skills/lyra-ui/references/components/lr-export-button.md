@@ -120,7 +120,8 @@ values. Descriptor labels/descriptions are consumer-supplied, already-localized
 **Events:** `lr-export-request` (`detail: { format: string }`, **cancelable** — call `preventDefault()` to
 substitute your own server-generated download instead of the built-in client-side one; the rows a
 non-prevented built-in download serializes are read **after** this dispatch, so `.rows` assigned from
-inside the listener still reaches it, and `getRows` is consulted at the same point. Removing
+inside the listener still reaches it, and `getRows` is consulted at the same point. The menu closes after
+the event in both cases, and focus returns to the trigger unless a listener moved it elsewhere. Removing
 the export button during the request retires that download),
 `lr-export-complete` (`detail: { format: 'csv' | 'json' }`, fires only after a non-cancelled
 built-in download completes), `lr-export-error` (`detail: { format: 'csv' | 'json', error:
@@ -226,7 +227,7 @@ downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, owne
   `description`, and `extension` fields; accepted records are frozen and never reread from the
   caller. An open multi-format menu is a non-modal overlay owned by the element's
   current document: only its topmost menu handles that document's Escape, outside pointer, or Tab.
-  It rebinds after document adoption; Escape or a selected export returns focus to its own trigger,
+  It rebinds after document adoption; Escape or a chosen format returns focus to its own trigger,
   while a Tab close permits normal document navigation. Placement uses the current trigger and panel
   geometry and remains clamped to the current document's viewport.
 - CSV and JSON are the only built-in encoders. To offer XLSX/PDF/etc., pass an
@@ -255,7 +256,7 @@ downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, owne
 - the multi-format menu (`role="menu"`) supports full arrow-key navigation — ArrowUp/ArrowDown move
   between items (opening the menu and seeding the right one focused, if it was closed), Home/End
   jump to the first/last item once open, Escape closes it and returns focus to the trigger button,
-  and a completed export also returns focus to the trigger.
+  and choosing a format also returns focus to the trigger unless a request listener moved it.
 - the positioned menu is constrained to the inline/block space reported by the positioner, wraps
   long localized format labels/descriptions, scrolls when necessary, and disables its transition
   under reduced motion.

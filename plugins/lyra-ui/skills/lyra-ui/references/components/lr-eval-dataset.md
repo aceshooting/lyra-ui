@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean, and other controls use it.
 - **Optional peers** none
-- **Themeable via** 13 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -31,7 +31,7 @@ After a search or tag-filter change, the matching count (`viewerSearchMatchCount
 - `dataSource: EvalDatasetSource | undefined` (property only) — a host-owned full
   logical source; takes display precedence over `examples`. Invalid defined sources fail visibly;
   unsetting restores the current legacy examples without overwriting their getter.
-- `sourcePage: number = 0` (`source-page`) — zero-based source page.
+- `sourcePageNumber: number = 1` (`source-page-number`) — one-based source page.
 - `sourcePageSize: number = 100` (`source-page-size`) — source page size, normalized to 1–500.
 - readonly `sourceTotal: number | null` — exact accepted query total, or `null` until a current
   authoritative result is available.
@@ -80,8 +80,7 @@ readonly sortDir: 'asc' | 'desc' }`.
 both types are exported from the component entry and package root. `EvalDatasetSourceQuery`
 contains `search`, readonly `tags`, `sortKey: string | null`, and `sortDir: 'asc' | 'desc'`.
 The provider owns complete-source text filtering, OR-tag filtering combined with that text query,
-and ordering. The nested table uses server sorting and one-based paging while `sourcePage` remains
-zero-based. Query and page-size changes reset source page zero; an invalid page receives at most
+and ordering. The nested table uses server sorting and one-based paging, like `sourcePageNumber`. Query and page-size changes return to the first source page; an invalid page receives at most
 one corrective last-page request. Loading, unknown totals and failures use the composed table's
 localized states; stale rows cannot be activated.
 
@@ -116,6 +115,9 @@ re-dispatched (no detail) when the internal search field (only rendered while `s
 loses focus, since native focus neither bubbles nor crosses the shadow boundary.
 All three built-in columns are sortable; activating one of their headers produces that commit for
 the host to apply to its controlled `examples` array, or for the source to order its query result.
+
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
 
 **CSS parts:** `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,

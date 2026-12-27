@@ -409,7 +409,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `plotW / labels.length` slot. Bar group width follows from that slot and `barGapRatio` as usual,
   default x-origins stay `plotX + index * barSlotWidth`, and `barX` still overrides each origin — so
   bars can share an external column pitch (e.g. a sibling `<lr-heatmap>`'s cell pitch) without
-  `layout="scroll"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
+  `layout="scroll"`. A bar chart with a fixed slot width is drawn as SVG, also with
+  `renderer="canvas"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
   gridlines span the whole plot, and a pitch too wide for the host is clipped at the chart's edge.
   Under `dir="rtl"` category order stays physical left-to-right exactly like the derived slot (the
   plot starts after the small left-hand pad because the value axis sits on the right), with no
@@ -973,5 +974,5 @@ Their transparent pointer targets retain their own radius.
 
 ### High-density Canvas 2D fast path
 
-- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
-- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.
+- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when there are more numeric points than `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
+- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing for line charts. A scatter chart compares every point that is not farther away in x than the nearest one found so far: few near dense data, up to all points when the pointer is far from all of them or many share one x. It adds no SVG marks.

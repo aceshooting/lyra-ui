@@ -28,8 +28,7 @@ When the tour ends, focus returns to the element that held it when the tour star
 
 **Properties:**
 
-- `open: boolean = false` (reflected) — no separate `show()`/`hide()`; after the initial silent
-  render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
+- `open: boolean = false` (reflected) — after the initial silent render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
   `lr-close-request`. An `open` declared at mount while `steps` is still empty waits (reflected,
   nothing rendered, no event) for the next `steps` assignment, however late: non-empty steps start
   the tour, an empty array ends it with `lr-tour-end` reason `unavailable`, and unsetting `open`
@@ -84,7 +83,8 @@ opens, emits `lr-tour-start`), `next()` (on the last step ends with `'completed'
 `back()` (no-op on the first step), `goToStep(index)` (clamped), `skip()` (sugar for `end('skip')`),
 `end(reason: LyraTourEndReason = 'api')` / `close(reason = 'api')` / `hide()`.
 
-**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`), non-cancelable
+**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`; it bubbles, so a
+listener on the document that prevents every `lr-show` also keeps a tour closed: check `event.target`), non-cancelable
 `lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`, the only veto of an ordinary end), non-cancelable `lr-hide` and
 `lr-close` (`detail: { reason }`), and non-cancelable `lr-after-hide` — fire alongside the tour
 events: `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;

@@ -67,9 +67,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   `undefined` (the default) auto-discovers the registry; every supplied array (either form),
   including an authoritative `[]`, overrides it entirely — a curated subset, custom order,
   custom labels, or a locale offered before its strings are registered. An entry's `label` overrides
-  the derived `localeNativeName(tag)` endonym only when it is non-blank; an explicitly blank (or
+  the derived `languageNativeName(tag)` endonym only when it is non-blank; an explicitly blank (or
   whitespace-only) `label` is treated the same as an omitted one and still falls back to
-  `localeNativeName(tag)`. The pinned endonym table is read by own key only, so a tag such as
+  `languageNativeName(tag)`. The pinned endonym table is read by own key only, so a tag such as
   `constructor` or `__proto__` falls back to the tag itself. Derived endonyms resolve lazily: a closed picker resolves only the
   locale its trigger shows (nothing when that row has a non-blank `label`), and the other rows
   resolve when the listbox opens, or when closed typeahead or the search filter needs them, then

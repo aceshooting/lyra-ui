@@ -83,7 +83,7 @@ navigation is separate from the bounded accepted canvas scene: a source does not
 record is drawn simultaneously or that a global minimap is available. Source editing remains
 read-only; existing editing/drag mutation controls do not become provider write operations.
 
-`sourcePage: number = 0` (`source-page`) is the child's zero-based global record page;
+`sourcePageNumber: number = 1` (`source-page-number`) is the child's one-based global record page;
 `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500, and size changes reset page
 zero. Readonly `sourceTotal: number | null` is the exact active filtered node/edge record total,
 distinct from the complete graph summary. It is null without an accepted current total, without a
@@ -299,7 +299,7 @@ one tab stop moved with ArrowUp/ArrowDown/Home/End, while the announced count co
 shown/total notice when more than 50 nodes match), `input-limit` (outer node/edge admission notice),
 `details-limit` (a localized shown/total notice when `entityDetails` is too large to keep), `pinned` (only while
 `pinnedNodeIds` is non-empty), `pinned-heading`, `graph` (the composed `lr-graph`), `path` (only
-while `path` is non-empty), `detail-popover`, `detail-card`.
+while `path` is non-empty), `detail-popover`, `detail-card` (a localized message in its place when its code cannot load; the next node tries again).
 Source-mode parts: `source-status` (filter error or all-types-hidden feedback) and `source-clear`
 (the action that clears hidden types). `detail-neighbors` is the details neighborhood;
 its provider binding is active only while source-mode details are open.

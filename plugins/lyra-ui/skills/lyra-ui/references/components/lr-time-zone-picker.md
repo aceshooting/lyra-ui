@@ -52,7 +52,7 @@ follow the shared field contract.
 
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
-(`custom-error`), `size`, `clearable`, `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
+(`custom-error`), `size`, `withClear` (`with-clear`; `clearable` is a second name), `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
 default `'display'`), `triggerDisplay` (`trigger-display`, `'full' | 'compact'`, default `'full'`),
 `allowUnknownValue` (`allow-unknown-value`, default `false`), `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),

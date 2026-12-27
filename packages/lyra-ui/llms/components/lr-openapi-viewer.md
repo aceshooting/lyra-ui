@@ -54,7 +54,8 @@ an application shortcut. It does nothing while no operation is available.
 button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
 and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
 main search and operations column, `search-input` is the search field, `tag-link` is the link of a tag heading, `tag-description` holds
-the description of a tag, `error` shows the localized load error, `spinner` exposes the
+the description of a tag, `error` shows the localized load error and, above the content,
+the notice that a part of the viewer could not be loaded, `spinner` exposes the
 loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
 authorization line, `headers` the documented headers of a response, `schema-more` is the button for the
 next part of a large schema, and `limit` shows the localized notice when a display cap omits

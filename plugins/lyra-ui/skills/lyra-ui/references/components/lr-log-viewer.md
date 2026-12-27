@@ -25,7 +25,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `entries: readonly LyraLogEntry[]` (attribute: false; defaults to `[]`; clone-owned, bounded, frozen snapshot retaining the newest entries up to `maxEntries`; reassign or use `append()` for incremental streaming updates)
 - `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
 - `search: string = ''` (attribute `search`; case-insensitive substring or safe regex when `regex` is set)
-- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`)
+- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too. A search that takes longer than one second over the retained entries falls back in the same way)
 - `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
 - `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
 - `withoutTimestamps: boolean = false` (attribute `without-timestamps`; leaves out the locale-formatted timestamps)
@@ -60,13 +60,13 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 
 **Entries without a level:** an entry whose `level` is missing or not one of the six levels is shown without a severity badge. Its `entry` in events and `entries`, its copied text and its JSONL line have no level either. No level filter counts it, and it is hidden while `levels` selects at least one level.
 
-**Rows and details:** the text of a row can be selected; dragging, double-clicking or Shift-clicking over it selects text without activating the row. A plain click, Enter or Space selects the row and toggles its `fields`; `[part="expand-button"]` is the separate disclosure button for the same details. A row is named by its time, level, source and note, and described by its message. With `wrap`, a long `source` wraps too and a message without enough room beside it starts on its own line.
+**Rows and details:** the text of a row can be selected; dragging, double-clicking or Shift-clicking over it selects text and leaves the row as it was. A double-click cannot be known at its first click, so on an entry with `fields` it sends `lr-log-select` twice, once for opening and once for closing the details; an entry without `fields` sends it once. A plain click, Enter or Space selects the row and toggles its `fields`; `[part="expand-button"]` is the separate disclosure button for the same details. A row is named by its time, level, source and note, and described by its message. With `wrap`, a long `source` wraps too and a message without enough room beside it starts on its own line.
 
 **Notes:** `note` is a short remark about an entry, for example `2 fields withheld`. It appears in the row before the message, is part of the row's accessible name, and is included in the copied text and the JSONL line. Search does not match it.
 
 **Withheld data:** `without-export` and `without-copy` remove controls; they do not protect data. Text can still be selected in the browser, so remove protected fields from the entries on the server and say so in `note`.
 
-**Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-log-copy` (`detail: LyraLogCopyDetail`), and cancelable `lr-log-export` (`detail: LyraLogExportDetail`).
+**Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-copy` (`detail: LyraLogCopyDetail { ok: true, text, entry }`), `lr-copy-error` (`detail: LyraLogCopyErrorDetail { ok: false, text, reason, error, entry }`), and cancelable `lr-export-request` (`detail: LyraLogExportDetail { format: 'jsonl', count, content }`; `preventDefault()` replaces the download).
 
 **Slots:** `empty` — custom empty-state content.
 

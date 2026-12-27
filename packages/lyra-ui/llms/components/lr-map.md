@@ -229,7 +229,9 @@ authorization and cancellation. Remove registrations with `removeProtocol()` whe
 map uses them. A protocol registration is peer setup, not an `lr-map` provider property.
 The fonts of a style are an exception: `glyphs` and `font-faces` addresses must be relative or
 HTTP(S). An address on a custom protocol, `data:` or `blob:` is left out with a development warning
-and the labels that need it stay blank, so serve the glyphs of a packaged map from an HTTP(S) route.
+and the basemap labels that need it stay blank. A `label` in `dataLayers` is stricter: when the style has
+no other accepted font source, the whole map fails to initialize. Serve the glyphs of a packaged map
+from an HTTP(S) route, or remove `label`.
 
 Use bounded `dataLayers` for changing selections or local overlays fetched by identity or spatial
 query. Only the first 100 descriptors are inspected, and `markers` inspects at most 2,000 entries;

@@ -46,7 +46,7 @@ follow the shared field contract.
 
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
-(`custom-error`), `size`, `clearable`, `searchable`, `topLayer` (`top-layer`),
+(`custom-error`), `size`, `withClear` (`with-clear`; `clearable` is a second name), `searchable`, `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
 Defaults and form/editing methods follow the

@@ -106,7 +106,7 @@
   readonly revision: LyraSourceRevision;
   readonly locale: string;
   readonly signal: AbortSignal;
-  readonly page: number;
+  readonly pageNumber: number;
   readonly pageSize: number;
   readonly query: Q;
 }`

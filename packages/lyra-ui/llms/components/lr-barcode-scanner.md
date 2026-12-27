@@ -71,6 +71,9 @@ error, and `disconnectedCallback()`.
 - `start(deviceId?: string): Promise<boolean>` — starts live camera scanning, optionally selecting a
   specific video input `deviceId`.
 - `stop(): void` — stops live scanning and releases all tracks, timers, animation frames, and object URLs.
+  Called from an event listener it takes effect at once: no further code of the same frame or image is
+  reported, and during `starting` no camera is opened. The same holds for `pause()` and for removing
+  the element, except that `pause()` does not end `scanImage()`.
 - `pause(): void` — pauses live scanning and releases active camera tracks until resumed.
 - `resume(): Promise<boolean>` — resumes live scanning after `pause()`.
 - `switchCamera(deviceId?: string): Promise<boolean>` — switches to `deviceId`, cycles enumerated
@@ -79,6 +82,8 @@ error, and `disconnectedCallback()`.
 - `toggleTorch(): Promise<boolean>` — toggles the active track's torch when supported.
 - `scanImage(source: Blob | File | LyraBarcodeScannerDecodeSource): Promise<readonly LyraBarcodeScannerDetection[]>` —
   decodes a static image file, `Blob`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`, or `HTMLVideoElement`.
+  Resolves with an empty list when `stop()`, removal or another `scanImage()` ends the scan, also from
+  an `lr-detect` listener.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-barcode-scanner.js`):
 

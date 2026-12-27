@@ -87,7 +87,10 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   kept synchronized onto link-capable registered renderers (`lr-pdf-viewer`, `lr-pptx-viewer`,
   `lr-notebook-viewer`, `lr-ebook-viewer`, `lr-docx-viewer`, `lr-html-viewer`, `lr-email-viewer`)
   and applied to raw anchors rendered inside `[part="body"]`. When unset, each built-in viewer keeps
-  its own default and raw anchors default to `'event'`. Instance-level `.strings` overrides are
+  its own default and raw anchors default to `'event'`. In a custom renderer's output, `mailto:`
+  links, and same-origin `blob:` links that carry `download`, stay with the browser unless `links` is
+  `'off'`. An HTTP(S) link with `download` is reported by `lr-link-activate` like any other, because
+  browsers ignore `download` across origins. Every other address is blocked. Instance-level `.strings` overrides are
   likewise forwarded and kept synchronized onto the active registered renderer as well as the shell
   dialog and fallback preview.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the highlight id
@@ -111,7 +114,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   that dialog's `lr-close` listener also observes this event — see `<lr-dialog>`'s own `lr-close`
   section (in `overlays.md`) for the full list of emitters and the guard pattern. This `lr-close`
   is not cancelable, and it is the viewer's only dismissal report: the shell dialog's own
-  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-request-close`, `lr-hide`, and
+  `lr-show`, `lr-after-show`, `lr-initial-focus`, `lr-close-request`, `lr-hide`, and
   `lr-after-hide` stay inside the viewer. A registered renderer's descendant dialog keeps those
   events on their normal composed path.
 - `lr-download` — `detail: { src, filename }`, emitted when the native safe download action is
@@ -150,7 +153,8 @@ renderer's composed `lr-load` event.
 it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is ordinary non-live
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
-the generic error text inside `body`;
+the generic error text inside `body`, where `error` is also the notice that a part of the viewer
+could not be loaded;
 `download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
 and `without-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal

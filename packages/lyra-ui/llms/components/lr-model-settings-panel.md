@@ -19,7 +19,7 @@
 `readonly` locks both controls. `size` sets the shared picker and slider size, with a default of `m`.
 The panel supplies localized field labels and a model placeholder. Use the standalone controls for custom validation text or field labels.
 
-When an updated temperature range or step corrects the current value, the panel changes `temperature` without emitting `lr-change`; read `temperature` after changing the range. `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`, `--lr-model-settings-panel-radius` and `--lr-model-settings-panel-padding` style its frame.
+The panel corrects a `temperature` outside its range or step, whether the application wrote that value or changed the range, without emitting `lr-change`; await `updateComplete` and read `temperature` before storing it. `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`, `--lr-model-settings-panel-radius` and `--lr-model-settings-panel-padding` style its frame.
 
 A fixed composition of `<lr-model-select>` and `<lr-slider>` into one agent-configuration card:
 pick a provider's model, then tune its sampling temperature. First-party invention (no Web Awesome

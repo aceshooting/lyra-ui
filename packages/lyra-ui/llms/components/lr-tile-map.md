@@ -51,7 +51,7 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 - `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
   omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
 - `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — shows the ranked table visually, or starts it expanded when `dataTableToggle` is set
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology. In forced colors the table is always shown and the button is hidden
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in scale legend
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values

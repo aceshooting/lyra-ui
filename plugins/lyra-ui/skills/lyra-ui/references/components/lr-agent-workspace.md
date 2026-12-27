@@ -76,6 +76,14 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   original assigned message array, translated into the retained rendered message window while
   preserving positions occupied by invalid or duplicate records
 
+- `withoutImages: boolean = true` (attribute `without-images`) — built-in messages show every image as
+  its alternative text, so text written by a model cannot make the page request an address of its
+  choice, for example one that carries conversation data. It is the property of `lr-message-parts`
+  and `lr-markdown` with the same name, which is off by default there, and covers `text`, Markdown
+  and reasoning parts, raw HTML and image widgets. Load images only for messages you trust:
+  `<lr-agent-workspace without-images="false"></lr-agent-workspace>` or
+  `workspace.withoutImages = false`. The `messages` slot is not affected.
+
 **Properties (details pane):**
 
 - `run: AgentRun | null = null` (attribute: false) — **`AgentRun` from `@aceshooting/lyra-ui/ai`**:
@@ -200,7 +208,8 @@ frame), `header-actions` (model selection, settings, export controls).
 Supplying `messages` or `details` suppresses evaluation and mounting of that region's built-in
 fallback; removing the slot content restores it. Messages and tool calls retain a bounded newest
 tail, while retrieval, context, and citation inputs retain a bounded prefix. Localized
-`input-limit` notes disclose the original collection count when admission drops entries. Initial
+`input-limit` notes disclose the original collection count when admission drops entries, and when the
+built-in transcript, which renders the newest 500 messages, leaves earlier ones out. Initial
 and reconnect notices are quiet; a later changed omission is politely announced.
 
 **CSS parts:** `base`, `header`, `heading`, `header-actions`, `body`, `conversation`, `viewport` (the
@@ -241,7 +250,8 @@ component-owned custom property duplicates this, because a `::part()` rule from 
 wins over the shadow stylesheet regardless of specificity.
 
 `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
-reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
+reflected) forwards to the Markdown of each message. Text renders as it streams while its part has
+`state: 'streaming'`, or, for a message with only `text`, while the message has `status: 'streaming'`.
 
 `fenceRenderers?: MarkdownFenceRenderers` (property only) forwards to the Markdown of every message,
 with or without `parts`; see `lr-markdown`. Unset shows fenced blocks as code.

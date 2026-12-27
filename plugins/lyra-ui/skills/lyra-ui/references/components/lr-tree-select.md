@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 29 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -21,9 +21,10 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 ### Attributes & properties
 
 - `nodes: readonly LyraTreeSelectNode[]` — hierarchical options (`{ id, label, value?, disabled?, selectable?, hasChildren?, children?, description? }`). Default `[]`.
-- `value: string` — selected value in single mode (or first selected value in `multiple` mode). Reflected `value` attribute sets `defaultValue`. Default `''`.
-- `values: readonly string[]` — selected values array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
-- `defaultValues: readonly string[] | undefined` — optional multi-select reset default for `formResetCallback()`.
+- `value: string | string[]` — the selection: a string in single mode, an array of every selected value in `multiple` mode. Either mode accepts a string or an array. Default `''`.
+- `defaultValue: string | string[]` (attribute `value`, reflected) — the selection a form reset restores, in the shape of `value`. The attribute names one value; assign an array for several. Default `''`.
+- `values: readonly string[]` — the selection, always as an array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
+- `defaultValues: readonly string[] | undefined` — optional reset default, always as an array. While set, it takes precedence over the `value` attribute; a later `defaultValue` assignment replaces it.
 - `multiple: boolean` — enable multi-selection with checkboxes and removable chips. Default `false`.
 - `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
 - `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
@@ -47,17 +48,19 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 - `start` — decorative adornment at the inline-start of the trigger.
 - `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
 
 ### Events
 
-- `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`.
+- `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`; `value` has the shape of the property, `values` is always an array.
 - `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
 - `lr-clear` — fired when the clear button empties the selection.
-- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup.
-- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles.
+- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup. `lr-hide` is
+  not cancelable when disabling, `readonly`, removal or a failed placement forces the close.
+- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles;
+  `lr-after-hide` does not follow a removal.
 - `lr-expand`, `lr-collapse` — fired when a branch expands or collapses with `{ id, node }`.
 - `lr-invalid` — cancelable event fired when constraint validation fails.
 - `focus`, `blur` — re-dispatched from the trigger button.
@@ -86,7 +89,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 }`
 
 `LyraTreeSelectValueDetail {
-  readonly value: string;
+  readonly value: string | readonly string[];
   readonly values: readonly string[];
 }`
 

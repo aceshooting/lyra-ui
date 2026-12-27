@@ -43,10 +43,11 @@ registration and server rendering as shown below. The [archived v23-to-v24 migra
 has the ordered upgrade steps and environment-specific import mapping.
 
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
-`@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry: unlike the browser
-`all.js`, it registers the complete inventory including the optional-peer families — defining those
-tags never imports their peers (each component loads its own lazily, client-side), and the
-browser-bundle argument for excluding them does not apply to a server render. Use the public
+`@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
+`all.js`, registers the complete inventory. Defining a tag never imports its optional peers: each
+component loads its own lazily, client-side. In a browser, an entry loads some elements it renders
+inside itself on first use; in Node (the `node` export condition) the same import registers them at
+once, because a synchronous server render cannot wait. Use the public
 `@aceshooting/lyra-ui/ssr.js` entry for the tested Lit SSR contract. Its exported
 `LYRA_SSR_SUPPORT_MATRIX`, `LYRA_SSR_RENDER_AND_HYDRATE_TAGS`, and
 `LYRA_SSR_CLIENT_RENDER_TAGS` classify every inventory tag exactly once:
@@ -74,9 +75,11 @@ reach into a shadow root until hydration adopts the layer there. Without any lin
 JavaScript, server-rendered components paint without resolved tokens, as a page without Lyra's styles
 always did.
 
-Server setup (the fallback must precede Lit's renderer):
+Server setup. Register every component the template uses before `render()`; an unregistered tag is
+written without its shadow template. The fallback must precede Lit's renderer:
 
 ```ts
+import "@aceshooting/lyra-ui/components/lr-page.js";
 import { lyraSsrElementRenderers } from "@aceshooting/lyra-ui/ssr.js";
 import { render, LitElementRenderer } from "@lit-labs/ssr";
 import { html } from "lit";
@@ -133,8 +136,7 @@ client-rendered rather than hydrated, so fix the order with one of these recipes
   `import '@aceshooting/lyra-ui/hydration.js';`, referenced by a `<script type="module">` placed
   before the application's (module scripts without `async` run in document order).
 
-The loader preserves optional-peer isolation: import a root-excluded component's granular
-registration after the loader. A fallback cannot serialize JS property bindings, so put initial
+Import each component's granular registration, or `all.js`, after the loader. A fallback cannot serialize JS property bindings, so put initial
 server state in attributes/light DOM or assign it client-side. A `render-and-hydrate` component
 whose rendering depends on something only a browser can answer — its own light-DOM children, or a
 browser global such as `EyeDropper` — reproduces the server's answer on the hydrating render and

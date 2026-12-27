@@ -155,7 +155,8 @@ rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` 
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
 of range. `goToPage(page)` scrolls the virtualized list to `page`, resolving `true` once mounted (or
 `false` for an out-of-range value, without changing `page`). `getOutline()` resolves the document's
-table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none;
+table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none or it
+cannot be read;
 peer output is capped at 10,000 unique items and 100 levels, with cycles ignored.
 `search(query)` resolves the match count across all pages (empty/whitespace query behaves like
 `clearSearch()`), accepting at most 4,096 query code units and scanning at most 1,000 pages,
@@ -174,7 +175,8 @@ inside a page's text layer — PDF.js creates these imperatively, and they carry
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's
 text layer around one search match), `search-match-active` (the currently active match, also carries
 `search-match`), `page-error` (names the failed page with `pdfViewerPageFailed`, announced politely
-once per page and document), `page-error-visible`, `spinner`, `error`, and `anchor-live-region` (an
+once per page and document), `page-error-visible`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), and `anchor-live-region` (an
 aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is appended
 to the shared document-level polite sink only while the viewer and its composed ancestors are
 exposed to the accessibility tree). The annotation and form parts are `annotation-toolbar`,
@@ -267,7 +269,9 @@ PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
 `documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
-prevents stale page/text/region work from scrolling or reporting success.
+prevents stale page/text/region work from scrolling or reporting success. A page change by the reader
+or the application does the same. A search that is still running then keeps the newer page on screen
+and still reports its matches; `searchNext()` and `searchPrevious()` move again.
 
 ### Annotations and AcroForm fields
 

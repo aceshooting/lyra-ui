@@ -143,9 +143,10 @@ The entry points, then:
 - **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
   366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
   be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
-  page, and shows its localized fallback when they are missing. A bundler that treats an unresolved
-  dynamic import as an error needs the missing peers marked as external. It is the one import that defeats tree-shaking, so
-  prefer tag imports for smaller bundles.
+  page, and shows its localized fallback when they are missing. Vite, esbuild and
+  webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
+  package needs the peers installed or marked as external. It is the one import that defeats
+  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -336,6 +337,8 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
+- `start()` and `discover()` accept the document of a same-origin iframe: the loader runs a copy of
+  itself in that frame. They reject when the frame's CSP or `sandbox` refuses scripts.
 - Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
   descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
   `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
@@ -350,7 +353,7 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
 and `stop()`. It independently loads known tags for component splitting; granular imports stay
 independent. Importing it has no side effects or registrations.
 
-- `discover()` scans once. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
+- `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or
@@ -363,7 +366,7 @@ independent. Importing it has no side effects or registrations.
   `start()` preflights its currently rendered tree and rejects a traversal-limit failure before
   loading it. Newly rendered shadow content remains under the same cumulative ceilings, but a
   failure found there necessarily follows the parent definition that rendered it.
-- Defining a tag first defines the children it composes, the same set its granular `lr-<tag>.js`
+- Defining a tag first defines the children it composes and that `optionalPeers` allows, the same set its granular `lr-<tag>.js`
   entry registers, so a host can rely on them during its first update. A child whose import fails
   is left to ordinary discovery, which reports and retries it once the host renders it.
 - A discovered element carries `data-lr-autoload-pending` until its class is defined and its first
@@ -383,7 +386,7 @@ independent. Importing it has no side effects or registrations.
   group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
   `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
   holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
-  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `chart.js` (`lr-box-plot` also needs `@sgratzl/chartjs-chart-boxplot`), and Markdown tags need only `marked` and `dompurify`. Each component's page in
   `llms/components/` lists its needed peers first and the extra ones after them. The list selects
   tags, not imports: a loaded component still tries an extra peer when its feature is used, and
   falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
@@ -661,7 +664,8 @@ inside the synchronous handler.
   these aliases have no runtime constructor for `new` or `instanceof`.
 - **`instanceof` narrowing.** `@aceshooting/lyra-ui/event-classes` exports a class per Lyra event,
   such as `LyraStepChangeEvent` for `lr-step-change`. Each extends `LyraEvent`, a bubbling,
-  composed `CustomEvent`. Use `instanceof` to match the event name and narrow `detail`.
+  composed `CustomEvent`; the `window` style events do not bubble and are not composed. Use
+  `instanceof` to match the event name and narrow `detail`.
 
   ```ts
   import { LyraChangeEvent } from "@aceshooting/lyra-ui/event-classes";
@@ -676,6 +680,10 @@ inside the synchronous handler.
   tree-shakable and side-effect free. Components never import them. Their names match the
   aliases in `@aceshooting/lyra-ui/events`, so choose one subpath per file. Events from elements
   adopted by another window retain its `CustomEvent` constructor and still match.
+- **Style events on `window`.** The style functions, the page bootstrap and `lr-style-panel` dispatch
+  `lr-style-change` (`detail: { style, changed }`) and `lr-style-fallback`
+  (`detail: { axis, requested, applied, error? }`). Their classes are `LyraStyleChangeEvent` and
+  `LyraStyleFallbackEvent`; `@aceshooting/lyra-ui/theme.js` exports `LyraStyleEventMap`.
 - **Shared names.** Global entries for `lr-select`, `lr-selection-change` and other shared names
   union the dispatchers' types. To access more than their common `detail` fields, index one
   component's map.
@@ -2773,14 +2781,15 @@ bundled Shadcn look appears and the saved choice stays available for retry.
 `await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
 place until the new stylesheet loads, then resolves with the style in effect. It rejects when the
 stylesheet fails to load, with `axis: 'look'` on the error. When a newer choice arrives during the
-load, the older promise resolves with the newer style, so compare its `look` with the one you asked for:
+load, the older promise resolves with the style in effect at that moment: the newer look, or the
+previous one while the newer stylesheet still loads. Compare its `look` with the one you asked for:
 
 ```js
 import { selectLyraLook } from "@aceshooting/lyra-ui/theme.js";
 
 try {
   const style = await selectLyraLook("material");
-  if (style.look === "material") showSaved(style.look); // otherwise a newer choice won
+  if (style.look === "material") showSaved(style.look); // otherwise a newer choice replaced this one
 } catch {
   showLoadError(); // the previous look is still in place
 }
@@ -3811,7 +3820,10 @@ calendar output goes through `Intl`.
 **Locale-tag identity.** Registration, active selection, `getLyraLocale()`, registry enumeration,
 component resolution and `bridgeLyraLocale()` all use the same public spelling. `_` remains an input
 alias, and structurally valid BCP-47 tags go through the platform canonicalizer, so `PT_BR` becomes
-`pt-BR` and deprecated aliases collapse onto their current tag. Private-use-only and short legacy
+`pt-BR` and deprecated aliases collapse onto their current tag. Norwegian `no` is `nb` in every
+browser, also with a region: messages registered for both tags are one catalog in which the last write
+wins, and `createLocaleLoader()` rejects a configuration with both. Keep separate messages under a tag
+of their own, such as `nb-x-general`. `nn` stays separate. Private-use-only and short legacy
 application tags that the platform canonicalizer rejects remain supported as bounded lowercase
 identities. `registerLyraLocale()` and `setLyraLocale()` reject values that are neither valid BCP-47
 nor bounded alphanumeric custom tags; an inherited invalid over-complex `locale`/`lang` safely
@@ -4436,6 +4448,11 @@ run time, so sanitized content stays unrendered rather than falling back to raw 
 | webpack, Rspack, Rollup | Builds, with an unresolved-module warning for each peer. |
 | Parcel | Fails. Alias the peer to nothing, as below. |
 
+One case needs configuration: `@aceshooting/lyra-3d` installed without `three` in an application that uses
+`<lr-graph>` or `<lr-knowledge-graph-explorer>`. The bundler follows the companion's `/graph` entry into
+`three` and fails. Mark `three` as external: esbuild `external: ['three']`, webpack and Rspack
+`externals: { three: 'three' }`. Custom node meshes and glow then fall back to the built-in drawing.
+
 For Parcel, list each peer it reports, and its subpaths, in the application's `package.json`:
 
 ```json
@@ -4575,7 +4592,9 @@ has the ordered upgrade steps and environment-specific import mapping.
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
 `@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
 `all.js`, registers the complete inventory. Defining a tag never imports its optional peers: each
-component loads its own lazily, client-side. Use the public
+component loads its own lazily, client-side. In a browser, an entry loads some elements it renders
+inside itself on first use; in Node (the `node` export condition) the same import registers them at
+once, because a synchronous server render cannot wait. Use the public
 `@aceshooting/lyra-ui/ssr.js` entry for the tested Lit SSR contract. Its exported
 `LYRA_SSR_SUPPORT_MATRIX`, `LYRA_SSR_RENDER_AND_HYDRATE_TAGS`, and
 `LYRA_SSR_CLIENT_RENDER_TAGS` classify every inventory tag exactly once:
@@ -4603,9 +4622,11 @@ reach into a shadow root until hydration adopts the layer there. Without any lin
 JavaScript, server-rendered components paint without resolved tokens, as a page without Lyra's styles
 always did.
 
-Server setup (the fallback must precede Lit's renderer):
+Server setup. Register every component the template uses before `render()`; an unregistered tag is
+written without its shadow template. The fallback must precede Lit's renderer:
 
 ```ts
+import "@aceshooting/lyra-ui/components/lr-page.js";
 import { lyraSsrElementRenderers } from "@aceshooting/lyra-ui/ssr.js";
 import { render, LitElementRenderer } from "@lit-labs/ssr";
 import { html } from "lit";
@@ -5176,15 +5197,14 @@ custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-paginat
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
-`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }],
+`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, unregistered?, localeKeys }],
 integrations: [{ entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }] }`. Every
 `entries` row describes the stable per-tag alias above and always carries `tag`. `integrations`
-lists the published integration-bridge specifiers, which install an integration — an optional-peer
-resolver, a lazy document-format registrar — without being any single component's own alias, so
-they carry no `tag`: `components/media/flag/flag-peer.js`,
-`components/viewers/archive-viewer/archive-viewer-register.js` and
-`components/viewers/ebook-viewer/ebook-viewer-register.js`, the three imports a per-tag alias cannot
-stand in for. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
+lists every other published module below a component directory that registers elements — an
+optional-peer resolver such as `components/media/flag/flag-peer.js`, a document-format registrar such
+as `components/viewers/archive-viewer/archive-viewer-register.js`, or a separate registration module
+such as `components/conversation/agent-workspace/agent-workspace-core-register.js`. None is a
+component's own alias, so they carry no `tag`. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
 that keys `entries` by `tag` keeps working; `integrations`, `distModule`, `lazyRegisters` and
 `localeKeys` are all additive, which is why the schema version is unchanged. `registrationModule` is the `src/` path used
 internally; `distModule` is a retained published specifier and equals the stable `entry` for per-tag
@@ -5193,7 +5213,9 @@ importing `entry` defines, direct or transitive, derived from the same transitiv
 `scripts/check-component-dependencies.mjs` already performs against the real registration graph
 (not a second hand-maintained list). `lazyRegisters` is the subset of `registers` reached only
 through a lazy `import()`, defined on first use rather than when the import settles; every other
-`registers` tag is defined by then. `localeKeys` is every `LyraMessageKey` the registered tags can
+`registers` tag is defined by then. An `entries` row has `unregistered` when the element can render a
+tag that its entry never defines: `lr-menu-item` names `lr-menu`, which the menu around it registers.
+Import such a tag yourself if nothing else does. `localeKeys` is every `LyraMessageKey` the registered tags can
 reach — including a key reached only through an indirect lookup table (e.g. `lr-attachment-trigger`'s
 `{ triggerKey: 'attachmentTriggerFiles' }`-shaped map), because it reuses
 `generate-default-string-slices.mjs`'s own reachability walk rather than a literal-`localize()`-only
@@ -5403,8 +5425,11 @@ undefined, options?: FocusFormErrorOptions): boolean`.
   `prepareLyraCategoryData()`, `prepareLyraHistogram()`, `prepareLyraWordCloud()`, and
   `prepareLyraWaveform()`** — chunked, extrema-preserving overview preparation for large datasets.
   Pass `maxTotalEntries` to `prepareLyraSeriesData()` to cap combined sample and interior
-  `breakBefore` gap-separator entries to fit `<lr-lite-chart max-records>`; use
-  `countPreparedSeriesEntries()` to measure the rendered entry count. Import from
+  `breakBefore` gap-separator entries. `<lr-lite-chart max-records>` reserves two of its entries for
+  an exact point and admits at most 8,999 samples, so pass `maxTotalEntries: maxRecords - 2` and
+  verify that `countPreparedSeriesEntries()` returns no more: every series keeps at least its two
+  endpoints, which can exceed a very small cap. The count includes line-gap separators, which a bar
+  chart does not need. The lowest and highest sample of a series stay while the cap has room. Import from
   `@aceshooting/lyra-ui/utilities/data-preparation.js`.
 - **`form-associated` → `FormAssociated(Base)`**, plus `attachInternalsSafely()` and
   `createFallbackInternals()` — the mixin documented under "Form association" above, exposed so an

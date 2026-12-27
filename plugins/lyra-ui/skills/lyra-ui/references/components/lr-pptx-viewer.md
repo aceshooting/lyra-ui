@@ -33,7 +33,7 @@ headers, footers, dates and slide numbers. Backgrounds, fills, lines, table bord
 shape rotation, animation and hyperlinks are not shown, and speaker notes report the `notes-unavailable` state. Paging, `fit`, `zoom`, search,
 thumbnails and presenter mode work as for `.pptx`. A search match outlines its text box. Encrypted files, files saved only for PowerPoint 95 or
 earlier, and malformed files show the error state. A file is capped at 2,000 slides, 2,000 shapes per slide (50,000 in total), 2,000,000
-characters and 40 MiB of pictures. When neither the type, the name nor the URL announces a binary file, the viewer requests
+characters and 40 MiB of stored picture data; an EMF or WMF drawing past it is left out. When neither the type, the name nor the URL announces a binary file, the viewer requests
 the `.pptx` peer first and recognizes the format from its bytes afterwards.
 
 EMF and WMF pictures in both formats are drawn by a built-in reader that loads only for a presentation
@@ -145,10 +145,13 @@ later resolves `false` and disposes its own preview without touching the newer o
 at most 10,000 validated results, navigates the matching slide, and paints a renderer-owned node
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
-results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+results. `scrollToAnchor()` remains available for renderer output that exposes DOM text. The newest
+request decides the slide: a slide opened by the reader, `goToSlide()` or `page` ends an older jump,
+which resolves `false`, and stays on screen when an older search finishes.
 Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
 change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
-viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events.
+viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events. Wait for `lr-load`:
+the first slide can show while the viewer is still opening, when a search also resolves `0`.
 When a focused slide button disables itself, the other one takes focus; when neither can (a
 one-slide replacement deck, or a load), the viewer region takes it until focus leaves.
 `getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
@@ -201,7 +204,8 @@ A whitespace-only `label` or `name` is ignored for the region name; an explicit
 while its content overflows.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `header`, `name`,
-`notice`, `spinner`, `error`, `nav`, `previous-button`, `previous-icon`, `slide-count`,
+`notice`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), `nav`, `previous-button`, `previous-icon`, `slide-count`,
 `next-button`, `next-icon`, `container`, `notes` (with `with-notes`, the labelled notes region,
 `aria-busy="true"` while notes are read), `notes-label`, `notes-text` (the current slide's notes,
 line breaks kept), `notes-empty`, `notes-unavailable`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the

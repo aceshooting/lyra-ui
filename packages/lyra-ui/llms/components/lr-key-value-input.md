@@ -8,6 +8,7 @@
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `allowReorder` / `allow-reorder` since `unreleased`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
+- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 20 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-key-value-input-fill`, `--lr-key-value-input-border-color`, `--lr-key-value-input-radius`, `--lr-key-value-input-padding`, `--lr-key-value-input-invalid-border-color`; `footer`: `--lr-key-value-input-gap`; `form-control-label`: `--lr-form-control-required-content`; `rows`: `--lr-key-value-input-gap`
@@ -74,6 +75,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
 - `reorderable: boolean = false` (attribute `reorderable`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
+- `spellcheck: boolean = true`, `autocapitalize: string = ''` and `autocorrect: boolean = true` — Editing hints for the key and value inputs. Set `spellcheck="false" autocapitalize="off" autocorrect="off"` for environment variables and other identifiers.
 - `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
 - `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
 - `keyPattern?: string` (attribute `key-pattern`) — Full-string ECMA-262 regular expression validated against each enabled entry's key, raising `patternMismatch` on failure.
@@ -104,7 +106,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 
 - `label` — Custom label content.
 - `hint` — Supporting hint content.
-- `error` — Validation error content.
+- `error` — Validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 
 ### Events
 

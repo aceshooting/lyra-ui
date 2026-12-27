@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 8 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -98,7 +98,8 @@ named by the localized old/new version names so the regions stay distinguishable
 
 **Slots:** none.
 
-**CSS parts:** `base`, `diff`, `diff-base`, `panes`, `pane-old`, `pane-new`, `pane-header`, `pane-empty`.
+**CSS parts:** `base`, `diff`, `diff-base`, `panes`, `pane-old`, `pane-new`, `pane-header`, `pane-empty`, `error`
+(the notice that a part of the comparison could not be loaded).
 In diff mode, `diff` styles the child host. Use `diff-base` to style the element that owns
 the scrollbar, for example `lr-document-compare::part(diff-base) { max-block-size: 30rem; }`.
 

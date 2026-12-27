@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `katex`, `marked`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 4 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -136,7 +136,10 @@ prop (so a `checked` binding reads `checked` from `{ checked, value }`), else it
 else the control's current property. The renderer never mutates caller data; assign a new `bindingState`
 value to complete the update.
 
-**CSS parts:** `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base` (the root wrapper, `display: contents`), `row`, `col`, `text` (built-in
 structural nodes only — a mapped lyra component exposes its own parts instead).
 
 For predictable rendering, documents are limited to depth 32, 5,000 nodes, and 100 properties per

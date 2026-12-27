@@ -92,7 +92,8 @@ uses for its own `[part="body"]`.
   page request an arbitrary URL as soon as it renders. With `without-images`, every Markdown image
   renders as its alt text, exactly like a refused URL, and the finished HTML is enforced too:
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
-  `<image>`/`<feImage>` are removed, `<video>` loses its `poster`, a table its `background`, and an
+  `<image>`/`<feImage>` are removed, MathML `<mglyph>` becomes its alt text, `<audio>` and `<video>`
+  lose their sources, tracks and `poster`, a table its `background`, and an
   SVG shape any attribute that names an external resource, such as `mask`. `sanitize` mode always removes
   authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
@@ -118,7 +119,7 @@ uses for its own `[part="body"]`.
   including `link-schemes=""`, allows no link at all. A refused link fails closed: it renders as its
   plain text, never as an anchor. When set, it applies in every `htmlMode`, `trusted` included, to
   Markdown links and GFM autolinks and, after sanitization, to raw-HTML and SVG `<a>` elements
-  (unwrapped to their content) and `<area>` elements (removed). Sanitization itself is unchanged.
+  (unwrapped to their content), `<area>` elements (removed) and MathML `href` (dropped). Sanitization itself is unchanged.
   Images are governed by `withoutImages`, not by this list. Changing it re-renders.
   `<lr-markdown link-schemes="https"></lr-markdown>` keeps only `https:` links;
   `link-schemes="https relative"` also keeps same-site paths.

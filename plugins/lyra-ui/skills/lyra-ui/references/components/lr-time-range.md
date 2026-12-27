@@ -36,7 +36,7 @@ semantics.
 - `min: number = 0`
 - `max: number = 100`
 - `start: number = 0`
-- `end: number = 100`
+- `end: number = 100` — a blank `start` or `end` attribute reads as this default, also at a form reset
 - `step: number = 1`
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (reflected) — visual size; proportionally
   scales the handle, track, and preset buttons via a single `--lr-time-range-size-scale` multiplier

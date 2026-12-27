@@ -77,6 +77,7 @@ export const reservationStyles: CSSResult = css`
         block-size: 0;
       }
     }
+
     lr-tree:empty:not(:defined) {
       font-family: var(--lr-font);
       min-block-size: calc(1lh + 2 * var(--lr-empty-padding, var(--lr-space-l, 1rem)));

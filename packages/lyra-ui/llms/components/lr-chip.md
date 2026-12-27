@@ -233,7 +233,8 @@ revealing or re-collapsing the excess children; fires only from that click, i.e.
 `max-visible` is actually causing an overflow state — never as a side effect of `max-visible`/
 children changing on their own), `lr-change` (`detail: { value }` — a user press changed the
 selection while `selection` is `single` or `multiple`; a `string` in `single`, a `string[]` in
-`multiple`; assigning `value` never fires it)
+`multiple`; assigning `value` never fires it). A listener that captures on an ancestor also receives
+the pressed chip's own `lr-change`; compare `event.target` with the group
 
 When collapse, `max-visible`, or controlled child removal hides the focused chip action, focus moves
 to the nearest enabled visible chip control, then the overflow disclosure, then the stable group

@@ -124,12 +124,6 @@
             },
             {
               "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
-              "test": "keeps interactive icon content visible but inert beneath the sole trigger",
-              "target": "item",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
               "test": "localizes the fallback label and is accessible in its own populated expanded state",
               "target": "item",
               "state": "populated"
@@ -245,7 +239,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 598,
+              "line": 612,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -458,7 +452,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 598,
+              "line": 612,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -669,7 +663,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/action-bar/action-bar.class.ts",
-              "line": 361,
+              "line": 364,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -732,7 +726,7 @@
           "scenarios": [
             "tail@10001"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -892,7 +886,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 633,
+              "line": 643,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -1283,6 +1277,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/agent-tools/agent-question/agent-question-contracts.test.ts",
+          "src/components/agent-tools/agent-question/agent-question-late-fields.test.ts",
           "src/components/agent-tools/agent-question/agent-question-lazy.test.ts",
           "src/components/agent-tools/agent-question/agent-question-load-failure.test.ts",
           "src/components/agent-tools/agent-question/agent-question.test.ts"
@@ -1504,7 +1499,7 @@
             "10000 spans active selection",
             "forwarded million spans final key"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -1700,7 +1695,7 @@
           "scenarios": [
             "n=12000 source offsets"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -1845,6 +1840,7 @@
           "src/components/conversation/agent-workspace/agent-workspace-class-import.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-core-register.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-identity.test.ts",
+          "src/components/conversation/agent-workspace/agent-workspace-images.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-interaction.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-register.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-registration.test.ts",
@@ -2460,7 +2456,7 @@
             "1000 keyboard eligibility checks",
             "1000 keyboard platform checks"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -2504,26 +2500,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
-              "test": "shows the flyout on keyboard focus only, still recording the focus-return target",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "hides nested disclosure in icon-only while preserving its expansion and accessible item",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/app-rail/app-rail-item.test.ts",
               "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "keeps flattened interactive icon content visible but inert and outside the focus order",
               "target": "el",
               "state": "populated"
             },
@@ -2555,18 +2533,6 @@
               "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
               "test": "opens and closes mobile through the shared vetoable toggle path",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
-              "target": "page",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
-              "target": "page",
               "state": "populated"
             }
           ],
@@ -3069,18 +3035,6 @@
               "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
               "test": "is accessible with populated ${frame} sidebar content",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
-              "target": "page",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
-              "target": "page",
               "state": "populated"
             }
           ],
@@ -4172,7 +4126,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 595,
+              "line": 603,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4211,6 +4165,8 @@
           "src/components/media/attachment-trigger/attachment-trigger-caller-inputs.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-composition.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-immediate-disabled.test.ts",
+          "src/components/media/attachment-trigger/attachment-trigger-menu-failure.test.ts",
+          "src/components/media/attachment-trigger/attachment-trigger-menu-focus.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-partition-cost.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-registration.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-remediation.test.ts",
@@ -4367,7 +4323,7 @@
           "evidence": [
             {
               "file": "src/components/media/audio-player/audio-player.class.ts",
-              "line": 944,
+              "line": 1019,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4405,6 +4361,8 @@
         "tests": [
           "src/components/media/audio-player/audio-player-media-session.test.ts",
           "src/components/media/audio-player/audio-player-playlist.test.ts",
+          "src/components/media/audio-player/audio-player-source-change.test.ts",
+          "src/components/media/audio-player/audio-player-stories.test.ts",
           "src/components/media/audio-player/audio-player.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -4848,7 +4806,7 @@
             "legacy-cue-index@10000",
             "prepared-waveform@1000000:full-duration"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -4991,7 +4949,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 429,
+              "line": 432,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5457,7 +5415,7 @@
           "scenarios": [
             "n=1000 runs"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -5835,7 +5793,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -5884,8 +5842,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -5895,8 +5853,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -5976,7 +5934,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6087,6 +6045,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -6102,6 +6061,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -6175,6 +6135,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -6779,7 +6740,7 @@
           "evidence": [
             {
               "file": "src/components/media/barcode-scanner/barcode-scanner.class.ts",
-              "line": 563,
+              "line": 582,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6816,6 +6777,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/media/barcode-scanner/barcode-scanner-decoder.test.ts",
+          "src/components/media/barcode-scanner/barcode-scanner-session.test.ts",
           "src/components/media/barcode-scanner/barcode-scanner.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -7023,7 +6985,7 @@
             "forced-colors@100",
             "keyboard-reads@5000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -7096,8 +7058,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -7107,8 +7069,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -7188,7 +7150,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7299,6 +7261,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -7314,6 +7277,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -7387,6 +7351,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -7631,18 +7596,6 @@
           "evidence": [
             {
               "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
-              "test": "axe-checks the current-page branch on its own tag",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
-              "test": "forwards an explicit host label to its ${name} owner by presence",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
               "test": "is accessible",
               "target": "el",
               "state": "populated"
@@ -7871,12 +7824,6 @@
             {
               "file": "src/components/layout/breadcrumb/breadcrumb.test.ts",
               "test": "keeps custom shared separator controls decorative",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb.test.ts",
-              "test": "keeps generated focusable shared separators decorative and strips cloned identities",
               "target": "el",
               "state": "populated"
             },
@@ -8222,7 +8169,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -8271,8 +8218,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -8282,8 +8229,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -8363,7 +8310,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -8474,6 +8421,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -8489,6 +8437,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -8562,6 +8511,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -8942,8 +8892,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/button/button-remediation.test.ts",
-              "test": "keeps the pressed owner focused through native keyboard activation and disabled changes",
+              "file": "src/components/forms/button/button-first-enter.test.ts",
+              "test": "submits once through the button on the first Enter, and not at all while it is loading",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -9084,6 +9034,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/button/button-barred-validity.test.ts",
+          "src/components/forms/button/button-first-enter.test.ts",
           "src/components/forms/button/button-forced-colors.test.ts",
           "src/components/forms/button/button-icon-only-changes.test.ts",
           "src/components/forms/button/button-icon-only-live-resize.test.ts",
@@ -9299,7 +9250,7 @@
             "dense-month-table@1000000",
             "month-queries@1000000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -10830,7 +10781,7 @@
           "scenarios": [
             "n=1000 files"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -11025,7 +10976,7 @@
             "summary-reuse@10000",
             "unrelated-updates@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -11078,6 +11029,12 @@
               "file": "src/components/charts/chart/chart-declarative-annotations.test.ts",
               "test": "is accessible collapsed and expanded",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/chart-lifecycle-edges.test.ts",
+              "test": "handles pre-runtime feature reads, discardChart without runtime, runtime load rejections, and disconnect races",
+              "target": "failingCanvas",
               "state": "populated"
             },
             {
@@ -11134,8 +11091,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -11145,8 +11102,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -11228,7 +11185,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -11347,6 +11304,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -11362,6 +11320,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -11435,6 +11394,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -12160,7 +12120,7 @@
             "n=1000000 append1000",
             "observer-arm@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -12296,7 +12256,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1206,
+              "line": 1254,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13973,7 +13933,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/chunk-inspector/chunk-inspector.class.ts",
-              "line": 611,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14388,7 +14348,7 @@
             "n=1000 lines move gutter",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -14644,7 +14604,7 @@
             "n=1000 lines move gutter",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -14880,6 +14840,12 @@
             {
               "file": "src/components/forms/code-editor/code-editor-diagnostics.test.ts",
               "test": "renders gutter severity markers and an accessible diagnostic list wired to aria-describedby",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/code-editor/code-editor-diagnostics.test.ts",
+              "test": "says that the list ends after 50 diagnostics",
               "target": "el",
               "state": "populated"
             },
@@ -15237,7 +15203,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1214,
+              "line": 1223,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15328,7 +15294,7 @@
             "n=1100 selected render cap",
             "remote-search@1000000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -15536,7 +15502,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 134,
+              "line": 164,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15608,7 +15574,12 @@
           "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox-touch-and-forced-colors.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
+          "src/components/forms/combobox/option-cold-markup.test.ts",
+          "src/components/forms/combobox/option-forwarded-content.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
+          "src/components/forms/combobox/option-out-of-document.test.ts",
+          "src/components/forms/combobox/option-shared-observer.test.ts",
+          "src/components/forms/combobox/option-sub-contrast.test.ts",
           "src/components/forms/combobox/option.test.ts",
           "src/components/forms/combobox/positioning-strategy.test.ts",
           "src/components/forms/combobox/top-layer.test.ts"
@@ -15642,7 +15613,7 @@
             "hotkey@100",
             "register@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -15791,7 +15762,7 @@
           "evidence": [
             {
               "file": "src/components/layout/command-palette/command-palette.class.ts",
-              "line": 798,
+              "line": 800,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15894,13 +15865,13 @@
             },
             {
               "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
-              "test": "handles cancelable lr-thread-resolve, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
+              "test": "handles cancelable lr-thread-resolve-request, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
-              "test": "handles cancelable lr-thread-resolve, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
+              "test": "handles cancelable lr-thread-resolve-request, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
               "target": "el",
               "state": "populated"
             },
@@ -17045,7 +17016,7 @@
           "scenarios": [
             "n=1000 connectors"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -17382,6 +17353,7 @@
           "src/components/viewers/contact-viewer/contact-viewer-load-lifecycle.test.ts",
           "src/components/viewers/contact-viewer/contact-viewer.test.ts",
           "src/components/viewers/contact-viewer/vcard-folded-limits.test.ts",
+          "src/components/viewers/contact-viewer/vcard.property.test.ts",
           "src/components/viewers/contact-viewer/vcard.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -17589,7 +17561,7 @@
           "scenarios": [
             "open with 1000 unrelated mutations and scrolls"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -18807,7 +18779,7 @@
             "closed@512",
             "n=1024 admitted snapshot reuse"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -19008,7 +18980,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -19214,7 +19186,7 @@
             "closed@176",
             "presentation@176"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -19528,7 +19500,7 @@
           "evidence": [
             {
               "file": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
-              "line": 806,
+              "line": 809,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19573,6 +19545,7 @@
           "src/components/layout/dashboard-grid/dashboard-grid-pointer-drag.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-register.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-registration.test.ts",
+          "src/components/layout/dashboard-grid/dashboard-grid-release.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-remediation.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-stale-cells.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid.test.ts",
@@ -19613,12 +19586,13 @@
             "n=10000 text column filter",
             "n=10000 tree scroll",
             "n=10000 variable height scroll",
-            "n=1000000 page=0",
-            "n=1000000 page=25000",
-            "n=1000000 page=49999",
+            "n=100000 lazy selection/scroll/pinned",
+            "n=1000000 page=1",
+            "n=1000000 page=25001",
+            "n=1000000 page=50000",
             "n=100001 bounded admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -19640,6 +19614,12 @@
             {
               "file": "src/components/data/data-grid/data-grid-editing.test.ts",
               "test": "keeps an invalid draft open with a described error and reports it",
+              "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/data-grid/data-grid-editing.test.ts",
+              "test": "refuses a paste over the limits as a whole, and says so until another paste is accepted",
               "target": "element",
               "state": "populated"
             },
@@ -19852,6 +19832,7 @@
           "src/components/data/data-grid/data-grid-collection-contracts.test.ts",
           "src/components/data/data-grid/data-grid-column-alignment.test.ts",
           "src/components/data/data-grid/data-grid-columns.test.ts",
+          "src/components/data/data-grid/data-grid-control-fallback.test.ts",
           "src/components/data/data-grid/data-grid-coverage-cell-range-input.test.ts",
           "src/components/data/data-grid/data-grid-coverage-editing-edges.test.ts",
           "src/components/data/data-grid/data-grid-coverage-gaps.test.ts",
@@ -19870,10 +19851,12 @@
           "src/components/data/data-grid/data-grid-focus-integrity.test.ts",
           "src/components/data/data-grid/data-grid-graduation.test.ts",
           "src/components/data/data-grid/data-grid-hardening.test.ts",
+          "src/components/data/data-grid/data-grid-header-controls-visible.test.ts",
           "src/components/data/data-grid/data-grid-input-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-interaction.test.ts",
           "src/components/data/data-grid/data-grid-irregular-rows.test.ts",
           "src/components/data/data-grid/data-grid-keyboard.test.ts",
+          "src/components/data/data-grid/data-grid-late-modules.test.ts",
           "src/components/data/data-grid/data-grid-lazy-styles.test.ts",
           "src/components/data/data-grid/data-grid-measured-shrink.test.ts",
           "src/components/data/data-grid/data-grid-modifier-keys.test.ts",
@@ -20079,7 +20062,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 650,
+              "line": 659,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20163,7 +20146,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -20290,7 +20273,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/dataset-viewer/dataset-viewer.class.ts",
-              "line": 35,
+              "line": 36,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20547,6 +20530,7 @@
           "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-hardening.test.ts",
+          "src/components/forms/date-picker/date-input-load-notice.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-month-layout.test.ts",
           "src/components/forms/date-picker/date-input-patterns.test.ts",
@@ -20836,6 +20820,7 @@
           "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-hardening.test.ts",
+          "src/components/forms/date-picker/date-input-load-notice.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-month-layout.test.ts",
           "src/components/forms/date-picker/date-input-patterns.test.ts",
@@ -21440,7 +21425,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 598,
+              "line": 612,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21950,7 +21935,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 834,
+              "line": 828,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21993,6 +21978,7 @@
           "src/components/overlays/dialog/dialog-content-boundaries.test.ts",
           "src/components/overlays/dialog/dialog-declarative-actions.test.ts",
           "src/components/overlays/dialog/dialog-exit-layering.test.ts",
+          "src/components/overlays/dialog/dialog-exit-over-native-modal.test.ts",
           "src/components/overlays/dialog/dialog-header-body-tokens.test.ts",
           "src/components/overlays/dialog/dialog-heading-color.test.ts",
           "src/components/overlays/dialog/dialog-heading-focus-return.test.ts",
@@ -22003,6 +21989,7 @@
           "src/components/overlays/dialog/dialog-reparent-layering.test.ts",
           "src/components/overlays/dialog/dialog-sizing-tokens.test.ts",
           "src/components/overlays/dialog/dialog-stacking-events.test.ts",
+          "src/components/overlays/dialog/dialog-style-reads.test.ts",
           "src/components/overlays/dialog/dialog-tooltip-tab.test.ts",
           "src/components/overlays/dialog/dialog.test.ts",
           "src/components/overlays/dialog/native-modal.test.ts",
@@ -22037,7 +22024,7 @@
             "n=10002 lines render admission",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -22205,6 +22192,7 @@
           "src/components/utility/diff-view/diff-view-boundaries.test.ts",
           "src/components/utility/diff-view/diff-view-highlight-resolution.test.ts",
           "src/components/utility/diff-view/diff-view-interrupted-search.test.ts",
+          "src/components/utility/diff-view/diff-view-late-list.test.ts",
           "src/components/utility/diff-view/diff-view-layout.test.ts",
           "src/components/utility/diff-view/diff-view-rendering.test.ts",
           "src/components/utility/diff-view/diff-view-scale.test.ts",
@@ -22721,7 +22709,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 555,
+              "line": 561,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22792,7 +22780,7 @@
             "n=10000 selection and loading",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -23147,7 +23135,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-preview/document-preview.class.ts",
-              "line": 12,
+              "line": 13,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23335,7 +23323,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 646,
+              "line": 651,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23621,7 +23609,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -23670,8 +23658,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -23681,8 +23669,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -23762,7 +23750,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23873,6 +23861,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -23888,6 +23877,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -23961,6 +23951,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -24351,7 +24342,7 @@
           "evidence": [
             {
               "file": "src/components/layout/drilldown-panel/drilldown-panel.class.ts",
-              "line": 742,
+              "line": 751,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24781,7 +24772,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1027,
+              "line": 1042,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24934,6 +24925,12 @@
               "file": "src/components/layout/menu/dropdown-item.test.ts",
               "test": "is accessible",
               "target": "menu",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/menu/dropdown-item.test.ts",
+              "test": "is accessible",
+              "target": "row",
               "state": "populated"
             },
             {
@@ -25253,7 +25250,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25306,11 +25303,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -25491,7 +25490,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 783,
+              "line": 449,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25534,6 +25533,7 @@
           "src/components/viewers/ebook-viewer/ebook-viewer-behavior.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-chapter-frames.test.ts",
+          "src/components/viewers/ebook-viewer/ebook-viewer-epubjs.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-hardening.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-edges.test.ts",
@@ -26146,7 +26146,8 @@
           "src/components/viewers/email-viewer/email-viewer-sanitization.test.ts",
           "src/components/viewers/email-viewer/email-viewer-superseded-msg.test.ts",
           "src/components/viewers/email-viewer/email-viewer-transport-ownership.test.ts",
-          "src/components/viewers/email-viewer/email-viewer.test.ts"
+          "src/components/viewers/email-viewer/email-viewer.test.ts",
+          "src/components/viewers/email-viewer/msg-parser.property.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -26179,7 +26180,7 @@
             "selection@1000",
             "spatial@1000000:select-reveal"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -26410,7 +26411,7 @@
           "scenarios": [
             "geometry@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -26722,7 +26723,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/empty/empty.class.ts",
-              "line": 149,
+              "line": 150,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27443,7 +27444,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 299,
+              "line": 300,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27512,7 +27513,7 @@
             "n=10000 selection and disabled",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -27709,7 +27710,7 @@
           "scenarios": [
             "n=1000000 allocated runs first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -28182,7 +28183,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1050,
+              "line": 1060,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28673,7 +28674,7 @@
             "1000000 allocated records End source navigation",
             "1000000 ranged rows unaligned window and reveal"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -28804,7 +28805,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 820,
+              "line": 821,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29098,9 +29099,10 @@
           "status": "measured",
           "scenarios": [
             "1000 flags shared pending resolver",
-            "1000 native names second catalog pass"
+            "1000 native names second catalog pass",
+            "200 pending flags shared observer"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -29209,7 +29211,7 @@
           "evidence": [
             {
               "file": "src/components/media/flag/flag.class.ts",
-              "line": 326,
+              "line": 328,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29486,7 +29488,7 @@
             "n=1000 unvisited pan after measurement",
             "n=1000 viewport pan"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -29694,8 +29696,10 @@
           "src/components/data/flow-canvas/flow-canvas-hardening.test.ts",
           "src/components/data/flow-canvas/flow-canvas-interaction-guards.test.ts",
           "src/components/data/flow-canvas/flow-canvas-key-guards.test.ts",
+          "src/components/data/flow-canvas/flow-canvas-load-failure.test.ts",
           "src/components/data/flow-canvas/flow-canvas-pan-zoom.test.ts",
           "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
+          "src/components/data/flow-canvas/flow-canvas-release.test.ts",
           "src/components/data/flow-canvas/flow-canvas-remediation.test.ts",
           "src/components/data/flow-canvas/flow-canvas-scale.test.ts",
           "src/components/data/flow-canvas/flow-canvas-selection-boundaries.test.ts",
@@ -29914,7 +29918,7 @@
             "n=1000 viewport update",
             "n=1000000 source aggregate overview bins"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -31184,7 +31188,7 @@
             "aggregate-observations@1000000",
             "n=1000000 bounded admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -31384,7 +31388,7 @@
             "scroll@10000",
             "zoom@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -31998,7 +32002,7 @@
             "n=1000 oversized response preparse",
             "n=1000 reconnect"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -32220,7 +32224,7 @@
             "n=1000000 global nodes and edges first middle final",
             "n=1000000 repeated bounded neighborhoods"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -32255,6 +32259,12 @@
               "file": "src/components/retrieval/graph/graph-canvas.test.ts",
               "test": "is accessible with interactions and a selection applied in canvas mode",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/graph/graph-chunk-failure.test.ts",
+              "test": "shows and announces a failed ${chunk} chunk of the 2D view with renderer ${renderer}, then draws after a retry",
+              "target": "graph",
               "state": "populated"
             },
             {
@@ -32473,7 +32483,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/graph/graph-2d-actions.ts",
-              "line": 100,
+              "line": 101,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32529,6 +32539,7 @@
           "src/components/retrieval/graph/graph-canvas-shapes.test.ts",
           "src/components/retrieval/graph/graph-canvas-tick-geometry.test.ts",
           "src/components/retrieval/graph/graph-canvas.test.ts",
+          "src/components/retrieval/graph/graph-chunk-failure.test.ts",
           "src/components/retrieval/graph/graph-column-view-transitions.test.ts",
           "src/components/retrieval/graph/graph-contract.test.ts",
           "src/components/retrieval/graph/graph-coverage.test.ts",
@@ -32564,6 +32575,7 @@
           "src/components/retrieval/graph/graph-source-boundaries.test.ts",
           "src/components/retrieval/graph/graph-source-composition.test.ts",
           "src/components/retrieval/graph/graph-source-controller-scale.test.ts",
+          "src/components/retrieval/graph/graph-source-pending-load.test.ts",
           "src/components/retrieval/graph/graph-source-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-boundaries.property.test.ts",
           "src/components/retrieval/graph/graph-spatial-coverage.test.ts",
@@ -32906,7 +32918,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 968,
+              "line": 966,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33110,7 +33122,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/grounding-summary/grounding-summary.class.ts",
-              "line": 587,
+              "line": 602,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33356,7 +33368,7 @@
             "selection@6400",
             "theme-ramp@7"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -34023,7 +34035,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-              "line": 338,
+              "line": 295,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34092,7 +34104,7 @@
             "n=1000000 finite append tail",
             "summary-reads@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -34147,8 +34159,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -34158,8 +34170,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -34260,7 +34272,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34371,6 +34383,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -34386,6 +34399,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -34459,6 +34473,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -34571,8 +34586,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -34582,8 +34597,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -34646,7 +34661,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34757,6 +34772,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -34772,6 +34788,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -34845,6 +34862,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -36325,7 +36343,7 @@
             "n=10000 replacement",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -36467,7 +36485,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
-              "line": 853,
+              "line": 855,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36706,7 +36724,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36759,11 +36777,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -37215,7 +37235,7 @@
             "source-deep@1000000",
             "source-wide@1000000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -37357,7 +37377,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 807,
+              "line": 805,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37582,7 +37602,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 559,
+              "line": 564,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38010,7 +38030,7 @@
           "scenarios": [
             "n=1000003 allocated sources first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -38172,6 +38192,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/knowledge-base/knowledge-base-error-slot-lifecycle.test.ts",
+          "src/components/retrieval/knowledge-base/knowledge-base-first-action.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-menu-boundaries.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-registration.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-remediation.test.ts",
@@ -38207,7 +38228,7 @@
             "provider removal restores n=12000 legacy admission",
             "two lazy logical-million providers, active child only"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -38398,7 +38419,7 @@
             "dimming@1000",
             "n=1000000 source node and edge reveal"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -38724,7 +38745,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 433,
+              "line": 440,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38793,7 +38814,7 @@
             "n=1000000 first middle final loop",
             "n=1000000 ranged first middle final"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -39218,7 +39239,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -39267,8 +39288,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -39278,8 +39299,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -39359,7 +39380,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39470,6 +39491,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -39485,6 +39507,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -39558,6 +39581,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -39631,7 +39655,7 @@
             "prepared-series@1000000:mount-reveal",
             "two append hidden table updates"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -39696,6 +39720,12 @@
               "file": "src/components/charts/chart/lite-chart-category-interaction.test.ts",
               "test": "activates a whole nonempty bar lane by pointer and keyboard in ${dir}",
               "target": "chart",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-polar.test.ts",
+              "test": "names what a ${failure.type} chart lacks while its ${failure.part} code cannot load, and draws it after a retry (${failure.drawn})",
+              "target": "el",
               "state": "populated"
             },
             {
@@ -39800,8 +39830,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -39811,8 +39841,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -39887,7 +39917,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39998,6 +40028,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -40013,6 +40044,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -40086,6 +40118,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -40318,7 +40351,7 @@
             "focus@512",
             "search@512"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -40528,7 +40561,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 816,
+              "line": 806,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40785,7 +40818,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1171,
+              "line": 1231,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40862,7 +40895,7 @@
             "n=1000000 non-comparable source replacement",
             "tile-source@1000000:three-cameras-overlay-diff"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -41847,7 +41880,7 @@
             "n=10000 plain prefix append1000",
             "n=8193 code admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -42046,6 +42079,7 @@
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
           "src/components/conversation/markdown/markdown-highlight-budget.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
+          "src/components/conversation/markdown/markdown-late-chunks.test.ts",
           "src/components/conversation/markdown/markdown-lazy-streaming-perf.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
           "src/components/conversation/markdown/markdown-link-schemes.test.ts",
@@ -42110,7 +42144,7 @@
           "scenarios": [
             "n=10000 plain prefix append1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -42301,6 +42335,7 @@
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
           "src/components/conversation/markdown/markdown-highlight-budget.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
+          "src/components/conversation/markdown/markdown-late-chunks.test.ts",
           "src/components/conversation/markdown/markdown-lazy-streaming-perf.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
           "src/components/conversation/markdown/markdown-link-schemes.test.ts",
@@ -42520,7 +42555,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 685,
+              "line": 690,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43301,7 +43336,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/memory-panel/memory-panel.class.ts",
-              "line": 534,
+              "line": 536,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43370,7 +43405,7 @@
             "closed@1000",
             "search@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -43579,7 +43614,7 @@
           "scenarios": [
             "1000 items second typeahead query"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -44366,7 +44401,7 @@
           "scenarios": [
             "1000 items second typeahead query"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -44379,18 +44414,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/layout/menubar/menubar-item.test.ts",
-              "test": "is accessible as an open menu title and a plain action in the owning menubar",
-              "target": "file",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menubar/menubar-item.test.ts",
-              "test": "is accessible as an open menu title and a plain action in the owning menubar",
-              "target": "help",
-              "state": "open"
-            },
             {
               "file": "src/components/layout/menubar/menubar.test.ts",
               "test": "is accessible collapsed and populated with an open nested submenu and shortcut",
@@ -44523,7 +44546,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 114,
+              "line": 115,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44751,7 +44774,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 114,
+              "line": 115,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44954,7 +44977,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 974,
+              "line": 984,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45476,7 +45499,7 @@
             "n=1000000 source reveal bounded diagram",
             "relayout@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -45671,7 +45694,7 @@
             "closed@1000",
             "focus@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -45919,7 +45942,7 @@
           "scenarios": [
             "n=1000 nested catalog admission and notice"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -46877,7 +46900,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46930,11 +46953,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -47159,7 +47184,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1051,
+              "line": 1053,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47444,7 +47469,7 @@
             "n=1000000 source first middle final pages",
             "presentation@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -47996,7 +48021,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/notebook-viewer/notebook-viewer.class.ts",
-              "line": 18,
+              "line": 19,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48402,7 +48427,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48455,11 +48480,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -48857,8 +48884,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/openapi-viewer/openapi-viewer-qualification.test.ts",
-              "line": 30,
+              "file": "src/components/viewers/openapi-viewer/openapi-lazy-bridges.test.ts",
+              "test": "shows and announces nothing for a part that is no longer wanted when its code fails to load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -48947,7 +48974,7 @@
           "scenarios": [
             "n=1100 selected label observers"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -49078,7 +49105,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 134,
+              "line": 164,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49150,7 +49177,12 @@
           "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox-touch-and-forced-colors.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
+          "src/components/forms/combobox/option-cold-markup.test.ts",
+          "src/components/forms/combobox/option-forwarded-content.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
+          "src/components/forms/combobox/option-out-of-document.test.ts",
+          "src/components/forms/combobox/option-shared-observer.test.ts",
+          "src/components/forms/combobox/option-sub-contrast.test.ts",
           "src/components/forms/combobox/option.test.ts",
           "src/components/forms/combobox/positioning-strategy.test.ts",
           "src/components/forms/combobox/top-layer.test.ts"
@@ -49220,8 +49252,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/org-chart/org-chart.test.ts",
-              "test": "implements full RTL-aware WAI-ARIA tree keyboard navigation in vertical and horizontal modes",
+              "file": "src/components/data/org-chart/org-chart-focus.test.ts",
+              "test": "selects the focused person after: ${name}",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -49342,6 +49374,9 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/org-chart/org-chart-focus.test.ts",
+          "src/components/data/org-chart/org-chart-search-collapse.test.ts",
+          "src/components/data/org-chart/org-chart-view.test.ts",
           "src/components/data/org-chart/org-chart.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -49512,7 +49547,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 469,
+              "line": 470,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49935,7 +49970,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 538,
+              "line": 539,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50837,6 +50872,7 @@
         "tests": [
           "src/components/viewers/pdf-viewer/pdf-annotation-model.property.test.ts",
           "src/components/viewers/pdf-viewer/pdf-annotation-model.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-annotation-read-retry.test.ts",
           "src/components/viewers/pdf-viewer/pdf-annotation-runtime.test.ts",
           "src/components/viewers/pdf-viewer/pdf-lazy-bridges.test.ts",
           "src/components/viewers/pdf-viewer/pdf-loader.test.ts",
@@ -50855,6 +50891,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-hardening.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-interaction-edges.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-link-inputs.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-newer-page.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-page-jump.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-page-layout.test.ts",
@@ -51268,7 +51305,7 @@
           "scenarios": [
             "n=1000 rules"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -51638,7 +51675,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -51687,8 +51724,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -51698,8 +51735,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -51780,7 +51817,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51898,6 +51935,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -51913,6 +51951,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -51986,6 +52025,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -52281,7 +52321,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -52330,8 +52370,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -52341,8 +52381,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -52422,7 +52462,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52533,6 +52573,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -52548,6 +52589,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -52621,6 +52663,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -53277,7 +53320,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1027,
+              "line": 1042,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53719,7 +53762,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 361,
+              "line": 370,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53767,6 +53810,7 @@
           "src/components/viewers/pptx-viewer/pptx-viewer-data-view.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-hardening.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-newer-slide.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-ppt.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-register.test.ts",
@@ -54143,7 +54187,7 @@
             "n=1000 modelCatalog nested admission and notice",
             "n=1000 voiceCatalog nested admission and notice"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -54269,7 +54313,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 848,
+              "line": 852,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54348,7 +54392,7 @@
             "n=10000 last page edit",
             "n=1000000 logical attachment positions"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -55299,7 +55343,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -55348,8 +55392,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -55359,8 +55403,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -55440,7 +55484,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55551,6 +55595,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -55566,6 +55611,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -55639,6 +55685,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -56072,6 +56119,7 @@
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
+          "src/components/forms/radio/radio-late-definition.test.ts",
           "src/components/forms/radio/radio-pending-group-value.test.ts",
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
@@ -56270,6 +56318,7 @@
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
+          "src/components/forms/radio/radio-late-definition.test.ts",
           "src/components/forms/radio/radio-pending-group-value.test.ts",
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
@@ -56468,6 +56517,7 @@
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
+          "src/components/forms/radio/radio-late-definition.test.ts",
           "src/components/forms/radio/radio-pending-group-value.test.ts",
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
@@ -56619,7 +56669,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/rag-answer/rag-answer.class.ts",
-              "line": 224,
+              "line": 246,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56658,6 +56708,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/rag-answer/rag-answer-coverage-blank-source-name.test.ts",
+          "src/components/retrieval/rag-answer/rag-answer-focus.test.ts",
           "src/components/retrieval/rag-answer/rag-answer-hardening.test.ts",
           "src/components/retrieval/rag-answer/rag-answer-registration.test.ts",
           "src/components/retrieval/rag-answer/rag-answer.test.ts"
@@ -56690,7 +56741,7 @@
             "n=12000 selected facet",
             "n=600 presentation refresh"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -57261,7 +57312,7 @@
           "scenarios": [
             "n=12000 wrapper admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -57558,7 +57609,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57611,11 +57662,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -57852,7 +57905,7 @@
           "scenarios": [
             "1000 label nodes boundary-only update"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -58103,7 +58156,7 @@
             "10000 items internal move",
             "2 items structural move reconciliation"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -58143,6 +58196,12 @@
             {
               "file": "src/components/layout/reorder-list/reorder-list.test.ts",
               "test": "is accessible in a populated state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/reorder-list/reorder-list.test.ts",
+              "test": "renders correctly under dir=\"rtl\" (up/down reorder is not a directional concept)",
               "target": "el",
               "state": "populated"
             }
@@ -59249,7 +59308,7 @@
             "n=1000 paged comparison",
             "n=2 presentation update"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -59437,7 +59496,7 @@
             "n=1000000 source first middle final pages",
             "n=10001 input and selection"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -59591,7 +59650,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
-              "line": 763,
+              "line": 765,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59630,6 +59689,9 @@
           "src/components/retrieval/retrieval-results/retrieval-results-boundaries.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-grouping.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-hardening.test.ts",
+          "src/components/retrieval/retrieval-results/retrieval-results-hidden-list.test.ts",
+          "src/components/retrieval/retrieval-results/retrieval-results-hidden-source.test.ts",
+          "src/components/retrieval/retrieval-results/retrieval-results-list-not-loaded.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-membership-cost.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-model.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-registration.test.ts",
@@ -59803,7 +59865,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
-              "line": 288,
+              "line": 290,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60054,18 +60116,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
-              "test": "wires unavailable fallback focus, aria-disabled, aria-describedby, disabled styling and image validity",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
-              "test": "wires unavailable fallback focus, aria-disabled, aria-describedby, disabled styling and image validity",
-              "target": "el",
-              "state": "populated"
-            },
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor-editing.test.ts",
               "test": "edits links through the link editor and the link policy",
@@ -60417,7 +60467,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1077,
+              "line": 1084,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60684,7 +60734,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -60733,8 +60783,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -60744,8 +60794,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
-              "test": "renders a visually distinct median line inside the box fill across light and dark themes",
+              "file": "src/components/charts/chart/box-plot-forced-colors.test.ts",
+              "test": "paints a contrasting median line across the solid Series 1 fill in forced-colors mode",
               "kind": "320px allocation test signal"
             }
           ]
@@ -60825,7 +60875,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60936,6 +60986,7 @@
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
+          "src/components/charts/chart/chart-prepared-load-export.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
           "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
@@ -60951,6 +61002,7 @@
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-source-replacement.test.ts",
+          "src/components/charts/chart/chart-spatial-cold-start.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -61024,6 +61076,7 @@
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
+          "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-plot-host-export-edges.test.ts",
           "src/components/charts/chart/lite-chart-png-export.test.ts",
@@ -62139,7 +62192,7 @@
             "n=1000 open default cap",
             "n=1000 repeated type-ahead"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -62522,7 +62575,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/selection-toolbar/selection-toolbar.class.ts",
-              "line": 401,
+              "line": 410,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62817,7 +62870,7 @@
             "lazy million logical positions",
             "one million allocated indexed positions"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -62978,7 +63031,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 643,
+              "line": 655,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63092,8 +63145,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/sheet/sheet.test.ts",
-              "test": "handles cancelable lr-close-request for close-button, backdrop, Escape, and dismissible=false refusal",
+              "file": "src/components/overlays/sheet/sheet-move-and-drag.test.ts",
+              "test": "still closes with ${dismiss} and locks the page after a move",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -63189,7 +63242,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/sheet/sheet.class.ts",
-              "line": 458,
+              "line": 464,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63226,6 +63279,7 @@
         "tests": [
           "src/components/overlays/sheet/ancestor-motion-reduce.test.ts",
           "src/components/overlays/sheet/sheet-model.property.test.ts",
+          "src/components/overlays/sheet/sheet-move-and-drag.test.ts",
           "src/components/overlays/sheet/sheet-qualification.test.ts",
           "src/components/overlays/sheet/sheet-second-pointer.test.ts",
           "src/components/overlays/sheet/sheet.test.ts"
@@ -64375,7 +64429,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 676,
+              "line": 677,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64452,7 +64506,7 @@
             "million generated ranged spans",
             "n=10001 active change"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -64660,7 +64714,7 @@
             "n=1000000 endpoint extrema projection",
             "prepared-series@1000000:mount-resize"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -65176,7 +65230,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.class.ts",
-              "line": 647,
+              "line": 646,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65259,7 +65313,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -65373,8 +65427,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
-              "line": 41,
+              "file": "src/components/viewers/spreadsheet-viewer/spreadsheet-text-guard.ts",
+              "line": 1,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65413,12 +65467,14 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-text-guard.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-behavior.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-formats.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-load-lifecycle.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-native-reader.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-public-admission.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-registration.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-remediation.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-scale.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-source-ownership.test.ts",
@@ -65459,7 +65515,7 @@
           "scenarios": [
             "n=10000 frames admission"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -66506,7 +66562,7 @@
             "n=10000 plain prefix append1000",
             "n=120000 incremental autodetection"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -66685,9 +66741,12 @@
           "src/components/conversation/streaming-text/markdown-detection.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-first-markdown.test.ts",
           "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-missing-markdown.test.ts",
           "src/components/conversation/streaming-text/streaming-text-registration.test.ts",
           "src/components/conversation/streaming-text/streaming-text-scale.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-scoped.test.ts",
           "src/components/conversation/streaming-text/streaming-text.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -66717,7 +66776,7 @@
             "n=10000 plain prefix append1000",
             "n=120000 incremental autodetection"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -66891,9 +66950,12 @@
           "src/components/conversation/streaming-text/markdown-detection.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-first-markdown.test.ts",
           "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-missing-markdown.test.ts",
           "src/components/conversation/streaming-text/streaming-text-registration.test.ts",
           "src/components/conversation/streaming-text/streaming-text-scale.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-scoped.test.ts",
           "src/components/conversation/streaming-text/streaming-text.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -66989,8 +67051,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/style-panel/style-panel-launcher-polish.test.ts",
-              "test": "keeps the 9-swatch gemstone row single-row without overflow in a 320px panel and popover with halo clearance",
+              "file": "src/components/utility/style-panel/style-panel-cold-frame.test.ts",
+              "test": "upgrades controls that arrive after a panel was placed in a frame",
               "kind": "320px allocation test signal"
             }
           ]
@@ -67083,6 +67145,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/style-panel/style-panel-cold-frame.test.ts",
           "src/components/utility/style-panel/style-panel-columns.test.ts",
           "src/components/utility/style-panel/style-panel-coverage-slotted-focus.test.ts",
           "src/components/utility/style-panel/style-panel-design-actions.test.ts",
@@ -67457,7 +67520,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
-              "line": 261,
+              "line": 263,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67655,7 +67718,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/svg-viewer/svg-viewer.class.ts",
-              "line": 50,
+              "line": 49,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68208,12 +68271,6 @@
             },
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
@@ -68353,7 +68410,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 272,
+              "line": 274,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68648,7 +68705,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 272,
+              "line": 274,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68799,12 +68856,6 @@
             },
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
@@ -68944,7 +68995,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 272,
+              "line": 274,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69049,7 +69100,7 @@
             "n=1000000 page=25001",
             "n=1000000 page=50000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -69437,6 +69488,7 @@
           "src/components/data/table/table-cell-link.test.ts",
           "src/components/data/table/table-cell-tokens.test.ts",
           "src/components/data/table/table-consumer-gaps.test.ts",
+          "src/components/data/table/table-control-fallback.test.ts",
           "src/components/data/table/table-coverage.test.ts",
           "src/components/data/table/table-displaced-focus.test.ts",
           "src/components/data/table/table-dynamic-columns.test.ts",
@@ -69453,6 +69505,7 @@
           "src/components/data/table/table-lazy-pagination.test.ts",
           "src/components/data/table/table-lazy-styles.test.ts",
           "src/components/data/table/table-million-provider-scale.test.ts",
+          "src/components/data/table/table-missing-pagination.test.ts",
           "src/components/data/table/table-mixed-value-sort.test.ts",
           "src/components/data/table/table-modifier-keys.test.ts",
           "src/components/data/table/table-ordering-boundaries.test.ts",
@@ -69707,7 +69760,7 @@
             "million generated indexed tasks",
             "million generated ranged tasks"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -69918,7 +69971,7 @@
             "plain-line@20000",
             "retention@250000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -70055,7 +70108,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 979,
+              "line": 980,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70129,7 +70182,7 @@
             "one million logical provider tests",
             "staged legacy 2501 tests"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -70249,7 +70302,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/test-results/test-results.class.ts",
-              "line": 543,
+              "line": 546,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70466,7 +70519,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 789,
+              "line": 805,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70739,7 +70792,7 @@
             "n=10000 structural groups render-only refresh",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -70947,7 +71000,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list-interaction.ts",
-              "line": 145,
+              "line": 146,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71362,7 +71415,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1290,
+              "line": 1301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71415,11 +71468,13 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-fixed-type-surface.test.ts",
+          "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
           "src/components/forms/input/input-mask-and-direction.test.ts",
+          "src/components/forms/input/input-mask-late-code.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -71609,7 +71664,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 778,
+              "line": 779,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71683,7 +71738,7 @@
           "scenarios": [
             "packed 400 rows, 24 pointer moves"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -71922,7 +71977,7 @@
           "scenarios": [
             "closed@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -72130,7 +72185,7 @@
             "10000 time items one invalidation",
             "2 time items resize extent"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -72273,7 +72328,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1457,
+              "line": 1458,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72498,7 +72553,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1457,
+              "line": 1458,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72707,7 +72762,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 598,
+              "line": 599,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72904,7 +72959,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 598,
+              "line": 599,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73385,7 +73440,7 @@
             "n=200 arrow move",
             "n=200 value write"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -73516,7 +73571,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 581,
+              "line": 578,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73587,7 +73642,7 @@
           "scenarios": [
             "n=1000 capped remove"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -73998,7 +74053,7 @@
           "scenarios": [
             "collapsed 10000-key payload"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -74521,7 +74576,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 650,
+              "line": 673,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74565,6 +74620,7 @@
           "src/components/agent-tools/tool-param-form/tool-param-form-coverage-fractional-bounds.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-disabled-focus.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-elicitation.test.ts",
+          "src/components/agent-tools/tool-param-form/tool-param-form-first-focus.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-form-participation.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-membership-cost.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-prototype-safety-enum.test.ts",
@@ -74890,7 +74946,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-result-view/tool-result-view.class.ts",
-              "line": 273,
+              "line": 281,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75109,7 +75165,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-select-dialog/tool-select-dialog.class.ts",
-              "line": 875,
+              "line": 883,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75180,7 +75236,7 @@
             "n=1000 append one call",
             "n=10001 twenty approval checks"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -75533,7 +75589,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1027,
+              "line": 1042,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75848,7 +75904,7 @@
             "million generated indexed spans",
             "million generated ranged spans"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -76065,7 +76121,7 @@
           "scenarios": [
             "rotating-window@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -76707,7 +76763,7 @@
             "500 declarative items ArrowDown",
             "5000 data rows expandAll"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -76730,18 +76786,6 @@
               "file": "src/components/data/tree/tree-declarative.test.ts",
               "test": "is accessible when written declaratively",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/tree/tree-item.test.ts",
-              "test": "is accessible as a declarative branch inside a tree",
-              "target": "node",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/tree/tree-item.test.ts",
-              "test": "is accessible with a realistic, expanded, badged item",
-              "target": "node",
               "state": "populated"
             },
             {
@@ -76897,7 +76941,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 146,
+              "line": 186,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -76939,6 +76983,7 @@
           "src/components/data/tree/tree-coverage-leaf-keys.test.ts",
           "src/components/data/tree/tree-coverage.test.ts",
           "src/components/data/tree/tree-data-expansion.test.ts",
+          "src/components/data/tree/tree-data-order.test.ts",
           "src/components/data/tree/tree-declarative.test.ts",
           "src/components/data/tree/tree-dirty-root-cost.test.ts",
           "src/components/data/tree/tree-dynamic-state.test.ts",
@@ -76981,6 +77026,9 @@
           "src/components/data/tree/tree-source.test.ts",
           "src/components/data/tree/tree-window-coverage.test.ts",
           "src/components/data/tree/tree-window-edges.test.ts",
+          "src/components/data/tree/tree-window-lazy-items.test.ts",
+          "src/components/data/tree/tree-window-transitions.test.ts",
+          "src/components/data/tree/tree-window-unmounted.test.ts",
           "src/components/data/tree/tree-window.test.ts",
           "src/components/data/tree/tree-windowless-document.test.ts",
           "src/components/data/tree/tree.test.ts"
@@ -77010,7 +77058,7 @@
           "scenarios": [
             "500 items selection update"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -77163,7 +77211,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 146,
+              "line": 186,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77205,6 +77253,7 @@
           "src/components/data/tree/tree-coverage-leaf-keys.test.ts",
           "src/components/data/tree/tree-coverage.test.ts",
           "src/components/data/tree/tree-data-expansion.test.ts",
+          "src/components/data/tree/tree-data-order.test.ts",
           "src/components/data/tree/tree-declarative.test.ts",
           "src/components/data/tree/tree-dirty-root-cost.test.ts",
           "src/components/data/tree/tree-dynamic-state.test.ts",
@@ -77247,6 +77296,9 @@
           "src/components/data/tree/tree-source.test.ts",
           "src/components/data/tree/tree-window-coverage.test.ts",
           "src/components/data/tree/tree-window-edges.test.ts",
+          "src/components/data/tree/tree-window-lazy-items.test.ts",
+          "src/components/data/tree/tree-window-transitions.test.ts",
+          "src/components/data/tree/tree-window-unmounted.test.ts",
           "src/components/data/tree/tree-window.test.ts",
           "src/components/data/tree/tree-windowless-document.test.ts",
           "src/components/data/tree/tree.test.ts"
@@ -77875,7 +77927,7 @@
             "admitted-resolution@1000",
             "closed@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -78399,7 +78451,7 @@
           "evidence": [
             {
               "file": "src/components/media/video/video.class.ts",
-              "line": 56,
+              "line": 58,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78476,7 +78528,7 @@
           "scenarios": [
             "n=12000 inactive seed render"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -78612,7 +78664,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 572,
+              "line": 579,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78698,7 +78750,7 @@
             "n=5001 active key lookup",
             "source-auto-demand@1000000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -79103,7 +79155,7 @@
             "closed@1000",
             "focus@1000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -79246,7 +79298,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 467,
+              "line": 468,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -79924,6 +79976,7 @@
           "src/components/conversation/widget-renderer/registry.test.ts",
           "src/components/conversation/widget-renderer/resolve.test.ts",
           "src/components/conversation/widget-renderer/widget-renderer-defaults.test.ts",
+          "src/components/conversation/widget-renderer/widget-renderer-late-button.test.ts",
           "src/components/conversation/widget-renderer/widget-renderer-nested-columns.test.ts",
           "src/components/conversation/widget-renderer/widget-renderer-registration.test.ts",
           "src/components/conversation/widget-renderer/widget-renderer-remediation.test.ts",
@@ -79956,7 +80009,7 @@
             "10000 words pointer move",
             "prepared million unique weighted words"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -80191,7 +80244,7 @@
             "source-deep@1000000",
             "source-wide@1000000"
           ],
-          "measuredAt": "2026-12-17T22:59:31.484Z",
+          "measuredAt": "2026-12-26T19:53:23.199Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",

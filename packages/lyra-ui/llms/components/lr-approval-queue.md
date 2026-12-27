@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `request`: `--lr-approval-queue-row-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -57,6 +57,10 @@ new arrays. A resolved decision is announced once, and focus lost with it moves 
 whose review the host closed or deselected is not announced when the request resolves later. Newly arriving pending requests (after the first render) announce the
 updated `approvalQueuePendingCount` politely. Rows are keyed by request id.
 
+
+When the review dialog cannot be loaded, the queue closes the review with
+`lr-approval-close` reason `'load-failed'`, shows and announces a notice (`load-error` part), and tries
+again the next time a request is opened.
 
 **CSS parts:** `base`, `heading-row`, `heading`, `count`, `list`, `request`, `request-info`,
 `tool-name`, `request-id`, `status`, `empty`, `limit` (localized notice shown when `requests`

@@ -11,7 +11,7 @@
 - **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
 - **Deprecated property** `searchTerm` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Optional peers** none
-- **Themeable via** 67 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 68 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -47,8 +47,7 @@ Pagination exposes the same page-local ARIA row model in client and server modes
 one; current-page display rows and expanded detail rows begin at two; a footer row, when any
 column declares `footer`, is the last row; and `aria-rowcount` covers only that page plus the
 header and footer. In server mode, `total` still drives `pageCount` and the pager, but
-does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page. Treat these
-ARIA values as page-local positions rather than as the dataset-wide total.
+does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page.
 
 Row details remain virtualized as part of their owning row's measured block. `--max-height: none`
 still opts out of row virtualization. Wide grids mount columns intersecting the inline viewport
@@ -84,8 +83,8 @@ changing borrowed row content or callback-dependent external state in place.
 - `maxRows: number = 10000` (`max-rows`) — client-row and tree-descendant admission limit,
   normalized to 1–100,000. Set it before assigning `data`; after raising it, reassign the source
   array to restore excluded rows. Admission reads at most `maxRows` source positions through own
-  data descriptors while preserving row object identities. Tree depth remains bounded to 64
-  descendant levels, and column definitions retain at most 10,000 entries. Controlled selected
+  data descriptors while preserving row object identities. Column definitions
+  retain at most 10,000 entries. Controlled selected
   and expanded keys remain independent of this row-admission cap.
 - `dataSource: ((request) => Promise<{ rows, total }>) | null = null` (JS-only) — providing it
   enables server behavior.
@@ -200,7 +199,7 @@ editing method and key works. Before then — or while neither property is set �
 inert: `startEditing()`, `undo()` and `redo()` return `false`, `pasteText()` and
 `copySelectedCells()` return `0`, `stopEditing()` returns `true`, and `canUndo`/`canRedo`/
 `editingCell` read `false`/`null`. A failed load emits `lr-editing-error` (`detail: null`, no platform text)
-once and leaves the grid read-only; clearing both properties and setting one again retries. A cell is editable when the grid sets `editable`, the row is a
+once and leaves the grid read-only; clearing both properties and setting one again, or connecting the grid again, retries. A cell is editable when the grid sets `editable`, the row is a
 root data row (nested tree rows, group, detail and footer rows stay read-only), the column has a
 `field` or `valueSetter`, and `column.editable` is not `false` (or its `(row) => boolean` callback
 returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
@@ -298,7 +297,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   relative dates) needs a matching `parseValue`. Paste (Ctrl/Cmd+V, with `editable`) reads `text/plain` TSV,
   else the first `text/html` table (parsed inert, text only), at most 1,000,000 characters and
   100,000 cells; one value fills the whole range, a block pastes from the range's top-left and clips
-  at the grid edge (no rows are added). Events inside an open editor stay native.
+  at the grid edge (no rows are added). A paste over these limits is refused as a whole, with a
+  localized `paste-limit` notice until the next accepted paste. Events inside an open editor stay native.
 - The editing row scrolled out of the virtual window keeps its draft (the editor returns with it
   when scrolled back) and focus moves to the `body` viewport; a data, sort, filter or column change
   that removes the editing cell cancels the edit. With `cell-selection` and `selection-mode="single"`
@@ -468,7 +468,7 @@ glyph the component resets; rendered only while it has a value), `first-button`,
 and `search-clear`), `search-clear` (clears the global row-search input, replacing the native
 search-cancel glyph the component resets; rendered only while it has a value),
 `select-all-checkbox`, `sort-indicator`,
-`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`.
+`sort-number`, `table`, `toolbar`, `row-limit`, `tree-limit`, `paste-limit`.
 
 The numbered pager marks the applied page with `page-current`, `aria-current="page"`, and a
 solid brand fill that remains visible when focus moves elsewhere. Activating a numbered button

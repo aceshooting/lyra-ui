@@ -30,7 +30,7 @@ all-day event) or an ISO date-time; a zone-less date-time is a wall time in `tim
 numeric offset makes it an instant. `end` is exclusive (an all-day event ending `2026-03-13` covers
 the days before it); without an end, or with one not after the start, an all-day event lasts one
 day and a timed event one slot. Rows without a usable `date` or a non-blank `title` are omitted.
-Input keeps the first 10,000 records by identity; at most 500 events mount per view, and a
+Input keeps the first 10,000 records by identity; at most 500 events with a visible day and hour mount per view, and a
 localized `limit` notice reports omitted input either way. Assign a new array to update. Parts of
 an event outside the visible hours are not drawn; timed events lasting several days draw one
 segment per day.
@@ -96,7 +96,8 @@ is midnight in `timeZone`) so the record stays all-day on the same days. Unless 
 and is announced as requested until `events`, `view`, `viewDate` or `timeZone` next changes or the
 element leaves the document; a prevented request restores the original placement and announces the
 cancellation. New `events` during a drag or keyboard pick-up keep following the same event (by
-identity, then `id`) or abandon the gesture when it is gone. A requested new event still drawn as
+identity, then `id`) and apply the change to its new time. They abandon the gesture when the event
+is gone, changes between timed and all-day, or leaves the visible hours. A requested new event still drawn as
 pending is not a record yet and cannot be picked up. A picked-up event's arrow moves stop at the
 visible hours and days; a timed move across midnight carries focus to the next day, which the
 collapsed layout then shows.

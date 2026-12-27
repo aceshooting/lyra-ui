@@ -21,7 +21,8 @@ Both SVG and canvas expose up to 200 entries in the screen-reader data list. Sou
 
 **Optional WebGL engine:** `engine: Engine3dPreference = 'builtin'` accepts `'builtin'`
 or `'webgl'`; invalid values normalize to `'builtin'`. The 3D view lazily requests
-`@aceshooting/lyra-3d/graph` when WebGL is selected; 2D ignores this preference. Failure falls
+`@aceshooting/lyra-3d/graph-gl2` when WebGL is selected, or `@aceshooting/lyra-3d/graph`, which needs
+`three`, for custom node meshes or glow; 2D ignores this preference. Failure falls
 back to built-in spatial rendering and then the paginated list. Localized feedback accompanies
 `lr-engine-fallback` with `{ from, to, reason }`; reasons are `'unavailable'`, `'unsupported'`,
 `'context-lost'` or `'error'`. Re-assigning the current `engine` value retries a failed 3D

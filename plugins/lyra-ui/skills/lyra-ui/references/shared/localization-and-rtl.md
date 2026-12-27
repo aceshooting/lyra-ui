@@ -119,7 +119,10 @@ calendar output goes through `Intl`.
 **Locale-tag identity.** Registration, active selection, `getLyraLocale()`, registry enumeration,
 component resolution and `bridgeLyraLocale()` all use the same public spelling. `_` remains an input
 alias, and structurally valid BCP-47 tags go through the platform canonicalizer, so `PT_BR` becomes
-`pt-BR` and deprecated aliases collapse onto their current tag. Private-use-only and short legacy
+`pt-BR` and deprecated aliases collapse onto their current tag. Norwegian `no` is `nb` in every
+browser, also with a region: messages registered for both tags are one catalog in which the last write
+wins, and `createLocaleLoader()` rejects a configuration with both. Keep separate messages under a tag
+of their own, such as `nb-x-general`. `nn` stays separate. Private-use-only and short legacy
 application tags that the platform canonicalizer rejects remain supported as bounded lowercase
 identities. `registerLyraLocale()` and `setLyraLocale()` reject values that are neither valid BCP-47
 nor bounded alphanumeric custom tags; an inherited invalid over-complex `locale`/`lang` safely

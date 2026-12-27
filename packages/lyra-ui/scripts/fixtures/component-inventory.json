@@ -41129,7 +41129,7 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -56956,6 +56956,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "table",
             "deprecated": null
           },
@@ -57538,10 +57542,11 @@
       },
       "dependencies": {
         "direct": [
-          "lr-date-picker",
+          "lr-date-picker"
+        ],
+        "transitive": [
           "lr-time-input"
         ],
-        "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [
@@ -66862,6 +66867,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "retry-button",
             "deprecated": null
           },
@@ -71137,6 +71146,10 @@
           },
           {
             "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -79811,6 +79824,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "neighbor-list",
             "deprecated": null
           },
@@ -84355,6 +84372,10 @@
           },
           {
             "name": "filter-control-tags",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -95691,6 +95712,15 @@
             "attribute": null,
             "type": "readonly HighlightLayerItem[]",
             "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "itemsTruncated",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
@@ -157574,6 +157604,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "queue",
             "deprecated": null
           },
@@ -164312,6 +164346,10 @@
           },
           {
             "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -199060,6 +199098,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "loading",
             "deprecated": null
           },
@@ -223467,7 +223509,7 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -230988,6 +231030,10 @@
           },
           {
             "name": "col",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {

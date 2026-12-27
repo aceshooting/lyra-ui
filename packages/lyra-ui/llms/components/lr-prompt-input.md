@@ -11,7 +11,7 @@
 - **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** none
-- **Themeable via** 23 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 24 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -131,7 +131,10 @@ host can play its own TTS preview (call `preventDefault()`) for catalog entries 
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
 
-**CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
 The composed `<lr-chat-composer>` forwards `composer-base`, `composer-toolbar`, `composer-row`,
 `composer-textarea`, and `composer-action-button` via `exportparts`; `<lr-prompt-queue>` forwards

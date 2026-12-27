@@ -48,14 +48,13 @@ shows both inactive and refreshing states.
   refresh action beside the pause control. It stays available while paused and is disabled while
   inactive.
 
-**Events:** `lr-poll-due` (automatic countdowns fire once at zero with `detail: null` and are
+**Events:** `lr-poll-due` (automatic countdowns fire once at zero with `detail: { manual: false }` and are
 suppressed while `paused`; activating the opt-in manual refresh button fires immediately with
-`detail: { manual: true }` after restarting the countdown; TypeScript handlers see the detail as
-`null | { readonly manual: true }`), `lr-pause-change` (`detail: { paused: boolean }` — fired
+`detail: { manual: true }` after restarting the countdown, so `event.detail.manual` tells the two apart), `lr-pause-change` (`detail: { paused: boolean }` — fired
 when `paused` changes via the built-in button).
 
 With `next-in-ms="0"`, manual activation emits `{ manual: true }` synchronously, then the
-restarted zero-delay timer emits one automatic event with `detail: null` on its next task.
+restarted zero-delay timer emits one automatic event with `{ manual: false }` on its next task.
 
 **Methods:** `restart(): void` — restarts the currently configured `nextInMs` delay from now,
 including after its previous deadline fired. With `nextInMs` unset it simply clears the due state.
@@ -93,8 +92,7 @@ for the `refresh-button`. Plus shared tokens —
 <script type="module">
   const status = document.querySelector("lr-poll-status");
   status.addEventListener("lr-poll-due", (event) => {
-    const { manual } = event.detail ?? {};
-    refreshData({ manual: manual === true });
+    refreshData({ manual: event.detail.manual });
   });
   status.addEventListener("lr-pause-change", (e) =>
     console.log("paused:", e.detail.paused)

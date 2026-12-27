@@ -118,7 +118,7 @@ The package root is a pure, side-effect-free export surface. Import a component 
 only that tag, or use the explicit `all.js` entry when whole-library registration is needed:
 
 ```js
-import "@aceshooting/lyra-ui/all.js"; // explicitly registers the root-included tags
+import "@aceshooting/lyra-ui/all.js"; // explicitly registers every tag
 ```
 
 The root exports shared utilities/types, not component constructors. Use a component's owning
@@ -141,17 +141,13 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 351
-  root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
-  `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
-  `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
-  `lr-scatter-chart`), `lr-box-plot`, `lr-histogram`, `lr-map`, `lr-graph`,
-  `lr-knowledge-graph-explorer` and `lr-geojson-viewer`. Those always need their own subpath import,
-  from `all.js` exactly as from the root — the entry deliberately preserves the optional-peer
-  isolation contract rather than putting `chart.js`, `@aceshooting/lyra-map`, `maplibre-gl`, or the `d3-*` set on the
-  critical path of every install. It is the one import that defeats tree-shaking.
-  (Server-side, `@aceshooting/lyra-ui/ssr/all.js` is the counterpart that _does_ register the
-  complete inventory, optional-peer families included; see "SSR and declarative shadow DOM".)
+- **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
+  366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
+  be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
+  page, and shows its localized fallback when they are missing. Vite, esbuild and
+  webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
+  package needs the peers installed or marked as external. It is the one import that defeats
+  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -342,6 +338,8 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
+- `start()` and `discover()` accept the document of a same-origin iframe: the loader runs a copy of
+  itself in that frame. They reject when the frame's CSP or `sandbox` refuses scripts.
 - Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
   descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
   `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
@@ -356,7 +354,7 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
 and `stop()`. It independently loads known tags for component splitting; granular imports stay
 independent. Importing it has no side effects or registrations.
 
-- `discover()` scans once. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
+- `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or
@@ -369,7 +367,7 @@ independent. Importing it has no side effects or registrations.
   `start()` preflights its currently rendered tree and rejects a traversal-limit failure before
   loading it. Newly rendered shadow content remains under the same cumulative ceilings, but a
   failure found there necessarily follows the parent definition that rendered it.
-- Defining a tag first defines the children it composes, the same set its granular `lr-<tag>.js`
+- Defining a tag first defines the children it composes and that `optionalPeers` allows, the same set its granular `lr-<tag>.js`
   entry registers, so a host can rely on them during its first update. A child whose import fails
   is left to ordinary discovery, which reports and retries it once the host renders it.
 - A discovered element carries `data-lr-autoload-pending` until its class is defined and its first
@@ -389,7 +387,7 @@ independent. Importing it has no side effects or registrations.
   group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
   `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
   holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
-  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `chart.js` (`lr-box-plot` also needs `@sgratzl/chartjs-chart-boxplot`), and Markdown tags need only `marked` and `dompurify`. Each component's page in
   `llms/components/` lists its needed peers first and the extra ones after them. The list selects
   tags, not imports: a loaded component still tries an extra peer when its feature is used, and
   falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears

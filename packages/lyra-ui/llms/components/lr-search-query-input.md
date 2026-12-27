@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 20 parts, 52 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -39,7 +39,7 @@ submit button emits `lr-search`.
 - `appearance: LyraAppearance = 'outlined'` (reflected) — `'outlined'`, `'filled-outlined'`, `'filled'`, `'plain'`, or `'accent'`.
 - `pill: boolean = false` (reflected) — Rounds the query bar and facet chips into pill shapes.
 - `readonly: boolean = false` (reflected) — Prevents editing, chip removal, clearing, and autocomplete while keeping the control focusable and submittable.
-- `maxTokens: number = 50` (attribute `max-tokens`) — Upper bound on retained tokens per query (clamped to `[1, 1000]`; blank or non-finite values default to `50`).
+- `maxTokens: number = 50` (attribute `max-tokens`) — Upper bound on retained tokens per query; terms past it are dropped from `value` too (clamped to `[1, 1000]`; blank or non-finite values default to `50`).
 - `name: string = ''` (reflected), `required: boolean = false` (reflected), `disabled: boolean = false` (reflected), `customError: string | null = null` (attribute `custom-error`, reflected), `form`, `labels`, `validity`, `validationMessage`, `willValidate`, `effectiveDisabled` — Standard `FormAssociated` surface.
 - `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `accessibleLabel: string = ''` (attribute `aria-label`).
 - Native text passthrough: `autocomplete: string = 'off'`, `inputMode` / `inputmode` (`inputmode`), `enterKeyHint` / `enterkeyhint` (`enterkeyhint`, default `'search'`), `spellcheck: boolean = false`, `autocapitalize: string = 'none'`, `autocorrect: boolean = false`.
@@ -73,7 +73,8 @@ submit button emits `lr-search`.
   readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
-**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`. The deprecated slot
+`error-text` is shown only while `error` is empty.
 
 **Events:**
 

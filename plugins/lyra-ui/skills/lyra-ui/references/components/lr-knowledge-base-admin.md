@@ -56,7 +56,7 @@ rows or totals, querying them or cloning them. An inactive assignment only store
 it neither reads that provider nor refreshes the active child. Only the mounted active child
 receives its matching provider and owns validation, requests, bounded page data, loading, errors,
 retry and global totals, as described by [knowledge-base](./lr-knowledge-base.md) and
-[ingestion-queue](./lr-ingestion-queue.md). The shell adds no `sourcePage`, `sourcePageSize` or
+[ingestion-queue](./lr-ingestion-queue.md). The shell adds no `sourcePageNumber`, `sourcePageSize` or
 `sourceTotal` API and keeps no page cache or inactive child instance.
 
 An active provider assignment, including the same reference, synchronously forwards one refresh;
@@ -67,7 +67,7 @@ tab do not refresh providers. To use a repeated `lr-activate` as a refresh inten
 contract. Reassign or explicitly refresh after changing provider revision/state.
 
 Switching tabs disconnects the old child and cancels its authority; returning mounts a new child
-at its documented default page zero. Page navigation state does not persist across tab switches.
+at its documented default page 1. Page navigation state does not persist across tab switches.
 If a previous same-provider page call ignores abort, the remounted child's replacement page call
 waits for it to settle instead of overlapping it. Providers should settle promptly after
 cancellation. Different provider identities retain independent request capacity.

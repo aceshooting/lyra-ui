@@ -149,7 +149,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 `spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
-fetch; error transitions use the shared document-level assertive sink), `download-link` (only
+fetch, and the notice that the zoom control could not be loaded; error transitions use the shared document-level assertive sink), `download-link` (only
 rendered for local `data`, or when `src` is set _and_ passes the link-safe scheme allowlist — see the URL-safety note
 above; excludes `data:` even though the other two sinks allow it), `highlight-layer` (wrapper around
 every rendered region highlight, image format only), `region-highlight` (one region highlight,

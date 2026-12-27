@@ -280,7 +280,8 @@ off-screen coalesce into one paint on re-entry; environments without that API re
 painting.
 
 **Methods:** `play(): Promise<void>` proxies the native media element and preserves its native
-promise/rejection (before the media mounts it returns an already-resolved promise). On a mounted
+promise/rejection (before the media mounts, and while the player is not in a document, it returns an
+already-resolved promise and plays nothing). On a mounted
 player, `play()` and `toggle()` apply a pending source assignment before acting. Assign `src` and
 call either method in the same task when switching clips. `pause()` proxies the native element.
 A toggle that cannot start playback renders the error state and emits `lr-render-error`.
@@ -328,7 +329,8 @@ shadow mirror of the latest anchor-jump message; the spoken copy is appended to 
 document-level polite sink only while the viewer and its composed ancestors are exposed to the
 accessibility tree).
 
-`error` is ordinary localized visible text, not a shadow live region. A fresh post-mount native,
+`error` is ordinary localized visible text, not a shadow live region. It is also the notice that a
+part of the player could not be loaded. A fresh post-mount native,
 playback, or unsafe-source failure appends the localized message to the document's pre-mounted
 `[data-lr-live-region="assertive"]` sink. An already-unsafe initial `src` remains visible but does
 not interrupt on mount; identical later failures append distinct children. `[part="base"]` remains

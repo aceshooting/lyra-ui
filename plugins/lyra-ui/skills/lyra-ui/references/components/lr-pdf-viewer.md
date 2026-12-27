@@ -108,10 +108,10 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by
   `pageViewerSnapshot` (`identity`, `status`, `page`, `pageCount`). `identity` changes for every load,
   including same-count replacements.
-- `lr-annotation-create` — cancelable request to add `detail.annotation`; `detail: { annotation,
+- `lr-annotation-create-request` — cancelable request to add `detail.annotation`; `detail: { annotation,
   source, image? }`. See Annotations and AcroForm fields below.
-- `lr-annotation-update` — cancelable request to replace `detail.previous` with `detail.annotation`.
-- `lr-annotation-delete` — cancelable request to remove `detail.annotation`.
+- `lr-annotation-update-request` — cancelable request to replace `detail.previous` with `detail.annotation`.
+- `lr-annotation-delete-request` — cancelable request to remove `detail.annotation`.
 - `lr-annotation-change` — `detail: { annotations, action, annotation, source }` — a request was
   committed.
 - `lr-annotation-activate` — `detail: { annotationId }` — an annotation was activated, or the active
@@ -155,7 +155,8 @@ rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` 
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
 of range. `goToPage(page)` scrolls the virtualized list to `page`, resolving `true` once mounted (or
 `false` for an out-of-range value, without changing `page`). `getOutline()` resolves the document's
-table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none;
+table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none or it
+cannot be read;
 peer output is capped at 10,000 unique items and 100 levels, with cycles ignored.
 `search(query)` resolves the match count across all pages (empty/whitespace query behaves like
 `clearSearch()`), accepting at most 4,096 query code units and scanning at most 1,000 pages,
@@ -174,7 +175,8 @@ inside a page's text layer — PDF.js creates these imperatively, and they carry
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's
 text layer around one search match), `search-match-active` (the currently active match, also carries
 `search-match`), `page-error` (names the failed page with `pdfViewerPageFailed`, announced politely
-once per page and document), `page-error-visible`, `spinner`, `error`, and `anchor-live-region` (an
+once per page and document), `page-error-visible`, `spinner`, `error` (also the notice, above the content, that a
+part of the viewer could not be loaded), and `anchor-live-region` (an
 aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is appended
 to the shared document-level polite sink only while the viewer and its composed ancestors are
 exposed to the accessibility tree). The annotation and form parts are `annotation-toolbar`,
@@ -267,7 +269,9 @@ PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
 `documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
-prevents stale page/text/region work from scrolling or reporting success.
+prevents stale page/text/region work from scrolling or reporting success. A page change by the reader
+or the application does the same. A search that is still running then keeps the newer page on screen
+and still reports its matches; `searchNext()` and `searchPrevious()` move again.
 
 ### Annotations and AcroForm fields
 
@@ -298,8 +302,8 @@ Assignment stores a validated, deeply frozen copy and fires nothing; among the f
 ones with unique ids and announces a localized notice for dropped ones. Reassigning the same
 array, or the getter's value, is a no-op.
 
-Every user change dispatches a cancelable request: `lr-annotation-create`, `lr-annotation-update`
-(a comment edit) or `lr-annotation-delete`, with `detail: { annotation, previous?, source, image? }`.
+Every user change dispatches a cancelable request: `lr-annotation-create-request`, `lr-annotation-update-request`
+(a comment edit) or `lr-annotation-delete-request`, with `detail: { annotation, previous?, source, image? }`.
 `source` is `user`, `undo` or `redo`; `image` is a new signature's PNG data URL. Unless a listener
 calls `preventDefault()` or assigns `annotations` while handling it, the viewer commits a new frozen
 array (the host's array is never mutated) and fires
@@ -308,7 +312,7 @@ the request and save against the application's selected document record. When th
 update that record and refresh the viewer if it still displays it:
 
 ```ts
-viewer.addEventListener('lr-annotation-create', async (event) => {
+viewer.addEventListener('lr-annotation-create-request', async (event) => {
   event.preventDefault();
   const record = selectedDocument;
   const saved = await api.save(record.id, event.detail.annotation);
@@ -349,7 +353,7 @@ Assignment stores a frozen null-prototype copy and fires nothing. Edits fire `lr
 (while typing) and `lr-form-field-change` (on commit), both with `{ name, value, values }`.
 
 A signature field (or the `signature` tool) opens an `lr-dialog` containing `lr-signature-pad`;
-placing it creates a `signature` annotation through `lr-annotation-create`. The result is an image of
+placing it creates a `signature` annotation through `lr-annotation-create-request`. The result is an image of
 a drawn mark, not a cryptographic signature. Focus returns to the control that opened the dialog.
 Once the dialog is dismissed, its buttons place nothing while the exit plays.
 

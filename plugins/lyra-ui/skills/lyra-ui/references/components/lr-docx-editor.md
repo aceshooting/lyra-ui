@@ -7,7 +7,8 @@
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `0.1.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** `@aceshooting/lyra-docs` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated attribute** `read-only` — Use `readonly`.
+- **Deprecated property** `readOnly` — Use `readonly`.
 - **Optional peers** none
 - **Themeable via** 177 parts, 17 custom properties — see `packages/lyra-docs/custom-elements.json`
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-docx-editor-border`, `--lr-docx-editor-radius`; `workspace`: `--lr-docx-editor-border`, `--lr-docx-editor-radius`
@@ -17,4 +18,4 @@
 
 ## `lr-docx-editor`
 
-Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared/`) covers command search, the review panels and toolbar placement.
+Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared/`) covers command search, the review panels and toolbar placement. Use `readonly`, also in selectors such as `lr-docx-editor[readonly]`: only `readonly` is reflected, and `read-only`/`readOnly` are deprecated.

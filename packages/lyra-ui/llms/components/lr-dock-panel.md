@@ -81,7 +81,8 @@ The former dock-specific `parseLengthPx()` export is removed.
 pair, exactly as the built-in toggle does, so a consumer-owned control (in the content's own header
 row, or a rail item) keeps the panel's disclosure semantics without `collapsible`. `expand()` and
 `toggle()` return whether the panel is expanded afterwards, `collapse()` whether it is collapsed; a
-call that would not change the state emits nothing.
+call that would not change the state emits nothing. A call made by an `lr-toggle-request` listener
+answers that request: the last one decides.
 
 Events bubble and are composed, so a listener on an ancestor (for example an `lr-multi-split` that
 contains this panel and listens for its own `lr-resize-request`) should ignore events whose `target`

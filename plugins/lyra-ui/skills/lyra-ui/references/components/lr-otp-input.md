@@ -40,6 +40,9 @@ disabled state.
 A whitespace-only host name falls back to the visible label or the localized verification-code
 name. An empty host name preserves an existing visible-label association.
 
+Typed and pasted decimal digits of any script (`١٢٣`) are read as ASCII digits; `value` holds only
+ASCII characters.
+
 The segments are **presentational**. A single real `<input>` sits transparently across them and owns
 focus, selection and the value. A native edit reveals the active segment when the row scrolls.
 The input remains the native integration point for SMS autofill
