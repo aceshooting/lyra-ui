@@ -1,8 +1,10 @@
 import type { ReactiveControllerHost } from 'lit';
 import { activeFocusFromHost } from './active-element.js';
+import { noteWrite, writeDefault } from './lyra-element.js';
 import { setNativeRangeText } from './native-text-control.js';
 import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
 import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
+import { reflectAttribute } from './form-control-controller-core.js';
 import { AnchoredPopoverController } from './anchored-popover-controller.js';
 import { deferredPlace, syncTopLayerRelease, topLayerPlacement } from './anchored-overlay-runtime.js';
 import { foldCodeSearchText, prepareNeedle } from './search-haystack.js';
@@ -578,6 +580,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     if (write !== this.valueWrites) return;
     if (normalized === this._value) {
       if (!this.settingDefaultValue) this.valueDirty = true;
+      noteWrite(this.host, 'value');
       return;
     }
     const old = this._value;
@@ -603,6 +606,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
 
   resetValue(): void {
     this.restoreLiveValueFromDefault();
+    noteWrite(this.host, 'value', () => this.restoreLiveValueFromDefault());
     this.setQuery(this.defaultQuery());
   }
 
@@ -614,7 +618,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const write = this.valueWrites + 1;
     this.settingDefaultValue = true;
     try {
-      this.value = this._defaultValue;
+      writeDefault(this.host, () => { this.value = this._defaultValue; });
     } finally {
       this.settingDefaultValue = false;
     }
@@ -624,8 +628,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private reflectDefaultValue(): void {
     this.reflectingDefaultValue = true;
     try {
-      if (this._defaultValue) this.host.setAttribute('value', this._defaultValue);
-      else this.host.removeAttribute('value');
+      reflectAttribute(this.host, 'value', this._defaultValue || null);
     } finally {
       this.reflectingDefaultValue = false;
     }

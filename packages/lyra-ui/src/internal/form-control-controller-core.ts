@@ -202,6 +202,15 @@ export class FormControlCoreController extends AnchoredValidityController {
 
 /** Reflect the submission key synchronously; callers retain their own value synchronization. */
 export function reflectFormName(host: HTMLElement, name: string | null): void {
-  if (name) host.setAttribute('name', name);
-  else host.removeAttribute('name');
+  reflectAttribute(host, 'name', name || null);
+}
+
+/**
+ * Writes `value` unless the attribute already has it. During an upgrade Chromium and Firefox deliver
+ * a write made by an attribute reaction only after the connect, where it would count as a newer
+ * assignment than the properties set before the definition.
+ */
+export function reflectAttribute(host: Element, name: string, value: string | null): void {
+  if (value === null) host.removeAttribute(name);
+  else if (host.getAttribute(name) !== value) host.setAttribute(name, value);
 }

@@ -1,8 +1,8 @@
 import { installFormControlLabelSupport } from './form-control-labels.js';
 import { FormControlController } from './form-control-controller.js';
-import { reflectFormName } from './form-control-controller-core.js';
+import { reflectAttribute, reflectFormName } from './form-control-controller-core.js';
 import type { ComplexAttributeConverter, LitElement, PropertyValues } from 'lit';
-import { FLAG_IN_PERFORM, writeDefault, type LyraElement, type LyraEventMap } from './lyra-element.js';
+import { FLAG_IN_PERFORM, noteWrite, writeDefault, type LyraElement, type LyraEventMap } from './lyra-element.js';
 import { LYRA_DEFAULT_fieldRequired } from './default-strings/shared.generated.js';
 import { resolveLyraString } from './localization-runtime.js';
 import type { LyraLocaleStrings } from './localization-types.js';
@@ -779,8 +779,7 @@ export function FormAssociated<
 
       this.reflectingCustomError = true;
       try {
-        if (normalized) this.setAttribute('custom-error', normalized);
-        else this.removeAttribute('custom-error');
+        reflectAttribute(this, 'custom-error', normalized || null);
       } finally {
         this.reflectingCustomError = false;
       }
@@ -987,9 +986,7 @@ export function FormAssociated<
         // `next == null` is the "attribute removed" signal and must remove it rather than serialize
         // the empty value; a non-null value whose adapter serializes to `null` (a value with no
         // markup representation) removes it too, which is what Lit's own reflection would do.
-        const attribute = next == null ? null : adapter.toAttribute(this._defaultValue);
-        if (attribute == null) this.removeAttribute('value');
-        else this.setAttribute('value', attribute);
+        reflectAttribute(this, 'value', next == null ? null : adapter.toAttribute(this._defaultValue));
       } finally {
         this.reflectingDefaultValue = false;
       }
@@ -1205,6 +1202,7 @@ export function FormAssociated<
       // semantics).
       this._valueDirty = false;
       this.restoreLiveValueFromDefault();
+      noteWrite(this, 'value', () => this.restoreLiveValueFromDefault());
       // A reset form is pristine again: drop the interaction flag so the `user-*` states stop
       // matching. The custom error deliberately survives (native `setCustomValidity()` semantics).
       this.setInteracted(false);
@@ -1428,7 +1426,10 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
       const old = this._checked;
       const value = Boolean(next);
       if (!this.settingDefaultChecked) this._checkedDirty = true;
-      if (!this.acceptsCheckedWrite(old, value)) return;
+      if (!this.acceptsCheckedWrite(old, value)) {
+        noteWrite(this, 'checked');
+        return;
+      }
       this._checked = value;
       this.commitFormValue(this.value);
       baseOf(this).updateValidity();
@@ -1544,6 +1545,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
 
     override formResetCallback(): void {
       this.restoreCheckedFromDefault();
+      noteWrite(this, 'checked', () => this.restoreCheckedFromDefault());
       // A reset form is pristine again; the custom error deliberately survives.
       baseOf(this).setInteracted(false);
       baseOf(this).syncValidityStates();

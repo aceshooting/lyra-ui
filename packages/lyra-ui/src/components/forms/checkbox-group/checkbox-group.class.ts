@@ -9,7 +9,7 @@ import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { property } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   resolveValidityAnchor,
@@ -355,11 +355,8 @@ export class LyraCheckboxGroup extends FormAssociated(
     const requested = projected ? [...projected] : [];
     // Children may not have upgraded yet -- a template binding runs before slotted content is
     // assigned. Defer exactly like a form restore does, and let the slotchange pass apply it.
-    if (this.boxes.length === 0) {
-      this.pendingValues = requested;
-      return;
-    }
-    this.pendingValues = this.applyValues(requested) ? undefined : requested;
+    this.pendingValues = this.boxes.length > 0 && this.applyValues(requested) ? undefined : requested;
+    noteWrite(this, 'value', () => { this.value = requested; });
   }
 
   override get required(): boolean { return super.required; }
@@ -505,7 +502,8 @@ export class LyraCheckboxGroup extends FormAssociated(
     // array and skips the render; validity changes that matter re-render through their own setters.
     if (next.length !== old.length || next.some((value, index) => value !== old[index])) {
       this._checkedValues = next;
-      this.requestUpdate('value', old);
+      // Read from the options, not written: a value from before the definition still applies.
+      writeDefault(this, () => this.requestUpdate('value', old));
     }
     this.internals.setFormValue(
       this.name ? data : null,
@@ -894,6 +892,7 @@ export class LyraCheckboxGroup extends FormAssociated(
     }
     this.setInteracted(false);
     this.sync();
+    noteWrite(this, 'value', () => this.formResetCallback());
   }
   override formStateRestoreCallback(
     state: FormSubmissionValue,
@@ -901,6 +900,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   ): void {
     this.pendingRestoreValues = readStringArrayFormDataState(state);
     this.applyPendingRestore();
+    noteWrite(this, 'value', () => this.formStateRestoreCallback(state));
   }
   override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;

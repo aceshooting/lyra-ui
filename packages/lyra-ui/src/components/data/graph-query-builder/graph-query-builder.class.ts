@@ -16,7 +16,7 @@ import { live } from 'lit/directives/live.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -748,6 +748,12 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     // The nested fields now hold their own defaults; the `live()` bindings write the builder's
     // restored model back into them on this render.
     this.requestUpdate();
+    noteWrite(this, 'value', () => {
+      // This reset came before an early value could become the default.
+      const empty = JSON.stringify(normalizeGraphQuery(EMPTY_VALUE));
+      if (JSON.stringify(this.defaultQuerySnapshot) === empty) this.defaultValueCaptured = false;
+      this.formResetCallback();
+    });
   }
 
   /** Shadow fields have no form owner, so a form reset never reaches them: cascade it, clearing

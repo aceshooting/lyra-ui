@@ -1,3 +1,4 @@
+import { noteWrite } from '../../../internal/lyra-element.js';
 import { requestFromComposite } from '../../../internal/request-commit.js';
 import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { nextId } from '../../../internal/a11y.js';
@@ -379,6 +380,7 @@ export class ComboboxLifecycleController {
       this.textEdited = false;
     }
     this.catalog.setValue(next, true);
+    noteWrite(this.host, 'value', () => { this.assignValue(next); });
   }
 
   setOpen(next: boolean): void {
@@ -406,6 +408,7 @@ export class ComboboxLifecycleController {
   formReset(): void {
     this.state.touched = false;
     this.catalog.reset();
+    noteWrite(this.host, 'value', () => this.catalog.reset());
     // Open, an empty query still needs its search. Closed, only a source's label lookup is worth keeping.
     const discarded = this.state.query !== '' ||
       (!this.host.open && (this.explicitInputValue || this.textEdited || this.serverRequests));

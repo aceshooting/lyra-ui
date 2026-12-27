@@ -19,7 +19,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -744,8 +744,11 @@ export class LyraRubricForm extends FormAssociated(
       : cloneRubricValue(this._defaultValue);
     this.syncFormState();
     this.requestUpdate('keys', old);
-    this.requestUpdate('defaultValue', oldDefault);
-    this.requestUpdate('value', oldValue);
+    // Derived from the new keys, not written: a value from before the definition still applies.
+    writeDefault(this, () => {
+      this.requestUpdate('defaultValue', oldDefault);
+      this.requestUpdate('value', oldValue);
+    });
   }
 
   /** Canonical live structured value. Reads are defensive snapshots; writes are normalized against
@@ -754,10 +757,12 @@ export class LyraRubricForm extends FormAssociated(
     return cloneRubricValue(this._value);
   }
   override set value(next: RubricValue | null) {
-    if (next === this._boundValue) return;
-    this._boundValue = next;
-    this.setLiveValue(next, true);
-    this.valueBindingPending = true;
+    if (next !== this._boundValue) {
+      this._boundValue = next;
+      this.setLiveValue(next, true);
+      this.valueBindingPending = true;
+    }
+    noteWrite(this, 'value', () => { this.value = next; });
   }
 
   /** Explicit native form-reset baseline. Changing it updates pristine live state only. */
@@ -772,7 +777,7 @@ export class LyraRubricForm extends FormAssociated(
     this._defaultValue = normalizeRubricValue(this._rawDefaultValue, this._keys);
     if (!this._valueDirty) {
       this._boundValue = undefined;
-      this.setLiveValue(this._defaultValue, false);
+      writeDefault(this, () => this.setLiveValue(this._defaultValue, false));
     }
     this.requestUpdate('defaultValue', old);
   }
@@ -985,6 +990,7 @@ export class LyraRubricForm extends FormAssociated(
   override formResetCallback(): void {
     this._boundValue = undefined;
     this.setLiveValue(this._defaultValue, false);
+    noteWrite(this, 'value', () => this.formResetCallback());
     // Pristine again, so the `user-*` states stop matching even though a rubric with required keys
     // is immediately invalid once more. Ordered after the `value` write (which runs
     // `syncFormState()`), so the republish below sees the cleared set.

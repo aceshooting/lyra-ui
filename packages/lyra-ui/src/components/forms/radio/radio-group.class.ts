@@ -10,7 +10,7 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -31,6 +31,7 @@ import { dispatchNativeEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isStaticValidityCheckInProgress } from '../../../internal/invalid-event-alias.js';
+import { reflectAttribute } from '../../../internal/form-control-controller-core.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
   FormAssociated,
@@ -357,6 +358,7 @@ export class LyraRadioGroup extends FormAssociated(
     this._radioValueDirty = true;
     this.selectionDecided = true;
     this.selectValue(next ?? null);
+    noteWrite(this, 'value', () => { this.value = next; });
   }
 
   /** @internal What a server-rendered radio follows: `null` clears, `undefined` leaves its own state. */
@@ -375,14 +377,13 @@ export class LyraRadioGroup extends FormAssociated(
     this._hasDefaultValue = this._radioDefaultValue !== '' || (next === '' && this.getAttribute('value') === '');
     this.reflectingRadioDefaultValue = true;
     try {
-      if (this._hasDefaultValue) this.setAttribute('value', this._radioDefaultValue);
-      else this.removeAttribute('value');
+      reflectAttribute(this, 'value', this._hasDefaultValue ? this._radioDefaultValue : null);
     } finally {
       this.reflectingRadioDefaultValue = false;
     }
     if (!this._radioValueDirty) {
       this.selectionDecided = this._hasDefaultValue;
-      this.selectValue(this._hasDefaultValue ? this._radioDefaultValue : null);
+      writeDefault(this, () => this.selectValue(this._hasDefaultValue ? this._radioDefaultValue : null));
       this._radioValueDirty = false;
     }
     this.requestUpdate('defaultValue', old, { reflect: false });
@@ -963,6 +964,7 @@ export class LyraRadioGroup extends FormAssociated(
     this.setInteracted(false);
     this.syncRadios();
     this.requestUpdate();
+    noteWrite(this, 'value', () => this.formResetCallback());
   }
   override formStateRestoreCallback(
     state: FormSubmissionValue,
@@ -973,6 +975,7 @@ export class LyraRadioGroup extends FormAssociated(
     this.selectionDecided = true;
     this.setInteracted(false);
     this.selectValue(typeof state === 'string' ? state : null);
+    noteWrite(this, 'value', () => this.formStateRestoreCallback(state, reason));
     this.requestUpdate();
   }
   override formDisabledCallback(disabled: boolean): void {

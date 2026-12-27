@@ -623,6 +623,8 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
   const writes = host._preWrites;
   if (host._preWin === 'tracking') {
     if (writes) {
+      // The last write goes last.
+      writes.delete(name);
       writes.set(name, undefined);
     } else if (host._preKey === undefined || host._preKey === name) {
       host._preKey = name;
@@ -633,17 +635,35 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
       host._preKey = undefined;
       host._preWrites = map;
     }
-  } else if (host._preKey !== undefined && host._preKey === name) {
-    const newer = host._preVal;
-    host._preKey = undefined;
-    host._preVal = undefined;
-    (host as unknown as Record<PropertyKey, unknown>)[name] = newer;
-  } else if (writes?.has(name)) {
-    const newer = writes.get(name);
-    // Each property is replayed once; deleting first keeps this restoring write untracked.
-    writes.delete(name);
-    (host as unknown as Record<PropertyKey, unknown>)[name] = newer;
+  } else if (host._preWin === 'replaying' && (host._preKey === name || writes?.has(name))) {
+    (host._preHits ??= new Set()).add(name);
   }
+}
+
+/** A write that reading the property cannot reproduce, such as a reset. */
+class RepeatedWrite {
+  constructor(readonly repeat: () => void) {}
+}
+
+/**
+ * @internal Records a write of `name` that makes no update request, for example because the value
+ * stays the same. A value from before the definition then does not replace it. Call it after the
+ * write. `repeat` does the write again when assigning the property would not, as for a form reset.
+ */
+export function noteWrite(host: object, name: PropertyKey, repeat?: () => void): void {
+  const element = host as LyraElement<any>;
+  if (element._preWin === undefined) return;
+  guardPreUpdateWrite(element, name);
+  if (repeat && element._preWin === 'tracking') {
+    element._preWrites ??= new Map([[element._preKey!, undefined]]);
+    element._preKey = undefined;
+    element._preWrites.set(name, new RepeatedWrite(repeat));
+  }
+}
+
+/** @internal Whether the values assigned before the definition are being applied. */
+export function isApplyingEarlyValues(host: object): boolean {
+  return (host as LyraElement<any>)._preWin === 'replaying';
 }
 
 /** @internal Runs `write`, which applies a default. Unlike an assignment, it never replaces a live
@@ -651,7 +671,7 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
 export function writeDefault(host: object, write: () => void): void {
   const element = host as LyraElement<any>;
   const tracked = element._preWin;
-  if (tracked === 'tracking') element._preWin = undefined;
+  element._preWin = undefined;
   try {
     write();
   } finally {
@@ -661,10 +681,21 @@ export function writeDefault(host: object, write: () => void): void {
 
 function endPreUpdateWindow(host: LyraElement<any>): void {
   if (host._preWin !== 'replaying') return;
+  const { _preKey: key, _preVal: value, _preWrites: writes, _preHits: hits } = host;
   host._preWin = undefined;
   host._preKey = undefined;
   host._preVal = undefined;
   host._preWrites = undefined;
+  host._preHits = undefined;
+  if (!hits) return;
+  // Only now, so that neither a setter still running nor another early value comes after these.
+  const self = host as unknown as Record<PropertyKey, unknown>;
+  if (!writes) self[key!] = value;
+  else for (const [name, newer] of writes) {
+    if (!hits.has(name)) continue;
+    if (newer instanceof RepeatedWrite) newer.repeat();
+    else self[name] = newer;
+  }
 }
 
 /**
@@ -774,6 +805,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   _preVal?: unknown;
   /** @internal */
   _preWrites?: Map<PropertyKey, unknown>;
+  /** @internal */
+  _preHits?: Set<PropertyKey> | undefined;
 
   private stringsValue?: LyraLocaleStrings;
   /** The source last assigned to `strings`, tracked weakly for objects so caller bags can be collected. */
@@ -1277,7 +1310,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const writes = this._preWrites;
       if (writes) {
         const self = this as unknown as Record<PropertyKey, unknown>;
-        for (const name of writes.keys()) writes.set(name, self[name]);
+        for (const [name, write] of writes) if (!(write instanceof RepeatedWrite)) writes.set(name, self[name]);
         this._preWin = 'replaying';
       } else if (this._preKey !== undefined) {
         this._preVal = (this as unknown as Record<PropertyKey, unknown>)[this._preKey];

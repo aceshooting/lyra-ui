@@ -28,7 +28,7 @@ import {
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite } from '../../../internal/lyra-element.js';
 import {
   acquireNativeControlDescription,
   type NativeControlDescriptionLease,
@@ -671,6 +671,11 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
 
   override formResetCallback(): void {
+    this.resetSelection();
+    noteWrite(this, 'values', () => this.resetSelection());
+  }
+
+  private resetSelection(): void {
     this._searchQuery = '';
     this.forceCloseOpenState();
     if (this._defaultValues !== undefined) {

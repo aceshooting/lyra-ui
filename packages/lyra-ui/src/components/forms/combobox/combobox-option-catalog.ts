@@ -1,3 +1,4 @@
+import { writeDefault } from '../../../internal/lyra-element.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   getOwnDataDescriptor,
@@ -139,7 +140,7 @@ export class ComboboxOptionCatalog {
     const values = normalizeSelectionValues(next);
     this.defaults = this.host.multiple ? values : values.slice(0, 1);
     if (!this.#dirty && !this.restored) {
-      this.setValue(this.defaults, false);
+      writeDefault(this.host, () => this.setValue(this.defaults, false));
     }
   }
 

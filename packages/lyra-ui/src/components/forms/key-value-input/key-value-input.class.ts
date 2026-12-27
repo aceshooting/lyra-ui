@@ -31,7 +31,7 @@ import {
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, eyeIcon, eyeOffIcon, plusIcon } from '../../../internal/icons.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, isApplyingEarlyValues, noteWrite } from '../../../internal/lyra-element.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import {
   dispatchNativeEvent,
@@ -349,7 +349,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       Math.max(this.effectiveMaxEntries, 1_000),
       this.ownerDocument?.defaultView,
     );
-    if (!this.hasUpdated && !this.hasAttribute('value') && this._defaultEntries === null) {
+    // The default is the first assignment; one from before the definition arrives here late.
+    if (!this.hasUpdated && !this.hasAttribute('value') && (this._defaultEntries === null || isApplyingEarlyValues(this))) {
       this._defaultEntries = rows;
     }
     this.applyRows(rows, { markDirty: this.hasUpdated, captureRepair, previous });
@@ -542,6 +543,11 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   /** Restores default entries/value, clears interaction and reveal state, and preserves `setCustomValidity()`. */
   override formResetCallback(): void {
+    this.resetEntries();
+    noteWrite(this, 'entries', () => this.resetEntries());
+  }
+
+  private resetEntries(): void {
     this.revealedIds = new Set();
     this.pendingFocus = undefined;
     if (this._defaultEntries !== null && !this.hasAttribute('value')) {

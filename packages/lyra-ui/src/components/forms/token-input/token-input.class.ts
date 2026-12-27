@@ -7,7 +7,7 @@ import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -655,6 +655,10 @@ export class LyraTokenInput extends FormAssociated(
     return this._tokens;
   }
   override set value(next: readonly string[] | string | null) {
+    this.assignTokens(next);
+    noteWrite(this, 'value', () => { this.value = next; });
+  }
+  private assignTokens(next: readonly string[] | string | null): void {
     const old = this._tokens;
     this.pendingValueText = typeof next === 'string' ? next : undefined;
     if (!this.settingTokenDefaultValue) this._tokensDirty = true;
@@ -1322,6 +1326,7 @@ export class LyraTokenInput extends FormAssociated(
   }
   override formResetCallback(): void {
     this.restoreTokenLiveValueFromDefault();
+    noteWrite(this, 'value', () => this.restoreTokenLiveValueFromDefault());
     this.discardTransientState(true);
     this.rovingIndex = 0;
     this.setInteracted(false);
@@ -1330,7 +1335,7 @@ export class LyraTokenInput extends FormAssociated(
   private restoreTokenLiveValueFromDefault(): void {
     this.settingTokenDefaultValue = true;
     try {
-      this.value = [...this._defaultTokens];
+      writeDefault(this, () => { this.value = [...this._defaultTokens]; });
     } finally {
       this.settingTokenDefaultValue = false;
     }

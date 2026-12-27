@@ -11,7 +11,7 @@ import {
 } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   finiteCount,
@@ -26,6 +26,7 @@ import {
   type FormSubmissionValue,
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
+import { reflectAttribute } from '../../../internal/form-control-controller-core.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
   normalizeSize,
@@ -476,8 +477,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
       next == null ? 0 : finiteNumber(typeof next === 'number' ? next : Number(next), 0);
     this.reflectingRatingDefaultValue = true;
     try {
-      if (next == null) this.removeAttribute('default-value');
-      else this.setAttribute('default-value', String(this._ratingDefaultValue));
+      reflectAttribute(this, 'default-value', next == null ? null : String(this._ratingDefaultValue));
     } finally {
       this.reflectingRatingDefaultValue = false;
     }
@@ -532,6 +532,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
   override formResetCallback(): void {
     this.resetHover();
     this.restoreRatingLiveValueFromDefault();
+    noteWrite(this, 'value', () => this.restoreRatingLiveValueFromDefault());
     // A reset form is pristine again: drop the interaction flag so the `user-*` states stop
     // matching, even though a required-and-unrated control is still `invalid`.
     this.setInteracted(false);

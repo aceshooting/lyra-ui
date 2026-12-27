@@ -1,3 +1,4 @@
+import { noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { sameNodes } from '../../../internal/composed-tree.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
@@ -332,6 +333,7 @@ export class SelectSelectionController {
     this.restoredStateActive = false;
     this.valueDirty = true;
     this.bind.setSelection(normalizeSelectionValues(next));
+    noteWrite(this.host, 'value', () => { this.assignValue(next); });
   }
 
   assignDefaultValue(next: string | string[] | null | undefined): void {
@@ -342,7 +344,7 @@ export class SelectSelectionController {
     this.defaultSelected = this.host.multiple ? [...values] : values.slice(0, 1);
     this.defaultSelectedOptions = resolveSelectOccurrences(this.defaultSelected, this.bind.options());
     if (!this.valueDirty && !this.restoredStateActive) {
-      this.bind.setSelection([...this.defaultSelected], [...this.defaultSelectedOptions]);
+      writeDefault(this.host, () => this.bind.setSelection([...this.defaultSelected], [...this.defaultSelectedOptions]));
     }
     this.host.requestUpdate('defaultValue', old);
   }
@@ -435,6 +437,7 @@ export class SelectSelectionController {
       option[RESET_OPTION_SELECTED_FROM_OWNER](defaults.has(option));
     }
     this.bind.setSelection([...this.defaultSelected], [...this.defaultSelectedOptions]);
+    noteWrite(this.host, 'value', () => this.formReset());
   }
 
   formStateRestore(state: string | File | FormData | null): void {

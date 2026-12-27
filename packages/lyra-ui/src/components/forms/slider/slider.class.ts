@@ -8,7 +8,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
-import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   FormAssociated,
@@ -1008,6 +1008,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     this.syncFormValue();
     this.syncValidityStates();
     this.requestUpdate();
+    for (const name of ['value', 'minValue', 'maxValue']) noteWrite(this, name, () => this.formResetCallback());
   }
 
   override formStateRestoreCallback(
