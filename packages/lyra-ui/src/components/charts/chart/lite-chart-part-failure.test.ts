@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
@@ -52,16 +53,27 @@ describe('lite chart parts that cannot load', () => {
     });
   });
 
-  it('says that zoom is missing and offers it after a retry', async () => {
+  for (const overview of [true, false]) it(`announces missing zoom and recovers with ${overview ? 'an overview' : 'zoomable alone'}`, async () => {
     await withoutPart('zoom', async restore => {
-      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" with-overview .labels=${['A', 'B', 'C']}
+      const message = 'Zoom is unavailable, but the core chart remains available.';
+      const announced = () => sinkTexts('assertive').filter(text => text === message).length;
+      const before = announced();
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" ?with-overview=${overview} ?zoomable=${!overview} .labels=${['A', 'B', 'C']}
         .datasets=${[{ label: 'Sales', data: [1, 3, 2] }]}></lr-lite-chart>`);
       await waitUntil(() => errors(el).length > 0, 'message shown');
-      expect(errors(el)).to.deep.equal(['Zoom is unavailable, but the core chart remains available.']);
+      expect(errors(el)).to.deep.equal([message]);
+      await waitUntil(() => announced() > before, 'zoom failure announced');
       await waitUntil(() => count(el, 'line') === 1, 'core chart drawn');
       restore();
       el.requestUpdate();
-      await waitUntil(() => errors(el).length === 0 && count(el, 'overview') === 1, 'overview drawn after a retry');
+      await waitUntil(() => errors(el).length === 0, 'zoom recovered');
+      if (overview) await waitUntil(() => count(el, 'overview') === 1, 'overview drawn after a retry');
+      else {
+        el.xRange = { startIndex: 0, endIndex: 1 };
+        await waitUntil(() => count(el, 'reset-zoom-button') === 1, 'zoom controls drawn');
+        el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reset-zoom-button"]')!.click();
+        await waitUntil(() => el.xRange === null, 'range reset');
+      }
     });
   });
 
@@ -72,9 +84,11 @@ describe('lite chart parts that cannot load', () => {
     } }]);
     await withoutPart('prepared', async restore => {
       const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" time-axis="day" time-zone="UTC" .preparedData=${preparedData}></lr-lite-chart>`);
+      const message = 'Chart annotations are unavailable, but the core chart remains available.';
       const ticks = () => el.shadowRoot!.querySelectorAll('[part="axis-label"][data-axis="x"]').length;
       await waitUntil(() => errors(el).length > 0, 'message shown');
-      expect(errors(el)).to.deep.equal(['Chart annotations are unavailable, but the core chart remains available.']);
+      expect(errors(el)).to.deep.equal([message]);
+      await waitUntil(() => sinkTexts('assertive').includes(message), 'axis failure announced');
       expect(ticks()).to.equal(0);
       restore();
       el.requestUpdate();

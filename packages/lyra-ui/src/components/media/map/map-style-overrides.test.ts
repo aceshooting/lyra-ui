@@ -152,14 +152,14 @@ describe('MapStyleOverrides', () => {
     expect(h.writes.length + h.repaints()).to.equal(0);
   });
 
-  it('recaptures after observed absence or explicit removal notification and never restores an obsolete style', () => {
+  it('recaptures after observed absence or a replaced layer and never restores an obsolete style', () => {
     const h = harness(); let layer = h.add('base'); layer.paint.set('fill-color', 'old'); const owner = new MapStyleOverrides();
     const input = [{ layerId: 'base', paint: { 'fill-color': 'red' } }];
     owner.reconcile(h.peer, 1, input, options); h.layers.delete('base'); owner.reconcile(h.peer, 1, input, options);
     layer = h.add('base'); layer.paint.set('fill-color', 'replacement'); owner.reconcile(h.peer, 1, input, options); owner.reconcile(h.peer, 1, [], options);
     expect(layer.paint.get('fill-color')).to.equal('replacement');
-    owner.reconcile(h.peer, 1, input, options); owner.layerRemoved('base'); layer = h.add('base'); layer.paint.set('fill-color', 'notified');
-    owner.reconcile(h.peer, 1, input, options); owner.reconcile(h.peer, 1, [], options); expect(layer.paint.get('fill-color')).to.equal('notified');
+    owner.reconcile(h.peer, 1, input, options); layer = h.add('base'); layer.paint.set('fill-color', 'replaced again');
+    owner.reconcile(h.peer, 1, input, options); owner.reconcile(h.peer, 1, [], options); expect(layer.paint.get('fill-color')).to.equal('replaced again');
     owner.reconcile(h.peer, 1, input, options); layer = h.add('base'); layer.paint.set('fill-color', 'new-style');
     owner.reconcile(h.peer, 2, [], options); expect(layer.paint.get('fill-color')).to.equal('new-style');
     owner.reset(); owner.reconcile(h.peer, 2, [], options); expect(layer.paint.get('fill-color')).to.equal('new-style');
@@ -337,14 +337,12 @@ describe('MapStyleOverrides boundaries', () => {
     }
   });
 
-  it('stops restoring when an availability check invalidates the owner and retains the baseline', () => {
+  it('stops restoring when an availability check resets the owner', () => {
     const h = harness(); const layer = h.add('base'); layer.paint.set('fill-color', 'original'); const owner = new MapStyleOverrides();
     owner.reconcile(h.peer, 1, red, options);
-    const result = owner.reconcile(h.peer, 1, [], { ...options, isOwned: () => { owner.layerRemoved('unrelated'); return false; } });
+    const result = owner.reconcile(h.peer, 1, [], { ...options, isOwned: () => { owner.reset(); return false; } });
     expect(result.accepted).to.equal(false); expect(codes(result)).to.deep.equal(['cancelled']);
     expect(layer.paint.get('fill-color')).to.equal('red');
-    owner.reconcile(h.peer, 1, [], options);
-    expect(layer.paint.get('fill-color')).to.equal('original');
   });
 
   it('reports a peer failure while checking layer availability and writes nothing', () => {
@@ -384,35 +382,31 @@ describe('MapStyleOverrides boundaries', () => {
     expect(h.writes.length + h.repaints()).to.equal(0);
   });
 
-  it('stops after a setter retires the owner and does not record the interrupted write', () => {
+  it('stops after a setter resets the owner and does not count the interrupted write', () => {
     const h = harness(); const layer = h.add('base'); layer.paint.set('fill-color', 'original'); layer.paint.set('fill-opacity', 0.9);
     const owner = new MapStyleOverrides(); const native = h.peer.setPaintProperty;
-    h.peer.setPaintProperty = (id, property, value) => { native(id, property, value); owner.layerRemoved('unrelated'); };
+    h.peer.setPaintProperty = (id, property, value) => { native(id, property, value); owner.reset(); };
     const result = owner.reconcile(h.peer, 1, [{ layerId: 'base', paint: { 'fill-color': 'red', 'fill-opacity': 0.5 } }], options);
     expect(result.accepted).to.equal(false); expect(codes(result)).to.deep.equal(['cancelled']);
     expect(result.changed).to.equal(0); expect(h.writes.map(write => write.property)).to.deep.equal(['fill-color']);
     expect(layer.paint.get('fill-opacity')).to.equal(0.9);
-    h.peer.setPaintProperty = native; owner.reconcile(h.peer, 1, [], options);
-    expect(layer.paint.get('fill-color')).to.equal('original');
   });
 
-  it('stops before writing when reading the current value retires the owner', () => {
+  it('stops before writing when reading the current value resets the owner', () => {
     const h = harness(); h.add('base'); const owner = new MapStyleOverrides();
     const read = h.peer.getPaintProperty;
-    h.peer.getPaintProperty = (id, property) => { owner.layerRemoved('unrelated'); return read(id, property); };
+    h.peer.getPaintProperty = (id, property) => { owner.reset(); return read(id, property); };
     const result = owner.reconcile(h.peer, 1, red, options);
     expect(codes(result)).to.deep.equal(['cancelled']); expect(h.writes.length).to.equal(0);
   });
 
-  it('keeps the baseline when reading the current value retires the owner during restoration', () => {
+  it('stops restoring when reading the current value resets the owner', () => {
     const h = harness(); const layer = h.add('base'); layer.paint.set('fill-color', 'original'); const owner = new MapStyleOverrides();
     owner.reconcile(h.peer, 1, red, options);
     const read = h.peer.getPaintProperty;
-    h.peer.getPaintProperty = (id, property) => { owner.layerRemoved('unrelated'); return read(id, property); };
+    h.peer.getPaintProperty = (id, property) => { owner.reset(); return read(id, property); };
     expect(codes(owner.reconcile(h.peer, 1, [], options))).to.deep.equal(['cancelled']);
     expect(layer.paint.get('fill-color')).to.equal('red');
-    h.peer.getPaintProperty = read; owner.reconcile(h.peer, 1, [], options);
-    expect(layer.paint.get('fill-color')).to.equal('original');
   });
 
   it('reports cancellation raised by the repaint after a successful write', () => {

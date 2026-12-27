@@ -479,7 +479,10 @@ export class MapCameraController {
       // A listener of an older command called this one: the commands queued before it go first, also
       // those that waited for an update which the listener has completed itself.
       if (this.#running) {
-        this.#running.push(...this.deferredWork.splice(0), task);
+        // A new array: the drain of the old one must not find commands that wait for a later update.
+        const waiting = this.deferredWork;
+        this.deferredWork = [];
+        this.#running.push(...waiting, task);
         return true;
       }
       if (this.deferredWork.length === 0) return run();

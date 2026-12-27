@@ -88,7 +88,7 @@ assert(/^# @aceshooting\/lyra-3d\s/u.test(read('CHANGELOG.md')));
 
 for (const file of files(path.join(packageRoot, 'src'))) {
   const source = readFileSync(file, 'utf8');
-  assert.deepEqual(findDoubleQuotedStringLiterals(source), [], `String literal policy: ${file}`);
+  assert.deepEqual(findDoubleQuotedStringLiterals(source, file), [], `String literal policy: ${file}`);
   assert.deepEqual(findNulByteLines(source), [], `NUL byte: ${file}`);
   assert.deepEqual(findBareGlobalIsNaNCalls(source, file), [], `Finite number policy: ${file}`);
 }

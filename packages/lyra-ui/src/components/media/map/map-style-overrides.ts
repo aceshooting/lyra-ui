@@ -33,11 +33,11 @@ const same = (current: SafeValue, applied: SafeValue) => current.key === applied
 /**
  * Basemap-only property ownership for one peer/style generation. Removal restores original JSON
  * values; undefined restores with the engine's null-reset convention. A new style or reset drops
- * old ownership without touching the peer. Layer wrappers need not have stable object identity:
- * the owner must call layerRemoved before replacing an existing layer under the same ID.
+ * old ownership without touching the peer. Layer wrappers need not have stable object identity.
  *
- * An observed external write becomes the new restoration baseline while the explicit override
- * remains authoritative, with an external-change diagnostic. On removal, an external write wins.
+ * An observed external write, also from a layer replaced under the same ID, becomes the new
+ * restoration baseline while the explicit override remains authoritative, with an external-change
+ * diagnostic. On removal, an external write wins.
  * Peer setters can partially mutate before throwing; such writes stay restorable and retryable.
  */
 export class MapStyleOverrides {
@@ -48,8 +48,6 @@ export class MapStyleOverrides {
   private busy = false;
 
   reset(): void { this.epoch += 1; this.originals.clear(); this.peer = undefined; this.generation = undefined; }
-  /** Notify before removing/replacing a layer, including an immediate same-ID replacement. */
-  layerRemoved(id: string): void { this.epoch += 1; for (const [key, entry] of this.originals) if (entry.layerId === id) this.originals.delete(key); }
 
   reconcile(peer: MapStyleOverridePeer, generation: unknown, input: unknown, options: MapStyleOverrideOptions): MapStyleOverrideResult {
     const diagnostics: MapStyleOverrideDiagnostic[] = [];

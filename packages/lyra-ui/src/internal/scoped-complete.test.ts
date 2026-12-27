@@ -45,9 +45,10 @@ describe('a complete scoped registry', () => {
     });
   }
 
+  const row = { key: 'b', value: { id: 'b', label: 'b' }, parentKey: null, level: 1, position: 1, setSize: 1, childCount: 0, expanded: false, selected: false };
+  const rows = { count: 1, keyAt: () => 'b', indexOfKey: (key: string) => (key === 'b' ? 0 : -1), itemAt: () => row };
+
   it('reveals a row for a call made before the element is connected, and settles without a connection', async () => {
-    const row = { key: 'b', value: { id: 'b', label: 'b' }, parentKey: null, level: 1, position: 1, setSize: 1, childCount: 0, expanded: false, selected: false };
-    const rows = { count: 1, keyAt: () => 'b', indexOfKey: (key: string) => (key === 'b' ? 0 : -1), itemAt: () => row };
     const scope = await loadScopedRegistry(['lr-tree']);
     const create = (): LyraTree => {
       const el = scope.createElement('lr-tree') as unknown as LyraTree;
@@ -77,12 +78,13 @@ describe('a complete scoped registry', () => {
       if (connectedFirst) document.body.append(root.host);
       Object.assign(el, { treeSource: {
         revision: 1,
-        project: async () => ({ state: 'one', total: 0, rows: { count: 0, keyAt: () => '', indexOfKey: () => -1, itemAt: () => undefined } }),
+        project: async () => ({ state: 'one', total: 1, rows }),
       } });
       document.body.append(root.host);
       try {
         await waitUntil(() => customElements.get('lr-virtual-list'), 'the page gets the list that the global content needs');
         await el.updateComplete;
+        await waitUntil(() => el.shadowRoot!.querySelector('[part~="source-row"]')?.textContent?.includes('b'), 'the source row renders');
         expect(el.shadowRoot!.querySelector('[part="source-error"]') === null, 'no error').to.equal(true);
       } finally { root.host.remove(); }
     });

@@ -545,6 +545,10 @@ test('a comment opened by /*/ does not hide the double-quoted literal after it',
   assert.deepEqual(findDoubleQuotedStringLiterals('/*/ "comment" */'), []);
 });
 
+test('a quote inside a regular expression does not shift the double-quoted literal scan', () => {
+  assert.deepEqual(findDoubleQuotedStringLiterals(`const quote = /[']/;\nmatch('[role="grid"]');\nconst value = "text";`), [3]);
+});
+
 test('inline-style policy honours a policy-allow(inline-style) marker', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'inline-style-'));
   try {

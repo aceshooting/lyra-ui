@@ -150,12 +150,16 @@ const childNames = (owner: string | LazyChildLoaders): readonly string[] | undef
   typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
 
 /** The undefined children of `owner` in `root`. A scope is usually built from classes alone, which
- *  installs no loaders; there every undefined element of this library belongs to the owner, except
- *  one that the application made with the page's registry. */
+ *  installs no loaders; there every undefined element of this library belongs to the owner. In a
+ *  scope, an element that the application made with the page's registry never does, unless the scope
+ *  has its class: then the code is loaded for the page. */
 function undefinedChildren(owner: string | LazyChildLoaders, root: ParentNode): Element[] {
   const names = childNames(owner);
-  if (names) return names.length ? Array.from(root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) : [];
   const scope = scopeOf(root as ParentNode & LyraDefinitionRoot);
+  if (names) {
+    const children = names.length ? Array.from(root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) : [];
+    return scope ? children.filter((child) => scopeOf(child) === scope || scope.get(child.localName)) : children;
+  }
   if (!scope) return [];
   return Array.from(root.querySelectorAll(':not(:defined)')).filter((child) => child.localName.startsWith(tag('')) && scopeOf(child) === scope);
 }

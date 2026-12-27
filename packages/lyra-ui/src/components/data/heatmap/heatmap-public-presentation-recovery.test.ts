@@ -203,6 +203,10 @@ it('restores the ordinary matrix after an actual source module import rejects', 
     element.label = 'Renamed';
     await element.updateComplete;
     expect(announced(), 'an unrelated update does not repeat the message').to.equal(1);
+    element.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]')!.click();
+    await element.updateComplete;
+    await waitUntil(() => announced() === 2, 'a failed retry announces the error again');
+    expect(element.shadowRoot!.querySelector('[part="source-error"]')?.textContent).to.equal('Matrix source could not load');
     expect(element.shadowRoot!.querySelectorAll('canvas').length).to.equal(0);
     expect(await element.revealSourceCell(0, 0)).to.equal(false);
     expect(element.exportData('png')).to.equal('');

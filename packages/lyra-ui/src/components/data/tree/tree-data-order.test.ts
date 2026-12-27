@@ -415,23 +415,22 @@ for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
     const opened = (tree: LyraTree): string[] => items(tree).filter((item) => item.hasChildren && item.expanded).map((item) => item.nodeId).sort();
     const last = `b${count - 1}`;
 
-    for (const fresh of [false, true]) {
-      it(`leaves the tree to an expandAll() of a listener (${fresh ? 'with' : 'without'} new data)`, async () => {
+    for (const [fresh, capture] of [[false, false], [false, true], [true, false]] as const) {
+      it(`leaves the tree to an expandAll() of a listener (${fresh ? 'with' : 'without'} new data, ${capture ? 'before' : 'after'} reading the item)`, async () => {
         const { tree, begun, bulk } = await mount(many(count, { expanded: true }));
         let call: Promise<void> | undefined;
         tree.addEventListener('lr-collapse', () => {
           if (fresh) tree.data = many(5, { expanded: false }, 'n');
           call = tree.expandAll();
-        }, { once: true });
+        }, { once: true, capture });
         await tree.collapseAll(); await call; await settled(tree);
         expect(begun).to.deep.equal([last]);
         if (fresh) expect(opened(tree)).to.deep.equal(names(5, 'n'));
-        else expect(row(tree, 'b0')!.expanded).to.equal(true);
+        else expect((await shown(tree, last)).expanded).to.equal(true);
         expect(bulk.filter(([expanded]) => expanded === 'false').length).to.equal(0);
         begun.length = 0;
         await tree.collapseAll(); await settled(tree);
-        // A small tree opens the row of the listener again, too; both forms agree on the others.
-        expect(begun.filter((id) => id !== last).length).to.equal(fresh ? 5 : count - 1);
+        expect(begun.sort()).to.deep.equal(fresh ? names(5, 'n') : names(count));
       });
     }
 

@@ -101,43 +101,54 @@ describe('map controls, overlays and locale updates', () => {
     await waitUntil(() => banner(element) === null, 'a withdrawn part clears it');
   });
 
-  for (const when of ['an update before', 'in the same turn as']) it(`says nothing about parts of the map that were turned off ${when} their code fails to load`, async () => {
-    const { element } = await mount();
-    const { view } = (element as unknown as { session: { view: { lazyPart(part: string, work: Promise<unknown>, wanted?: () => boolean): Promise<unknown> } } }).session;
-    const settled: string[] = [];
-    const lazyParts = (view as unknown as { lazyParts: { settle(part: string, loaded: boolean): void } }).lazyParts;
-    const settle = lazyParts.settle.bind(lazyParts);
-    lazyParts.settle = (part, loaded) => { if (!loaded) settled.push(part); settle(part, loaded); };
-    const fails: Array<() => void> = [];
-    const asked: string[] = [];
-    const original = view.lazyPart.bind(view);
-    view.lazyPart = (part, _work, wanted) => {
-      asked.push(part);
-      return original(part, new Promise((resolve) => { fails.push(() => { resolve(undefined); }); }), wanted);
+  it('stays quiet when parts are withdrawn before or in the same turn as a load failure', async () => {
+    // Start both maps in one turn, before either can populate the page's module cache.
+    const prepare = (element: LyraMap) => {
+      const { view } = (element as unknown as { session: { view: { lazyPart(part: string, work: Promise<unknown>, wanted?: () => boolean): Promise<unknown> } } }).session;
+      const settled: string[] = [];
+      const lazyParts = (view as unknown as { lazyParts: { settle(part: string, loaded: boolean): void } }).lazyParts;
+      const settle = lazyParts.settle.bind(lazyParts);
+      lazyParts.settle = (part, loaded) => { if (!loaded) settled.push(part); settle(part, loaded); };
+      const fails: Array<() => void> = [];
+      const asked: string[] = [];
+      const original = view.lazyPart.bind(view);
+      view.lazyPart = (part, _work, wanted) => {
+        asked.push(part);
+        return original(part, new Promise((resolve) => { fails.push(() => { resolve(undefined); }); }), wanted);
+      };
+      const start = (): void => {
+        element.pickMode = true;
+        element.controls = { layers: { overlays: [] } } as never;
+        element.legend = [{ color: '#ff0000', label: 'Row', pattern: 'solid', value: 'row' }];
+        element.scene = { objects: [] };
+      };
+      const turnOff = (): void => {
+        element.pickMode = false;
+        element.controls = {};
+        element.legend = [];
+        element.scene = undefined;
+      };
+      return { element, start, turnOff, asked, fails, settled };
     };
-    element.pickMode = true;
-    element.controls = { layers: { overlays: [] } } as never;
-    element.legend = [{ color: '#ff0000', label: 'Row', pattern: 'solid', value: 'row' }];
-    element.scene = { objects: [] };
-    // Each part loads once per page, so the second case may only find some of them left to ask for.
-    await waitUntil(() => when.startsWith('in') || ['action-bar-styles', 'layers-control', 'legend', 'scene-panel'].every((part) => asked.includes(part)), 'the parts are requested');
-    const turnOff = (): void => {
-      element.pickMode = false;
-      element.controls = {};
-      element.legend = [];
-      element.scene = undefined;
-    };
-    if (when.startsWith('an')) {
-      turnOff();
-      await new Promise((resolve) => { requestAnimationFrame(resolve); });
-      for (const fail of fails) fail();
-    } else {
-      for (const fail of fails) fail();
-      turnOff();
+    const earlier = prepare((await mount()).element);
+    const sameTurn = prepare((await mount()).element);
+    earlier.start();
+    sameTurn.start();
+    const parts = ['action-bar-styles', 'layers-control', 'legend', 'scene-panel'];
+    for (const test of [earlier, sameTurn]) {
+      await waitUntil(() => parts.every(part => test.asked.includes(part)), 'all four parts requested');
+      expect(test.fails.length).to.be.at.least(parts.length);
     }
-    await element.updateComplete;
-    expect(settled).to.deep.equal([]);
-    expect(banner(element) === null).to.equal(true);
+    earlier.turnOff();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    for (const fail of earlier.fails) fail();
+    for (const fail of sameTurn.fails) fail();
+    sameTurn.turnOff();
+    for (const test of [earlier, sameTurn]) {
+      await test.element.updateComplete;
+      expect(test.settled).to.deep.equal([]);
+      expect(banner(test.element) === null).to.equal(true);
+    }
   });
 
   it('drops the failure of the coordinate menu when the menu is turned off', async () => {

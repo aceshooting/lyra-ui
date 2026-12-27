@@ -131,46 +131,14 @@ export function findNulByteLines(source) {
  * check:pinned-upstream-manifests comparison, so it silently reclassifies an otherwise-identical
  * upstream mapping as a release-blocking surface drift (see docs/agents/coding-conventions.md).
  */
-export function findDoubleQuotedStringLiterals(source) {
-  const findings = [];
-  let state = 'code';
-  const templateStack = [];
-  let start = -1;
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i];
-    const pair = source.slice(i, i + 2);
-    if (state === 'code') {
-      if (pair === '//') state = 'line';
-      else if (pair === '/*') { state = 'block'; i++; }
-      else if (c === "'") state = 'single';
-      else if (c === '"') { state = 'double'; start = i + 1; }
-      else if (c === '`') state = 'template';
-      else if (c === '{' && templateStack.length > 0) templateStack[templateStack.length - 1]++;
-      else if (c === '}' && templateStack.length > 0) {
-        if (--templateStack[templateStack.length - 1] === 0) { templateStack.pop(); state = 'template'; }
-      }
-    } else if (state === 'line') {
-      if (c === '\n') state = 'code';
-    } else if (state === 'block') {
-      if (pair === '*/') { state = 'code'; i++; }
-    } else if (state === 'single') {
-      if (c === '\\') i++;
-      else if (c === "'") state = 'code';
-    } else if (state === 'double') {
-      if (c === '\\') { i++; continue; }
-      if (c === "'") continue;
-      if (c === '"') {
-        const content = source.slice(start, i);
-        if (!content.includes("'")) findings.push(lineOf(source, start));
-        state = 'code';
-      }
-    } else if (state === 'template') {
-      if (c === '\\') i++;
-      else if (pair === '${') { templateStack.push(1); state = 'code'; i++; }
-      else if (c === '`') state = 'code';
-    }
-  }
-  return [...new Set(findings)];
+export function findDoubleQuotedStringLiterals(source, file = '<source>') {
+  const findings = new Set();
+  visitSyntaxNodes(parseSyntaxProgram(source, file), (node) => {
+    if (node.type !== 'Literal' || typeof node.value !== 'string') return;
+    const raw = source.slice(node.start, node.end);
+    if (raw.startsWith('"') && !raw.includes("'")) findings.add(lineOf(source, node.start));
+  });
+  return [...findings].sort((a, b) => a - b);
 }
 
 /** Private review identifiers are not useful to package consumers and disclose internal process. */
@@ -1518,7 +1486,7 @@ export function runSourcePolicy() {
     }
     strippedByFile.set(file, stripped);
     findNulBytes(file, source);
-    for (const line of findDoubleQuotedStringLiterals(source)) {
+    for (const line of findDoubleQuotedStringLiterals(source, file)) {
       findings.push(
         `${rel(file)}:${line} [double-quoted-literal] this codebase uses single-quoted string ` +
           'literals; a public member\'s printed type/default text feeds check:pinned-upstream-manifests ' +

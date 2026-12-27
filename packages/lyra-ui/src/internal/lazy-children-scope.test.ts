@@ -3,7 +3,7 @@ import { sinkTexts } from '../../test/announcements.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import { createScopedRegistry, supportsScopedRegistries } from '../utilities/scoped-registry.js';
 import { LyraTable } from '../components/data/table/table.class.js';
-import { ensureLazyChildren, hasMissingLazyChildren, loadLazyChildren, type LazyChildLoaders } from './lazy-children.js';
+import { defineLazyChildren, ensureLazyChildren, hasMissingLazyChildren, loadLazyChildren, type LazyChildLoaders } from './lazy-children.js';
 
 interface Case { host: HTMLElement; root: ShadowRoot; registry: CustomElementRegistry; name: string }
 
@@ -57,8 +57,11 @@ describe('children that a scoped registry lacks', () => {
     });
   }
 
-  it('do not include an element that the application made for a table cell', async () => {
-    const name = `lr-${unique()}`;
+  // Last with loaders: they stay installed for the rest of this page.
+  for (const loaders of [false, true]) it(`do not include an element that the application made for a table cell, ${loaders ? 'also when the page has loaders for it' : 'without loaders'}`, async () => {
+    const child = unique(), name = `lr-${child}`;
+    let imports = 0;
+    if (loaders) defineLazyChildren('table', { [child]: () => { imports += 1; return Promise.reject(new Error('offline')); } });
     const el = createScopedRegistry({ 'lr-table': LyraTable }).createElement('lr-table') as unknown as LyraTable;
     Object.assign(el, {
       caption: 'Cells',
@@ -73,6 +76,7 @@ describe('children that a scoped registry lacks', () => {
       // wait-reason: a wrong notice would come with a later update.
       await new Promise((resolve) => { setTimeout(resolve, 200); });
       expect(hasMissingLazyChildren(el)).to.equal(false);
+      expect(imports).to.equal(0);
       expect(el.shadowRoot!.textContent).to.not.contain('could not be loaded');
     } finally { el.remove(); }
   });

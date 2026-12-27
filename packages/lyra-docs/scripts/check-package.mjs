@@ -137,7 +137,7 @@ for (const [key, allowed] of SOURCE_POLICY_BASELINE) {
 // The companion shares source policies while retaining an independent component inventory.
 for (const file of files(path.join(packageRoot, 'src'))) {
   const source = readFileSync(file, 'utf8');
-  assert.deepEqual(findDoubleQuotedStringLiterals(source), [], `String literal policy: ${file}`);
+  assert.deepEqual(findDoubleQuotedStringLiterals(source, file), [], `String literal policy: ${file}`);
   assert.deepEqual(findNulByteLines(source), [], `NUL byte: ${file}`);
   assert.deepEqual(findBareGlobalIsNaNCalls(source, file), [], `Finite number policy: ${file}`);
   assert(!/(?:\.\.\/)+lyra-ui\//u.test(source), `Private core import: ${file}`);
