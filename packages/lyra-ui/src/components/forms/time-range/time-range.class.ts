@@ -7,7 +7,7 @@ import type { RangeDragState } from '../../../internal/range-drag.js';
 import { resolveTimeRangeKeyboardTarget } from '../../../internal/range-keyboard-shortcut.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController } from '../../../internal/form-control-controller.js';
+import { FormControlCoreController } from '../../../internal/form-control-controller-core.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
@@ -346,7 +346,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   private gestureGeneration = 0;
 
   private internals: ElementInternals;
-  private validityController: FormControlController;
+  private validityController: FormControlCoreController;
   /** Reflected consumer validity message; only `setCustomValidity('')` clears it. */
   declare customError: string | null;
   /** Whether the user has acted on this control yet, which is what gates the `user-valid`/
@@ -360,7 +360,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
+    this.validityController = new FormControlCoreController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
       interacted: this.markInteracted,
       customError: () => this.validityController.customValidityMessage,
