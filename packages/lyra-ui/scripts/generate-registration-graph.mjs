@@ -30,7 +30,8 @@ import { isMainModule } from './is-main-module.mjs';
 //    single component's own per-tag alias -- `flag-peer.js`, every document format's
 //    `*-viewer-register.js` and the lean or deep `*-register.js` modules. The list is not kept by
 //    hand: it is every module below a component directory that `package.json` both publishes and
-//    names in `sideEffects`, and that registers a tag. These have no owning `tag` (the field is omitted, not defined to
+//    names in `sideEffects`, and that registers a tag, plus each published top-level `lr-*` variant
+//    entry (`lr-agent-workspace-core.js`) that registers another entry's tag. These have no owning `tag` (the field is omitted, not defined to
 //    `lr-` prefix rules for tags), and `entry`/`distModule` both hold the one published specifier
 //    that names them, since there is no separate alias to distinguish from the underlying module.
 //    Their `registers`/`localeKeys` are derived from the real transitive import closure of that
@@ -71,13 +72,18 @@ function invariant(condition, message) {
 
 /**
  * Published modules with side effects that are not per-tag component aliases: below a component
- * directory, named in `package.json#sideEffects` and exported. `components/index`-style family
- * entries only re-export the per-tag aliases, so they are not listed.
+ * directory, named in `package.json#sideEffects` and exported, or a top-level `lr-*` variant entry
+ * that registers the tag of another entry. `components/index`-style family entries only re-export
+ * the per-tag aliases, so they are not listed.
  */
 export function publishedSideEffectModules(packageJson, registrationByModule = new Map()) {
-  return packageJson.sideEffects
+  const nested = packageJson.sideEffects
     .filter((path) => /^\.\/src\/components\/[^/]+\/[^/]+\/[^/]+\.ts$/u.test(path))
-    .map((path) => path.slice(2))
+    .map((path) => path.slice(2));
+  const variants = Object.keys(packageJson.exports)
+    .filter((specifier) => /^\.\/components\/lr-[a-z0-9-]+\.js$/u.test(specifier))
+    .map((specifier) => `src/${specifier.slice(2).replace(/\.js$/u, '.ts')}`);
+  return [...nested, ...variants]
     .filter((path) => !registrationByModule.has(path) && packageJson.exports[publishedSpecifierFor(path)])
     .sort(compareCodeUnits);
 }

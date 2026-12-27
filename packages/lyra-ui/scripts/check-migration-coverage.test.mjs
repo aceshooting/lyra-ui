@@ -242,6 +242,32 @@ const polarityErrors = (result) =>
   const relaxed = [{ kind: 'locale-key', from: 'newLabel', to: 'newLabel2', tag: 'lr-x' }, { kind: 'locale-key', from: 'goneLabel' }];
   assert.deepEqual(analyzeGlobalsSurface(ledger(relaxed), { ...surface, stringKeys: new Set(['newLabel', 'newLabel2']) }), [],
     'a tag-scoped key may stay for other components, and a removed key may name no replacement');
+
+  const members = (kind, baseElementSource) =>
+    analyzeGlobalsSurface(ledger([{ kind, module: '.', from: 'oldLoad' }]), { ...surface, baseElementSource }).join('; ');
+  const declared = [
+    'export class LyraElement extends LitElement { protected oldLoad(): void {} }',
+    'export abstract class LyraElement { protected get oldLoad(): string { return ""; } }',
+    'class LyraElement { protected oldLoad = 1; }',
+  ];
+  const absent = [
+    'export class LyraElement { /* Previously used oldLoad() */ protected load(): void {} }',
+    'export class LyraElement { protected load(): void { this.oldLoad(); } }',
+    'export class LyraElement { private oldLoad(): void {} }',
+    'class Other { protected oldLoad(): void {} }\nexport class LyraElement {}',
+  ];
+  for (const source of declared) {
+    assert.equal(members('deprecated-member', source), '', source);
+    assert.match(members('retired-member', source), /still present on LyraElement/, source);
+  }
+  for (const source of absent) {
+    assert.match(members('deprecated-member', source), /no longer present on LyraElement/, source);
+    assert.equal(members('retired-member', source), '', source);
+  }
+  for (const source of [undefined, '', 'export class Other { protected oldLoad(): void {} }']) {
+    assert.notEqual(members('deprecated-member', source), '', 'a source without the class is no evidence');
+    assert.notEqual(members('retired-member', source), '', 'a source without the class is no evidence');
+  }
 }
 
 console.log('migration-coverage tests passed.');

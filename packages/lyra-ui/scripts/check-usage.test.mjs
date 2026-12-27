@@ -790,13 +790,54 @@ test('--check-imports knows what a family entry, a script URL and all.js registe
   assert.deepEqual(missing(''), all);
   assert.deepEqual(missing("import '@aceshooting/lyra-ui/components/forms';"), ['lr-badge', 'lr-live-chat']);
   assert.deepEqual(missing("import '@aceshooting/lyra-ui';"), all);
+  // The layout entry imports the controls of a filter bar for their registration only.
+  const controls = ['input', 'combobox', 'date-input', 'chip', 'chip-group', 'dropdown', 'spinner', 'select', 'option', 'button', 'filter-bar', 'card'];
+  const layout = missing(`import '@aceshooting/lyra-ui/components/layout';\nconst bar = html\`${controls.map((name) => `<lr-${name}></lr-${name}>`).join('')}\`;`);
+  assert.deepEqual(layout, ['lr-badge', 'lr-live-chat']);
+  const workspace = "const page = '<lr-agent-workspace></lr-agent-workspace>';";
+  assert.ok(missing(workspace).includes('lr-agent-workspace'));
+  assert.ok(!missing(`import '@aceshooting/lyra-ui/components/lr-agent-workspace-core.js';\n${workspace}`).includes('lr-agent-workspace'),
+    'the variant entry registers the tag of the entry it replaces');
   assert.deepEqual(missing("import '@aceshooting/lyra-ui/all.js';"), ['lr-live-chat']);
   assert.deepEqual(missing("import '@aceshooting/lyra-ui/autoloader-cdn.js';"), ['lr-live-chat']);
-  assert.deepEqual(missing("import { AUTOLOADER_TAGS } from '@aceshooting/lyra-ui/autoloader.js';"), all);
-  assert.deepEqual(missing("import { discover as scan } from '@aceshooting/lyra-ui/autoloader.js';"), ['lr-live-chat']);
-  assert.deepEqual(missing("const loader = await import('@aceshooting/lyra-ui/autoloader.js');"), ['lr-live-chat']);
+  const autoloader = "'@aceshooting/lyra-ui/autoloader.js'";
+  for (const started of [
+    `import { start } from ${autoloader};\nawait start(document);`,
+    `import { startLoader } from ${autoloader};\nawait startLoader(document);`,
+    `import { startLoader as boot, stop } from ${autoloader};\nboot();`,
+    `import { discover as scan } from ${autoloader};\nawait scan(document);`,
+    `import * as loader from ${autoloader};\nloader.startLoader();`,
+    `const loader = await import(${autoloader});\nloader.start();`,
+    `const pending = import(${autoloader});\n(await pending).start();`,
+    `const { start: boot } = await import(${autoloader});\nboot();`,
+    `(await import(${autoloader})).discover(document);`,
+    `import(${autoloader}).then(({ start }) => start());`,
+    `import(${autoloader}).then((loader) => loader.startLoader());`,
+    `export { startLoader } from ${autoloader};`,
+  ]) assert.deepEqual(missing(started), ['lr-live-chat'], started);
+  for (const idle of [
+    `import ${autoloader};`,
+    `import { AUTOLOADER_PENDING_ATTRIBUTE } from ${autoloader};\nconsole.log(AUTOLOADER_PENDING_ATTRIBUTE);`,
+    `import { stop } from ${autoloader};\nstop();`,
+    `import { startLoader } from ${autoloader};`,
+    `import type { AutoloaderOptions } from ${autoloader};\nplayer.start();`,
+    `import * as loader from ${autoloader};\nloader.stop();`,
+    `const loader = await import(${autoloader});`,
+    `const loader = await import(${autoloader});\nplayer.start();`,
+    `await import(${autoloader});`,
+    `import { stop as start } from ${autoloader};\nstart();`,
+    `const { stop } = await import(${autoloader});\nstop();`,
+    `type Options = import(${autoloader}).AutoloaderOptions;`,
+  ]) assert.deepEqual(missing(idle), all, idle);
   assert.deepEqual(missing("import '@aceshooting/lyra-cdn';"), []);
   assert.deepEqual(missing('<script type="module" src="/lyra-ui/components/lr-badge.js"></script>', 'html'), ['lr-input', 'lr-live-chat']);
   assert.deepEqual(missing('<script type="module" src="/lyra-ui/autoloader.js"></script>', 'html'), all);
   assert.deepEqual(missing('<script type="module" src="/lyra-ui.loader.js"></script>', 'html'), []);
+  assert.deepEqual(missing('<script type="module" src="/lyra-ui/dist/lyra.js"></script>', 'html'), all, 'the root entry registers nothing');
+  assert.deepEqual(missing('<script type="module" src="/lyra-ui/dist/all.js"></script>', 'html'), ['lr-live-chat']);
+  const started = performance.now();
+  for (const long of ['import a\n'.repeat(50_000), `import${' '.repeat(50_000)}`, `const { ${'start '.repeat(20_000)}`, 'a:b '.repeat(20_000)]) {
+    assert.deepEqual(missing(`import ${autoloader};\n${long};`), all);
+  }
+  assert.ok(performance.now() - started < 20_000, 'imports are read in linear time');
 });

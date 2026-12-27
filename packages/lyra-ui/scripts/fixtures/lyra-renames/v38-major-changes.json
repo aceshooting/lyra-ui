@@ -5022,6 +5022,13 @@
   },
   {
     "entry": "renames lr-key-value-input slot error-text",
+    "syntax": "react",
+    "input": "const el = <lr-key-value-input><span slot={'error-text'}>Text</span></lr-key-value-input>;",
+    "expected": "const el = <lr-key-value-input><span slot={'error'}>Text</span></lr-key-value-input>;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "vue",
     "input": "<template><lr-key-value-input><template #error-text>Text</template></lr-key-value-input></template>",
     "expected": "<template><lr-key-value-input><template #error>Text</template></lr-key-value-input></template>",
@@ -6646,5 +6653,700 @@
     "syntax": "ts",
     "input": "store.setState(saved);",
     "reports": []
+  },
+  {
+    "entry": "renames lr-key-value-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-key-value-input><template #error>New</template><template #error-text>Old</template></lr-key-value-input></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-key-value-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-key-value-input><template v-slot:error-text>Old</template><template v-slot:error>New</template></lr-key-value-input></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-key-value-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-key-value-input><span slot=\"error\">New</span><span slot=\"error-text\">Old</span></lr-key-value-input>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-search-query-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-search-query-input><template #error>New</template><template #error-text>Old</template></lr-search-query-input></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-search-query-input slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-search-query-input><template v-slot:error-text>Old</template><template v-slot:error>New</template></lr-search-query-input></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-search-query-input slot error-text",
+    "syntax": "html",
+    "input": "<lr-search-query-input><span slot=\"error\">New</span><span slot=\"error-text\">Old</span></lr-search-query-input>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-transfer-list><template #error>New</template><template #error-text>Old</template></lr-transfer-list></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-transfer-list><template v-slot:error-text>Old</template><template v-slot:error>New</template></lr-transfer-list></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list slot error-text",
+    "syntax": "html",
+    "input": "<lr-transfer-list><span slot=\"error\">New</span><span slot=\"error-text\">Old</span></lr-transfer-list>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-tree-select slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-tree-select><template #error>New</template><template #error-text>Old</template></lr-tree-select></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-tree-select slot error-text",
+    "syntax": "vue",
+    "input": "<template><lr-tree-select><template v-slot:error-text>Old</template><template v-slot:error>New</template></lr-tree-select></template>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "renames lr-tree-select slot error-text",
+    "syntax": "html",
+    "input": "<lr-tree-select><span slot=\"error\">New</span><span slot=\"error-text\">Old</span></lr-tree-select>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "html",
+    "input": "<lr-data-grid (request)=\"load($event.detail.page)\"></lr-data-grid>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "react",
+    "input": "<lr-data-grid onrequest={load} />",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "react",
+    "input": "<lr-data-grid onrequestCapture={load} />",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "vue",
+    "input": "<template><lr-data-grid @request=\"load\" /></template>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "html",
+    "input": "<app-form (request)=\"send($event)\"></app-form><lr-button (request)=\"send($event)\">Go</lr-button>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "react",
+    "input": "<Loader onrequest={load} />",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-data-error",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-data-error=${(e) => retry(e.detail.request.page)}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-data-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-data-error",
+    "syntax": "html",
+    "input": "<lr-data-grid (lr-data-error)=\"retry($event)\"></lr-data-grid>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-data-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-data-error",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-data-grid').addEventListener('lr-data-error', retry);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-data-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-dialog @lr-show=${guard}><lr-tour></lr-tour></lr-dialog>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-dialog @lr-show=${guard}><section><lr-tour .steps=${steps}></lr-tour></section></lr-dialog>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "react",
+    "input": "<lr-dialog onlr-show={guard}><lr-tour /></lr-dialog>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-action-bar @lr-show=${guard}><lr-tour></lr-tour></lr-action-bar>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-dialog @lr-show=${guard}><p>Text</p></lr-dialog><lr-tour></lr-tour>`;",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-input lr-change-request",
+    "syntax": "lit",
+    "input": "html`<lr-input @lr-change-request=${sync}></lr-input>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-change-request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-input lr-change-request",
+    "syntax": "lit",
+    "input": "html`<lr-checkbox @lr-change-request=${sync}></lr-checkbox>`;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "html",
+    "input": "<lr-dropdown-item variant=\"default\">X</lr-dropdown-item>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "css",
+    "input": "lr-dropdown-item[variant=\"default\"] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridRequest .",
+    "syntax": "ts",
+    "input": "import type { DataGridRequest } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridRequest ./components/data",
+    "syntax": "ts",
+    "input": "import type { DataGridRequest } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridRequest ./components/data/data-grid/data-grid.class.js",
+    "syntax": "ts",
+    "input": "import type { DataGridRequest } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridRequest ./components/lr-data-grid.js",
+    "syntax": "ts",
+    "input": "import type { DataGridRequest } from '@aceshooting/lyra-ui/components/lr-data-grid.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridPageDetail .",
+    "syntax": "ts",
+    "input": "import type { DataGridPageDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridPageDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridPageDetail ./components/data",
+    "syntax": "ts",
+    "input": "import type { DataGridPageDetail } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridPageDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridPageDetail ./components/data/data-grid/data-grid.class.js",
+    "syntax": "ts",
+    "input": "import type { DataGridPageDetail } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridPageDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridPageDetail ./components/lr-data-grid.js",
+    "syntax": "ts",
+    "input": "import type { DataGridPageDetail } from '@aceshooting/lyra-ui/components/lr-data-grid.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridPageDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridDataErrorDetail .",
+    "syntax": "ts",
+    "input": "import type { DataGridDataErrorDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridDataErrorDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridDataErrorDetail ./components/data",
+    "syntax": "ts",
+    "input": "import type { DataGridDataErrorDetail } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridDataErrorDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridDataErrorDetail ./components/data/data-grid/data-grid.class.js",
+    "syntax": "ts",
+    "input": "import type { DataGridDataErrorDetail } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridDataErrorDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export DataGridDataErrorDetail ./components/lr-data-grid.js",
+    "syntax": "ts",
+    "input": "import type { DataGridDataErrorDetail } from '@aceshooting/lyra-ui/components/lr-data-grid.js';",
+    "reports": [
+      "GLOBAL_REVIEW:DataGridDataErrorDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export MenuItemVariant .",
+    "syntax": "ts",
+    "input": "import type { MenuItemVariant } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:MenuItemVariant"
+    ]
+  },
+  {
+    "entry": "globals changed-export MenuItemVariant ./components/layout",
+    "syntax": "ts",
+    "input": "import type { MenuItemVariant } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "GLOBAL_REVIEW:MenuItemVariant"
+    ]
+  },
+  {
+    "entry": "globals changed-export MenuItemVariant ./components/layout/menu/menu-item.class.js",
+    "syntax": "ts",
+    "input": "import type { MenuItemVariant } from '@aceshooting/lyra-ui/components/layout/menu/menu-item.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:MenuItemVariant"
+    ]
+  },
+  {
+    "entry": "globals changed-export MenuItemVariant ./components/lr-menu-item.js",
+    "syntax": "ts",
+    "input": "import type { MenuItemVariant } from '@aceshooting/lyra-ui/components/lr-menu-item.js';",
+    "reports": [
+      "GLOBAL_REVIEW:MenuItemVariant"
+    ]
+  },
+  {
+    "entry": "globals lr-tour part popover",
+    "syntax": "css",
+    "input": "lr-tour::part(popover) { padding: 1em; }",
+    "reports": [
+      "GLOBAL_REVIEW:popover"
+    ]
+  },
+  {
+    "entry": "globals lr-phone-input locale-key valueInvalid",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-phone-input').strings = { valueInvalid: 'Invalid' };",
+    "reports": [
+      "GLOBAL_REVIEW:valueInvalid"
+    ]
+  },
+  {
+    "entry": "globals lr-phone-input locale-key valueInvalid",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-otp-input').strings = { valueInvalid: 'Invalid' };",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-date-time-input locale-key valueInvalid",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-date-time-input').strings = { valueInvalid: 'Invalid' };",
+    "reports": [
+      "GLOBAL_REVIEW:valueInvalid"
+    ]
+  },
+  {
+    "entry": "globals lr-date-time-input locale-key valueInvalid",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-otp-input').strings = { valueInvalid: 'Invalid' };",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-combobox attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-combobox[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-combobox attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-combobox').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-combobox attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-combobox clearable></lr-combobox>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-date-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-date-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-date-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-date-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-date-input attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-date-input clearable></lr-date-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-input attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-input clearable></lr-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-native-time-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-native-time-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-native-time-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-number-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-number-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-number-input clearable></lr-number-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-recurrence-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-recurrence-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-recurrence-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-recurrence-input clearable></lr-recurrence-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-time-input attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-time-input[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-time-input attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-time-input').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-time-input attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-time-input clearable></lr-time-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-tree-select attribute-selector clearable",
+    "syntax": "css",
+    "input": "lr-tree-select[clearable] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select attribute-selector clearable",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-tree-select').hasAttribute('clearable')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:clearable"
+    ]
+  },
+  {
+    "entry": "globals lr-tree-select attribute-selector clearable",
+    "syntax": "html",
+    "input": "<lr-tree-select clearable></lr-tree-select>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-color-picker attribute-selector no-format-toggle",
+    "syntax": "css",
+    "input": "lr-color-picker[no-format-toggle] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:no-format-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-color-picker attribute-selector no-format-toggle",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-color-picker').hasAttribute('no-format-toggle')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:no-format-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-color-picker attribute-selector no-format-toggle",
+    "syntax": "html",
+    "input": "<lr-color-picker no-format-toggle></lr-color-picker>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-page attribute-selector disable-navigation-toggle",
+    "syntax": "css",
+    "input": "lr-page[disable-navigation-toggle] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:disable-navigation-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-page attribute-selector disable-navigation-toggle",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-page').hasAttribute('disable-navigation-toggle')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:disable-navigation-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-page attribute-selector disable-navigation-toggle",
+    "syntax": "html",
+    "input": "<lr-page disable-navigation-toggle></lr-page>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-pagination attribute-selector hide-single-page",
+    "syntax": "css",
+    "input": "lr-pagination[hide-single-page] { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:hide-single-page"
+    ]
+  },
+  {
+    "entry": "globals lr-pagination attribute-selector hide-single-page",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-pagination').hasAttribute('hide-single-page')) show();",
+    "reports": [
+      "GLOBAL_REVIEW:hide-single-page"
+    ]
+  },
+  {
+    "entry": "globals lr-pagination attribute-selector hide-single-page",
+    "syntax": "html",
+    "input": "<lr-pagination hide-single-page></lr-pagination>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "lit",
+    "input": "html`<main @request=${load}><lr-data-grid></lr-data-grid></main>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "react",
+    "input": "<main onrequest={load}><lr-data-grid /></main>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "lit",
+    "input": "html`<main @request=${load}><lr-button>Next</lr-button></main><lr-data-grid></lr-data-grid>`;",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "import type { LyraDataGrid } from '@aceshooting/lyra-ui/components/data';\nexport const mount = (grid: LyraDataGrid) => grid.addEventListener('request', load);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid dataSource",
+    "syntax": "ts",
+    "input": "import type { LyraDataGrid } from '@aceshooting/lyra-ui/components/data';\nexport const mount = (grid: LyraDataGrid) => { grid.dataSource = servePage; };",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "import type { LyraDataGrid } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';\nexport const mount = (grid: LyraDataGrid) => grid.addEventListener('request', load);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid dataSource",
+    "syntax": "ts",
+    "input": "import type { LyraDataGrid } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';\nexport const mount = (grid: LyraDataGrid) => { grid.dataSource = servePage; };",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "renames lr-tree-select slot error-text",
+    "syntax": "html",
+    "input": "<lr-tree-select><div slot=\"error\">New</div><div slot=\"error-text\">Old</div></lr-tree-select>",
+    "reports": [
+      "RENAME_CONFLICT_REVIEW:error-text"
+    ]
   }
 ]

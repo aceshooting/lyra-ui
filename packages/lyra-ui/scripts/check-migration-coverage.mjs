@@ -283,6 +283,21 @@ function namedReadmeUpstream(readme) {
  * safety assertions can be exercised with synthetic fixtures rather than by rewriting repo files.
  */
 /**
+ * Whether the class declares a member of that name that a subclass can use: a method, accessor or
+ * field that is not `private` or `#private`. Null when the source has no such class to inspect; a comment is no evidence.
+ */
+export function declaresMember(source, className, name) {
+  if (typeof source !== 'string') return null;
+  const parsed = parseSync(`${className}.ts`, source);
+  if (parsed.errors.length) return null;
+  const declaration = parsed.program.body.map((statement) => statement.declaration ?? statement)
+    .find((node) => node.type === 'ClassDeclaration' && node.id?.name === className);
+  if (!declaration) return null;
+  return declaration.body.body.some((member) =>
+    member.key?.type === 'Identifier' && !member.computed && member.key.name === name && member.accessibility !== 'private');
+}
+
+/**
  * Profile `globals` against the real public surface (RFC 0003): a `module` entry's old subpath must
  * be gone from the package exports and its replacement present in the target package's exports, an
  * `export` entry's old name must be absent from its barrel (the root, or a `./components/<family>`
@@ -356,11 +371,11 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
         else if (entry.kind === 'changed-export' && status === 'absent') errors.push(`${label}: ${entry.from} is not exported by ${entry.module}`);
         else if (status !== 'present' && status !== 'absent') errors.push(`${label}: ${entry.module} cannot be inspected`);
       } else if (entry.kind === 'retired-member') {
-        if (typeof surface.baseElementSource === 'string' && hasName(surface.baseElementSource, entry.from)) {
+        if (declaresMember(surface.baseElementSource, 'LyraElement', entry.from) !== false) {
           errors.push(`${label}: ${entry.from} is still present on LyraElement`);
         }
       } else if (entry.kind === 'deprecated-member') {
-        if (typeof surface.baseElementSource === 'string' && !hasName(surface.baseElementSource, entry.from)) {
+        if (declaresMember(surface.baseElementSource, 'LyraElement', entry.from) !== true) {
           errors.push(`${label}: ${entry.from} is no longer present on LyraElement`);
         }
       } else if (entry.kind === 'locale-key') {

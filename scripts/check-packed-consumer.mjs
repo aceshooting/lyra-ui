@@ -241,15 +241,21 @@ async function verifyPackedMigrationCli(fixtureDir) {
   await mkdir(defaultsFixture, { recursive: true });
   const defaults = join(defaultsFixture, 'component.html');
   await writeFile(defaults, '<lr-html-viewer></lr-html-viewer>\n');
+  await writeFile(join(defaultsFixture, 'grid.html'), '<lr-data-grid (request)="load($event.detail.page)"></lr-data-grid>\n');
+  const defaultsReport = join(fixtureDir, 'migration-cli-v38.json');
   await run(
     executable,
-    ['--origin=lyra-v38', '--lyra-version=39.0.0', defaultsFixture],
+    ['--origin=lyra-v38', '--lyra-version=39.0.0', `--report=${defaultsReport}`, defaultsFixture],
     fixtureDir,
     'packed migration CLI lyra-v38 profile apply check',
   );
   const defaultsMarkup = await readFile(defaults, 'utf8');
   if (defaultsMarkup !== '<lr-html-viewer links="off"></lr-html-viewer>\n') {
     throw new Error(`Packed lyra-v38 migration profile did not keep an old default: ${defaultsMarkup}`);
+  }
+  const { warnings: defaultsWarnings } = JSON.parse(await readFile(defaultsReport, 'utf8'));
+  if (!defaultsWarnings.some((entry) => entry.upstreamTag === 'lr-data-grid' && entry.upstreamMember === 'request' && entry.message.includes('1-based'))) {
+    throw new Error(`Packed lyra-v38 migration profile did not report the page numbering of a grid request: ${JSON.stringify(defaultsWarnings)}`);
   }
 
   const migrated = await Promise.all([

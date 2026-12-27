@@ -2,7 +2,8 @@
 // every kind of 39.0.0 change can be expressed; v38-major-changes.json holds the witnesses of the
 // real entries. A row is { entry, syntax, input, expected?, reports }: `entry` names the ledger entry
 // (`<list> <key fields>`), `expected` is omitted when nothing is rewritten, and `reports` lists every
-// `CODE:member` in source order. Each entry needs at least one row.
+// `CODE:member` in source order. Each entry needs at least one row that reports or rewrites, and every
+// such row must produce a finding that names the entry's component and carries its guidance.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,14 +49,24 @@ function engineLedger(patch = () => {}) {
   return ledger;
 }
 
-const entryKeys = (profile) => LISTS.flatMap((list) => (profile[list] ?? []).map((entry) =>
+const entriesByKey = (profile) => new Map(LISTS.flatMap((list) => (profile[list] ?? []).map((entry) => [
   [list, entry.tag, entry.kind, entry.event ?? entry.property ?? entry.attribute ?? entry.from ?? entry.name ?? entry.slot, entry.module]
-    .filter((part) => part !== undefined).join(' ')));
+    .filter((part) => part !== undefined).join(' '), entry])));
+
+/** Whether a finding comes from this entry: it names the component and gives the entry's own guidance. */
+const speaksFor = (entry, { upstreamTag, upstreamMember, message, warningCode, target }) =>
+  (!entry.tag || upstreamTag === entry.tag || new RegExp(`(?<![\\w-])${entry.tag}(?![\\w-])`).test(message)) &&
+  // A listener of the replacement name is told which components now dispatch it, not what changed for the old one.
+  (warningCode === 'NAME_GAINED_OWNER_REVIEW' ? target === entry.replacement || target === entry.to
+    : entry.summary ? message.includes(entry.summary)
+    : [entry.from, entry.name, entry.attribute].includes(upstreamMember) || message.includes(entry.from ?? entry.name ?? entry.attribute));
 
 function assertRows(rows, ledger, contract) {
-  const keys = entryKeys(profileOf(ledger));
-  for (const row of rows) assert.ok(keys.includes(row.entry), `no ledger entry is named ${row.entry}`);
-  for (const key of keys) assert.ok(rows.some((row) => row.entry === key), `${key} needs a row in the witness fixture`);
+  const entries = entriesByKey(profileOf(ledger));
+  for (const row of rows) assert.ok(entries.has(row.entry), `no ledger entry is named ${row.entry}`);
+  for (const key of entries.keys()) {
+    assert.ok(rows.some((row) => row.entry === key && (row.reports.length || row.expected)), `${key} needs a reporting or rewriting row in the witness fixture`);
+  }
   for (const { entry, syntax, input, expected = input, reports } of rows) {
     const label = `${entry} [${syntax}] ${input}`;
     assert.ok(Object.hasOwn(FILES, syntax), `${label}: unknown syntax`);
@@ -63,6 +74,10 @@ function assertRows(rows, ledger, contract) {
     const result = migrate(input);
     assert.equal(result.content, expected, label);
     assert.deepEqual(result.warnings.map((site) => `${site.warningCode}:${site.upstreamMember}`), reports, label);
+    if (reports.length || expected !== input) {
+      assert.ok([...result.warnings, ...result.changes].some((site) => speaksFor(entries.get(entry), site)),
+        `${label}: no finding names the component with the guidance of the entry`);
+    }
     const rerun = migrate(result.content);
     assert.equal(rerun.content, expected, `${label}: a rerun is stable`);
     if (expected !== input) {
@@ -147,6 +162,7 @@ test('reportGained and entries without a replacement are shape-validated', () =>
   invalid((profile) => { globalByKind(profile, 'retired-export').from = 'not-a-name'; }, /from must be an identifier/);
   invalid((profile) => { globalByKind(profile, 'changed-export').to = 'OtherDetail'; }, /changed-export entries take only/);
   invalid((profile) => { globalByKind(profile, 'retired-member').module = './internal.js'; }, /module must be "\."/);
+  invalid((profile) => { delete globalByKind(profile, 'attribute-selector').tag; }, /tag must be an lr-\* element name/);
   invalid((profile) => { profile.propertyChanges[1].attributes = ['stream-mode']; }, /attribute must not repeat a removed attribute/);
   invalid((profile) => { profile.globals.push({ ...globalByKind(profile, 'retired-export') }); }, /duplicate entry/);
   const twice = engineLedger((profile) => {
@@ -179,6 +195,16 @@ test('retired names and subpaths must be gone from the package exports', () => {
   assertFinding(analyzeGlobalsSurface(kept, surface), /beginDemoLoad is no longer present on LyraElement/);
   assert.deepEqual(analyzeGlobalsSurface(kept, { ...surface, baseElementSource: 'class LyraElement { beginDemoLoad() {} }' }), []);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exports: { './components/demo/demo-loader.js': './x.js' } }), /is still exported by @aceshooting\/lyra-ui/);
+});
+
+test('an attribute selector entry needs an attribute that the component accepts and no longer writes', () => {
+  const errors = (patch) => {
+    const inventory = engineInventory();
+    patch(inventory.components.find((entry) => entry.tag === 'lr-demo-grid').surface.attributes.find((entry) => entry.name === 'readonly'));
+    return analyzeRenameLedger(engineLedger(), inventory).errors;
+  };
+  assertFinding(errors((attribute) => { attribute.reflects = true; }), /readonly: the component still writes the attribute/);
+  assertFinding(errors((attribute) => { attribute.name = 'locked'; }), /readonly: the attribute is not on the public surface/);
 });
 
 test('an inverted boolean without its declared polarity fails the coverage gate', () => {

@@ -164,8 +164,32 @@ for (const entry of allRows) {
 }
 
 // Every published module with side effects below a component directory has a row, or a consumer
-// would have to walk dist to learn what importing it registers.
+// would have to walk dist to learn what importing it registers. The expected list comes from the
+// package map alone: every exported components/ module that `sideEffects` names.
 const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+const sideEffectPatterns = packageJson.sideEffects
+  .filter((path) => path.startsWith('./dist/components/'))
+  .map((path) => new RegExp(`^${path.replace(/[.]/gu, '\\.').replaceAll('*', '[^/]*')}$`, 'u'));
+const publishedRegistrations = Object.entries(packageJson.exports)
+  // A family entry such as `./components/forms` only re-exports entries that have their own row.
+  .filter(([specifier, target]) => specifier.endsWith('.js') && sideEffectPatterns.some((pattern) => pattern.test(typeof target === 'string' ? target : target?.default ?? '')))
+  .map(([specifier]) => specifier);
+assert.ok(publishedRegistrations.includes('./components/lr-agent-workspace-core.js'), 'sanity: the variant entry is published');
+assert.deepEqual(
+  allRows.map((entry) => entry.entry).sort(),
+  publishedRegistrations.sort(),
+  'every published registration module has a row, and nothing else has',
+);
+const workspaceCore = integrations.find((entry) => entry.entry === './components/lr-agent-workspace-core.js');
+assert.ok(workspaceCore.registers.includes('lr-agent-workspace') && !workspaceCore.lazyRegisters.includes('lr-agent-workspace'));
+// Under Node an entry can resolve to a server variant. It has to keep what the row promises.
+const serverVariants = Object.entries(packageJson.exports).filter(([, target]) => typeof target?.node === 'string');
+assert.ok(serverVariants.length > 0, 'sanity: server variants are published');
+for (const [specifier, { node }] of serverVariants) {
+  const variant = readFileSync(join(packageDir, node.replace('./dist/', 'src/').replace(/\.js$/u, '.ts')), 'utf8');
+  assert.ok(allRows.some((entry) => entry.entry === specifier), `${specifier}: the server variant has no row`);
+  assert.match(variant, new RegExp(`^export \\* from '\\.\\.${specifier.slice(1).replaceAll('.', '\\.')}';$`, 'mu'), `${node} registers what ${specifier} registers`);
+}
 assert.deepEqual(
   bridgeEntries.map((entry) => entry.registrationModule).sort(),
   publishedSideEffectModules(packageJson, new Map(inventory.components.map((component) => [component.registrationModule, component.tag]))),

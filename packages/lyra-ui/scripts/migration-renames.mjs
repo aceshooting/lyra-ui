@@ -25,11 +25,16 @@ import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration
 import { ALL_ENTRY, applyGlobals } from './migration-profile-globals.mjs';
 import {
   attributeEnd,
+  attributeStrings,
   bindingForms,
+  bindsMember,
   boundMemberNames,
+  childSlot,
   compoundTypeBefore,
+  constructedEventNames,
   directChildTokens,
   elementPairs,
+  listenerCalls,
   markupEventName,
   markupMemberBinding,
   mentionedTags,
@@ -73,16 +78,6 @@ const REVIEW_ACKNOWLEDGEMENT = /lyra-migrate-reviewed:\s*([^\n]*)/g;
 const ACKNOWLEDGEMENT_TOKEN = /^([A-Z][A-Z0-9_]*):(\S+)$/;
 const DEFAULT_SLOT_LABEL = '#default';
 const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
-// The receiver of `receiver.addEventListener(` / `removeEventListener(`: a member chain whose
-// segments may be calls with flat arguments (`document.querySelector('lr-x')`, `this.#card!`).
-const LISTENER_RECEIVER_BEFORE =
-  /([A-Za-z_$][\w$]*(?:\s*(?:\?\.|\.)\s*#?[A-Za-z_$][\w$]*|\s*\([^()\n]*\)|\s*!(?!=))*)\s*(?:\?\.|\.)\s*(?:add|remove)EventListener\s*\(\s*$/;
-// A handler argument that is a plain reference. A function expression creates a new function on
-// every call, so only a reference can make two registrations the same listener.
-const LISTENER_HANDLER_AFTER = /^\s*,\s*([A-Za-z_$][\w$]*(?:\s*(?:\?\.|\.)\s*#?[A-Za-z_$][\w$]*)*)\s*[,)]/;
-// An application that constructs a Lyra event itself (tests, adapters, re-dispatch) keeps sending
-// the name it wrote; moving that name's listeners anywhere in the scanned set would disconnect them.
-const EVENT_CONSTRUCTION = /\bnew\s+(?:CustomEvent|Event)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1/g;
 const TAG_API_CALL_BEFORE =
   /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
 const ANCHORED_MEMBER =
@@ -399,31 +394,22 @@ export function migrateRenameText(original, contract, options) {
     bindingForms(binding, attribute, !attributeSemantics(token.start));
   const release = `Lyra ${profile.toMajor}`;
   const removal = `${profile.aliasRemovalMajor}.0.0`;
-  for (const match of original.matchAll(EVENT_CONSTRUCTION)) {
-    if (!inComment(match.index) && profile.renamesNamed('event', match[2]).length) result.constructedEvents.add(match[2]);
+  // An application that constructs a Lyra event itself (tests, adapters, re-dispatch) keeps sending
+  // the name it wrote; moving that name's listeners anywhere in the scanned set would disconnect them.
+  for (const name of constructedEventNames(original, inComment)) {
+    if (profile.renamesNamed('event', name).length) result.constructedEvents.add(name);
   }
   const constructedEvents = new Set([...(options.constructedEvents ?? []), ...result.constructedEvents]);
-  // Listener calls by receiver and handler text. One handler added for both an old name and its
+  // Listener calls by receiver and handler. One handler added for both an old name and its
   // new name on one receiver runs twice per activation while both names fire; renamed, the DOM
   // keeps only one of the two identical registrations and the handler would silently run once.
-  const listenerIdentity = (quote, name) => {
-    const receiver = LISTENER_RECEIVER_BEFORE.exec(original.slice(Math.max(0, quote - 200), quote))?.[1];
-    const handler = LISTENER_HANDLER_AFTER.exec(original.slice(quote + name.length + 2, quote + name.length + 202))?.[1];
-    return receiver && handler ? `${receiver.replace(/\s+/g, '')}\u0000${handler.replace(/\s+/g, '')}` : null;
-  };
-  const listenedNames = new Map();
-  if (profile.data.renames.some((entry) => entry.kind === 'event')) {
-    for (const match of original.matchAll(/(['"`])(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1/g)) {
-      if (inComment(match.index) || !LISTENER_CALL_BEFORE.test(original.slice(Math.max(0, match.index - 120), match.index))) continue;
-      const identity = listenerIdentity(match.index, match[2]);
-      if (identity) listenedNames.set(identity, new Set([...(listenedNames.get(identity) ?? []), match[2]]));
-    }
-  }
-  /** Whether this listener call's receiver already adds or removes the same handler for a new name of `name`. */
+  const listeners = profile.data.renames.some((entry) => entry.kind === 'event') ? listenerCalls(original, inComment) : [];
+  /** Whether this listener call's receiver already adds or removes the same handler for a new name of `name`, or may do so. */
   const sameHandlerListens = (quote, name) => {
-    if (!listenedNames.size) return false;
-    const names = listenedNames.get(listenerIdentity(quote, name));
-    return Boolean(names) && profile.renamesNamed('event', name).some((entry) => names.has(entry.to));
+    const own = listeners.find((call) => call.names?.some((entry) => entry.start === quote + 1));
+    const same = own ? listeners.filter((call) => call.identity === own.identity) : [];
+    if (same.some((call) => call.names?.some(({ value }) => profile.renamesNamed('event', name).some((entry) => value === entry.to)))) return 'same-handler';
+    return same.some((call) => !call.names) && 'computed-name';
   };
   const edits = [];
   const seenWarnings = new Set();
@@ -484,7 +470,7 @@ export function migrateRenameText(original, contract, options) {
     message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
   reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, warn);
-  applyGlobals(original, file, profile.data.globals, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn });
+  applyGlobals(original, file, profile.data.globals, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, rewrite, warn });
   if (profile.data.rules.includes('theme-scopes')) {
     const analysis = analyzeThemeScopes(original, { file });
     for (const { offset, change } of analysis.insertions) {
@@ -565,27 +551,46 @@ export function migrateRenameText(original, contract, options) {
   };
 
   /**
-   * `conflict` is true when the element binds the new name too, and `'same-handler'` when the
-   * listener call's receiver already adds or removes this same handler for the new name.
+   * `conflict` is true when the element binds the new name too, `'same-handler'` when the listener
+   * call's receiver already adds or removes this same handler for the new name, and `'computed-name'`
+   * when it does so for a name that the source does not show.
    */
   const conflictMessage = (conflict, subject, to) =>
     conflict === 'same-handler'
       ? `${subject} already listens to ${to} with this same handler; renamed, the two identical registrations would ` +
         `collapse into one, so the handler would run once per activation instead of twice. Rename or remove this ` +
         `call, and its add or remove counterpart, together by hand.`
-      : `${subject} already listens to ${to}; merge the two handlers by hand.`;
+      : conflict === 'computed-name'
+        ? `${subject} also adds or removes this same handler for a computed event name. If that name can be ${to}, the two ` +
+          'registrations would collapse into one; check it, then rename this call by hand.'
+        : `${subject} already listens to ${to}; merge the two handlers by hand.`;
 
   /** A Lyra element with text content only: no nested component can send an event through it. */
   const holdsOnlyText = (token) =>
     /^lr-/i.test(token.tag) &&
     (token.selfClosing || new RegExp(`^[^<{]*</${regexEscape(token.tag)}\\s*>`, 'i').test(original.slice(token.end + 1)));
 
-  const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false, ownOnly = false }) => {
+  /**
+   * The entries whose events a listener on `owner` can hear. One that dispatches the event itself is
+   * assumed to be listened to for its own, unless the markup shows a changed component inside it.
+   */
+  const heardFrom = (entries, own, name, owner, nested) =>
+    own || profile.exposes('event', name, owner)
+      ? entries.filter((entry) => entry === own || nested().has(entry.tag))
+      : entries;
+  const noTags = () => new Set();
+  /** Tags of the elements between this opening tag and its closing tag. */
+  const tagsInside = (token) => {
+    const pair = token.selfClosing ? null : elementPairs(original, token.tag, inComment).find(({ opening }) => opening.start === token.start);
+    return new Set(pair ? openingTokens.flatMap((inner) => (inner.start > token.end && inner.start < pair.closingStart ? [inner.tag.toLowerCase()] : [])) : []);
+  };
+
+  const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false, ownOnly = false, nested = noTags }) => {
     const retired = owner ? profile.retiredEventFor(owner, name) : null;
-    const retiredCandidates = retired ? [retired] : profile.exposes('event', name, owner) ? [] : profile.retiredEventsNamed(name);
+    const retiredCandidates = heardFrom(profile.retiredEventsNamed(name), retired, name, owner, nested);
     if (retiredCandidates.length) {
       warn(start, {
-        tag: retired ? owner : soleTag(retiredCandidates),
+        tag: soleTag(retiredCandidates),
         member: name,
         code: 'RETIRED_EVENT_REVIEW',
         target: unique(retiredCandidates.map((entry) => entry.replacement)).join(', '),
@@ -650,29 +655,29 @@ export function migrateRenameText(original, contract, options) {
           member: name,
           code: RENAME_CONFLICT_REVIEW,
           target: profile.renamesNamed('event', name)[0].to,
-          message: conflictMessage(conflict, conflict === 'same-handler' ? 'This receiver' : 'This element', profile.renamesNamed('event', name)[0].to),
+          message: conflictMessage(conflict, conflict === true ? 'This element' : 'This receiver', profile.renamesNamed('event', name)[0].to),
         });
       } else {
         current = unownedMove({ kind: 'event', name, start, context, rewritable, action: 'rewrite-event' }) ?? name;
       }
     }
-    const details = profile.detailsNamed(current);
     const ownDetail = owner ? profile.detailFor(owner, current) : null;
-    if (ownDetail || (details.length && !ownOnly && !profile.exposes('event', current, owner))) {
-      const affected = ownDetail ? [ownDetail] : details;
+    const affected = ownOnly ? [ownDetail].filter(Boolean) : heardFrom(profile.detailsNamed(current), ownDetail, current, owner, nested);
+    if (affected.length) {
       warn(start, {
-        tag: ownDetail ? owner : soleTag(affected),
+        tag: soleTag(affected),
         member: current,
         code: DETAIL_SHAPE_REVIEW,
         target: current,
         message:
           `The ${current} event detail changed in ${release} and cannot be aliased: ` +
           affected.map((entry) => `${entry.tag}: ${entry.summary}`).join(' ') +
-          ` Update this handler if it reads the detail of ${ownDetail ? `the ${owner} event` : 'one of these components'}.`,
+          ` Update this handler if it reads the detail of ${affected.length === 1 && ownDetail ? `the ${owner} event` : 'one of these components'}.`,
       });
     }
-    const gained = current === name ? profile.gainedOwners('event', name) : [];
-    if (gained.length && !ownOnly && !profile.exposes('event', name, owner)) {
+    const gained = current === name && !ownOnly
+      ? heardFrom(profile.gainedOwners('event', name).map((tag) => ({ tag })), null, name, owner, nested).map(({ tag }) => tag) : [];
+    if (gained.length) {
       warn(start, {
         tag: soleTag(gained.map((tag) => ({ tag }))),
         member: name,
@@ -789,18 +794,26 @@ export function migrateRenameText(original, contract, options) {
   ]);
 
   // --- Markup: event listeners on any element; attributes, properties, spreads and exportparts on the owner.
+  const mirroredDetails = profile.data.detailChanges.filter((entry) => entry.mirror);
   const defaultTokens = [];
   for (const token of openingTokens) {
     const owner = token.tag.toLowerCase();
     const attributes = parseTagAttributes(original, token);
     const lyraOwner = profile.tags.has(owner);
-    const bound = lyraOwner ? boundMemberNames(attributes) : null;
+    // Svelte's `{name}` binds the member of that name.
+    const shorthands = lyraOwner ? openingTagBraceGroups(original, token).map((group) => group.body).filter((body) => /^[A-Za-z_$][\w$]*$/.test(body)) : [];
+    const bound = lyraOwner ? boundMemberNames(attributes, shorthands) : null;
+    // The mirrored events that a listener here can hear: from the element itself or from one inside it.
+    const named = mirroredDetails.filter((entry) => attributes.some(({ rawName }) => rawName.includes(entry.mirror)));
+    const inside = named.some((entry) => entry.tag !== owner) ? tagsInside(token) : noTags();
+    const heardMirrors = named.filter((entry) => entry.tag === owner || inside.has(entry.tag));
+    const mirrors = heardMirrors.map((entry) => entry.mirror);
 
     // Plan first: a rename that binds one name twice on an element breaks the template (Lit throws
     // on duplicate bindings, Vue and Svelte refuse to compile, TSX reports a duplicate prop).
     const finalNames = new Map();
     const planned = attributes.map((attribute) => {
-      const event = markupEventName(attribute.rawName);
+      const event = markupEventName(attribute.rawName, mirrors);
       let finalRaw = attribute.rawName;
       if (event && event.name.startsWith('lr-')) {
         const to = eventMove(event.name, owner);
@@ -811,7 +824,8 @@ export function migrateRenameText(original, contract, options) {
           formsOf(binding, attribute, token).map(([kind, name]) => profile.renameFor(owner, kind, name)).find(Boolean);
         if (rule && !rule.polarity) finalRaw = attribute.rawName.slice(0, binding.offset) + rule.to + attribute.rawName.slice(binding.offset + binding.name.length);
       }
-      const key = finalRaw.toLowerCase();
+      // Vue's `v-on:` and `v-bind:` are the long forms of `@` and `:`.
+      const key = finalRaw.toLowerCase().replace(/^v-on:/, '@').replace(/^v-bind:/, ':');
       finalNames.set(key, (finalNames.get(key) ?? 0) + 1);
       return { attribute, event, key, renamed: finalRaw !== attribute.rawName };
     });
@@ -858,16 +872,18 @@ export function migrateRenameText(original, contract, options) {
             context: 'listener',
             conflict: renamed && finalNames.get(key) > 1,
             ownOnly: holdsOnlyText(token),
+            nested: () => tagsInside(token),
           });
         } else {
-          const mirrored = profile.detailFor(owner, `lr-${event.name}`);
-          if (mirrored?.mirror === event.name) reportMirroredDetail(mirrored, attribute.nameStart + event.offset);
+          for (const entry of heardMirrors) {
+            if (entry.mirror === event.name) reportMirroredDetail(entry, attribute.nameStart + event.offset);
+          }
         }
         continue;
       }
       if (!lyraOwner) continue;
       // A Lit element binding other than ref() may be a spread directive that sets members.
-      if (/^v-(?:bind|on)$/.test(attribute.rawName) || (attribute.rawName.startsWith('${') && !/^\$\{\s*ref\s*\(/.test(attribute.rawName))) {
+      if (/^(?:v-(?:bind|on)$|(?:v-bind:|v-on:|v-model:|[:@])\[)/.test(attribute.rawName) || (attribute.rawName.startsWith('${') && !/^\$\{\s*ref\s*\(/.test(attribute.rawName))) {
         if (renamedMembers(owner).length) {
           warn(attribute.nameStart, {
             tag: owner,
@@ -879,11 +895,22 @@ export function migrateRenameText(original, contract, options) {
         }
         continue;
       }
-      if (attribute.rawName === 'exportparts') {
-        if (attribute.valueKind !== 'literal' || /\$\{|\{\{/.test(attribute.value ?? '')) continue;
-        for (const match of (attribute.value ?? '').matchAll(/([^,\s:]+)(\s*:\s*[^,\s]+)?/g)) {
+      const exported = /^(?:(:|v-bind:|\[(?:attr\.)?)|\.)?(?:exportparts|exportParts)\]?$/.exec(attribute.rawName);
+      if (exported) {
+        const lists = attributeStrings(original, attribute, Boolean(exported[1]));
+        const source = original.slice(attribute.valueStart ?? attribute.nameEnd, attribute.valueEnd ?? attribute.nameEnd);
+        const moved = lists ? [] : [...profile.data.renames.map((entry) => [entry, entry.from]), ...profile.data.reviews.map((entry) => [entry, entry.name])]
+          .filter(([entry, name]) => entry.tag === owner && entry.kind === 'part' && new RegExp(`(?<![\\w-])${regexEscape(name)}(?![\\w-])`).test(source))
+          .map(([, name]) => name);
+        if (moved.length) {
+          warn(attribute.nameStart, {
+            tag: owner, member: owner, code: 'DYNAMIC_VALUE_REVIEW', target: null,
+            message: `This exportparts of ${owner} is computed and names changed parts (${list(moved)}); update them by hand.`,
+          });
+        }
+        for (const match of (lists ?? []).flatMap((entry) => [...(entry.value ?? '').matchAll(/([^,\s:]+)(\s*:\s*[^,\s]+)?/g)].map((found) => Object.assign(found, { listStart: entry.start })))) {
           const inner = match[1];
-          const start = attribute.valueStart + match.index;
+          const start = match.listStart + match.index;
           const review = profile.reviewFor(owner, 'part', inner);
           if (review) reportReview(start, review);
           const rule = profile.renameFor(owner, 'part', inner);
@@ -916,7 +943,7 @@ export function migrateRenameText(original, contract, options) {
         staticValue: staticAttribute ? (attribute.value ?? '') : undefined,
       });
       if (!rule) continue;
-      if (bound.has(kebabCase(rule.to)) || (renamed && finalNames.get(key) > 1)) {
+      if (bindsMember(attributes, shorthands, rule.to, attribute) || (renamed && finalNames.get(key) > 1)) {
         warn(start, {
           tag: owner,
           member: rule.from,
@@ -1017,25 +1044,20 @@ export function migrateRenameText(original, contract, options) {
     [...profile.data.renames, ...profile.data.reviews].some((entry) => entry.tag === tag && entry.kind === 'slot'));
   for (const tag of slotTags) {
     for (const pair of elementPairs(original, tag, inComment)) {
-      for (const child of directChildTokens(original, pair.opening.end + 1, pair.closingStart, inComment)) {
-        let slot = '';
-        let start = child.nameStart;
-        for (const attribute of parseTagAttributes(original, child)) {
-          if (attribute.rawName === 'slot') {
-            slot = attribute.valueKind === 'literal' ? attribute.value ?? '' : null;
-            start = attribute.valueStart ?? attribute.nameStart;
-          } else if (attribute.rawName === 'v-slot') {
-            slot = '';
-          } else {
-            const prefix = ['v-slot:', '#'].find((candidate) => attribute.rawName.startsWith(candidate));
-            if (prefix) {
-              slot = attribute.rawName.slice(prefix.length);
-              start = attribute.nameStart + prefix.length;
-              if (slot === 'default') slot = '';
-            }
+      const children = directChildTokens(original, pair.opening.end + 1, pair.closingStart, inComment).map((child) => childSlot(original, child));
+      const slotRenames = profile.data.renames.filter((entry) => entry.tag === tag && entry.kind === 'slot');
+      for (const { unknown } of children) {
+        for (const [from, to] of unknown) {
+          for (const entry of slotRenames.filter(({ from: name }) => new RegExp(`(['"\`])${regexEscape(name)}\\1`).test(original.slice(from, to)))) {
+            warn(from, {
+              tag, member: entry.from, code: RENAME_REVIEW, target: entry.to,
+              message: `The slot name of this child of ${tag} is computed and can be ${entry.from}, which is now ${entry.to}; update it by hand.`,
+            });
           }
         }
-        if (slot === null) continue;
+      }
+      for (const { child, slot, start, typed, siblings } of children.flatMap((entry) => entry.names.map((name) => (
+        { child: entry.child, slot: name.value, start: name.start, typed: name.typed, siblings: children.filter((other) => other !== entry) })))) {
         const review = profile.reviewFor(tag, 'slot', slot);
         if (review) reportReview(start, review);
         const retired = retiredSlots.find((entry) => entry.tag === tag && entry.from === slot);
@@ -1046,7 +1068,24 @@ export function migrateRenameText(original, contract, options) {
           });
         }
         const rule = slot === '' ? null : profile.renameFor(tag, 'slot', slot);
-        if (rule) {
+        const taken = rule && siblings.some((other) => other.names.some((name) => name.value === rule.to));
+        if (rule && !taken && (typed || siblings.some((other) => other.unknown.length))) {
+          warn(start, {
+            tag, member: slot, code: typed ? RENAME_REVIEW : RENAME_CONFLICT_REVIEW, target: rule.to,
+            message: `The ${tag} slot ${slot} is now ${rule.to}. ` + (typed
+              ? 'A type assertion belongs to this name; update both by hand.'
+              : `Another child of this ${tag} has a computed slot name or a spread. If it can fill ${rule.to}, merge the two; otherwise rename this slot by hand.`),
+          });
+        } else if (taken) {
+          // Renamed, the two would share one slot: a duplicate in Vue, other content everywhere else.
+          warn(start, {
+            tag,
+            member: slot,
+            code: RENAME_CONFLICT_REVIEW,
+            target: rule.to,
+            message: `This ${tag} already fills the slot ${rule.to}; merge the content of ${slot} into it by hand. ${slot} has a recorded removal floor of ${removal}; check the installed release migration guide.`,
+          });
+        } else if (rule) {
           rewrite(start, start + slot.length, rule.to, {
             tag,
             member: slot,
@@ -1243,7 +1282,7 @@ export function migrateRenameText(original, contract, options) {
       const valueStart = after + call[0].length - 1 - call[2].length;
       handledStrings.add(valueStart - 1);
       if (LISTENER_METHODS.has(member)) {
-        eventSite({ name: call[2], start: valueStart, owner, context: 'listener', conflict: sameHandlerListens(valueStart - 1, call[2]) && 'same-handler' });
+        eventSite({ name: call[2], start: valueStart, owner, context: 'listener', conflict: sameHandlerListens(valueStart - 1, call[2]) });
         continue;
       }
       const rule = memberSite({ owner, kind: 'attribute', name: call[2], start: valueStart, forms: [['attribute', call[2]]], dynamic: true });
@@ -1297,7 +1336,7 @@ export function migrateRenameText(original, contract, options) {
       owner: null,
       context: listener ? 'listener' : 'event name string',
       rewritable: listener,
-      conflict: listener && !match[2] && sameHandlerListens(match.index, name) && 'same-handler',
+      conflict: listener && !match[2] && sameHandlerListens(match.index, name),
     });
   }
 

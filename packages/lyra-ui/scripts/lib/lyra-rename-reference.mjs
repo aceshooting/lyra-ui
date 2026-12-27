@@ -212,6 +212,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
           const from = ['export', 'retired-export', 'changed-export'].includes(entry.kind) ? `${entry.from} (${entry.module === '.' ? 'package root' : entry.module})`
             : ['retired-member', 'deprecated-member'].includes(entry.kind) ? `LyraElement.${entry.from}`
               : entry.kind === 'part' ? `<${entry.tag}> ::part(${entry.from})`
+                : entry.kind === 'attribute-selector' ? `${entry.tag}[${entry.from}]`
                 : entry.kind === 'slot' ? `<${entry.tag}> slot="${entry.from}"`
                 : entry.kind === 'locale-key' && entry.tag ? `<${entry.tag}> ${entry.from}` : entry.prefix ? `${entry.from}*` : entry.from;
           const removed = ['retired-export', 'retired-member'].includes(entry.kind) || (entry.kind === 'module' && entry.to === undefined);
@@ -222,7 +223,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
             : entry.kind === 'export' ? `Import clause re-bound; other uses reported. ${entry.summary}`
               : entry.kind === 'css-property' && !entry.prefix && /^--[\w-]+$/.test(entry.to) ? `Rewritten; custom properties inherit, so the reach is unchanged. ${entry.summary}`
                 : `Reported only. ${entry.summary}`;
-          const to = removed ? 'Removed' : changed ? 'Changed' : deprecated ? 'Deprecated' : ['part', 'slot', 'css-property'].includes(entry.kind) ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
+          const to = removed ? 'Removed' : changed ? 'Changed' : deprecated ? 'Deprecated' : ['part', 'slot', 'css-property', 'attribute-selector'].includes(entry.kind) ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
           return `| ${entry.kind} | \`${escapeCell(from)}\` | ${to} | ${escapeCell(handling)} |`;
         }),
         '',

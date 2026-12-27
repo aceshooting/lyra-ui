@@ -183,7 +183,7 @@ const strings: LyraLocaleStrings = {
   treeSelectSearchPlaceholder: 'Luka…',
   treeSelectSearchLabel: 'Luka ba maponi',
   treeSelectLoadChildrenError: 'Ekokaki te kozwa biloko ya kati.',
-  treeSelectSelectionCleared: 'Poná elongolami',
+  treeSelectSelectionCleared: 'Boponi elongolami',
   searchQueryLabel: 'Requête ya boluki',
   searchQuerySuggestions: 'Ba suggestion ya boluki',
   searchQueryTokenRemoved: 'Filtre {token} elongolami',

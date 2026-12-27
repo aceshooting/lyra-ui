@@ -2,7 +2,7 @@
 "@aceshooting/lyra-ui": major
 ---
 
-Changes in the shared entry points. `npx --package @aceshooting/lyra-ui@39 lyra-ui-migrate --origin=lyra-v38` rewrites or reports the names below.
+Changes in the shared entry points. `npx --package @aceshooting/lyra-ui@39 lyra-ui-migrate --origin=lyra-v38 src` rewrites or reports the names below.
 
 - `selectLyraLook()` always returns a promise of the style in effect, as `selectLyraStyle({ look })` does, and rejects when the stylesheet fails to load; it returned a change record, null, or a promise of either, and null also stood for a failed download. Before: `const change = await selectLyraLook('material'); if (change) save(change.style.look)`. After: `try { save((await selectLyraLook('material')).look) } catch { showLoadError() }`. When a newer choice replaces this one, the promise resolves with the style in effect at that moment (the newer look, or the previous one while the newer stylesheet loads), so its `look` is not the one you asked for. The list of changed fields is in the `lr-style-change` event on `window`.
 - The entries of `lr-docx-viewer`, `lr-email-viewer`, `lr-calendar-viewer` and `lr-spreadsheet-viewer`, the family entry `components/viewers` and the package root no longer export the functions that load an optional package: `loadDocxDeps`, `getDocxDepsIfLoaded`, `clearDocxDepsCache`, `loadMammothAndSanitizer`, `loadEmailDeps`, `loadEmailAndSanitizer`, `getEmailDepsIfLoaded`, `clearEmailDepsCache`, `loadIcal`, `loadIcalDeps`, `clearIcalCache`, `loadSheetJs`, `loadSheetJsCached` and `clearSheetJsCache`. Import the package itself: `await import('xlsx')` instead of `await loadSheetJs()`. The viewers load their packages as before, and the types stay.

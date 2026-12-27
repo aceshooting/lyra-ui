@@ -397,6 +397,29 @@ function expressionEvidence(expression, testCase, fileSource, tag) {
   return null;
 }
 
+/** The last compound of a complex selector: what follows its last combinator outside brackets. */
+function lastCompound(selector) {
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < selector.length; index += 1) {
+    if ('[('.includes(selector[index])) depth += 1;
+    else if ('])'.includes(selector[index])) depth -= 1;
+    else if (depth === 0 && /[\s>+~]/.test(selector[index])) start = index + 1;
+  }
+  return selector.slice(start);
+}
+
+/** Whether the attributes of a start tag carry the class, id or attribute that `subject` begins with. */
+function carriesMarker(attributes, subject) {
+  const [, sign, marker, name, value] = /^(?:([#.])([\w-]+)|\[([\w-]+)(?:[~|^$*]?=\s*["']?([^"'\]]*)["']?)?)/.exec(subject) ?? [];
+  for (const [, rawName, quoted] of attributes.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g)) {
+    const own = (quoted ?? '').replace(/^["']|["']$/g, '');
+    if (sign === '.' ? rawName === 'class' && own.split(/\s+/).includes(marker) : sign === '#' ? rawName === 'id' && own === marker
+      : rawName.replace(/^\?/, '') === name && (value === undefined || own === value)) return true;
+  }
+  return false;
+}
+
 /** Whether a query inside `markup` selects a `<tag>` element, not a neighbour or an ancestor of one. */
 function querySelectsTag(query, markup, tag) {
   const selector = /\.querySelector(?:<[^(]*>)?\(\s*(['"`])([\s\S]*?)\1/.exec(query)?.[2]?.trim();
@@ -411,15 +434,54 @@ function querySelectsTag(query, markup, tag) {
   }
   // The last compound of each alternative names the element that the query returns.
   return selector.split(',').every((alternative) => {
-    const subject = alternative.trim().split(/[\s>+~]+(?![^[]*\])/).at(-1) ?? '';
+    const subject = lastCompound(alternative.trim());
     const type = /^[a-z][a-z0-9-]*/i.exec(subject)?.[0];
     if (type) return type.toLowerCase() === tag;
-    const marker = /^[#.]([\w-]+)|^\[([\w-]+)(?:[~|^$*]?=\s*["']?([^"'\]]*)["']?)?/.exec(subject);
-    if (!marker) return false;
-    const value = marker[1] ?? marker[3] ?? marker[2];
-    const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`<${tag}\\s[^<]*?["'\\s=]${escaped}(?=["'\\s>/=])`).test(masked);
+    const carriers = [...masked.matchAll(/<([a-z][a-z0-9-]*)((?:=>|[^<>])*)/g)].filter((match) => carriesMarker(match[2], subject)).map((match) => match[1]);
+    // The query returns the first match. An ancestor in the selector can skip some of them, so then all have to agree.
+    return carriers.length > 0 && (subject === alternative.trim() ? carriers[0] === tag : carriers.every((name) => name === tag));
   });
+}
+
+/** The value of `name` inside the test, or else the file-level helper or constant of that name. */
+function definitionOf(name, testCase, fileSource) {
+  return initializerFor(testCase.raw, name) || destructuredInitializerFor(testCase.raw, name) || helperSnippet(fileSource, name);
+}
+
+/**
+ * The source that puts elements into `owner`: its initializer, what the test assigns or appends to
+ * it, and the helpers and constants those expressions name. Markup of another fixture stays out.
+ */
+function ownerMarkup(owner, testCase, fileSource, seen = new Set()) {
+  if (seen.has(owner)) return '';
+  seen.add(owner);
+  const { raw } = testCase;
+  const executable = codeMask(raw);
+  const escaped = owner.replace(/[$]/g, '\\$&');
+  const sources = [definitionOf(owner, testCase, fileSource)];
+  const filled = new RegExp(
+    `(?<![\\w$.])${escaped}(?:\\s*=(?![=>])|\\.(?:innerHTML\\s*=(?!=)|(?:append|appendChild|prepend|replaceChildren|insertAdjacentHTML|setHTMLUnsafe)\\s*\\())`, 'g');
+  for (const match of executable.matchAll(filled)) {
+    const start = match.index + match[0].length;
+    const end = match[0].endsWith('(') ? matchingDelimiter(raw, start - 1, '(', ')') : expressionEnd(raw, start);
+    // Keep the assignment itself: `innerHTML =` marks where the owner's children start.
+    sources.push(raw.slice(match.index, end < 0 ? raw.length : end));
+  }
+  for (const match of executable.matchAll(/\brender\s*\(/g)) {
+    const end = matchingDelimiter(raw, match.index + match[0].length - 1, '(', ')');
+    const call = raw.slice(match.index, end < 0 ? raw.length : end + 1);
+    if (new RegExp(`,\\s*${escaped}\\s*,?\\s*\\)$`).test(call)) sources.push(call);
+  }
+  const names = new Set(sources.flatMap((source) => [
+    ...[...codeMask(source).matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].map(([name]) => name),
+    // The mask blanks template literals, so take what a template interpolates from the source.
+    ...[...source.matchAll(/\$\{\s*([A-Za-z_$][\w$]*)/g)].map(([, name]) => name),
+  ]));
+  for (const name of names) {
+    if (['await', 'as', 'fixture', 'html', 'render', 'const', 'let', 'var', 'return', 'document'].includes(name)) continue;
+    sources.push(ownerMarkup(name, testCase, fileSource, seen));
+  }
+  return sources.filter(Boolean).join('\n');
 }
 
 function targetEvidence(expectation, testCase, fileSource, tag) {
@@ -435,11 +497,7 @@ function targetEvidence(expectation, testCase, fileSource, tag) {
   // wrapper by name, but only when the target expression itself is a query/first-child operation.
   const owner = /\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\.(?:querySelector|firstElementChild)/.exec(initializer)?.[1];
   if (owner) {
-    const ownerInitializer = initializerFor(testCase.raw, owner);
-    const helpers = [...ownerInitializer.matchAll(/\b[A-Za-z_$][\w$]*/g)]
-      .filter(([name]) => !['await', 'as', 'fixture', 'html', 'const', 'let', 'var'].includes(name))
-      .map(([name]) => helperSnippet(fileSource, name));
-    const markup = [ownerInitializer, ...helpers, testCase.raw].filter(Boolean).join('\n');
+    const markup = ownerMarkup(owner, testCase, fileSource);
     return querySelectsTag(initializer, markup, tag)
       ? { expression: initializer, supportingSource: markup, target: stripped }
       : null;

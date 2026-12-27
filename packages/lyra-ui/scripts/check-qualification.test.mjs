@@ -253,6 +253,57 @@ test('a wrapper query for another element does not qualify a tag beside or below
   assert.equal(evidence('firstElementChild', '<lr-dropdown-item>Edit</lr-dropdown-item>'), 1);
 });
 
+test('a wrapper query is resolved in the markup of that wrapper only', () => {
+  const evidence = (body) => axeEvidenceForTag({
+    source: `const items = html\`<lr-dropdown-item class="row">Edit</lr-dropdown-item>\`;
+    it('is accessible', async () => {
+      ${body}
+      const target = wrapper.querySelector('.row');
+      await expect(target).to.be.accessible();
+    });`, file: 'x.test.ts', tag: 'lr-dropdown-item',
+  }).length;
+  const item = '<lr-dropdown-item class="row">Edit</lr-dropdown-item>';
+  const other = `const other = await fixture(html\`${item}\`);`;
+  assert.equal(evidence(`const wrapper = await fixture(html\`<div><span class="row">Item</span></div>\`); ${other}`), 0, 'another fixture');
+  assert.equal(evidence(`const wrapper = await fixture(html\`<div><span class="row">Item</span>${item}</div>\`);`), 0, 'the first match is the span');
+  assert.equal(evidence(`const wrapper = await fixture(html\`<div>${item}<span class="row">Item</span></div>\`);`), 1, 'the first match is the item');
+  assert.equal(evidence(`const wrapper = document.createElement('div'); ${other}`), 0, 'an empty wrapper');
+  assert.equal(evidence(`const wrapper = document.createElement('div'); wrapper.innerHTML = '${item}';`), 1, 'assigned markup');
+  assert.equal(evidence(`const wrapper = document.createElement('div'); render(items, wrapper);`), 1, 'rendered into the wrapper');
+  assert.equal(evidence(`const wrapper = document.createElement('div'); const spare = document.createElement('div'); render(items, spare);`), 0, 'rendered elsewhere');
+  assert.equal(evidence('const wrapper = await fixture(html`<div>${items}</div>`);'), 1, 'a named template');
+});
+
+test('a class, id or attribute selector credits only the first element that carries it', () => {
+  const selected = (selector, markup) => ['lr-a', 'lr-b'].filter((tag) => axeEvidenceForTag({
+    source: `it('is accessible', async () => {
+      const wrapper = await fixture(html\`<div>${markup}</div>\`);
+      const target = wrapper.querySelector('${selector}');
+      await expect(target).to.be.accessible();
+    });`, file: 'x.test.ts', tag,
+  }).length);
+  assert.deepEqual(selected('lr-b', '<lr-a></lr-a><lr-b></lr-b>'), ['lr-b']);
+  assert.deepEqual(selected('.row', '<lr-a id="row"></lr-a><lr-b class="row"></lr-b>'), ['lr-b'], 'an id is not a class');
+  assert.deepEqual(selected('#row', '<lr-a class="row"></lr-a><lr-b id="row"></lr-b>'), ['lr-b'], 'a class is not an id');
+  assert.deepEqual(selected('.row', '<lr-a class="rows"></lr-a><lr-b class="last row"></lr-b>'), ['lr-b'], 'a whole class name');
+  assert.deepEqual(selected('.row', '<lr-b class="row"></lr-b><lr-a class="row"></lr-a>'), ['lr-b']);
+  assert.deepEqual(selected('.row', '<span class="row"></span><lr-b class="row"></lr-b>'), []);
+  assert.deepEqual(selected('[name="row"]', '<lr-a value="row"></lr-a><lr-b name="row"></lr-b>'), ['lr-b'], 'the value of another attribute');
+  assert.deepEqual(selected('[open]', '<lr-a class="open"></lr-a><lr-b ?open=${true}></lr-b>'), ['lr-b']);
+});
+
+test('a long selector is read in linear time', () => {
+  const started = performance.now();
+  axeEvidenceForTag({
+    source: `it('is accessible', async () => {
+      const wrapper = await fixture(html\`<lr-a></lr-a>\`);
+      const target = wrapper.querySelector('a${' '.repeat(50_000)}]');
+      await expect(target).to.be.accessible();
+    });`, file: 'x.test.ts', tag: 'lr-a',
+  });
+  assert.ok(performance.now() - started < 5000);
+});
+
 test('a named fixture helper is followed to its exact populated tag', () => {
   const source = `
     const populated = () => html\`<lr-a><span>Content</span></lr-a>\`;

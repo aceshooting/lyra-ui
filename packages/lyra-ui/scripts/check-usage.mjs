@@ -553,11 +553,11 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   for (const specifier of Object.keys(pkg?.exports ?? {})) {
     const family = /^\.\/components\/([a-z][a-z-]*)$/u.exec(specifier)?.[1];
     if (!family) continue;
-    // A family entry registers what its barrel re-exports, which is not every tag of the directory.
+    // A family entry registers what its barrel imports or re-exports, which is not every tag of the directory.
     const barrel = [join(packageRoot, 'dist', 'components', family, 'index.js'), join(packageRoot, 'src', 'components', family, 'index.ts')].find(existsSync);
     if (!barrel) continue;
     const registers = new Set();
-    for (const [, entry, name] of readFileSync(barrel, 'utf8').matchAll(/\bfrom\s*['"](?:\.\.\/(lr-[a-z0-9-]+)|\.\/[a-z0-9-]+\/([a-z0-9-]+)-register)\.js['"]/gu)) {
+    for (const [, entry, name] of readFileSync(barrel, 'utf8').matchAll(/\b(?:from|import)\s*['"](?:\.\.\/(lr-[a-z0-9-]+)|\.\/[a-z0-9-]+\/([a-z0-9-]+)-register)\.js['"]/gu)) {
       const tag = entry ?? `lr-${name}`;
       for (const registered of specifierRegisters.get(`components/${tag}`) ?? [tag]) registers.add(registered);
     }
@@ -1012,7 +1012,7 @@ function extractRuntimeModuleSpecifiers(content) {
     specifiers.push(match[2]);
   }
   // 2. Static `import ... from 'spec'` / `export ... from 'spec'` (skipping type-only forms)
-  const staticFromRe = /\b(?:import|export)\s+(type\b\s*(?![\s,]*from\b))?((?:(?!\b(?:import|export)\b)[^;'"])*?)\bfrom\s*(['"])([^'"]+)\3/gu;
+  const staticFromRe = /\b(?:import|export)\s+(?!\s)(type\b\s*(?![\s,]*from\b))?((?:(?!\b(?:import|export)\b)[^;'"])*?)\bfrom\s*(['"])([^'"]+)\3/gu;
   for (const match of content.matchAll(staticFromRe)) {
     const [, typeKeyword, clause, , specifier] = match;
     if (typeKeyword) continue;
@@ -1079,6 +1079,7 @@ function collectRegisteredTagsFromSource(text, file, catalog) {
     if (single) handleSpecifier(`@aceshooting/lyra-ui/components/${single.toLowerCase()}.js`);
     else if (/\/autoloader\.js(?:[?#]|$)/iu.test(source)) continue;
     else if (/lyra-cdn|lyra-ui\.loader/iu.test(source)) coverAll();
+    else if (/\/lyra-ui(?:@[^/]*)?\/(?:dist\/)?lyra\.js(?:[?#]|$)/iu.test(source)) continue; // The root entry registers nothing.
     else if (/lyra-ui|autoloader/iu.test(source)) coverUi();
   }
   if (startsAutoloader(content)) coverUi();
@@ -1086,12 +1087,40 @@ function collectRegisteredTagsFromSource(text, file, catalog) {
   return { covered, coveredPackages };
 }
 
-/** Whether a source takes `start` or `discover` from the autoloader, or its whole namespace. */
+/**
+ * Whether a source starts the autoloader: it uses `start`, its alias `startLoader`, or `discover` of
+ * that module, or re-exports it for another module to start. Loading the module alone does nothing.
+ */
 function startsAutoloader(content) {
+  if (!content.includes('@aceshooting/lyra-ui/autoloader')) return false;
   const specifier = String.raw`(?<quote>['"])@aceshooting\/lyra-ui\/autoloader(?:\.js)?\k<quote>`;
-  if (new RegExp(String.raw`\b(?:import|require)\s*\(\s*${specifier}\s*\)`, 'u').test(content)) return true;
-  for (const match of content.matchAll(new RegExp(String.raw`\b(?:import|export)\s+(?!type\b)([^;'"]*?)\bfrom\s*${specifier}`, 'gu'))) {
-    if (/\*|(?<!\btype\s+)\b(?:start|discover)\b/u.test(match[1])) return true;
+  const starter = String.raw`(?:start|startLoader|discover)(?![$\w])`;
+  const uses = (pattern) => new RegExp(pattern, 'u').test(content);
+  const escaped = (name) => name.replaceAll('$', '\\$');
+  const occurrences = (name) => [...content.matchAll(new RegExp(String.raw`(?<![$\w.])${escaped(name)}(?![$\w])`, 'gu'))].length;
+  // `{ start }`, `{ start as scan }` or `{ start: scan }`, whose local name occurs again.
+  const startsNamed = (names) => names.split(',').some((name) => {
+    const local = new RegExp(String.raw`^\s*${starter}(?:\s*(?:\bas\b|:)\s*([$\w]+))?\s*$`, 'u').exec(name);
+    return local !== null && occurrences(local[1] ?? name.trim()) > 1;
+  });
+  // The namespace, or a promise of it: `loader.start()`, `(await loader).start()`, `loader.then(({ start }) => ...)`.
+  const member = String.raw`[\s)!]*(?:\?\.|\.)\s*(?:then\s*\([^;]{0,300}?(?<![$\w]))?${starter}`;
+  const startsNamespace = (name) => uses(String.raw`(?<![$\w.])${escaped(name)}${member}`) ||
+    uses(String.raw`\{[^{}]{0,300}(?<![$\w])${starter}[^{}]{0,300}\}\s*=\s*(?:await\s+)?${escaped(name)}(?![$\w])`);
+
+  for (const match of content.matchAll(new RegExp(String.raw`\b(import|export)\s+(?!\s|type\b)((?:(?!\b(?:import|export)\b)[^;'"])*?)\bfrom\s*${specifier}`, 'gu'))) {
+    const [, keyword, clause] = match;
+    if (keyword === 'export') {
+      if (clause.includes('*') || new RegExp(String.raw`(?<!\btype\s+)(?<![$\w])${starter}`, 'u').test(clause)) return true;
+      continue;
+    }
+    const namespace = /\*\s*as\s+([$\w]+)/u.exec(clause);
+    if (namespace ? startsNamespace(namespace[1]) : startsNamed(/\{([^}]*)\}/u.exec(clause)?.[1] ?? '')) return true;
+  }
+  const loads = String.raw`\b(?:import|require)\s*\(\s*${specifier}\s*\)`;
+  if (uses(loads + member)) return true;
+  for (const match of content.matchAll(new RegExp(String.raw`(?:(?<![$\w.])(?<name>[$\w]+)(?:\s*:[^=;]{1,300})?|\{(?<names>[^{}]*)\})\s*=\s*(?:await\s+)?${loads}`, 'gu'))) {
+    if (match.groups.name ? startsNamespace(match.groups.name) : startsNamed(match.groups.names)) return true;
   }
   return false;
 }

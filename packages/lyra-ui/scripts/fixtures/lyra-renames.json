@@ -9745,6 +9745,11 @@
         },
         {
           "tag": "lr-data-grid",
+          "event": "lr-data-error",
+          "summary": "detail.request.page is now 1-based instead of 0-based. A retry that sends it to a back end that counts from 0 needs page - 1, or detail.request.offset, which is unchanged."
+        },
+        {
+          "tag": "lr-data-grid",
           "event": "lr-page-change",
           "summary": "detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based."
         },
@@ -9798,6 +9803,11 @@
           "tag": "lr-entity-dossier",
           "event": "lr-tab-show",
           "summary": "Read detail.name; detail.tabId is deprecated and carries the same tab."
+        },
+        {
+          "tag": "lr-input",
+          "event": "lr-change-request",
+          "summary": "A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. The clear button now asks before input and lr-input instead of after them."
         },
         {
           "tag": "lr-knowledge-base-admin",
@@ -10596,6 +10606,12 @@
           "tag": "lr-drilldown-panel",
           "property": "types",
           "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
+          "tag": "lr-dropdown-item",
+          "property": "variant",
+          "attribute": "variant",
+          "summary": "Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'."
         },
         {
           "tag": "lr-email-viewer",
@@ -11460,6 +11476,178 @@
       ],
       "globals": [
         {
+          "kind": "attribute-selector",
+          "tag": "lr-combobox",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-date-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-native-time-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-number-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-recurrence-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-time-input",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-tree-select",
+          "from": "clearable",
+          "to": "Select [with-clear] instead, and keep [clearable] only for markup that writes it.",
+          "summary": "A property set from code now writes only with-clear. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-page",
+          "from": "disable-navigation-toggle",
+          "to": "Select [without-navigation-toggle] instead, and keep [disable-navigation-toggle] only for markup that writes it.",
+          "summary": "A property set from code now writes only without-navigation-toggle. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-pagination",
+          "from": "hide-single-page",
+          "to": "Select [without-single-page] instead, and keep [hide-single-page] only for markup that writes it.",
+          "summary": "A property set from code now writes only without-single-page. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "attribute-selector",
+          "tag": "lr-color-picker",
+          "from": "no-format-toggle",
+          "to": "Select [without-format-toggle] instead, and keep [no-format-toggle] only for markup that writes it.",
+          "summary": "A property set from code now writes only without-format-toggle. An attribute in your own markup stays.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "DataGridDataErrorDetail",
+          "summary": "request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data",
+          "from": "DataGridDataErrorDetail",
+          "summary": "request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data/data-grid/data-grid.class.js",
+          "from": "DataGridDataErrorDetail",
+          "summary": "request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-data-grid.js",
+          "from": "DataGridDataErrorDetail",
+          "summary": "request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "DataGridPageDetail",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data",
+          "from": "DataGridPageDetail",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data/data-grid/data-grid.class.js",
+          "from": "DataGridPageDetail",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-data-grid.js",
+          "from": "DataGridPageDetail",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "DataGridRequest",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data",
+          "from": "DataGridRequest",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data/data-grid/data-grid.class.js",
+          "from": "DataGridRequest",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-data-grid.js",
+          "from": "DataGridRequest",
+          "summary": "page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged.",
+          "since": "39.0.0"
+        },
+        {
           "kind": "changed-export",
           "module": ".",
           "from": "JsonSchemaNode",
@@ -11686,6 +11874,34 @@
         {
           "kind": "changed-export",
           "module": ".",
+          "from": "MenuItemVariant",
+          "summary": "The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout",
+          "from": "MenuItemVariant",
+          "summary": "The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout/menu/menu-item.class.js",
+          "from": "MenuItemVariant",
+          "summary": "The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-menu-item.js",
+          "from": "MenuItemVariant",
+          "summary": "The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
           "from": "OpenapiOperationRequest",
           "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
           "since": "39.0.0"
@@ -11763,6 +11979,22 @@
           "from": "localeNativeName",
           "to": "languageNativeName",
           "summary": "The function is the same; localeNativeName from locale-names.js keeps its name.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "locale-key",
+          "from": "valueInvalid",
+          "to": "dateTimeInputInvalid",
+          "tag": "lr-date-time-input",
+          "summary": "The message for an invalid value has its own key; other components still read valueInvalid.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "locale-key",
+          "from": "valueInvalid",
+          "to": "phoneInputInvalid",
+          "tag": "lr-phone-input",
+          "summary": "The message for an invalid value has its own key; other components still read valueInvalid.",
           "since": "39.0.0"
         },
         {
@@ -11950,6 +12182,14 @@
           "to": "Use lr-input for a password field, or delete the rule.",
           "removed": true,
           "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-tour",
+          "from": "popover",
+          "to": "Set padding, gap and overflow on ::part(popover-content).",
+          "summary": "The padding, the gap and the scrolling of the step panel moved from this part to the new popover-content part.",
           "since": "39.0.0"
         },
         {

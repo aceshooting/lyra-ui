@@ -705,6 +705,12 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         } else if (!surfaceEntry(component, 'part', entry.from) && !surfaceEntry(published, 'part', entry.from)) {
           findings.push(`${label}: the part is not on the public surface`);
         }
+      } else if (entry.kind === 'attribute-selector') {
+        const component = ownerFor(components, compatibilityContext, entry.tag);
+        const attribute = component && surfaceEntry(component, 'attribute', entry.from);
+        if (!component) findings.push(`${label}: component is not in the inventory`);
+        else if (!attribute) findings.push(`${label}: the attribute is not on the public surface`);
+        else if (attribute.reflects) findings.push(`${label}: the component still writes the attribute`);
       } else if (entry.kind === 'slot') {
         const component = ownerFor(components, compatibilityContext, entry.tag);
         if (!component) findings.push(`${label}: component is not in the inventory`);

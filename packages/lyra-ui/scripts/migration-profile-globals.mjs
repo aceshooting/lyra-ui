@@ -1,7 +1,9 @@
-import { moduleSpecifierContext, regexEscape } from './migration-analysis.mjs';
+import { moduleSpecifierContext, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
+import { closingBracket } from './migration-lexer.mjs';
 
 const GLOBAL_REVIEW = 'GLOBAL_REVIEW';
 const LYRA_PACKAGE = '@aceshooting/lyra-ui';
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/i;
 const NODE_MODULES_LEAD = /(?:^|\/)node_modules\/$/;
 const JSON_FILE = /\.json$/i;
 const IDENTIFIER = '[$A-Za-z_][$\\w]*';
@@ -10,6 +12,22 @@ export const ALL_ENTRY = /^@aceshooting\/lyra-ui\/(?:ssr\/)?all\.js$/;
 const canonicalSpecifier = (specifier) => (ALL_ENTRY.test(specifier) ? LYRA_PACKAGE : specifier);
 /** The specifier an `export` global's barrel is imported from: the package root, or its subpath. */
 const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYRA_PACKAGE}${entry.module.slice(1)}`);
+
+/** The `lr-` tag whose `strings` the object literal around `offset` sets, or null when the source does not name it. */
+function stringsOwner(text, offset, openingTokens) {
+  const element = openingTokens.find((token) => offset > token.nameEnd && offset < token.end);
+  if (element) return element.tag.toLowerCase();
+  let open = text.lastIndexOf('{', offset);
+  while (open > 0 && closingBracket(text, open) < offset) open = text.lastIndexOf('{', open - 1);
+  const target = /([^;\n]*?)\s*[!?]*\.\s*strings\s*=\s*\(?\s*$/.exec(text.slice(Math.max(0, open - 300), Math.max(0, open)))?.[1];
+  if (!target) return null;
+  const anchored = /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9-]+)\1/;
+  const direct = anchored.exec(target);
+  const variable = direct ? null : /(?<![$\w.])([$A-Za-z_][$\w]*)$/.exec(target)?.[1];
+  // A name declared or assigned more than once can be another element here.
+  const values = variable ? [...text.matchAll(new RegExp(`(?<![$\\w.])${regexEscape(variable)}\\s*(?::[^=;\\n]+)?=(?![=>])([^;\\n]*)`, 'g'))] : [];
+  return (direct ?? (values.length === 1 ? anchored.exec(values[0][1]) : null))?.[2] ?? null;
+}
 
 /**
  * Profile `globals`: entries no `lr-*` tag owns. A `module` entry rewrites a package specifier where
@@ -20,10 +38,11 @@ const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYR
  * Local` when already aliased), so no scope analysis is needed, and reports every other use, except in
  * the `keptBy` modules, whose export of the same name stays.
  * A `css-property` entry whose `to` is one custom property rewrites the exact name; a prefix or prose
- * guidance reports. A `slot` entry is reported by the slot scan of migration-renames.mjs. A `locale-key` entry only reports, and so does a `retired-export` entry, for
+ * guidance reports. A `slot` entry is reported by the slot scan of migration-renames.mjs. An `attribute-selector` entry
+ * reports attribute selectors and `getAttribute()`/`hasAttribute()` reads, never the markup that sets the attribute. A `locale-key` entry only reports, and so does a `retired-export` entry, for
  * imports from its own `module` only.
  */
-export function applyGlobals(text, file, entries, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn }) {
+export function applyGlobals(text, file, entries, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, rewrite, warn }) {
   const modules = entries.filter((entry) => entry.kind === 'module');
   const exported = entries.filter((entry) => entry.kind === 'export');
   const localeKeys = entries.filter((entry) => entry.kind === 'locale-key');
@@ -179,20 +198,43 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
     }
   }
 
+  for (const entry of entries.filter((candidate) => candidate.kind === 'attribute-selector')) {
+    const name = regexEscape(entry.from);
+    const report = (offset) => review(offset, entry, entry.from, `${entry.tag} no longer writes the attribute ${entry.from} itself: ${entry.summary} ${entry.to}`);
+    for (const match of text.matchAll(new RegExp(`\\[\\s*${name}(?=\\s*(?:[~|^$*]?=|\\]))`, 'g'))) {
+      // In a script, `[name]` outside a string is an array; in a tag it is an Angular binding, which sets the property.
+      if (inComment(match.index) || (SCRIPT_FILE.test(file) && !inLiteral(match.index) && !inCss(match.index))) continue;
+      const element = openingTokens.find((token) => match.index >= token.nameEnd && match.index < token.end);
+      if (element && parseTagAttributes(text, element).some((attribute) => attribute.nameStart === match.index)) continue;
+      const type = compoundTypeBefore(text, match.index);
+      if (type === entry.tag || (!type && text.includes(entry.tag))) report(match.index + match[0].length - entry.from.length);
+    }
+    for (const match of text.matchAll(new RegExp(`\\.\\s*(?:get|has)Attribute\\s*\\(\\s*(['"\`])${name}\\1`, 'g'))) {
+      if (!inComment(match.index) && text.includes(entry.tag)) report(match.index + match[0].length - 1 - entry.from.length);
+    }
+  }
+
   if (localeKeys.length && /registerLyraLocale|bridgeLyraLocale|\.strings\b|@aceshooting\/lyra-ui/.test(text)) {
-    for (const entry of localeKeys) {
+    // Several components can move one key to keys of their own, so one place gets one report for all of them.
+    for (const from of new Set(localeKeys.map((entry) => entry.from))) {
       // A tag-scoped key is still read by other components, so only a file naming that tag is in scope.
-      if (entry.tag && !text.includes(entry.tag)) continue;
-      const instead = entry.to ? `use ${entry.to}` : 'it has no replacement';
-      const message = entry.tag
-        ? `${entry.tag} no longer reads the localization key ${entry.from}; ${instead}: ${entry.summary}`
-        : `The localization key ${entry.from} was removed; ${instead}: ${entry.summary}`;
-      for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${regexEscape(entry.from)}(?![$\\w-])`, 'g'))) {
+      const candidates = localeKeys.filter((entry) => entry.from === from && (!entry.tag || text.includes(entry.tag)));
+      if (!candidates.length) continue;
+      for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${regexEscape(from)}(?![$\\w-])`, 'g'))) {
         const before = text[match.index - 1] ?? '';
-        const after = text.slice(match.index + entry.from.length, match.index + entry.from.length + 12);
+        const after = text.slice(match.index + from.length, match.index + from.length + 12);
         const quoted = /['"`]/.test(before) && /^['"`]/.test(after);
         if (inComment(match.index) || !(quoted || /^\s*:/.test(after))) continue;
-        review(match.index, entry, entry.from, message);
+        const owner = candidates.length > 1 ? stringsOwner(text, match.index, openingTokens) : null;
+        const own = candidates.filter((entry) => entry.tag === owner);
+        const entries = own.length ? own : candidates;
+        const targets = entries.flatMap((entry) => entry.to ?? []);
+        review(match.index, { to: targets.length ? targets.join(' | ') : undefined }, from, entries.map((entry) => {
+          const instead = entry.to ? `use ${entry.to}` : 'it has no replacement';
+          return entry.tag
+            ? `${entry.tag} no longer reads the localization key ${from}; ${instead}: ${entry.summary}`
+            : `The localization key ${from} was removed; ${instead}: ${entry.summary}`;
+        }).join(' '));
       }
     }
   }

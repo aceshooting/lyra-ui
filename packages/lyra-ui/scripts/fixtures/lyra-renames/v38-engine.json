@@ -34,6 +34,7 @@
       {"tag":"lr-demo-sheet","event":"lr-request-close","replacement":"lr-close-request","direct":true,"summary":"The detail is { reason } instead of { source }. Move preventDefault() to the replacement listener."}
     ],
     "globals": [
+      {"kind":"attribute-selector","tag":"lr-demo-grid","from":"readonly","to":"Select [locked] instead.","summary":"A property set from code now writes only locked.","since":"39.0.0"},
       {"kind":"changed-export","module":".","from":"DemoCloseDetail","summary":"Detail uses { reason } instead of { source }.","since":"39.0.0"},
       {"kind":"module","from":"@aceshooting/lyra-ui/components/demo/demo-loader.js","summary":"The loader is internal; call preloadDemo() from components/demo/demo-preload.js.","since":"39.0.0"},
       {"kind":"retired-export","module":"./components/demo/demo-preload.js","from":"loadDemoEngine","summary":"The engine loader is internal; call preloadDemo() from the same module.","since":"39.0.0"},
@@ -109,6 +110,15 @@
     {"entry":"globals changed-export DemoCloseDetail .","syntax":"ts","input":"import type { DemoCloseDetail } from '@aceshooting/lyra-ui';","reports":["GLOBAL_REVIEW:DemoCloseDetail"]},
     {"entry":"globals changed-export DemoCloseDetail .","syntax":"ts","input":"import type { Other as DemoCloseDetail } from '@aceshooting/lyra-ui';","reports":[]},
     {"entry":"globals retired-member beginDemoLoad .","syntax":"ts","input":"class Custom extends LyraElement { run() { return this.beginDemoLoad(); } }","reports":["GLOBAL_REVIEW:beginDemoLoad"]},
-    {"entry":"globals retired-member beginDemoLoad .","syntax":"ts","input":"class Unrelated { beginDemoLoad() {} }","reports":[]}
+    {"entry":"globals retired-member beginDemoLoad .","syntax":"ts","input":"class Unrelated { beginDemoLoad() {} }","reports":[]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"css","input":"lr-demo-grid[readonly] { color: red; }","reports":["GLOBAL_REVIEW:readonly"]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"css","input":".lr-demo-grid[readonly] { color: red; }","reports":["GLOBAL_REVIEW:readonly"]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"css","input":"input[readonly] { color: red; }","reports":[]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"css","input":"lr-demo-grid[readonly-hint] { color: red; }","reports":[]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"ts","input":"document.querySelector('lr-demo-grid[readonly]');","reports":["GLOBAL_REVIEW:readonly"]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"ts","input":"const tag = 'lr-demo-grid';\nshow(grid.getAttribute('readonly'));","reports":["GLOBAL_REVIEW:readonly"]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"ts","input":"input.hasAttribute('readonly');","reports":[]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"html","input":"<lr-demo-grid readonly></lr-demo-grid>","reports":[]},
+    {"entry":"globals lr-demo-grid attribute-selector readonly","syntax":"ts","input":"const tag = 'lr-demo-grid';\ngrid.setAttribute('readonly', '');","reports":[]}
   ]
 }

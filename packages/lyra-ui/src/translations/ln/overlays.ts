@@ -44,7 +44,7 @@ const strings: LyraLocaleStrings = {
   actionBarLabel: 'Misala ya boponi',
   actionBarSelectedCount: '{count} eponami',
   actionBarClearSelection: 'Longola boponi',
-  actionBarSelectionCleared: 'Poná elongolami',
+  actionBarSelectionCleared: 'Boponi elongolami',
   sheetLabel: 'Panneau',
   sheetResizeHandle: 'Bongola bonene ya panneau',
   sheetSnapped: 'Bonene ya panneau ebongwani na {size}',

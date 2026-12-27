@@ -58,13 +58,14 @@ const MODULE_PATH_PATTERN = /^\.\/[A-Za-z0-9_./-]+\.(?:js|css)$/;
  * `locale-key` reports a removed localization string key (`to` names its replacement and may be
  * omitted when there is none; `tag` scopes it to the one component that stopped reading a key others
  * keep), `css-property` a removed custom property (or prefix of them), `part` a part whose meaning
- * changed on one component, or that it no longer has (`removed: true`), and `slot` a slot one component
- * no longer has; the last four never edit. `keptBy` on an `export` entry lists the modules whose own
+ * changed on one component, or that it no longer has (`removed: true`), `slot` a slot one component
+ * no longer has, and `attribute-selector` an attribute one component no longer writes itself, so a
+ * selector or `hasAttribute()` misses it while setting it still works; the last five never edit. `keptBy` on an `export` entry lists the modules whose own
  * export of the old name stays.
  */
 /** Protected members of the base class: gone, or kept as deprecated forwarders. */
 const isMemberKind = (kind) => kind === 'retired-member' || kind === 'deprecated-member';
-const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'slot', 'retired-export', 'changed-export', 'retired-member', 'deprecated-member']);
+const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'slot', 'attribute-selector', 'retired-export', 'changed-export', 'retired-member', 'deprecated-member']);
 
 /** A package entry without a file name, such as `./events`. */
 const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
@@ -212,14 +213,14 @@ export function validateGlobalEntry(findings, label, entry) {
     }
     return;
   }
-  if (entry.kind === 'css-property' || entry.kind === 'part' || entry.kind === 'slot') {
+  if (['css-property', 'part', 'slot', 'attribute-selector'].includes(entry.kind)) {
     // `to` is the replacement guidance, not a name.
     if (typeof entry.to !== 'string' || !entry.to.trim()) findings.push(`${label}: to must name the replacement`);
     if (Object.hasOwn(entry, 'module') || Object.hasOwn(entry, 'except')) findings.push(`${label}: ${entry.kind} entries take no module or except`);
     if (entry.kind !== 'css-property') {
       if (typeof entry.tag !== 'string' || !TAG_PATTERN.test(entry.tag)) findings.push(`${label}: tag must be an lr-* element name`);
       if (Object.hasOwn(entry, 'prefix')) findings.push(`${label}: prefix applies to custom properties only`);
-      validateName(findings, label, entry.kind, 'from', entry.from);
+      validateName(findings, label, entry.kind === 'attribute-selector' ? 'attribute' : entry.kind, 'from', entry.from);
     } else {
       if (Object.hasOwn(entry, 'tag')) findings.push(`${label}: custom properties are not tag-owned`);
       validateName(findings, label, 'css-property', 'from', entry.from);
