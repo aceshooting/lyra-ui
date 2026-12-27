@@ -8,7 +8,10 @@ export function renderFormControlHintError(options: {
   hasHint: boolean;
   hasError: boolean;
   helpTextSlot?: boolean;
-  /** Renders the deprecated `error-text` slot, shown while the `error` slot is empty. */
+  /**
+   * Renders the deprecated `error-text` slot, hidden when `false`. Pass whether the `error` slot is
+   * empty; an empty slot that a wrapper forwards into it would suppress native fallback content.
+   */
   errorTextSlot?: boolean;
   errorPart?: string;
   hintPart?: string;
@@ -16,7 +19,7 @@ export function renderFormControlHintError(options: {
   const errorPart = options.errorPart ?? 'error';
   const hintPart = options.hintPart ?? (options.helpTextSlot ? 'hint form-control-help-text' : 'hint');
   return html`<div id=${`${options.idPrefix}-error`} part=${errorPart} ?hidden=${!options.hasError}
-    >${options.errorText}<slot name="error">${options.errorTextSlot ? html`<slot name="error-text"></slot>` : nothing}</slot></div
+    >${options.errorText}<slot name="error"></slot>${options.errorTextSlot === undefined ? nothing : html`<slot name="error-text" ?hidden=${!options.errorTextSlot}></slot>`}</div
   ><div id=${`${options.idPrefix}-hint`}
     part=${hintPart}
     ?hidden=${!options.hasHint}

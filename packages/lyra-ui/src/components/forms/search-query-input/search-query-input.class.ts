@@ -1147,6 +1147,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       supportingId: this.supportingId,
       label: this.label ?? '',
       hasLabel,
+      errorTextSlot: !this.slotPresence.hasResolved('error'),
       hasStart: this.slotPresence.has('start'),
       hasEnd: this.slotPresence.has('end'),
       hasHint,

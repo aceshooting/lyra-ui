@@ -18,6 +18,7 @@ export interface SearchQueryInputRenderModel {
   readonly hasError: boolean;
   readonly hint: string;
   readonly errorText: string;
+  readonly errorTextSlot: boolean;
   readonly describedBy: string | undefined;
   readonly inputAriaLabel: string | undefined;
   readonly placeholder: string;
@@ -181,7 +182,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
     ><span class="glass-scroll-layer" aria-hidden="true"></span>${showListbox
       ? model.suggestions.map((suggestion, index) => renderSuggestionRow(suggestion, index, model))
       : nothing}</div>${renderFormControlHintError({
-        errorTextSlot: true,
+        errorTextSlot: model.errorTextSlot,
         idPrefix: model.supportingId,
         hint: model.hint,
         errorText: model.errorText,

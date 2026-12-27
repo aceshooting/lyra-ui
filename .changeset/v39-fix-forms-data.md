@@ -29,6 +29,7 @@
 - `lr-time-zone-picker`: with `trigger-display="compact"`, the retry action works after the search filter failed to load.
 - `lr-rich-text-editor`: an editor that could not load tries again when it reconnects.
 - `lr-transfer-list`: `aria-activedescendant` no longer names a row scrolled out of a long list.
+- `lr-tree-select`, `lr-transfer-list`, `lr-key-value-input`, `lr-search-query-input`: a wrapper that forwards an empty `error` slot no longer hides the content of `error-text`. `lr-file-input`: the same for `dropzone` and the default slot.
 - `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`: `:state(blank)` matches from the first render. The text fields drop their invalid look in the same task as a form reset.
 - `lr-time-range`: `:state(disabled)` matches, also inside a disabled fieldset. `lr-checkbox`: an unknown `size` reads as `m`.
 - `lr-tree-select`: assigning a string or `null` to `defaultValue` replaces `defaultValues`, as assigning an array already does. Before, the assignment was ignored while `defaultValues` was set.

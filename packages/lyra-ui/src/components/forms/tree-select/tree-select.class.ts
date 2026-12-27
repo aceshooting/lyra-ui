@@ -1480,7 +1480,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
         onBlur: this.handleInternalBlur,
       })}
       ${renderFormControlHintError({
-        errorTextSlot: true,
+        errorTextSlot: !this.slotPresence.hasResolved('error'),
         idPrefix: this.idPrefix,
         hint: hintText,
         errorText,

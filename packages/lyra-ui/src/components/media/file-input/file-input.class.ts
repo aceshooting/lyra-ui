@@ -1198,7 +1198,7 @@ export class LyraFileInput extends FormAssociated<
           ></button
           ><div class="dropzone-content"
             ><span part="dropzone-icon" aria-hidden="true">${fileIcon()}</span
-            ><span part="dropzone-text"><slot name="dropzone"><slot>${instruction}</slot></slot></span></div
+            ><span part="dropzone-text"><slot name="dropzone"></slot><slot ?hidden=${this.slotPresence.hasResolved('dropzone')}>${instruction}</slot></span></div
           ></div
         >${this._files.length
           ? html`<div part="file-list" data-form-control-row>${repeat(

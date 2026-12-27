@@ -1387,7 +1387,7 @@ export class LyraTransferList extends FormAssociated(
         })}
       </div>
       ${renderFormControlHintError({
-        errorTextSlot: true,
+        errorTextSlot: !this.slotPresence.hasResolved('error'),
         idPrefix: this.idPrefix,
         hint: hintText,
         errorText,

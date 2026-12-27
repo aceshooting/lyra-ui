@@ -1323,7 +1323,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
           </div>
         </div>
         ${renderFormControlHintError({
-          errorTextSlot: true,
+          errorTextSlot: !this.slotPresence.hasResolved('error'),
           idPrefix: this.supportingId,
           hint: hintText,
           errorText,
