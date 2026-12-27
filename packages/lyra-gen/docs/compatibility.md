@@ -169,6 +169,17 @@ release notes when migrating. Lyra UI's own version does not determine the compa
   `snapshotFieldPolicy()`, `validateFieldPurpose()` and `copyDashboardJson()` are no longer exported.
   Each did one part of the admission; `createCatalog()`, `validateView()` and
   `validateDashboardDefinition()` do all of it.
+- Common events of the rendered elements, such as `input`, `change`, `lr-change` and `lr-select`, no longer
+  leave `<lr-gen-view>`. Listen to its own `lr-gen-*` events, or declare an action or a binding in the catalog.
+- With `recovery="isolate"`, a root that fails while it renders is an error, because nothing of the view is left.
+- `observeGenView()` counts warnings in `lyra.gen.warning`. Alert on `lyra.gen.error` without testing `errorCount`.
+- `createCatalog()` refuses a role that maps a property it does not declare. If your role copies `bar-list` or
+  `chat-composer` and removes a property, remove it from `elementProperties` too.
+- Exporting a sorted `data-grid` needs `sort` in its mapped properties.
+- The dashboard store refuses a storage page of more than 10,000 records. Return smaller pages with a `cursor`.
+- A2UI catalogs and prompts no longer offer properties that the host owns or that hold state. Set them in the host,
+  because a message that holds one is refused, and regenerate stored A2UI catalogs. In A2UI v1.0, `toView()` fails
+  while a binding in an action context has no value: send the data first.
 
 ### Stored content
 

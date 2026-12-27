@@ -25,17 +25,17 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 ## Which file to read
 
 - [llms/index.md](./llms/index.md): component count, tags, imports, and descriptions.
-- [llms/components/&lt;tag&gt;.md](./llms/components/): component API and examples, for example
+- [llms/components/&lt;tag&gt;.md](./llms/components/): component API and examples, such as
   `llms/components/lr-table.md`.
-- [Library-wide behavior](./llms/shared.md): index of all sections in the following focused guides.
+- [Library-wide behavior](./llms/shared.md): index of all sections in these guides.
 - [Imports and registration](./llms/shared/imports-and-registration.md) covers version policy,
   entry points, the autoloader and scoped registries.
 - [Upgrade v29 to v30](./llms/shared/v29-to-v30-migration.md) and
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
 - For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
   and [notebooks](./llms/components/lr-notebook-viewer.md).
-- For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check src` and read the
-  [v38→v39 migration guide](./llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38).
+- For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check src`, then
+  [upgrade v38 to v39](./llms/shared/v38-to-v39-migration.md).
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
 - [Data, preparation and AI contracts](./llms/shared/data-and-ai-contracts.md) covers collection
   sources, data preparation helpers and `@aceshooting/lyra-ui/ai` types.
@@ -52,7 +52,7 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
   styles, typography, utility classes and resets.
 - [Localization and RTL](./llms/shared/localization-and-rtl.md) covers catalogs, translation and plurals.
 - [Frameworks and SSR](./llms/shared/frameworks-and-ssr.md) covers declarations, bindings and hydration.
-- [AI types and optional peers](./llms/shared/ai-and-peers.md) covers provider-neutral streams and composition.
+- [AI types and optional peers](./llms/shared/ai-and-peers.md) covers provider streams and composition.
 - [Testing and tooling](./llms/shared/testing-and-utilities.md) includes feature requests.
 - [Shared utilities](./llms/shared/utilities.md) covers helpers, simulation time and map integrations.
 - `@aceshooting/*` companions at this version: `lyra-translations` (locales), `lyra-ide` (editor

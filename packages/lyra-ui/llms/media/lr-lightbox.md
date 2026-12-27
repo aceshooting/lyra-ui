@@ -164,7 +164,7 @@ Total"), `live-region` (an `aria-hidden` shadow text mirror; each post-mount `in
 including a consumer-driven one, appends the localized position to the document's shared
 `[data-lr-live-region="polite"]` sink; initial mount and reconnect are silent), `actions` (wrapper,
 `hidden` when nothing is slotted),
-`close-button` (always rendered — unlike `<lr-dialog>`'s, which `without-close-button` removes), `stage`, `frame` (the
+`close-button` (always rendered — unlike `<lr-dialog>`'s, which `without-close` removes), `stage`, `frame` (the
 embedded `<lr-pan-zoom>`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `previous-button`,
 `previous-glyph`, `next-button`, `next-glyph`, `caption` (only when the current image has one; its

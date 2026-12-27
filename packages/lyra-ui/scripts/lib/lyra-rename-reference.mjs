@@ -1,5 +1,8 @@
 import { projectRenameLedger } from '../lyra-rename-ledger.mjs';
 
+/** Hand-written guides for what the CLI cannot do, by profile origin; each file is a sibling route in llms/shared/. */
+const UPGRADE_GUIDES = { 'lyra-v38': 'v38-to-v39-migration' };
+
 export const escapeCell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 
 /**
@@ -85,6 +88,11 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       'is idempotent. Templates rendered on the server must be re-rendered after migrating, because Lit',
       'hydration compares template strings.',
       '',
+      ...UPGRADE_GUIDES[profile.origin] ? [
+        `The [upgrade guide](./shared/${UPGRADE_GUIDES[profile.origin]}.md) covers what the CLI cannot do, such as inner`,
+        'elements that you must now import yourself, with code before and after.',
+        '',
+      ] : [],
     );
     const total = [profile.renames, profile.defaults, profile.detailChanges, profile.propertyChanges ?? [], profile.retiredEvents ?? [], profile.reviews, profile.slotContent, profile.moduleReviews, profile.globals ?? [], profile.rules ?? []]
       .reduce((sum, entries) => sum + entries.length, 0);

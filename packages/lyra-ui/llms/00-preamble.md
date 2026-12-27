@@ -25,7 +25,7 @@ Read it end to end only if you genuinely need everything. Otherwise:
 | upgrade Lyra v29 to v30 | `llms/shared/v29-to-v30-migration.md` (identity collections: assign a new array to update) |
 | upgrade Lyra v36 to v37 | `llms/shared/v36-to-v37-migration.md` (closed theme and translation paths, lazy dialogs, empty copy strings, stricter Markdown) |
 | upgrade Lyra v37 to v38 | `llms/components/lr-pptx-viewer.md` and `llms/components/lr-notebook-viewer.md` (external links now emit an event by default) |
-| upgrade Lyra v38 to v39 | `llms/migration.md` (`--origin=lyra-v38`) and `CHANGELOG.md` (unified request events, row reuse, tree windowing, progressive streaming, closed peer loader subpaths) |
+| upgrade Lyra v38 to v39 | `llms/shared/v38-to-v39-migration.md` (migration tool, inner elements to import, moved vetoes, changed defaults) and `llms/migration.md` (`--origin=lyra-v38`, every name) |
 
 Prefer stable tag-shaped registration imports such as
 `@aceshooting/lyra-ui/components/lr-input.js`; each registers its tag as a side effect without

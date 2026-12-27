@@ -4,6 +4,7 @@ export const SHARED_TOPICS = Object.freeze([
   // These release-specific workflows have their own indexed routes; keep the legacy combined guide focused.
   ['v29-to-v30-migration', 'Upgrading from v29 to v30', 'index-only'],
   ['v36-to-v37-migration', 'Upgrading from v36 to v37', 'index-only'],
+  ['v38-to-v39-migration', 'Upgrading from v38 to v39', 'index-only'],
   ['events-and-types', 'Events and TypeScript'],
   ['data-and-ai-contracts', 'Data, preparation and AI contracts', 'contract-subsections'],
   ['runtime-and-component-contracts', 'Runtime, theme, testing and component contracts', 'contract-subsections'],

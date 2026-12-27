@@ -65,10 +65,9 @@ In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
 `lr-link-activate` by default without opening external links. Review `event.detail.href`
 before opening a destination. Reserve `links="native"` for trusted files.
 
-For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>` and review
-[Migrating from Lyra 38 to Lyra 39](../migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38)
-and `CHANGELOG.md` for unified request events, table row reuse, large-tree windowing, progressive
-Markdown streaming, closed peer loader subpaths, and renamed options.
+For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
+[v38-to-v39 guide](./v38-to-v39-migration.md). It covers what the tool cannot do, above all inner
+elements that you must now import yourself.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
