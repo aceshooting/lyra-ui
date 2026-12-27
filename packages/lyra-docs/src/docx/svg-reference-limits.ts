@@ -34,7 +34,7 @@ const COPIED_ELEMENTS = new Set(['svg', 'symbol', 'use']);
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
 // A link inside a text paints its own letters.
-const PAINTED_ELEMENTS = new Set(['a', 'circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
+const PAINTED_ELEMENTS = new Set(['a', 'circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tref', 'tspan']);
 const MARKED_ELEMENTS = new Set(['line', 'path', 'polygon', 'polyline']);
 
 const ANY_PAINT_SERVER = '\u0000paint';
@@ -44,21 +44,25 @@ const EFFECT_TARGETS = new Set(['clippath', 'filter', 'mask']);
 /** A value that may refer to any paint server, marker, mask, clip or filter of the picture. */
 const UNKNOWN_VALUE = 'var(--unknown)';
 
-/** Browsers disagree on the blanks of an address, so blanks never tell two ids apart. */
-function withoutBlanks(value: string): string {
-  return value.replace(/[\x00-\x20]+/g, '');
+/** Stands for an address that browsers may read differently. Nothing can measure it, so the picture is refused. */
+const UNCLEAR = '\u0000unclear';
+
+function withoutTrailingBlanks(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) <= 0x20) end--;
+  return value.slice(0, end);
 }
 
-const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
-
-/** The ids a fragment can name, without blanks: browsers also look up its percent-decoded form. */
+/** Every id that a fragment names in some browser, or `UNCLEAR` when that is not certain. */
 function fragmentTargets(id: string): readonly string[] {
-  const plain = withoutBlanks(id);
-  if (!plain.includes('%')) return [plain];
-  const decoded = plain.replace(/(?:%[0-9a-f]{2})+/gi, run => utf8.decode(Uint8Array.from(run.slice(1).split('%'), byte => parseInt(byte, 16))));
-  // Some browsers read bytes that are no UTF-8 as one character each.
-  const bytes = unescape(encodeURIComponent(plain.replace(/[\ud800-\udfff]/gu, '\ufffd'))).replace(/%([0-9a-f]{2})/gi, (_escape, byte: string) => String.fromCharCode(parseInt(byte, 16)));
-  return [...new Set([plain, withoutBlanks(decoded), withoutBlanks(bytes)])];
+  const joined = id.replace(/[\t\n\r]+/g, '');
+  if (!/%[0-9a-f]{2}/i.test(joined)) return [...new Set([id, joined, withoutTrailingBlanks(id), withoutTrailingBlanks(joined)])];
+  if (/[\x00-\x20\x7f-\x9f]/.test(id)) return [UNCLEAR];
+  try {
+    return [...new Set([id, id.replace(/(?:%[0-9a-f]{2})+/gi, run => decodeURIComponent(run))])];
+  } catch {
+    return [UNCLEAR];
+  }
 }
 
 export interface SvgAttributeInput {
@@ -109,7 +113,7 @@ export function recordSvgElement(
     const lower = asciiLower(local);
     if (lower === 'id' && value && (uri === '' || uri === 'http://www.w3.org/XML/1998/namespace')) ids.add(value);
     if (lower === 'href' && uri !== 'http://www.w3.org/2000/xmlns/') {
-      const address = withoutBlanks(value);
+      const address = value.replace(/^[\x00-\x20]+/, '');
       if (address) hrefSet.add(address);
     }
     // Names in a picture are case-sensitive: `FILL` is no `fill`.
@@ -153,14 +157,16 @@ interface ElementStyle {
   readonly vertices: number;
 }
 
-function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, boolean> | undefined, parent: InheritedContext | undefined): ElementStyle {
+type ReadTargets = typeof fragmentTargets;
+
+function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, boolean> | undefined, parent: InheritedContext | undefined, targetsOf: ReadTargets): ElementStyle {
   let { vertices } = node, context = parent;
   if (node.effect === NO_EFFECT && node.maybe === NO_EFFECT && !rules?.size) return { context, urls: new Map(), vertices };
   const effects = [node.effect, node.maybe, ...[...rules?.keys() ?? []].map(rule => rule.effect)];
   const unknown = effects.some(effect => effect.unknown);
   if (node.isSvg && node.localName === 'path') for (const effect of effects) vertices = Math.max(vertices, effect.vertices);
   const urls = new Map<string, number>(unknown ? [[ANY_EFFECT, Infinity]] : []);
-  for (const effect of effects) for (const url of effect.urls) for (const id of fragmentTargets(url)) urls.set(id, (urls.get(id) ?? 0) + 1);
+  for (const effect of effects) for (const url of effect.urls) for (const id of targetsOf(url)) urls.set(id, (urls.get(id) ?? 0) + 1);
   for (const property of INHERITED_REFERENCES) {
     const meanings = new Set(effects.flatMap(effect => effect.values.get(property) ?? []));
     if (unknown) meanings.add('unknown');
@@ -173,7 +179,7 @@ function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, bool
     for (const meaning of meanings) {
       if (meaning === 'inherit' || meaning === 'unknown') for (const id of inherited) ids.add(id);
       if (meaning === 'unknown') ids.add(worst);
-      if (typeof meaning === 'object') for (const id of fragmentTargets(meaning.id)) ids.add(id);
+      if (typeof meaning === 'object') for (const id of targetsOf(meaning.id)) ids.add(id);
     }
     // Every descendant gets the list, and only one of them applies.
     if (ids.size > MAX_CANDIDATES) { ids.clear(); ids.add(worst); }
@@ -184,12 +190,12 @@ function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, bool
   return { context, urls, vertices };
 }
 
-function collectReferences(node: SvgNodeRecord, { context, urls, vertices }: ElementStyle): SvgReference[] {
+function collectReferences(node: SvgNodeRecord, { context, urls, vertices }: ElementStyle, targetsOf: ReadTargets): SvgReference[] {
   const references: SvgReference[] = [];
   const use = node.localName === 'use';
   for (const href of node.hrefs) {
     if (href.startsWith('#')) {
-      for (const id of fragmentTargets(href.slice(1))) references.push({ id, clone: use, times: 1 });
+      for (const id of targetsOf(href.slice(1))) references.push({ id, clone: use, times: 1 });
     }
   }
   for (const [id, times] of urls) references.push({ id, clone: false, times });
@@ -214,6 +220,13 @@ export function evaluateSvgReferenceCost(
 ): number {
   const byId = new Map<string, SvgNodeRecord[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []], [ANY_EFFECT, []]]);
   const matcher = createSvgStyleMatcher(styleSheets);
+  // A rule can give one long address to every element.
+  const known = new Map<string, readonly string[]>();
+  const targetsOf: ReadTargets = id => {
+    let targets = known.get(id);
+    if (!targets) known.set(id, targets = fragmentTargets(id));
+    return targets;
+  };
   const parents = new Map<SvgNodeRecord, SvgNodeRecord>();
   const styledVertices = new Map<SvgNodeRecord, number>();
   const references = new Map<SvgNodeRecord, readonly SvgReference[]>();
@@ -226,7 +239,7 @@ export function evaluateSvgReferenceCost(
   ];
   while (walkStack.length > 0) {
     const { node, inDefs, context: parentContext } = walkStack.pop()!;
-    for (const id of new Set(node.isSvg ? node.ids.map(withoutBlanks) : [])) {
+    for (const id of node.isSvg ? node.ids : []) {
       const candidates = byId.get(id);
       if (candidates) candidates.push(node);
       else byId.set(id, [node]);
@@ -237,11 +250,11 @@ export function evaluateSvgReferenceCost(
     if (node.paintInput) paintInput = true;
     const rules = matcher?.(node, parents);
     if (rules === null) return Infinity;
-    const style = elementStyle(node, rules, parentContext);
+    const style = elementStyle(node, rules, parentContext, targetsOf);
     if (style.vertices !== node.vertices) styledVertices.set(node, style.vertices);
     const context = node.isSvg ? style.context : parentContext;
     if (node.isSvg) {
-      const outgoing = collectReferences(node, style);
+      const outgoing = collectReferences(node, style, targetsOf);
       const forwarded = node.localName === 'use'
         ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
         : [];
@@ -275,7 +288,8 @@ export function evaluateSvgReferenceCost(
   const metrics = new Map<SvgNodeRecord, Metrics>();
   const summaries = new Map<string, Summary>();
   const visitingNodes = new Set<SvgNodeRecord>();
-  const visitingIds = new Set<string>();
+  // An unclear address ends the measurement as a cycle does.
+  const visitingIds = new Set<string>([UNCLEAR]);
 
   const paintCost = (target: SvgNodeRecord, own: Metrics): number =>
     own.clones || own.size > MAX_CHEAP_GRADIENT_ELEMENTS || !GRADIENT_ELEMENTS.has(target.localName) ? own.size : 1;

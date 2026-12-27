@@ -29,7 +29,7 @@
 - `<lr-docx-editor>`: `readonly` and the locale apply as they were when a document was opened, not when the editor code arrived.
 - `previewEdits()` refuses to move blocks while changes are tracked, as `applyEdits()` does.
 - A photo whose metadata stands between or after its scans can be inserted; the metadata is removed.
-- An SVG image can no longer hide the cost of masks, clips, filters, markers and patterns that a style applies, also to groups, to the points of a path and to copied shapes. An image that combines such parts with unusual styles, for example variables or nested rules, can be refused.
+- An SVG image can no longer hide the cost of masks, clips, filters, markers and patterns that a style applies, also to groups, to the points of a path and to copied shapes. An image that combines such parts with unusual styles, for example variables or nested rules, can be refused. So can an image with an address that browsers may read differently. Images whose part names differ only in spaces, or contain signs such as `[1]`, `#1` or `=`, are accepted.
 - A document is refused when a compressed SVG (`.svgz`) is used as a picture, or when an SVG under `word/` breaks the rules for SVG images although nothing refers to it.
 - The notice of the package lists the four engine files that the build changes.
 - `<lr-docx-editor>`: a chart with more than 16 series or 500 points is no longer painted without the rest of its data. Up to 64 series and 2,000 points are painted; a larger chart, or one that combines several chart kinds, keeps the placeholder.

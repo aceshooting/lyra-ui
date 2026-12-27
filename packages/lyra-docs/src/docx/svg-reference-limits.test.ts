@@ -405,3 +405,55 @@ test('importance, marker groups, invalid addresses, copies and unusual ids never
     }
   }
 });
+
+test('an address that browsers may read differently is refused, and every other one counts for the ids it can name', () => {
+  const many = (tag: string, count: number) => `<${tag}/>`.repeat(count);
+  /** The same address in a link, an attribute, an inline style and a style sheet. */
+  const uses = (id: string, address: string): string[] => {
+    const defs = `<defs>${TREE}<pattern id="${id}"><use href="#t3"/></pattern><mask id="${id}"><use href="#t3"/></mask></defs>`, url = `url('#${address}')`;
+    return [
+      `<defs><g id="${id}"><use href="#${address}"/></g></defs><use href="#${address}"/>`,
+      `<defs>${TREE}<g id="${id}"><use href="#t3"/></g></defs>${many(`use xlink:href=" #${address}"`, 12)}`,
+      `<defs><linearGradient id="g1" href="#${address}"/><linearGradient id="${id}" href="#g1"/></defs><rect fill="url(#g1)"/>`,
+      ...[`fill="${url}"`, `mask="${url}"`, `style="fill:${url}"`, `style="mask:${url}"`].map(attribute => defs + many(`rect ${attribute}`, 12)),
+      ...['fill', 'mask'].map(property => `<style>rect{${property}:${url}}</style>${defs}${many('rect', 12)}`),
+    ];
+  };
+  const refused = (body: string): boolean => { const { root, styleSheets } = parseSvg(body); return !withinSvgReferenceLimits(root, styleSheets); };
+  for (const [id, address] of [
+    ['%6 1b', '%6 1%62'], ['% 61b', '% 61%62'], ['%6&#9;1b', '%6&#9;1%62'], ['%6&#10;1b', '%6&#10;1%62'], ['%6&#13;1b', '%6&#13;1%62'], ['%6 1', '%6 1'],
+    ['&#xfffd; &#xfffd;', '%C3 %A9'], ['&#xfffd;&#9;&#xfffd;', '%C3&#9;%A9'], ['&#xfffd;&#10;&#xfffd;', '%C3&#10;%A9'], ['&#xfffd;&#13;&#xfffd;', '%C3&#13;%A9'], ['&#xfffd; &#xfffd;', '%E2 %82%AC'], ['&#xfffd; &#xfffd;', '%F0 %9F%98%80'], ['&#xfffd; &#xfffd;', '%E0%A0 %80'],
+    ['a%FF', '%61%FF'], ['a%ff', '%61%ff'], ['a %FF', 'a%20%FF'], ['%C3&#9;%A9', '%C3%09%A9'], ['%%FF', '%25%FF'], ['a%ED%A0%80', '%61%ED%A0%80'], ['a%C0%AF', '%61%C0%AF'],
+    ['a%C3%A9%FF', '%61%C3%A9%FF'], ['a&#9;%FF', '%61&#9;%FF'], ['%61%FF', '%25%36%31%FF'], ['a\u00ff', 'a%FF'], ['a&#xfffd;', 'a%FF'], ['a&#x7f;b', '%61&#x7f;b'],
+    ['Layer 1', 'Layer%201'], ['Layer%201', 'Layer%201'], ['Layer 1', 'Layer 1'], ['100% = full', '100% = full'], ['50% dark', '50% dark'], ['50% &#9;dark', '50% &#9;dark'], ['50%dark', '50%&#9;dark'], ['Layer 1 ', 'Layer 1 '], ['Layer 1', 'Layer 1 '],
+    ['a&#9;b', 'a&#9;b'], ['ab', 'a&#9;b'], ['ab', 'a&#10;b &#13;'], ['a&#9;b', 'a&#9;b '], ['Mask [1]', 'Mask [1]'], ['\u00e9', '%C3%A9'],
+  ] as const) for (const body of uses(id, address)) assert.equal(refused(body), true, `${id} <- ${address}: ${body.slice(-90)}`);
+
+  const text = `<defs>${TREE}<pattern id="p"><use href="#t3"/></pattern><text id="t">M</text>`, tref = many('tref href="#t"', 12);
+  for (const body of [
+    ...['fill', 'stroke'].map(property => `${text}</defs><text fill="none">${many(`tref href="#t" ${property}="url(#p)"`, 12)}</text>`),
+    `<style>tref{fill:url(#p)}</style>${text}</defs><text fill="none"><tspan>${tref}</tspan></text>`,
+    `${text}<g id="u"><text>${tref}</text></g></defs><use href="#u" fill="url(#p)"/>`,
+  ]) assert.equal(refused(body), true, body.slice(-120));
+
+  // Harmless pictures of drawing programs.
+  for (const [body, cost] of [
+    ['<g id="Layer 1"><defs><clipPath id="Layer1"><rect/></clipPath></defs><rect clip-path="url(#Layer1)"/></g>', 2],
+    ['<g id="Page 1"><defs><linearGradient id="Page1"><stop/></linearGradient></defs><rect fill="url(#Page1)"/></g>', 1],
+    ['<g id="g 1"><g id="g1"/><use href="#g1"/></g>', 1], ['<g id="g1"><g id="g 1"/><use href="#g 1"/></g>', 1],
+    ['<defs><g id="Layer 1"><rect/></g></defs><use href="#Layer%201"/>', 2],
+    ...['Mask [1]', 'Card #1', '100% = full', '50% dark', '100% fade', 'a*b', 'a~b', 'a?b', 'a;b', 'a/*b*/', 'a{b}', 'Layer 1 ', ' Layer 1', 'a&#9;b'].flatMap(id => ['mask', 'clipPath', 'filter'].map(tag =>
+      [`<defs><${tag} id="${id}"><rect/></${tag}></defs><rect ${tag === 'clipPath' ? 'clip-path' : tag}="url('#${id}')"/>`, 2] as const)),
+  ] as const) assert.equal(evaluateSvgReferenceCost(parseSvg(body).root), cost, body);
+});
+
+test('long addresses are read in linear time', () => {
+  const size = 250_000;
+  for (const address of [' '.repeat(size), '%61'.repeat(size / 3), '%C3 '.repeat(size / 4), '&#9;a'.repeat(size / 5), '% '.repeat(size / 2)]) {
+    for (const body of [`<use href="#a${address}b"/>`, `<rect mask="url('#a${address}b')"/>`, `<rect style="fill:url('#a${address}b')"/>`]) {
+      const started = performance.now();
+      evaluateSvgReferenceCost(parseSvg(body).root);
+      assert.ok(performance.now() - started < 2_000, body.slice(0, 40));
+    }
+  }
+});
