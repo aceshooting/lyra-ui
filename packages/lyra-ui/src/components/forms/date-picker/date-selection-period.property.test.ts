@@ -5,8 +5,8 @@ import { formatISO, localDate } from './calendar-core.js';
 import { parseCoarsePeriod, selectionWeekStart, selectionWeekEnd } from './date-selection-period.js';
 
 describe('calendar selection periods', () => {
-  it('round-trips the year and month and encloses a date in its configured week', () => {
-    fc.assert(fc.property(
+  it('round-trips the year and month and encloses a date in its configured week', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: 9999 }), fc.integer({ min: 0, max: 11 }),
       fc.integer({ min: 1, max: 28 }), fc.integer({ min: 0, max: 6 }),
       (year, month, day, firstDay) => {

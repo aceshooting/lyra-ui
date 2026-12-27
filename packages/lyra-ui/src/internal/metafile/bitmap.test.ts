@@ -279,7 +279,7 @@ describe('EMF+ pictures', () => {
     expect(failureOf(() => emf(comment(forged, points)))).to.equal('BinaryFormatError');
   });
 
-  it('charges every repetition of a picture, and never fails in another way on damaged files', () => {
+  it('charges every repetition of a picture, and never fails in another way on damaged files', async () => {
     const budget = new MetafileBudget();
     budget.output.spend(64 * 1024 * 1024 - 500);
     const file = buildEmf([comment(plus(0x4008, 0x500, raw), ...Array.from({ length: 20 }, () => draw))]);
@@ -288,7 +288,7 @@ describe('EMF+ pictures', () => {
     const sources = [
       file, buildEmf([emfStretch(COLOR_DIB, box, box), emfCopy(114, COLOR_DIB, box, box, 0x01ff0000), emfCopy(116, COLOR_DIB, box, box, 1)]),
     ];
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.nat(1), fc.array(fc.tuple(fc.nat(600), fc.nat(255)), { maxLength: 6 }), (which, edits) => {
         expect([null, 'BinaryFormatError', 'LyraResourceLimitError'])
           .to.include(failureOf(() => parseEmf(damage(sources[which]!, edits), document)));

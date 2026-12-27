@@ -15,8 +15,8 @@ function drain(rows, budget) {
   assert.fail('generated bounded work did not finish');
 }
 
-test('custom geometry results and ownership are independent of operation chunking', () => {
-  fc.assert(fc.property(fc.record({ faces: fc.integer({ min: 1, max: 64 }),
+test('custom geometry results and ownership are independent of operation chunking', async () => {
+  await fc.assert(fc.property(fc.record({ faces: fc.integer({ min: 1, max: 64 }),
     index: fc.integer({ min: 0, max: 15 }), scale: fc.integer({ min: 1, max: 100 }), colored: fc.boolean() }),
   ({ faces, index, scale, colored }) => {
     const mesh = triangleMesh(faces, colored ? [.25, .5, .75, 1] : undefined);

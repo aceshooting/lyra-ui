@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { readDateTime } from './date-time-value.js';
 
-it('retains the exact instant while projecting civil dates and clocks across zones', () => {
-  fc.assert(fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), fc.constantFrom('Europe/Paris', 'Pacific/Apia', 'Australia/Lord_Howe'),
+it('retains the exact instant while projecting civil dates and clocks across zones', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), fc.constantFrom('Europe/Paris', 'Pacific/Apia', 'Australia/Lord_Howe'),
     (seconds, zone) => {
       const instant = new Date(seconds * 1000).toISOString();
       const resolved = readDateTime(instant, zone)!;
@@ -26,9 +26,9 @@ it('rejects gaps, skipped dates and malformed offsets, and preserves both explic
   expect(readDateTime('2024-02-29T12:00', 'Unknown/Zone')).to.equal(undefined);
 });
 
-it('reads an unzoned instant on the browser wall clock, whatever the machine zone', () => {
+it('reads an unzoned instant on the browser wall clock, whatever the machine zone', async () => {
   const pad = (n: number, width = 2) => String(n).padStart(width, '0');
-  fc.assert(fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), seconds => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), seconds => {
     const at = new Date(seconds * 1000);
     const resolved = readDateTime(at.toISOString(), '')!;
     expect(resolved.date).to.equal(`${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`);

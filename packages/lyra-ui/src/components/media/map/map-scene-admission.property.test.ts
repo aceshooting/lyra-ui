@@ -5,8 +5,8 @@ import { snapshotMapSceneRequest, stageMapSceneAdmission } from './map-scene-adm
 import { sceneMarker, sceneModel, sceneSourceHarness } from '../../../../test/map-scene-admission-fixtures.js';
 
 describe('map scene admission properties', () => {
-  it('snapshots positive safe request counters without cloning the opaque connection identity', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }), revision => {
+  it('snapshots positive safe request counters without cloning the opaque connection identity', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }), revision => {
       const connection = {};
       const request = { connection, revision };
       const accepted = snapshotMapSceneRequest(request);
@@ -18,11 +18,11 @@ describe('map scene admission properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects invalid request counters before allocating or resolving model sources', () => {
+  it('rejects invalid request counters before allocating or resolving model sources', async () => {
     const invalidRevision = fc.oneof(fc.integer({ max: 0 }),
       fc.integer({ min: 0, max: 1000 }).map(value => value + 0.5),
       fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1));
-    fc.assert(fc.property(invalidRevision, revision => {
+    await fc.assert(fc.property(invalidRevision, revision => {
       const h = sceneSourceHarness();
       try {
         expect(() => stageMapSceneAdmission({ objects: [sceneModel()] }, {
@@ -35,8 +35,8 @@ describe('map scene admission properties', () => {
     }), propertyRuns());
   });
 
-  it('normalizes equivalent longitudes and detaches authored position data', () => {
-    fc.assert(fc.property(fc.integer({ min: -179, max: 179 }), fc.integer({ min: -20, max: 20 }),
+  it('normalizes equivalent longitudes and detaches authored position data', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -179, max: 179 }), fc.integer({ min: -20, max: 20 }),
       fc.integer({ min: -80, max: 80 }), fc.integer({ min: -12000, max: 100000000 }),
       (longitude, turns, latitude, altitude) => {
         const h = sceneSourceHarness();
@@ -52,8 +52,8 @@ describe('map scene admission properties', () => {
       }), propertyRuns());
   });
 
-  it('preserves exact nonblank identifiers and never normalizes distinct strings together', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1000 }), fc.boolean(), (length, spaced) => {
+  it('preserves exact nonblank identifiers and never normalizes distinct strings together', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1000 }), fc.boolean(), (length, spaced) => {
       const h = sceneSourceHarness();
       const id = `${spaced ? ' ' : ''}${'A'.repeat(length)}`;
       const candidate = stageMapSceneAdmission({ objects: [sceneMarker(id), sceneMarker(id.toLowerCase())] }, { request: h.request(), sources: h.sources });
@@ -62,8 +62,8 @@ describe('map scene admission properties', () => {
     }), propertyRuns());
   });
 
-  it('never allocates a valid leading source when a later object is invalid', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 32 }), fc.integer({ min: 0, max: 20 }), (byteLength, validRows) => {
+  it('never allocates a valid leading source when a later object is invalid', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 32 }), fc.integer({ min: 0, max: 20 }), (byteLength, validRows) => {
       const h = sceneSourceHarness();
       const objects = [sceneModel('model', { format: 'glb', bytes: new Uint8Array(byteLength) }),
         ...Array.from({ length: validRows }, (_, i) => sceneMarker(`m${i}`)),

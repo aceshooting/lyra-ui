@@ -22,16 +22,16 @@ function naiveHit(entries: readonly { id: string; boxes: readonly Box[] }[], x: 
   return hit?.id ?? null;
 }
 
-it('hitTestHighlightRanges returns the first containing rectangle, topmost range first, within its budget', () => {
+it('hitTestHighlightRanges returns the first containing rectangle, topmost range first, within its budget', async () => {
   const entries = fc.array(fc.record({ id: fc.string({ maxLength: 4 }), boxes: fc.array(box, { maxLength: 6 }) }), { maxLength: 8 });
-  fc.assert(fc.property(entries, coordinate, coordinate, (list, x, y) => {
+  await fc.assert(fc.property(entries, coordinate, coordinate, (list, x, y) => {
     const ranges = list.map(({ id, boxes }) => ({ id, range: { getClientRects: () => boxes } }));
     expect(hitTestHighlightRanges(ranges, x, y)).to.equal(naiveHit(list, x, y, 1_000));
   }), propertyRuns());
 });
 
-it('hitTestHighlightRanges never inspects more than its rectangle budget', () => {
-  fc.assert(fc.property(fc.integer({ min: 0, max: 2_400 }), (count) => {
+it('hitTestHighlightRanges never inspects more than its rectangle budget', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 2_400 }), (count) => {
     let inspected = 0;
     const boxes = {
       *[Symbol.iterator](): IterableIterator<Box> {

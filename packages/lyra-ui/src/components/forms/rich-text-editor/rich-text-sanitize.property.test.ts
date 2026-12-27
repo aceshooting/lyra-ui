@@ -54,8 +54,8 @@ function inventory(html: string): { tags: string[]; attrs: string[]; urls: strin
 }
 
 describe('sanitizeRichTextHtml (properties)', () => {
-  it('only ever emits allowlisted tags and attributes, never a style', () => {
-    fc.assert(fc.property(fc.array(tree, { maxLength: 4 }), fc.constantFrom<RichTextImagePolicy>('none', 'remote'), (nodes, images) => {
+  it('only ever emits allowlisted tags and attributes, never a style', async () => {
+    await fc.assert(fc.property(fc.array(tree, { maxLength: 4 }), fc.constantFrom<RichTextImagePolicy>('none', 'remote'), (nodes, images) => {
       const output = run(nodes.map(markup).join(''), images);
       const { tags, attrs, urls } = inventory(output);
       expect(tags.filter((tag) => !ALLOWED_TAGS.has(tag) || (tag === 'img' && images === 'none'))).to.deep.equal([]);
@@ -64,8 +64,8 @@ describe('sanitizeRichTextHtml (properties)', () => {
     }), propertyRuns());
   });
 
-  it('is idempotent', () => {
-    fc.assert(fc.property(fc.array(tree, { maxLength: 4 }), fc.constantFrom<RichTextImagePolicy>('none', 'remote'), (nodes, images) => {
+  it('is idempotent', async () => {
+    await fc.assert(fc.property(fc.array(tree, { maxLength: 4 }), fc.constantFrom<RichTextImagePolicy>('none', 'remote'), (nodes, images) => {
       const once = run(nodes.map(markup).join(''), images);
       expect(run(once, images)).to.equal(once);
     }), propertyRuns());

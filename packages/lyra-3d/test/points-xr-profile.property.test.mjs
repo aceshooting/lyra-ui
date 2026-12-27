@@ -5,8 +5,8 @@ import { admitPointsData } from '../dist/points/data.js';
 import { resolveLyra3dStyle } from '../dist/core/style.js';
 import { createPointsXrProfile, createPointsXrPlacement } from '../dist/points/xr-profile.js';
 
-test('points XR rounded Float32 profiles independently enclose admitted geometry and preserve world bounds', () => {
-  fc.assert(fc.property(fc.record({
+test('points XR rounded Float32 profiles independently enclose admitted geometry and preserve world bounds', async () => {
+  await fc.assert(fc.property(fc.record({
     rows: fc.array(fc.tuple(fc.integer({ min: -320, max: 320 }), fc.integer({ min: -320, max: 320 }), fc.integer({ min: -320, max: 320 })), { maxLength: 30 }),
     diameter: fc.integer({ min: 0, max: 128 }), width: fc.integer({ min: 0, max: 64 }), axes: fc.boolean(),
   }), value => {

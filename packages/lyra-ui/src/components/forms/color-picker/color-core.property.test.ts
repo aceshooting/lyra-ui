@@ -26,8 +26,8 @@ function parsed(text: string): LyraColorHsva {
 const channelsOf = (rgbText: string): number[] => (rgbText.match(/\d+/g) ?? []).map(Number);
 
 describe('color-core properties', () => {
-  it('clamps finite out-of-range percentages without overflowing RGB channels', () => {
-    fc.assert(
+  it('clamps finite out-of-range percentages without overflowing RGB channels', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 3, max: 308 }),
         fc.integer({ min: 0, max: 2 }),
@@ -49,8 +49,8 @@ describe('color-core properties', () => {
     );
   });
 
-  it('round-trips every #rrggbb and #rrggbbaa colour exactly, in either letter case', () => {
-    fc.assert(
+  it('round-trips every #rrggbb and #rrggbbaa colour exactly, in either letter case', async () => {
+    await fc.assert(
       fc.property(byte, byte, byte, byte, (r, g, b, a) => {
         const hex = `#${hex2(r)}${hex2(g)}${hex2(b)}`;
         const hexa = `${hex}${hex2(a)}`;
@@ -62,9 +62,9 @@ describe('color-core properties', () => {
     );
   });
 
-  it('expands #rgb and #rgba shorthand by doubling each digit', () => {
+  it('expands #rgb and #rgba shorthand by doubling each digit', async () => {
     const nibble = fc.integer({ min: 0, max: 15 }).map((value) => value.toString(16));
-    fc.assert(
+    await fc.assert(
       fc.property(nibble, nibble, nibble, nibble, (r, g, b, a) => {
         expect(formatColor(parsed(`#${r}${g}${b}`), 'hex')).to.equal(`#${r}${r}${g}${g}${b}${b}`);
         expect(formatColor(parsed(`#${r}${g}${b}${a}`), 'hexa')).to.equal(
@@ -75,8 +75,8 @@ describe('color-core properties', () => {
     );
   });
 
-  it('round-trips rgb() and rgba() text for every 8-bit colour and two-decimal alpha, in both syntaxes', () => {
-    fc.assert(
+  it('round-trips rgb() and rgba() text for every 8-bit colour and two-decimal alpha, in both syntaxes', async () => {
+    await fc.assert(
       fc.property(byte, byte, byte, fc.integer({ min: 0, max: 100 }), (r, g, b, percent) => {
         const alpha = (percent / 100).toFixed(2);
         expect(formatColor(parsed(`rgb(${r}, ${g}, ${b})`), 'rgb')).to.equal(`rgb(${r}, ${g}, ${b})`);
@@ -92,10 +92,10 @@ describe('color-core properties', () => {
     );
   });
 
-  it('keeps the alpha byte within one step and the channels exact when a colour passes through rgba text', () => {
+  it('keeps the alpha byte within one step and the channels exact when a colour passes through rgba text', async () => {
     // alphaText keeps two decimals, so hexa -> rgba -> hexa can move the alpha byte (by design). Text
     // rounding errs by at most 0.005, which is 1.275 of 255 and rounds to at most one byte.
-    fc.assert(
+    await fc.assert(
       fc.property(byte, byte, byte, byte, (r, g, b, a) => {
         const hexa = `#${hex2(r)}${hex2(g)}${hex2(b)}${hex2(a)}`;
         const through = formatColor(parsed(formatColor(parsed(hexa), 'rgba')), 'hexa');
@@ -106,8 +106,8 @@ describe('color-core properties', () => {
     );
   });
 
-  it('reproduces the channels through rgb -> hsv -> rgb to within 1e-9', () => {
-    fc.assert(
+  it('reproduces the channels through rgb -> hsv -> rgb to within 1e-9', async () => {
+    await fc.assert(
       fc.property(byte, byte, byte, (r, g, b) => {
         const { h, s, v } = rgbToHsv(r, g, b);
         const back = hsvToRgb(h, s, v);
@@ -119,10 +119,10 @@ describe('color-core properties', () => {
     );
   });
 
-  it('inverts hsv <-> hsl on the valid domain', () => {
+  it('inverts hsv <-> hsl on the valid domain', async () => {
     const hue = fc.double({ min: 0, max: 360, noNaN: true });
     const percent = fc.double({ min: 0, max: 100, noNaN: true });
-    fc.assert(
+    await fc.assert(
       fc.property(hue, percent, percent, (h, s, v) => {
         const hsl = hsvToHsl(h, s, v);
         const back = hslToHsv(hsl.h, hsl.s, hsl.l);
@@ -134,8 +134,8 @@ describe('color-core properties', () => {
     );
   });
 
-  it('survives a switch through hexa text without drift and keeps every component normalized', () => {
-    fc.assert(
+  it('survives a switch through hexa text without drift and keeps every component normalized', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: -1e4, max: 1e4, noNaN: true }),
         fc.double({ min: -50, max: 150, noNaN: true }),
@@ -155,13 +155,13 @@ describe('color-core properties', () => {
     );
   });
 
-  it('never throws, and returns null or a fully normalized finite colour, for arbitrary text', () => {
+  it('never throws, and returns null or a fully normalized finite colour, for arbitrary text', async () => {
     const tokenish = fc.oneof(
       fc.string({ maxLength: 40 }),
       fc.stringMatching(/^[a-z]{0,6}\([-+0-9.%a-z,\s/]{0,40}\)$/),
       fc.stringMatching(/^#[0-9a-fA-F]{0,10}$/),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(tokenish, (text) => {
         const color = parseColor(text);
         if (color === null) return;
@@ -177,13 +177,13 @@ describe('color-core properties', () => {
     );
   });
 
-  it('parses or rejects very long adversarial text in linear time', () => {
+  it('parses or rejects very long adversarial text in linear time', async () => {
     // The digit/space/dot runs below are the shapes that made the number and angle patterns
     // backtrack polynomially; a regression takes seconds here, a linear scan about a millisecond.
     const piece = fc.constantFrom('1', '1 ', '1.', '1,', '.1', ' ', '1%', '1/', '+', '-');
     const head = fc.constantFrom('rgb(', 'hsl(', 'hsva(', 'rgba(', '#', '');
     const tail = fc.constantFrom('', 'x', '.', '%', ')', ' )');
-    fc.assert(
+    await fc.assert(
       fc.property(head, piece, fc.integer({ min: 4000, max: 30000 }), tail, (prefix, unit, copies, suffix) => {
         const input = `${prefix}${unit.repeat(copies)}${suffix}`;
         const started = performance.now();
@@ -360,8 +360,8 @@ describe('color-core hsl() conversion against an independent reference', () => {
     });
   }
 
-  it('gives the channels the browser shows for whole-number hsl() colours', () => {
-    fc.assert(
+  it('gives the channels the browser shows for whole-number hsl() colours', async () => {
+    await fc.assert(
       fc.property(wholeColour, ([hue, saturation, lightness]) => {
         agreesWithReference(hue, saturation, lightness);
       }),
@@ -369,8 +369,8 @@ describe('color-core hsl() conversion against an independent reference', () => {
     );
   });
 
-  it('gives the channels the browser shows for fractional, negative and over-turn hsl() colours', () => {
-    fc.assert(
+  it('gives the channels the browser shows for fractional, negative and over-turn hsl() colours', async () => {
+    await fc.assert(
       fc.property(fractionalColour, ([hue, saturation, lightness]) => {
         agreesWithReference(hue, saturation, lightness);
       }),
@@ -378,9 +378,9 @@ describe('color-core hsl() conversion against an independent reference', () => {
     );
   });
 
-  it('writes a whole-number hsl() colour back unchanged when the format is hsl', () => {
+  it('writes a whole-number hsl() colour back unchanged when the format is hsl', async () => {
     const wrapped = (hue: number): number => (hue === 360 ? 360 : ((hue % 360) + 360) % 360);
-    fc.assert(
+    await fc.assert(
       fc.property(
         wholeColour.filter(([, saturation, lightness]) => saturation > 0 && lightness > 0 && lightness < 100),
         ([hue, saturation, lightness]) => {
@@ -392,11 +392,11 @@ describe('color-core hsl() conversion against an independent reference', () => {
     );
   });
 
-  it('keeps the parsed hsv state within a hair of the plain conversion', () => {
+  it('keeps the parsed hsv state within a hair of the plain conversion', async () => {
     // The browser-matching correction moves a color by a billionth of a percent, far less than one
     // 8-bit step, so the precision the picker drags from is the plain hsl -> hsv conversion. The
     // bounds are about a thousand times what a correction needs and far below what a step would.
-    fc.assert(
+    await fc.assert(
       fc.property(wholeColour, ([hue, saturation, lightness]) => {
         const text = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
         const state = parsed(text);

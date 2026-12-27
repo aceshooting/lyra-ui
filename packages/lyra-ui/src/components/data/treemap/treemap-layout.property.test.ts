@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { layoutTreemap, type LyraTreemapNode } from './treemap-layout.js';
 
 describe('treemap layout', () => {
-  it('partitions branch area proportionally into disjoint rectangles', () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 1000 }), { minLength: 1, maxLength: 32 }), weights => {
+  it('partitions branch area proportionally into disjoint rectangles', async () => {
+    await fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 1000 }), { minLength: 1, maxLength: 32 }), weights => {
       const children = weights.map((value, index) => ({ id: String(index), label: String(index), value }));
       const nodes = [{ id: 'root', label: 'Root', value: 1, children }];
       const tiles = layoutTreemap(nodes, 140, 100);
@@ -63,8 +63,8 @@ describe('treemap layout', () => {
     expect(tiles.map(tile => tile.id)).to.deep.equal(['other']);
   });
 
-  it('reports omitted extreme ratios and emits representable or zero-size rectangles', () => {
-    fc.assert(fc.property(fc.integer({ min: 20, max: 300 }), power => {
+  it('reports omitted extreme ratios and emits representable or zero-size rectangles', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 20, max: 300 }), power => {
       const nodes = [1, 10 ** -power, Number.MIN_VALUE].map((value, i) => ({ id: String(i), label: '', value }));
       const reasons: string[] = [];
       const tiles = layoutTreemap(nodes, 1, 1, reason => reasons.push(reason));

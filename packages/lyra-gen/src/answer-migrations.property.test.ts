@@ -75,8 +75,8 @@ test('migrations revalidate complete snapshots and cannot erase edits or change 
   for (const migrate of mutations) assert.equal(migrateStoredAnswer(stored(), newCatalog, { ...options, migrations: [route('1', '3', migrate)] }).ok, false);
 });
 
-test('seeded stored answers retain arbitrary dirty text across approved catalog upgrades', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 256 }), text => {
+test('seeded stored answers retain arbitrary dirty text across approved catalog upgrades', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 256 }), text => {
     const source = stored(text);
     const result = migrateStoredAnswer(source, newCatalog, options);
     assert.equal(result.ok, true); if (!result.ok) return;

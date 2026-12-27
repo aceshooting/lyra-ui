@@ -92,8 +92,8 @@ it('enforces forbiddenMimeTypes and allowedMimeTypes across MIME parameters and 
   expect(blankAllowlist({ name: 'a.bin', type: undefined } as unknown as File)).to.equal(false);
 });
 
-it('handles arbitrary file metadata and accept strings without throwing', () => {
-  fc.assert(fc.property(fc.string(), fc.string(), fc.string(), (name, type, accept) => {
+it('handles arbitrary file metadata and accept strings without throwing', async () => {
+  await fc.assert(fc.property(fc.string(), fc.string(), fc.string(), (name, type, accept) => {
     const result = matchesAccept(file(name, type), accept);
     expect(result).to.be.a('boolean');
   }));

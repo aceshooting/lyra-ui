@@ -7,8 +7,8 @@ import { completionOwnerFixture } from './fixtures/scene-completion-owner.mjs';
 
 const runs = { seed: 0x5eed_c017, numRuns: 200, includeErrorInReport: true };
 
-test('mixed neutral membership owns numeric data and preserves exhaustive exact joins', () => {
-  fc.assert(fc.property(fc.array(fc.record({ kind: fc.constantFrom('marker', 'path', 'arc', 'model'),
+test('mixed neutral membership owns numeric data and preserves exhaustive exact joins', async () => {
+  await fc.assert(fc.property(fc.array(fc.record({ kind: fc.constantFrom('marker', 'path', 'arc', 'model'),
     longitude: fc.integer({ min: -179, max: 179 }), altitude: fc.integer({ min: -1000, max: 10000 }) }), { minLength: 1, maxLength: 40 }), rows => {
     const members = rows.map((row, index) => {
       const value = member(`row-${index}`, row.kind);
@@ -36,8 +36,8 @@ test('mixed neutral membership owns numeric data and preserves exhaustive exact 
   }), runs);
 });
 
-test('arrival completion and invalidation order never grants mismatched or decreasing receipt authority', () => {
-  fc.assert(fc.property(fc.array(fc.constantFrom('issue', 'complete-old', 'complete-new', 'replace', 'invalidate', 'paint'), { minLength: 1, maxLength: 80 }), actions => {
+test('arrival completion and invalidation order never grants mismatched or decreasing receipt authority', async () => {
+  await fc.assert(fc.property(fc.array(fc.constantFrom('issue', 'complete-old', 'complete-new', 'replace', 'invalidate', 'paint'), { minLength: 1, maxLength: 80 }), actions => {
     const h = completionOwnerFixture(); h.start(); h.owner.port.watchTarget('anchor');
     const pending = [], provenance = new Map(); let maximum = 0;
     try {

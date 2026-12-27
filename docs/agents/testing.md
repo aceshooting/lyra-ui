@@ -306,6 +306,10 @@ forgets.
   counterexample on failure; while investigating, pass a larger `numRuns` or another seed in a scratch
   run, then fix the code and keep the counterexample as a plain example test too (a table of concrete
   inputs documents the bug, the property keeps the whole class closed).
+- Await or return every `fc.assert` (also `fc.check`, `fc.sample`, `fc.statistics`), and every helper that
+  runs one: fast-check reports a failure through a promise even when the predicate is synchronous, so a
+  floating call passes while its property fails. `forEach` and `describe` drop the promise of their
+  callback; use `for...of`. `check:test-assertions` (`check-awaited-properties.mjs`) covers every package.
 - Generate plain data only. A failing assertion must never carry a DOM node (the file hangs), so do not
   aim `fc.anything()` at a component; test the pure function underneath.
 - Compare against an independent oracle (a naive reference, an exact formulation, the browser's own

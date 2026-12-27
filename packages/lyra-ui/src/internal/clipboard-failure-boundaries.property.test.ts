@@ -4,15 +4,15 @@ import { propertyRuns } from '../../test/property-options.js';
 import { clipboardFailureReason, writeClipboardText } from './clipboard.js';
 
 describe('clipboard opaque failure boundaries', () => {
-  it('classifies primitive rejections as failures without coercing them', () => {
-    fc.assert(fc.property(fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.constant(undefined)), value => {
+  it('classifies primitive rejections as failures without coercing them', async () => {
+    await fc.assert(fc.property(fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.constant(undefined)), value => {
       expect(clipboardFailureReason(value)).to.equal('failed');
     }), propertyRuns());
   });
 
-  it('accepts only exact permission names from ordinary foreign error records', () => {
+  it('accepts only exact permission names from ordinary foreign error records', async () => {
     const name = fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.constantFrom('NotAllowedError', 'SecurityError'));
-    fc.assert(fc.property(name, value => {
+    await fc.assert(fc.property(name, value => {
       const error = Object.freeze({ name: value });
       expect(clipboardFailureReason(error)).to.equal(value === 'NotAllowedError' || value === 'SecurityError' ? 'denied' : 'failed');
       expect(error.name).to.equal(value);

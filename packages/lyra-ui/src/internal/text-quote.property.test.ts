@@ -10,8 +10,8 @@ const fragments = fc.array(fc.constantFrom(
 ), { maxLength: 20 });
 
 describe('text quote Unicode and DOM partition properties', () => {
-  it('finds the same complete quote after arbitrary UTF-16 splits across inline elements', () => {
-    fc.assert(fc.property(fragments, fc.array(fc.integer({ min: 1, max: 5 }), { minLength: 1, maxLength: 8 }), (parts, widths) => {
+  it('finds the same complete quote after arbitrary UTF-16 splits across inline elements', async () => {
+    await fc.assert(fc.property(fragments, fc.array(fc.integer({ min: 1, max: 5 }), { minLength: 1, maxLength: 8 }), (parts, widths) => {
       const raw = `Start|${parts.join('')}|End`;
       const whole = document.createElement('div');
       whole.textContent = raw;
@@ -36,8 +36,8 @@ describe('text quote Unicode and DOM partition properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps incremental normalization and cached searches equivalent to a fresh corpus after every append', () => {
-    fc.assert(fc.property(fragments, parts => {
+  it('keeps incremental normalization and cached searches equivalent to a fresh corpus after every append', async () => {
+    await fc.assert(fc.property(fragments, parts => {
       const root = document.createElement('div');
       root.textContent = 'Start|';
       const builder = new IncrementalTextQuoteScope(root);

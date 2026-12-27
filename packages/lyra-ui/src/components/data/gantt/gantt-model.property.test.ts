@@ -31,8 +31,8 @@ function descendants(model: GanttModel, id: string): string[] {
 }
 
 describe('gantt model properties', () => {
-  it('keeps the first record per id and builds an acyclic tree of every kept task', () => {
-    fc.assert(fc.property(tasks, (values) => {
+  it('keeps the first record per id and builds an acyclic tree of every kept task', async () => {
+    await fc.assert(fc.property(tasks, (values) => {
       const model = normalizeTasks(values, utc);
       expect(model.nodes.size).to.equal(new Set(values.map(value => value.id)).size);
       for (const node of model.nodes.values()) {
@@ -52,8 +52,8 @@ describe('gantt model properties', () => {
     }), propertyRuns());
   });
 
-  it('spans a summary without its own dates over its scheduled children', () => {
-    fc.assert(fc.property(tasks, (values) => {
+  it('spans a summary without its own dates over its scheduled children', async () => {
+    await fc.assert(fc.property(tasks, (values) => {
       const model = normalizeTasks(values.map(value => (value.parent === undefined ? value : value)), utc);
       for (const node of model.nodes.values()) {
         if (!node.children.length) continue;
@@ -68,16 +68,16 @@ describe('gantt model properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps every progress in [0, 1]', () => {
-    fc.assert(fc.property(tasks, (values) => {
+  it('keeps every progress in [0, 1]', async () => {
+    await fc.assert(fc.property(tasks, (values) => {
       for (const node of normalizeTasks(values, utc).nodes.values()) {
         expect(node.progress >= 0 && node.progress <= 1, String(node.progress)).to.equal(true);
       }
     }), propertyRuns());
   });
 
-  it('flattens to exactly the tasks whose ancestors are all expanded', () => {
-    fc.assert(fc.property(tasks, fc.subarray(ids), (values, collapsedIds) => {
+  it('flattens to exactly the tasks whose ancestors are all expanded', async () => {
+    await fc.assert(fc.property(tasks, fc.subarray(ids), (values, collapsedIds) => {
       const model = normalizeTasks(values, utc);
       const collapsed = new Set(collapsedIds);
       const rows = flattenRows(model, collapsed);
@@ -94,10 +94,10 @@ describe('gantt model properties', () => {
     }), propertyRuns());
   });
 
-  it('flags conflicts exactly per dependency type', () => {
+  it('flags conflicts exactly per dependency type', async () => {
     const span = fc.tuple(fc.integer({ min: 0, max: 50 }), fc.integer({ min: 0, max: 20 })).map(([start, length]) => ({ start, end: start + length }));
     const type = fc.constantFrom<GanttDependencyType>('finish-to-start', 'start-to-start', 'finish-to-finish', 'start-to-finish');
-    fc.assert(fc.property(type, span, span, (kind, from, to) => {
+    await fc.assert(fc.property(type, span, span, (kind, from, to) => {
       const [fromEdge, toEdge] = kind.split('-to-') as ['finish' | 'start', 'finish' | 'start'];
       const required = fromEdge === 'finish' ? from.end : from.start;
       const actual = toEdge === 'start' ? to.start : to.end;

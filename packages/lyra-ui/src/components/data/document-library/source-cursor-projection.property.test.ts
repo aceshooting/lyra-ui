@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { cursorField, cursorList, cursorText, cursorToken } from './source-cursor-projection.js';
 
-it('preserves admitted opaque tokens and owns bounded array projections', () => {
-  fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 128 }), fc.array(fc.string(), { maxLength: 20 }), (token, values) => {
+it('preserves admitted opaque tokens and owns bounded array projections', async () => {
+  await fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 128 }), fc.array(fc.string(), { maxLength: 20 }), (token, values) => {
     expect(cursorToken(token)).to.equal(token);
     const projected = cursorList(values, 20, () => true);
     expect(projected).to.deep.equal(values);
@@ -15,8 +15,8 @@ it('preserves admitted opaque tokens and owns bounded array projections', () => 
   }), propertyRuns());
 });
 
-it('rejects any own accessor without invoking it and stops after reflection revokes authority', () => {
-  fc.assert(fc.property(fc.string(), value => {
+it('rejects any own accessor without invoking it and stops after reflection revokes authority', async () => {
+  await fc.assert(fc.property(fc.string(), value => {
     let reads = 0;
     const input = Object.defineProperty({}, 'value', { get: () => { reads++; return value; } });
     expect(() => cursorField(input, 'value', () => true)).to.throw(TypeError);

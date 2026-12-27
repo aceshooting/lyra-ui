@@ -20,14 +20,14 @@ const placementArb = fc.constantFrom<LyraSheetPlacement>(...SHEET_PLACEMENTS);
 const directionArb = fc.constantFrom<'ltr' | 'rtl'>('ltr', 'rtl');
 
 describe('sheet-model properties', () => {
-  it('always produces sorted, deduplicated, bounded detents in [0.05, 1] from arbitrary arrays or strings', () => {
+  it('always produces sorted, deduplicated, bounded detents in [0.05, 1] from arbitrary arrays or strings', async () => {
     const entryArb = fc.oneof(
       fc.double({ min: -5, max: 5, noNaN: false, noDefaultInfinity: false }),
       fc.string({ maxLength: 16 }),
       fc.constant(null),
       fc.constant(undefined),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entryArb, { maxLength: 30 }), (input) => {
         const result = normalizeDetents(input);
         expect(result.length).to.be.at.least(1);
@@ -44,7 +44,7 @@ describe('sheet-model properties', () => {
       propertyRuns(),
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ maxLength: 64 }), (raw) => {
         const result = parseDetentsAttribute(raw);
         expect(result.length).to.be.at.least(1);
@@ -59,8 +59,8 @@ describe('sheet-model properties', () => {
     );
   });
 
-  it('always keeps drag ratios in [0, 1] and mirrors inline growth sign under RTL', () => {
-    fc.assert(
+  it('always keeps drag ratios in [0, 1] and mirrors inline growth sign under RTL', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: -2, max: 2, noNaN: false }),
         fc.double({ min: -4000, max: 4000, noNaN: false }),
@@ -83,8 +83,8 @@ describe('sheet-model properties', () => {
     expect(dragGrowthSign('top', 'ltr')).to.equal(dragGrowthSign('top', 'rtl'));
   });
 
-  it('always resolves valid snap outcomes and never dismisses when dismissible is false', () => {
-    fc.assert(
+  it('always resolves valid snap outcomes and never dismisses when dismissible is false', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double({ min: 0.05, max: 1, noNaN: true }), { minLength: 1, maxLength: 8 }),
         fc.double({ min: -1, max: 2, noNaN: false }),
@@ -118,8 +118,8 @@ describe('sheet-model properties', () => {
     );
   });
 
-  it('decays release velocity to zero after idle pause and keeps finite values before it', () => {
-    fc.assert(
+  it('decays release velocity to zero after idle pause and keeps finite values before it', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: -10, max: 10, noNaN: false }),
         fc.integer({ min: 0, max: 500 }),

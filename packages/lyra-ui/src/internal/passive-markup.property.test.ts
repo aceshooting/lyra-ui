@@ -195,10 +195,10 @@ function compare(markup: string): { readonly rendered: number; readonly elements
 const TIMEOUT = 30_000;
 
 /** Runs `markups` and proves the property compared enough drawings whose references multiply work. */
-function assertNeverUndercounts(markups: fc.Arbitrary<string>): void {
+async function assertNeverUndercounts(markups: fc.Arbitrary<string>): Promise<void> {
   let compared = 0;
   let multiplied = 0;
-  fc.assert(fc.property(markups, (markup) => {
+  await fc.assert(fc.property(markups, (markup) => {
     const result = compare(markup);
     if (!result) return;
     compared++;
@@ -213,26 +213,26 @@ const rects = (count: number): string => '<rect/>'.repeat(count);
 const definitions = `<linearGradient id="g0"><stop offset="0"/></linearGradient>${
   levels(LEVELS, '').map((level) => `<pattern id="p${level}">${rects(3)}</pattern><marker id="m${level}">${rects(3)}</marker>`).join('')}`;
 
-it('never charges less than the browser renders for a random drawing', function () {
+it('never charges less than the browser renders for a random drawing', async function () {
   this.timeout(TIMEOUT);
-  assertNeverUndercounts(drawing);
+  await assertNeverUndercounts(drawing);
 });
 
-it('never charges less than the browser renders for paint and markers passed down a group', function () {
+it('never charges less than the browser renders for paint and markers passed down a group', async function () {
   this.timeout(TIMEOUT);
   const paint = fc.constantFrom('url(#p0)', 'url(#g0)', 'none', 'red', 'initial', 'transparent', 'var(--paint)', ...KEEP, ...KEEP);
   const marker = fc.constantFrom('url(#m0)', 'none', 'initial', 'var(--marker)', ...KEEP, ...KEEP);
   const child = fc.record({ fill: paint, stroke: paint, mid: marker, segments: fc.integer({ min: 3, max: 8 }) })
     .map(({ fill, stroke, mid, segments }) => `<path fill="${fill}" stroke="${stroke}" marker-mid="${mid}" d="M0 0${'h1'.repeat(segments)}"/>`);
-  assertNeverUndercounts(fc.record({ fill: fc.constantFrom('url(#p1)', 'none'), mid: fc.constantFrom('url(#m1)', 'none'), nested: paint, children: fc.array(child, { minLength: 1, maxLength: 5 }) })
+  await assertNeverUndercounts(fc.record({ fill: fc.constantFrom('url(#p1)', 'none'), mid: fc.constantFrom('url(#m1)', 'none'), nested: paint, children: fc.array(child, { minLength: 1, maxLength: 5 }) })
     .map(({ fill, mid, nested, children }) => `<svg><defs>${definitions}</defs><g fill="${fill}" marker-mid="${mid}"><g stroke="${nested}">${children.join('')}</g></g></svg>`));
 });
 
-it('never charges less than the browser renders for a <use> with two href targets', function () {
+it('never charges less than the browser renders for a <use> with two href targets', async function () {
   this.timeout(TIMEOUT);
   const shapes = fc.record({ plain: fc.integer({ min: 0, max: 6 }), paths: fc.integer({ min: 0, max: 4 }), segments: fc.integer({ min: 2, max: 8 }) })
     .map(({ plain, paths, segments }) => `${'<g></g>'.repeat(plain)}${`<path d="M0 0${'v1'.repeat(segments)}"/>`.repeat(paths)}`);
-  assertNeverUndercounts(fc.record({ first: shapes, second: shapes, fill: fc.constantFrom('url(#p0)', 'none'), mid: fc.constantFrom('url(#m0)', 'none'), swap: fc.boolean() })
+  await assertNeverUndercounts(fc.record({ first: shapes, second: shapes, fill: fc.constantFrom('url(#p0)', 'none'), mid: fc.constantFrom('url(#m0)', 'none'), swap: fc.boolean() })
     .map(({ first, second, fill, mid, swap }) => {
       const [href, xlink] = swap ? ['#b', '#a'] : ['#a', '#b'];
       return `<svg><defs>${definitions}<g id="a">${first}</g><g id="b">${second}</g></defs><use href="${href}" xlink:href="${xlink}" fill="${fill}" marker-mid="${mid}"/></svg>`;

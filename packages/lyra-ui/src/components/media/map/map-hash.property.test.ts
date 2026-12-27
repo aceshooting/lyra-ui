@@ -14,8 +14,8 @@ const cameras = fc.record({
 const unrelatedTokens = fc.array(fc.stringMatching(/^[a-z][a-z0-9_-]{0,8}(?:=[a-z0-9]{0,6})?$/u).filter(token => token.split('=')[0] !== 'map'), { maxLength: 6 });
 
 describe('map hash properties', () => {
-  it('reads back exactly the camera it wrote, for the named and the unnamed field', () => {
-    fc.assert(fc.property(cameras, fc.constantFrom<unknown>(true, 'view', MAP_HASH_UNNAMED), (camera, option) => {
+  it('reads back exactly the camera it wrote, for the named and the unnamed field', async () => {
+    await fc.assert(fc.property(cameras, fc.constantFrom<unknown>(true, 'view', MAP_HASH_UNNAMED), (camera, option) => {
       const written = replaceMapHash('', option, camera);
       expect(written.status).to.equal('written');
       const read = readMapHash(written.fragment, option);
@@ -29,8 +29,8 @@ describe('map hash properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps every unrelated field in order and restores the original fragment on removal', () => {
-    fc.assert(fc.property(unrelatedTokens, cameras, (tokens, camera) => {
+  it('keeps every unrelated field in order and restores the original fragment on removal', async () => {
+    await fc.assert(fc.property(unrelatedTokens, cameras, (tokens, camera) => {
       fc.pre(tokens.length !== 1 || tokens[0] !== '');
       const fragment = tokens.length ? `#${tokens.join('&')}` : '';
       const written = replaceMapHash(fragment, true, camera);
@@ -41,8 +41,8 @@ describe('map hash properties', () => {
     }), propertyRuns());
   });
 
-  it('answers any text with a status result and never throws', () => {
-    fc.assert(fc.property(fc.string({ maxLength: 200 }), cameras, fc.constantFrom<unknown>(true, 'view', MAP_HASH_UNNAMED, false, 7), (text, camera, option) => {
+  it('answers any text with a status result and never throws', async () => {
+    await fc.assert(fc.property(fc.string({ maxLength: 200 }), cameras, fc.constantFrom<unknown>(true, 'view', MAP_HASH_UNNAMED, false, 7), (text, camera, option) => {
       expect(['camera', 'none', 'invalid', 'disabled']).to.include(readMapHash(text, option).status);
       expect(['written', 'invalid', 'disabled']).to.include(replaceMapHash(text, option, camera).status);
       expect(['written', 'invalid', 'disabled']).to.include(removeMapHash(text, option).status);

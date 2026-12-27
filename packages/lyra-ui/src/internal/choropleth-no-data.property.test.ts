@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { projectChoroplethNoData } from './choropleth-no-data.js';
 
 describe('choropleth missing-data options', () => {
-  it('trims and bounds legend text while preserving safe paint values', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 550 }), size => {
+  it('trims and bounds legend text while preserving safe paint values', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 550 }), size => {
       const text = 'a'.repeat(size);
       const source = { color: 'red', strokeColor: 'blue', label: `  ${text}  ` };
       const style = projectChoroplethNoData(source);

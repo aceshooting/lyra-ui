@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { serialize, serializeFormData } from './form.js';
 
 describe('serializeFormData properties', () => {
-  it('keeps every value in order, arrays only for repeated keys', () => {
-    fc.assert(fc.property(
+  it('keeps every value in order, arrays only for repeated keys', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.tuple(fc.constantFrom('a', 'b', 'c', '__proto__', 'constructor'), fc.string()), { maxLength: 20 }),
       (entries) => {
         const formData = new FormData();

@@ -8,8 +8,8 @@ import { propertyRuns } from '../test/property-options.js';
 
 const inputs = fc.record({ nights: fc.integer({ min: 1, max: 29 }), travelers: fc.integer({ min: 1, max: 8 }), budgetCents: fc.integer({ min: 0, max: 10000000 }) }, { noNullPrototype: true });
 
-test('travel accounting and an added night obey the independent sample rates in whole cents', () => {
-  fc.assert(fc.property(inputs, ({ nights, travelers, budgetCents }) => {
+test('travel accounting and an added night obey the independent sample rates in whole cents', async () => {
+  await fc.assert(fc.property(inputs, ({ nights, travelers, budgetCents }) => {
     const budget = budgetCents / 100;
     const result = calculateTravelBudget({ nights, travelers, budget });
     const expected = nights * 95 + (nights + 1) * travelers * (28 + 8) + travelers * 45;
@@ -24,13 +24,13 @@ test('travel accounting and an added night obey the independent sample rates in 
   }), propertyRuns());
 });
 
-test('localized literal text cannot add nodes or change admitted scenario data', () => {
+test('localized literal text cannot add nodes or change admitted scenario data', async () => {
   const defaults = createGuidedDemo({ packageVersion: '1.0.0' });
   const labels = defaults.snapshot.labels;
   defaults.dispose();
   const literal = fc.array(fc.constantFrom('a', 'é', 'א', 'ع', '中', '🌦', '"', '\'', '<', '>', '&', '\\', '\n', '\r'), { maxLength: 40 })
     .map(units => `Text <input id="injected"/> ${units.join('')}`);
-  fc.assert(fc.property(literal, text => {
+  await fc.assert(fc.property(literal, text => {
     const demo = createGuidedDemo({ packageVersion: '1.0.0', localization: {
       locale: 'de-DE', direction: 'rtl', labels: { ...labels, markets: text, marketsReply: text, cityLisbon: text },
     } });

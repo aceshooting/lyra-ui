@@ -11,8 +11,8 @@ const operation = fc.record({
 });
 
 describe('map scene position registry properties', () => {
-  it('matches an independent changed-position model across replacement, removal and reappearance', () => {
-    fc.assert(fc.property(fc.array(operation, { minLength: 1, maxLength: 24 }), operations => {
+  it('matches an independent changed-position model across replacement, removal and reappearance', async () => {
+    await fc.assert(fc.property(fc.array(operation, { minLength: 1, maxLength: 24 }), operations => {
       const h = sceneSourceHarness();
       const registry = createMapScenePositionRegistry({ connection: h.connection, sources: h.sources, isCurrent: h.isCurrent });
       const source = { format: 'glb' as const, bytes: new Uint8Array([1]) };
@@ -55,8 +55,8 @@ describe('map scene position registry properties', () => {
     }), propertyRuns());
   });
 
-  it('leaves an unchanged target revision stable through arbitrary unrelated moves', () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: -170, max: 170 }), { minLength: 1, maxLength: 24 }), moves => {
+  it('leaves an unchanged target revision stable through arbitrary unrelated moves', async () => {
+    await fc.assert(fc.property(fc.array(fc.integer({ min: -170, max: 170 }), { minLength: 1, maxLength: 24 }), moves => {
       const h = sceneSourceHarness();
       const registry = createMapScenePositionRegistry({ connection: h.connection, sources: h.sources, isCurrent: h.isCurrent });
       const commit = (longitude: number) => registry.commit(stageMapSceneAdmission({
@@ -79,8 +79,8 @@ describe('map scene position registry properties', () => {
     }), propertyRuns());
   });
 
-  it('never lets obsolete candidates overwrite newer accepted facts or retain their provisional backing', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 32 }), fc.integer({ min: -170, max: 170 }), (length, longitude) => {
+  it('never lets obsolete candidates overwrite newer accepted facts or retain their provisional backing', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 32 }), fc.integer({ min: -170, max: 170 }), (length, longitude) => {
       const h = sceneSourceHarness();
       const registry = createMapScenePositionRegistry({ connection: h.connection, sources: h.sources, isCurrent: h.isCurrent });
       const stale = stageMapSceneAdmission({ objects: [sceneModel('target', { format: 'glb', bytes: new Uint8Array(length) })] }, {

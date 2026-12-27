@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { defaultEditorSettings, editorImageGeometry, renderEditorImage } from './image-editor-pixels.js';
 
 describe('image editor pixels', () => {
-  it('keeps the oriented crop inside the image and limits preview dimensions', () => {
-    fc.assert(
+  it('keeps the oriented crop inside the image and limits preview dimensions', async () => {
+    await fc.assert(
       fc.property(
         fc.record({
           width: fc.integer({ min: 1, max: 6000 }),

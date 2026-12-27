@@ -17,12 +17,11 @@ import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../i
 import { normalizeSourcePageNumber, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { normalizeGraphModel, type NormalizedGraphModel } from './graph-model.js';
+import { isSourceRecordKey, normalizeGraphModel, type NormalizedGraphModel } from './graph-model.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { type GraphSourceValue, type GraphSourceRecord, graphSourceField, graphSourceRows } from './graph-source-rows.js';
 import type { GraphHost, GraphMessages, GraphSource } from './graph-host.js';
-import { isSourceRecordKey } from './graph-source-navigator.js';
 import type {
   GraphSourceBridgeState,
   GraphSourceCompositionProfile,
@@ -101,8 +100,14 @@ export class GraphSourceRuntime {
   }
 
   onCompositionChanged(): void {
+    if (this.#profile) this.bridge.sourceNavigation++;
+    this.applyPendingComposition();
+  }
+
+  /** Applies a composition set before this code loaded. Requests made since then stay current. */
+  applyPendingComposition(): void {
     const profile = this.#profile;
-    if (profile) this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, search: profile.search, nodeTypes: profile.nodeTypes });
+    if (profile) this.#applySourceQuery({ ...EMPTY_SOURCE_QUERY, search: profile.search, nodeTypes: profile.nodeTypes });
     this.host.requestUpdate('sourceState', null);
   }
 
@@ -319,6 +324,10 @@ export class GraphSourceRuntime {
 
   #setSourceQuery(query: LyraGraphSourceQuery): void {
     this.bridge.sourceNavigation++;
+    this.#applySourceQuery(query);
+  }
+
+  #applySourceQuery(query: LyraGraphSourceQuery): void {
     this.#sourceQuery = Object.freeze({ ...query, nodeTypes: Object.freeze([...query.nodeTypes]) });
     this.#sourceSyncing = true;
     this.host.sourcePageNumber = 1;

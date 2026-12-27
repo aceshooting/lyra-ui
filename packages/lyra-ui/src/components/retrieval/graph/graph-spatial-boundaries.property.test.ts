@@ -48,8 +48,8 @@ describe('graph spatial projection boundaries', () => {
     expect(new SpatialHitIndex(scene).hit(middle.x, middle.y)?.id).to.equal('loop');
   });
 
-  it('clips links that emerge from behind the eye to finite positive-depth geometry', () => {
-    fc.assert(fc.property(fc.integer({ min: 50, max: 1000 }), fc.integer({ min: 1, max: 200 }), (distance, behind) => {
+  it('clips links that emerge from behind the eye to finite positive-depth geometry', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 50, max: 1000 }), fc.integer({ min: 1, max: 200 }), (distance, behind) => {
       const view = { ...camera, distance };
       const scene = projectSpatialScene([
         node('behind', -20, 0, distance + behind), node('visible', 20, 0, 0),

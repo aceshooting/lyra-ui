@@ -17,8 +17,8 @@ function pair(first: SyntheticPosition, last: SyntheticPosition, missingLower = 
   };
 }
 
-it('keeps every nearby finite relay interpolation inside its authored endpoint bounds', () => {
-  fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 0, max: 1000 }), (a, b, thousandths) => {
+it('keeps every nearby finite relay interpolation inside its authored endpoint bounds', async () => {
+  await fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 0, max: 1000 }), (a, b, thousandths) => {
     const first = position(a), last = position(b), fixture = pair(first, last), instant = 1000 + thousandths * 10;
     const frame = deriveNetworkFrame(fixture, instant, { reducedMotion: false });
     const current = frame.nodes[0]?.position;
@@ -36,8 +36,8 @@ it('keeps every nearby finite relay interpolation inside its authored endpoint b
   }), propertyRuns());
 });
 
-it('never fills a missing lower observation or interpolates toward a missing upper endpoint', () => {
-  fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 1, max: 9999 }), (a, b, elapsed) => {
+it('never fills a missing lower observation or interpolates toward a missing upper endpoint', async () => {
+  await fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 1, max: 9999 }), (a, b, elapsed) => {
     const first = position(a), last = position(b), instant = 1000 + elapsed;
     const absent = deriveNetworkFrame(pair(first, last, true, false), instant, { reducedMotion: false });
     expect(absent.nodes[0]?.position).to.equal(undefined); expect(absent.nodes[0]?.status).to.equal('missing');
@@ -57,8 +57,8 @@ it('never fills a missing lower observation or interpolates toward a missing upp
   }), propertyRuns());
 });
 
-it('holds reduced-motion positions and reproduces prior frames after arbitrary seek order', () => {
-  fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 1, max: 9999 }), (a, b, elapsed) => {
+it('holds reduced-motion positions and reproduces prior frames after arbitrary seek order', async () => {
+  await fc.assert(fc.property(coordinates, coordinates, fc.integer({ min: 1, max: 9999 }), (a, b, elapsed) => {
     const first = position(a), last = position(b), fixture = pair(first, last), instant = 1000 + elapsed;
     const before = deriveNetworkFrame(fixture, instant, { reducedMotion: true });
     deriveNetworkFrame(fixture, 11000, { reducedMotion: false });

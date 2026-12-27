@@ -10,8 +10,8 @@ import {
 
 describe('agent stream ownership across accepted events', () => {
   for (const type of ['message-part-upsert', 'message-part-delta'] as const) {
-    it(`keeps a legacy plain body when ${type} introduces the first structured part`, () => {
-      fc.assert(fc.property(
+    it(`keeps a legacy plain body when ${type} introduces the first structured part`, async () => {
+      await fc.assert(fc.property(
         fc.string({ maxLength: 40 }), fc.string({ maxLength: 40 }),
         (body, text) => {
           const initial = reduceAgentStream(createAgentStreamState(), {
@@ -86,8 +86,8 @@ describe('agent stream ownership across accepted events', () => {
     expect(initial.messages).to.have.length(1);
   });
 
-  it('rejects malformed per-part interruption records without replacing the accepted part', () => {
-    fc.assert(fc.property(
+  it('rejects malformed per-part interruption records without replacing the accepted part', async () => {
+    await fc.assert(fc.property(
       fc.string({ maxLength: 40 }),
       fc.constantFrom(null, {}, { resumable: 'yes' }, { resumable: true, reason: 4 }),
       (text, interruption) => {

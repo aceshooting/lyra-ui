@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { offsetReader } from '../../../internal/zoned-calendar-day.js';
 import { calendarTicks, resolveChartTimeZone } from './lite-chart-calendar-ticks.js';
 
-it('keeps bounded, ordered ticks on UTC calendar boundaries within the domain', () => {
-  fc.assert(fc.property(fc.integer({ min: -2e8, max: 2e8 }), fc.integer({ min: 0, max: 10_000 }),
+it('keeps bounded, ordered ticks on UTC calendar boundaries within the domain', async () => {
+  await fc.assert(fc.property(fc.integer({ min: -2e8, max: 2e8 }), fc.integer({ min: 0, max: 10_000 }),
     fc.integer({ min: 1, max: 20 }), fc.constantFrom('hour', 'day', 'month') as fc.Arbitrary<'hour' | 'day' | 'month'>,
     (startHour, hours, limit, unit) => {
       const min = startHour * 3_600_000;
@@ -33,8 +33,8 @@ it('distinguishes hourly ticks that land at the same time on successive dates', 
 
 const zones = ['America/New_York', 'Europe/Berlin', 'Asia/Beirut', 'Asia/Kolkata', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Pacific/Apia'];
 
-it('starts every zoned tick exactly where its wall-clock hour, day or month begins, across transitions', () => {
-  fc.assert(fc.property(fc.integer({ min: 0, max: 5e5 }), fc.integer({ min: 0, max: 10_000 }),
+it('starts every zoned tick exactly where its wall-clock hour, day or month begins, across transitions', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 5e5 }), fc.integer({ min: 0, max: 10_000 }),
     fc.integer({ min: 1, max: 20 }), fc.constantFrom('hour', 'day', 'month') as fc.Arbitrary<'hour' | 'day' | 'month'>,
     fc.constantFrom(...zones), (startHour, hours, limit, unit, zone) => {
       const min = startHour * 3_600_000 + 17 * 60_000;

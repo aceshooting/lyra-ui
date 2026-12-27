@@ -11,14 +11,14 @@ const matrix = fc
   .filter((rows) => rows.length === 0 || !(rows[rows.length - 1]!.length === 1 && rows[rows.length - 1]![0] === ''));
 
 describe('data grid clipboard properties', () => {
-  it('parses serialized TSV back to the same matrix', () => {
-    fc.assert(fc.property(matrix, (rows) => {
+  it('parses serialized TSV back to the same matrix', async () => {
+    await fc.assert(fc.property(matrix, (rows) => {
       expect(parseTsv(serializeTsv(rows))).to.deep.equal(rows);
     }), propertyRuns());
   });
 
-  it('accepts a trailing row terminator', () => {
-    fc.assert(fc.property(matrix.filter((rows) => rows.length > 0), (rows) => {
+  it('accepts a trailing row terminator', async () => {
+    await fc.assert(fc.property(matrix.filter((rows) => rows.length > 0), (rows) => {
       expect(parseTsv(`${serializeTsv(rows)}\r\n`)).to.deep.equal(rows);
     }), propertyRuns());
   });

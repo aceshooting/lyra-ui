@@ -20,8 +20,8 @@ function referenceLcsLength(a: readonly string[], b: readonly string[]): number 
 const lineArb = fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f', '', 'line-1');
 
 describe('computeLineDiff properties', () => {
-  it('reconstructs both inputs and matches the exact LCS edit distance', () => {
-    fc.assert(
+  it('reconstructs both inputs and matches the exact LCS edit distance', async () => {
+    await fc.assert(
       fc.property(
         fc.array(lineArb, { maxLength: 32 }),
         fc.array(lineArb, { maxLength: 32 }),
@@ -39,9 +39,9 @@ describe('computeLineDiff properties', () => {
     );
   });
 
-  it('reconstructs exact line text from computeInlineWordDiff segments', () => {
+  it('reconstructs exact line text from computeInlineWordDiff segments', async () => {
     const wordArb = fc.constantFrom('alpha', 'beta', 'gamma', 'delta', ' ', '(', ')', ',', '123');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(wordArb, { minLength: 1, maxLength: 16 }).map((parts) => parts.join('')),
         fc.array(wordArb, { minLength: 1, maxLength: 16 }).map((parts) => parts.join('')),
@@ -68,8 +68,8 @@ describe('computeLineDiff properties', () => {
     expect(ops!.filter((op) => op.type !== 'remove').map((op) => op.text)).to.deep.equal(newLines);
   });
 
-  it('matches exact LCS on large interned inputs with repeated tokens and enforces maxSteps', () => {
-    fc.assert(
+  it('matches exact LCS on large interned inputs with repeated tokens and enforces maxSteps', async () => {
+    await fc.assert(
       fc.property(
         fc.array(lineArb, { minLength: 35, maxLength: 75 }),
         fc.array(lineArb, { minLength: 35, maxLength: 75 }),

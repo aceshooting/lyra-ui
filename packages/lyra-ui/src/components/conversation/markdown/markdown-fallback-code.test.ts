@@ -177,9 +177,9 @@ describe('Markdown fallback scanner contract', () => {
     for (const [line, expected] of table) expect(matchMarkdownFenceLine(line), JSON.stringify(line)).to.deep.equal(expected);
   });
 
-  it('agrees with the one-shot segmentation for every prefix of random documents (oracle property)', () => {
+  it('agrees with the one-shot segmentation for every prefix of random documents (oracle property)', async () => {
     const piece = fc.constantFrom('prose ', 'عربي ', '`x`', '``a`b``', '`', '\\`', '\n', '```js\n', '```\n', '~~~\n', '    ', '> ', '- ', '\r\n');
-    fc.assert(fc.property(fc.array(piece, { maxLength: 40 }), fc.array(fc.nat(8), { maxLength: 40 }), (pieces, splits) => {
+    await fc.assert(fc.property(fc.array(piece, { maxLength: 40 }), fc.array(fc.nat(8), { maxLength: 40 }), (pieces, splits) => {
       const source = pieces.join('');
       const scanner = new MarkdownFallbackCodeScanner();
       let at = 0;

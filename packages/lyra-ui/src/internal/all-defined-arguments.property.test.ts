@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { ALL_DEFINED_DEFAULT_TIMEOUT, normalizeAllDefinedArguments } from './all-defined-arguments.js';
 
 describe('normalizeAllDefinedArguments properties', () => {
-  it('keeps every root-shaped call in the root form', () => {
-    fc.assert(fc.property(
+  it('keeps every root-shaped call in the root form', async () => {
+    await fc.assert(fc.property(
       fc.constantFrom(undefined, null, document, document.body, 'x', 3),
       fc.option(fc.record({ maxPasses: fc.integer({ min: 1, max: 9 }) }), { nil: undefined }),
       (first, second) => {
@@ -16,8 +16,8 @@ describe('normalizeAllDefinedArguments properties', () => {
     ), propertyRuns());
   });
 
-  it('normalizes additionalElements to a unique lowercase list and validates the timeout', () => {
-    fc.assert(fc.property(
+  it('normalizes additionalElements to a unique lowercase list and validates the timeout', async () => {
+    await fc.assert(fc.property(
       fc.oneof(fc.string(), fc.array(fc.string())),
       fc.option(fc.oneof(fc.integer({ min: 0, max: 10_000 }), fc.constant(Infinity), fc.constant(-1), fc.constant(NaN)), { nil: undefined }),
       (additionalElements, timeout) => {

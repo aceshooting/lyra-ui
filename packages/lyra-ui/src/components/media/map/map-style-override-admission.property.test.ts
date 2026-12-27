@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { projectMapStyleOverrides } from './map-style-override-admission.js';
 
 describe('expanded style override admission properties', () => {
-  it('preserves every bounded root entry without widening authored input or expression limits', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 1025 }), fc.boolean(), (count, append) => {
+  it('preserves every bounded root entry without widening authored input or expression limits', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 1025 }), fc.boolean(), (count, append) => {
       const input = Array.from({ length: count }, (_, index) => ({ layerId: `layer-${index}`, before: append ? null : 'labels' }));
       const expanded = projectMapStyleOverrides(input, true);
       expect(expanded !== undefined).to.equal(count <= 1024);
@@ -18,8 +18,8 @@ describe('expanded style override admission properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects an inaccessible root entry without invoking it or truncating to valid siblings', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1024 }), fc.nat(), (count, chosen) => {
+  it('rejects an inaccessible root entry without invoking it or truncating to valid siblings', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1024 }), fc.nat(), (count, chosen) => {
       const input = Array.from({ length: count }, (_, index) => ({ layerId: `layer-${index}` }));
       let reads = 0;
       Object.defineProperty(input, String(chosen % count), { enumerable: true, get() { reads += 1; return { layerId: 'inaccessible' }; } });

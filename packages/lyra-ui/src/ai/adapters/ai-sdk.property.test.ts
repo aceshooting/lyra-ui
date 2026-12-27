@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../test/property-options.js';
 import { adaptAiSdkMessage } from './ai-sdk.js';
 
-it('documented undefined SDK optionals have exactly the same meaning as absent optionals', () => {
-  fc.assert(fc.property(
+it('documented undefined SDK optionals have exactly the same meaning as absent optionals', async () => {
+  await fc.assert(fc.property(
     fc.dictionary(fc.stringMatching(/^[a-z]{1,8}$/u), fc.oneof(
       fc.string({ maxLength: 40 }), fc.integer(), fc.boolean(), fc.constant(null),
     ), { maxKeys: 6 }),

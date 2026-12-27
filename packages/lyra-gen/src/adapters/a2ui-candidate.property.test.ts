@@ -30,8 +30,8 @@ function freeze(value: object): void {
   Object.freeze(value);
 }
 
-test('candidate graphs preserve declared child targets, literal identities and frozen input', () => {
-  fc.assert(fc.property(graph, ([roles, settings, property]) => {
+test('candidate graphs preserve declared child targets, literal identities and frozen input', async () => {
+  await fc.assert(fc.property(graph, ([roles, settings, property]) => {
     const components = Object.fromEntries(roles.map(([name], index) => {
       const setting = settings[index]!;
       return [name, { ...component, properties: { [property]: { type: 'string' } },
@@ -73,8 +73,8 @@ test('candidate graphs preserve declared child targets, literal identities and f
   }), propertyRuns());
 });
 
-test('direct candidate export rejects prototype-related properties without changing its input', () => {
-  fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'prototype', '__PROTO__', 'Constructor', 'PROTOTYPE'), fc.constantFrom('string', 'number', 'boolean'), (key, type) => {
+test('direct candidate export rejects prototype-related properties without changing its input', async () => {
+  await fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'prototype', '__PROTO__', 'Constructor', 'PROTOTYPE'), fc.constantFrom('string', 'number', 'boolean'), (key, type) => {
     const input = catalog({ item: { ...component, properties: Object.fromEntries([[key, { type }]]) } });
     const before = JSON.stringify(input);
     freeze(input);
@@ -83,8 +83,8 @@ test('direct candidate export rejects prototype-related properties without chang
   }), propertyRuns());
 });
 
-test('distinct roles that would share a wire identity are rejected', () => {
-  fc.assert(fc.property(letters, letters, (left, right) => {
+test('distinct roles that would share a wire identity are rejected', async () => {
+  await fc.assert(fc.property(letters, letters, (left, right) => {
     const input = catalog(Object.fromEntries([[`${left}-${right}`, component], [`${left}_${right}`, component]]));
     assert.equal(Object.keys(input.components).length, 2);
     const before = JSON.stringify(input);
@@ -93,8 +93,8 @@ test('distinct roles that would share a wire identity are rejected', () => {
   }), propertyRuns());
 });
 
-test('invalid identifiers and reserved protocol properties are rejected', () => {
-  fc.assert(fc.property(letters, fc.constantFrom('role', 'property'), fc.constantFrom('.', '/', ' ', '😀'), fc.constantFrom('id', 'component', 'children', 'action', 'checks'), (name, target, separator, reserved) => {
+test('invalid identifiers and reserved protocol properties are rejected', async () => {
+  await fc.assert(fc.property(letters, fc.constantFrom('role', 'property'), fc.constantFrom('.', '/', ' ', '😀'), fc.constantFrom('id', 'component', 'children', 'action', 'checks'), (name, target, separator, reserved) => {
     const invalid = `${name}${separator}${name}`;
     const input = target === 'role' ? catalog(Object.fromEntries([[invalid, component]]))
       : catalog({ item: { ...component, properties: Object.fromEntries([[invalid, { type: 'string' }]]) } });
@@ -105,8 +105,8 @@ test('invalid identifiers and reserved protocol properties are rejected', () => 
   }), propertyRuns());
 });
 
-test('restricted children cannot refer outside the exported catalog', () => {
-  fc.assert(fc.property(letters, fc.array(fc.constantFrom('parent', 'child'), { maxLength: 6 }), (suffix, extra) => {
+test('restricted children cannot refer outside the exported catalog', async () => {
+  await fc.assert(fc.property(letters, fc.array(fc.constantFrom('parent', 'child'), { maxLength: 6 }), (suffix, extra) => {
     const missing = `missing-${suffix}`;
     const input = catalog({ parent: { ...component, children: ['child', ...extra, missing] }, child: component });
     assert.equal(Object.hasOwn(input.components, missing), false);

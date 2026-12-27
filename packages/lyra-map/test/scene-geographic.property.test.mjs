@@ -20,8 +20,8 @@ function cartesian(position) {
   return [radius * Math.cos(lat) * Math.cos(lng), radius * Math.cos(lat) * Math.sin(lng), radius * Math.sin(lat)];
 }
 
-test('ENU conversion preserves the rigid Cartesian offset in an independent spherical oracle', () => {
-  fc.assert(fc.property(positions, fc.tuple(scalar(-10000, 10000), scalar(-10000, 10000), scalar(-1000, 1000)), (origin, point) => {
+test('ENU conversion preserves the rigid Cartesian offset in an independent spherical oracle', async () => {
+  await fc.assert(fc.property(positions, fc.tuple(scalar(-10000, 10000), scalar(-10000, 10000), scalar(-1000, 1000)), (origin, point) => {
     const [lng, lat] = origin.lngLat.map(value => value * Math.PI / 180);
     const [east, north, up] = point;
     const base = cartesian(origin);
@@ -37,8 +37,8 @@ test('ENU conversion preserves the rigid Cartesian offset in an independent sphe
   }), runs);
 });
 
-test('tile encoding retains meter altitude and agrees with the inverse Mercator latitude', () => {
-  fc.assert(fc.property(positions, value => {
+test('tile encoding retains meter altitude and agrees with the inverse Mercator latitude', async () => {
+  await fc.assert(fc.property(positions, value => {
     const [x, y, z] = geographicToTile(value, root);
     assert.equal(z, value.altitude);
     near(x / 8192 * 360 - 180, value.lngLat[0], 1e-10);

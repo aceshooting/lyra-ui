@@ -17,8 +17,8 @@ const latitude = fc.double({ min: -80, max: 80, noNaN: true });
 const globeAdjustment = (value: number) => Math.log2(Math.cos(Math.min(Math.abs(value), 85.051129) * Math.PI / 180));
 
 describe('camera follow pure data properties', () => {
-  it('keeps equivalent whole-turn bearings identical in either follow mode', () => {
-    fc.assert(fc.property(fc.integer({ min: -179, max: 179 }), fc.integer({ min: -10000, max: 10000 }),
+  it('keeps equivalent whole-turn bearings identical in either follow mode', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -179, max: 179 }), fc.integer({ min: -10000, max: 10000 }),
       fc.constantFrom('ground', 'geographic-visual'), (bearing, turns, mode) => {
         const input = { objectId: 'target', mode, bearing: bearing + turns * 360 };
         const result = admitMapCameraFollowOptions(input);
@@ -29,24 +29,24 @@ describe('camera follow pure data properties', () => {
       }), propertyRuns());
   });
 
-  it('admits inward normalized globe domains across latitude and positive transitions', () => {
-    fc.assert(fc.property(latitude, fc.double({ min: 4.1, max: 19.9, noNaN: true }),
+  it('admits inward normalized globe domains across latitude and positive transitions', async () => {
+    await fc.assert(fc.property(latitude, fc.double({ min: 4.1, max: 19.9, noNaN: true }),
       fc.double({ min: 0.001, max: 1, noNaN: true }), (latitude, normalizedZoom, projectionTransition) => {
         const input = { ...facts(), latitude, zoom: normalizedZoom + globeAdjustment(latitude), projectionTransition };
         expect(admitMapCameraFollowProfile(input)).to.deep.equal({ status: 'admitted', helper: 'globe' });
       }), propertyRuns());
   });
 
-  it('refuses raw-in-range cameras outside the normalized globe domain', () => {
-    fc.assert(fc.property(latitude, fc.boolean(), (latitude, upper) => {
+  it('refuses raw-in-range cameras outside the normalized globe domain', async () => {
+    await fc.assert(fc.property(latitude, fc.boolean(), (latitude, upper) => {
       const normalizedZoom = upper ? 20.25 : 3.75;
       const input = { ...facts(), latitude, zoom: normalizedZoom + globeAdjustment(latitude) };
       expect(admitMapCameraFollowProfile(input)).to.deep.equal({ status: 'unavailable', reason: 'camera-domain' });
     }), propertyRuns());
   });
 
-  it('uses raw mercator zoom while independently enforcing allocation, pitch and conditional stop capability', () => {
-    fc.assert(fc.property(latitude, fc.double({ min: 4.1, max: 19.9, noNaN: true }), allocation, allocation,
+  it('uses raw mercator zoom while independently enforcing allocation, pitch and conditional stop capability', async () => {
+    await fc.assert(fc.property(latitude, fc.double({ min: 4.1, max: 19.9, noNaN: true }), allocation, allocation,
       fc.double({ min: 0, max: 60, noNaN: true }), (latitude, zoom, width, height, pitch) => {
         const input = { ...facts(), latitude, zoom, width, height, pitch, projectionTransition: 0, canStop: false };
         expect(admitMapCameraFollowProfile(input)).to.deep.equal({ status: 'admitted', helper: 'mercator' });
@@ -56,8 +56,8 @@ describe('camera follow pure data properties', () => {
       }), propertyRuns());
   });
 
-  it('never emits a nonfinite or over-budget pixel correction for finite projected points', () => {
-    fc.assert(fc.property(finite, finite, allocation, allocation, (x, y, width, height) => {
+  it('never emits a nonfinite or over-budget pixel correction for finite projected points', async () => {
+    await fc.assert(fc.property(finite, finite, allocation, allocation, (x, y, width, height) => {
       const attempt = createMapCameraFollowAttempt();
       const result = observeMapCameraFollowAttempt(attempt, { frame: 0, point: [x, y], width, height });
       expect(Object.isFrozen(result.attempt)).to.equal(true);
@@ -75,8 +75,8 @@ describe('camera follow pure data properties', () => {
     }), propertyRuns());
   });
 
-  it('does not consume correction or nonimprovement budget on duplicate and older frames', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1000000 }), allocation, allocation, (frame, width, height) => {
+  it('does not consume correction or nonimprovement budget on duplicate and older frames', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1000000 }), allocation, allocation, (frame, width, height) => {
       const first = observeMapCameraFollowAttempt(createMapCameraFollowAttempt(), {
         frame, point: [width, height], width, height,
       });
@@ -91,8 +91,8 @@ describe('camera follow pure data properties', () => {
     }), propertyRuns());
   });
 
-  it('caps improving attempts at four corrections or one reduced-motion correction and stays terminal', () => {
-    fc.assert(fc.property(fc.boolean(), allocation, allocation, (reducedMotion, width, height) => {
+  it('caps improving attempts at four corrections or one reduced-motion correction and stays terminal', async () => {
+    await fc.assert(fc.property(fc.boolean(), allocation, allocation, (reducedMotion, width, height) => {
       let attempt = createMapCameraFollowAttempt({ reducedMotion });
       const maximum = reducedMotion ? 1 : 4;
       let emitted = 0;
@@ -114,8 +114,8 @@ describe('camera follow pure data properties', () => {
     }), propertyRuns());
   });
 
-  it('terminates two consecutive nonimprovements and never restarts a centered attempt', () => {
-    fc.assert(fc.property(allocation, allocation, (width, height) => {
+  it('terminates two consecutive nonimprovements and never restarts a centered attempt', async () => {
+    await fc.assert(fc.property(allocation, allocation, (width, height) => {
       let attempt = createMapCameraFollowAttempt();
       for (let frame = 0; frame < 3; frame++) {
         attempt = observeMapCameraFollowAttempt(attempt, { frame, point: [width, height], width, height }).attempt;

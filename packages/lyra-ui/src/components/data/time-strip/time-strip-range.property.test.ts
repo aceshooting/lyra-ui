@@ -5,8 +5,8 @@ import { clipTimeStripRange, packTimeStripLanes } from './time-strip-range.js';
 
 const coordinate = fc.integer({ min: -10_000, max: 10_000 });
 
-it('clips intervals to the intersection and represents it by bounded axis fractions', () => {
-  fc.assert(fc.property(coordinate, coordinate, coordinate, coordinate, (start, end, lower, upper) => {
+it('clips intervals to the intersection and represents it by bounded axis fractions', async () => {
+  await fc.assert(fc.property(coordinate, coordinate, coordinate, coordinate, (start, end, lower, upper) => {
     const min = Math.min(lower, upper);
     const max = Math.max(lower, upper);
     const clipped = clipTimeStripRange(start, end, min, max);
@@ -26,8 +26,8 @@ it('clips intervals to the intersection and represents it by bounded axis fracti
   }), propertyRuns());
 });
 
-it('preserves placement when translating and uniformly scaling the axis', () => {
-  fc.assert(fc.property(coordinate, coordinate, fc.integer({ min: 1, max: 10_000 }),
+it('preserves placement when translating and uniformly scaling the axis', async () => {
+  await fc.assert(fc.property(coordinate, coordinate, fc.integer({ min: 1, max: 10_000 }),
     fc.integer({ min: 1, max: 100 }), (anchor, shift, duration, scale) => {
       const start = anchor + duration / 4;
       const end = start + duration / 2;
@@ -59,9 +59,9 @@ it('retains placement when the domain span exceeds the finite number range', () 
   });
 });
 
-it('packs each sorted interval into the first reusable lane, including ties and touching endpoints', () => {
+it('packs each sorted interval into the first reusable lane, including ties and touching endpoints', async () => {
   const ranges = fc.array(fc.record({ start: fc.integer({ min: 0, max: 40 }), duration: fc.integer({ min: 1, max: 40 }) }));
-  fc.assert(fc.property(ranges, intervals => {
+  await fc.assert(fc.property(ranges, intervals => {
     const rows = intervals.map(({ start, duration }) => ({ range: { start, end: start + duration } }))
       .sort((a, b) => a.range.start - b.range.start);
     const ends: number[] = [];

@@ -8,8 +8,8 @@ import type { LyraGenCatalog } from './types.js';
 const catalog: LyraGenCatalog = { id: 'template-property', version: '1', components: { text: { tag: 'p', properties: {}, text: true } } };
 const template = { id: 'rows', key: '/id', root: { id: 'label', type: 'text' }, values: { label: { text: '/label' } } };
 
-test('permuting explicit integer keys retains identities and correctly paired values', () => {
-  fc.assert(fc.property(fc.uniqueArray(fc.integer({ min: -1000, max: 1000 }), { maxLength: 20 }), keys => {
+test('permuting explicit integer keys retains identities and correctly paired values', async () => {
+  await fc.assert(fc.property(fc.uniqueArray(fc.integer({ min: -1000, max: 1000 }), { maxLength: 20 }), keys => {
     const rows = keys.map(id => ({ id, label: `Value ${id}` }));
     const first = expandTemplate(template, rows, catalog);
     assert.equal(first.ok, true);
@@ -25,8 +25,8 @@ test('permuting explicit integer keys retains identities and correctly paired va
   }), propertyRuns());
 });
 
-test('duplicating any explicit key rejects the entire expansion', () => {
-  fc.assert(fc.property(fc.integer({ min: -1000, max: 1000 }), key => {
+test('duplicating any explicit key rejects the entire expansion', async () => {
+  await fc.assert(fc.property(fc.integer({ min: -1000, max: 1000 }), key => {
     const result = expandTemplate(template, [{ id: key, label: 'One' }, { id: key, label: 'Two' }], catalog);
     assert.equal(result.ok, false);
     assert.equal(result.diagnostics[0]?.code, 'template.key-duplicate');

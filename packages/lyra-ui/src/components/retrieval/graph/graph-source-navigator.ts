@@ -10,17 +10,12 @@ import {
 } from '../../../internal/graph-source-composition.js';
 import { graphChunks } from './graph-chunks.js';
 import type { GraphHost, GraphMessages, GraphSource } from './graph-host.js';
-import { normalizeGraphModel, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode, type NormalizedGraphModel } from './graph-model.js';
+import { isSourceRecordKey, normalizeGraphModel, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode, type NormalizedGraphModel } from './graph-model.js';
 import type { GraphSourceController } from './graph-source-controller.js';
 import type { GraphSourceRecord } from './graph-source-rows.js';
 import type { GraphSourceRuntime } from './graph-source-runtime.js';
 
 export type { GraphSourceOptions };
-
-/** Whether a value can name a source record. */
-export function isSourceRecordKey(key: unknown): key is string {
-  return typeof key === 'string' && key.length <= 65_536 && /^(node|edge):.+/s.test(key);
-}
 
 const EMPTY_MODEL: NormalizedGraphModel = Object.freeze({
   nodes: Object.freeze([]),
@@ -77,6 +72,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
         this.#runtime.onCompositionChanged();
       } else {
         this.#compositionDirty = true;
+        if (this.#sourceComposition.profile) this.#intent++;
         if (this.sourceMode) void this.#ensureRuntime();
         this.host.requestUpdate('sourceState', null);
       }
@@ -89,9 +85,10 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     async key => {
       if (!this.sourceMode || this.#sourceComposition.profile?.empty) return undefined;
       if (this.#runtime) return this.#runtime.focusComposition(key);
+      const profile = this.#sourceComposition.profile;
       const current = this.#navigate();
       const runtime = await this.#ensureRuntime();
-      return current() ? runtime?.focusComposition(key) : undefined;
+      return current() && this.#sourceComposition.profile === profile ? runtime?.focusComposition(key) : undefined;
     },
   );
 
@@ -136,7 +133,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       runtime.captureSourceActionFocus();
       if (this.#compositionDirty) {
         this.#compositionDirty = false;
-        runtime.onCompositionChanged();
+        runtime.applyPendingComposition();
       }
       if (this.sourceMode) runtime.syncGraphSource();
       this.host.requestUpdate('sourceState', null);
@@ -207,9 +204,10 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     return `${this.host.sourcePageNumber}/${this.host.sourcePageSize}`;
   }
 
-  /** The loaded runtime counts reveals and page assignments as newer navigation; until then they are
-   *  counted here. The result tells whether this navigation is still the newest. */
+  /** The loaded runtime counts reveals, page assignments and new compositions as newer navigation;
+   *  until then they are counted here. The result tells whether this navigation is still the newest. */
   #navigate(): () => boolean {
+    this.#preBindCurrentSource();
     const current = this.sourceAuthority();
     this.#page = this.#pageKey();
     const intent = ++this.#intent;
@@ -315,6 +313,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       void this.#ensureRuntime();
     } else if (!this.sourceMode) {
       this.#preBound = undefined;
+      this.#pageSize = undefined;
     }
   }
 

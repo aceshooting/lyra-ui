@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 
-it('navigates the available swatches in order, including missing origins, wraparound, and RTL', () => {
-  fc.assert(fc.property(
+it('navigates the available swatches in order, including missing origins, wraparound, and RTL', async () => {
+  await fc.assert(fc.property(
     fc.array(fc.boolean(), { maxLength: 40 }), fc.nat(), fc.boolean(),
     fc.constantFrom('Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Enter'),
     (disabled, origin, rtl, key) => {

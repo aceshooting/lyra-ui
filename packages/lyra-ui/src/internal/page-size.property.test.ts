@@ -5,8 +5,8 @@ import { pageForOffset, pageOffset, pageSizeChoices, remapPageForSize } from './
 
 const sizeLike = fc.oneof(fc.integer({ min: -5, max: 500 }), fc.double(), fc.constant(Number.NaN), fc.string());
 
-it('lists unique ascending positive integers that include the applied size', () => {
-  fc.assert(fc.property(fc.array(sizeLike), fc.integer({ min: -5, max: 500 }), (options, current) => {
+it('lists unique ascending positive integers that include the applied size', async () => {
+  await fc.assert(fc.property(fc.array(sizeLike), fc.integer({ min: -5, max: 500 }), (options, current) => {
     const choices = pageSizeChoices(options, current);
     expect(new Set(choices).size).to.equal(choices.length);
     choices.forEach((size, index) => {
@@ -17,8 +17,8 @@ it('lists unique ascending positive integers that include the applied size', () 
   }), propertyRuns());
 });
 
-it('lands on the page holding the old first item, within the new page count', () => {
-  fc.assert(fc.property(
+it('lands on the page holding the old first item, within the new page count', async () => {
+  await fc.assert(fc.property(
     fc.integer({ min: 1, max: 1000 }),
     fc.integer({ min: 1, max: 200 }),
     fc.integer({ min: 1, max: 200 }),
@@ -43,8 +43,8 @@ it('falls back to page 1 for an unusable size and skips the clamp without a know
   expect(remapPageForSize(9, 10, 50, 95)).to.equal(2);
 });
 
-it('round-trips a page through its offset and floors an offset into its page', () => {
-  fc.assert(fc.property(
+it('round-trips a page through its offset and floors an offset into its page', async () => {
+  await fc.assert(fc.property(
     fc.integer({ min: 1, max: 100000 }),
     fc.integer({ min: 1, max: 500 }),
     fc.integer({ min: 0, max: 499 }),

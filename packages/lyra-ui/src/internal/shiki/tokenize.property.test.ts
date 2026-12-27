@@ -18,8 +18,8 @@ const text = fc.array(fc.oneof(fc.string(), fc.constantFrom('\n', '\r\n', '\r', 
   .map((parts) => parts.join(''));
 
 describe('tokenizeToLines properties', () => {
-  it('returns one entry per source line, each holding exactly that line markup', () => {
-    fc.assert(fc.property(text, (source) => {
+  it('returns one entry per source line, each holding exactly that line markup', async () => {
+    await fc.assert(fc.property(text, (source) => {
       const lines = tokenizeToLines(classic, source, 'x');
       const expected = splitLines(source);
       expect(lines?.length).to.equal(expected.length);

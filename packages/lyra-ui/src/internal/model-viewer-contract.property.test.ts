@@ -24,8 +24,8 @@ const mimeFormat = fc.constantFrom(
 );
 
 describe('model camera snapshot properties', () => {
-  it('bounds every finite camera and produces an immutable, idempotent snapshot', () => {
-    fc.assert(fc.property(camera, input => {
+  it('bounds every finite camera and produces an immutable, idempotent snapshot', async () => {
+    await fc.assert(fc.property(camera, input => {
       const result = snapshotModelCamera(input);
       expect([result.yaw, result.pitch, result.distance, result.target.x, result.target.y, result.target.z].every(Number.isFinite)).to.equal(true);
       expect(Math.abs(result.yaw)).to.be.lessThan(Math.PI * 2);
@@ -39,8 +39,8 @@ describe('model camera snapshot properties', () => {
     }), propertyRuns());
   });
 
-  it('detaches both camera levels from caller mutations without freezing caller data', () => {
-    fc.assert(fc.property(camera, generated => {
+  it('detaches both camera levels from caller mutations without freezing caller data', async () => {
+    await fc.assert(fc.property(camera, generated => {
       const input = { ...generated, target: { ...generated.target } };
       const result = snapshotModelCamera(input);
       const before = { ...result, target: { ...result.target } };
@@ -54,8 +54,8 @@ describe('model camera snapshot properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects any nonfinite camera field rather than silently accepting invalid geometry', () => {
-    fc.assert(fc.property(camera, fc.constantFrom('yaw', 'pitch', 'distance', 'x', 'y', 'z'),
+  it('rejects any nonfinite camera field rather than silently accepting invalid geometry', async () => {
+    await fc.assert(fc.property(camera, fc.constantFrom('yaw', 'pitch', 'distance', 'x', 'y', 'z'),
       fc.constantFrom(NaN, Infinity, -Infinity), (generated, field, invalid) => {
         const input = { ...generated, target: { ...generated.target } };
         if (field === 'x' || field === 'y' || field === 'z') input.target[field] = invalid;
@@ -66,37 +66,37 @@ describe('model camera snapshot properties', () => {
 });
 
 describe('model format resolution properties', () => {
-  it('honors an explicit format regardless of conflicting file names, MIME types or URLs', () => {
-    fc.assert(fc.property(format, text, text, text, (explicit, name, mime, src) => {
+  it('honors an explicit format regardless of conflicting file names, MIME types or URLs', async () => {
+    await fc.assert(fc.property(format, text, text, text, (explicit, name, mime, src) => {
       expect(resolveModelFormat(explicit, name, mime, src)).to.equal(explicit);
     }), propertyRuns());
   });
 
-  it('rejects unknown explicit preferences even when automatic detection could succeed', () => {
+  it('rejects unknown explicit preferences even when automatic detection could succeed', async () => {
     const unknown = text.filter(value => value !== 'auto' && !formats.some(known => known === value));
-    fc.assert(fc.property(unknown, format, (preference, extension) => {
+    await fc.assert(fc.property(unknown, format, (preference, extension) => {
       expect(resolveModelFormat(preference, `shape.${extension}`, 'model/gltf+json', '/shape.glb')).to.equal(null);
     }), propertyRuns());
   });
 
-  it('gives recognized MIME types precedence and ignores their casing, whitespace and parameters', () => {
-    fc.assert(fc.property(mimeFormat, format, format, fc.boolean(), (pair, name, source, upper) => {
+  it('gives recognized MIME types precedence and ignores their casing, whitespace and parameters', async () => {
+    await fc.assert(fc.property(mimeFormat, format, format, fc.boolean(), (pair, name, source, upper) => {
       const [mime, expected] = pair;
       const value = ` ${upper ? mime.toUpperCase() : mime} ; charset=utf-8`;
       expect(resolveModelFormat('auto', `shape.${name}`, value, `/shape.${source}`)).to.equal(expected);
     }), propertyRuns());
   });
 
-  it('prefers the file-name suffix and otherwise ignores URL query and fragment suffixes', () => {
-    fc.assert(fc.property(format, format, text, (name, source, stem) => {
+  it('prefers the file-name suffix and otherwise ignores URL query and fragment suffixes', async () => {
+    await fc.assert(fc.property(format, format, text, (name, source, stem) => {
       const url = `https://example.invalid/${stem.replace(/[?#]/g, '_')}.${source.toUpperCase()}?download=.obj#part.glb`;
       expect(resolveModelFormat('auto', `shape.${name.toUpperCase()}`, 'application/octet-stream', url)).to.equal(name);
       expect(resolveModelFormat('auto', 'descriptive name', 'application/octet-stream', url)).to.equal(source);
     }), propertyRuns());
   });
 
-  it('never exposes inherited MIME-map properties as formats', () => {
-    fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'toString', 'valueOf'), text, (mime, stem) => {
+  it('never exposes inherited MIME-map properties as formats', async () => {
+    await fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'toString', 'valueOf'), text, (mime, stem) => {
       expect(resolveModelFormat('auto', `${stem}.unknown`, mime, '/shape.unknown')).to.equal(null);
     }), propertyRuns());
   });

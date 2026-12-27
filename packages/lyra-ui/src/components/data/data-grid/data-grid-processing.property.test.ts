@@ -24,8 +24,8 @@ const rows = fc
 const ids = (list: readonly Row[]): number[] => list.map((entry) => entry.id);
 
 describe('data grid processing properties', () => {
-  it('sorts into a permutation of the input and leaves the input untouched', () => {
-    fc.assert(fc.property(rows, fc.boolean(), (list, desc) => {
+  it('sorts into a permutation of the input and leaves the input untouched', async () => {
+    await fc.assert(fc.property(rows, fc.boolean(), (list, desc) => {
       const before = ids(list);
       const sorted = sortRows(list, columns, [{ id: 'score', desc }], 'en');
       expect(ids(list), 'input untouched').to.deep.equal(before);
@@ -33,8 +33,8 @@ describe('data grid processing properties', () => {
     }), propertyRuns());
   });
 
-  it('orders by the sort key and keeps ties in source order', () => {
-    fc.assert(fc.property(rows, (list) => {
+  it('orders by the sort key and keeps ties in source order', async () => {
+    await fc.assert(fc.property(rows, (list) => {
       const sorted = sortRows(list, columns, [{ id: 'score', desc: false }], 'en');
       const scored = sorted.filter((entry) => entry.score !== undefined);
       for (let index = 1; index < scored.length; index++) {
@@ -46,17 +46,17 @@ describe('data grid processing properties', () => {
     }), propertyRuns());
   });
 
-  it('descending order is the reverse key order of ascending', () => {
-    fc.assert(fc.property(rows, (list) => {
+  it('descending order is the reverse key order of ascending', async () => {
+    await fc.assert(fc.property(rows, (list) => {
       const keys = (desc: boolean): Array<number | undefined> =>
         sortRows(list, columns, [{ id: 'score', desc }], 'en').filter((entry) => entry.score !== undefined).map((entry) => entry.score);
       expect(keys(true)).to.deep.equal([...keys(false)].reverse());
     }), propertyRuns());
   });
 
-  it('orders every finite number by value when the column names no algorithm', () => {
+  it('orders every finite number by value when the column names no algorithm', async () => {
     const values = fc.array(fc.double({ noNaN: true, noDefaultInfinity: true }), { maxLength: 40 });
-    fc.assert(fc.property(values, fc.boolean(), (list, desc) => {
+    await fc.assert(fc.property(values, fc.boolean(), (list, desc) => {
       const sorted = sortRows(list.map((value) => ({ value })), [{ id: 'value', field: 'value' }], [{ id: 'value', desc }], 'en')
         .map((entry) => entry.value);
       expect(sorted.length).to.equal(list.length);
@@ -67,8 +67,8 @@ describe('data grid processing properties', () => {
     }), propertyRuns());
   });
 
-  it('filters and searches to an order-preserving subset', () => {
-    fc.assert(fc.property(rows, fc.string({ maxLength: 3 }), (list, needle) => {
+  it('filters and searches to an order-preserving subset', async () => {
+    await fc.assert(fc.property(rows, fc.string({ maxLength: 3 }), (list, needle) => {
       const subsetOf = (result: readonly Row[]): boolean => {
         let cursor = 0;
         return result.every((entry) => {
@@ -82,8 +82,8 @@ describe('data grid processing properties', () => {
     }), propertyRuns());
   });
 
-  it('reads a nested value through a dotted path and yields undefined for a missing one', () => {
-    fc.assert(fc.property(fc.jsonValue(), (value) => {
+  it('reads a nested value through a dotted path and yields undefined for a missing one', async () => {
+    await fc.assert(fc.property(fc.jsonValue(), (value) => {
       expect(pathValue({ a: { b: value } }, 'a.b')).to.deep.equal(value);
       expect(pathValue({ a: { b: value } }, 'a.missing.b')).to.equal(undefined);
       expect(pathValue(value, '')).to.equal(undefined);

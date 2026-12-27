@@ -19,8 +19,8 @@ function messageSnapshot(message: ChatMessage, state: AgentStreamState) {
   }));
 }
 
-it('matches a full snapshot byte oracle for arbitrary UTF-16 chunks and budget rejections', () => {
-  fc.assert(fc.property(fc.array(utf16Chunk, { minLength: 20, maxLength: 40 }), chunks => {
+it('matches a full snapshot byte oracle for arbitrary UTF-16 chunks and budget rejections', async () => {
+  await fc.assert(fc.property(fc.array(utf16Chunk, { minLength: 20, maxLength: 40 }), chunks => {
     let state = reduceAgentStream(createAgentStreamState({ maxSnapshotBytes: 600, maxRetainedBytes: 700 }), {
       type: 'message-start', generation: 0, sequence: 1,
       message: { id: 'answer', role: 'assistant', parts: [

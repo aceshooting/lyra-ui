@@ -37,9 +37,9 @@ function assertValidSymbol(result: LyraBarcodeEncodeSuccess): void {
 }
 
 describe('barcode-encoders properties', () => {
-  it('encodes every printable ASCII string in code128 with valid bar geometry and modulo-11 symbol length', () => {
+  it('encodes every printable ASCII string in code128 with valid bar geometry and modulo-11 symbol length', async () => {
     const arb = fc.string({ unit: fc.constantFrom(...PRINTABLE_ASCII), minLength: 1, maxLength: 64 });
-    fc.assert(
+    await fc.assert(
       fc.property(arb, (value) => {
         const result = encodeBarcode(value, 'code128');
         expect(result.ok).to.equal(true);
@@ -54,7 +54,7 @@ describe('barcode-encoders properties', () => {
     );
   });
 
-  it('auto-computes and validates check digits consistently across EAN-13, EAN-8, UPC-A, and ITF-14', () => {
+  it('auto-computes and validates check digits consistently across EAN-13, EAN-8, UPC-A, and ITF-14', async () => {
     const specs = [
       { format: 'ean13' as const, baseLen: 12, modules: 95 },
       { format: 'ean8' as const, baseLen: 7, modules: 67 },
@@ -62,7 +62,7 @@ describe('barcode-encoders properties', () => {
       { format: 'itf14' as const, baseLen: 13, modules: 135 },
     ];
     for (const { format, baseLen, modules } of specs) {
-      fc.assert(
+      await fc.assert(
         fc.property(digitString(baseLen), (base) => {
           const check = computeGs1CheckDigit(base);
           const shortRes = encodeBarcode(base, format);
@@ -88,9 +88,9 @@ describe('barcode-encoders properties', () => {
     }
   });
 
-  it('encodes every valid Code 39 payload with exact 16*(n+2)-1 module geometry', () => {
+  it('encodes every valid Code 39 payload with exact 16*(n+2)-1 module geometry', async () => {
     const arb = fc.string({ unit: fc.constantFrom(...CODE39_CHARS), minLength: 1, maxLength: 32 });
-    fc.assert(
+    await fc.assert(
       fc.property(arb, fc.boolean(), (value, checkDigit) => {
         const result = encodeBarcode(value, 'code39', { checkDigit });
         expect(result.ok).to.equal(true);
@@ -104,9 +104,9 @@ describe('barcode-encoders properties', () => {
     );
   });
 
-  it('encodes bare and delimited Codabar payloads with valid non-overlapping bars', () => {
+  it('encodes bare and delimited Codabar payloads with valid non-overlapping bars', async () => {
     const dataArb = fc.string({ unit: fc.constantFrom(...CODABAR_DATA), minLength: 1, maxLength: 24 });
-    fc.assert(
+    await fc.assert(
       fc.property(
         dataArb,
         fc.boolean(),
@@ -125,8 +125,8 @@ describe('barcode-encoders properties', () => {
     );
   });
 
-  it('never throws on arbitrary Unicode strings for any format', () => {
-    fc.assert(
+  it('never throws on arbitrary Unicode strings for any format', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 300 }), fc.constantFrom(...BARCODE_FORMATS), (value, format) => {
         const result = encodeBarcode(value, format);
         expect(result.format).to.equal(format);

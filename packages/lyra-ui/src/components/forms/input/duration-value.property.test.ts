@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { formatDurationDraft, parseDurationDraft } from './duration-value.js';
 
-it('round-trips whole seconds across formats, units and numbering systems', () => {
-  fc.assert(fc.property(fc.integer({ min: 0, max: 1_000_000_000 }),
+it('round-trips whole seconds across formats, units and numbering systems', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 1_000_000_000 }),
     fc.constantFrom('minutes' as const, 'seconds' as const),
     fc.constantFrom('h:mm' as const, 'hh:mm:ss' as const),
     fc.constantFrom('en', 'fi', 'fr-CA', 'ar-u-nu-arab', 'hi-u-nu-deva'),

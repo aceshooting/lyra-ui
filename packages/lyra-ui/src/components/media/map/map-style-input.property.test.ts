@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { snapshotMapStyle } from './map-style-input.js';
 
 describe('map style font snapshot properties', () => {
-  it('keeps bounded font-family names as detached own data on an ordinary record', () => {
-    fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 40 }).filter(name => name.trim().length > 0), name => {
+  it('keeps bounded font-family names as detached own data on an ordinary record', async () => {
+    await fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 40 }).filter(name => name.trim().length > 0), name => {
       const face = { url: 'font.woff2' };
       const families = Object.fromEntries([[name, [face]]]);
       const result = snapshotMapStyle({ version: 8, sources: {}, layers: [], 'font-faces': families }) as Record<string, unknown>;

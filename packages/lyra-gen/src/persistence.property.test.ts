@@ -12,8 +12,8 @@ function document(title: string): DashboardDefinition {
   return { format: 'lyra-dashboard', version: 1, title, view: { version: '1', catalog: { id: 'test', version: '1' }, surfaceId: 'surface', revision: 0, root: { id: 'root', type: 'text', text: 'Content' } }, dataSources: [] };
 }
 
-test('portable definitions round trip without host authority and preserve escaped titles', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 512 }), title => {
+test('portable definitions round trip without host authority and preserve escaped titles', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 512 }), title => {
     const input = document(title);
     const admitted = validateDashboardDefinition(JSON.parse(JSON.stringify(input)), catalog);
     assert.deepEqual(admitted, input);
@@ -23,8 +23,8 @@ test('portable definitions round trip without host authority and preserve escape
   }), propertyRuns());
 });
 
-test('unknown future versions never become current merely by restoring them', () => {
-  fc.assert(fc.property(fc.integer({ min: 2, max: 1_000_000 }), version => {
+test('unknown future versions never become current merely by restoring them', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 2, max: 1_000_000 }), version => {
     const input = { ...document('Saved'), version };
     assert.throws(() => validateDashboardDefinition(input, catalog));
     assert.throws(() => migrateDashboard(input, catalog));

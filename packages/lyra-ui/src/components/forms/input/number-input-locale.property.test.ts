@@ -10,14 +10,14 @@ const canonical = fc
   .tuple(fc.boolean(), fc.stringMatching(/^[1-9][0-9]{0,14}$|^0$/), fc.option(fc.stringMatching(/^[0-9]{1,6}$/), { nil: undefined }))
   .map(([negative, integer, fraction]) => `${negative ? '-' : ''}${integer}${fraction === undefined ? '' : `.${fraction}`}`);
 
-it('parses every formatted canonical value back to itself', () => {
-  fc.assert(fc.property(locale, canonical, (tag, value) => {
+it('parses every formatted canonical value back to itself', async () => {
+  await fc.assert(fc.property(locale, canonical, (tag, value) => {
     expect(parseLocaleNumber(formatLocaleNumber(value, tag), tag)).to.equal(value);
   }), propertyRuns());
 });
 
-it('only ever yields blank, null or a canonical decimal string', () => {
-  fc.assert(fc.property(locale, fc.string(), (tag, text) => {
+it('only ever yields blank, null or a canonical decimal string', async () => {
+  await fc.assert(fc.property(locale, fc.string(), (tag, text) => {
     const parsed = parseLocaleNumber(text, tag);
     if (parsed === null || parsed === '') return;
     expect(/^-?\d+(\.\d+)?$/.test(parsed), parsed).to.equal(true);
@@ -32,34 +32,34 @@ describe('ungrouped decimal entry (comma or period in any locale)', () => {
     return `${negative ? '-' : ''}${whole}${part === undefined ? '' : `.${part}`}`;
   };
 
-  it('reads exactly one comma or period as the fractional separator in every locale', () => {
-    fc.assert(fc.property(locale, fc.boolean(), integer, fraction, separator, (tag, negative, whole, part, mark) => {
+  it('reads exactly one comma or period as the fractional separator in every locale', async () => {
+    await fc.assert(fc.property(locale, fc.boolean(), integer, fraction, separator, (tag, negative, whole, part, mark) => {
       const parsed = parseUngroupedDecimal(`${negative ? '-' : ''}${whole}${mark}${part}`, tag);
       expect(parsed).to.equal(canonicalOf(negative, whole, part));
     }), propertyRuns());
   });
 
-  it('reads separator-free integers unchanged', () => {
-    fc.assert(fc.property(locale, fc.boolean(), integer, (tag, negative, whole) => {
+  it('reads separator-free integers unchanged', async () => {
+    await fc.assert(fc.property(locale, fc.boolean(), integer, (tag, negative, whole) => {
       expect(parseUngroupedDecimal(`${negative ? '-' : ''}${whole}`, tag)).to.equal(canonicalOf(negative, whole));
     }), propertyRuns());
   });
 
-  it('rejects a second separator, mixed or repeated', () => {
-    fc.assert(fc.property(locale, integer, integer, fraction, separator, separator, (tag, a, b, c, first, second) => {
+  it('rejects a second separator, mixed or repeated', async () => {
+    await fc.assert(fc.property(locale, integer, integer, fraction, separator, separator, (tag, a, b, c, first, second) => {
       expect(parseUngroupedDecimal(`${a}${first}${b}${second}${c}`, tag)).to.equal(null);
     }), propertyRuns());
   });
 
-  it('rejects every group separator', () => {
+  it('rejects every group separator', async () => {
     const group = fc.constantFrom(' ', '\u00a0', '\u202f', "'", '\u2019', '_');
-    fc.assert(fc.property(locale, integer, integer, group, (tag, a, b, mark) => {
+    await fc.assert(fc.property(locale, integer, integer, group, (tag, a, b, mark) => {
       expect(parseUngroupedDecimal(`${a}${mark}${b}`, tag)).to.equal(null);
     }), propertyRuns());
   });
 
-  it('parses every ungrouped display back to the canonical value', () => {
-    fc.assert(fc.property(locale, canonical, (tag, value) => {
+  it('parses every ungrouped display back to the canonical value', async () => {
+    await fc.assert(fc.property(locale, canonical, (tag, value) => {
       const text = formatUngroupedNumber(value, tag);
       expect(parseUngroupedDecimal(text, tag)).to.equal(value);
       // Ungrouped: a value under 1000 reads exactly as the grouped locale format does.
@@ -67,8 +67,8 @@ describe('ungrouped decimal entry (comma or period in any locale)', () => {
     }), propertyRuns());
   });
 
-  it('only ever yields blank, null or a canonical decimal string', () => {
-    fc.assert(fc.property(locale, fc.string(), (tag, text) => {
+  it('only ever yields blank, null or a canonical decimal string', async () => {
+    await fc.assert(fc.property(locale, fc.string(), (tag, text) => {
       const parsed = parseUngroupedDecimal(text, tag);
       if (parsed === null || parsed === '') return;
       expect(/^-?\d+(\.\d+)?$/.test(parsed), parsed).to.equal(true);

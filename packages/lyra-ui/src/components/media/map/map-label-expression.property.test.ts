@@ -18,11 +18,11 @@ function expectOwnedSnapshot(actual: unknown, input: unknown): void {
 }
 
 describe('map label expression ownership and budgets', () => {
-  it('preserves bounded plain JSON literals in a recursively frozen independent snapshot', () => {
+  it('preserves bounded plain JSON literals in a recursively frozen independent snapshot', async () => {
     const scalar = fc.oneof(fc.constant(null), fc.boolean(), fc.integer(), fc.string({ maxLength: 25 }));
     const value = fc.oneof(scalar, fc.array(scalar, { maxLength: 8 }),
       fc.dictionary(fc.stringMatching(/^[a-z]{1,8}$/), scalar, { maxKeys: 8 }));
-    fc.assert(fc.property(fc.array(value, { maxLength: 8 }), values => {
+    await fc.assert(fc.property(fc.array(value, { maxLength: 8 }), values => {
       const expression = ['literal', values];
       const before = structuredClone(expression);
       const projected = projectMapLabelOptions({ expression });

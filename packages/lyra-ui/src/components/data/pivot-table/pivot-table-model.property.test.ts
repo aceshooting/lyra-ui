@@ -19,8 +19,8 @@ const finite = (values: readonly unknown[]): number[] =>
 const missing = (value: unknown): boolean => value === null || value === undefined || value === '' || Number.isNaN(value);
 
 describe('pivot-table model properties', () => {
-  it('reducers agree with a naive oracle over integer data', () => {
-    fc.assert(fc.property(fc.array(cellValue, { maxLength: 30 }), (values) => {
+  it('reducers agree with a naive oracle over integer data', async () => {
+    await fc.assert(fc.property(fc.array(cellValue, { maxLength: 30 }), (values) => {
       const numbers = finite(values);
       const total = numbers.reduce((sum, value) => sum + value, 0);
       expect(aggregateValues('sum', values, values.length)).to.equal(numbers.length ? total : null);
@@ -36,9 +36,9 @@ describe('pivot-table model properties', () => {
     }), propertyRuns());
   });
 
-  it('every record counts once per level, and every rendered cell matches an independent filter oracle', () => {
+  it('every record counts once per level, and every rendered cell matches an independent filter oracle', async () => {
     const aggregations = ['sum', 'count', 'avg', 'min', 'max', 'distinct'] as const;
-    fc.assert(fc.property(fc.array(record, { maxLength: 40 }), fc.array(fc.boolean(), { maxLength: 8 }),
+    await fc.assert(fc.property(fc.array(record, { maxLength: 40 }), fc.array(fc.boolean(), { maxLength: 8 }),
       fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 40 }), (data, collapse, maxRows, maxColumns) => {
         const m = buildPivotModel({
           data,
@@ -93,8 +93,8 @@ describe('pivot-table model properties', () => {
       }), propertyRuns());
   });
 
-  it('render caps never exceed their limits and always keep the grand total column', () => {
-    fc.assert(fc.property(fc.array(record, { maxLength: 40 }), fc.integer({ min: 1, max: 6 }), fc.integer({ min: 1, max: 6 }),
+  it('render caps never exceed their limits and always keep the grand total column', async () => {
+    await fc.assert(fc.property(fc.array(record, { maxLength: 40 }), fc.integer({ min: 1, max: 6 }), fc.integer({ min: 1, max: 6 }),
       (data, maxRows, maxColumns) => {
         const m = buildPivotModel({ data, fields: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], rows: ['a', 'b'], columns: ['b', 'c'],
           measures: [{ id: 'n', aggregation: 'count' }], sort: null, locale: 'en' });

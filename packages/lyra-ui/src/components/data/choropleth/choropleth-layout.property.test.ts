@@ -11,8 +11,8 @@ const region = (id: string, polygons: readonly ChoroplethPolygon[], value: numbe
   ({ id, label: id, value, polygons });
 
 describe('choropleth layout', () => {
-  it('fits rectangles into the viewport preserving their projected aspect ratio', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 75 }), fc.integer({ min: 1, max: 70 }), (w, h) => {
+  it('fits rectangles into the viewport preserving their projected aspect ratio', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 75 }), fc.integer({ min: 1, max: 70 }), (w, h) => {
       const [mark] = layoutChoropleth([region('r', [box(0, 0, w, h)])], 200, 100).regions;
       const points = mark!.path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number);
       const xs = points.filter((_, i) => i % 2 === 0);

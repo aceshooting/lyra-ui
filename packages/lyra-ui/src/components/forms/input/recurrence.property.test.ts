@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { describeRecurrence, nextRecurrences, parseRecurrence } from './recurrence.js';
 
-it('matches generated hourly steps against minute-by-minute UTC enumeration', () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 59 }), fc.integer({ min: 0, max: 1439 }), (step, start) => {
+it('matches generated hourly steps against minute-by-minute UTC enumeration', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 1, max: 59 }), fc.integer({ min: 0, max: 1439 }), (step, start) => {
     const expected: number[] = [];
     for (let m = start + 1; expected.length < 3; m++) {
       if ((m % 60) % step === 0) expected.push(m * 60_000);
@@ -14,8 +14,8 @@ it('matches generated hourly steps against minute-by-minute UTC enumeration', ()
   }), propertyRuns());
 });
 
-it('bounds arbitrary cron input and rejects corrupt field syntax', () => {
-  fc.assert(fc.property(fc.string(), suffix => {
+it('bounds arbitrary cron input and rejects corrupt field syntax', async () => {
+  await fc.assert(fc.property(fc.string(), suffix => {
     expect(parseRecurrence(`0 9 * * MON!${suffix}`)).to.equal(undefined);
   }), propertyRuns());
 });

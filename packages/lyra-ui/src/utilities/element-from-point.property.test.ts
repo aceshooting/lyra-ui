@@ -50,8 +50,8 @@ describe('deepElementFromPoint properties', () => {
 
   afterEach(() => container.remove());
 
-  it('finds the innermost box of any shadow/slot nesting, and its composed ancestry reaches the native hit', () => {
-    fc.assert(fc.property(
+  it('finds the innermost box of any shadow/slot nesting, and its composed ancestry reaches the native hit', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.constantFrom<Link>('child', 'shadow', 'slotted'), { minLength: 0, maxLength: 6 }),
       (links) => {
         container.replaceChildren();
@@ -74,8 +74,8 @@ describe('deepElementFromPoint properties', () => {
     ), propertyRuns());
   });
 
-  it('never returns an element inside an excluded level', () => {
-    fc.assert(fc.property(
+  it('never returns an element inside an excluded level', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.constantFrom<Link>('child', 'shadow', 'slotted'), { minLength: 1, maxLength: 6 }),
       fc.nat(),
       (links, pick) => {

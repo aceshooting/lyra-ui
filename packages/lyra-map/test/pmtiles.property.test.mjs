@@ -5,7 +5,7 @@ import { PmtilesProtocolError, parsePmtilesUrl } from '../src/pmtiles.mjs';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
 
-test('valid tile coordinates round-trip through parsePmtilesUrl under exact origin admission', () => {
+test('valid tile coordinates round-trip through parsePmtilesUrl under exact origin admission', async () => {
   const tileSpec = fc.integer({ min: 0, max: 20 }).chain(z => {
     const maxCoord = 2 ** z - 1;
     return fc.record({
@@ -17,7 +17,7 @@ test('valid tile coordinates round-trip through parsePmtilesUrl under exact orig
     });
   });
 
-  fc.assert(fc.property(tileSpec, ({ z, x, y, name, extension }) => {
+  await fc.assert(fc.property(tileSpec, ({ z, x, y, name, extension }) => {
     const suffix = extension ? `.${extension}` : '';
     const url = `pmtiles://https://tiles.example.com/${name}.pmtiles/${z}/${x}/${y}${suffix}`;
     const parsed = parsePmtilesUrl(url, { allowedOrigins: ['https://tiles.example.com'] });
@@ -28,7 +28,7 @@ test('valid tile coordinates round-trip through parsePmtilesUrl under exact orig
   }), runs);
 });
 
-test('out-of-bounds tile coordinates always fail closed with invalid-tile', () => {
+test('out-of-bounds tile coordinates always fail closed with invalid-tile', async () => {
   const outOfRange = fc.integer({ min: 0, max: 20 }).chain(z => {
     const limit = 2 ** z;
     return fc.oneof(
@@ -38,7 +38,7 @@ test('out-of-bounds tile coordinates always fail closed with invalid-tile', () =
     );
   });
 
-  fc.assert(fc.property(outOfRange, ({ z, x, y }) => {
+  await fc.assert(fc.property(outOfRange, ({ z, x, y }) => {
     assert.throws(
       () => parsePmtilesUrl(`pmtiles://https://tiles.example.com/map.pmtiles/${z}/${x}/${y}`, {
         allowedOrigins: ['https://tiles.example.com']
@@ -48,11 +48,11 @@ test('out-of-bounds tile coordinates always fail closed with invalid-tile', () =
   }), runs);
 });
 
-test('arbitrary hostile archive schemes never pass parsePmtilesUrl', () => {
+test('arbitrary hostile archive schemes never pass parsePmtilesUrl', async () => {
   const scheme = fc.constantFrom('javascript', 'data', 'blob', 'file', 'ftp', 'about', 'vbscript', 'ws', 'wss');
   const payload = fc.stringMatching(/^[a-z0-9/_-]{1,20}$/u);
 
-  fc.assert(fc.property(scheme, payload, (badScheme, rest) => {
+  await fc.assert(fc.property(scheme, payload, (badScheme, rest) => {
     assert.throws(
       () => parsePmtilesUrl(`pmtiles://${badScheme}:${rest}`, { allowCrossOrigin: true }),
       error => error instanceof PmtilesProtocolError && error.code === 'invalid-url'

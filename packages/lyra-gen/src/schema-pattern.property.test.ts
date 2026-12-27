@@ -11,8 +11,8 @@ const variable = fc.constantFrom('*', '+', '?', '{0,2}', '{1,}', '*?', '+?');
 const fixed = fc.constantFrom('', '{2}', '{3}');
 const repeating = fc.constantFrom('*', '+', '{2}', '{1,3}', '{2,}');
 
-test('compiling any source text never throws and yields only bounded u-flag expressions', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 300 }), source => {
+test('compiling any source text never throws and yields only bounded u-flag expressions', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 300 }), source => {
     const compiled = compileSchemaPattern(source);
     if (!compiled) return;
     assert.ok(source.length <= SCHEMA_PATTERN_MAX_LENGTH);
@@ -21,9 +21,9 @@ test('compiling any source text never throws and yields only bounded u-flag expr
   }), propertyRuns());
 });
 
-test('validation of a screened pattern agrees with the regular expression search', () => {
+test('validation of a screened pattern agrees with the regular expression search', async () => {
   const pattern = fc.array(fc.tuple(atom, fc.oneof(variable, fixed)), { minLength: 1, maxLength: 4 }).map(parts => parts.map(([a, q]) => a + q).join(''));
-  fc.assert(fc.property(pattern, fc.boolean(), fc.string({ maxLength: 12 }), (body, anchored, value) => {
+  await fc.assert(fc.property(pattern, fc.boolean(), fc.string({ maxLength: 12 }), (body, anchored, value) => {
     const source = anchored ? `^${body}$` : body;
     const schema = { type: 'string', maxLength: 64, pattern: source } as LyraGenSchema;
     assert.ok(compileSchemaPattern(source), source);
@@ -31,20 +31,20 @@ test('validation of a screened pattern agrees with the regular expression search
   }), propertyRuns());
 });
 
-test('a repeated group holding a variable quantifier or an alternation is always refused', () => {
+test('a repeated group holding a variable quantifier or an alternation is always refused', async () => {
   const nested = fc.oneof(
     fc.tuple(atom, variable, repeating).map(([a, inner, outer]) => `(${a}${inner})${outer}`),
     fc.tuple(atom, atom, repeating).map(([a, b, outer]) => `(?:${a}|${b})${outer}`),
     fc.tuple(atom, variable, repeating).map(([a, inner, outer]) => `x((?:${a}${inner})y)${outer}`),
   );
-  fc.assert(fc.property(nested, source => {
+  await fc.assert(fc.property(nested, source => {
     assert.equal(compileSchemaPattern(source), undefined, source);
     assert.equal(validateSchema('x', { type: 'string', maxLength: 8, pattern: source } as LyraGenSchema).diagnostics[0]?.code, 'schema.invalid');
   }), propertyRuns());
 });
 
-test('a group repeated with only fixed-count content passes the screen', () => {
-  fc.assert(fc.property(fc.array(fc.tuple(atom, fixed), { minLength: 1, maxLength: 3 }), repeating, (parts, outer) => {
+test('a group repeated with only fixed-count content passes the screen', async () => {
+  await fc.assert(fc.property(fc.array(fc.tuple(atom, fixed), { minLength: 1, maxLength: 3 }), repeating, (parts, outer) => {
     const source = `(?:${parts.map(([a, q]) => a + q).join('')})${outer}`;
     assert.ok(compileSchemaPattern(source), source);
   }), propertyRuns());

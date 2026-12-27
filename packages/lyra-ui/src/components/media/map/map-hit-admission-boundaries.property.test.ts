@@ -15,8 +15,8 @@ function hit(result: MapHitResult): MapHit {
 }
 
 describe('map hit admission boundaries', () => {
-  it('rejects an extra rule field atomically across plain-data inputs and admits the corrected request', () => {
-    fc.assert(fc.property(
+  it('rejects an extra rule field atomically across plain-data inputs and admits the corrected request', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: -1000000, max: 1000000 }), fc.constantFrom('overlay' as const, 'basemap' as const),
       fc.string({ maxLength: 40 }), fc.integer(), (priority, owner, label, extra) => {
         const allowed = { layerId: 'active', owner, priority };

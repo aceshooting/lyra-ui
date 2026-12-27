@@ -2608,7 +2608,7 @@
     "test:lifecycle-super": "node --test scripts/check-lifecycle-super.test.mjs",
     "check:persisted-restore": "node scripts/check-persisted-restore.mjs",
     "test:persisted-restore": "node --test scripts/check-persisted-restore.test.mjs",
-    "check:test-assertions": "node scripts/check-test-assertions.mjs && node scripts/check-test-waits.mjs && node --test scripts/check-test-waits.test.mjs && node scripts/check-test-helper-definitions.mjs && node --test scripts/check-test-helper-definitions.test.mjs",
+    "check:test-assertions": "node scripts/check-awaited-properties.mjs && node --test scripts/check-awaited-properties.test.mjs && node scripts/check-test-assertions.mjs && node scripts/check-test-waits.mjs && node --test scripts/check-test-waits.test.mjs && node scripts/check-test-helper-definitions.mjs && node --test scripts/check-test-helper-definitions.test.mjs",
     "check:part-reachability": "node scripts/check-part-reachability.mjs",
     "test:part-reachability": "node --test scripts/check-part-reachability.test.mjs",
     "check:llms-root-barrel": "node scripts/check-llms-root-barrel-imports.mjs",

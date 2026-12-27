@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { resolveListMove } from './list-navigation.js';
 
-it('never moves focus onto an unavailable or out-of-range item', () => {
-  fc.assert(fc.property(
+it('never moves focus onto an unavailable or out-of-range item', async () => {
+  await fc.assert(fc.property(
     fc.array(fc.boolean(), { maxLength: 32 }),
     fc.integer({ min: -2, max: 34 }),
     fc.constantFrom('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Tab'),

@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { INGESTION_ITEM_ACTION_LIMIT, projectIngestionPresentation } from './ingestion-queue-presentation.js';
 
 describe('ingestion presentation data projection', () => {
-  it('retains the first valid custom action identity within the bounded inspected prefix', () => {
-    fc.assert(fc.property(fc.array(fc.record({
+  it('retains the first valid custom action identity within the bounded inspected prefix', async () => {
+    await fc.assert(fc.property(fc.array(fc.record({
       id: fc.constantFrom('', ' ', 'resume', 'review', 'reselect'),
       label: fc.string({ maxLength: 24 }),
       disabled: fc.boolean(),
@@ -26,8 +26,8 @@ describe('ingestion presentation data projection', () => {
     }), propertyRuns());
   });
 
-  it('admits nonblank own stage labels and never interprets a wrong-typed progress flag as enabled', () => {
-    fc.assert(fc.property(fc.string({ maxLength: 40 }), fc.string({ maxLength: 40 }),
+  it('admits nonblank own stage labels and never interprets a wrong-typed progress flag as enabled', async () => {
+    await fc.assert(fc.property(fc.string({ maxLength: 40 }), fc.string({ maxLength: 40 }),
       fc.oneof(fc.boolean(), fc.string({ maxLength: 8 }), fc.integer()), (id, label, showProgress) => {
         const projection = projectIngestionPresentation({ customStage: { id, label, showProgress } }, 'custom');
         if (id.trim() === '' || label.trim() === '') expect(projection.customStage).to.equal(undefined);

@@ -91,8 +91,8 @@ const validatedRoot = (root: LyraGenNode): Map<string, LyraGenNode> => {
   return nodesOf(checked.ok ? checked.value.root : root);
 };
 
-test('previews under arbitrary chunk splits validate, only grow, and the final commit equals the non-progressive result', () => {
-  fc.assert(fc.property(fc.constantFrom(...scenarios), fc.constantFrom<Format>('json', 'markup'), fc.array(fc.integer({ min: 1, max: 97 }), { minLength: 1, maxLength: 12 }), fc.constantFrom(0, 64, undefined), (scenario, format, widths, interval) => {
+test('previews under arbitrary chunk splits validate, only grow, and the final commit equals the non-progressive result', async () => {
+  await fc.assert(fc.property(fc.constantFrom(...scenarios), fc.constantFrom<Format>('json', 'markup'), fc.array(fc.integer({ min: 1, max: 97 }), { minLength: 1, maxLength: 12 }), fc.constantFrom(0, 64, undefined), (scenario, format, widths, interval) => {
     const source = sourceOf(format, scenario.root);
     const { partials, final } = stream(format, split(source, widths), interval);
     assert.deepEqual(final, batch(format, source));
@@ -112,8 +112,8 @@ test('multi-panel dashboards show a validated root before half of the stream', (
   }
 });
 
-test('damaged streams never yield an invented or altered node', () => {
-  fc.assert(fc.property(fc.constantFrom(...scenarios), fc.constantFrom<Format>('json', 'markup'), fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom('', '<', '>', '"', '}', ']', '{', ',', '</stack>', '<text id="root">', '&bogus;', 'x'), fc.integer({ min: 1, max: 40 }), (scenario, format, at, stray, width) => {
+test('damaged streams never yield an invented or altered node', async () => {
+  await fc.assert(fc.property(fc.constantFrom(...scenarios), fc.constantFrom<Format>('json', 'markup'), fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom('', '<', '>', '"', '}', ']', '{', ',', '</stack>', '<text id="root">', '&bogus;', 'x'), fc.integer({ min: 1, max: 40 }), (scenario, format, at, stray, width) => {
     const source = sourceOf(format, scenario.root);
     const cut = Math.floor(source.length * at);
     const damaged = stray ? source.slice(0, cut) + stray + source.slice(cut) : source.slice(0, cut);

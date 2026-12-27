@@ -8,8 +8,8 @@ import type { LiveMessage } from './types.js';
 /** Few distinct ids, so repeats are common, among them the names both helpers make up. */
 const id = fc.oneof(fc.constantFrom('call_0', 'call_1', 'call_2', 'c00000001', 'c00000002', 'D681PevKs', 'toolu_01', '', 'a b', 'é'), fc.string({ maxLength: 70 }));
 
-test('sent ids are accepted, distinct per call, and followed by the results that come after', () => {
-  fc.assert(fc.property(fc.array(id, { maxLength: 40 }), fc.constantFrom(/^[A-Za-z0-9]{9}$/u, /^[!-~]{1,40}$/u, /^[\w-]{1,64}$/u), (ids, accepted) => {
+test('sent ids are accepted, distinct per call, and followed by the results that come after', async () => {
+  await fc.assert(fc.property(fc.array(id, { maxLength: 40 }), fc.constantFrom(/^[A-Za-z0-9]{9}$/u, /^[!-~]{1,40}$/u, /^[\w-]{1,64}$/u), (ids, accepted) => {
     const sent = new SentCallIds(accepted);
     const seen = new Set<string>();
     for (const own of ids) {
@@ -24,8 +24,8 @@ test('sent ids are accepted, distinct per call, and followed by the results that
   }), propertyRuns());
 });
 
-test('new calls never take the id of an earlier call or of each other', () => {
-  fc.assert(fc.property(fc.array(id, { maxLength: 12 }), fc.array(fc.option(id, { nil: undefined }), { maxLength: 12 }), (earlier, calls) => {
+test('new calls never take the id of an earlier call or of each other', async () => {
+  await fc.assert(fc.property(fc.array(id, { maxLength: 12 }), fc.array(fc.option(id, { nil: undefined }), { maxLength: 12 }), (earlier, calls) => {
     const messages: LiveMessage[] = earlier.map(own => ({ role: 'assistant', parts: [{ type: 'tool-call', id: own, name: 'x', input: {} }] }));
     const next = newCallIds(messages);
     const seen = new Set(earlier);

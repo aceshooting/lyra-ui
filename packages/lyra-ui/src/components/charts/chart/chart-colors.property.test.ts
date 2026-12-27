@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { createSeriesColorScale } from './chart-colors.js';
 
-it('folds exactly the unranked keys and keeps their color stable after grouping', () => {
+it('folds exactly the unranked keys and keeps their color stable after grouping', async () => {
   const key = fc.oneof(fc.string(), fc.constantFrom('__other__', '__other__1', '__proto__', ''));
-  fc.assert(fc.property(fc.array(key), fc.integer({ min: 0, max: 12 }), key, (order, maxNamed, extra) => {
+  await fc.assert(fc.property(fc.array(key), fc.integer({ min: 0, max: 12 }), key, (order, maxNamed, extra) => {
     const scale = createSeriesColorScale(order, { maxNamed, otherColor: 'silver' });
     const named = [...new Set(order)].slice(0, maxNamed);
     expect(named).not.to.include(scale.otherKey);

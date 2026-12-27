@@ -12,8 +12,8 @@ const coreRequire = createRequire(require.resolve('@aceshooting/lyra-ui/package.
 const fc = coreRequire('fast-check');
 const { propertyRuns } = coreRequire('./test/property-options.ts');
 
-test('each legal original fragment interval moves as a stable permutation', () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 12 }), fc.nat(12), fc.nat(12), fc.nat(13), fc.boolean(),
+test('each legal original fragment interval moves as a stable permutation', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 1, max: 12 }), fc.nat(12), fc.nat(12), fc.nat(13), fc.boolean(),
     (length: number, from: number, span: number, destination: number, section: boolean) => {
       const paragraphs = Array.from({ length }, (_, index) =>
         '<w:p><w:r><w:t>' + String(index % 3) + '</w:t></w:r></w:p>');

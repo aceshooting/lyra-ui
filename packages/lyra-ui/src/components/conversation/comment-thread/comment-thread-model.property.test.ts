@@ -11,7 +11,7 @@ import {
 } from './comment-thread-model.js';
 
 describe('<lr-comment-thread> model property tests', () => {
-  it('buildCommentTree always produces a cycle-free preorder forest covering every unique valid comment exactly once', () => {
+  it('buildCommentTree always produces a cycle-free preorder forest covering every unique valid comment exactly once', async () => {
     const idArb = fc.string({
       unit: fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f', '1', '2'),
       minLength: 1,
@@ -30,7 +30,7 @@ describe('<lr-comment-thread> model property tests', () => {
       fc.constant(Number.NEGATIVE_INFINITY),
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(commentArb, { maxLength: 30 }), maxDepthArb, (rawComments, maxDepth) => {
         const normalized = normalizeComments(rawComments);
         const entries = buildCommentTree(normalized, maxDepth);
@@ -73,8 +73,8 @@ describe('<lr-comment-thread> model property tests', () => {
     );
   });
 
-  it('extractInitials always returns a non-empty 1-2 code-point uppercase string', () => {
-    fc.assert(
+  it('extractInitials always returns a non-empty 1-2 code-point uppercase string', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 30 }),
         fc.option(fc.string({ maxLength: 10 }), { nil: undefined }),

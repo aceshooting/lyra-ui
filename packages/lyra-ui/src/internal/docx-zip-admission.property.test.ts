@@ -16,8 +16,8 @@ function entriesFrom(values: number[][]): ZipFixtureEntry[] {
 }
 
 describe('DOCX stored record admission properties', () => {
-  it('admits bounded stored entries with exact payload extents and contiguous local records', () => {
-    fc.assert(fc.property(payloads, values => {
+  it('admits bounded stored entries with exact payload extents and contiguous local records', async () => {
+    await fc.assert(fc.property(payloads, values => {
       const source = entriesFrom(values);
       const bytes = new Uint8Array(assembleZip(source));
       const admitted = inspectDocxZip(bytes);
@@ -35,8 +35,8 @@ describe('DOCX stored record admission properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects every generated truncation instead of accepting a prefix as a complete DOCX container', () => {
-    fc.assert(fc.property(payloads, fc.nat(), (values, cut) => {
+  it('rejects every generated truncation instead of accepting a prefix as a complete DOCX container', async () => {
+    await fc.assert(fc.property(payloads, fc.nat(), (values, cut) => {
       const bytes = new Uint8Array(assembleZip(entriesFrom(values)));
       const truncated = bytes.subarray(0, cut % bytes.length);
       expect(() => inspectDocxZip(truncated)).to.throw(DocxZipAdmissionError, 'invalid-document');

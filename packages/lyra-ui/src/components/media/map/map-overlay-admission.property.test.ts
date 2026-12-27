@@ -23,8 +23,8 @@ function deeplyFrozen(value: unknown): boolean {
 }
 
 describe('map overlay admission properties', () => {
-  it('never throws on arbitrary JSON and answers with a frozen admission result', () => {
-    fc.assert(fc.property(fc.jsonValue(), fc.jsonValue(), (sources, layers) => {
+  it('never throws on arbitrary JSON and answers with a frozen admission result', async () => {
+    await fc.assert(fc.property(fc.jsonValue(), fc.jsonValue(), (sources, layers) => {
       for (const input of [sources, { sources, layers }, { sources: [sources], layers: [layers] }]) {
         const result = admitMapOverlays(input);
         expect(Object.isFrozen(result)).to.equal(true);
@@ -33,8 +33,8 @@ describe('map overlay admission properties', () => {
     }), propertyRuns());
   });
 
-  it('admits unique trimmed identifiers as a deeply frozen snapshot that later caller edits cannot change', () => {
-    fc.assert(fc.property(overlays, input => {
+  it('admits unique trimmed identifiers as a deeply frozen snapshot that later caller edits cannot change', async () => {
+    await fc.assert(fc.property(overlays, input => {
       const result = admitMapOverlays(input);
       expect(result.ok).to.equal(true);
       if (!result.ok) return;
@@ -48,8 +48,8 @@ describe('map overlay admission properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects a repeated identifier whatever its padding', () => {
-    fc.assert(fc.property(identifier, fc.constantFrom('', ' '), (id, padding) => {
+  it('rejects a repeated identifier whatever its padding', async () => {
+    await fc.assert(fc.property(identifier, fc.constantFrom('', ' '), (id, padding) => {
       const row = { id, source: { type: 'geojson' } };
       expect(admitMapOverlays({ sources: [row, { ...row, id: `${padding}${id}${padding}` }] })).to.deep.equal({ ok: false, code: 'duplicate-id' });
     }), propertyRuns());

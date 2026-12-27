@@ -96,8 +96,8 @@ function isSubsequence(candidate: string, input: string): boolean {
 }
 
 describe('createAnsiParser properties', () => {
-  it('yields the same styled characters and erase events for every chunk split', () => {
-    fc.assert(
+  it('yields the same styled characters and erase events for every chunk split', async () => {
+    await fc.assert(
       fc.property(output, fc.array(fc.nat(), { maxLength: 8 }), (input, cuts) => {
         const chunks = splitAtCodePoints(input, cuts);
         expect(streamed(chunks), `chunks ${JSON.stringify(chunks)}`).to.deep.equal(flatten(createAnsiParser().push(input)));
@@ -106,8 +106,8 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('streams one character at a time exactly like a single push', () => {
-    fc.assert(
+  it('streams one character at a time exactly like a single push', async () => {
+    await fc.assert(
       fc.property(output, (input) => {
         expect(streamed([...input]), JSON.stringify(input)).to.deep.equal(flatten(createAnsiParser().push(input)));
       }),
@@ -115,8 +115,8 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('never leaks an ESC and renders only characters that were in the input, in order', () => {
-    fc.assert(
+  it('never leaks an ESC and renders only characters that were in the input, in order', async () => {
+    await fc.assert(
       fc.property(output, (input) => {
         const visible = visibleText(createAnsiParser().push(input));
         const label = `${JSON.stringify(visible)} from ${JSON.stringify(input)}`;
@@ -127,11 +127,11 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('passes text without an ESC through unchanged with default styles', () => {
+  it('passes text without an ESC through unchanged with default styles', async () => {
     const plain = fc
       .array(fc.oneof(fc.string({ maxLength: 8 }), text, fc.constantFrom('é', 'ß', '中', '🙂')), { maxLength: 12 })
       .map((parts) => parts.join(''));
-    fc.assert(
+    await fc.assert(
       fc.property(plain, (input) => {
         const segments = createAnsiParser().push(input);
         expect(visibleText(segments)).to.equal(input);
@@ -155,8 +155,8 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('returns to its pristine state on reset()', () => {
-    fc.assert(
+  it('returns to its pristine state on reset()', async () => {
+    await fc.assert(
       fc.property(output, output, (first, second) => {
         const parser = createAnsiParser();
         parser.push(first);
@@ -169,9 +169,9 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('also forgets a discarded overlong sequence on reset()', () => {
+  it('also forgets a discarded overlong sequence on reset()', async () => {
     const overlong = fc.constantFrom('\x1b]0;', '\x1bP', '\x1b_', '\x1b^', '\x1bX', '\x1b[1;');
-    fc.assert(
+    await fc.assert(
       fc.property(overlong, fc.integer({ min: 4_100, max: 6_000 }), output, (opener, length, after) => {
         const parser = createAnsiParser();
         parser.push(opener + '1'.repeat(length));
@@ -183,7 +183,7 @@ describe('createAnsiParser properties', () => {
     );
   });
 
-  it('cannot be silenced by an unterminated string sequence: later independent output survives', () => {
+  it('cannot be silenced by an unterminated string sequence: later independent output survives', async () => {
     const opening = fc.constantFrom('\x1b]0;t', '\x1bP', '\x1b_', '\x1b^', '\x1bX');
     // Payload lengths sit on both sides of the 4,096-unit carry ceiling, so the string is held in the
     // carry for some inputs and discarded for others. Every unit is one UTF-16 code unit.
@@ -206,7 +206,7 @@ describe('createAnsiParser properties', () => {
       { bytes: '\x1a', consumed: true },
     );
     const remainder = fc.constantFrom('after', 'ok', 'tail text');
-    fc.assert(
+    await fc.assert(
       fc.property(opening, payloadUnit, payloadLength, ending, remainder, (open, unit, length, end, rest) => {
         const unterminated = open + unit.repeat(Math.ceil(length / unit.length));
         const input = unterminated + end.bytes + rest;

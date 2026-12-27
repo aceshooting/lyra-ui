@@ -6,8 +6,8 @@ import { mapCanvasAllocation } from './map-canvas-target.js';
 const positive = fc.integer({ min: 1, max: 1000 });
 const inset = fc.integer({ min: 0, max: 400 });
 describe('map canvas allocation geometry', () => {
-  it('recovers independently authored local rectangles after translation and positive scaling', () => {
-    fc.assert(fc.property(positive, positive, inset, inset, inset, inset,
+  it('recovers independently authored local rectangles after translation and positive scaling', async () => {
+    await fc.assert(fc.property(positive, positive, inset, inset, inset, inset,
       fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: -1000, max: 1000 }),
       fc.constantFrom(0.25, 0.5, 1, 1.5, 2, 4), fc.constantFrom(0.25, 0.5, 1, 1.5, 2, 4),
       (width, height, top, right, bottom, left, x, y, sx, sy) => {
@@ -18,16 +18,16 @@ describe('map canvas allocation geometry', () => {
           height: top + height + bottom, padding: { left, top, right, bottom } });
       }), propertyRuns());
   });
-  it('refuses a host outside any target edge instead of silently intersecting the usable region', () => {
-    fc.assert(fc.property(positive, positive, positive, (width, height, distance) => {
+  it('refuses a host outside any target edge instead of silently intersecting the usable region', async () => {
+    await fc.assert(fc.property(positive, positive, positive, (width, height, distance) => {
       const target = { left: 0, top: 0, width, height };
       for (const [left, top] of [[-distance, 0], [distance, 0], [0, -distance], [0, distance]]) {
         expect(mapCanvasAllocation({ left: left!, top: top!, width, height }, target, width, height)).to.equal(undefined);
       }
     }), propertyRuns());
   });
-  it('never admits nonfinite or empty dimensions', () => {
-    fc.assert(fc.property(positive, fc.constantFrom(0, -1, NaN, Infinity, -Infinity), (size, invalid) => {
+  it('never admits nonfinite or empty dimensions', async () => {
+    await fc.assert(fc.property(positive, fc.constantFrom(0, -1, NaN, Infinity, -Infinity), (size, invalid) => {
       const rect = { left: 0, top: 0, width: size, height: size };
       expect(mapCanvasAllocation(rect, rect, invalid, size)).to.equal(undefined);
       expect(mapCanvasAllocation(rect, rect, size, invalid)).to.equal(undefined);

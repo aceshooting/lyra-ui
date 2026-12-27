@@ -7,8 +7,8 @@ const position = fc.record({ x: fc.integer({ min: -10_000_000, max: 10_000_000 }
   y: fc.integer({ min: -10_000_000, max: 10_000_000 }), z: fc.integer({ min: -10_000_000, max: 10_000_000 }) });
 
 describe('graph curve properties', () => {
-  it('retains endpoints and finite unclamped geometry within analytic extrema', () => {
-    fc.assert(fc.property(position, position, fc.integer({ min: -100, max: 100 }), fc.integer({ min: 0, max: 1000 }), (a, b, raw, step) => {
+  it('retains endpoints and finite unclamped geometry within analytic extrema', async () => {
+    await fc.assert(fc.property(position, position, fc.integer({ min: -100, max: 100 }), fc.integer({ min: 0, max: 1000 }), (a, b, raw, step) => {
       const curvature = normalizeGraphCurvature(raw / 100), t = step / 1000;
       expect(graphCurvePoint(a, b, curvature, 0)).to.deep.equal(a);
       expect(graphCurvePoint(a, b, curvature, 1)).to.deep.equal(b);

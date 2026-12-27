@@ -8,8 +8,8 @@ const edge = fc.option(fc.integer({ min: 0, max: 200 }), { nil: undefined });
 const area = fc.record({ blockStart: edge, inlineEnd: edge, blockEnd: edge, inlineStart: edge }, { requiredKeys: [] });
 
 describe('anchor obstacle properties', () => {
-  it('reserves exactly one edge, no wider than the overlap pushed back to that edge', () => {
-    fc.assert(fc.property(length, length, length, length, (x, y, width, height) => {
+  it('reserves exactly one edge, no wider than the overlap pushed back to that edge', async () => {
+    await fc.assert(fc.property(length, length, length, length, (x, y, width, height) => {
       const map = new DOMRect(0, 0, 400, 300), obstacle = new DOMRect(x, y, width, height);
       const edges = obstacleEdges(map, obstacle);
       const overlaps = Math.min(400, x + width) > Math.max(0, x) && Math.min(300, y + height) > Math.max(0, y);
@@ -21,9 +21,9 @@ describe('anchor obstacle properties', () => {
     }), propertyRuns());
   });
 
-  it('reserves the map edge that keeps anchors on an explicit logical side of the obstacle', () => {
+  it('reserves the map edge that keeps anchors on an explicit logical side of the obstacle', async () => {
     const physical = { 'block-end': ['top', 'top'], 'block-start': ['bottom', 'bottom'], 'inline-start': ['right', 'left'], 'inline-end': ['left', 'right'] } as const;
-    fc.assert(fc.property(length, length, length, length, fc.constantFrom(...Object.keys(physical) as (keyof typeof physical)[]), fc.boolean(), (x, y, width, height, side, rtl) => {
+    await fc.assert(fc.property(length, length, length, length, fc.constantFrom(...Object.keys(physical) as (keyof typeof physical)[]), fc.boolean(), (x, y, width, height, side, rtl) => {
       const map = new DOMRect(0, 0, 400, 300), obstacle = new DOMRect(x, y, width, height);
       const edges = obstacleEdges(map, obstacle, side, rtl);
       if (!edges) { expect(obstacleEdges(map, obstacle), 'a side never creates an overlap').to.equal(undefined); return; }
@@ -34,8 +34,8 @@ describe('anchor obstacle properties', () => {
     }), propertyRuns());
   });
 
-  it('merges edge by edge with the larger inset and keeps an invalid authored area for fail-closed placement', () => {
-    fc.assert(fc.property(fc.option(area, { nil: undefined }), fc.option(area, { nil: undefined }), (authored, avoid) => {
+  it('merges edge by edge with the larger inset and keeps an invalid authored area for fail-closed placement', async () => {
+    await fc.assert(fc.property(fc.option(area, { nil: undefined }), fc.option(area, { nil: undefined }), (authored, avoid) => {
       const merged = mergeSafeAreas(authored, avoid);
       if (!avoid || !authored) { expect(merged).to.equal(authored ?? avoid); return; }
       // Placement rejects an edge that is present but undefined, so the merge must not repair it.

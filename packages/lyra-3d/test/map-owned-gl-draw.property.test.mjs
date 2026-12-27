@@ -34,7 +34,7 @@ function assertForwarding(f, method, valid, operation) {
   assert.deepEqual(residency(f), accounted);
 }
 
-test('subdata accepts exactly the source element slices and destination byte intervals that fit', () => {
+test('subdata accepts exactly the source element slices and destination byte intervals that fit', async () => {
   const input = fc.record({
     capacity: fc.integer({ min: 4, max: 128 }),
     sourceLength: fc.integer({ min: 1, max: 16 }),
@@ -45,7 +45,7 @@ test('subdata accepts exactly the source element slices and destination byte int
     length: fc.integer({ min: -2, max: 18 }),
     arity: fc.integer({ min: 3, max: 5 }),
   });
-  fc.assert(fc.property(input, row => {
+  await fc.assert(fc.property(input, row => {
     const f = createDrawFixture();
     try {
       f.owner.run(f.entry, gl => {
@@ -75,14 +75,14 @@ test('subdata accepts exactly the source element slices and destination byte int
   }), runs);
 });
 
-test('indexed draws accept exactly aligned index byte intervals within element storage', () => {
+test('indexed draws accept exactly aligned index byte intervals within element storage', async () => {
   const input = fc.record({
     capacity: fc.integer({ min: 4, max: 128 }),
     width: fc.constantFrom(1, 2, 4),
     count: fc.integer({ min: -2, max: 48 }),
     offset: fc.integer({ min: -2, max: 132 }),
   });
-  fc.assert(fc.property(input, row => {
+  await fc.assert(fc.property(input, row => {
     const f = createDrawFixture();
     try {
       f.owner.run(f.entry, gl => {
@@ -99,14 +99,14 @@ test('indexed draws accept exactly aligned index byte intervals within element s
   }), runs);
 });
 
-test('Float32 attribute declarations accept exactly aligned slots and complete first rows', () => {
+test('Float32 attribute declarations accept exactly aligned slots and complete first rows', async () => {
   const input = fc.record({
     floats: fc.integer({ min: 16, max: 64 }),
     slot: fc.integer({ min: -2, max: 18 }),
     offset: fc.integer({ min: -4, max: 268 }),
     stride: fc.oneof(fc.constant(0), fc.integer({ min: -4, max: 28 })),
   });
-  fc.assert(fc.property(input, row => {
+  await fc.assert(fc.property(input, row => {
     const f = createDrawFixture();
     try {
       f.owner.run(f.entry, gl => {
@@ -126,14 +126,14 @@ test('Float32 attribute declarations accept exactly aligned slots and complete f
   }), runs);
 });
 
-test('unsafe and extreme transfer or draw offsets and counts never reach the native driver', () => {
+test('unsafe and extreme transfer or draw offsets and counts never reach the native driver', async () => {
   const input = fc.record({
     operation: fc.constantFrom('subdata-destination', 'subdata-source', 'subdata-length',
       'elements-count', 'elements-offset', 'attribute-offset', 'attribute-stride'),
     value: fc.oneof(fc.constantFrom(NaN, Infinity, -Infinity, -1, 0.5, Number.MAX_VALUE,
       Number.MAX_SAFE_INTEGER + 1), fc.integer({ min: 0, max: 32 }).map(value => Number.MAX_SAFE_INTEGER - value)),
   });
-  fc.assert(fc.property(input, row => {
+  await fc.assert(fc.property(input, row => {
     const f = createDrawFixture();
     try {
       f.owner.run(f.entry, gl => {

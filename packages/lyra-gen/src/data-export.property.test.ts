@@ -19,8 +19,8 @@ const parse = (csv: string): string[][] => {
   return rows;
 };
 
-test('CSV round-trips arbitrary text and never lets a cell start as a formula', () => {
-  fc.assert(fc.property(fc.array(fc.array(fc.string({ maxLength: 20 }), { minLength: 2, maxLength: 2 }), { maxLength: 10 }), rows => {
+test('CSV round-trips arbitrary text and never lets a cell start as a formula', async () => {
+  await fc.assert(fc.property(fc.array(fc.array(fc.string({ maxLength: 20 }), { minLength: 2, maxLength: 2 }), { maxLength: 10 }), rows => {
     const result = toCsv({ columns: ['a', 'b'], rows });
     assert.equal(result.ok, true);
     if (!result.ok) return;

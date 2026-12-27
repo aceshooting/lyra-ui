@@ -25,8 +25,8 @@ function rotationTransform(rotation: 0 | 90 | 180 | 270, scale: number, width: n
   }
 }
 
-it('round-trips user-space points through every rotation and zoom', () => {
-  fc.assert(fc.property(
+it('round-trips user-space points through every rotation and zoom', async () => {
+  await fc.assert(fc.property(
     fc.constantFrom(0, 90, 180, 270), fc.double({ min: 0.25, max: 4, noNaN: true }), finite, finite,
     (rotation, scale, x, y) => {
       const transform = rotationTransform(rotation as 0 | 90 | 180 | 270, scale, 612, 792);
@@ -36,8 +36,8 @@ it('round-trips user-space points through every rotation and zoom', () => {
   ), propertyRuns());
 });
 
-it('maps a viewport box back to a normalized user-space rect independent of zoom', () => {
-  fc.assert(fc.property(
+it('maps a viewport box back to a normalized user-space rect independent of zoom', async () => {
+  await fc.assert(fc.property(
     fc.constantFrom(0, 90, 180, 270), fc.double({ min: 0.25, max: 4, noNaN: true }), finite, finite, finite, finite,
     (rotation, scale, x1, y1, x2, y2) => {
       const unit = rotationTransform(rotation as 0 | 90 | 180 | 270, 1, 612, 792);
@@ -55,7 +55,7 @@ it('falls back to the unrotated transform for a viewport without a usable one', 
   expect(pdfViewportTransform({ width: 400, height: 600, scale: 2, transform: [0, 0, 0, 0, 0, 0] })).to.deep.equal([2, 0, 0, -2, 0, 600]);
 });
 
-it('snapshots arbitrary annotation data into frozen, finite, unique, idempotent records', () => {
+it('snapshots arbitrary annotation data into frozen, finite, unique, idempotent records', async () => {
   const coordinate = fc.oneof(finite, fc.constant(Number.NaN), fc.constant(Infinity), fc.string());
   const point = fc.oneof(fc.tuple(coordinate, coordinate), fc.constant(null));
   const record = fc.record({
@@ -68,7 +68,7 @@ it('snapshots arbitrary annotation data into frozen, finite, unique, idempotent 
     point,
     strokes: fc.array(fc.array(point, { maxLength: 4 }), { maxLength: 3 }),
   }, { requiredKeys: ['id', 'kind', 'page'] });
-  fc.assert(fc.property(fc.array(record, { maxLength: 8 }), (input) => {
+  await fc.assert(fc.property(fc.array(record, { maxLength: 8 }), (input) => {
     const { annotations, dropped } = snapshotPdfAnnotations(input);
     expect(annotations.length + dropped).to.equal(input.length);
     expect(new Set(annotations.map((annotation) => annotation.id)).size).to.equal(annotations.length);
@@ -85,11 +85,11 @@ it('snapshots arbitrary annotation data into frozen, finite, unique, idempotent 
   }), propertyRuns());
 });
 
-it('caps admission and keeps form values in a null-prototype record of own string keys', () => {
+it('caps admission and keeps form values in a null-prototype record of own string keys', async () => {
   const many = Array.from({ length: PDF_ANNOTATION_LIMITS.annotations + 5 }, (_, index) => ({ id: `n${index}`, kind: 'note', page: 1, point: [1, 1] }));
   const snapshot = snapshotPdfAnnotations(many);
   expect([snapshot.annotations.length, snapshot.dropped]).to.deep.equal([PDF_ANNOTATION_LIMITS.annotations, 5]);
-  fc.assert(fc.property(fc.dictionary(fc.string(), fc.oneof(fc.string(), fc.boolean(), fc.array(fc.oneof(fc.string(), fc.integer())), fc.integer())), (input) => {
+  await fc.assert(fc.property(fc.dictionary(fc.string(), fc.oneof(fc.string(), fc.boolean(), fc.array(fc.oneof(fc.string(), fc.integer())), fc.integer())), (input) => {
     const values = snapshotPdfFormValues(input);
     expect(Object.getPrototypeOf(values)).to.equal(null);
     for (const [key, value] of Object.entries(values)) {

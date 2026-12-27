@@ -10,8 +10,8 @@ const wall = fc.integer({ min: -25_567 * DAY_MS, max: 84_000 * DAY_MS });
 const firstDay = fc.integer({ min: 0, max: 6 });
 
 describe('time scale properties', () => {
-  it('floors to a unit boundary at or before the time, and the next boundary is after it', () => {
-    fc.assert(fc.property(wall, unit, firstDay, (time, scale, first) => {
+  it('floors to a unit boundary at or before the time, and the next boundary is after it', async () => {
+    await fc.assert(fc.property(wall, unit, firstDay, (time, scale, first) => {
       const floor = floorWall(time, scale, first);
       expect(floor <= time).to.equal(true);
       expect(addWall(floor, scale, 1) > time).to.equal(true);
@@ -19,8 +19,8 @@ describe('time scale properties', () => {
     }), propertyRuns());
   });
 
-  it('steps by whole units monotonically and round-trips', () => {
-    fc.assert(fc.property(wall, unit, firstDay, fc.integer({ min: -40, max: 40 }), (time, scale, first, count) => {
+  it('steps by whole units monotonically and round-trips', async () => {
+    await fc.assert(fc.property(wall, unit, firstDay, fc.integer({ min: -40, max: 40 }), (time, scale, first, count) => {
       const floor = floorWall(time, scale, first);
       const moved = addWall(floor, scale, count);
       expect(Math.sign(moved - floor)).to.equal(Math.sign(count));
@@ -29,8 +29,8 @@ describe('time scale properties', () => {
     }), propertyRuns());
   });
 
-  it('produces contiguous ticks covering the span', () => {
-    fc.assert(fc.property(wall, fc.integer({ min: 1, max: 30 }), unit, firstDay, (from, units, scale, first) => {
+  it('produces contiguous ticks covering the span', async () => {
+    await fc.assert(fc.property(wall, fc.integer({ min: 1, max: 30 }), unit, firstDay, (from, units, scale, first) => {
       const to = from + units * unitMs(scale);
       const ticks = wallTicks(from, to, scale, first);
       expect(ticks[0]!.start <= from).to.equal(true);
@@ -47,8 +47,8 @@ describe('time scale properties', () => {
     expect(wallTicks(0, 10_000 * DAY_MS, 'hour', 0, 50)).to.have.length(50);
   });
 
-  it('starts weeks on the requested day and pairs coarser major tiers', () => {
-    fc.assert(fc.property(wall, firstDay, (time, first) => {
+  it('starts weeks on the requested day and pairs coarser major tiers', async () => {
+    await fc.assert(fc.property(wall, firstDay, (time, first) => {
       expect(dayOfWeek(floorWall(time, 'week', first) / DAY_MS)).to.equal(first);
     }), propertyRuns());
     const order: readonly TimeScaleUnit[] = TIME_SCALE_UNITS;
@@ -67,10 +67,10 @@ describe('time scale properties', () => {
     expect(addWall(wallOfDate(2026, 0, 1), 'month', 13)).to.equal(wallOfDate(2027, 1, 1));
   });
 
-  it('keeps ticks valid, contiguous and covering at both ends of the date range', () => {
+  it('keeps ticks valid, contiguous and covering at both ends of the date range', async () => {
     const max = 8_640_000_000_000_000;
     const span = fc.tuple(fc.boolean(), fc.integer({ min: 0, max: 800 * DAY_MS }), fc.integer({ min: 1, max: 800 * DAY_MS }));
-    fc.assert(fc.property(span, unit, firstDay, ([early, inset, length], scale, first) => {
+    await fc.assert(fc.property(span, unit, firstDay, ([early, inset, length], scale, first) => {
       const from = early ? -max + inset : Math.max(max - inset - length, -max);
       const to = from + length;
       const ticks = wallTicks(from, to, scale, first, 100_000);

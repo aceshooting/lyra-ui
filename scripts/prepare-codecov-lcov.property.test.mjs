@@ -9,7 +9,7 @@ import { CODECOV_PACKAGES, normalizeLcov } from './prepare-codecov-lcov.mjs';
 // Use the package that declares fast-check; root tooling does not declare a second installation.
 const fc = createRequire(new URL('../packages/lyra-ui/package.json', import.meta.url))('fast-check');
 
-test('source qualification preserves arbitrary valid LCOV counters and line endings', (context) => {
+test('source qualification preserves arbitrary valid LCOV counters and line endings', async (context) => {
   const root = mkdtempSync(join(tmpdir(), 'lyra-codecov-property-'));
   context.after(() => rmSync(root, { recursive: true, force: true }));
   for (const name of CODECOV_PACKAGES) {
@@ -17,7 +17,7 @@ test('source qualification preserves arbitrary valid LCOV counters and line endi
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, 'check-package.mjs'), 'export {};\n');
   }
-  fc.assert(fc.property(
+  await fc.assert(fc.property(
     fc.constantFrom(...CODECOV_PACKAGES),
     fc.array(fc.nat({ max: 10_000 }), { minLength: 1, maxLength: 20 }),
     fc.boolean(), fc.constantFrom('', './'),

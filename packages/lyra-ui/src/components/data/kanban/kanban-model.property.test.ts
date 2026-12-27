@@ -18,8 +18,8 @@ const board = fc.record({
 });
 
 describe('kanban model', () => {
-  it('moves exactly one card to the requested cell and index, keeping every other entry and order', () => {
-    fc.assert(fc.property(board, fc.nat(20), fc.nat(20), fc.nat(20), fc.nat(20), (input, pick, column, lane, index) => {
+  it('moves exactly one card to the requested cell and index, keeping every other entry and order', async () => {
+    await fc.assert(fc.property(board, fc.nat(20), fc.nat(20), fc.nat(20), fc.nat(20), (input, pick, column, lane, index) => {
       const columns = columnIds.map((id) => ({ id, label: id }));
       const lanes = input.lanes ? laneIds.map((id) => ({ id, label: id })) : [];
       const source = Object.freeze(input.cards.slice()) as readonly LyraKanbanCard[];
@@ -46,8 +46,8 @@ describe('kanban model', () => {
     }), propertyRuns());
   });
 
-  it('admits only whole, non-negative limits', () => {
-    fc.assert(fc.property(fc.anything(), (value) => {
+  it('admits only whole, non-negative limits', async () => {
+    await fc.assert(fc.property(fc.anything(), (value) => {
       const limit = columnLimit(value);
       expect(limit === null || (Number.isSafeInteger(limit) && limit >= 0)).to.equal(true);
     }), propertyRuns());

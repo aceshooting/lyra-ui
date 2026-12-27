@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { changeCrop } from './image-editor-crop.js';
 
-it('keeps each handle inside the image and preserves the fixed aspect and opposite anchor', () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 100 }), fc.integer({ min: 1, max: 100 }),
+it('keeps each handle inside the image and preserves the fixed aspect and opposite anchor', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 1, max: 100 }), fc.integer({ min: 1, max: 100 }),
     fc.integer({ min: 0, max: 100 }), fc.integer({ min: 0, max: 100 }),
     fc.constantFrom(-1 as const, 0 as const, 1 as const), fc.constantFrom(-1 as const, 0 as const, 1 as const),
     fc.integer({ min: -150, max: 150 }), fc.integer({ min: -150, max: 150 }), fc.boolean(),

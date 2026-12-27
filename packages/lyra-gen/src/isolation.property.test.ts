@@ -14,8 +14,8 @@ const faults: readonly (() => JsonValue)[] = [
 const leaf = fc.record({ fault: fc.option(fc.nat({ max: faults.length - 1 }), { nil: undefined }), dupe: fc.boolean() });
 const ids = (node: LyraGenNode): string[] => [node.id, ...(node.children ?? []).flatMap(ids)];
 
-test("'isolate' never accepts what strict rejects for a boundary reason and never renames identities", () => {
-  fc.assert(fc.property(fc.array(leaf, { minLength: 1, maxLength: 12 }), fc.constantFrom('flat', 'nested'), (specs, shape) => {
+test("'isolate' never accepts what strict rejects for a boundary reason and never renames identities", async () => {
+  await fc.assert(fc.property(fc.array(leaf, { minLength: 1, maxLength: 12 }), fc.constantFrom('flat', 'nested'), (specs, shape) => {
     const nodes = specs.map((spec, index) => ({ id: spec.dupe && index > 0 ? 'n0' : `n${index}`, type: 'text', text: 't', ...(spec.fault === undefined ? {} : faults[spec.fault]!() as object) })) as unknown as LyraGenNode[];
     const root = shape === 'flat' ? { id: 'root', type: 'row', children: nodes } : { id: 'root', type: 'row', children: [{ id: 'wrap', type: 'card', props: { title: 't' }, children: nodes }] };
     const view = { version: '1', catalog: { id: 'iso', version: '1' }, surfaceId: 's', revision: 0, root } as unknown as LyraGenView;

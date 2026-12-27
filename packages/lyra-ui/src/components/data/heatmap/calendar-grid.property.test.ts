@@ -13,8 +13,8 @@ const days = fc.array(day, { maxLength: 60 });
 const firstDay = fc.integer({ min: 0, max: 6 });
 
 describe('calendar grid properties', () => {
-  it('places every distinct date exactly once, in range, on the weekday the date has', () => {
-    fc.assert(fc.property(days, firstDay, (input, first) => {
+  it('places every distinct date exactly once, in range, on the weekday the date has', async () => {
+    await fc.assert(fc.property(days, firstDay, (input, first) => {
       const grid = buildCalendarGrid(input, first, undefined, 'en');
       const distinct = new Set(input.map((entry) => entry.date));
       expect(grid.cells.length, 'one cell per distinct date').to.equal(distinct.size);
@@ -29,8 +29,8 @@ describe('calendar grid properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps the first value for a repeated date and ignores input order', () => {
-    fc.assert(fc.property(days, firstDay, (input, first) => {
+  it('keeps the first value for a repeated date and ignores input order', async () => {
+    await fc.assert(fc.property(days, firstDay, (input, first) => {
       const forward = buildCalendarGrid(input, first, undefined, 'en');
       const firstValue = new Map<string, number>();
       for (const entry of input) if (!firstValue.has(entry.date)) firstValue.set(entry.date, entry.value);
@@ -40,8 +40,8 @@ describe('calendar grid properties', () => {
     }), propertyRuns());
   });
 
-  it('labels each distinct month once, on a week that holds a cell of that month', () => {
-    fc.assert(fc.property(days, firstDay, (input, first) => {
+  it('labels each distinct month once, on a week that holds a cell of that month', async () => {
+    await fc.assert(fc.property(days, firstDay, (input, first) => {
       const grid = buildCalendarGrid(input, first, (month, year) => `${year}-${month}`, 'en');
       const months = new Set(input.map((entry) => entry.date.slice(0, 7)));
       expect(grid.monthLabels.length, 'one label per month').to.equal(months.size);
@@ -49,8 +49,8 @@ describe('calendar grid properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps the newest weeks and rebases every retained date to the window', () => {
-    fc.assert(fc.property(days, firstDay, fc.integer({ min: 1, max: 130 }), (input, first, limit) => {
+  it('keeps the newest weeks and rebases every retained date to the window', async () => {
+    await fc.assert(fc.property(days, firstDay, fc.integer({ min: 1, max: 130 }), (input, first, limit) => {
       const grid = buildCalendarGrid(input, first, undefined, 'en');
       const window = recentCalendarWeeks(grid, limit, undefined, 'en');
       expect(window.weekCount).to.equal(Math.min(grid.weekCount, limit));
@@ -65,16 +65,16 @@ describe('calendar grid properties', () => {
     }), propertyRuns());
   });
 
-  it('truncates deterministically when the cap is lower than the input', () => {
-    fc.assert(fc.property(days, fc.integer({ min: 1, max: 20 }), (input, cap) => {
+  it('truncates deterministically when the cap is lower than the input', async () => {
+    await fc.assert(fc.property(days, fc.integer({ min: 1, max: 20 }), (input, cap) => {
       const grid = buildCalendarGrid(input, 0, undefined, 'en', cap);
       expect(grid.cells.length <= cap, 'never more cells than the cap').to.equal(true);
       if (input.length > cap) expect(grid.truncated, 'flags truncation').to.equal(true);
     }), propertyRuns());
   });
 
-  it('returns a rank bucket inside the bucket range and monotonic in the value', () => {
-    fc.assert(fc.property(
+  it('returns a rank bucket inside the bucket range and monotonic in the value', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.integer({ min: -100, max: 100 }), { maxLength: 50 }),
       fc.integer({ min: 1, max: 12 }),
       fc.integer({ min: -120, max: 120 }),

@@ -13,8 +13,8 @@ const finite = (values: readonly unknown[]) =>
   values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
 
 describe('data-view model properties', () => {
-  it('offers a chart exactly when the finite values allow it', () => {
-    fc.assert(fc.property(fc.array(cell, { maxLength: 30 }), (values) => {
+  it('offers a chart exactly when the finite values allow it', async () => {
+    await fc.assert(fc.property(fc.array(cell, { maxLength: 30 }), (values) => {
       const numbers = finite(values);
       const expected = ['table'];
       if (numbers.length > 0) expected.push('bar');
@@ -23,8 +23,8 @@ describe('data-view model properties', () => {
     }), propertyRuns());
   });
 
-  it('never exceeds the slice cap, preserves the total and never hides a larger value in the tail', () => {
-    fc.assert(fc.property(
+  it('never exceeds the slice cap, preserves the total and never hides a larger value in the tail', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.integer({ min: 0, max: 1_000 }), { minLength: 1, maxLength: 60 }),
       fc.integer({ min: 2, max: 50 }),
       (values, cap) => {
@@ -44,16 +44,16 @@ describe('data-view model properties', () => {
     ), propertyRuns());
   });
 
-  it('never mutates the rows it reads', () => {
-    fc.assert(fc.property(fc.array(cell, { maxLength: 20 }), (values) => {
+  it('never mutates the rows it reads', async () => {
+    await fc.assert(fc.property(fc.array(cell, { maxLength: 20 }), (values) => {
       const rows = Object.freeze(rowsOf(values).map((row) => Object.freeze(row)));
       dataViewPieSlices(rows, resolveDataViewModel(rows, columns, {}), 3, 'Others', String);
       expect(rows.map((row) => row.value)).to.deep.equal(values);
     }), propertyRuns());
   });
 
-  it('parses any token list to a unique, ordered subset', () => {
-    fc.assert(fc.property(fc.array(fc.constantFrom('pie', 'bar', 'table', 'x', '')), (tokens) => {
+  it('parses any token list to a unique, ordered subset', async () => {
+    await fc.assert(fc.property(fc.array(fc.constantFrom('pie', 'bar', 'table', 'x', '')), (tokens) => {
       expect(parseDataViewKinds(tokens.join(' '))).to.deep.equal(DATA_VIEW_KINDS.filter((kind) => tokens.includes(kind)));
     }), propertyRuns());
   });

@@ -37,8 +37,8 @@ function groups(owner, pass, visit = () => {}) {
   assert.fail('bounded group scan did not complete');
 }
 
-test('point label layouts preserve canonical duplicate coverage and independently bounded rectangles and fit', () => {
-  fc.assert(fc.property(fc.record({
+test('point label layouts preserve canonical duplicate coverage and independently bounded rectangles and fit', async () => {
+  await fc.assert(fc.property(fc.record({
     rows: fc.array(rowArbitrary, { maxLength: 24 }), axes: fc.boolean(), title: labelIndex, tickA: labelIndex, tickB: labelIndex,
     leftQuarter: fc.integer({ min: -12, max: 12 }), ascentQuarter: fc.integer({ min: -12, max: 12 }),
     inkWidth: fc.integer({ min: 4, max: 20 }), inkHeight: fc.integer({ min: 4, max: 20 }),

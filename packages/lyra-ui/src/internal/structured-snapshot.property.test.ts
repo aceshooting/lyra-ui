@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { admitSnapshotArray, projectSnapshotArray, snapshotStructuredData } from './structured-snapshot.js';
 
 for (const profile of ['form', 'schema', 'openapi', 'chart', 'chartData'] as const) {
-  it(`freezes independent snapshots and preserves repeated references in the ${profile} profile`, () => {
-    fc.assert(fc.property(fc.array(fc.record({ id: fc.string(), value: fc.integer() }), { maxLength: 30 }), rows => {
+  it(`freezes independent snapshots and preserves repeated references in the ${profile} profile`, async () => {
+    await fc.assert(fc.property(fc.array(fc.record({ id: fc.string(), value: fc.integer() }), { maxLength: 30 }), rows => {
       const sourceRows = rows.map(row => ({ ...row }));
       const input = { first: sourceRows, second: sourceRows };
       const result = snapshotStructuredData(input, { profile });
@@ -22,8 +22,8 @@ for (const profile of ['form', 'schema', 'openapi', 'chart', 'chartData'] as con
 }
 
 for (const compact of [false, true]) {
-  it(`keeps accepted values in order during a ${compact ? 'compact' : 'positional'} array projection`, () => {
-    fc.assert(fc.property(fc.array(fc.oneof(fc.integer(), fc.constant(null)), { maxLength: 100 }), source => {
+  it(`keeps accepted values in order during a ${compact ? 'compact' : 'positional'} array projection`, async () => {
+    await fc.assert(fc.property(fc.array(fc.oneof(fc.integer(), fc.constant(null)), { maxLength: 100 }), source => {
       const accept = (value: unknown): number | undefined => typeof value === 'number' && value >= 0 ? value : undefined;
       const output = projectSnapshotArray(admitSnapshotArray(source), accept, compact ? { compact: true } : { missing: -1 });
       const expected = compact ? source.filter((value): value is number => typeof value === 'number' && value >= 0) : source.map(value => accept(value) ?? -1);

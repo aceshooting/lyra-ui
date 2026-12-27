@@ -9,8 +9,8 @@ import { renderGenSnapshot } from './ssr.js';
 import type { LyraGenSnapshot } from './runtime.js';
 import type { JsonObject, LyraGenNode, LyraGenView } from './types.js';
 
-test('static snapshot serialization round-trips arbitrary text without HTML or script delimiters', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 2000 }), text => {
+test('static snapshot serialization round-trips arbitrary text without HTML or script delimiters', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 2000 }), text => {
     const snapshot = createSnapshot({ version: '1', surfaceId: 'serialization', revision: 0, catalog: { id: initialCatalog.id, version: initialCatalog.version }, root: { id: 'text', type: 'text', text } });
     const result = renderGenSnapshot(snapshot, initialCatalog);
     assert.equal(result.ok, true);

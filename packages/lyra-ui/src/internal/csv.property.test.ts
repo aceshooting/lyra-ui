@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { buildCsv, csvRow, escapeCsvField, escapeDelimitedField, formatCsvNumber } from './csv.js';
 
 describe('csv properties', () => {
-  it('a text field never starts with a formula sigil unquoted and quoting is balanced', () => {
-    fc.assert(
+  it('a text field never starts with a formula sigil unquoted and quoting is balanced', async () => {
+    await fc.assert(
       fc.property(fc.string(), (value) => {
         const out = escapeCsvField(value);
         const bare = out.startsWith('"') ? out.slice(1, -1).replace(/""/g, '"') : out;
@@ -15,8 +15,8 @@ describe('csv properties', () => {
       propertyRuns(),
     );
   });
-  it('csvRow joins escaped fields and buildCsv rows match it', () => {
-    fc.assert(
+  it('csvRow joins escaped fields and buildCsv rows match it', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.string({ maxLength: 8 }), { minLength: 1, maxLength: 5 }), (values) => {
         expect(csvRow(values)).to.equal(values.map((v) => escapeCsvField(v)).join(','));
         const columns = values.map((_, i) => ({ key: String(i), label: 'h' + i }));
@@ -26,8 +26,8 @@ describe('csv properties', () => {
       propertyRuns(),
     );
   });
-  it('a decimal-comma number round-trips, never groups, and stays an unguarded numeric cell', () => {
-    fc.assert(
+  it('a decimal-comma number round-trips, never groups, and stays an unguarded numeric cell', async () => {
+    await fc.assert(
       fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (value) => {
         const point = formatCsvNumber(value, '.');
         expect(point).to.equal(String(value));

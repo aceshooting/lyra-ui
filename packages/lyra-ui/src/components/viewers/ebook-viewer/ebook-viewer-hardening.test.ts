@@ -2,6 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-ebook-viewer.js';
 import { __setEpubJsForTesting, type EpubBook } from './ebook-loader.js';
 import type { LyraEbookViewer } from '../../lr-ebook-viewer.js';
+import { sendMouse } from '../../../../test/wtr-mouse.js';
 import { MINIMAL_EPUB_BASE64 } from './fixtures/minimal-epub-fixture.js';
 
 const originalFetch = window.fetch;
@@ -173,6 +174,100 @@ describe('lr-ebook-viewer hardening', () => {
     // Real links still reach the links policy, and links inside the book work.
     const linked = new DOMParser().parseFromString(renderSection(page(`<a HREF="${out}a">a</a><a href="chapter2.xhtml">b</a>`), fake.hooks), 'text/html');
     expect([...linked.querySelectorAll('a')].map((node) => node.getAttribute('data-viewer-href') ?? node.getAttribute('href'))).to.deep.equal([`${out}a`, 'chapter2.xhtml']);
+  });
+
+  it('builds SVG content only from the chapter itself, and keeps pictures of the archive', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const target = `${location.origin}/__ebook-outside-${Date.now()}`;
+    const link = `<a href="${target}"><rect width="100" height="100" fill="red"/></a>`;
+    const file = URL.createObjectURL(new Blob([
+      `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g id="x">${link}</g><pattern id="p" width="100" height="100" patternUnits="userSpaceOnUse">${link}</pattern>`
+        + `<marker id="m" markerWidth="100" markerHeight="100">${link}</marker><mask id="k">${link}</mask><clipPath id="c">${link}</clipPath><filter id="f"><feFlood/></filter>${link}</svg>`,
+    ], { type: 'image/svg+xml' }));
+    const page = (body: string, head = ''): string => '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title>'
+      + `<style>body { margin: 0 } svg { display: block }</style>${head}</head><body><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:foo="http://www.w3.org/1999/xlink" width="100" height="100">${body}</svg></body></html>`;
+    /** Shows the chapter in a frame like that of epub.js, clicks its middle and tells whether it left. */
+    const leaves = async (markup: string, check: (chapter: Document) => void = () => {}): Promise<boolean> => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-same-origin');
+      frame.style.cssText = 'position: fixed; inset: 0 auto auto 0; inline-size: 100px; block-size: 100px; border: 0; z-index: 9999';
+      frame.srcdoc = markup;
+      const shown = oneEvent(frame, 'load');
+      document.body.append(frame);
+      try {
+        await shown;
+        // wait-reason: a reference to another file has no load event of its own.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        check(frame.contentDocument!);
+        let left = false;
+        frame.addEventListener('load', () => { left = true; });
+        await sendMouse({ type: 'click', position: [50, 50] });
+        // wait-reason: nothing announces that a navigation does not happen.
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return left;
+      } finally {
+        frame.remove();
+      }
+    };
+    try {
+      // The click reaches a link that nothing holds back.
+      expect(await leaves(page(link)), 'control').to.equal(true);
+      const box = (chapter: Document): number => chapter.querySelector<SVGGraphicsElement>('use')!.getBBox().width;
+      for (const reference of [
+        `href="${file}#x"`, `xlink:href="${file}#x"`, `HREF="${file}#x"`, `XLINK:HREF="${file}#x" xmlns:XLINK="http://www.w3.org/1999/xlink"`, `foo:href="${file}#x"`,
+        `href=" ${file}#x"`, 'href=" #x"', `href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><g id="x">${link}</g></svg>`)}#x"`,
+      ]) {
+        expect(await leaves(renderSection(page(`<use ${reference}/>`), fake.hooks), (chapter) => {
+          expect(box(chapter), reference).to.equal(0);
+          expect(chapter.querySelector('use')!.getAttributeNames().filter((name) => /href$/i.test(name)), reference).to.deep.equal([]);
+        }), reference).to.equal(false);
+      }
+      const area = 'width="100" height="100"';
+      for (const body of [
+        `<pattern id="q" ${area} href="${file}#p"/><rect ${area} fill="url(#q)"/>`,
+        `<linearGradient id="q" xlink:href="${file}#p"/><rect ${area} fill="url(#q)"/>`,
+        `<rect ${area} fill="url(${file}#p)" stroke="url('${file}#p')" mask="url( &quot;${file}#k&quot; )" clip-path="u\\72l(${file}#c)" filter="URL(${file}#f)"/>`,
+        `<path d="M0 0L50 50" marker-end="url(${file}#m)" stroke="red"><set attributeName="fill" to="url(${file}#p)"/></path>`,
+      ]) {
+        expect(await leaves(renderSection(page(body), fake.hooks), (chapter) => {
+          expect(chapter.querySelector('svg')!.innerHTML, body).not.to.contain('blob:');
+        }), body).to.equal(false);
+      }
+      // Style rules and pictures may show a file of the archive, but nothing in it reacts.
+      for (const [body, head] of [
+        [`<image ${area} href="${file}"/>`],
+        [`<image ${area} xlink:href="${file}"/>`],
+        [`<filter id="q"><feImage href="${file}"/></filter><rect ${area} filter="url(#q)"/>`],
+        [`<rect ${area}/>`, `<style>rect { fill: url(${file}#p); mask: url(${file}#k) }</style>`],
+        [`<rect ${area}/>`, `<style>rect { clip-path: url(${file}#c); filter: url(${file}#f) }</style>`],
+        [`<path d="M0 0L50 50L99 99" style="stroke: red; marker: url(${file}#m)"/>`],
+        ['', `<style>body { block-size: 100px; background: url(${file}) } body::before { content: url(${file}) }</style>`],
+      ] as const) {
+        expect(await leaves(renderSection(page(body, head), fake.hooks), (chapter) => {
+          expect(chapter.documentElement.outerHTML, body).to.contain('blob:');
+        }), `${body}${head ?? ''}`).to.equal(false);
+      }
+      const own = renderSection(page('<defs><rect id="own" width="80" height="80"/></defs><use href="#own"/><use xlink:href="#own"/>'), fake.hooks);
+      expect(await leaves(own, (chapter) => {
+        expect(Array.from(chapter.querySelectorAll('use'), (use) => use.getBBox().width)).to.deep.equal([80, 80]);
+      }), 'a part of the chapter').to.equal(false);
+    } finally {
+      URL.revokeObjectURL(file);
+    }
+  }).timeout(30_000);
+
+  it('drops a link destination that the author of a chapter recorded, whatever its spelling', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const chapter = new DOMParser().parseFromString(renderSection('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>'
+      + '<a DATA-VIEWER-HREF="https://evil.example/">a</a><p data-viewer-href="https://evil.example/">b</p>'
+      + '<math xmlns="http://www.w3.org/1998/Math/MathML" Data-Viewer-Href="https://evil.example/"><mi>c</mi></math></body></html>', fake.hooks), 'text/html');
+    expect(chapter.querySelectorAll('[data-viewer-href]').length).to.equal(0);
   });
 
   it('leaves the markup of an ordinary chapter as epub.js wrote it', async () => {

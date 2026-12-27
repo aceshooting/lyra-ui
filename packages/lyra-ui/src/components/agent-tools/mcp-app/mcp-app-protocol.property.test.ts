@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { boundedMcpValue, mcpRecord } from './mcp-app-protocol.js';
 
-it('accepts small JSON message trees without changing their contents', () => {
-  fc.assert(fc.property(fc.jsonValue({ maxDepth: 4 }), value => {
+it('accepts small JSON message trees without changing their contents', async () => {
+  await fc.assert(fc.property(fc.jsonValue({ maxDepth: 4 }), value => {
     const before = JSON.stringify(value);
     expect(boundedMcpValue(value)).to.equal(true);
     expect(JSON.stringify(value)).to.equal(before);

@@ -6,9 +6,9 @@ import { BinaryReader, BinaryWorkBudget } from './binary-reader.js';
 
 const READS = { u8: 1, u16: 2, i16: 2, u32: 4, i32: 4, f32: 4 } as const;
 
-it('reads exactly the ranges inside its own view and rejects every other one', () => {
+it('reads exactly the ranges inside its own view and rejects every other one', async () => {
   const position = fc.oneof(fc.integer({ min: -4, max: 24 }), fc.double(), fc.constantFrom(2 ** 31, 2 ** 32, 2 ** 53));
-  fc.assert(fc.property(
+  await fc.assert(fc.property(
     fc.array(fc.integer({ min: 0, max: 255 }), { maxLength: 16 }), position, position,
     fc.constantFrom(...Object.keys(READS) as (keyof typeof READS)[]),
     (values, offset, length, read) => {

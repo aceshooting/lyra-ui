@@ -6,8 +6,8 @@ import { createMapSceneOwner } from './map-scene-owner.js';
 import { buildSceneRenderInput, snapshotSceneViewport } from './map-scene-render-input.js';
 
 describe('map scene render input properties', () => {
-  it('copies finite physical allocations and rejects any negative padding edge', () => {
-    fc.assert(fc.property(fc.record({ width: fc.integer({ min: 1, max: 8192 }), height: fc.integer({ min: 1, max: 8192 }),
+  it('copies finite physical allocations and rejects any negative padding edge', async () => {
+    await fc.assert(fc.property(fc.record({ width: fc.integer({ min: 1, max: 8192 }), height: fc.integer({ min: 1, max: 8192 }),
       ratio: fc.integer({ min: 1, max: 4 }), padding: fc.tuple(...Array.from({ length: 4 }, () => fc.integer({ min: 0, max: 1000 }))) }), input => {
       const [top, right, bottom, left] = input.padding;
       const viewport = { width: input.width, height: input.height, pixelRatio: input.ratio, padding: { top, right, bottom, left } };
@@ -22,7 +22,7 @@ describe('map scene render input properties', () => {
 
   it('keeps actual admitted marker projection immutable finite and joined to exact target revisions', async () => {
     const element = await fixture<HTMLElement>(html`<div></div>`);
-    fc.assert(fc.property(fc.array(fc.record({ longitude: fc.integer({ min: -720, max: 720 }),
+    await fc.assert(fc.property(fc.array(fc.record({ longitude: fc.integer({ min: -720, max: 720 }),
       opacity: fc.integer({ min: 0, max: 100 }), alpha: fc.integer({ min: 0, max: 100 }),
       red: fc.integer({ min: 0, max: 255 }) }), { minLength: 1, maxLength: 12 }), rows => {
       const owner = createMapSceneOwner({ element, connection: Object.freeze({}), isCurrentConnection: () => true, changed() {} });

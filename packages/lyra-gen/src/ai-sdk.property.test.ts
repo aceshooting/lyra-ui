@@ -6,8 +6,8 @@ import { propertyRuns } from '../test/property-options.js';
 
 const catalog = { id: 'sdk-properties', version: '1', components: { text: { tag: 'p', text: true, properties: {} } } };
 
-test('JSON object member order never changes a generated part identity or creates a revision conflict', () => {
-  fc.assert(fc.property(
+test('JSON object member order never changes a generated part identity or creates a revision conflict', async () => {
+  await fc.assert(fc.property(
     fc.string({ maxLength: 100 }),
     fc.shuffledSubarray(['version', 'catalog', 'surfaceId', 'revision', 'root'], { minLength: 5, maxLength: 5 }),
     fc.shuffledSubarray(['id', 'type', 'text'], { minLength: 3, maxLength: 3 }),

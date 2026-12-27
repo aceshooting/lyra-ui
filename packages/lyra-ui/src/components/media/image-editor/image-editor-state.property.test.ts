@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { sameEditorState, snapshotEditorState } from './image-editor-state.js';
 
-it('normalizes arbitrary numeric edits into finite, idempotent snapshots', () => {
+it('normalizes arbitrary numeric edits into finite, idempotent snapshots', async () => {
   const number = fc.double();
-  fc.assert(fc.property(fc.record({
+  await fc.assert(fc.property(fc.record({
     adjustments: fc.record({ exposure: number, vignette: number }),
     aspect: number, cropScale: number, cropX: number, cropY: number, straighten: number, turns: number,
     freeCrop: fc.boolean(), flipX: fc.boolean(), flipY: fc.boolean(),

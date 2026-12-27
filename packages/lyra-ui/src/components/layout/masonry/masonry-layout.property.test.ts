@@ -17,8 +17,8 @@ const columnsArb: fc.Arbitrary<MasonryColumns> = fc.oneof(
 const packingArb: fc.Arbitrary<LyraMasonryPacking> = fc.constantFrom('balanced', 'sequential');
 
 describe('masonry-layout properties', () => {
-  it('never overlaps items in the same column and preserves finite non-negative bounds', () => {
-    fc.assert(
+  it('never overlaps items in the same column and preserves finite non-negative bounds', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 4000, noNaN: true, noDefaultInfinity: true }),
         columnsArb,
@@ -81,8 +81,8 @@ describe('masonry-layout properties', () => {
     );
   });
 
-  it('mirrors LTR and RTL X coordinates symmetrically across the column span', () => {
-    fc.assert(
+  it('mirrors LTR and RTL X coordinates symmetrically across the column span', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 100, max: 3000, noNaN: true, noDefaultInfinity: true }),
         columnsArb,

@@ -5,8 +5,8 @@ import { Euler, Matrix4 } from 'three';
 import { deriveModelLighting } from '../dist/map/camera-lighting.js';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
-test('independent perspective-affine fixtures preserve raised local vertical eye offsets', () => {
-  fc.assert(fc.property(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -60, max: 60 }),
+test('independent perspective-affine fixtures preserve raised local vertical eye offsets', async () => {
+  await fc.assert(fc.property(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -60, max: 60 }),
     fc.integer({ min: -100, max: 1000 }), fc.integer({ min: 100, max: 10000 }),
     fc.integer({ min: -50, max: 50 }), (longitude, latitude, altitude, above, angle) => {
       const x = (longitude + 180) / 360 * 8192;

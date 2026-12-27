@@ -32,8 +32,8 @@ const overflowing = fc.double({ min: 2 ** 1023, max: Number.MAX_VALUE, noNaN: tr
 const unitInterval = fc.double({ min: 0, max: 1, noNaN: true });
 
 describe('numbers properties', () => {
-  it('finiteNumber keeps a finite value and otherwise falls back to a finite fallback, then to 0', () => {
-    fc.assert(
+  it('finiteNumber keeps a finite value and otherwise falls back to a finite fallback, then to 0', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, (value, fallback) => {
         const result = finiteNumber(value, fallback);
         expect(Number.isFinite(result), `finiteNumber(${value}, ${fallback}) = ${result}`).to.equal(true);
@@ -45,8 +45,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRange is always finite and inside its ordered bounds, where a non-finite bound is no bound', () => {
-    fc.assert(
+  it('finiteRange is always finite and inside its ordered bounds, where a non-finite bound is no bound', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, anyDouble, anyDouble, (value, fallback, first, second) => {
         const result = finiteRange(value, fallback, first, second);
         const lower = Math.min(Number.isFinite(first) ? first : -Infinity, Number.isFinite(second) ? second : Infinity);
@@ -58,8 +58,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRange leaves an in-range value alone, is idempotent and ignores the order of its bounds', () => {
-    fc.assert(
+  it('finiteRange leaves an in-range value alone, is idempotent and ignores the order of its bounds', async () => {
+    await fc.assert(
       fc.property(anyDouble, finite, finite, finite, (value, fallback, first, second) => {
         const result = finiteRange(value, fallback, first, second);
         const label = `finiteRange(${value}, ${fallback}, ${first}, ${second}) = ${result}`;
@@ -73,8 +73,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRatio stays within [0, 1] and never decreases (increases when reversed) with the value', () => {
-    fc.assert(
+  it('finiteRatio stays within [0, 1] and never decreases (increases when reversed) with the value', async () => {
+    await fc.assert(
       fc.property(finite, finite, finite, finite, (first, second, start, end) => {
         const ratioFirst = finiteRatio(first, start, end);
         const ratioSecond = finiteRatio(second, start, end);
@@ -88,8 +88,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRatio maps its start to 0 and its end to 1, and swapping the endpoints complements it', () => {
-    fc.assert(
+  it('finiteRatio maps its start to 0 and its end to 1, and swapping the endpoints complements it', async () => {
+    await fc.assert(
       fc.property(finite, finite, finite, (value, start, end) => {
         if (start === end) return;
         expect(finiteRatio(start, start, end), `start of [${start}, ${end}]`).to.equal(0);
@@ -104,8 +104,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRatio stays within [0, 1] for any input and returns the fallback when it has no span to measure', () => {
-    fc.assert(
+  it('finiteRatio stays within [0, 1] for any input and returns the fallback when it has no span to measure', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, anyDouble, anyDouble, unitInterval, (value, start, end, wildFallback, fallback) => {
         const label = `finiteRatio(${value}, ${start}, ${end}, ...)`;
         const wild = finiteRatio(value, start, end, wildFallback);
@@ -119,8 +119,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteRatio recovers the mixing weight of a point between endpoints that span past the largest double', () => {
-    fc.assert(
+  it('finiteRatio recovers the mixing weight of a point between endpoints that span past the largest double', async () => {
+    await fc.assert(
       fc.property(overflowing, overflowing, unitInterval, (below, above, weight) => {
         const start = -below;
         const end = above;
@@ -133,8 +133,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteInterpolate stays finite and between its endpoints, and a non-finite ratio selects the start', () => {
-    fc.assert(
+  it('finiteInterpolate stays finite and between its endpoints, and a non-finite ratio selects the start', async () => {
+    await fc.assert(
       fc.property(finite, finite, anyDouble, (start, end, ratio) => {
         const result = finiteInterpolate(start, end, ratio);
         const label = `finiteInterpolate(${start}, ${end}, ${ratio}) = ${result}`;
@@ -148,9 +148,9 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteInterpolate and finiteMidpoint stay finite and between huge endpoints, whatever overflows', () => {
+  it('finiteInterpolate and finiteMidpoint stay finite and between huge endpoints, whatever overflows', async () => {
     const sign = fc.constantFrom(1, -1);
-    fc.assert(
+    await fc.assert(
       fc.property(overflowing, overflowing, sign, sign, unitInterval, (first, second, firstSign, secondSign, ratio) => {
         // Opposite signs overflow the difference of the endpoints; equal signs overflow their sum.
         const start = firstSign * first;
@@ -167,8 +167,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteMidpoint lies between its endpoints and is symmetric to within operand rounding', () => {
-    fc.assert(
+  it('finiteMidpoint lies between its endpoints and is symmetric to within operand rounding', async () => {
+    await fc.assert(
       fc.property(finite, finite, (first, second) => {
         const forward = finiteMidpoint(first, second);
         const backward = finiteMidpoint(second, first);
@@ -185,8 +185,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteAdd returns a finite sum for any input', () => {
-    fc.assert(
+  it('finiteAdd returns a finite sum for any input', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, anyDouble, (left, right, fallback) => {
         const result = finiteAdd(left, right, fallback);
         expect(Number.isFinite(result), `finiteAdd(${left}, ${right}, ${fallback}) = ${result}`).to.equal(true);
@@ -195,8 +195,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteAdd equals the exact sum unless it overflows, and then saturates at the signed maximum', () => {
-    fc.assert(
+  it('finiteAdd equals the exact sum unless it overflows, and then saturates at the signed maximum', async () => {
+    await fc.assert(
       fc.property(finite, finite, finite, (left, right, fallback) => {
         const result = finiteAdd(left, right, fallback);
         const exact = left + right;
@@ -208,8 +208,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteAdd saturates huge operands of one sign and stays exact for operands of opposite signs', () => {
-    fc.assert(
+  it('finiteAdd saturates huge operands of one sign and stays exact for operands of opposite signs', async () => {
+    await fc.assert(
       fc.property(overflowing, overflowing, fc.constantFrom(1, -1), (left, right, sign) => {
         expect(finiteAdd(sign * left, sign * right), `sum of ${sign * left} and ${sign * right}`).to.equal(sign * Number.MAX_VALUE);
         expect(finiteAdd(sign * left, -sign * right), `sum of ${sign * left} and ${-sign * right}`).to.equal(sign * (left - right));
@@ -218,8 +218,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteInteger returns an integer inside integer bounds and finiteCount a safe non-negative one', () => {
-    fc.assert(
+  it('finiteInteger returns an integer inside integer bounds and finiteCount a safe non-negative one', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, fc.integer(), fc.integer(), (value, fallback, first, second) => {
         const lower = Math.min(first, second);
         const upper = Math.max(first, second);
@@ -234,8 +234,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteDuration stays within the timer ceiling and keeps an in-range duration unchanged', () => {
-    fc.assert(
+  it('finiteDuration stays within the timer ceiling and keeps an in-range duration unchanged', async () => {
+    await fc.assert(
       fc.property(anyDouble, anyDouble, (value, fallback) => {
         const duration = finiteDuration(value, fallback);
         expect(duration >= 0 && duration <= MAX_TIMEOUT_MS, `finiteDuration(${value}, ${fallback}) = ${duration}`).to.equal(true);
@@ -245,11 +245,11 @@ describe('numbers properties', () => {
     );
   });
 
-  it('finiteDuration caps at the timer ceiling a maximum that lies beyond it', () => {
+  it('finiteDuration caps at the timer ceiling a maximum that lies beyond it', async () => {
     // The bounds callers pass: a minimum within the ceiling and a finite maximum, possibly far beyond it.
     const minimum = fc.double({ min: 0, max: MAX_TIMEOUT_MS, noNaN: true });
     const maximum = fc.double({ min: 0, max: 1e15, noNaN: true });
-    fc.assert(
+    await fc.assert(
       fc.property(anyDouble, anyDouble, minimum, maximum, (value, fallback, min, max) => {
         const duration = finiteDuration(value, fallback, min, max);
         const label = `finiteDuration(${value}, ${fallback}, ${min}, ${max}) = ${duration}`;
@@ -259,8 +259,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('decimalPlaces is no more than the places a decimal was written with, and toFixed reproduces it', () => {
-    fc.assert(
+  it('decimalPlaces is no more than the places a decimal was written with, and toFixed reproduces it', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -1_000_000, max: 1_000_000 }), fc.integer({ min: 0, max: 12 }), (mantissa, places) => {
         const decimal = Number((mantissa / 10 ** places).toFixed(places));
         const implied = decimalPlaces(decimal);
@@ -271,8 +271,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('decimalPlaces is 0 for every whole or non-finite number', () => {
-    fc.assert(
+  it('decimalPlaces is 0 for every whole or non-finite number', async () => {
+    await fc.assert(
       fc.property(anyDouble, (value) => {
         const whole = Number.isFinite(value) ? Math.trunc(value) : value;
         expect(decimalPlaces(whole), `decimalPlaces of ${whole}`).to.equal(0);
@@ -281,8 +281,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('minMax and extent agree with Math.min and Math.max, and report nothing for an empty input', () => {
-    fc.assert(
+  it('minMax and extent agree with Math.min and Math.max, and report nothing for an empty input', async () => {
+    await fc.assert(
       fc.property(fc.array(finite, { minLength: 1, maxLength: 50 }), (values) => {
         const range = minMax(values);
         expect(range === null, 'minMax of a non-empty array').to.equal(false);
@@ -301,8 +301,8 @@ describe('numbers properties', () => {
     expect(extent([], (value: number) => value, (value: number) => value)).to.equal(null);
   });
 
-  it('clamp stays inside finite ordered bounds for every value, sending NaN to the lower bound', () => {
-    fc.assert(
+  it('clamp stays inside finite ordered bounds for every value, sending NaN to the lower bound', async () => {
+    await fc.assert(
       fc.property(anyDouble, finite, finite, (value, first, second) => {
         const min = Math.min(first, second), max = Math.max(first, second);
         const result = clamp(value, min, max);
@@ -314,8 +314,8 @@ describe('numbers properties', () => {
     );
   });
 
-  it('clampIndex returns an in-range integer index, or -1 when there is nothing to index', () => {
-    fc.assert(
+  it('clampIndex returns an in-range integer index, or -1 when there is nothing to index', async () => {
+    await fc.assert(
       fc.property(anyDouble, fc.integer({ min: -2, max: 50 }), (index, count) => {
         const result = clampIndex(index, count);
         if (count <= 0) expect(result, `clampIndex(${index}, ${count})`).to.equal(-1);
@@ -330,8 +330,8 @@ describe('numbers properties', () => {
     expect(clamp(NaN, -1, 1)).to.equal(-1);
   });
 
-  it('nearestEnabledIndex picks the closest enabled index forward first, then backward', () => {
-    fc.assert(
+  it('nearestEnabledIndex picks the closest enabled index forward first, then backward', async () => {
+    await fc.assert(
       fc.property(anyDouble, fc.array(fc.boolean(), { maxLength: 20 }), (index, disabled) => {
         const result = nearestEnabledIndex(index, disabled.length, (at) => disabled[at]!);
         const start = clampIndex(index, disabled.length);

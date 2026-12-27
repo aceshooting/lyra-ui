@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { categoryBandLabelX, resolveCategoryBands, resolveMissingCategories } from './lite-chart-category-bands.js';
 
-it('resolves inclusive key and index ranges against the displayed source rows', () => {
+it('resolves inclusive key and index ranges against the displayed source rows', async () => {
   const key = fc.integer({ min: 0, max: 40 });
-  fc.assert(fc.property(fc.uniqueArray(key), key, key, (rows, start, end) => {
+  await fc.assert(fc.property(fc.uniqueArray(key), key, key, (rows, start, end) => {
     const sample = [...rows].sort((a, b) => a - b);
     const keys = Array.from({ length: 41 }, (_, index) => String(index));
     const band = { start: keys[start]!, end, label: 'Season' };
@@ -16,9 +16,9 @@ it('resolves inclusive key and index ranges against the displayed source rows', 
   }), propertyRuns());
 });
 
-it('retains only declared eligible categories in the displayed sample and uses the first matching key', () => {
+it('retains only declared eligible categories in the displayed sample and uses the first matching key', async () => {
   const key = fc.integer({ min: 0, max: 19 });
-  fc.assert(fc.property(fc.array(key), fc.array(key), fc.uniqueArray(key), (labels, declarations, sample) => {
+  await fc.assert(fc.property(fc.array(key), fc.array(key), fc.uniqueArray(key), (labels, declarations, sample) => {
     const keys = labels.map(String);
     const missing = declarations.map((index, position) => position % 2 ? index : String(index));
     const expected = sample.filter(index => index % 3 === 0 && missing.some(input =>
@@ -27,9 +27,9 @@ it('retains only declared eligible categories in the displayed sample and uses t
   }), propertyRuns());
 });
 
-it('shifts a fitted label only as far as needed to keep it within the plot', () => {
+it('shifts a fitted label only as far as needed to keep it within the plot', async () => {
   const coordinate = fc.integer({ min: 0, max: 2000 });
-  fc.assert(fc.property(coordinate, coordinate, coordinate, coordinate, (left, span, offset, length) => {
+  await fc.assert(fc.property(coordinate, coordinate, coordinate, coordinate, (left, span, offset, length) => {
     const width = Math.min(span, length);
     const right = left + span;
     const center = left + Math.min(offset, span);

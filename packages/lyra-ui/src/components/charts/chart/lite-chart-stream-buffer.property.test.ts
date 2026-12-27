@@ -8,8 +8,8 @@ import { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 const values = fc.array(fc.option(fc.integer({ min: -20, max: 20 }), { freq: 6 }), { minLength: 1, maxLength: 60 });
 
 describe('streamed point scans', () => {
-  it('finds the same extrema in the ring as in its materialized copy', () => {
-    fc.assert(fc.property(values, fc.integer({ min: 1, max: 40 }), fc.nat(60), fc.nat(60), fc.integer({ min: -9, max: 9 }), (data, capacity, a, b, shift) => {
+  it('finds the same extrema in the ring as in its materialized copy', async () => {
+    await fc.assert(fc.property(values, fc.integer({ min: 1, max: 40 }), fc.nat(60), fc.nat(60), fc.integer({ min: -9, max: 9 }), (data, capacity, a, b, shift) => {
       const buffer = new LiteChartStreamBuffer(capacity, [], [{ label: 'S', data: [] }]);
       const start = Math.min(a, b) % capacity;
       const end = Math.max(start, Math.min(capacity, Math.max(a, b)));
@@ -39,7 +39,7 @@ describe('streamed point scans', () => {
     expect(reads).to.be.lessThan(20 * capacity / 10);
   });
 
-  it('decimates a typed column to the same path as a plain array', () => {
+  it('decimates a typed column to the same path as a plain array', async () => {
     const original = window.Path2D;
     const record = (data: ArrayLike<number | null>, reversed: boolean): string => {
       const commands: string[] = [];
@@ -56,7 +56,7 @@ describe('streamed point scans', () => {
       } finally { window.Path2D = original; }
       return commands.join('');
     };
-    fc.assert(fc.property(values, fc.boolean(), (data, reversed) => {
+    await fc.assert(fc.property(values, fc.boolean(), (data, reversed) => {
       expect(record(Float64Array.from(data, value => value ?? Number.NaN), reversed)).to.equal(record(data, reversed));
     }), propertyRuns());
   });

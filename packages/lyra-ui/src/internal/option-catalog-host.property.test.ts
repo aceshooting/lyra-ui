@@ -5,8 +5,8 @@ import { resolveMultipleSelectedWrites, resolveOccurrences } from './option-cata
 
 const value = fc.constantFrom('a', 'b', 'c');
 
-it('resolveOccurrences hands each value the next unused row carrying it, in source order', () => {
-  fc.assert(fc.property(fc.array(value, { maxLength: 12 }), fc.array(value, { maxLength: 12 }), (values, rowValues) => {
+it('resolveOccurrences hands each value the next unused row carrying it, in source order', async () => {
+  await fc.assert(fc.property(fc.array(value, { maxLength: 12 }), fc.array(value, { maxLength: 12 }), (values, rowValues) => {
     const rows = rowValues.map((v, id) => ({ v, id }));
     const result = resolveOccurrences(values, rows, row => row.v);
     expect(result).to.have.length(values.length);
@@ -21,10 +21,10 @@ it('resolveOccurrences hands each value the next unused row carrying it, in sour
   }), propertyRuns());
 });
 
-it('resolveMultipleSelectedWrites matches a splice-based reference', () => {
+it('resolveMultipleSelectedWrites matches a splice-based reference', async () => {
   const option = fc.integer({ min: 0, max: 5 });
   const write = fc.record({ selected: fc.boolean(), value });
-  fc.assert(fc.property(
+  await fc.assert(fc.property(
     fc.uniqueArray(option, { maxLength: 5 }),
     fc.array(fc.tuple(option, write), { maxLength: 8 }),
     fc.integer({ min: 0, max: 5 }),

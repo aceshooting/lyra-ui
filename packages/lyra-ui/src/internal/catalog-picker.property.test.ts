@@ -3,12 +3,12 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { normalizeCatalog } from './catalog-picker.js';
 
-it('normalizes plain string catalogs to first nonblank occurrences without mutating caller data', () => {
+it('normalizes plain string catalogs to first nonblank occurrences without mutating caller data', async () => {
   const entry = fc.oneof(
     fc.constantFrom('', ' ', '\t', '\n', 'alpha', 'beta', ' alpha '),
     fc.string({ maxLength: 24 }),
   );
-  fc.assert(fc.property(fc.array(entry, { maxLength: 128 }), catalog => {
+  await fc.assert(fc.property(fc.array(entry, { maxLength: 128 }), catalog => {
     const before = catalog.slice();
     // Each candidate asks whether an earlier position already owns the exact id.
     // This oracle uses positional comparison rather than the normalizer's retained-id set.
@@ -20,9 +20,9 @@ it('normalizes plain string catalogs to first nonblank occurrences without mutat
   }), propertyRuns());
 });
 
-it('preserves validated non-enumerable catalog identity fields alongside enumerable extension fields', () => {
+it('preserves validated non-enumerable catalog identity fields alongside enumerable extension fields', async () => {
   const text = fc.string({ minLength: 1 }).filter(value => value.trim().length > 0);
-  fc.assert(fc.property(text, text, fc.string(), (id, label, description) => {
+  await fc.assert(fc.property(text, text, fc.string(), (id, label, description) => {
     const source = { id, label, description };
     Object.defineProperty(source, 'id', { enumerable: false });
     Object.defineProperty(source, 'label', { enumerable: false });

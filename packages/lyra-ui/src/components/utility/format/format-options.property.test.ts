@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { byteUnitIndex } from '../../../internal/bytes.js';
 import { resolveDateSource } from './format-options.js';
 
-it('preserves native TimeClip semantics for numeric and Date inputs without sharing mutable dates', () => {
-  fc.assert(fc.property(fc.oneof(
+it('preserves native TimeClip semantics for numeric and Date inputs without sharing mutable dates', async () => {
+  await fc.assert(fc.property(fc.oneof(
     fc.integer({ min: -Number.MAX_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER }),
     fc.constantFrom(0, -0, 0.75, -0.75, 8.64e15, -8.64e15, 8.64e15 + 1, -8.64e15 - 1, NaN, Infinity, -Infinity),
   ), epoch => {
@@ -25,8 +25,8 @@ it('preserves native TimeClip semantics for numeric and Date inputs without shar
   }), propertyRuns());
 });
 
-it('selects each byte unit at its power boundary in either direction from zero', () => {
-  fc.assert(fc.property(
+it('selects each byte unit at its power boundary in either direction from zero', async () => {
+  await fc.assert(fc.property(
     fc.integer({ min: 2, max: 4096 }),
     fc.integer({ min: 1, max: 5 }),
     fc.constantFrom(1, -1),

@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
 
-it('retains first normalized ids in order without copying or freezing caller anchors', () => {
-  fc.assert(fc.property(fc.array(fc.string({ maxLength: 32 }), { maxLength: 64 }), ids => {
+it('retains first normalized ids in order without copying or freezing caller anchors', async () => {
+  await fc.assert(fc.property(fc.array(fc.string({ maxLength: 32 }), { maxLength: 64 }), ids => {
     const rows = ids.map((id, index) => ({ id, anchor: { kind: 'page' as const, page: index + 1 } }));
     const before = structuredClone(rows);
     const normalizedIds = ids.map(id => id.trim());

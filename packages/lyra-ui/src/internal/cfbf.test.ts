@@ -48,9 +48,9 @@ it('rejects a sector chain that returns to itself', () => {
   expect(failureOf(() => readRootStream(parseCfbf(source, 'Word'), 'Large'))).to.be.oneOf(['Error', 'LyraResourceLimitError']);
 });
 
-it('ends damaged files in a bounded error or a result', () => {
+it('ends damaged files in a bounded error or a result', async () => {
   const source = new Uint8Array(sample());
-  fc.assert(fc.property(
+  await fc.assert(fc.property(
     fc.array(fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 255 })), { maxLength: 12 }),
     fc.double({ min: 0, max: 1, noNaN: true }),
     (edits, keep) => {

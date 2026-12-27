@@ -28,9 +28,9 @@ it('detects a breakout with the browser parser', () => {
   expect(survives('--a:#url([);color:blue;')).to.equal(false);
 });
 
-it('never serializes a value that changes how the browser reads the next declaration', () => {
+it('never serializes a value that changes how the browser reads the next declaration', async () => {
   let kept = 0;
-  fc.assert(fc.property(anyFragments, (value) => {
+  await fc.assert(fc.property(anyFragments, (value) => {
     const text = serialize({ '--a': value, color: 'blue' });
     if (text.startsWith('--a:')) kept += 1;
     expect(survives(text), JSON.stringify(value)).to.equal(true);

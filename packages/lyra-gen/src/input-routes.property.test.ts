@@ -11,8 +11,8 @@ const scalar = fc.oneof(fc.integer({ min: -50, max: 50 }), fc.boolean(), fc.cons
 const rows = fc.array(fc.record({ label: text, values: fc.array(scalar, { maxLength: 4 }) }, { noNullPrototype: true }), { maxLength: 4 });
 const escapeLiteral = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
-test('bounded composite semantics and dirty ownership agree with an independent oracle across input routes', () => {
-  fc.assert(fc.property(text, fc.boolean(), fc.integer({ min: -50, max: 50 }), rows,
+test('bounded composite semantics and dirty ownership agree with an independent oracle across input routes', async () => {
+  await fc.assert(fc.property(text, fc.boolean(), fc.integer({ min: -50, max: 50 }), rows,
     fc.array(fc.integer({ min: 1, max: 17 }), { minLength: 1, maxLength: 12 }), (value, enabled, count, data, widths) => {
       const expectedView: LyraGenView = { version: '1', catalog: { id: 'route-slots', version: '1' }, surfaceId: 'property-view', revision: 5,
         root: { id: 'root', type: 'stack', children: [

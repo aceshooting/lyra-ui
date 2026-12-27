@@ -8,8 +8,8 @@ const row = fc.record({
   label: fc.string({ minLength: 1, maxLength: 15 }).map(value => 'Choice ' + value),
 });
 
-it('bounds layer choices and keeps the first visible label associated with an ID', () => {
-  fc.assert(fc.property(fc.array(row, { minLength: 1, maxLength: 50 }), entries => {
+it('bounds layer choices and keeps the first visible label associated with an ID', async () => {
+  await fc.assert(fc.property(fc.array(row, { minLength: 1, maxLength: 50 }), entries => {
     const basemaps = entries.map(({ id, label }) => ({ id: ' ' + id, label }));
     const first = new Map<string, string>();
     for (const { id, label } of entries.slice(0, 24)) {

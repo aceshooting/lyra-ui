@@ -4,8 +4,8 @@ import * as fc from 'fast-check';
 import { createSceneResourceLedger } from '../dist/map/resource-ledger.js';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
-test('arbitrary reservation release order preserves exact live residency and cap', () => {
-  fc.assert(fc.property(fc.array(fc.record({ bytes: fc.integer({ min: 1, max: 100 }), order: fc.integer() }), { maxLength: 32 }), values => {
+test('arbitrary reservation release order preserves exact live residency and cap', async () => {
+  await fc.assert(fc.property(fc.array(fc.record({ bytes: fc.integer({ min: 1, max: 100 }), order: fc.integer() }), { maxLength: 32 }), values => {
     const cap = values.reduce((sum, row) => sum + row.bytes, 0);
     const ledger = createSceneResourceLedger({ bytes: Math.max(1, cap) });
     const live = values.map((row, index) => ({ ...row, index,

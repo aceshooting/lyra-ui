@@ -24,8 +24,8 @@ function frequencies(ids: readonly string[]): [string, number][] {
 }
 
 describe('map scene session ownership properties', () => {
-  it('conserves one backend watch per live ID across individual release, promotion, failure and close', () => {
-    fc.assert(fc.property(operations, input => {
+  it('conserves one backend watch per live ID across individual release, promotion, failure and close', async () => {
+    await fc.assert(fc.property(operations, input => {
       const state = sceneStateHarness();
       const facade = createMapSceneSessionFacade({ connection: state.connection });
       expect(facade.bindState(state.state)).to.equal(true);
@@ -123,8 +123,8 @@ describe('map scene session ownership properties', () => {
     }), propertyRuns());
   });
 
-  it('preserves the exact selected fact through unrelated movement and metadata-only acceptance', () => {
-    fc.assert(fc.property(
+  it('preserves the exact selected fact through unrelated movement and metadata-only acceptance', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: -179, max: 179 }),
       fc.uniqueArray(fc.integer({ min: -179, max: 179 }), { minLength: 1, maxLength: 16 }),
       (longitude, positions) => {
@@ -155,8 +155,8 @@ describe('map scene session ownership properties', () => {
     ), propertyRuns());
   });
 
-  it('does not consume target or allocation notices when authoritative reads precede invalidation', () => {
-    fc.assert(fc.property(
+  it('does not consume target or allocation notices when authoritative reads precede invalidation', async () => {
+    await fc.assert(fc.property(
       fc.uniqueArray(fc.integer({ min: 641, max: 1280 }), { minLength: 1, maxLength: 16 }),
       fc.integer({ min: 1, max: 8 }),
       (widths, reads) => {
@@ -194,8 +194,8 @@ describe('map scene session ownership properties', () => {
     ), propertyRuns());
   });
 
-  it('keeps independent listener baselines when disjoint changes interrupt notification delivery', () => {
-    fc.assert(fc.property(
+  it('keeps independent listener baselines when disjoint changes interrupt notification delivery', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: -179, max: 179 }), fc.integer({ min: -179, max: 179 }),
       (firstLongitude, secondLongitude) => {
         const state = sceneStateHarness();

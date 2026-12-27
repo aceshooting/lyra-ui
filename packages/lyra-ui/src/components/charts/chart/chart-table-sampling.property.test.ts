@@ -10,17 +10,17 @@ const strictlyAscending = (indexes: readonly number[]): boolean =>
   indexes.every((value, position) => position === 0 || value > indexes[position - 1]!);
 
 describe('chart table sampling properties', () => {
-  it('clamps any record limit into [2, MAX_RENDERED_CHART_RECORDS]', () => {
-    fc.assert(fc.property(limit, (value) => {
+  it('clamps any record limit into [2, MAX_RENDERED_CHART_RECORDS]', async () => {
+    await fc.assert(fc.property(limit, (value) => {
       const budget = normalizeChartRecordLimit(value);
       expect(budget >= 2 && budget <= MAX_RENDERED_CHART_RECORDS, String(value)).to.equal(true);
     }), propertyRuns());
   });
 
-  it('admits a raised ceiling without changing the default or invalid fallback', () => {
+  it('admits a raised ceiling without changing the default or invalid fallback', async () => {
     const anyLimit = fc.oneof(fc.integer({ min: -5, max: 2 * MAX_LITE_CHART_RECORDS }), fc.double(), fc.constantFrom(Number.NaN, Infinity, -Infinity, undefined, '4000', null));
     const ceiling = fc.integer({ min: MAX_RENDERED_CHART_RECORDS, max: MAX_LITE_CHART_RECORDS });
-    fc.assert(fc.property(anyLimit, ceiling, (value, upper) => {
+    await fc.assert(fc.property(anyLimit, ceiling, (value, upper) => {
       const shared = normalizeChartRecordLimit(value);
       const raised = normalizeChartRecordLimit(value, upper);
       expect(shared, 'omitted ceiling equals the shared one').to.equal(normalizeChartRecordLimit(value, MAX_RENDERED_CHART_RECORDS));
@@ -34,8 +34,8 @@ describe('chart table sampling properties', () => {
     }), propertyRuns());
   });
 
-  it('selects ordered, in-range indexes inside the record budget and keeps both row endpoints', () => {
-    fc.assert(fc.property(dimension, fc.integer({ min: 0, max: 40 }), limit, (rows, series, maxRecords) => {
+  it('selects ordered, in-range indexes inside the record budget and keeps both row endpoints', async () => {
+    await fc.assert(fc.property(dimension, fc.integer({ min: 0, max: 40 }), limit, (rows, series, maxRecords) => {
       const picked = sampleChartTableIndexes(rows, series, { maxRecords: maxRecords as number | undefined });
       expect(strictlyAscending(picked.rowIndexes), 'rows ascending and unique').to.equal(true);
       expect(strictlyAscending(picked.seriesIndexes), 'series ascending and unique').to.equal(true);
@@ -49,8 +49,8 @@ describe('chart table sampling properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps the global extrema of a numeric accessor when thinning', () => {
-    fc.assert(fc.property(fc.array(fc.double({ min: -1000, max: 1000, noNaN: true }), { minLength: 50, maxLength: 400 }), (values) => {
+  it('keeps the global extrema of a numeric accessor when thinning', async () => {
+    await fc.assert(fc.property(fc.array(fc.double({ min: -1000, max: 1000, noNaN: true }), { minLength: 50, maxLength: 400 }), (values) => {
       const picked = sampleChartTableIndexes(values.length, 1, { maxRecords: 20, valueAt: (row) => values[row] });
       expect(strictlyAscending(picked.rowIndexes)).to.equal(true);
       expect(picked.rowIndexes.length <= 20, 'within budget').to.equal(true);

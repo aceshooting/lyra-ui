@@ -42,8 +42,8 @@ function arbTreeNodes(maxDepth = 3): fc.Arbitrary<LyraTreeSelectNode[]> {
 }
 
 describe('tree-select-model properties', () => {
-  it('normalizeTreeSelectNodes always produces unique frozen ids and bounded depth', () => {
-    fc.assert(
+  it('normalizeTreeSelectNodes always produces unique frozen ids and bounded depth', async () => {
+    await fc.assert(
       fc.property(arbTreeNodes(3), (rawNodes) => {
         const index = normalizeTreeSelectNodes(rawNodes);
         const ids = new Set<string>();
@@ -59,8 +59,8 @@ describe('tree-select-model properties', () => {
     );
   });
 
-  it('normalizeTreeSelectValues deduplicates, filters non-strings, and freezes output', () => {
-    fc.assert(
+  it('normalizeTreeSelectValues deduplicates, filters non-strings, and freezes output', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.constant(undefined)), {
           maxLength: 30,
@@ -79,8 +79,8 @@ describe('tree-select-model properties', () => {
     );
   });
 
-  it('projectVisibleRows preserves every ancestor of every visible row and emits valid ARIA positions', () => {
-    fc.assert(
+  it('projectVisibleRows preserves every ancestor of every visible row and emits valid ARIA positions', async () => {
+    await fc.assert(
       fc.property(
         arbTreeNodes(3),
         fc.string({ maxLength: 6 }),
@@ -110,8 +110,8 @@ describe('tree-select-model properties', () => {
     );
   });
 
-  it('toggleTreeSelectNode never selects disabled or leaf-only branch nodes and computes valid check states', () => {
-    fc.assert(
+  it('toggleTreeSelectNode never selects disabled or leaf-only branch nodes and computes valid check states', async () => {
+    await fc.assert(
       fc.property(
         arbTreeNodes(2),
         fc.boolean(),

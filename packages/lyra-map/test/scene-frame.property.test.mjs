@@ -6,8 +6,8 @@ import { createEpochGeographicServices, createGeographicFrameLease } from '../sr
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
 const scalar = (min, max) => fc.double({ min, max, noNaN: true, noDefaultInfinity: true });
 
-test('nearby canonical origins keep local coordinates bounded and preserve meter height', () => {
-  fc.assert(fc.property(scalar(-179, 179), scalar(-80, 80), scalar(-1000, 100000), fc.integer({ min: 0, max: 22 }),
+test('nearby canonical origins keep local coordinates bounded and preserve meter height', async () => {
+  await fc.assert(fc.property(scalar(-179, 179), scalar(-80, 80), scalar(-1000, 100000), fc.integer({ min: 0, max: 22 }),
     (longitude, latitude, altitude, tileZoom) => {
       const services = createEpochGeographicServices({ epoch: 1, isCurrent: () => true,
         layout: () => ({ revision: 1, tileZoom, centerLongitude: longitude }) });
@@ -28,8 +28,8 @@ test('nearby canonical origins keep local coordinates bounded and preserve meter
     }), runs);
 });
 
-test('terrain heights add finite authored offsets once while keeping origin partitioning independent', () => {
-  fc.assert(fc.property(scalar(-179, 179), scalar(-80, 80), scalar(-1000, 10000), scalar(-100, 100),
+test('terrain heights add finite authored offsets once while keeping origin partitioning independent', async () => {
+  await fc.assert(fc.property(scalar(-179, 179), scalar(-80, 80), scalar(-1000, 10000), scalar(-100, 100),
     fc.integer({ min: 0, max: 22 }), (longitude, latitude, height, offset, tileZoom) => {
       let samples = 0;
       const lngLat = [longitude === 0 ? 0 : longitude, latitude];

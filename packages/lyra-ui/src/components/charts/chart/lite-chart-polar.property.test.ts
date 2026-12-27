@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { polarBoundaries, polarSampleRows, polarSector } from './lite-chart-polar.js';
 
-it('partitions the full circle into proportional nonnegative shares and conserves both endpoints', () => {
-  fc.assert(fc.property(fc.array(fc.oneof(fc.integer({ min: -1000, max: 1000 }), fc.constant(null))), values => {
+it('partitions the full circle into proportional nonnegative shares and conserves both endpoints', async () => {
+  await fc.assert(fc.property(fc.array(fc.oneof(fc.integer({ min: -1000, max: 1000 }), fc.constant(null))), values => {
     const bounds = polarBoundaries(values);
     const total = values.reduce<number>((sum, value) => sum + Math.max(0, value ?? 0), 0);
     expect(bounds[0]).to.equal(0);

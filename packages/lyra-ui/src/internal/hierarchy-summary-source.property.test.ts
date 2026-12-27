@@ -4,9 +4,9 @@ import { propertyRuns } from '../../test/property-options.js';
 import { hierarchySourceFieldReader, traceSourceSummary } from './hierarchy-summary-source.js';
 
 describe('trace source summary properties', () => {
-  it('preserves every finite ordered nonnegative extent without mutating its input', () => {
+  it('preserves every finite ordered nonnegative extent without mutating its input', async () => {
     const time = fc.double({ min: 0, max: Number.MAX_VALUE, noNaN: true });
-    fc.assert(fc.property(time, time, (first, second) => {
+    await fc.assert(fc.property(time, time, (first, second) => {
       const value = Object.freeze({ startMs: Math.min(first, second), endMs: Math.max(first, second) });
       let checks = 0;
       const result = traceSourceSummary(value, () => { checks++; });
@@ -16,8 +16,8 @@ describe('trace source summary properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects negative, reversed and nonfinite boundaries', () => {
-    fc.assert(fc.property(fc.double({ min: 1, max: Number.MAX_VALUE, noNaN: true }), value => {
+  it('rejects negative, reversed and nonfinite boundaries', async () => {
+    await fc.assert(fc.property(fc.double({ min: 1, max: Number.MAX_VALUE, noNaN: true }), value => {
       for (const summary of [{ startMs: -value, endMs: value }, { startMs: value, endMs: 0 },
         { startMs: 0, endMs: Infinity }, { startMs: NaN, endMs: value }]) {
         expect(() => traceSourceSummary(summary, () => undefined)).to.throw(TypeError);
@@ -25,9 +25,9 @@ describe('trace source summary properties', () => {
     }), propertyRuns());
   });
 
-  it('reads every own data field of a row exactly as stored while authority holds', () => {
+  it('reads every own data field of a row exactly as stored while authority holds', async () => {
     const value = fc.oneof(fc.string(), fc.double(), fc.boolean(), fc.constant(null));
-    fc.assert(fc.property(fc.dictionary(fc.string({ minLength: 1 }), value), (row) => {
+    await fc.assert(fc.property(fc.dictionary(fc.string({ minLength: 1 }), value), (row) => {
       const field = hierarchySourceFieldReader(row, () => true, 'changed');
       for (const key of Object.keys(row)) expect(Object.is(field(key), row[key])).to.equal(true);
     }), propertyRuns());

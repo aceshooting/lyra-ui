@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { projectEvalSourceReview, projectEvalSourceRun } from './eval-result-source.js';
 
 describe('evaluation source projection properties', () => {
-  it('preserves bounded run text and copies only the configured review choices', () => {
-    fc.assert(fc.property(fc.record({ label: fc.string({ maxLength: 100 }), output: fc.string({ maxLength: 200 }),
+  it('preserves bounded run text and copies only the configured review choices', async () => {
+    await fc.assert(fc.property(fc.record({ label: fc.string({ maxLength: 100 }), output: fc.string({ maxLength: 200 }),
       choices: fc.array(fc.string({ maxLength: 50 }), { maxLength: 20 }) }), input => {
       const review = { choices: input.choices, unrelated: 'private' };
       const run = projectEvalSourceRun({ key: 'run', order: 0, value: { id: 'run', label: input.label, output: input.output, review } }, () => true);

@@ -32,8 +32,8 @@ function periodArb(): fc.Arbitrary<{ period: LyraPeriod; fdow: number }> {
 }
 
 describe('period-picker value properties', () => {
-  it('never throws on arbitrary text and canonical strings round trip', () => {
-    fc.assert(
+  it('never throws on arbitrary text and canonical strings round trip', async () => {
+    await fc.assert(
       fc.property(fc.string(), fdowArb, (text, fdow) => {
         const period = parsePeriodValue(text, fdow);
         if (period === null) return;
@@ -44,8 +44,8 @@ describe('period-picker value properties', () => {
     );
   });
 
-  it('builds whole periods whose bounds contain the parsed day', () => {
-    fc.assert(
+  it('builds whole periods whose bounds contain the parsed day', async () => {
+    await fc.assert(
       fc.property(granularityArb, dayArb, fdowArb, (granularity, day, fdow) => {
         if (granularity === 'custom') return;
         const period = parsePeriodValue(`${granularity}:${day}`, fdow);
@@ -67,8 +67,8 @@ describe('period-picker value properties', () => {
     );
   });
 
-  it('steps are contiguous, keep the granularity and invert exactly', () => {
-    fc.assert(
+  it('steps are contiguous, keep the granularity and invert exactly', async () => {
+    await fc.assert(
       fc.property(periodArb(), ({ period, fdow }) => {
         const next = shiftPeriod(period, 1, fdow);
         if (!next) return;
@@ -81,8 +81,8 @@ describe('period-picker value properties', () => {
     );
   });
 
-  it('a multi-step shift equals repeated single steps', () => {
-    fc.assert(
+  it('a multi-step shift equals repeated single steps', async () => {
+    await fc.assert(
       fc.property(periodArb(), fc.integer({ min: -3, max: 3 }), ({ period, fdow }, steps) => {
         let walked: LyraPeriod | null = period;
         for (let i = 0; i < Math.abs(steps) && walked; i++) walked = shiftPeriod(walked, Math.sign(steps), fdow);

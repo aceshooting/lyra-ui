@@ -10,8 +10,8 @@ const view: LyraGenView = { version: '1', catalog: { id: 'p', version: '1' }, su
 const key = fc.constantFrom('a', 'b', 'c', '0', '1');
 const leaf = fc.string({ minLength: 1, maxLength: 20 });
 
-test('no private pointer value ever appears in the serialized context', () => {
-  fc.assert(fc.property(fc.array(key, { minLength: 1, maxLength: 4 }), leaf, fc.nat({ max: 3000 }), (path, rawSecret, budget) => {
+test('no private pointer value ever appears in the serialized context', async () => {
+  await fc.assert(fc.property(fc.array(key, { minLength: 1, maxLength: 4 }), leaf, fc.nat({ max: 3000 }), (path, rawSecret, budget) => {
     const secret = `SECRET<${rawSecret}>`;
     let tree: JsonValue = secret;
     for (const segment of [...path].reverse()) tree = /^\d+$/u.test(segment) ? [tree] : { [segment]: tree };

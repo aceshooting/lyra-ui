@@ -72,8 +72,8 @@ describe('decodeChoroplethGeometry', () => {
     expect(decodeChoroplethGeometry(broken)).to.deep.equal({ status: 'invalid', regions: [] });
   });
 
-  it('preserves finite geographic vertices in closed rings', () => {
-    fc.assert(fc.property(fc.integer({ min: -175, max: 175 }), fc.integer({ min: -85, max: 85 }), (x, y) => {
+  it('preserves finite geographic vertices in closed rings', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -175, max: 175 }), fc.integer({ min: -85, max: 85 }), (x, y) => {
       const coordinates = [ring.map(([a, b]) => [x + a!, y + b!])];
       expect(decodeChoroplethGeometry({ ...triangle, coordinates }).regions[0]?.polygons).to.deep.equal([coordinates]);
     }), propertyRuns());

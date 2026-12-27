@@ -13,8 +13,8 @@ const row = fc.record({ id: fc.constantFrom('a', 'b', 'c', '', '__proto__'), nam
 const active = (bytesDone: number, bytesTotal?: number): LyraTransfer => ({ id: 'one', name: 'File', status: 'active', bytesDone, bytesTotal });
 
 describe('transfer metrics', () => {
-  it('keeps the first accepted identity, bounds byte counts and propagates unknown totals', () => {
-    fc.assert(fc.property(fc.array(row), input => {
+  it('keeps the first accepted identity, bounds byte counts and propagates unknown totals', async () => {
+    await fc.assert(fc.property(fc.array(row), input => {
       const rows = normalizeTransfers(input);
       expect(rows.map(item => item.id)).to.deep.equal([...new Set(input.filter(item => item.id).map(item => item.id))]);
       expect(Object.isFrozen(rows)).to.equal(true);
@@ -67,8 +67,8 @@ describe('transfer metrics', () => {
     expect(eligibleTransferIds(normalizeTransfers(rows), 'pause')).to.deep.equal(['earlier', 'later']);
   });
 
-  it('rates use elapsed time and ETA uses remaining bytes for each known-size transfer', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1000000 }), fc.integer({ min: 1, max: 60000 }), (delta, ms) => {
+  it('rates use elapsed time and ETA uses remaining bytes for each known-size transfer', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1000000 }), fc.integer({ min: 1, max: 60000 }), (delta, ms) => {
       const initial = sampleTransfers([active(0)], new Map(), 0);
       const item = active(delta, delta * 3);
       const samples = sampleTransfers([item], initial, ms);
@@ -130,12 +130,12 @@ describe('transfer metrics', () => {
     expect(transferMetrics(finished[0]!).etaSeconds).to.equal(undefined);
   });
 
-  it('returns exactly the eligible IDs in host order for each bulk action', () => {
+  it('returns exactly the eligible IDs in host order for each bulk action', async () => {
     const expected: Record<TransferBulkAction, readonly LyraTransferStatus[]> = {
       pause: ['active', 'queued'], resume: ['paused'], cancel: ['queued', 'active', 'paused'], retry: ['error', 'cancelled'],
       clear: ['done', 'error', 'cancelled'],
     };
-    fc.assert(fc.property(fc.array(status), states => {
+    await fc.assert(fc.property(fc.array(status), states => {
       const rows = states.map((state, index) => ({ ...active(0), status: state, id: String(index) }));
       for (const action of ['pause', 'resume', 'cancel', 'retry', 'clear'] as const) {
         const ids = eligibleTransferIds(rows, action);

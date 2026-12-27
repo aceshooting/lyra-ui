@@ -37,8 +37,8 @@ function replay(existing: readonly string[], operations: ReturnType<typeof planM
 }
 
 describe('map layer order properties', () => {
-  it('replays to the planned order with no redundant move, keeping basemap layers in place and each group contiguous', () => {
-    fc.assert(fc.property(scenarios, ({ existing, membership, before }) => {
+  it('replays to the planned order with no redundant move, keeping basemap layers in place and each group contiguous', async () => {
+    await fc.assert(fc.property(scenarios, ({ existing, membership, before }) => {
       const groups = groupsOf(membership, before);
       const plan = planMapLayerOrder(existing, groups);
       if (!plan.valid) {
@@ -61,8 +61,8 @@ describe('map layer order properties', () => {
     }), propertyRuns());
   });
 
-  it('plans no operation when the layers already stand in the planned order', () => {
-    fc.assert(fc.property(scenarios, ({ existing, membership, before }) => {
+  it('plans no operation when the layers already stand in the planned order', async () => {
+    await fc.assert(fc.property(scenarios, ({ existing, membership, before }) => {
       const plan = planMapLayerOrder(existing, groupsOf(membership, before));
       fc.pre(plan.valid);
       expect(planMapLayerOrder(plan.order, groupsOf(membership, before)).operations.length).to.equal(0);

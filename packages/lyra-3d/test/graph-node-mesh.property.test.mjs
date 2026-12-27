@@ -11,8 +11,8 @@ const rotate = ([x, y, z], axis) => {
   return axis % 3 === 0 ? [x, y, z] : axis % 3 === 1 ? [z, y, -x] : [x, z, -y];
 };
 
-test('bounded face rotations and scales preserve owned geometry and outward orientation', () => {
-  fc.assert(fc.property(fc.record({ triangles: fc.integer({ min: 1, max: 64 }), axis: fc.integer({ min: 0, max: 5 }),
+test('bounded face rotations and scales preserve owned geometry and outward orientation', async () => {
+  await fc.assert(fc.property(fc.record({ triangles: fc.integer({ min: 1, max: 64 }), axis: fc.integer({ min: 0, max: 5 }),
     scale: fc.integer({ min: 10, max: 100 }), index: fc.integer({ min: 0, max: 30 }) }), ({ triangles, axis, scale, index }) => {
     const mesh = triangleMesh(triangles), factor = scale / 100;
     for (let offset = 0; offset < mesh.positions.length; offset += 3) {
@@ -30,8 +30,8 @@ test('bounded face rotations and scales preserve owned geometry and outward orie
   }), options);
 });
 
-test('storage arithmetic charges full mixed sorting without globally widening ordinary payloads', () => {
-  fc.assert(fc.property(fc.record({ nodes: fc.integer({ min: 1, max: 1000 }), triangles: fc.integer({ min: 1, max: 64 }),
+test('storage arithmetic charges full mixed sorting without globally widening ordinary payloads', async () => {
+  await fc.assert(fc.property(fc.record({ nodes: fc.integer({ min: 1, max: 1000 }), triangles: fc.integer({ min: 1, max: 64 }),
     ordinary: fc.integer({ min: 0, max: 100_000 }), sorted: fc.boolean(), scratch: fc.integer({ min: 0, max: 4096 }) }),
   ({ nodes, triangles, ordinary, sorted, scratch }) => {
     const value = graphNodeMeshStorage({ nodeCount: nodes, customNodeCount: 1, triangleCount: triangles,

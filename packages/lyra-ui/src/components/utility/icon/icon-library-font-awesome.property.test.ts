@@ -10,8 +10,8 @@ const resolvers = [
 ];
 const SAFE_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-it('either refuses or yields one icon file under a fixed folder, with no injected path or query', () => {
-  fc.assert(fc.property(
+it('either refuses or yields one icon file under a fixed folder, with no injected path or query', async () => {
+  await fc.assert(fc.property(
     fc.nat(2),
     fc.oneof(fc.string(), fc.constantFrom('house', 'fa-house', 'arrow-up-1-9', 'github')),
     fc.oneof(fc.string(), fc.constantFrom('', 'classic', 'brands', 'duotone', 'sharp-duotone', 'jelly-duo', 'utility')),

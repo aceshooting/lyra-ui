@@ -4,8 +4,8 @@ import test from 'node:test';
 import * as fc from 'fast-check';
 import { parseJsonc } from './jsonc.mjs';
 
-test('JSONC trailing commas and comments leave quoted content unchanged', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 48 }), (value) => {
+test('JSONC trailing commas and comments leave quoted content unchanged', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 48 }), (value) => {
     const quoted = JSON.stringify(`before,} ${value} after,]`);
     assert.deepEqual(
       parseJsonc(`{/* block */"value":${quoted},// line\n"items":[1,2,],}`),

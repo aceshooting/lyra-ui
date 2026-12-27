@@ -4,9 +4,9 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { KeyedLegendVisibility } from './chart-keyed-visibility.js';
 import { MAX_CHART_INPUT_ENTRIES } from './chart-input-projection.js';
 
-it('projects only present hidden identities after reordering and keeps absent ones on a toggle', () => {
+it('projects only present hidden identities after reordering and keeps absent ones on a toggle', async () => {
   const identity = fc.oneof(fc.integer({ min: 0, max: 16 }), fc.string({ maxLength: 4 }));
-  fc.assert(fc.property(fc.uniqueArray(identity, { minLength: 1 }), fc.array(identity), (keys, hidden) => {
+  await fc.assert(fc.property(fc.uniqueArray(identity, { minLength: 1 }), fc.array(identity), (keys, hidden) => {
     const visibility = new KeyedLegendVisibility();
     const source = [...keys].reverse();
     const view = visibility.resolve(source, hidden, source.length)!;

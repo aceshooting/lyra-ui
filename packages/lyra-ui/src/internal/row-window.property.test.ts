@@ -13,8 +13,8 @@ const input = fc.record({
 });
 
 describe('row window properties', () => {
-  it('stays in bounds and covers every row intersecting the viewport', () => {
-    fc.assert(fc.property(input, (options) => {
+  it('stays in bounds and covers every row intersecting the viewport', async () => {
+    await fc.assert(fc.property(input, (options) => {
       const { start, endExclusive } = rowWindow(options);
       expect(start >= 0 && start <= endExclusive && endExclusive <= options.count).to.equal(true);
       if (!options.count) return;
@@ -27,8 +27,8 @@ describe('row window properties', () => {
     }), propertyRuns());
   });
 
-  it('reports a pinned row only when it is a real row outside the window', () => {
-    fc.assert(fc.property(input, (options) => {
+  it('reports a pinned row only when it is a real row outside the window', async () => {
+    await fc.assert(fc.property(input, (options) => {
       const result = rowWindow(options);
       if (result.pinned === undefined) {
         const valid = options.pinned !== undefined && options.pinned >= 0 && options.pinned < options.count;

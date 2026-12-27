@@ -30,8 +30,8 @@ function referenceRanks(nodeCount, edges) {
 }
 const plain = result => ({ positions: [...result.positions], ranks: [...result.ranks], layerCount: result.layerCount });
 
-test('generated DAGs agree with independent incoming-path ranks and edge constraints', () => {
-  fc.assert(fc.property(dag, value => {
+test('generated DAGs agree with independent incoming-path ranks and edge constraints', async () => {
+  await fc.assert(fc.property(dag, value => {
     const result = layoutGraphDag(inputFor(value));
     const expected = referenceRanks(value.nodeCount, value.edges);
     assert.deepEqual([...result.ranks], expected);
@@ -40,8 +40,8 @@ test('generated DAGs agree with independent incoming-path ranks and edge constra
   }), runs);
 });
 
-test('edge permutations and parallel edges preserve original-row geometry', () => {
-  fc.assert(fc.property(dag, fc.nat(), (value, rotation) => {
+test('edge permutations and parallel edges preserve original-row geometry', async () => {
+  await fc.assert(fc.property(dag, fc.nat(), (value, rotation) => {
     const expected = plain(layoutGraphDag(inputFor(value)));
     const count = value.edges.length;
     const shift = count ? rotation % count : 0;
@@ -51,8 +51,8 @@ test('edge permutations and parallel edges preserve original-row geometry', () =
   }), runs);
 });
 
-test('all axes preserve peer coordinates and negative axes negate only depth', () => {
-  fc.assert(fc.property(dag, value => {
+test('all axes preserve peer coordinates and negative axes negate only depth', async () => {
+  await fc.assert(fc.property(dag, value => {
     const input = inputFor(value);
     const baseline = layoutGraphDag(input, { direction: 'y' }).positions;
     for (const direction of ['x', '-x', 'y', '-y', 'z', '-z']) {

@@ -12,8 +12,8 @@ function objectGraph(value, result = new Set()) {
   return result;
 }
 
-test('full style snapshots retain plain data without sharing any object identity', () => {
-  fc.assert(fc.property(fc.json().map(JSON.parse), value => {
+test('full style snapshots retain plain data without sharing any object identity', async () => {
+  await fc.assert(fc.property(fc.json().map(JSON.parse), value => {
     const original = objectGraph(value);
     const snapshot = snapshotStyle(value);
     assert.deepEqual(snapshot, JSON.parse(JSON.stringify(value)));
@@ -22,8 +22,8 @@ test('full style snapshots retain plain data without sharing any object identity
   }), runs);
 });
 
-test('hostile own record names remain data without changing snapshot prototypes', () => {
-  fc.assert(fc.property(fc.json().map(JSON.parse), value => {
+test('hostile own record names remain data without changing snapshot prototypes', async () => {
+  await fc.assert(fc.property(fc.json().map(JSON.parse), value => {
     const original = Object.fromEntries(['__proto__', 'constructor', 'prototype'].map(key => [key, value]));
     const snapshot = snapshotStyle(original);
     assert.equal(Object.getPrototypeOf(snapshot), Object.prototype);

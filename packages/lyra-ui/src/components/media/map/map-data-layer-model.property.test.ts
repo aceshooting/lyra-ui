@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { buildMapLabelLayer, projectMapLabelOptions, projectMapRowPlacement } from './map-data-layer-model.js';
 
 describe('map row placement properties', () => {
-  it('clamps finite ordered ranges and preserves equality', () => {
-    fc.assert(fc.property(fc.integer({ min: -100, max: 100 }), fc.integer({ min: 0, max: 100 }), (start, distance) => {
+  it('clamps finite ordered ranges and preserves equality', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -100, max: 100 }), fc.integer({ min: 0, max: 100 }), (start, distance) => {
       const row = { minZoom: start, maxZoom: start + distance };
       const result = projectMapRowPlacement(row);
       expect(result !== undefined).to.equal(true);
@@ -14,8 +14,8 @@ describe('map row placement properties', () => {
       expect(row).to.deep.equal({ minZoom: start, maxZoom: start + distance });
     }), propertyRuns());
   });
-  it('copies physical offsets without changing their sign or retaining caller arrays', () => {
-    fc.assert(fc.property(fc.integer({ min: -1600, max: 1600 }), fc.integer({ min: -1600, max: 1600 }), (x, y) => {
+  it('copies physical offsets without changing their sign or retaining caller arrays', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -1600, max: 1600 }), fc.integer({ min: -1600, max: 1600 }), (x, y) => {
       const offset = [x / 100, y / 100];
       const input = { field: 'name', anchor: 'top', offset };
       const label = projectMapLabelOptions(input);

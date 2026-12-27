@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { calendarAnchor, instantToZonedDate, offsetReader, zonedDateToInstant } from './zoned-calendar-day.js';
 
-it('contains the original instant and changes calendar day immediately outside both bounds', () => {
-  fc.assert(fc.property(
+it('contains the original instant and changes calendar day immediately outside both bounds', async () => {
+  await fc.assert(fc.property(
     fc.integer({ min: 0, max: 2_000_000_000 }),
     fc.constantFrom('Europe/Paris', 'Pacific/Apia', 'Australia/Lord_Howe', 'Europe/Dublin', 'America/New_York'),
     (seconds, zone) => {
@@ -41,8 +41,8 @@ const CLOCK_CHANGES: readonly (readonly [zone: string, instant: string])[] = [
   ['Africa/Monrovia', '1972-01-07T00:44:30Z'],
 ];
 
-it('reads the same offset as the platform on both sides of every kind of clock change', () => {
-  fc.assert(fc.property(fc.constantFrom(...CLOCK_CHANGES), fc.integer({ min: -172_800, max: 172_800 }), ([zone, change], seconds) => {
+it('reads the same offset as the platform on both sides of every kind of clock change', async () => {
+  await fc.assert(fc.property(fc.constantFrom(...CLOCK_CHANGES), fc.integer({ min: -172_800, max: 172_800 }), ([zone, change], seconds) => {
     const instant = Date.parse(change) + seconds * 1000;
     expect(offsetReader(zone)(instant)).to.equal(freshOffset(zone, instant));
   }), propertyRuns());

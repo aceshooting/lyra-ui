@@ -3,7 +3,7 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { buildGeoJsonUpdateDiff } from './map-geojson-diff.js';
 
-it('emits exactly the changed score for stable ids and equivalent geometry without changing caller data', () => {
+it('emits exactly the changed score for stable ids and equivalent geometry without changing caller data', async () => {
   const inputs = fc.record({
     id: fc.oneof(fc.integer(), fc.string({ maxLength: 40 })),
     beforeScore: fc.integer(),
@@ -12,7 +12,7 @@ it('emits exactly the changed score for stable ids and equivalent geometry witho
     longitude: fc.integer({ min: -180, max: 180 }),
     latitude: fc.integer({ min: -90, max: 90 }),
   });
-  fc.assert(fc.property(inputs, ({ id, beforeScore, candidateScore, unchanged, longitude, latitude }) => {
+  await fc.assert(fc.property(inputs, ({ id, beforeScore, candidateScore, unchanged, longitude, latitude }) => {
     const afterScore = unchanged ? beforeScore : candidateScore;
     const beforeGeometry = { type: 'Point', coordinates: [longitude, latitude] };
     const afterGeometry = { type: 'Point', coordinates: [longitude, latitude] };
@@ -67,7 +67,7 @@ const normalized = (features: readonly DiffFeature[]) => features.map((entry) =>
   properties: Object.fromEntries(Object.entries(entry.properties).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
 }));
 
-it('applies the diff to the previous collection to yield exactly the next one', () => {
+it('applies the diff to the previous collection to yield exactly the next one', async () => {
   const id = fc.constantFrom<DiffId>(0, 1, 2, 3, '1', 'a', 'b', 'c');
   const geometry = fc.oneof(
     fc.tuple(fc.integer({ min: -5, max: 5 }), fc.integer({ min: -5, max: 5 })).map(([x, y]) => ({ type: 'Point', coordinates: [x, y] })),
@@ -77,7 +77,7 @@ it('applies the diff to the previous collection to yield exactly the next one', 
   const properties = fc.dictionary(fc.constantFrom('p', 'q', 'r'), fc.oneof(fc.integer({ min: 0, max: 3 }), fc.constant(null)));
   const entry = fc.record({ id: fc.option(id, { freq: 12, nil: undefined }), geometry, properties, reuse: fc.boolean() });
   const entries = fc.array(entry, { maxLength: 8 });
-  fc.assert(fc.property(entries, entries, (beforeEntries, afterEntries) => {
+  await fc.assert(fc.property(entries, entries, (beforeEntries, afterEntries) => {
     const make = ({ id: featureId, geometry: shape, properties: values }: { id: DiffId | undefined; geometry: unknown; properties: Record<string, unknown> }): DiffFeature =>
       featureId === undefined ? { type: 'Feature', geometry: shape, properties: values } : { type: 'Feature', id: featureId, geometry: shape, properties: values };
     const previous = beforeEntries.map(make);

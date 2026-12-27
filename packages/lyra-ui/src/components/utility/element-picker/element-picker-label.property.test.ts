@@ -8,8 +8,8 @@ const text = fc.array(fc.oneof(fc.string({ unit: 'grapheme', maxLength: 6 }), wh
   .map((parts) => parts.join(''));
 
 describe('element picker label properties', () => {
-  it('normalizes to a trimmed, single-spaced string of at most max code points', () => {
-    fc.assert(fc.property(text, fc.integer({ min: 1, max: 60 }), (input, max) => {
+  it('normalizes to a trimmed, single-spaced string of at most max code points', async () => {
+    await fc.assert(fc.property(text, fc.integer({ min: 1, max: 60 }), (input, max) => {
       const output = normalizeLabelText(input, max);
       const collapsed = input.replace(/\s+/gu, ' ').trim();
       expect(Array.from(output).length, 'length').to.be.at.most(max);
@@ -25,16 +25,16 @@ describe('element picker label properties', () => {
     }), propertyRuns());
   });
 
-  it('never splits a surrogate pair', () => {
+  it('never splits a surrogate pair', async () => {
     const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
     const astral = fc.array(fc.constantFrom('a', ' ', '\u{1f600}', '\u{1d4b3}'), { maxLength: 40 }).map((parts) => parts.join(''));
-    fc.assert(fc.property(astral, fc.integer({ min: 1, max: 20 }), (input, max) => {
+    await fc.assert(fc.property(astral, fc.integer({ min: 1, max: 20 }), (input, max) => {
       expect(lone.test(normalizeLabelText(input, max)), 'lone surrogate').to.equal(false);
     }), propertyRuns());
   });
 
-  it('formats as the lowercase tag, then quoted text when there is any', () => {
-    fc.assert(fc.property(fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/), text, (tag, input) => {
+  it('formats as the lowercase tag, then quoted text when there is any', async () => {
+    await fc.assert(fc.property(fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/), text, (tag, input) => {
       const label = formatElementLabel({ tag: tag.toUpperCase(), text: input });
       const normalized = normalizeLabelText(input);
       expect(label, 'label').to.equal(normalized ? `${tag} "${normalized}"` : tag);

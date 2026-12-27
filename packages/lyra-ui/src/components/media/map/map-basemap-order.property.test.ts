@@ -6,8 +6,8 @@ import { MapBasemapOrder } from './map-basemap-order.js';
 const ids = Array.from({ length: 12 }, (_, index) => `layer-${index}`);
 
 describe('basemap placement ownership properties', () => {
-  it('moves only selected IDs, is idempotent and restores the original order for every subset and input order', () => {
-    fc.assert(fc.property(fc.shuffledSubarray(ids), fc.shuffledSubarray(ids), (existing, selected) => {
+  it('moves only selected IDs, is idempotent and restores the original order for every subset and input order', async () => {
+    await fc.assert(fc.property(fc.shuffledSubarray(ids), fc.shuffledSubarray(ids), (existing, selected) => {
       const claimed = selected.filter(id => existing.includes(id));
       const input = claimed.map(layerId => ({ layerId, before: null }));
       const layers = existing.map(id => ({ id, type: 'line' }));
@@ -27,8 +27,8 @@ describe('basemap placement ownership properties', () => {
     }), propertyRuns());
   });
 
-  it('never commits an abandoned draft and resets all style-generation ownership', () => {
-    fc.assert(fc.property(fc.shuffledSubarray(ids), (existing) => {
+  it('never commits an abandoned draft and resets all style-generation ownership', async () => {
+    await fc.assert(fc.property(fc.shuffledSubarray(ids), (existing) => {
       const owner = new MapBasemapOrder();
       const layers = existing.map(id => ({ id, type: 'line' }));
       const stale = owner.stage(existing, existing.map(layerId => ({ layerId, before: null })), layers, () => false);

@@ -29,13 +29,13 @@ afterEach(() => {
   else localStorage.setItem('lyra-theme', previousRecord);
 });
 
-it('stores and paints any finite surfaceOpacity clamped to the 0-1 token scale', () => {
+it('stores and paints any finite surfaceOpacity clamped to the 0-1 token scale', async () => {
   const opacity = fc.oneof(
     fc.double({ min: -0.5, max: 1.5, noNaN: true }),
     fc.double({ noNaN: true, noDefaultInfinity: true }),
     fc.constantFrom(0, 0.6, 1),
   );
-  fc.assert(fc.property(opacity, (value) => {
+  await fc.assert(fc.property(opacity, (value) => {
     const expected = Math.min(1, Math.max(0, value));
     expect(setLyraStyle({ surfaceOpacity: value }).surfaceOpacity, 'returned').to.equal(expected);
     expect(getLyraStyle().surfaceOpacity, 'stored').to.equal(expected);

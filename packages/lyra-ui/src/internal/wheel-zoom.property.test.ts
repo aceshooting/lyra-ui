@@ -5,8 +5,8 @@ import { WHEEL_NOTCH_PX, wheelZoomDelta, wheelZoomFactor } from './wheel-zoom.js
 
 const wheel = (deltaY: number, deltaMode: number, deltaX = 0): WheelEvent => ({ deltaY, deltaMode, deltaX }) as WheelEvent;
 
-it('bounds every delta and zooms in the direction and proportion of the vertical motion', () => {
-  fc.assert(fc.property(fc.double(), fc.constantFrom(0, 1, 2), fc.double(), (deltaY, deltaMode, pageSize) => {
+it('bounds every delta and zooms in the direction and proportion of the vertical motion', async () => {
+  await fc.assert(fc.property(fc.double(), fc.constantFrom(0, 1, 2), fc.double(), (deltaY, deltaMode, pageSize) => {
     const delta = wheelZoomDelta(wheel(deltaY, deltaMode), pageSize);
     expect(Number.isFinite(delta) && Math.abs(delta) <= 300, 'bounded').to.equal(true);
     const factor = wheelZoomFactor(delta);

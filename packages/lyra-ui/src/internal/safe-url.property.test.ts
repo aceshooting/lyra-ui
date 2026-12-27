@@ -7,8 +7,8 @@ const ACTION_SCHEMES = new Set(['http:', 'https:', 'blob:', 'mailto:', 'tel:', '
 const scheme = fc.constantFrom('http', 'https', 'blob', 'mailto', 'tel', 'sms', 'javascript', 'data', 'vbscript', 'file', 'ftp', 'TEL', 'Sms');
 const candidate = fc.oneof(fc.string(), fc.tuple(scheme, fc.string()).map(([name, rest]) => `${name}:${rest}`));
 
-it('admits only action-link schemes or scheme-less URLs, and never less than safeLinkHref', () => {
-  fc.assert(fc.property(candidate, (url) => {
+it('admits only action-link schemes or scheme-less URLs, and never less than safeLinkHref', async () => {
+  await fc.assert(fc.property(candidate, (url) => {
     const action = safeActionLinkHref(url);
     if (safeLinkHref(url) !== null) expect(action, 'superset of safeLinkHref').to.equal(safeLinkHref(url));
     if (action === null) return;
@@ -34,8 +34,8 @@ const resourceCandidate = fc.oneof(
     .map(([name, sep, host, rest]) => `${name}${sep}${host}/${rest}`),
 );
 
-it('widens resource sinks only to the exact same-origin, non-executable document scheme', () => {
-  fc.assert(fc.property(resourceCandidate, documentLocation, (url, loc) => {
+it('widens resource sinks only to the exact same-origin, non-executable document scheme', async () => {
+  await fc.assert(fc.property(resourceCandidate, documentLocation, (url, loc) => {
     const baseline = safeMediaSrc(url, URL, null);
     const result = safeMediaSrc(url, URL, loc);
     expect(safeFetchUrl(url, URL, loc), 'fetch matches media').to.equal(result);

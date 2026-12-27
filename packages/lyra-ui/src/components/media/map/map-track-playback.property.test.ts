@@ -44,8 +44,8 @@ it('bounds paint and reads only own data fields', () => {
   });
 });
 
-it('preserves valid observations and interpolates the shortest longitude arc', () => {
-  fc.assert(fc.property(fc.integer({ min: -180, max: 180 }), fc.integer({ min: -180, max: 180 }),
+it('preserves valid observations and interpolates the shortest longitude arc', async () => {
+  await fc.assert(fc.property(fc.integer({ min: -180, max: 180 }), fc.integer({ min: -180, max: 180 }),
     fc.integer({ min: -90, max: 90 }), fc.integer({ min: -90, max: 90 }), fc.integer({ min: 1, max: 999 }),
     (a, b, y, z, time) => {
       const points = [{ time: 0, latitude: y, longitude: a }, { time: 1000, latitude: z, longitude: b }];

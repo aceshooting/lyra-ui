@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { reduceWaveformPeaks } from './waveform-peaks.js';
 
-it('a reduction never exceeds its bar budget, never invents energy, and keeps the overall peak', () => {
+it('a reduction never exceeds its bar budget, never invents energy, and keeps the overall peak', async () => {
   const peaks = fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 1, maxLength: 400 });
-  fc.assert(fc.property(peaks, fc.integer({ min: 1, max: 64 }), (input, bars) => {
+  await fc.assert(fc.property(peaks, fc.integer({ min: 1, max: 64 }), (input, bars) => {
     const reduced = reduceWaveformPeaks(input, bars);
     expect(reduced.length).to.be.at.most(Math.max(bars, 1));
     const max = Math.max(...input);

@@ -7,8 +7,8 @@ const nodes = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id }));
 const flow = (source: string, target: string, value = 1) => ({ source, target, value });
 
 describe('Sankey layout', () => {
-  it('conserves ribbon thickness, orders stages, and keeps each stage disjoint', () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 2, maxLength: 16 }), values => {
+  it('conserves ribbon thickness, orders stages, and keeps each stage disjoint', async () => {
+    await fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 2, maxLength: 16 }), values => {
       const links = values.map((value, i) => flow(i % 2 ? 'b' : 'a', 'c', value));
       links.push(flow('c', 'd', values.reduce((sum, n) => sum + n, 0)));
       const result = layoutSankey(nodes, links, 600, 400);
@@ -37,10 +37,10 @@ describe('Sankey layout', () => {
     expect((a!.y1 - b!.y1) * (a!.y2 - b!.y2)).to.be.greaterThan(0);
   });
 
-  it('never ends with more crossings than the input order', () => {
+  it('never ends with more crossings than the input order', async () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const pair = fc.tuple(fc.nat(6), fc.nat(6), fc.integer({ min: 1, max: 50 }));
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.shuffledSubarray(ids, { minLength: ids.length, maxLength: ids.length }),
       fc.array(pair, { minLength: 1, maxLength: 20 }),
       (order, pairs) => {
@@ -109,8 +109,8 @@ describe('Sankey layout', () => {
     expect(result.links.map(link => link.value)).to.deep.equal([Number.MAX_VALUE]);
   });
 
-  it('omits a route when its node bounds collapse at their laid-out coordinates', () => {
-    fc.assert(fc.property(fc.integer({ min: 18, max: 300 }), power => {
+  it('omits a route when its node bounds collapse at their laid-out coordinates', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 18, max: 300 }), power => {
       const result = layoutSankey(nodes, [flow('a', 'c'), flow('b', 'd', 10 ** -power)], 600, 400);
       expect(result.status).to.equal('ready');
       expect(result.truncated).to.equal(true);

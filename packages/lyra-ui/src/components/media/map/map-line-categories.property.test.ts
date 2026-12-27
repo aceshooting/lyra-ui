@@ -11,9 +11,9 @@ function lineOptions(line: unknown) {
   return model.geojson[0].line;
 }
 
-it('snapshots bounded constant patterns and rejects unusable lengths', () => {
+it('snapshots bounded constant patterns and rejects unusable lengths', async () => {
   const part = fc.oneof(fc.integer({ min: -1, max: 260 }), fc.constantFrom(Infinity, NaN, 0));
-  fc.assert(fc.property(fc.array(part, { maxLength: 40 }), pattern => {
+  await fc.assert(fc.property(fc.array(part, { maxLength: 40 }), pattern => {
     const projected = lineOptions({ dash: pattern });
     const usable = pattern.length <= 32 && pattern.some(value => value > 0) &&
       pattern.every(value => Number.isFinite(value) && value >= 0 && value <= 256);

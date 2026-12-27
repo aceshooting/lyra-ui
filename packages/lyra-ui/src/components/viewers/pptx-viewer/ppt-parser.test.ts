@@ -273,7 +273,7 @@ describe('PowerPoint binary presentations', () => {
     expect(crowded.slides[0]!.flatMap(textOf)).to.deep.equal(['Kept']);
   });
 
-  it('ends damaged presentations in a bounded error or a deck', () => {
+  it('ends damaged presentations in a bounded error or a deck', async () => {
     const spec: PptSpec = {
       pictures: [pictureEntry()],
       slides: [{
@@ -281,7 +281,7 @@ describe('PowerPoint binary presentations', () => {
         shapes: [pptShape(FULL, { outline: 0, picture: 1 }), pptGroup(FULL, [10, 10], pptChild([0, 0, 5, 5], 'x'))],
       }],
     };
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.array(fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 255 })), { minLength: 1, maxLength: 8 }),
       (edits) => {
         const source = buildPpt({ ...spec, patch: (file) => file.set(damage(file, edits)) });

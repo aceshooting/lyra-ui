@@ -6,8 +6,8 @@ import { scatterColorDomain, scatterColorPosition, scatterColorSteps } from './s
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
 const anyNumber = fc.oneof(finite, fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY));
 
-it('resolves an ordered domain whose midpoint stays inside it', () => {
-  fc.assert(fc.property(fc.array(anyNumber, { maxLength: 40 }), fc.option(anyNumber), fc.option(anyNumber), fc.option(anyNumber),
+it('resolves an ordered domain whose midpoint stays inside it', async () => {
+  await fc.assert(fc.property(fc.array(anyNumber, { maxLength: 40 }), fc.option(anyNumber), fc.option(anyNumber), fc.option(anyNumber),
     (values, min, max, midpoint) => {
       const domain = scatterColorDomain(values, min, max, midpoint);
       const finiteValues = values.filter(Number.isFinite);
@@ -19,8 +19,8 @@ it('resolves an ordered domain whose midpoint stays inside it', () => {
     }), propertyRuns());
 });
 
-it('maps every value into 0..1, monotonically, with the midpoint on the neutral stop', () => {
-  fc.assert(fc.property(finite, finite, finite, anyNumber, anyNumber, fc.constantFrom('sequential', 'diverging') as fc.Arbitrary<'sequential' | 'diverging'>,
+it('maps every value into 0..1, monotonically, with the midpoint on the neutral stop', async () => {
+  await fc.assert(fc.property(finite, finite, finite, anyNumber, anyNumber, fc.constantFrom('sequential', 'diverging') as fc.Arbitrary<'sequential' | 'diverging'>,
     (a, b, mid, first, second, scale) => {
       const domain = scatterColorDomain([a, b], null, null, mid)!;
       const low = scatterColorPosition(Math.min(first, second), domain, scale);
@@ -32,8 +32,8 @@ it('maps every value into 0..1, monotonically, with the midpoint on the neutral 
     }), propertyRuns());
 });
 
-it('snaps quantised positions onto evenly spaced class centres', () => {
-  fc.assert(fc.property(finite, fc.integer({ min: -4, max: 64 }), (value, steps) => {
+it('snaps quantised positions onto evenly spaced class centres', async () => {
+  await fc.assert(fc.property(finite, fc.integer({ min: -4, max: 64 }), (value, steps) => {
     const classes = scatterColorSteps(steps);
     expect(classes === 0 || (classes >= 2 && classes <= 32)).to.equal(true);
     const domain = scatterColorDomain([0, 100], null, null, null)!;

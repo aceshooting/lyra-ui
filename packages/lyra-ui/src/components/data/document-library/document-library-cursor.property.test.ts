@@ -6,8 +6,8 @@ import { cursorIds, cursorQueryText } from './document-library-cursor.js';
 const current = () => true;
 const query = (tags: readonly string[], searchTerm = '') => cursorQueryText(searchTerm, tags, current);
 
-it('owns stable deduplicated cursor IDs and immutable query text snapshots', () => {
-  fc.assert(fc.property(fc.array(fc.string({ maxLength: 100 }).map(value => `key:${value}`), { maxLength: 30 }), ids => {
+it('owns stable deduplicated cursor IDs and immutable query text snapshots', async () => {
+  await fc.assert(fc.property(fc.array(fc.string({ maxLength: 100 }).map(value => `key:${value}`), { maxLength: 30 }), ids => {
     const expected = [...new Set(ids)];
     const snapshot = cursorIds(ids, 500, current);
     const accepted = query(ids, 'needle');
@@ -20,8 +20,8 @@ it('owns stable deduplicated cursor IDs and immutable query text snapshots', () 
   }), propertyRuns());
 });
 
-it('rejects cursor list accessors and holes without evaluating getters', () => {
-  fc.assert(fc.property(fc.string(), value => {
+it('rejects cursor list accessors and holes without evaluating getters', async () => {
+  await fc.assert(fc.property(fc.string(), value => {
     let reads = 0;
     const ids = Object.defineProperty(['initial'], '0', { get() { reads++; return value; } });
     expect(() => cursorIds(ids, 500, current)).to.throw(TypeError);

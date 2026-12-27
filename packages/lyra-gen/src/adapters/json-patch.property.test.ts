@@ -29,8 +29,8 @@ function build([title, ids, entries]: [string, string[], { row: boolean; parent:
   return result.value;
 }
 
-test('position-addressed JSON Patch round-trips random view revisions through identity-addressed patches', () => {
-  fc.assert(fc.property(tree, tree, (before, after) => {
+test('position-addressed JSON Patch round-trips random view revisions through identity-addressed patches', async () => {
+  await fc.assert(fc.property(tree, tree, (before, after) => {
     const previous = build(before, 2);
     const next = build(after, 3);
     const operations = viewPatchToJsonPatch(previous, next);
@@ -54,8 +54,8 @@ const operation = fc.oneof(
   fc.record({ op: fc.constantFrom('move', 'copy'), from: fc.constantFrom(...paths), path: fc.constantFrom(...paths) }),
 );
 
-test('random RFC 6902 operations either match generic application or fail closed with diagnostics', () => {
-  fc.assert(fc.property(tree, fc.array(operation, { maxLength: 6 }), (shape, operations) => {
+test('random RFC 6902 operations either match generic application or fail closed with diagnostics', async () => {
+  await fc.assert(fc.property(tree, fc.array(operation, { maxLength: 6 }), (shape, operations) => {
     const view = build(shape, 2);
     const result = jsonPatchToViewPatch(view, operations, catalog);
     if (!result.ok) { assert.ok(result.diagnostics.length > 0); return; }

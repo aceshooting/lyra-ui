@@ -7,8 +7,8 @@ import { projectMapVectorStyle } from './map-vector-style.js';
 const line = (value: unknown) => projectMapVectorStyle({ render: 'line', hasLabel: false, paint: { 'line-color': value } });
 
 describe('map vector expression lowering boundaries', () => {
-  it('resolves every case output while preserving predicates and the detached authored expression', () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 2, maxLength: 8 }), values => {
+  it('resolves every case output while preserving predicates and the detached authored expression', async () => {
+    await fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 2, maxLength: 8 }), values => {
       const colors = values.map(value => `rgb(${value}, 0, 0)`);
       const expression = ['case', ...colors.slice(0, -1).flatMap((color, index) => [['has', `field-${index}`], color]), colors.at(-1)!];
       const before = JSON.stringify(expression), calls: string[] = [];
@@ -24,8 +24,8 @@ describe('map vector expression lowering boundaries', () => {
     }), propertyRuns());
   });
 
-  it('lowers grouped reserved match labels into equality alternatives without dropping group members', () => {
-    fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'toString'), fc.integer({ min: 0, max: 1000 }), (reserved, suffix) => {
+  it('lowers grouped reserved match labels into equality alternatives without dropping group members', async () => {
+    await fc.assert(fc.property(fc.constantFrom('__proto__', 'constructor', 'toString'), fc.integer({ min: 0, max: 1000 }), (reserved, suffix) => {
       const labels = [reserved, `ordinary-${suffix}`];
       const admitted = line(['match', ['get', 'kind'], labels, 'red', 'blue']);
       if (!admitted) throw new Error('Expected literal match labels to be admitted');
@@ -36,8 +36,8 @@ describe('map vector expression lowering boundaries', () => {
     }), propertyRuns());
   });
 
-  it('preserves linear interpolation stops and resolves only their color outputs', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 12 }), fc.integer({ min: 1, max: 12 }), (start, span) => {
+  it('preserves linear interpolation stops and resolves only their color outputs', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 12 }), fc.integer({ min: 1, max: 12 }), (start, span) => {
       const admitted = line(['interpolate', ['linear'], ['zoom'], start, 'red', start + span, 'blue']);
       if (!admitted) throw new Error('Expected increasing interpolation stops to be admitted');
       expect(resolveMapVectorStyle(admitted, value => value === 'red' ? '#ff0000' : '#0000ff').paint['line-color']).to.deep.equal([
@@ -46,8 +46,8 @@ describe('map vector expression lowering boundaries', () => {
     }), propertyRuns());
   });
 
-  it('preserves boolean symbol layout flags and valid line join and placement tokens', () => {
-    fc.assert(fc.property(fc.boolean(), fc.boolean(), fc.constantFrom('point', 'line'), (overlap, ignore, placement) => {
+  it('preserves boolean symbol layout flags and valid line join and placement tokens', async () => {
+    await fc.assert(fc.property(fc.boolean(), fc.boolean(), fc.constantFrom('point', 'line'), (overlap, ignore, placement) => {
       const layout = { 'icon-image': 'pin', 'icon-allow-overlap': overlap, 'icon-ignore-placement': ignore,
         'text-allow-overlap': !overlap, 'text-ignore-placement': !ignore, 'symbol-placement': placement };
       const admitted = projectMapVectorStyle({ render: 'symbol', hasLabel: true, layout });

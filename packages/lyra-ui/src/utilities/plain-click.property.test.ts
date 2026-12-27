@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { isPlainPrimaryClick } from './plain-click.js';
 
 describe('isPlainPrimaryClick properties', () => {
-  it('accepts only an unhandled primary click without modifier keys', () => {
-    fc.assert(fc.property(
+  it('accepts only an unhandled primary click without modifier keys', async () => {
+    await fc.assert(fc.property(
       fc.record({
         button: fc.integer({ min: -1, max: 4 }),
         ctrlKey: fc.boolean(), metaKey: fc.boolean(), shiftKey: fc.boolean(), altKey: fc.boolean(),

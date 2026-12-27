@@ -12,8 +12,8 @@ function processor(): A2uiProcessor {
   return p;
 }
 
-test('arbitrary protocol input never throws or mutates a previously committed surface on failure', () => {
-  fc.assert(fc.property(fc.jsonValue(), input => {
+test('arbitrary protocol input never throws or mutates a previously committed surface on failure', async () => {
+  await fc.assert(fc.property(fc.jsonValue(), input => {
     const p = processor(); const before = p.getSurface('s');
     const result = p.process(input, context);
     if (!result.ok) assert.deepEqual(p.getSurface('s'), before);
@@ -21,8 +21,8 @@ test('arbitrary protocol input never throws or mutates a previously committed su
   }), propertyRuns());
 });
 
-test('escaped pointer segments round-trip independent string keys', () => {
-  fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 30 }).filter(key => !['__proto__', 'constructor', 'prototype'].includes(key)), fc.string(), (key, value) => {
+test('escaped pointer segments round-trip independent string keys', async () => {
+  await fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 30 }).filter(key => !['__proto__', 'constructor', 'prototype'].includes(key)), fc.string(), (key, value) => {
     const p = processor(); const path = `/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
     const update = p.process({ version: 'v0.9.1', updateDataModel: { surfaceId: 's', path, value } }, context);
     assert.equal(update.ok, true, JSON.stringify(update.diagnostics));
@@ -30,8 +30,8 @@ test('escaped pointer segments round-trip independent string keys', () => {
   }), propertyRuns());
 });
 
-test('incremental component replacement agrees with the last accepted definition', () => {
-  fc.assert(fc.property(fc.array(fc.string(), { minLength: 1, maxLength: 20 }), values => {
+test('incremental component replacement agrees with the last accepted definition', async () => {
+  await fc.assert(fc.property(fc.array(fc.string(), { minLength: 1, maxLength: 20 }), values => {
     const p = processor();
     for (const value of values) assert.equal(p.process({ version: 'v0.9.1', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'text', text: value }] } }, context).ok, true);
     const view = p.toView('s'); assert.equal(view.ok, true);
@@ -39,11 +39,11 @@ test('incremental component replacement agrees with the last accepted definition
   }), propertyRuns());
 });
 
-test('rendered instance identities stay bounded and stable without copying arbitrary source component IDs', () => {
+test('rendered instance identities stay bounded and stable without copying arbitrary source component IDs', async () => {
   const profile = createA2uiCatalog({ id: 'identity-catalog', version: '1', components: {
     text: { tag: 'p', properties: {}, text: true }, stack: { tag: 'div', properties: {}, children: true },
   } });
-  fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 256 }).filter(id => !['root', '__proto__', 'constructor', 'prototype'].includes(id)), id => {
+  await fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 256 }).filter(id => !['root', '__proto__', 'constructor', 'prototype'].includes(id)), id => {
     const p = new A2uiProcessor({ catalogs: [profile] });
     assert.equal(p.process({ version: 'v0.9.1', createSurface: { surfaceId: 's', catalogId: profile.id } }, context).ok, true);
     const update = (children: string[]): void => {

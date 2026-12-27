@@ -5,8 +5,8 @@ import { propertyRuns } from '../test/property-options.js';
 import { createIslandParser, parseIslands } from './islands.js';
 
 const options = { catalog: { id: 'test', version: '1' }, surfaceId: 'chat', revision: 0 };
-test('arbitrary fence and prose chunking preserves source and final semantics', () => {
-  fc.assert(fc.property(fc.array(fc.constantFrom('prose\n', '```lyra\n', '```\n', '~~~\n', '<text id="x">🚀</text>\n', '\\```\n', '    ```lyra\n'), { maxLength: 40 }), fc.array(fc.nat({ max: 50 }), { maxLength: 40 }), (lines, widths) => {
+test('arbitrary fence and prose chunking preserves source and final semantics', async () => {
+  await fc.assert(fc.property(fc.array(fc.constantFrom('prose\n', '```lyra\n', '```\n', '~~~\n', '<text id="x">🚀</text>\n', '\\```\n', '    ```lyra\n'), { maxLength: 40 }), fc.array(fc.nat({ max: 50 }), { maxLength: 40 }), (lines, widths) => {
     const source = lines.join('');
     const parser = createIslandParser(options);
     let cursor = 0;

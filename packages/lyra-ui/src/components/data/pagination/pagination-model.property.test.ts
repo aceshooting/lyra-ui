@@ -14,16 +14,16 @@ const pagesOf = (items: readonly PaginationItem[]): number[] =>
   items.flatMap(item => item.type === 'page' ? [item.page] : []);
 
 describe('pagination model properties', () => {
-  it('builds an inclusive integer sequence that is empty when the bounds cross', () => {
-    fc.assert(fc.property(fc.integer({ min: -50, max: 50 }), fc.integer({ min: -50, max: 50 }), (from, to) => {
+  it('builds an inclusive integer sequence that is empty when the bounds cross', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -50, max: 50 }), fc.integer({ min: -50, max: 50 }), (from, to) => {
       const sequence = pageSequence(from, to);
       expect(sequence.length).to.equal(Math.max(0, to - from + 1));
       expect(sequence.every((page, index) => page === from + index)).to.equal(true);
     }), propertyRuns());
   });
 
-  it('lists ordered in-range pages around the current one, pinning both boundaries', () => {
-    fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
+  it('lists ordered in-range pages around the current one, pinning both boundaries', async () => {
+    await fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
       const current = Math.min(totalPages, 1 + Math.floor(position * totalPages));
       const items = paginationItems(current, totalPages, siblingCount, boundaryCount);
       const pages = pagesOf(items);
@@ -37,8 +37,8 @@ describe('pagination model properties', () => {
     }), propertyRuns());
   });
 
-  it('elides only runs of two or more pages and aims each gap inside the run it replaces', () => {
-    fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
+  it('elides only runs of two or more pages and aims each gap inside the run it replaces', async () => {
+    await fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
       const current = Math.min(totalPages, 1 + Math.floor(position * totalPages));
       const items = paginationItems(current, totalPages, siblingCount, boundaryCount);
       items.forEach((item, index) => {
@@ -52,8 +52,8 @@ describe('pagination model properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps the same slot count on every page of one layout', () => {
-    fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
+  it('keeps the same slot count on every page of one layout', async () => {
+    await fc.assert(fc.property(layout, ({ totalPages, siblingCount, boundaryCount, position }) => {
       const current = Math.min(totalPages, 1 + Math.floor(position * totalPages));
       const count = paginationItems(current, totalPages, siblingCount, boundaryCount).length;
       expect(count).to.equal(paginationItems(1, totalPages, siblingCount, boundaryCount).length);

@@ -5,8 +5,8 @@ import { runFormValidators } from './form-validator-runtime.js';
 
 const KEYS = ['badInput', 'customError', 'patternMismatch', 'rangeOverflow', 'rangeUnderflow', 'stepMismatch', 'tooLong', 'tooShort', 'typeMismatch', 'valueMissing'];
 
-it('never throws and only ever reports known flags, whatever a validator returns', () => {
-  fc.assert(fc.property(fc.array(fc.anything()), fc.anything(), (results, value) => {
+it('never throws and only ever reports known flags, whatever a validator returns', async () => {
+  await fc.assert(fc.property(fc.array(fc.anything()), fc.anything(), (results, value) => {
     const outcome = runFormValidators(results.map((r) => () => r), value, {}, 'generic');
     for (const key of Object.keys(outcome.flags ?? {})) expect(KEYS).to.include(key);
     if (outcome.flags) expect(Object.values(outcome.flags).some(Boolean)).to.equal(true);
@@ -14,8 +14,8 @@ it('never throws and only ever reports known flags, whatever a validator returns
   }), propertyRuns());
 });
 
-it('treats every non-array validator list as having no validators', () => {
-  fc.assert(fc.property(fc.anything().filter((v) => !Array.isArray(v)), (list) => {
+it('treats every non-array validator list as having no validators', async () => {
+  await fc.assert(fc.property(fc.anything().filter((v) => !Array.isArray(v)), (list) => {
     expect(runFormValidators(list, '', {}, 'generic')).to.deep.equal({});
   }), propertyRuns());
 });

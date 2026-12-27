@@ -5,8 +5,8 @@ import { toolParamChoices, toolParamConstraintFailure, validToolParamConstraints
 import type { ToolParamFormProperty } from './tool-param-types.js';
 
 describe('tool parameter constraint admission boundaries', () => {
-  it('rejects constraints on an incompatible field type independently of their numeric value', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 1000 }), value => {
+  it('rejects constraints on an incompatible field type independently of their numeric value', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 1000 }), value => {
       const incompatible: ToolParamFormProperty[] = [
         { type: 'boolean', minLength: value },
         { type: 'string', minimum: value },
@@ -44,9 +44,9 @@ describe('tool parameter constraint admission boundaries', () => {
     }
   });
 
-  it('rejects non-array selection payloads even when their primitive values resemble allowed choices', () => {
+  it('rejects non-array selection payloads even when their primitive values resemble allowed choices', async () => {
     const property: ToolParamFormProperty = Object.freeze({ type: 'array', items: { type: 'string' as const, enum: ['yes'] } });
-    fc.assert(fc.property(fc.oneof(fc.boolean(), fc.integer(), fc.constant(null), fc.record({ selection: fc.string() })), value => {
+    await fc.assert(fc.property(fc.oneof(fc.boolean(), fc.integer(), fc.constant(null), fc.record({ selection: fc.string() })), value => {
       expect(toolParamConstraintFailure(property, value)).to.equal('selection');
     }), propertyRuns());
     expect(toolParamConstraintFailure(property, ['yes'])).to.equal(undefined);

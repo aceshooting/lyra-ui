@@ -6,8 +6,8 @@ import { createBootstrapIconResolver } from './icon-library-bootstrap.js';
 const resolvers = [createBootstrapIconResolver(), createBootstrapIconResolver({ basePath: '/bi' })];
 const SAFE_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-it('either refuses or yields one icon file under a fixed folder, with no injected path or query', () => {
-  fc.assert(fc.property(
+it('either refuses or yields one icon file under a fixed folder, with no injected path or query', async () => {
+  await fc.assert(fc.property(
     fc.nat(1),
     fc.oneof(fc.string(), fc.constantFrom('gear', 'bi-gear', '0-circle-fill', 'x-lg', 'bi-')),
     fc.string(),

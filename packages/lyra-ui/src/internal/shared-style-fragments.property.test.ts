@@ -6,8 +6,8 @@ import { activeFill, hoverFill } from './interactive-control.styles.js';
 
 const identifier = fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/);
 
-it('keeps the base verbatim inside the hover and press mixes and uses the matching step', () => {
-  fc.assert(fc.property(identifier, (token) => {
+it('keeps the base verbatim inside the hover and press mixes and uses the matching step', async () => {
+  await fc.assert(fc.property(identifier, (token) => {
     const base = `var(--${token})`;
     expect(hoverFill(base).cssText).to.contain(`${base},`);
     expect(hoverFill(base).cssText).to.contain('var(--lr-color-mix-hover)');
@@ -16,8 +16,8 @@ it('keeps the base verbatim inside the hover and press mixes and uses the matchi
   }), propertyRuns());
 });
 
-it('wraps the part selector in a single forced-colors media rule', () => {
-  fc.assert(fc.property(identifier, (token) => {
+it('wraps the part selector in a single forced-colors media rule', async () => {
+  await fc.assert(fc.property(identifier, (token) => {
     const text = forcedColorsPart(`[part='${token}']`).cssText;
     expect(text).to.contain('@media (forced-colors: active)');
     expect(text).to.contain(`[part='${token}'] {`);

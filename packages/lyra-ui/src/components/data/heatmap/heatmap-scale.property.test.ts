@@ -18,8 +18,8 @@ const anchored = fc
   .map(({ lo, below, above }) => ({ lo, midpoint: lo + below, hi: lo + below + above }));
 
 describe('midpoint-anchored heatmap ramp properties', () => {
-  it('pins the domain ends to the alpha floor and ceiling and the anchor to the middle of the ramp', () => {
-    fc.assert(
+  it('pins the domain ends to the alpha floor and ceiling and the anchor to the middle of the ramp', async () => {
+    await fc.assert(
       fc.property(anchored, ({ lo, midpoint, hi }) => {
         expect(midpointAlpha(lo, lo, hi, midpoint), 'low end').to.equal(0.1);
         expect(midpointAlpha(hi, lo, hi, midpoint), 'high end').to.equal(1);
@@ -29,8 +29,8 @@ describe('midpoint-anchored heatmap ramp properties', () => {
     );
   });
 
-  it('never leaves the alpha range and never decreases as the value grows', () => {
-    fc.assert(
+  it('never leaves the alpha range and never decreases as the value grows', async () => {
+    await fc.assert(
       fc.property(anchored, probe, probe, ({ lo, midpoint, hi }, first, second) => {
         const [low, high] = first <= second ? [first, second] : [second, first];
         const a = midpointAlpha(low, lo, hi, midpoint);
@@ -43,8 +43,8 @@ describe('midpoint-anchored heatmap ramp properties', () => {
     );
   });
 
-  it('scales each half of the ramp by its own distance, so mirroring the data mirrors the ramp', () => {
-    fc.assert(
+  it('scales each half of the ramp by its own distance, so mirroring the data mirrors the ramp', async () => {
+    await fc.assert(
       fc.property(anchored, probe, ({ lo, midpoint, hi }, value) => {
         const direct = midpointAlpha(value, lo, hi, midpoint);
         const mirrored = midpointAlpha(-value, -hi, -lo, -midpoint);
@@ -54,13 +54,13 @@ describe('midpoint-anchored heatmap ramp properties', () => {
     );
   });
 
-  it('degrades to the plain min-max ramp for a non-finite input or an anchor outside the domain', () => {
+  it('degrades to the plain min-max ramp for a non-finite input or an anchor outside the domain', async () => {
     const outside = fc.oneof(
       fc.record({ value: anyDouble, lo: anyDouble, hi: anyDouble, midpoint: anyDouble }),
       fc.record({ value: probe, lo: bound, hi: bound, midpoint: fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY) }),
       fc.record({ value: probe, lo: bound, hi: bound, midpoint: bound }).filter(({ lo, hi, midpoint }) => !(midpoint > lo && midpoint < hi)),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(outside, ({ value, lo, hi, midpoint }) => {
         const finiteInputs = [value, lo, hi, midpoint].every(Number.isFinite);
         if (finiteInputs && midpoint > lo && midpoint < hi) return;
@@ -71,8 +71,8 @@ describe('midpoint-anchored heatmap ramp properties', () => {
     );
   });
 
-  it('keeps a discrete bucket inside the ramp, with the domain ends in the first and last step', () => {
-    fc.assert(
+  it('keeps a discrete bucket inside the ramp, with the domain ends in the first and last step', async () => {
+    await fc.assert(
       fc.property(anchored, steps, probe, ({ lo, midpoint, hi }, count, value) => {
         const bucket = midpointBucket(value, lo, hi, midpoint, count);
         expect(Number.isInteger(bucket) && bucket >= 0 && bucket <= count - 1, `bucket ${bucket} of ${count}`).to.equal(true);
@@ -85,14 +85,14 @@ describe('midpoint-anchored heatmap ramp properties', () => {
 });
 
 describe('sqrt-compressed heatmap step properties', () => {
-  it('marks only a negative count as no data and puts every count of an all-zero range in the first step', () => {
-    fc.assert(
+  it('marks only a negative count as no data and puts every count of an all-zero range in the first step', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -1000, max: -Number.MIN_VALUE, noNaN: true }), fc.double({ min: -10, max: 1000, noNaN: true }), steps, (count, max, stepCount) => {
         expect(sqrtStep(count, max, stepCount)).to.equal(-1);
       }),
       propertyRuns(),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), fc.double({ min: -1000, max: 0, noNaN: true }), steps, (count, max, stepCount) => {
         expect(sqrtStep(count, max, stepCount)).to.equal(0);
       }),
@@ -100,8 +100,8 @@ describe('sqrt-compressed heatmap step properties', () => {
     );
   });
 
-  it('stays inside the ramp and never decreases as the count grows', () => {
-    fc.assert(
+  it('stays inside the ramp and never decreases as the count grows', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 2000, noNaN: true }),
         fc.double({ min: 0, max: 2000, noNaN: true }),
@@ -123,8 +123,8 @@ describe('sqrt-compressed heatmap step properties', () => {
 });
 
 describe('linear heatmap step properties', () => {
-  it('maps the domain ends to the first and last step for any ascending finite domain', () => {
-    fc.assert(
+  it('maps the domain ends to the first and last step for any ascending finite domain', async () => {
+    await fc.assert(
       fc.property(anchored, steps, ({ lo, hi }, count) => {
         expect(linearBucket(lo, lo, hi, count)).to.equal(0);
         expect(linearBucket(hi, lo, hi, count)).to.equal(count - 1);

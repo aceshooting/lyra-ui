@@ -23,8 +23,8 @@ function layout(input: readonly WordCloudWord[], size: { min: number; extra: num
 }
 
 describe('word cloud layout properties', () => {
-  it('accounts for every input word exactly once and bounds the placed count', () => {
-    fc.assert(fc.property(words, sizes, (input, size) => {
+  it('accounts for every input word exactly once and bounds the placed count', async () => {
+    await fc.assert(fc.property(words, sizes, (input, size) => {
       const result = layout(input, size);
       expect(result.placed.length + result.skippedCount, 'placed + skipped = input').to.equal(input.length);
       expect(result.placed.length <= MAX_WORDS).to.equal(true);
@@ -32,8 +32,8 @@ describe('word cloud layout properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps every font size inside the configured bounds, ordered by weight', () => {
-    fc.assert(fc.property(words, sizes, fc.constantFrom('linear', 'sqrt'), (input, size, scale) => {
+  it('keeps every font size inside the configured bounds, ordered by weight', async () => {
+    await fc.assert(fc.property(words, sizes, fc.constantFrom('linear', 'sqrt'), (input, size, scale) => {
       const result = layout(input, size, scale);
       for (const placed of result.placed) {
         expect(placed.fontSize >= size.min - 1e-9 && placed.fontSize <= size.min + size.extra + 1e-9, 'font size in bounds').to.equal(true);
@@ -45,8 +45,8 @@ describe('word cloud layout properties', () => {
     }), propertyRuns());
   });
 
-  it('never overlaps two placed words and reports a box that contains them', () => {
-    fc.assert(fc.property(words, sizes, (input, size) => {
+  it('never overlaps two placed words and reports a box that contains them', async () => {
+    await fc.assert(fc.property(words, sizes, (input, size) => {
       const { placed, width, height } = layout(input, size);
       for (let a = 0; a < placed.length; a++) {
         const first = placed[a]!;
@@ -62,13 +62,13 @@ describe('word cloud layout properties', () => {
     }), propertyRuns(60));
   });
 
-  it('treats any domain that is not a finite, distinct pair as unpinned', () => {
+  it('treats any domain that is not a finite, distinct pair as unpinned', async () => {
     const fixed = [{ text: 'low', weight: 0 }, { text: 'middle', weight: 50 }, { text: 'high', weight: 100 }];
     const sizesOf = (domain: unknown) => layoutWordCloud(fixed, {
       minFontSize: 10, maxFontSize: 50, scale: 'linear', wordRotation: 'none', measureText, random: () => 0.5, domain: domain as never,
     }).placed.map((placed) => placed.fontSize);
     const unpinned = sizesOf(undefined);
-    fc.assert(fc.property(fc.anything(), (domain) => {
+    await fc.assert(fc.property(fc.anything(), (domain) => {
       fc.pre(!(Array.isArray(domain) && Number.isFinite(domain[0]) && Number.isFinite(domain[1]) && domain[0] !== domain[1]));
       expect(sizesOf(domain)).to.deep.equal(unpinned);
     }), propertyRuns());

@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { normalizePanoramaCamera, snapshotPanoramaHotspots } from './media-panorama.js';
 
-it('keeps panorama camera output finite and inside its documented viewing bounds', () => {
+it('keeps panorama camera output finite and inside its documented viewing bounds', async () => {
   const number = fc.oneof(fc.double(), fc.constant(Number.NaN), fc.constant(Infinity), fc.constant(-Infinity));
-  fc.assert(fc.property(fc.record({ yaw: number, pitch: number, fieldOfView: number }), input => {
+  await fc.assert(fc.property(fc.record({ yaw: number, pitch: number, fieldOfView: number }), input => {
     const camera = normalizePanoramaCamera(input);
     expect(Object.isFrozen(camera)).to.equal(true);
     for (const value of Object.values(camera)) expect(Number.isFinite(value)).to.equal(true);
@@ -15,9 +15,9 @@ it('keeps panorama camera output finite and inside its documented viewing bounds
   }), propertyRuns());
 });
 
-it('rejects non-array hotspot data and keeps accepted hotspot snapshots independent of their input', () => {
+it('rejects non-array hotspot data and keeps accepted hotspot snapshots independent of their input', async () => {
   const nonArray = fc.oneof(fc.constant(null), fc.constant(undefined), fc.boolean(), fc.integer(), fc.string(), fc.record({ id: fc.string() }));
-  fc.assert(fc.property(nonArray, fc.string({ minLength: 1 }).filter(value => value.trim().length > 0), (invalid, id) => {
+  await fc.assert(fc.property(nonArray, fc.string({ minLength: 1 }).filter(value => value.trim().length > 0), (invalid, id) => {
     const empty = snapshotPanoramaHotspots(invalid, window);
     expect(empty.length).to.equal(0);
     expect(Object.isFrozen(empty)).to.equal(true);

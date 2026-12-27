@@ -8,7 +8,7 @@ import { createMapSceneOwner } from './map-scene-owner.js';
 describe('map scene owner properties', () => {
   it('keeps accepted snapshots and registry geography coherent through replacement and rejection', async () => {
     const element = await fixture<HTMLElement>(html`<div></div>`);
-    fc.assert(fc.property(fc.array(fc.record({ longitude: fc.integer({ min: -720, max: 720 }),
+    await fc.assert(fc.property(fc.array(fc.record({ longitude: fc.integer({ min: -720, max: 720 }),
       label: fc.string({ maxLength: 40 }).map(value => `Label ${value}`), reject: fc.boolean() }), { minLength: 1, maxLength: 20 }), steps => {
       const connection = Object.freeze({});
       const owner = createMapSceneOwner({ element, connection, isCurrentConnection: () => true, changed() {} });

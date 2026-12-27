@@ -126,13 +126,13 @@ describe('textQuoteContextScore', () => {
     expect(textQuoteContextScore('alpha', 999, 999, 'alpha', 'alpha')).to.equal(1);
   });
 
-  it('matches the full-string reference implementation across arbitrary inputs', () => {
+  it('matches the full-string reference implementation across arbitrary inputs', async () => {
     const alphabet = fc.constantFrom(
       'a', 'A', 'b', 'B', ' ', '\t', '\n', '\u00a0', '\u3000',
       '\u0130', 'i', '\u0307', 'Σ', 'Α', 'ς', 'σ', '\uD801\uDC00', '\uD801\uDC28',
     );
     const sample = fc.string({ unit: alphabet, maxLength: 90 });
-    fc.assert(
+    await fc.assert(
       fc.property(
         sample,
         fc.integer({ min: -10, max: 100 }),

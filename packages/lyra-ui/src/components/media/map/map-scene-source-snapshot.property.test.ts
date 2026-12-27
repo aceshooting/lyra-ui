@@ -7,13 +7,13 @@ import { mapSceneAdmissionErrorCode } from './map-scene-errors.js';
 const payload = fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 1, maxLength: 32 });
 
 describe('map scene source ownership properties', () => {
-  it('rejects invalid request revisions without retiring or replacing accepted bytes', () => {
+  it('rejects invalid request revisions without retiring or replacing accepted bytes', async () => {
     const invalidRevision = fc.oneof(
       fc.integer({ max: 0 }),
       fc.integer({ min: 0, max: 1000 }).map(value => value + 0.5),
       fc.constantFrom(NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1),
     );
-    fc.assert(fc.property(payload, invalidRevision, (values, revision) => {
+    await fc.assert(fc.property(payload, invalidRevision, (values, revision) => {
       const h = sceneSourceHarness(64);
       const source = { format: 'glb' as const, bytes: new Uint8Array(values) };
       const accepted = h.sources.publish(h.sources.stage([source], h.request()));
@@ -36,8 +36,8 @@ describe('map scene source ownership properties', () => {
     }), propertyRuns());
   });
 
-  it('isolates each selected byte range from later caller mutation', () => {
-    fc.assert(fc.property(payload, fc.integer({ min: 0, max: 8 }), (values, padding) => {
+  it('isolates each selected byte range from later caller mutation', async () => {
+    await fc.assert(fc.property(payload, fc.integer({ min: 0, max: 8 }), (values, padding) => {
       const h = sceneSourceHarness(64);
       const backing = new Uint8Array(values.length + padding * 2);
       backing.set(values, padding);
@@ -52,8 +52,8 @@ describe('map scene source ownership properties', () => {
     }), propertyRuns());
   });
 
-  it('conserves a retained allocation across arbitrary independent lease releases', () => {
-    fc.assert(fc.property(payload, fc.array(fc.boolean(), { minLength: 1, maxLength: 24 }), (values, releaseEarly) => {
+  it('conserves a retained allocation across arbitrary independent lease releases', async () => {
+    await fc.assert(fc.property(payload, fc.array(fc.boolean(), { minLength: 1, maxLength: 24 }), (values, releaseEarly) => {
       const h = sceneSourceHarness(64);
       const stage = h.sources.stage([{ format: 'glb', bytes: new Uint8Array(values) }], h.request());
       const accepted = h.sources.publish(stage);
@@ -72,8 +72,8 @@ describe('map scene source ownership properties', () => {
     }), propertyRuns());
   });
 
-  it('seals reuse immediately while accounting for old and freshly accepted backing independently', () => {
-    fc.assert(fc.property(payload, fc.integer({ min: 1, max: 8 }), (values, iterations) => {
+  it('seals reuse immediately while accounting for old and freshly accepted backing independently', async () => {
+    await fc.assert(fc.property(payload, fc.integer({ min: 1, max: 8 }), (values, iterations) => {
       const h = sceneSourceHarness(1024);
       const source = { format: 'glb' as const, bytes: new Uint8Array(values) };
       const oldLeases: { release(): void }[] = [];
@@ -97,9 +97,9 @@ describe('map scene source ownership properties', () => {
 });
 
 describe('map scene source operation model', () => {
-  it('matches reference ownership through arbitrary staging, publication, retention, release and sealing', () => {
+  it('matches reference ownership through arbitrary staging, publication, retention, release and sealing', async () => {
     const commands = fc.array(fc.constantFrom('stage', 'publish', 'discard', 'retain-candidate', 'retain-installed', 'release', 'seal'), { minLength: 1, maxLength: 40 });
-    fc.assert(fc.property(payload, commands, (values, actions) => {
+    await fc.assert(fc.property(payload, commands, (values, actions) => {
       const h = sceneSourceHarness(2048);
       const source = { format: 'glb' as const, bytes: new Uint8Array(values) };
       type Receipt = ReturnType<typeof h.sources.stage>['receipts'][number];

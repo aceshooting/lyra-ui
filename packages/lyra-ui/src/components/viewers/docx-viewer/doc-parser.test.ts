@@ -221,7 +221,7 @@ describe('Word binary documents', () => {
     expect(failureOf(() => parseDoc(grpprlDoc)), 'empty clx grpprl blocks').to.equal('LyraResourceLimitError');
   });
 
-  it('ends damaged documents in a bounded error or a document', () => {
+  it('ends damaged documents in a bounded error or a document', async () => {
     let table = new Uint8Array();
     const spec: DocSpec = {
       paragraphs: [paragraph('Title', 1), cell('A'), rowEnd, paragraph('\x01end')],
@@ -231,7 +231,7 @@ describe('Word binary documents', () => {
     buildDoc({ ...spec, patch: (_file, original) => { table = original.slice(); } });
     const position = fc.double({ min: 0, max: 1, noNaN: true });
     const edits = fc.array(fc.tuple(position, fc.constantFrom(0, 1, 2, 127, 128, 255)), { maxLength: 6 });
-    fc.assert(fc.property(edits, edits, (header, tables) => {
+    await fc.assert(fc.property(edits, edits, (header, tables) => {
       const source = buildDoc({ ...spec, patch: (file, target) => {
         // The header's counts and locations, then both formatting pages.
         file.set(damage(file.slice(32, 430), header), 32);

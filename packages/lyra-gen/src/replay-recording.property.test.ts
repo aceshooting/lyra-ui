@@ -4,8 +4,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../test/property-options.js';
 import { parseReplayRecording } from './replay.js';
 
-test('every bounded code-unit split reconstructs the exact recorded source', () => {
-  fc.assert(fc.property(fc.array(fc.constantFrom('a', '🚀', 'é', '\n', '"'), { maxLength: 60 }), fc.array(fc.nat({ max: 10 }), { maxLength: 30 }), (pieces, widths) => {
+test('every bounded code-unit split reconstructs the exact recorded source', async () => {
+  await fc.assert(fc.property(fc.array(fc.constantFrom('a', '🚀', 'é', '\n', '"'), { maxLength: 60 }), fc.array(fc.nat({ max: 10 }), { maxLength: 30 }), (pieces, widths) => {
     const text = pieces.join('');
     let position = 0;
     const chunks = widths.map((width, index) => { const chunk = { atMs: index, text: text.slice(position, position + width) }; position += width; return chunk; });

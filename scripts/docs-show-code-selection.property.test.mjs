@@ -5,8 +5,8 @@ import { selectShowCodeDocs } from './docs-show-code-selection.mjs';
 
 const fc = createRequire(new URL('../packages/lyra-ui/package.json', import.meta.url))('fast-check');
 
-test('Show Code partitions remain exhaustive and disjoint for arbitrary inventories and shard counts', () => {
-  fc.assert(fc.property(
+test('Show Code partitions remain exhaustive and disjoint for arbitrary inventories and shard counts', async () => {
+  await fc.assert(fc.property(
     fc.uniqueArray(fc.string({ minLength: 1, maxLength: 20 }), { minLength: 1, maxLength: 100 }),
     fc.nat({ max: 99 }),
     (ids, requestedTotal) => {

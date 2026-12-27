@@ -27,8 +27,8 @@ function path(points: readonly Point[], interpolation: 'linear' | 'great-circle'
 }
 
 describe('map scene line geometry properties', () => {
-  it('keeps nearly coincident arc geometry finite while retaining the height profile', () => {
-    fc.assert(fc.property(point, fc.integer({ min: 1, max: 10 }), fc.integer({ min: 0, max: 100000 }),
+  it('keeps nearly coincident arc geometry finite while retaining the height profile', async () => {
+    await fc.assert(fc.property(point, fc.integer({ min: 1, max: 10 }), fc.integer({ min: 0, max: 100000 }),
       ([longitude, latitude], distance, height) => {
         const end = longitude + distance * 1e-12;
         const arc: SceneLineObject = { kind: 'arc', id: 'arc', label: 'Arc', opacity: 1, interactive: true,
@@ -47,8 +47,8 @@ describe('map scene line geometry properties', () => {
       }), propertyRuns());
   });
 
-  it('keeps great-circle vertices finite, continuous and on the plane of their endpoints', () => {
-    fc.assert(fc.property(pair, ([a, b]) => {
+  it('keeps great-circle vertices finite, continuous and on the plane of their endpoints', async () => {
+    await fc.assert(fc.property(pair, ([a, b]) => {
       const { coordinates } = traceSceneLines([path([a, b], 'great-circle')])![0]!;
       const normal = cross(unit(a), unit(b)), length = Math.hypot(...normal);
       expect(coordinates!.length).to.be.at.least(2);
@@ -67,8 +67,8 @@ describe('map scene line geometry properties', () => {
     }), propertyRuns());
   });
 
-  it('never generates more vertices than the shared limit allows', () => {
-    fc.assert(fc.property(fc.array(pair, { minLength: 1, maxLength: 20 }), fc.integer({ min: 0, max: 2000 }), (pairs, extra) => {
+  it('never generates more vertices than the shared limit allows', async () => {
+    await fc.assert(fc.property(fc.array(pair, { minLength: 1, maxLength: 20 }), fc.integer({ min: 0, max: 2000 }), (pairs, extra) => {
       const objects = pairs.map(([a, b], index) => ({ ...path([a, b], index % 3 ? 'great-circle' : 'linear'), id: `p${index}` }));
       const floor = objects.length * 2, limit = floor + extra;
       const generated = traceSceneLines(objects, limit);
@@ -78,8 +78,8 @@ describe('map scene line geometry properties', () => {
     }), propertyRuns());
   });
 
-  it('places a nonnegative arc height above the chord between its endpoint altitudes', () => {
-    fc.assert(fc.property(fc.integer({ min: -12000, max: 100000 }), fc.integer({ min: -12000, max: 100000 }),
+  it('places a nonnegative arc height above the chord between its endpoint altitudes', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -12000, max: 100000 }), fc.integer({ min: -12000, max: 100000 }),
       fc.integer({ min: 0, max: 1_000_000 }), fc.integer({ min: 0, max: 1000 }), (start, end, height, step) => {
         const t = step / 1000, chord = start + (end - start) * t, value = sceneArcAltitude(start, end, height, t);
         expect(value).to.be.at.least(chord - 1e-6 * Math.max(1, Math.abs(chord)));

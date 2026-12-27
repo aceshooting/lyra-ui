@@ -4,8 +4,8 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { dedent, stripLeadingNewline } from './dedent.js';
 
 describe('dedent properties', () => {
-  it('removes exactly the shared indentation and is idempotent', () => {
-    fc.assert(fc.property(
+  it('removes exactly the shared indentation and is idempotent', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.stringMatching(/^[a-z(){};=]{1,8}( [a-z]{1,4})?$/), { minLength: 1, maxLength: 8 }),
       fc.integer({ min: 0, max: 6 }),
       fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 8, maxLength: 8 }),

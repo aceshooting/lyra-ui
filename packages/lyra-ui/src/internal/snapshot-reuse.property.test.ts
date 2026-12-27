@@ -17,16 +17,16 @@ function changeDeepest(value: unknown): unknown {
 }
 
 describe('snapshot reuse properties', () => {
-  it('keeps the previous snapshot of a value that was copied without a change', () => {
-    fc.assert(fc.property(json, (value) => {
+  it('keeps the previous snapshot of a value that was copied without a change', async () => {
+    await fc.assert(fc.property(json, (value) => {
       const previous = snapshot(value);
       const next = snapshot(structuredClone(value));
       expect(reuseSnapshot(previous, next) === previous).to.equal(true);
     }), propertyRuns());
   });
 
-  it('takes the next snapshot after a change at any depth, in either direction', () => {
-    fc.assert(fc.property(json, (value) => {
+  it('takes the next snapshot after a change at any depth, in either direction', async () => {
+    await fc.assert(fc.property(json, (value) => {
       const previous = snapshot(value);
       const next = snapshot(changeDeepest(structuredClone(value)));
       expect(reuseSnapshot(previous, next) === next, 'changed').to.equal(true);

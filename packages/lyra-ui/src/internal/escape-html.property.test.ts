@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { escapeHtml } from './escape-html.js';
 
 describe('escape-html properties', () => {
-  it('output has no raw markup characters and decodes back via the DOM', () => {
-    fc.assert(
+  it('output has no raw markup characters and decodes back via the DOM', async () => {
+    await fc.assert(
       fc.property(fc.string().filter((t) => !t.includes('\r')), (text) => {
         const escaped = escapeHtml(text);
         expect(/[<>"']/.test(escaped)).to.equal(false);
@@ -16,8 +16,8 @@ describe('escape-html properties', () => {
       propertyRuns(),
     );
   });
-  it('svg mode leaves no raw CR', () => {
-    fc.assert(
+  it('svg mode leaves no raw CR', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         expect(escapeHtml(text, { svgText: true }).includes('\r')).to.equal(false);
       }),

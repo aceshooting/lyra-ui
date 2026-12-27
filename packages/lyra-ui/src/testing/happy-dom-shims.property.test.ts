@@ -8,8 +8,8 @@ const content = fc.array(fc.constantFrom('text', '{', '}', '@layer hidden{', ';'
 const quoted = fc.tuple(fc.constantFrom('"', "'"), content).map(([quote, text]) =>
   `${quote}${text.replaceAll('\\', '\\\\').replaceAll(quote, `\\${quote}`)}${quote}`);
 
-it('preserves escaped CSS strings while removing surrounding layers', () => {
-  fc.assert(fc.property(quoted, literal => {
+it('preserves escaped CSS strings while removing surrounding layers', async () => {
+  await fc.assert(fc.property(quoted, literal => {
     const rule = `.sample::before{content:${literal};color:red}`;
     const flattened = flattenCascadeLayers(`@layer theme{${rule}}`);
     expect(flattened).to.equal(rule);
@@ -17,20 +17,20 @@ it('preserves escaped CSS strings while removing surrounding layers', () => {
   }), propertyRuns());
 });
 
-it('preserves comment contents that resemble layer syntax', () => {
+it('preserves comment contents that resemble layer syntax', async () => {
   const commentText = fc.array(fc.constantFrom('text', '{', '}', '@layer ghost;', 'url(', '"', "'"),
     { maxLength: 24 }).map(parts => parts.join(''));
-  fc.assert(fc.property(commentText, text => {
+  await fc.assert(fc.property(commentText, text => {
     const comment = `/*${text}*/`;
     const rule = `${comment}.sample{color:red}`;
     expect(flattenCascadeLayers(`@layer theme{${rule}}`)).to.equal(rule);
   }), propertyRuns());
 });
 
-it('unwraps layers without rewriting opaque unquoted URLs', () => {
+it('unwraps layers without rewriting opaque unquoted URLs', async () => {
   const urlText = fc.array(fc.constantFrom('image', '/', '{', '}', '@layer', ';', '.'),
     { minLength: 1, maxLength: 24 }).map(parts => parts.join(''));
-  fc.assert(fc.property(fc.constantFrom('url', 'URL', 'uRl'), fc.constantFrom('', ' ', '\t'), urlText,
+  await fc.assert(fc.property(fc.constantFrom('url', 'URL', 'uRl'), fc.constantFrom('', ' ', '\t'), urlText,
     (name, whitespace, text) => {
       const rule = `.sample{background:${name}(${whitespace}${text})}`;
       expect(flattenCascadeLayers(`@layer theme{${rule}}`)).to.equal(rule);
@@ -70,10 +70,10 @@ it('keeps preceding rules when an unfinished layer header ends inside a comment'
   expect(flattenCascadeLayers(`${rule}@layer theme /* ; {`)).to.equal(rule);
 });
 
-it('ignores comment punctuation while locating both kinds of layer-header boundary', () => {
+it('ignores comment punctuation while locating both kinds of layer-header boundary', async () => {
   const headerText = fc.array(fc.constantFrom('word', ';', '{', '}', '@layer ghost', '/', '"', "'"),
     { maxLength: 24 }).map(parts => parts.join(''));
-  fc.assert(fc.property(headerText, text => {
+  await fc.assert(fc.property(headerText, text => {
     const comment = `/*${text}*/`;
     const rule = '.sample{color:red}';
     expect(flattenCascadeLayers(`@layer ${comment} theme ${comment}{${rule}}`)).to.equal(rule);
@@ -103,10 +103,10 @@ it('preserves an unfinished unquoted URL whose final character is an escape', ()
   expect(flattenCascadeLayers(`@layer theme{${rule}`)).to.equal(rule);
 });
 
-it('preserves escaped URL tokens independently of layer-like resource path segments', () => {
+it('preserves escaped URL tokens independently of layer-like resource path segments', async () => {
   const segments = fc.array(fc.constantFrom('path', String.raw`\)`, String.raw`\(`, String.raw`\\`, '@layer{asset}', ';', '/'),
     { minLength: 1, maxLength: 16 });
-  fc.assert(fc.property(segments, parts => {
+  await fc.assert(fc.property(segments, parts => {
     const value = `url(https://example.invalid/${parts.join('')})`;
     expect(CSS.supports('background-image', value)).to.equal(true);
     const rule = `.sample{background-image:${value}}`;
@@ -136,10 +136,10 @@ it('unwraps a layer whose identifier contains an escaped semicolon', () => {
   expect(flattenCascadeLayers(css)).to.equal(rule);
 });
 
-it('preserves escaped identifier tokens while removing real surrounding layers', () => {
+it('preserves escaped identifier tokens while removing real surrounding layers', async () => {
   const identifier = fc.array(fc.constantFrom('name', String.raw`\@layer`, String.raw`\{`, String.raw`\}`, String.raw`\;`, String.raw`\\`),
     { minLength: 1, maxLength: 16 }).map(parts => `item${parts.join('')}`);
-  fc.assert(fc.property(identifier, name => {
+  await fc.assert(fc.property(identifier, name => {
     const selector = `.${name}`;
     expect(CSS.supports(`selector(${selector})`)).to.equal(true);
     const rule = `${selector}{color:red}`;
@@ -175,10 +175,10 @@ for (const keyword of ['@layeré', String.raw`@layer\65 d`, '@layer文']) {
   });
 }
 
-it('recognizes cascade-layer keywords across CSS hexadecimal escapes and letter case', () => {
+it('recognizes cascade-layer keywords across CSS hexadecimal escapes and letter case', async () => {
   const letters = [...'layer'].map(letter => fc.constantFrom(letter, letter.toUpperCase(),
     `\\${letter.charCodeAt(0).toString(16)} `, `\\${letter.toUpperCase().charCodeAt(0).toString(16).padStart(6, '0')}`));
-  fc.assert(fc.property(fc.tuple(...letters), parts => {
+  await fc.assert(fc.property(fc.tuple(...letters), parts => {
     const rule = '.sample{color:red}';
     const css = `@${parts.join('')}  theme{${rule}}`;
     const sheet = new CSSStyleSheet();

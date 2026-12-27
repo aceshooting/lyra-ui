@@ -34,8 +34,8 @@ function objects(value, result = new Set()) {
   return result;
 }
 
-test('metadata projection matches an independent plain-data oracle, including references and special source names', () => {
-  fc.assert(fc.property(rows, fc.boolean(), fc.boolean(), (values, globe, terrain) => {
+test('metadata projection matches an independent plain-data oracle, including references and special source names', async () => {
+  await fc.assert(fc.property(rows, fc.boolean(), fc.boolean(), (values, globe, terrain) => {
     const requirements = fixture(values, globe, terrain);
     const projected = snapshotFeatureRequirements(requirements);
     const expected = {
@@ -60,8 +60,8 @@ test('metadata projection matches an independent plain-data oracle, including re
   }), runs);
 });
 
-test('absent optional containers preserve the default feature plan', () => {
-  fc.assert(fc.property(fc.record({
+test('absent optional containers preserve the default feature plan', async () => {
+  await fc.assert(fc.property(fc.record({
     sources: fc.boolean(), layers: fc.boolean(), projection: fc.boolean(), terrain: fc.boolean()
   }), flags => {
     const requirements = {};

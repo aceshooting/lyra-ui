@@ -222,12 +222,12 @@ describe('Windows metafiles', () => {
   });
 });
 
-it('ends damaged metafiles in a bounded error or a drawing', () => {
+it('ends damaged metafiles in a bounded error or a drawing', async () => {
   const samples = [
     buildEmf([pen(1), select(1), emfRecord(43, longs(1, 2, 3, 4)), emfRecord(8, longs(0, 0, 0, 0, 1, 2, 2, 0, 0, 5, 5)), emfText('text', 1, 1)]),
     buildWmf([wmfRecord(0x02fa, 0, 1, 0, 0, 0), wmfRecord(0x012d, 0), wmfRecord(0x0538, 1, 2, 0, 0, 5, 5), wmfRecord(0x0817, 1, 2, 3, 4, 9, 9, 0, 0)]),
   ];
-  fc.assert(fc.property(
+  await fc.assert(fc.property(
     fc.constantFrom(0, 1),
     fc.array(fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: 0, max: 255 })), { maxLength: 8 }),
     fc.double({ min: 0.5, max: 1, noNaN: true }),

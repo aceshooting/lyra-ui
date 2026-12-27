@@ -4,10 +4,10 @@ import { propertyRuns } from '../../../../test/property-options.js';
 import { canonicalSeriesLower, canonicalSeriesPoints, projectChartSeries } from './chart-input-projection.js';
 import { sampledBandBreaks } from './chart-band.js';
 
-it('keeps bounded copies of numeric x and ordered ranges while gaps retain their original positions', () => {
+it('keeps bounded copies of numeric x and ordered ranges while gaps retain their original positions', async () => {
   const value = fc.double({ noNaN: true, noDefaultInfinity: true });
   const point = fc.record({ x: value, lower: fc.option(value), upper: fc.option(value) });
-  fc.assert(fc.property(fc.array(point, { maxLength: 80 }), bandPoints => {
+  await fc.assert(fc.property(fc.array(point, { maxLength: 80 }), bandPoints => {
     const source = projectChartSeries({ type: 'band', label: 'Interval', bandPoints })!;
     const expected = bandPoints.map(({ x, lower, upper }) => lower === null || upper === null ? null : { x, y: Math.max(lower, upper) });
     expect(canonicalSeriesPoints(source)).to.deep.equal(expected);

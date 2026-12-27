@@ -3,8 +3,8 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { sampleCategoryWindow } from './chart-category-zoom.js';
 
-it('keeps bounded, ordered source indices and the visible category endpoints', () => {
-  fc.assert(fc.property(fc.integer({ min: 2, max: 400 }), fc.nat(399), fc.nat(399), fc.integer({ min: 2, max: 50 }),
+it('keeps bounded, ordered source indices and the visible category endpoints', async () => {
+  await fc.assert(fc.property(fc.integer({ min: 2, max: 400 }), fc.nat(399), fc.nat(399), fc.integer({ min: 2, max: 50 }),
     (count, a, b, budget) => {
       const startIndex = Math.min(a % count, b % count);
       const endIndex = Math.max(a % count, b % count);

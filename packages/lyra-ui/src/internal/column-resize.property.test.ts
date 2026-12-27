@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { ColumnResizePointerSession, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from './column-resize.js';
 
 describe('column separator interaction math', () => {
-  it('clamps monotonically and idempotently while preserving every width inside the bounds', () => {
-    fc.assert(fc.property(
+  it('clamps monotonically and idempotently while preserving every width inside the bounds', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: 500 }), fc.nat({ max: 1000 }),
       fc.integer({ min: -2000, max: 2000 }), fc.nat({ max: 2000 }),
       (minimum, span, width, increment) => {
@@ -19,8 +19,8 @@ describe('column separator interaction math', () => {
     ), propertyRuns());
   });
 
-  it('keeps keyboard steps equal to pointer travel in either direction and locale', () => {
-    fc.assert(fc.property(
+  it('keeps keyboard steps equal to pointer travel in either direction and locale', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: 500 }), fc.nat({ max: 1000 }),
       fc.integer({ min: -1000, max: 2000 }), fc.integer({ min: -1000, max: 1000 }),
       fc.boolean(), fc.boolean(), fc.boolean(),

@@ -3,11 +3,11 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { isMarkdownFenceCloser, markdownFenceClosePattern, matchMarkdownFenceLine, parseMarkdownFenceOpener } from './markdown-fence.js';
 
-it('agrees on top-level closers in preserved and normalized source', () => {
+it('agrees on top-level closers in preserved and normalized source', async () => {
   const marker = fc.constantFrom('`', '~');
   const length = fc.integer({ min: 3, max: 16 });
   const suffix = fc.constantFrom('', ' ', '\t', ' \t ', '\u00a0', ' language', ' more`');
-  fc.assert(fc.property(marker, length, marker, length, suffix, (openChar, openLength, closeChar, closeLength, trailing) => {
+  await fc.assert(fc.property(marker, length, marker, length, suffix, (openChar, openLength, closeChar, closeLength, trailing) => {
     const opener = openChar.repeat(openLength) + ' language';
     const closer = closeChar.repeat(closeLength) + trailing;
     const opening = parseMarkdownFenceOpener(`${opener}\ncode`)!;

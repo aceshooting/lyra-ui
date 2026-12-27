@@ -5,8 +5,8 @@ import { customPosition, TILE_MAP_LAYOUTS, tileMapFraction, tileMapStateName } f
 
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
 
-it('maps finite regional values monotonically across the scale, including opposite extremes', () => {
-  fc.assert(fc.property(fc.tuple(finite, finite, finite, finite), values => {
+it('maps finite regional values monotonically across the scale, including opposite extremes', async () => {
+  await fc.assert(fc.property(fc.tuple(finite, finite, finite, finite), values => {
     const [min, a, b, max] = values.sort((left, right) => left - right);
     const low = tileMapFraction(a, min, max);
     const high = tileMapFraction(b, min, max);
@@ -18,9 +18,9 @@ it('maps finite regional values monotonically across the scale, including opposi
   expect(tileMapFraction(0, -Number.MAX_VALUE, Number.MAX_VALUE)).to.equal(0.5);
 });
 
-it('preserves bounded integer coordinates and drops malformed or out-of-range positions', () => {
+it('preserves bounded integer coordinates and drops malformed or out-of-range positions', async () => {
   const part = fc.oneof(fc.integer({ min: -8, max: 72 }), finite, fc.string(), fc.constant(null));
-  fc.assert(fc.property(part, part, (column, row) => {
+  await fc.assert(fc.property(part, part, (column, row) => {
     const valid = [column, row].every(value => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 63);
     expect(customPosition({ R: [column, row] }, 'R')).to.deep.equal(valid ? [column, row] : undefined);
   }), propertyRuns());

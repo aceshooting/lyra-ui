@@ -9,8 +9,8 @@ const scalar = fc.oneof(text, fc.integer(), fc.boolean(), fc.constant(null), fc.
 const grid = fc.array(fc.array(scalar, { maxLength: 8 }), { maxLength: 6 });
 
 describe('bounded scalar table snapshot properties', () => {
-  it('preserves every scalar and accounts for its encoded bytes across independently snapshotted chunks', () => {
-    fc.assert(fc.property(grid, fc.nat(), (generated, split) => {
+  it('preserves every scalar and accounts for its encoded bytes across independently snapshotted chunks', async () => {
+    await fc.assert(fc.property(grid, fc.nat(), (generated, split) => {
       const bytes = generated.flat().reduce<number>((sum, value) => sum + new TextEncoder().encode(value == null ? '' : String(value)).byteLength, 0);
       const cells = generated.reduce((sum, row) => sum + row.length, 0);
       const input = generated.map(row => [...row]);
@@ -27,8 +27,8 @@ describe('bounded scalar table snapshot properties', () => {
     }), propertyRuns());
   });
 
-  it('rejects a byte ceiling below the complete encoded payload without mutating caller rows', () => {
-    fc.assert(fc.property(grid, generated => {
+  it('rejects a byte ceiling below the complete encoded payload without mutating caller rows', async () => {
+    await fc.assert(fc.property(grid, generated => {
       const bytes = generated.flat().reduce<number>((sum, value) => sum + new TextEncoder().encode(value == null ? '' : String(value)).byteLength, 0);
       if (bytes === 0) return;
       const input = generated.map(row => [...row]);

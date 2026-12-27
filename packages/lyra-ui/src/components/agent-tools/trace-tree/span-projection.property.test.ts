@@ -69,8 +69,8 @@ describe('trace span projection lookup contracts', () => {
     expect(remaining).to.deep.equal(['one', 'two']);
   });
 
-  it('matches first-occurrence input order and row bounds across every lookup traversal', () => {
-    fc.assert(fc.property(
+  it('matches first-occurrence input order and row bounds across every lookup traversal', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.record({ id: fc.integer({ min: 0, max: 40 }), startMs: fc.integer({ min: 0, max: 100_000 }) }), { maxLength: 60 }),
       fc.integer({ min: 1, max: 30 }),
       (records, limit) => {

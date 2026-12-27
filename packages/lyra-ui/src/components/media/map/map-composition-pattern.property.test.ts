@@ -5,8 +5,8 @@ import { composeMapModules, createMapModuleDemo, createMapModulePublisher, MAP_M
 import type { LyraMapOverlays } from '../../lr-map.js';
 
 describe('application map composition invariants', () => {
-  it('module insertion order cannot change the explicit aggregate order or data identity', () => {
-    fc.assert(fc.property(fc.shuffledSubarray([...MAP_MODULE_ORDER], { minLength: 8, maxLength: 8 }), order => {
+  it('module insertion order cannot change the explicit aggregate order or data identity', async () => {
+    await fc.assert(fc.property(fc.shuffledSubarray([...MAP_MODULE_ORDER], { minLength: 8, maxLength: 8 }), order => {
       const original = createMapModuleDemo('red');
       const modules = Object.fromEntries(order.map(name => [name, original[name]]));
       const composed = composeMapModules(modules);
@@ -17,8 +17,8 @@ describe('application map composition invariants', () => {
     }), propertyRuns());
   });
 
-  it('every duplicate module rejects without advancing assignment or successful-input cache', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 7 }), index => {
+  it('every duplicate module rejects without advancing assignment or successful-input cache', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 7 }), index => {
       const original = createMapModuleDemo('red'); const assigned: LyraMapOverlays[] = [];
       const publish = createMapModulePublisher(value => assigned.push(value)); publish(original);
       expect(() => publish({ ...original, [MAP_MODULE_ORDER[index]!]: original.districts })).to.throw('duplicate-source');

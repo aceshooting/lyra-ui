@@ -44,8 +44,8 @@ function host(values: number[], bins: number) {
 }
 
 describe('histogram bucket properties', () => {
-  it('never throws a non-TypeError for arbitrary snapshot input', () => {
-    fc.assert(fc.property(fc.anything(), (input) => {
+  it('never throws a non-TypeError for arbitrary snapshot input', async () => {
+    await fc.assert(fc.property(fc.anything(), (input) => {
       try {
         snapshotHistogramDistribution(input);
       } catch (error) {
@@ -54,8 +54,8 @@ describe('histogram bucket properties', () => {
     }), propertyRuns());
   });
 
-  it('keeps a consistent distribution frozen, equal in content and with its counts conserved', () => {
-    fc.assert(fc.property(distribution, (input) => {
+  it('keeps a consistent distribution frozen, equal in content and with its counts conserved', async () => {
+    await fc.assert(fc.property(distribution, (input) => {
       let snapshot;
       try {
         snapshot = snapshotHistogramDistribution(input);
@@ -69,8 +69,8 @@ describe('histogram bucket properties', () => {
     }), propertyRuns());
   });
 
-  it('extends a cached bucket set to exactly what a fresh binning gives', () => {
-    fc.assert(fc.property(
+  it('extends a cached bucket set to exactly what a fresh binning gives', async () => {
+    await fc.assert(fc.property(
       fc.array(sample, { minLength: 4, maxLength: 40 }),
       fc.integer({ min: 1, max: 12 }),
       fc.nat({ max: 3 }),
@@ -90,8 +90,8 @@ describe('histogram bucket properties', () => {
   });
 });
 
-it('counts each raw observation by the supplied half-open interval, including the final upper edge', () => {
-  fc.assert(fc.property(fc.uniqueArray(sample, { minLength: 2, maxLength: 32 }), fc.array(sample), (unordered, samples) => {
+it('counts each raw observation by the supplied half-open interval, including the final upper edge', async () => {
+  await fc.assert(fc.property(fc.uniqueArray(sample, { minLength: 2, maxLength: 32 }), fc.array(sample), (unordered, samples) => {
     const binEdges = [...unordered].sort((a, b) => a - b);
     const values = [...binEdges, ...samples, NaN, Infinity, -Infinity];
     const buckets = binnedBuckets({ ...host(values, 1), binEdges });

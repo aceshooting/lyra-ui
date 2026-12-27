@@ -4,8 +4,8 @@ import { propertyRuns } from '../../test/property-options.js';
 import { prepareChartModel } from '../components/charts/chart/chart-prepared-data.js';
 import { prepareSparklineSeries } from './chart-prepared-series.js';
 
-it('admits the same bounded series for a sparkline and a chart without gap separators', () => {
-  fc.assert(fc.property(fc.array(fc.integer(), { maxLength: 40 }), values => {
+it('admits the same bounded series for a sparkline and a chart without gap separators', async () => {
+  await fc.assert(fc.property(fc.array(fc.integer(), { maxLength: 40 }), values => {
     const count = values.length;
     const series = {
       id: 's', label: 'Signal', counts: { sourceCount: count, validCount: count, invalidCount: 0 },

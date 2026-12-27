@@ -20,10 +20,10 @@ function processor(): A2uiV1Processor {
   return p;
 }
 
-test('arbitrary input never throws, always codes a failure and never mutates committed state', () => {
+test('arbitrary input never throws, always codes a failure and never mutates committed state', async () => {
   const operation = fc.constantFrom('createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface', 'callRendererFunction');
   const message = fc.oneof(fc.jsonValue(), fc.tuple(operation, fc.jsonValue()).map(([kind, body]) => ({ version: '1.0', [kind]: body })));
-  fc.assert(fc.property(message, input => {
+  await fc.assert(fc.property(message, input => {
     const p = processor();
     const before = JSON.stringify(p.getSurface('s'));
     const result = p.process(input, context);
@@ -35,8 +35,8 @@ test('arbitrary input never throws, always codes a failure and never mutates com
   }), propertyRuns());
 });
 
-test('string data updates round-trip through bindings and keep the bound node identity', () => {
-  fc.assert(fc.property(fc.string({ maxLength: 40 }), value => {
+test('string data updates round-trip through bindings and keep the bound node identity', async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 40 }), value => {
     const p = processor();
     const first = p.toView('s');
     assert.ok(first.ok);

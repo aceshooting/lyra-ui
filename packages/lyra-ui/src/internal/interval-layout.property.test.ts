@@ -18,8 +18,8 @@ function maxConcurrency(items: readonly TimeInterval[]): number {
 }
 
 describe('interval layout properties', () => {
-  it('keeps every placement inside its cluster and overlapping intervals apart', () => {
-    fc.assert(fc.property(intervals, (items) => {
+  it('keeps every placement inside its cluster and overlapping intervals apart', async () => {
+    await fc.assert(fc.property(intervals, (items) => {
       const placed = layoutOverlaps(items);
       expect(placed).to.have.length(items.length);
       placed.forEach((placement, index) => {
@@ -36,8 +36,8 @@ describe('interval layout properties', () => {
     }), propertyRuns());
   });
 
-  it('widens every interval as far as no overlapping interval blocks it', () => {
-    fc.assert(fc.property(intervals, (items) => {
+  it('widens every interval as far as no overlapping interval blocks it', async () => {
+    await fc.assert(fc.property(intervals, (items) => {
       const placed = layoutOverlaps(items);
       placed.forEach((placement, index) => {
         const next = placement.column + placement.span;
@@ -49,8 +49,8 @@ describe('interval layout properties', () => {
     }), propertyRuns());
   });
 
-  it('uses exactly as many columns as the cluster’s peak concurrency', () => {
-    fc.assert(fc.property(intervals, (items) => {
+  it('uses exactly as many columns as the cluster’s peak concurrency', async () => {
+    await fc.assert(fc.property(intervals, (items) => {
       const placed = layoutOverlaps(items);
       placed.forEach((placement, index) => {
         const cluster = items.filter((_, other) => placed[other]!.columns === placement.columns &&
@@ -60,16 +60,16 @@ describe('interval layout properties', () => {
     }), propertyRuns());
   });
 
-  it('lays out a lone interval full width regardless of the others far away', () => {
-    fc.assert(fc.property(intervals, interval, (items, lone) => {
+  it('lays out a lone interval full width regardless of the others far away', async () => {
+    await fc.assert(fc.property(intervals, interval, (items, lone) => {
       const shifted = { start: lone.start + 10_000, end: lone.end + 10_000 };
       const placed = layoutOverlaps([...items, shifted]);
       expect(placed[placed.length - 1]).to.deep.equal({ column: 0, span: 1, columns: 1 });
     }), propertyRuns());
   });
 
-  it('packs lanes so that overlapping intervals never share one and the lane count is minimal', () => {
-    fc.assert(fc.property(intervals, (items) => {
+  it('packs lanes so that overlapping intervals never share one and the lane count is minimal', async () => {
+    await fc.assert(fc.property(intervals, (items) => {
       const lanes = packLanes(items);
       items.forEach((item, index) => items.forEach((other, otherIndex) => {
         if (index !== otherIndex && overlaps(item, other)) expect(lanes[index]).not.to.equal(lanes[otherIndex]);
@@ -145,8 +145,8 @@ describe('interval layout oracle', () => {
   const dense = fc.array(fc.tuple(fc.integer({ min: 0, max: 40 }), fc.integer({ min: -2, max: 12 }))
     .map(([start, length]): TimeInterval => ({ start, end: start + length })), { maxLength: 60 });
 
-  it('matches the quadratic reference column, span and columns for every interval', () => {
-    fc.assert(fc.property(fc.oneof(intervals, dense), (items) => {
+  it('matches the quadratic reference column, span and columns for every interval', async () => {
+    await fc.assert(fc.property(fc.oneof(intervals, dense), (items) => {
       expect(layoutOverlaps(items)).to.deep.equal(naiveLayout(items));
     }), propertyRuns());
   });

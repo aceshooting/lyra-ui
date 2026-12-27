@@ -10,8 +10,8 @@ const identifier = fc.oneof(
 );
 
 describe('layered layout identity properties', () => {
-  it('preserves graph geometry when unique caller IDs are renamed', () => {
-    fc.assert(fc.property(
+  it('preserves graph geometry when unique caller IDs are renamed', async () => {
+    await fc.assert(fc.property(
       fc.uniqueArray(identifier, { minLength: 3, maxLength: 8 }),
       fc.array(fc.tuple(fc.nat(7), fc.nat(7)), { maxLength: 24 }),
       (names, pairs) => {

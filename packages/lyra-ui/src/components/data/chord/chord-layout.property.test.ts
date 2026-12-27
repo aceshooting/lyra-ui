@@ -7,8 +7,8 @@ const entities = ['a', 'b', 'c'].map(id => ({ id, label: id }));
 const length = (start: number, end: number) => end - start;
 
 describe('chord layout', () => {
-  it('partitions each weighted arc among unique unordered relationships', () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 6, maxLength: 6 }), weights => {
+  it('partitions each weighted arc among unique unordered relationships', async () => {
+    await fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 6, maxLength: 6 }), weights => {
       const [a, b, c, d, e, f] = weights as [number, number, number, number, number, number];
       const matrix = [[a, b, c], [b, d, e], [c, e, f]];
       const result = layoutChord(entities, matrix);
@@ -46,8 +46,8 @@ describe('chord layout', () => {
     expect(layoutChord(entities.slice(0, 1), [[0]]).status).to.equal('empty');
   });
 
-  it('accepts mirrored weights within a relative tolerance and uses the upper cell for both ends', () => {
-    fc.assert(fc.property(fc.double({ min: 1e-6, max: 1e6, noNaN: true }), fc.double({ min: -1e-12, max: 1e-12, noNaN: true }),
+  it('accepts mirrored weights within a relative tolerance and uses the upper cell for both ends', async () => {
+    await fc.assert(fc.property(fc.double({ min: 1e-6, max: 1e6, noNaN: true }), fc.double({ min: -1e-12, max: 1e-12, noNaN: true }),
       (weight, noise) => {
         const result = layoutChord(entities.slice(0, 2), [[0, weight], [weight * (1 + noise), 0]]);
         expect(result.status).to.equal('ready');
@@ -83,11 +83,11 @@ describe('chord layout', () => {
 });
 
 describe('chord layout precision', () => {
-  it('never draws an arc whose every relationship was too small to represent', () => {
+  it('never draws an arc whose every relationship was too small to represent', async () => {
     const extreme = layoutChord(entities, [[0, 0, 1e-17], [0, 1, 0], [1e-17, 0, 0]]);
     expect([extreme.truncated, extreme.arcs.map(arc => arc.id)]).to.deep.equal([true, ['b']]);
     const weight = fc.oneof(fc.constant(0), fc.double({ min: 1e-20, max: 1, noNaN: true }));
-    fc.assert(fc.property(fc.tuple(weight, weight, weight, weight, weight, weight), ([a, b, c, d, e, f]) => {
+    await fc.assert(fc.property(fc.tuple(weight, weight, weight, weight, weight, weight), ([a, b, c, d, e, f]) => {
       const result = layoutChord(entities, [[a, b, c], [b, d, e], [c, e, f]]);
       const incident = new Set(result.ribbons.flatMap(ribbon => [ribbon.source, ribbon.target]));
       expect(result.arcs.filter(arc => !incident.has(arc.id)).map(arc => arc.id)).to.deep.equal([]);

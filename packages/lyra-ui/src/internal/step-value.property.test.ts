@@ -27,8 +27,8 @@ const slider = fc.record({
 const sliderRaw = fc.double({ min: -500, max: 500, noNaN: true });
 
 describe('clampSteppedValue properties', () => {
-  it('returns a finite value inside the ordered range for any raw value and step', () => {
-    fc.assert(
+  it('returns a finite value inside the ordered range for any raw value and step', async () => {
+    await fc.assert(
       fc.property(anyDouble, finite, finite, anyDouble, (raw, min, max, step) => {
         const result = clampSteppedValue(raw, min, max, step);
         const lower = Math.min(min, max);
@@ -41,8 +41,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('is idempotent: normalizing an already normalized value changes nothing', () => {
-    fc.assert(
+  it('is idempotent: normalizing an already normalized value changes nothing', async () => {
+    await fc.assert(
       fc.property(anyDouble, finite, finite, anyDouble, (raw, min, max, step) => {
         const once = clampSteppedValue(raw, min, max, step);
         const twice = clampSteppedValue(once, min, max, step);
@@ -53,8 +53,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('is idempotent on everyday geometry, where the grid is not rounded away', () => {
-    fc.assert(
+  it('is idempotent on everyday geometry, where the grid is not rounded away', async () => {
+    await fc.assert(
       fc.property(sliderRaw, slider, (raw, { min, span, step }) => {
         const max = min + span;
         const once = clampSteppedValue(raw, min, max, step);
@@ -65,8 +65,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('stays finite, inside the range and idempotent where the offset or the step product overflows', () => {
-    fc.assert(
+  it('stays finite, inside the range and idempotent where the offset or the step product overflows', async () => {
+    await fc.assert(
       fc.property(extreme, extreme, extreme, extremeStep, (raw, min, max, step) => {
         const result = clampSteppedValue(raw, min, max, step);
         const label = `clampSteppedValue(${raw}, ${min}, ${max}, ${step}) = ${result}`;
@@ -79,8 +79,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('is a plain clamp when the step is zero or negative', () => {
-    fc.assert(
+  it('is a plain clamp when the step is zero or negative', async () => {
+    await fc.assert(
       fc.property(finite, finite, finite, fc.double({ max: 0, noNaN: true }), (raw, min, max, step) => {
         const expected = Math.min(Math.max(min, max), Math.max(Math.min(min, max), raw));
         expect(clampSteppedValue(raw, min, max, step), `raw=${raw} min=${min} max=${max} step=${step}`).to.equal(expected);
@@ -89,8 +89,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('gives the lower bound for a raw value that is not finite', () => {
-    fc.assert(
+  it('gives the lower bound for a raw value that is not finite', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
         finite,
@@ -105,8 +105,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('gives the minimum for any raw value at or below it', () => {
-    fc.assert(
+  it('gives the minimum for any raw value at or below it', async () => {
+    await fc.assert(
       fc.property(sliderRaw, slider, (raw, { min, span, step }) => {
         const atOrBelow = Math.min(raw, min);
         const result = clampSteppedValue(atOrBelow, min, min + span, step);
@@ -116,8 +116,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('gives the same result whichever bound is passed as min and which as max', () => {
-    fc.assert(
+  it('gives the same result whichever bound is passed as min and which as max', async () => {
+    await fc.assert(
       fc.property(anyDouble, finite, finite, anyDouble, (raw, min, max, step) => {
         const swapped = clampSteppedValue(raw, max, min, step);
         expect(swapped, `raw=${raw} bounds ${min} and ${max} step=${step}`).to.equal(clampSteppedValue(raw, min, max, step));
@@ -126,8 +126,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('lands on the min + k * step grid, without binary noise, unless it is an endpoint', () => {
-    fc.assert(
+  it('lands on the min + k * step grid, without binary noise, unless it is an endpoint', async () => {
+    await fc.assert(
       fc.property(sliderRaw, slider, (raw, { min, span, step }) => {
         const max = min + span;
         const result = clampSteppedValue(raw, min, max, step);
@@ -143,8 +143,8 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('snaps a value inside the range to the nearest grid point, or to an endpoint that is nearer', () => {
-    fc.assert(
+  it('snaps a value inside the range to the nearest grid point, or to an endpoint that is nearer', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 1, noNaN: true }), slider, (fraction, { min, span, step }) => {
         const max = min + span;
         const raw = min + fraction * span;
@@ -156,10 +156,10 @@ describe('clampSteppedValue properties', () => {
     );
   });
 
-  it('never decreases as the raw value grows up to the maximum', () => {
+  it('never decreases as the raw value grows up to the maximum', async () => {
     // Only up to the maximum: a raw value just past a maximum that is not on the grid snaps to the last
     // grid point before it is clamped, while the maximum itself is returned as given.
-    fc.assert(
+    await fc.assert(
       fc.property(sliderRaw, sliderRaw, slider, (first, second, { min, span, step }) => {
         const max = min + span;
         const high = Math.min(Math.max(first, second), max);

@@ -7,8 +7,8 @@ const height = fc.oneof(fc.integer({ min: 1, max: 500 }), fc.constantFrom(Number
 const clamp = (h: number, fallback: number): number => (Number.isFinite(h) ? Math.min(Math.max(h, 1), Number.MAX_SAFE_INTEGER) : fallback);
 
 describe('measured offset index properties', () => {
-  it('matches naive prefix sums after arbitrary updates', () => {
-    fc.assert(fc.property(
+  it('matches naive prefix sums after arbitrary updates', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.integer({ min: 1, max: 200 }), { maxLength: 60 }),
       fc.array(fc.tuple(fc.integer({ min: -3, max: 70 }), height), { maxLength: 40 }),
       (initial, updates) => {
@@ -55,8 +55,8 @@ describe('measured offset index properties', () => {
     expect(index.total).to.equal(70);
   });
 
-  it('appends incrementally with the same offsets as a full reset', () => {
-    fc.assert(fc.property(
+  it('appends incrementally with the same offsets as a full reset', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.array(fc.integer({ min: 1, max: 300 }), { maxLength: 12 }), { maxLength: 8 }),
       (batches) => {
         const incremental = new MeasuredOffsetIndex(10);
@@ -70,8 +70,8 @@ describe('measured offset index properties', () => {
     ), propertyRuns());
   });
 
-  it('resets copied or owned heights to the same clamped offsets as appending them', () => {
-    fc.assert(fc.property(
+  it('resets copied or owned heights to the same clamped offsets as appending them', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.oneof(height, fc.integer({ min: -4, max: 6 }).map((half) => half / 2), fc.constant(-0)), { maxLength: 40 }),
       (heights) => {
         const input = [...heights];

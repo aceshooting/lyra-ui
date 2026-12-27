@@ -16,8 +16,8 @@ const blocked = fc.array(fc.boolean(), { minLength: 144, maxLength: 144 });
 const step = fc.constantFrom(-1, 0, 1);
 
 describe('heatmap grid navigation properties', () => {
-  it('moves to an interactive in-bounds cell or stays on the origin', () => {
-    fc.assert(fc.property(dims, blocked, fc.nat(), fc.nat(), step, step, ({ rows, cols }, mask, r, c, dRow, dCol) => {
+  it('moves to an interactive in-bounds cell or stays on the origin', async () => {
+    await fc.assert(fc.property(dims, blocked, fc.nat(), fc.nat(), step, step, ({ rows, cols }, mask, r, c, dRow, dCol) => {
       const row = r % rows;
       const col = c % cols;
       const interactive = (p: MatrixGridPosition): boolean => !mask[p.row * 12 + p.col];
@@ -34,8 +34,8 @@ describe('heatmap grid navigation properties', () => {
     }), propertyRuns());
   });
 
-  it('finds the first interactive cell in row-major order, or none', () => {
-    fc.assert(fc.property(dims, blocked, ({ rows, cols }, mask) => {
+  it('finds the first interactive cell in row-major order, or none', async () => {
+    await fc.assert(fc.property(dims, blocked, ({ rows, cols }, mask) => {
       const interactive = (p: MatrixGridPosition): boolean => !mask[p.row * 12 + p.col];
       const first = firstInteractiveMatrixCell(rows, cols, interactive);
       const all: MatrixGridPosition[] = [];
@@ -44,8 +44,8 @@ describe('heatmap grid navigation properties', () => {
     }), propertyRuns());
   });
 
-  it('hit-tests the cell whose rectangle contains the point and nothing outside the grid', () => {
-    fc.assert(fc.property(
+  it('hit-tests the cell whose rectangle contains the point and nothing outside the grid', async () => {
+    await fc.assert(fc.property(
       dims,
       fc.integer({ min: 0, max: 20 }),
       fc.integer({ min: 0, max: 20 }),
@@ -64,8 +64,8 @@ describe('heatmap grid navigation properties', () => {
       }), propertyRuns());
   });
 
-  it('keeps calendar navigation inside the week/weekday grid', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 30 }), fc.nat(), fc.nat(), step, step, blocked, (weekCount, w, d, dWeek, dDay, mask) => {
+  it('keeps calendar navigation inside the week/weekday grid', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 30 }), fc.nat(), fc.nat(), step, step, blocked, (weekCount, w, d, dWeek, dDay, mask) => {
       const week = w % weekCount;
       const weekday = d % 7;
       const positionAt = (wk: number, wd: number): CalendarGridPosition => ({ week: wk, weekday: wd, date: `${wk}:${wd}` });
@@ -76,8 +76,8 @@ describe('heatmap grid navigation properties', () => {
     }), propertyRuns());
   });
 
-  it('formats a day offset as the ISO date that many days after the week start', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 20000 }), fc.integer({ min: -400, max: 4000 }), (start, offset) => {
+  it('formats a day offset as the ISO date that many days after the week start', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 20000 }), fc.integer({ min: -400, max: 4000 }), (start, offset) => {
       const origin = new Date(start * 86_400_000);
       const iso = isoDateAtOffset(origin, offset);
       expect(iso).to.match(/^\d{4}-\d{2}-\d{2}$/);

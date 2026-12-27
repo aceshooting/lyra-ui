@@ -8,9 +8,9 @@ const position = fc.tuple(fc.double({ min: -180, max: 180, noNaN: true }), fc.do
 const viewpoint = fc.record({ center: position, zoom: finite, bearing: finite, pitch: fc.double({ min: 0, max: 85, noNaN: true }) });
 
 describe('camera session data properties', () => {
-  it('rejects non-boolean motion flags without changing the admitted tour', () => {
+  it('rejects non-boolean motion flags without changing the admitted tour', async () => {
     const invalidMotion = fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.array(fc.integer(), { maxLength: 4 }));
-    fc.assert(fc.property(viewpoint, viewpoint, invalidMotion, (first, last, reducedMotion) => {
+    await fc.assert(fc.property(viewpoint, viewpoint, invalidMotion, (first, last, reducedMotion) => {
       const admitted = admitMapCameraTour({ keyframes: [{ instant: 0, view: first }, { instant: 1000, view: last }] });
       const baseline = sampleMapCameraTour(admitted, 500);
       expect(() => sampleMapCameraTour(admitted, 500, { reducedMotion } as never)).to.throw(TypeError, 'Invalid camera sampling options');
@@ -19,8 +19,8 @@ describe('camera session data properties', () => {
     }), propertyRuns());
   });
 
-  it('normalizes every finite bearing into the half-open range without changing admitted position or zoom', () => {
-    fc.assert(fc.property(viewpoint, input => {
+  it('normalizes every finite bearing into the half-open range without changing admitted position or zoom', async () => {
+    await fc.assert(fc.property(viewpoint, input => {
       const result = admitMapViewpoint(input);
       expect(result.bearing >= -180 && result.bearing < 180).to.equal(true);
       expect(result.center).to.deep.equal(input.center); expect(result.zoom).to.equal(input.zoom);
@@ -28,8 +28,8 @@ describe('camera session data properties', () => {
     }), propertyRuns());
   });
 
-  it('samples a finite convex zoom and bounded position for every admitted endpoint pair', () => {
-    fc.assert(fc.property(viewpoint, viewpoint, fc.double({ min: 0, max: 1, noNaN: true }), (first, last, ratio) => {
+  it('samples a finite convex zoom and bounded position for every admitted endpoint pair', async () => {
+    await fc.assert(fc.property(viewpoint, viewpoint, fc.double({ min: 0, max: 1, noNaN: true }), (first, last, ratio) => {
       const admitted = admitMapCameraTour({ keyframes: [{ instant: 0, view: first }, { instant: 1000, view: last }] });
       const result = sampleMapCameraTour(admitted, ratio * 1000);
       expect(Number.isFinite(result.zoom)).to.equal(true);
@@ -42,8 +42,8 @@ describe('camera session data properties', () => {
     }), propertyRuns());
   });
 
-  it('holds lower keyframes under reduced motion and preserves exact keyframes', () => {
-    fc.assert(fc.property(viewpoint, viewpoint, fc.integer({ min: 1, max: 999 }), (first, last, instant) => {
+  it('holds lower keyframes under reduced motion and preserves exact keyframes', async () => {
+    await fc.assert(fc.property(viewpoint, viewpoint, fc.integer({ min: 1, max: 999 }), (first, last, instant) => {
       const admitted = admitMapCameraTour({ keyframes: [{ instant: 0, view: first }, { instant: 1000, view: last }] });
       expect(sampleMapCameraTour(admitted, instant, { reducedMotion: true })).to.deep.equal(admitted.keyframes[0]!.view);
       expect(sampleMapCameraTour(admitted, 1000, { reducedMotion: true })).to.deep.equal(admitted.keyframes[1]!.view);

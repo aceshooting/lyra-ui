@@ -19,8 +19,8 @@ const ZONES = ['UTC', 'America/New_York', 'Europe/Berlin', 'Australia/Lord_Howe'
 const instants = fc.integer({ min: 631_152_000_000, max: 2_208_988_800_000 });
 
 describe('calendar-event-time properties', () => {
-  it('maps an instant to its wall time and back for every zone', () => {
-    fc.assert(fc.property(fc.constantFrom(...ZONES), instants, (zone, instant) => {
+  it('maps an instant to its wall time and back for every zone', async () => {
+    await fc.assert(fc.property(fc.constantFrom(...ZONES), instants, (zone, instant) => {
       const offset = zoneOffsetReader(zone);
       const wall = wallOf(instant, offset);
       const back = wallToInstant(wall, offset);
@@ -30,8 +30,8 @@ describe('calendar-event-time properties', () => {
     }), propertyRuns());
   });
 
-  it('resolves every wall time to an instant at or after it on the zone clock', () => {
-    fc.assert(fc.property(fc.constantFrom(...ZONES), instants, (zone, wall) => {
+  it('resolves every wall time to an instant at or after it on the zone clock', async () => {
+    await fc.assert(fc.property(fc.constantFrom(...ZONES), instants, (zone, wall) => {
       const offset: ZoneOffset = zoneOffsetReader(zone);
       const instant = wallToInstant(wall, offset);
       const shown = wallOf(instant, offset);
@@ -40,8 +40,8 @@ describe('calendar-event-time properties', () => {
     }), propertyRuns());
   });
 
-  it('never maps a later wall time to an earlier instant', () => {
-    fc.assert(fc.property(fc.constantFrom(...ZONES), instants, instants, (zone, a, b) => {
+  it('never maps a later wall time to an earlier instant', async () => {
+    await fc.assert(fc.property(fc.constantFrom(...ZONES), instants, instants, (zone, a, b) => {
       const offset = zoneOffsetReader(zone);
       const [low, high] = a <= b ? [a, b] : [b, a];
       expect(wallToInstant(low, offset) <= wallToInstant(high, offset)).to.equal(true);
@@ -58,8 +58,8 @@ describe('calendar-event-time properties', () => {
     }
   });
 
-  it('round-trips civil days through ISO strings with the right weekday', () => {
-    fc.assert(fc.property(fc.integer({ min: -719_528, max: 2_932_896 }), (day) => {
+  it('round-trips civil days through ISO strings with the right weekday', async () => {
+    await fc.assert(fc.property(fc.integer({ min: -719_528, max: 2_932_896 }), (day) => {
       const iso = dayToIso(day);
       expect(isoToDay(iso)).to.equal(day);
       const date = new Date(day * DAY_MS);
@@ -67,8 +67,8 @@ describe('calendar-event-time properties', () => {
     }), propertyRuns());
   });
 
-  it('reads a Z date-time string as the same instant as its epoch number', () => {
-    fc.assert(fc.property(instants, fc.constantFrom(...ZONES), (instant, zone) => {
+  it('reads a Z date-time string as the same instant as its epoch number', async () => {
+    await fc.assert(fc.property(instants, fc.constantFrom(...ZONES), (instant, zone) => {
       const offset = zoneOffsetReader(zone);
       const rounded = Math.floor(instant / MINUTE_MS) * MINUTE_MS;
       const text = new Date(rounded).toISOString();

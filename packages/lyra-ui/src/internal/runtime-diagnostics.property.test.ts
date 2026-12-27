@@ -3,13 +3,13 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 
-it('leaves arbitrary foreign plain-data markers intact and reports their unavailability once', () => {
+it('leaves arbitrary foreign plain-data markers intact and reports their unavailability once', async () => {
   const key = Symbol.for('@aceshooting/lyra-ui.document-runtime-diagnostics.v1');
   const originalWarn = console.warn;
   let warnings: string[] = [];
   console.warn = (message: unknown) => { warnings.push(String(message)); };
   try {
-    fc.assert(fc.property(fc.jsonValue(), marker => {
+    await fc.assert(fc.property(fc.jsonValue(), marker => {
       const doc = document.implementation.createHTMLDocument('Foreign runtime marker');
       Object.defineProperty(doc, key, { value: marker });
       warnings = [];
