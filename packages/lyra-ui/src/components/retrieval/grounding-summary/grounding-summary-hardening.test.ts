@@ -213,6 +213,7 @@ it('forgets the selected claim once it is no longer shown, and keeps it through 
     ['cleared', () => { el.assessment = null; }],
     ['replaced', () => { el.assessment = assess('x', 'y'); }],
     ['hidden', () => { el.withoutClaims = true; }],
+    ['past the shown claims', () => { el.assessment = assess(...Array.from({ length: 500 }, (_, index) => `other-${index}`), 'a'); }],
   ] as const) {
     el.assessment = assess('a', 'b');
     await select();

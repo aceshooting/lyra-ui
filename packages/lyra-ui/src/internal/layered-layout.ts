@@ -65,36 +65,45 @@ function checkedLayoutValue(value: number, label: string): number {
   return value;
 }
 
-function checkedLayoutSum(label: string, ...values: number[]): number {
-  const result = values.reduce((sum, value) => sum + value, 0);
-  if (!Number.isFinite(result) || result > MAX_LAYOUT_VALUE) {
-    throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);
+/** The sign of the exact sum: every rounding error is carried along until the largest part decides. */
+function exactSumSign(values: readonly number[]): number {
+  let parts: number[] = [];
+  for (const value of values) {
+    let sum = value;
+    const errors: number[] = [];
+    for (const part of parts) {
+      const next = sum + part;
+      const added = next - sum;
+      const error = sum - (next - added) + (part - added);
+      if (error !== 0) errors.push(error);
+      sum = next;
+    }
+    parts = sum === 0 ? errors : [...errors, sum];
   }
-  return result;
+  return Math.sign(parts.at(-1) ?? 0);
 }
 
-function nextRepresentableNumber(value: number): number {
-  if (value === 0) return Number.MIN_VALUE;
-  const buffer = new ArrayBuffer(8);
-  const view = new DataView(buffer);
+/** The next representable number above (`1n`) or below (`-1n`) a positive one. */
+function neighbor(value: number, step: 1n | -1n): number {
+  const view = new DataView(new ArrayBuffer(8));
   view.setFloat64(0, value);
-  view.setBigUint64(0, view.getBigUint64(0) + 1n);
+  view.setBigUint64(0, view.getBigUint64(0) + step);
   return view.getFloat64(0);
 }
 
-/** `edge + gap`, rounded up so that the result is at least `gap` away from `edge`. */
-function checkedGapAfter(edge: number, gap: number, label: string): number {
-  let next = checkedLayoutSum(label, edge, gap);
-  // Subtracting the larger operand is exact; subtracting the smaller one can round the overlap away.
-  const larger = Math.max(edge, gap);
-  const smaller = Math.min(edge, gap);
-  while (next - larger < smaller) {
-    next = nextRepresentableNumber(next);
-    if (!Number.isFinite(next) || next > MAX_LAYOUT_VALUE) {
-      throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);
-    }
+/** The smallest representable number that is not below the exact sum of non-negative `values`. */
+function checkedSumUp(label: string, ...values: number[]): number {
+  let result = values.reduce((sum, value) => sum + value, 0);
+  while (exactSumSign([...values, -result]) > 0) result = neighbor(result, 1n);
+  while (result > 0) {
+    const lower = neighbor(result, -1n);
+    if (exactSumSign([...values, -lower]) > 0) break;
+    result = lower;
   }
-  return next;
+  if (result > MAX_LAYOUT_VALUE) {
+    throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);
+  }
+  return result;
 }
 
 /** A box on one axis. Its edge `center + half` is kept unrounded, so that rounding cannot add up. */
@@ -102,15 +111,7 @@ type LayoutSpan = Readonly<{ center: number; half: number }>;
 
 /** The span whose far edge lies further out, compared by the exact sums. */
 function furtherSpan(a: LayoutSpan | undefined, b: LayoutSpan): LayoutSpan {
-  if (!a) return b;
-  const edge = ({ center, half }: LayoutSpan): [number, number] => {
-    const sum = center + half;
-    const added = sum - center;
-    return [sum, center - (sum - added) + (half - added)];
-  };
-  const [sumA, lostA] = edge(a);
-  const [sumB, lostB] = edge(b);
-  return sumB > sumA || (sumB === sumA && lostB > lostA) ? b : a;
+  return a && exactSumSign([b.center, b.half, -a.center, -a.half]) <= 0 ? a : b;
 }
 
 /** The first box of `size` at least `gap` after `previous`, or at zero without one. */
@@ -124,11 +125,10 @@ function checkedSpanAfter(
   const half = size / 2;
   let center = half;
   if (previous) {
-    const reach = checkedGapAfter(previous.half, gap, gapLabel);
-    checkedGapAfter(previous.center, reach, gapLabel);
-    center = checkedGapAfter(previous.center, checkedGapAfter(reach, half, `${label} center`), `${label} center`);
+    checkedSumUp(gapLabel, previous.center, previous.half, gap);
+    center = checkedSumUp(`${label} center`, previous.center, previous.half, gap, half);
   }
-  checkedGapAfter(center, half, `${label} end`);
+  checkedSumUp(`${label} end`, center, half);
   return { center, half };
 }
 
@@ -206,8 +206,8 @@ export function layeredLayout(input: {
   for (const node of nodeById.values()) {
     const fixedPosition = fixed?.get(node.id);
     if (!fixedPosition) continue;
-    checkedGapAfter(fixedPosition.x, node.width / 2, `fixed inline extent for "${node.id}"`);
-    checkedGapAfter(fixedPosition.y, node.height / 2, `fixed block extent for "${node.id}"`);
+    checkedSumUp(`fixed inline extent for "${node.id}"`, fixedPosition.x, node.width / 2);
+    checkedSumUp(`fixed block extent for "${node.id}"`, fixedPosition.y, node.height / 2);
     fixedInlineEnd = furtherSpan(fixedInlineEnd, { center: fixedPosition.x, half: node.width / 2 });
   }
 

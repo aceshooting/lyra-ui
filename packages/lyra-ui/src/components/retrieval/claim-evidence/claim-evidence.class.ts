@@ -17,6 +17,7 @@ import type {
 } from '../../../ai/types.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
+  MAX_RENDERED_CLAIMS,
   projectGroundedCitation,
   projectGroundedClaim,
   projectGroundedRows,
@@ -72,7 +73,7 @@ const STATUS_VARIANT: Record<DisplayClaimStatus, BadgeVariant> = {
 
 /** Caps how many claims mount as `[part="claim"]` rows. This is a rendering budget, distinct from
  *  and much smaller than the descriptor-read ceiling on the raw input. */
-const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = 500;
+const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = MAX_RENDERED_CLAIMS;
 
 /** Caps the badges of one claim, so that many claims with many citations stay usable. The selected
  *  claim shows up to the second number. */

@@ -35,6 +35,9 @@ export interface ProjectedGroundedCitation {
   readonly span?: ProjectedCitationRange;
 }
 
+/** How many claims `<lr-claim-evidence>` shows. */
+export const MAX_RENDERED_CLAIMS = 500;
+
 const MAX_PROJECTED_ROWS = 10_000;
 
 function valueOf(descriptor: OwnDataDescriptorResult): unknown {

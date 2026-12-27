@@ -68,4 +68,32 @@ describe('layered layout identity properties', () => {
       },
     ), propertyRuns());
   });
+
+  it('uses the first number that leaves the whole gap, and refuses only what does not fit', async () => {
+    const MAX = Number.MAX_SAFE_INTEGER;
+    // Multiples of 1/8 below 2^50 and whole numbers above, so sixteenths are exact in every sum.
+    const value = fc.oneof(fc.nat(40).map((count) => count / 8), fc.nat(40).map((count) => 2 ** 51 + count), fc.nat(40).map((count) => MAX - count));
+    const exact = (number: number): bigint => BigInt(number * 16);
+    const before = (number: number): number => new Float64Array(new BigUint64Array([new BigUint64Array(new Float64Array([number]).buffer)[0]! - 1n]).buffer)[0]!;
+    await fc.assert(fc.property(value, value, value, value, (x, fixedWidth, gapX, width) => {
+      const needed = exact(x) + exact(fixedWidth) / 2n + exact(gapX) + exact(width) / 2n;
+      const place = (): number => layeredLayout({
+        nodes: [{ id: 'fixed', width: fixedWidth, height: 0 }, { id: 'free', width, height: 0 }],
+        edges: [],
+        options: { gapX, fixedPositions: new Map([['fixed', { x, y: 0 }]]) },
+      }).positions.get('free')!.x;
+      let placed: number;
+      try {
+        placed = place();
+      } catch (error) {
+        expect(error).to.be.instanceOf(RangeError);
+        // Rounding the center to a whole number can take less than one more.
+        expect(needed + exact(width) / 2n + 16n > exact(MAX), 'refused although it fits').to.equal(true);
+        return;
+      }
+      expect(exact(placed) >= needed, 'the gap').to.equal(true);
+      // `needed` is whole, so rounding the lower number down does not change the comparison.
+      if (placed > 0) expect(BigInt(Math.floor(before(placed) * 16)) < needed, 'the first number').to.equal(true);
+    }), propertyRuns(1000));
+  });
 });

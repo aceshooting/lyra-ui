@@ -225,6 +225,22 @@ it('keeps boxes apart where half a box rounds away', () => {
   expect(small - 1e15, 'a gap far larger than the coordinate').to.be.at.least(0.05);
 });
 
+it('rounds the place of a box once, however large the gap or the fixed box is', () => {
+  const MAX = Number.MAX_SAFE_INTEGER;
+  for (const [x, fixedWidth, gapX, width, expected] of [
+    [0, 1, MAX - 2, 1, MAX - 1],
+    [2 ** 52 - 1, MAX - 2, 0.25, 0.5, MAX - 1],
+    [0.5, 0, MAX - 3, 1, MAX - 2],
+  ] as const) {
+    const { positions } = layeredLayout({
+      nodes: [{ id: 'fixed', width: fixedWidth, height: 0 }, { id: 'free', width, height: 0 }],
+      edges: [],
+      options: { gapX, fixedPositions: new Map([['fixed', { x, y: 0 }]]) },
+    });
+    expect(positions.get('free')!.x, `gap ${gapX} after ${x}`).to.equal(expected);
+  }
+});
+
 it('returns fixed boxes at the limit when nothing else has to be placed there', () => {
   const MAX = Number.MAX_SAFE_INTEGER;
   const dot = (id: string) => ({ id, width: 0, height: 0 });

@@ -33,6 +33,7 @@ import {
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import {
+  MAX_RENDERED_CLAIMS,
   projectGroundedCitation,
   projectGroundedClaim,
   projectGroundedRows,
@@ -552,7 +553,8 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     if (
       this.selectedClaimId &&
       (changed.has('assessment') || changed.has('withoutClaims')) &&
-      (this.withoutClaims || !this.normalizedAssessment?.claims.some(({ id }) => id === this.selectedClaimId))
+      (this.withoutClaims ||
+        !this.normalizedAssessment?.claims.slice(0, MAX_RENDERED_CLAIMS).some(({ id }) => id === this.selectedClaimId))
     ) this.selectedClaimId = '';
   }
 
