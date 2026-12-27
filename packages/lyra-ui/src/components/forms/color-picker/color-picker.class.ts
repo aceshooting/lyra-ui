@@ -399,7 +399,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column

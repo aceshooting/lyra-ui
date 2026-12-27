@@ -618,7 +618,7 @@ export class LyraRubricForm extends FormAssociated(
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the aggregate label sits: `top` (default) above the fields, or `start` in an
@@ -628,7 +628,7 @@ export class LyraRubricForm extends FormAssociated(
    * @attr label-placement
    * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Aggregate supporting text. */
   @property() hint = '';

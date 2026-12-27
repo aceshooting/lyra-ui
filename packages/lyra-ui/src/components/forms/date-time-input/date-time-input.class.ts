@@ -158,11 +158,11 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property() label = '';
   /** Visual size forwarded to both the date and time editors on the shared control ladder.
    * @default 'm' */
-  @property({ reflect: true, converter: requiredSizeConverter })
+  @property({ reflect: true, useDefault: true, converter: requiredSizeConverter })
   size: LyraSize = 'm';
   /** Visual treatment forwarded to both the date and time editors.
    * @default 'outlined' */
-  @property({ reflect: true, converter: DATE_TIME_APPEARANCE })
+  @property({ reflect: true, useDefault: true, converter: DATE_TIME_APPEARANCE })
   appearance: LyraAppearance = 'outlined';
   /** Rounds both editors to full pill shapes. */
   @property({ type: Boolean, reflect: true }) pill = false;
@@ -180,12 +180,12 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   /** Controls whether the caption renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    * @attr label-display
    * @default 'visible' */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /** Positions the caption above (`'top'`) or inline-start beside (`'start'`) the editors.
    * @attr label-placement
    * @default 'top' */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Text below the editors. */
   @property() hint = '';

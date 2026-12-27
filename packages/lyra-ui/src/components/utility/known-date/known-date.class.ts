@@ -339,7 +339,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter }) labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the fields, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the fields. Below
@@ -348,7 +348,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    * @attr label-placement
    * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** BCP-47 override for field order and field-label localization sampling. Empty string falls

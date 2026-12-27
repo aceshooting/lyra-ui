@@ -311,13 +311,13 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Controls whether the label renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    *  @attr label-display
    *  @default 'visible' */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
 
   /** Positions the label above (`'top'`) or inline-start beside (`'start'`) the control.
    *  @attr label-placement
    *  @default 'top' */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text rendered below the control. */

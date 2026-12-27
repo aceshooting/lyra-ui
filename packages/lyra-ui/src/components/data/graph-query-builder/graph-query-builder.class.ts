@@ -539,7 +539,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the builder, or `start` in an inline-start column
@@ -549,7 +549,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    * @attr label-placement
    * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting text rendered below the outer label. */
   @property() hint = '';

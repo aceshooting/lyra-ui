@@ -480,7 +480,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /** Supporting text rendered below the search/grid. */
   @property() hint = '';
