@@ -34,6 +34,15 @@ export const ExpandDepth: Story = {
   render: () => html`<lr-xml-viewer name="feed.rss" .xml=${FEED} expand-depth="2"></lr-xml-viewer>`,
 };
 
+/** Only the rows near the viewport are mounted while the page scrolls. */
+export const PageWindowing: Story = {
+  render: () => html`<lr-xml-viewer
+    with-windowing
+    name="records.xml"
+    .xml=${`<records>${Array.from({ length: 1000 }, (_, id) => `<record id="${id}">Record ${id}</record>`).join('')}</records>`}
+  ></lr-xml-viewer>`,
+};
+
 export const RenderLimit: Story = {
   render: () => html`<lr-xml-viewer name="large.xml" .xml=${`<root>${'<item/>'.repeat(5_005)}</root>`}></lr-xml-viewer>`,
 };

@@ -118,7 +118,7 @@ one per element. `maxHeight: string = ''` (attribute `max-height`). With more th
 only the rows near the visible area are mounted while the viewer has a bounded height or sits in a
 scrolling container. When the page itself scrolls, every row is mounted, so set a `max-height` or
 `with-windowing` for large documents. `withWindowing: boolean = false` (attribute `with-windowing`,
-reflected) — with more than 200 rows, mounts only those near the visible area also while the page
+reflected) — with more than 200 visible rows, mounts only those near the visible area also while the page
 scrolls. The browser's find-in-page and `querySelectorAll()` then see only the mounted rows. Printing
 mounts every row; this was checked in Chromium and Firefox, not in Safari. `anchorKinds: readonly
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target

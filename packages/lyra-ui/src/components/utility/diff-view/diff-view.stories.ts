@@ -47,6 +47,18 @@ export const Copyable: Story = {
   `,
 };
 
+/** Only the lines near the viewport are mounted while the page scrolls. */
+export const PageWindowing: Story = {
+  render: () => {
+    const lines = Array.from({ length: 1000 }, (_, index) => `line ${index}`);
+    return html`<lr-diff-view
+      with-windowing
+      .oldText=${lines.join('\n')}
+      .newText=${lines.map((line, index) => (index % 10 ? line : `${line} changed`)).join('\n')}
+    ></lr-diff-view>`;
+  },
+};
+
 export const Split: Story = {
   render: () => html`<lr-diff-view layout="split" .oldText=${oldText} .newText=${newText} style="max-width: 40rem;"></lr-diff-view>`,
 };
