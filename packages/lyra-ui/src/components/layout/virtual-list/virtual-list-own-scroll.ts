@@ -263,7 +263,7 @@ export class OwnScrollWatch {
     const native = this.geometry.readNativePosition();
     if (!move || !native) return false;
     if (move.smooth) return false;
-    if (this.#away(move, native) && !this.#sameMark(move) && !this.#focusScrolled()) return true;
+    if (this.#away(move, native) && !this.#sameMark(move) && !this.#focusScrolled(move, native.top)) return true;
     this.#adopt(move, index, native.top);
     return false;
   }
@@ -347,13 +347,23 @@ export class OwnScrollWatch {
       Math.abs(this.geometry.placeOf(mark.element) - mark.place) <= 1.5;
   }
 
-  #focusScrolled(): boolean {
+  #focusScrolled(move: OwnMove, top: number): boolean {
     const element = this.focused;
-    this.focused = undefined;
-    if (!element?.isConnected) return false;
-    const top = this.geometry.placeOf(element);
-    const bottom = top + element.getBoundingClientRect().height;
+    if (!element?.isConnected) {
+      this.focused = undefined;
+      return false;
+    }
+    const place = this.geometry.placeOf(element);
+    const bottom = place + element.getBoundingClientRect().height;
     const viewport = this.#viewport();
-    return (top >= -1.5 && bottom <= viewport + 1.5) || (top <= 1.5 && bottom >= viewport - 1.5);
+    if ((place >= -1.5 && bottom <= viewport + 1.5) || (place <= 1.5 && bottom >= viewport - 1.5)) {
+      this.focused = undefined;
+      return true;
+    }
+    // Under CSS `scroll-behavior: smooth`, focus() animates towards the focused element over several frames.
+    const delta = top - move.goal;
+    if (this.geometry.smoothByDefault && ((place < 0 && delta < 0) || (bottom > viewport && delta > 0))) return true;
+    this.focused = undefined;
+    return false;
   }
 }

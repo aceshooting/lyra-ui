@@ -263,6 +263,7 @@ export interface VirtualListMeasurementsDeps<T> {
   readonly scrollContainer: () => HTMLElement | undefined;
   readonly rawScrollTop: () => number;
   readonly isSmoothScrollPending: () => boolean;
+  readonly isJumpDeferPending: () => boolean;
   readonly anchorScroll: (nextScrollTop: number) => void;
   readonly commitHeightMeasurements: (
     base: HTMLElement | undefined,
@@ -889,8 +890,10 @@ export class VirtualListMeasurementsController<T> {
         this.observedGroups,
         this.deferredGroupObservations,
       );
-      this.applyPendingRowMeasurements();
-      this.applyPendingGroupMeasurements();
+      if (!this.deps.isJumpDeferPending()) {
+        this.applyPendingRowMeasurements();
+        this.applyPendingGroupMeasurements();
+      }
     });
   }
 

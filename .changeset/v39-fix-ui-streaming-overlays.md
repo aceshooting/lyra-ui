@@ -2,11 +2,11 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-- `lr-virtual-list`: a jump to a row ends when the reader or the page scrolls, when its row or the data goes away, and when a newer jump starts. It no longer moves the list back later.
+- `lr-virtual-list`: a jump to a row ends when the reader or the page scrolls (also towards its target and with `scroll-behavior: smooth`), when its row or the data goes away, and when a newer jump starts. The content height stays the same during a smooth jump, reduced motion overrides CSS `scroll-behavior: smooth` on internal scrollports, reduced-motion and instant jumps under CSS `scroll-behavior: smooth` no longer stall or lose their focused row, and once a page scroll has moved after an instant or reduced-motion jump, auto-height measurement anchoring ends the jump instead of canceling it.
 - `lr-virtual-list`, `lr-trace-tree`, `lr-span-waterfall`: a jump to a row whose data loads afterwards shows the whole row, not a place above it.
 - `lr-virtual-list`: replacing a focused row again and again no longer uses more memory.
 - `lr-page-rail`: when the document gets shorter during a jump to a page it no longer has, focus stays where it was.
-- `lr-virtual-list`: `scrollToIndex()` stops the smooth scroll of an earlier call also when its row is already in view, works on a list that is hidden at that moment, and takes `Infinity` as the last row. A list that is hidden and shown again keeps its place.
+- `lr-virtual-list`: `scrollToIndex()` stops the smooth scroll of an earlier call also when its row is already in view, works on a list that is hidden at that moment (also when shown again in the same task), and takes `Infinity` as the last row. A list that is hidden and shown again keeps its place.
 - `lr-page-rail`: End and Page Down move the focus also when a style sheet sets `scroll-behavior: smooth` on the list.
 - `lr-sheet`: an open sheet that is moved in the page can again be closed with Escape or a click on the backdrop, and keeps focus and page scrolling locked. A sheet that closes during a drag opens at its snap point the next time.
 - `lr-virtual-list`: inside a closed shadow root, the focused row stays mounted while it is scrolled out of view and keeps the focus when rows change their order. The same applies to `lr-page-rail` and other components built on it.

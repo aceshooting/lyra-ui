@@ -373,8 +373,11 @@ export const LoadMore: Story = {
     let page = buildMessages(40);
     const onLoadMore = (e: Event) => {
       const list = e.target as LyraVirtualList;
-      list.loading = true;
-      list.items = page;
+      queueMicrotask(() => {
+        if (!list.isConnected) return;
+        list.loading = true;
+        list.items = page;
+      });
       setTimeout(() => {
         page = [
           ...page,

@@ -43,7 +43,7 @@ export const hostTokens = css`
       animation-duration: 0.001ms;
       animation-iteration-count: 1;
       transition: none !important;
-      scroll-behavior: auto;
+      scroll-behavior: auto !important;
     }
   }
 
@@ -51,7 +51,7 @@ export const hostTokens = css`
     animation-duration: 0.001ms;
     animation-iteration-count: 1;
     transition: none !important;
-    scroll-behavior: auto;
+    scroll-behavior: auto !important;
   }
 
   :host([hidden]) {

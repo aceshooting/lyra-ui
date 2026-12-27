@@ -245,6 +245,7 @@ One case looks like the browser's own step: an instant jump replaces a running s
 the page scrolls towards the old target. Set the position one frame after the instant jump instead.
 A script scroll started during the first three frames after one smooth jump replaces another can likewise be
 stopped if the list leaves the scroller mid-flight; reader input is never stopped.
+An explicit smooth scroll started by the page in the same task as an instant jump is detected once the browser moves the scroller; in auto-height mode, a row measurement that commits before that first step can still anchor first.
 `offsetForIndex(index)` returns the logical pixel top of row `index`; under an external
 `scrollElement` that space is unchanged — it
 measures from the top of the list itself, not from the top of the external scroller's content, and
