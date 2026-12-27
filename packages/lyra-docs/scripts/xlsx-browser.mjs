@@ -459,7 +459,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
         return { code, status: element.snapshot().status, cells: element.sheets().ok };
       });
       assert.deepEqual(after, { code: 'resource-limit', status: 'ready', cells: true });
-      assert.match(await textOf(page, 'error'), /1 rows per sheet/u);
+      assert.match(await textOf(page, 'error'), /rows per sheet: 1\./u);
     });
     await check('ten mounts, edits, saves and removals leave no workbook behind', async () => {
       for (let turn = 0; turn < 10; turn++) {

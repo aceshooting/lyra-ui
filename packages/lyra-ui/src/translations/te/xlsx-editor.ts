@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'మార్పులను విస్మరించండి',
   xlsxEditorKeep: 'సవరించడం కొనసాగించండి',
   xlsxEditorError: 'వర్క్‌బుక్‌ను తెరవడం లేదా సేవ్ చేయడం సాధ్యం కాలేదు.',
-  xlsxEditorErrorTooLarge: 'వర్క్‌బుక్ చాలా పెద్దది. పరిమితులు {size}, {cells} గడులు, ఒక్కో షీట్‌కు {rows} వరుసలు.',
+  xlsxEditorErrorTooLarge: 'వర్క్‌బుక్ చాలా పెద్దది. పరిమితులు: {size}, గడులు: {cells}, ఒక్కో షీట్‌కు వరుసలు: {rows}.',
   xlsxEditorErrorFormat: 'పాస్‌వర్డ్ లేని .xlsx, .xlsm, .xltx, .xltm వర్క్‌బుక్‌లను మాత్రమే తెరవగలరు.',
   xlsxEditorErrorInvalid: 'ఫైల్ దెబ్బతింది లేదా అది వర్క్‌బుక్ కాదు.',
   xlsxEditorErrorFetch: 'వర్క్‌బుక్‌ను డౌన్‌లోడ్ చేయడం సాధ్యం కాలేదు.',

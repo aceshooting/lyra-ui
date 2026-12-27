@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'בטל את השינויים',
   xlsxEditorKeep: 'המשך לערוך',
   xlsxEditorError: 'לא ניתן היה לפתוח או לשמור את חוברת העבודה.',
-  xlsxEditorErrorTooLarge: 'חוברת העבודה גדולה מדי. המגבלות הן {size}, {cells} תאים ו-{rows} שורות לגיליון.',
+  xlsxEditorErrorTooLarge: 'חוברת העבודה גדולה מדי. המגבלות הן {size}, תאים: {cells} ושורות לגיליון: {rows}.',
   xlsxEditorErrorFormat: 'אפשר לפתוח רק חוברות עבודה מסוג .xlsx, .xlsm, .xltx ו-.xltm ללא סיסמה.',
   xlsxEditorErrorInvalid: 'הקובץ פגום או שאינו חוברת עבודה.',
   xlsxEditorErrorFetch: 'לא ניתן היה להוריד את חוברת העבודה.',

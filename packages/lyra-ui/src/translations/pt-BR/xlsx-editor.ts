@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Descartar alterações',
   xlsxEditorKeep: 'Continuar editando',
   xlsxEditorError: 'Não foi possível abrir ou salvar a pasta de trabalho.',
-  xlsxEditorErrorTooLarge: 'A pasta de trabalho é grande demais. Os limites são {size}, {cells} células e {rows} linhas por planilha.',
+  xlsxEditorErrorTooLarge: 'A pasta de trabalho é grande demais. Os limites são {size}, células: {cells} e linhas por planilha: {rows}.',
   xlsxEditorErrorFormat: 'Só é possível abrir pastas de trabalho .xlsx, .xlsm, .xltx e .xltm sem senha.',
   xlsxEditorErrorInvalid: 'O arquivo está danificado ou não é uma pasta de trabalho.',
   xlsxEditorErrorFetch: 'Não foi possível baixar a pasta de trabalho.',

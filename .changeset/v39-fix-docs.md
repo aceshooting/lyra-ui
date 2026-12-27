@@ -12,6 +12,7 @@
 - An SVG image that names its gradients or patterns in a `style` can no longer hide how often they are nested.
 - `<lr-docx-editor>`: when the command palette, the find bar or a document panel cannot be loaded, it is announced, and the next request loads it again.
 - `<lr-xlsx-editor>` and `createXlsxSession()`: a workbook whose cells use a namespace prefix of their own is saved with matching tags. Before, the saved file could not be opened again. `save()` now reads the changed parts again and returns `save-failed` instead of a damaged file.
+- `<lr-xlsx-editor>`: the message about a workbook over the limits is correct for a limit of one, in every language.
 - `<lr-xlsx-editor>`: when `open()` or `openUrl()` is refused, for example by `max-rows`, the current workbook stays open with its unsaved changes and undo history. It is also kept, with the code `stale-revision`, when it is changed in or after `lr-before-open`, and when the request is aborted while `lr-change` announces the change.
 - `<lr-xlsx-editor>`: `lr-ready` and `lr-error` are no longer left out when an `lr-change` listener edits, exports or locks the new workbook at once.
 - `<lr-xlsx-editor>`: a paste at the edge of the grid writes every cell. A paste past the last possible row or column is refused as a whole.

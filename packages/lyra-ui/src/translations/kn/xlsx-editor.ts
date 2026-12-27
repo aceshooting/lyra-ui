@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'ಬದಲಾವಣೆಗಳನ್ನು ತ್ಯಜಿಸಿ',
   xlsxEditorKeep: 'ಸಂಪಾದನೆಯನ್ನು ಮುಂದುವರಿಸಿ',
   xlsxEditorError: 'ವರ್ಕ್‌ಬುಕ್ ತೆರೆಯಲು ಅಥವಾ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
-  xlsxEditorErrorTooLarge: 'ವರ್ಕ್‌ಬುಕ್ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ. ಮಿತಿಗಳು {size}, {cells} ಕೋಶಗಳು ಮತ್ತು ಪ್ರತಿ ಹಾಳೆಗೆ {rows} ಸಾಲುಗಳು.',
+  xlsxEditorErrorTooLarge: 'ವರ್ಕ್‌ಬುಕ್ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ. ಮಿತಿಗಳು: {size}, ಕೋಶಗಳು: {cells} ಮತ್ತು ಪ್ರತಿ ಹಾಳೆಗೆ ಸಾಲುಗಳು: {rows}.',
   xlsxEditorErrorFormat: 'ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದ .xlsx, .xlsm, .xltx ಮತ್ತು .xltm ವರ್ಕ್‌ಬುಕ್‌ಗಳನ್ನು ಮಾತ್ರ ತೆರೆಯಬಹುದು.',
   xlsxEditorErrorInvalid: 'ಫೈಲ್ ಹಾನಿಯಾಗಿದೆ ಅಥವಾ ಅದು ವರ್ಕ್‌ಬುಕ್ ಅಲ್ಲ.',
   xlsxEditorErrorFetch: 'ವರ್ಕ್‌ಬುಕ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',

@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Lahla izinguquko',
   xlsxEditorKeep: 'Qhubeka nokuhlela',
   xlsxEditorError: 'Incwadi yokusebenza ayikwazanga ukuvulwa noma ukulondolozwa.',
-  xlsxEditorErrorTooLarge: 'Incwadi yokusebenza inkulu kakhulu. Imikhawulo ngu-{size}, amaseli angu-{cells} nemigqa engu-{rows} ishidi ngalinye.',
+  xlsxEditorErrorTooLarge: 'Incwadi yokusebenza inkulu kakhulu. Imikhawulo: {size}, amaseli: {cells}, imigqa ishidi ngalinye: {rows}.',
   xlsxEditorErrorFormat: 'Kungavulwa kuphela izincwadi zokusebenza ze-.xlsx, .xlsm, .xltx ne-.xltm ezingenaphasiwedi.',
   xlsxEditorErrorInvalid: 'Ifayela lonakele noma akuyona incwadi yokusebenza.',
   xlsxEditorErrorFetch: 'Incwadi yokusebenza ayikwazanga ukulandwa.',

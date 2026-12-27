@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Zahodiť zmeny',
   xlsxEditorKeep: 'Pokračovať v úpravách',
   xlsxEditorError: 'Zošit sa nepodarilo otvoriť alebo uložiť.',
-  xlsxEditorErrorTooLarge: 'Zošit je príliš veľký. Limity sú {size}, {cells} buniek a {rows} riadkov na hárok.',
+  xlsxEditorErrorTooLarge: 'Zošit je príliš veľký. Limity sú {size}, bunky: {cells} a riadky na hárok: {rows}.',
   xlsxEditorErrorFormat: 'Možno otvoriť iba zošity .xlsx, .xlsm, .xltx a .xltm bez hesla.',
   xlsxEditorErrorInvalid: 'Súbor je poškodený alebo to nie je zošit.',
   xlsxEditorErrorFetch: 'Zošit sa nepodarilo stiahnuť.',

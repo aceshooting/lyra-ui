@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'ફેરફારો છોડી દો',
   xlsxEditorKeep: 'સંપાદન ચાલુ રાખો',
   xlsxEditorError: 'વર્કબુક ખોલી કે સાચવી શકાઈ નહીં.',
-  xlsxEditorErrorTooLarge: 'વર્કબુક ખૂબ મોટી છે. મર્યાદા {size}, {cells} કોષો અને શીટ દીઠ {rows} હરોળ છે.',
+  xlsxEditorErrorTooLarge: 'વર્કબુક ખૂબ મોટી છે. મર્યાદા: {size}, કોષો: {cells} અને શીટ દીઠ હરોળ: {rows}.',
   xlsxEditorErrorFormat: 'ફક્ત પાસવર્ડ વિનાની .xlsx, .xlsm, .xltx અને .xltm વર્કબુક ખોલી શકાય છે.',
   xlsxEditorErrorInvalid: 'ફાઇલને નુકસાન થયું છે અથવા તે વર્કબુક નથી.',
   xlsxEditorErrorFetch: 'વર્કબુક ડાઉનલોડ થઈ શકી નહીં.',

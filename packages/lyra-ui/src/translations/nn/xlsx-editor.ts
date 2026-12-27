@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Forkast endringar',
   xlsxEditorKeep: 'Hald fram med redigeringa',
   xlsxEditorError: 'Arbeidsboka kunne ikkje opnast eller lagrast.',
-  xlsxEditorErrorTooLarge: 'Arbeidsboka er for stor. Grensene er {size}, {cells} celler og {rows} rader per ark.',
+  xlsxEditorErrorTooLarge: 'Arbeidsboka er for stor. Grensene er {size}, celler: {cells} og rader per ark: {rows}.',
   xlsxEditorErrorFormat: 'Berre .xlsx-, .xlsm-, .xltx- og .xltm-arbeidsbøker utan passord kan opnast.',
   xlsxEditorErrorInvalid: 'Fila er skadd eller er ikkje ei arbeidsbok.',
   xlsxEditorErrorFetch: 'Arbeidsboka kunne ikkje lastast ned.',

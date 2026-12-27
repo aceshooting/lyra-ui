@@ -7,7 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  xlsxEditorErrorTooLarge: 'Die Arbeitsmappe ist zu gross. Die Grenzen sind {size}, {cells} Zellen und {rows} Zeilen pro Blatt.',
+  xlsxEditorErrorTooLarge: 'Die Arbeitsmappe ist zu gross. Die Grenzen sind {size}, Zellen: {cells} und Zeilen pro Blatt: {rows}.',
   xlsxEditorUnsafeFormula: 'Diese Formel bezieht sich auf etwas ausserhalb der Arbeitsmappe und ist nicht erlaubt.',
 };
 

@@ -35,7 +35,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Rejeitar alterações',
   xlsxEditorKeep: 'Continuar a editar',
   xlsxEditorError: 'Não foi possível abrir ou guardar o livro.',
-  xlsxEditorErrorTooLarge: 'O livro é demasiado grande. Os limites são {size}, {cells} células e {rows} linhas por folha.',
+  xlsxEditorErrorTooLarge: 'O livro é demasiado grande. Os limites são {size}, células: {cells} e linhas por folha: {rows}.',
   xlsxEditorErrorFormat: 'Só é possível abrir livros .xlsx, .xlsm, .xltx e .xltm sem palavra-passe.',
   xlsxEditorErrorInvalid: 'O ficheiro está danificado ou não é um livro.',
   xlsxEditorErrorFetch: 'Não foi possível transferir o livro.',

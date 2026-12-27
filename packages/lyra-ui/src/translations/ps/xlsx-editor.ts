@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'بدلونونه پرېښودل',
   xlsxEditorKeep: 'سمون ته دوام ورکول',
   xlsxEditorError: 'کاري کتاب پرانیستل یا خوندي نه شو.',
-  xlsxEditorErrorTooLarge: 'کاري کتاب ډېر لوی دی. حدونه {size}، {cells} خانې او په هره پاڼه کې {rows} کتارونه دي.',
+  xlsxEditorErrorTooLarge: 'کاري کتاب ډېر لوی دی. حدونه: {size}، خانې: {cells} او په هره پاڼه کې کتارونه: {rows}.',
   xlsxEditorErrorFormat: 'یوازې بې پټنومه .xlsx، .xlsm، .xltx او .xltm کاري کتابونه پرانیستل کېدای شي.',
   xlsxEditorErrorInvalid: 'فایل خراب دی یا کاري کتاب نه دی.',
   xlsxEditorErrorFetch: 'کاري کتاب ښکته نه شو.',

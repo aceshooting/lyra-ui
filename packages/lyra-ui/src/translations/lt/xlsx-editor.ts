@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Atmesti pakeitimus',
   xlsxEditorKeep: 'Tęsti redagavimą',
   xlsxEditorError: 'Nepavyko atidaryti arba įrašyti darbaknygės.',
-  xlsxEditorErrorTooLarge: 'Darbaknygė per didelė. Ribos yra {size}, {cells} langelių ir {rows} eilučių lape.',
+  xlsxEditorErrorTooLarge: 'Darbaknygė per didelė. Ribos yra {size}, langeliai: {cells} ir eilutės lape: {rows}.',
   xlsxEditorErrorFormat: 'Galima atidaryti tik .xlsx, .xlsm, .xltx ir .xltm darbaknyges be slaptažodžio.',
   xlsxEditorErrorInvalid: 'Failas sugadintas arba nėra darbaknygė.',
   xlsxEditorErrorFetch: 'Nepavyko atsisiųsti darbaknygės.',

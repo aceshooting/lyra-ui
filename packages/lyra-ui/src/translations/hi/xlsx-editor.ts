@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'बदलाव छोड़ें',
   xlsxEditorKeep: 'संपादन जारी रखें',
   xlsxEditorError: 'कार्यपुस्तिका खोली या सहेजी नहीं जा सकी।',
-  xlsxEditorErrorTooLarge: 'कार्यपुस्तिका बहुत बड़ी है। सीमाएँ {size}, {cells} सेल और प्रति शीट {rows} पंक्तियाँ हैं।',
+  xlsxEditorErrorTooLarge: 'कार्यपुस्तिका बहुत बड़ी है। सीमाएँ: {size}, सेल: {cells} और प्रति शीट पंक्तियाँ: {rows}।',
   xlsxEditorErrorFormat: 'केवल बिना पासवर्ड वाली .xlsx, .xlsm, .xltx और .xltm कार्यपुस्तिकाएँ खोली जा सकती हैं।',
   xlsxEditorErrorInvalid: 'फ़ाइल क्षतिग्रस्त है या कार्यपुस्तिका नहीं है।',
   xlsxEditorErrorFetch: 'कार्यपुस्तिका डाउनलोड नहीं की जा सकी।',

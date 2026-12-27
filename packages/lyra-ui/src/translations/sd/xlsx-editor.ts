@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'تبديليون ڇڏي ڏيو',
   xlsxEditorKeep: 'ترميم جاري رکو',
   xlsxEditorError: 'ورڪ بڪ کلي يا محفوظ نه ٿي سگهيو.',
-  xlsxEditorErrorTooLarge: 'ورڪ بڪ تمام وڏو آهي. حدون {size}، {cells} خانا ۽ هر شيٽ ۾ {rows} قطارون آهن.',
+  xlsxEditorErrorTooLarge: 'ورڪ بڪ تمام وڏو آهي. حدون: {size}، خانا: {cells} ۽ هر شيٽ ۾ قطارون: {rows}.',
   xlsxEditorErrorFormat: 'رڳو پاسورڊ کان سواءِ .xlsx، .xlsm، .xltx ۽ .xltm ورڪ بڪ کولي سگهجن ٿا.',
   xlsxEditorErrorInvalid: 'فائل خراب آهي يا ورڪ بڪ ناهي.',
   xlsxEditorErrorFetch: 'ورڪ بڪ ڊائون لوڊ نه ٿي سگهيو.',

@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Jijjiirama dhiisi',
   xlsxEditorKeep: 'Gulaaluu itti fufi',
   xlsxEditorError: 'Kitaaba hojii banuun ykn olkaa\'uun hin danda\'amne.',
-  xlsxEditorErrorTooLarge: 'Kitaabni hojii baay\'ee guddaa dha. Daangaan {size}, man\'eewwan {cells} fi tarree {rows} baafata tokkotti.',
+  xlsxEditorErrorTooLarge: 'Kitaabni hojii baay\'ee guddaa dha. Daangaan {size}, man\'eewwan: {cells} fi tarree baafata tokkotti: {rows}.',
   xlsxEditorErrorFormat: 'Kitaabota hojii .xlsx, .xlsm, .xltx fi .xltm jecha darbii hin qabne qofatu banama.',
   xlsxEditorErrorInvalid: 'Faayilichi miidhameera ykn kitaaba hojii miti.',
   xlsxEditorErrorFetch: 'Kitaaba hojii buufachuun hin danda\'amne.',

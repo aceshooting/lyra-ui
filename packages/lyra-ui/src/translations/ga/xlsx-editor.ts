@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Cuir na hathruithe i leataobh',
   xlsxEditorKeep: 'Lean ar aghaidh leis an eagarthóireacht',
   xlsxEditorError: 'Níorbh fhéidir an leabhar oibre a oscailt ná a shábháil.',
-  xlsxEditorErrorTooLarge: 'Tá an leabhar oibre rómhór. Is iad na teorainneacha {size}, {cells} cill agus {rows} sraith in aghaidh na bileoige.',
+  xlsxEditorErrorTooLarge: 'Tá an leabhar oibre rómhór. Is iad na teorainneacha {size}, cealla: {cells} agus sraitheanna in aghaidh na bileoige: {rows}.',
   xlsxEditorErrorFormat: 'Ní féidir ach leabhair oibre .xlsx, .xlsm, .xltx agus .xltm gan phasfhocal a oscailt.',
   xlsxEditorErrorInvalid: 'Tá an comhad damáistithe nó ní leabhar oibre é.',
   xlsxEditorErrorFetch: 'Níorbh fhéidir an leabhar oibre a íoslódáil.',

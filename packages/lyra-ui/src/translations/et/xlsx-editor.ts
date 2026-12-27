@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Loobu muudatustest',
   xlsxEditorKeep: 'Jätka redigeerimist',
   xlsxEditorError: 'Töövihikut ei saanud avada ega salvestada.',
-  xlsxEditorErrorTooLarge: 'Töövihik on liiga suur. Piirangud on {size}, {cells} lahtrit ja {rows} rida lehe kohta.',
+  xlsxEditorErrorTooLarge: 'Töövihik on liiga suur. Piirangud on {size}, lahtreid: {cells} ja ridu lehe kohta: {rows}.',
   xlsxEditorErrorFormat: 'Avada saab ainult paroolita .xlsx-, .xlsm-, .xltx- ja .xltm-töövihikuid.',
   xlsxEditorErrorInvalid: 'Fail on kahjustatud või ei ole töövihik.',
   xlsxEditorErrorFetch: 'Töövihikut ei saanud alla laadida.',

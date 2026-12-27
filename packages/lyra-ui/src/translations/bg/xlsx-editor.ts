@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Отхвърли промените',
   xlsxEditorKeep: 'Продължи редактирането',
   xlsxEditorError: 'Работната книга не можа да бъде отворена или записана.',
-  xlsxEditorErrorTooLarge: 'Работната книга е твърде голяма. Ограниченията са {size}, {cells} клетки и {rows} реда на лист.',
+  xlsxEditorErrorTooLarge: 'Работната книга е твърде голяма. Ограниченията са {size}, клетки: {cells} и редове на лист: {rows}.',
   xlsxEditorErrorFormat: 'Могат да се отварят само работни книги .xlsx, .xlsm, .xltx и .xltm без парола.',
   xlsxEditorErrorInvalid: 'Файлът е повреден или не е работна книга.',
   xlsxEditorErrorFetch: 'Работната книга не можа да бъде изтеглена.',

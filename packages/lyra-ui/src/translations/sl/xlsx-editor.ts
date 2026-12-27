@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Zavrzi spremembe',
   xlsxEditorKeep: 'Nadaljuj urejanje',
   xlsxEditorError: 'Delovnega zvezka ni bilo mogoče odpreti ali shraniti.',
-  xlsxEditorErrorTooLarge: 'Delovni zvezek je prevelik. Omejitve so {size}, {cells} celic in {rows} vrstic na list.',
+  xlsxEditorErrorTooLarge: 'Delovni zvezek je prevelik. Omejitve so {size}, celice: {cells} in vrstice na list: {rows}.',
   xlsxEditorErrorFormat: 'Odpreti je mogoče le delovne zvezke .xlsx, .xlsm, .xltx in .xltm brez gesla.',
   xlsxEditorErrorInvalid: 'Datoteka je poškodovana ali ni delovni zvezek.',
   xlsxEditorErrorFetch: 'Delovnega zvezka ni bilo mogoče prenesti.',

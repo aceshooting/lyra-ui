@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Descarta els canvis',
   xlsxEditorKeep: 'Continua editant',
   xlsxEditorError: 'No s\'ha pogut obrir o desar el llibre.',
-  xlsxEditorErrorTooLarge: 'El llibre és massa gran. Els límits són {size}, {cells} cel·les i {rows} files per full.',
+  xlsxEditorErrorTooLarge: 'El llibre és massa gran. Els límits són {size}, cel·les: {cells} i files per full: {rows}.',
   xlsxEditorErrorFormat: 'Només es poden obrir llibres .xlsx, .xlsm, .xltx i .xltm sense contrasenya.',
   xlsxEditorErrorInvalid: 'El fitxer està malmès o no és un llibre.',
   xlsxEditorErrorFetch: 'No s\'ha pogut baixar el llibre.',

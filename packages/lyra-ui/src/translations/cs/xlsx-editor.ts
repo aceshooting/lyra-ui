@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Zahodit změny',
   xlsxEditorKeep: 'Pokračovat v úpravách',
   xlsxEditorError: 'Sešit se nepodařilo otevřít nebo uložit.',
-  xlsxEditorErrorTooLarge: 'Sešit je příliš velký. Limity jsou {size}, {cells} buněk a {rows} řádků na list.',
+  xlsxEditorErrorTooLarge: 'Sešit je příliš velký. Limity jsou {size}, buňky: {cells} a řádky na list: {rows}.',
   xlsxEditorErrorFormat: 'Lze otevřít pouze sešity .xlsx, .xlsm, .xltx a .xltm bez hesla.',
   xlsxEditorErrorInvalid: 'Soubor je poškozený nebo to není sešit.',
   xlsxEditorErrorFetch: 'Sešit se nepodařilo stáhnout.',

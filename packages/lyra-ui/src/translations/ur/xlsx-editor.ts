@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'تبدیلیاں ترک کریں',
   xlsxEditorKeep: 'ترمیم جاری رکھیں',
   xlsxEditorError: 'ورک بک کھولی یا محفوظ نہیں کی جا سکی۔',
-  xlsxEditorErrorTooLarge: 'ورک بک بہت بڑی ہے۔ حدود {size}، {cells} خانے اور فی شیٹ {rows} قطاریں ہیں۔',
+  xlsxEditorErrorTooLarge: 'ورک بک بہت بڑی ہے۔ حدود: {size}، خانے: {cells} اور فی شیٹ قطاریں: {rows}۔',
   xlsxEditorErrorFormat: 'صرف پاس ورڈ کے بغیر .xlsx، .xlsm، .xltx اور .xltm ورک بکس کھولی جا سکتی ہیں۔',
   xlsxEditorErrorInvalid: 'فائل خراب ہے یا ورک بک نہیں ہے۔',
   xlsxEditorErrorFetch: 'ورک بک ڈاؤن لوڈ نہیں ہو سکی۔',

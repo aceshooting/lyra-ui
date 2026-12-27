@@ -1964,17 +1964,17 @@
     "xlsx-editor": {
       "source": {
         "keyCount": 50,
-        "sha256": "sha256:ac5fae59c2a0a26415f5a1c56002a57b7cd88487790048f3cd0d4928da94eed0"
+        "sha256": "sha256:052c75b4b9d37c48eabc0befe9337df54e68de6ea4473042c2030bda623edab1"
       },
       "locales": {
         "am": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:d7a49cc23b313dc5a712dc3e8e466c05623c420da7e8803c7c988f47304a20f7"
+            "sha256": "sha256:6aa07b5f7beea3f07305658c4715f1854fd72a54adfef952fbc585f8cfea3fb9"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorMacros) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorMacros) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1982,11 +1982,11 @@
         "ar": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:7a80b8c4615976e6bd33a9f74aa3bf149b2c35ab0ef9c6182169804c28668fa8"
+            "sha256": "sha256:6a9b9e02bc1ac3b17a09ec87221553e90a9b6a70f3c9781de2725a88b2c72a2e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1994,11 +1994,11 @@
         "bg": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:486302a36ea1c3da9cab0dd4b679309db4114552338d0bde2a2b3cee0426ecd4"
+            "sha256": "sha256:b030e6db975c6bc3bdca0dac9d3e841408e87cced12ee09431082696b72582b7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2030,11 +2030,11 @@
         "ca": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:61d857ec59b6878503f9158abb1f8a532438274ff81f92fc1454d0ad23d94875"
+            "sha256": "sha256:3c40728abc4149a5a856522f50afc4898cbf6ad391e2f679787eccae46ceb4a8"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2042,11 +2042,11 @@
         "cs": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:1665305ae23b263bdb4634acc9c543ba7640cde9670cc51cb66777870f32cf1c"
+            "sha256": "sha256:b81efc7283587289040d0da0887656dd5c16b7c02feda50e2e25d51cec8a9e26"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2054,11 +2054,11 @@
         "da": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:c2957817086776b2e934b385b6c4d8eb48b29a8f5363d970af10202532b3f66d"
+            "sha256": "sha256:512c6c5d38d42260f854bb55dc71e3e95528e387a37d23abb84567ad52a030b7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2066,11 +2066,11 @@
         "de": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:5b47eae95ab47dc31e94fa955515535fb799a039a4110bd3734c26d3f4436389"
+            "sha256": "sha256:1e20d0c873e411accaf81a8269028bc1c3c8c1b95b749972a1ef35d9fd5083bd"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2078,11 +2078,11 @@
         "de-CH": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:0f510890675107605931f570e15d6052e1890142bb54eba9bb0fef5ae1306fa5"
+            "sha256": "sha256:647408f5ee57130bd60caca62821af1a7d01b8e47b4a0ef85559448f7f992590"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2090,11 +2090,11 @@
         "el": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:99353cb2ec5126673707593f4edb0d502b9d55edee609308cd2ecaf3a652803d"
+            "sha256": "sha256:197752f5d56444a5b20ba76d7abd5ba9707e68fdde34da0eb746dfefba3d9ee5"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2102,11 +2102,11 @@
         "en-GB": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:ac5fae59c2a0a26415f5a1c56002a57b7cd88487790048f3cd0d4928da94eed0"
+            "sha256": "sha256:052c75b4b9d37c48eabc0befe9337df54e68de6ea4473042c2030bda623edab1"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2114,11 +2114,11 @@
         "es": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:fc22bd89ba7fe3ed8e5bfbc445f32aacf1d21f8c0233312cfb54c91b554b4477"
+            "sha256": "sha256:788ec2f8ccd5e4dcadb2eef10e4abd762d82c06931c558d86be08dba9f8842b4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2126,11 +2126,11 @@
         "es-419": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:fc22bd89ba7fe3ed8e5bfbc445f32aacf1d21f8c0233312cfb54c91b554b4477"
+            "sha256": "sha256:788ec2f8ccd5e4dcadb2eef10e4abd762d82c06931c558d86be08dba9f8842b4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2138,11 +2138,11 @@
         "et": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:a8436f74a0fac5952bb694b9605cdf1acedef794e8286bfa27ca690335d0bdbb"
+            "sha256": "sha256:de0c4eac8f4409b4f0d679ef05943759effcea7c82186175b3fb54c42a48a3d0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2174,11 +2174,11 @@
         "fi": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:f0342437e86d8ddc5cba60850257b85df59bb373c14c4ccb7fc46c4269366dce"
+            "sha256": "sha256:1aa70eb2dc3937dc7c6b1c7e8ef31dcee022a86abb8a2c35159f718299911ae1"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2186,11 +2186,11 @@
         "fr": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:8494804c67d0f4469f5b56e6183c9e64e83ceec03dfbec82830ae684820bda0c"
+            "sha256": "sha256:23eaf4027c410b1c2a3ad5530c3dc965c7d84b680048dc973871192bbcd795db"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2198,11 +2198,11 @@
         "fr-CA": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:8494804c67d0f4469f5b56e6183c9e64e83ceec03dfbec82830ae684820bda0c"
+            "sha256": "sha256:23eaf4027c410b1c2a3ad5530c3dc965c7d84b680048dc973871192bbcd795db"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2210,11 +2210,11 @@
         "ga": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:3c3503c7fa91e52564b5317b186a61db101d466de25f97ff4c3bfa88db89c7c5"
+            "sha256": "sha256:347c38cf3b1edf6903cf43639bf482b67ee824bf185e496ef7227f67877442d9"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorFormulaBar) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorFormulaBar) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2222,11 +2222,11 @@
         "gu": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:5e83480b4fa0eeb944503e7cd89c93b6365ea46f79c4c8d5837f9ca4275d6bca"
+            "sha256": "sha256:1c8e665b1576851e3932bcc27abe10c4d24fd0fab31958950c190f8b78e053de"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2246,11 +2246,11 @@
         "he": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:bc65f6f6ce95bf793dbb591823bc28079420f79dec26376406c1b0369a928ccc"
+            "sha256": "sha256:c49b4bac365c1ec8e2a22b92cb4aa19af1049a8b6a437e1da792133cd21aa9d7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2258,11 +2258,11 @@
         "hi": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:745d3647a9b197a4b45a393e2f12129bbea9da108d14a1b868ffbaf6a8391729"
+            "sha256": "sha256:119a7a14e1373102f4dd3bc99b78d0ccaaf062e850ce16202a1af8f731c1e6fe"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2270,11 +2270,11 @@
         "hr": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:2e685d9199f1900517f51b0919337d5cc3eee7f21f2ad7d1d5ee5765758951f6"
+            "sha256": "sha256:55dd82e7774e9ef00b45d63a193712c11355a0ca7d5550ec0ee622bdac8b2293"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2318,11 +2318,11 @@
         "it": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:7e54e3e24ae9c24354526fb7776d956d799c4e1116158b58718356fe188e183c"
+            "sha256": "sha256:61a881107589ed6b2da4d4f3720feeba881707a15abe1051e830caa68b6fa70a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2366,11 +2366,11 @@
         "kn": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:d2d796f31b7b448fdb76490b0e8ada9399e1ed032e8b7621f758326d9119025e"
+            "sha256": "sha256:f5a734c0ee230c691e6993fafccda230519aee7f5d2a5c17feeda2bb2fce84d2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2390,11 +2390,11 @@
         "lb": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:cd30470319c99b8d3a9f27d7945a7a080b2b3146d43822f4cb51eb51706bb642"
+            "sha256": "sha256:d78bd642c5d1ae95c10578fbd3040b76913bcde41d9bc309892759d447d95f9e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2414,11 +2414,11 @@
         "lt": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:e19c513b447830e315523705406f60b733e3edcdde3da0dc80d4f17e476f400d"
+            "sha256": "sha256:9d4fcb6db43a9d8af0730cfd5f9c2df63344cca789d712f7f6eb5296e1881f1e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorNothingToRedo) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorNothingToRedo) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2426,11 +2426,11 @@
         "lv": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:fc4e144eb6c1c4ecfd42aee073f766fe85c5e01eaab379f02cdcc0b0970cc927"
+            "sha256": "sha256:8655498c586c785d1aa586c22651865cb717a3ddd7de52bdca6f03cfa10395ef"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2438,11 +2438,11 @@
         "ml": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:b91b6511f1252b3442f9eb2816f2adc33ca49188eacffd04b21c2a6833829965"
+            "sha256": "sha256:065733a7cf557a4fac87e8c21e02851b870b40ef02aef14277b17ff1ac8361f4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorLockedCell) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorLockedCell) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2450,11 +2450,11 @@
         "mr": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:a6a5b714fbe81e17f96e83a9b7d846a1266eb353b14f978ba5c87ad56ede2414"
+            "sha256": "sha256:d1cf54cd7536936f69a148e2b936f2388db0613c62ca9d56e4a5b0803b659963"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorInvalidFormula, xlsxEditorUnsupportedMarkup) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 3 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula, xlsxEditorUnsupportedMarkup) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2474,11 +2474,11 @@
         "mt": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:41f4ad022ed4976591d41f11dfdb797431359ed50c8ef74ed5aefbb9868b32c0"
+            "sha256": "sha256:4fc67536518696c7ed85a6227df934a06fb47a02096251a5c875668e9b23ec84"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2498,11 +2498,11 @@
         "nb": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:11ef2b818d7cea6a7bd7b106bf17368548f8d5fc582688db05d5a519e10916d5"
+            "sha256": "sha256:19e3858d26cb3fa7ffb3f0b8081782ac41480d3488a08af419c1711bc870ca8b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2522,11 +2522,11 @@
         "nl": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:1a43c9e637f66a2c86dc21300035fc91904c064e83f4f9b137fb12c27689f88d"
+            "sha256": "sha256:e6b6d1d60de14d9b258f85a0eba4cf154cea161266fbaeb037b90ccd0c4f2c60"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2534,11 +2534,11 @@
         "nn": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:a6aab00a6e96462759c25e5dfaa7af154784071224ffbb3c290c4b61caa0e2cd"
+            "sha256": "sha256:7c80d43c392dd0410a21c7088ec4d01ec97db0d73158efa6161ee0605fb36f43"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2546,11 +2546,11 @@
         "om": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:cd3a9c8bb8395d1d341968a132f89249ce6ef8ae60625d9a778bd2f52b9db96a"
+            "sha256": "sha256:5d044586d5d1d98628886acfb616c1fc75c1c2256020f6c9643a360c0475d3be"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2570,11 +2570,11 @@
         "pa": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:dbd3bd6595d03b0a45ab812f99751e46840446fee7906827e541c88261d9ca1f"
+            "sha256": "sha256:e9340337975f8fc972f8d10a82dbbb308a81fdda662e5dc3f703ecebd655d675"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2582,11 +2582,11 @@
         "pcm": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:ecb2606e13354aadbbbb64a5c31d96db0d15889b46c48bc64824d58ed406b04e"
+            "sha256": "sha256:e9e3f2df096b4e150c99696b8048982a107f41d6ec37890d85af7824eb64ef31"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2606,11 +2606,11 @@
         "pnb": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:ff0b74444700ec1177936b61312bfb73de3cbe743de35c3ec5af5ff8d02de0ad"
+            "sha256": "sha256:69497199f811c58adf13dea4918e5f85ddc38205736f60e0013fa305a8f9f39f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorDiscardQuestion, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 3 reworded messages (xlsxEditorDiscardQuestion, xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2618,11 +2618,11 @@
         "ps": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:c39d40e3e76e56d195e2572a88615cb848554d32fc3059f8a1636b8761371319"
+            "sha256": "sha256:8fd22920d7146f1b2bc7bdd7de7d2cd27a5590874386495c37c2cc3b58ec0c4d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2630,11 +2630,11 @@
         "pt-BR": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:5a7b28eadf35b6758e8cbac9bdfbeff32c0f9ea21ff1bfdcceb8cb29f8db8511"
+            "sha256": "sha256:67a1cb6607440bb64dac579884c1c9628eb66d252a88716d0bde59fcf1d2a7f7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2642,11 +2642,11 @@
         "pt-PT": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:17a179f5ea7cd5a913fc3caaac439dace572ddf0809eb2e6d44a9122f2de33bd"
+            "sha256": "sha256:1d7071584b2a659d01557d3a306030e3c658a900b7cbfbd2a8a1d5e611b86c91"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2654,11 +2654,11 @@
         "ro": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:f6663f31ffce9d0cb401ee2fcd515833995e60e6e41f3329eb662e25b2290b68"
+            "sha256": "sha256:6ecd7e291a67a2808d1523d515212ade7a1556e22d7cad3845a3f244a1bf52d0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2678,11 +2678,11 @@
         "sd": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:c6e4335ea7322b54995c77d5a4a156fc629d36701c45c966c0244d7338fedc0f"
+            "sha256": "sha256:336536b05c52cdab6156724c1348b63bd29a7ca496da79a02a621ddc55ab423e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorError, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 3 reworded messages (xlsxEditorError, xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2690,11 +2690,11 @@
         "sk": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:6d558af1959bc53dae0b65e8f47c5e87719564046610295d54e0fd14ddb28188"
+            "sha256": "sha256:3c7a38e1b08b8cf44b75c96d826e93fc3f0015cd64e35dd47e9092e379285118"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2702,11 +2702,11 @@
         "sl": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:2517042d83b0467f49cf3833eac6f25b9a95384a8bd25a6dc0e6fbd6c53224ce"
+            "sha256": "sha256:28036d74c55f19cf98bb837882f1034400fef40ad39427acf9f6161c76bbc773"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorNothingToRedo) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorNothingToRedo) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2714,11 +2714,11 @@
         "sr-Latn": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:c27410ab9d037aa0cfcd49642d895504c83713bcee4a2fe57b59661a22efc9ba"
+            "sha256": "sha256:fd85baacc0f95bb45f7f6a0f4990f72230ce3eeb85f7aee860f3b4a841406053"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2726,11 +2726,11 @@
         "sr": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:66ef6dac0b361ba9aa1d8326b926fb74b3c5ee10930199eb2cfe6238fd2904c2"
+            "sha256": "sha256:7e80c62b31e434157366f2898980afdfb3295ff7cc3f268db92a1681dfe103cd"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2750,11 +2750,11 @@
         "sv": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:277617543aed2941bb7744c92aca288e2b3701e01055e1114452cfb9ac96c071"
+            "sha256": "sha256:8c8ef2da522cd61f45de8e8b831bc95d7321a06e7aeba3d376a8d64c84c31302"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2774,11 +2774,11 @@
         "ta": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:1538ff4eaed34cfb889b06de4d78d513e60c11f577751c3c55f62cdd063adeef"
+            "sha256": "sha256:ea98ea413fc1eae1f4547f20b74f0547a6bcf9ea33f481e67d58a1f7164d12ad"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2786,11 +2786,11 @@
         "te": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:1bec35e0dc4830b2f21ee428765e0fc5d086c7d6933c0135a221ec147131803d"
+            "sha256": "sha256:d4b716e5dcbfa6aa2fa4cfc4e9c7d4f95a490a3029f9d85e266c3f6bc7bab576"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorNothingToUndo, xlsxEditorUndo) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 3 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorNothingToUndo, xlsxEditorUndo) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2846,11 +2846,11 @@
         "ur": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:0a4c0fde1816fa846db0023f8bcbbc3ed667898a66301ad35d151f3cf97e8443"
+            "sha256": "sha256:d983ddec7128075dfc84b7d967e93f5e8d9e856b5783d01a5f034967c1f1feb2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2930,11 +2930,11 @@
         "zu": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:47b54dc7c657137fdefffd53febe7e91008ac06ce33053b853c84fbc016f80bd"
+            "sha256": "sha256:dcbbd633ccf37db45411b1ee444b871e5fd22cb842ef25f6791582cc419a4e03"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 2 reworded messages (xlsxEditorErrorTooLarge, xlsxEditorInvalidFormula) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"

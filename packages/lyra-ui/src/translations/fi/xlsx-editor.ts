@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Hylkää muutokset',
   xlsxEditorKeep: 'Jatka muokkaamista',
   xlsxEditorError: 'Työkirjaa ei voitu avata tai tallentaa.',
-  xlsxEditorErrorTooLarge: 'Työkirja on liian suuri. Rajat ovat {size}, {cells} solua ja {rows} riviä taulukkoa kohti.',
+  xlsxEditorErrorTooLarge: 'Työkirja on liian suuri. Rajat ovat {size}, soluja: {cells} ja rivejä taulukkoa kohti: {rows}.',
   xlsxEditorErrorFormat: 'Vain .xlsx-, .xlsm-, .xltx- ja .xltm-työkirjat ilman salasanaa voidaan avata.',
   xlsxEditorErrorInvalid: 'Tiedosto on vioittunut tai se ei ole työkirja.',
   xlsxEditorErrorFetch: 'Työkirjaa ei voitu ladata.',

@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Kassér ændringer',
   xlsxEditorKeep: 'Fortsæt med at redigere',
   xlsxEditorError: 'Projektmappen kunne ikke åbnes eller gemmes.',
-  xlsxEditorErrorTooLarge: 'Projektmappen er for stor. Grænserne er {size}, {cells} celler og {rows} rækker pr. ark.',
+  xlsxEditorErrorTooLarge: 'Projektmappen er for stor. Grænserne er {size}, celler: {cells} og rækker pr. ark: {rows}.',
   xlsxEditorErrorFormat: 'Kun .xlsx-, .xlsm-, .xltx- og .xltm-projektmapper uden adgangskode kan åbnes.',
   xlsxEditorErrorInvalid: 'Filen er beskadiget eller er ikke en projektmappe.',
   xlsxEditorErrorFetch: 'Projektmappen kunne ikke downloades.',

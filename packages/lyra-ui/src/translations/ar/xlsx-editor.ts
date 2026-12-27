@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'تجاهل التغييرات',
   xlsxEditorKeep: 'متابعة التحرير',
   xlsxEditorError: 'تعذر فتح المصنف أو حفظه.',
-  xlsxEditorErrorTooLarge: 'المصنف كبير جدًا. الحدود هي {size} و{cells} من الخلايا و{rows} من الصفوف لكل ورقة.',
+  xlsxEditorErrorTooLarge: 'المصنف كبير جدًا. الحدود هي {size}، وعدد الخلايا: {cells}، وعدد الصفوف لكل ورقة: {rows}.',
   xlsxEditorErrorFormat: 'لا يمكن فتح سوى مصنفات .xlsx و.xlsm و.xltx و.xltm التي ليس لها كلمة مرور.',
   xlsxEditorErrorInvalid: 'الملف تالف أو ليس مصنفًا.',
   xlsxEditorErrorFetch: 'تعذر تنزيل المصنف.',

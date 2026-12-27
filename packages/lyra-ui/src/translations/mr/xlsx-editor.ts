@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'बदल टाकून द्या',
   xlsxEditorKeep: 'संपादन सुरू ठेवा',
   xlsxEditorError: 'वर्कबुक उघडता किंवा जतन करता आले नाही.',
-  xlsxEditorErrorTooLarge: 'वर्कबुक खूप मोठे आहे. मर्यादा {size}, {cells} सेल आणि प्रति शीट {rows} ओळी आहेत.',
+  xlsxEditorErrorTooLarge: 'वर्कबुक खूप मोठे आहे. मर्यादा: {size}, सेल: {cells} आणि प्रति शीट ओळी: {rows}.',
   xlsxEditorErrorFormat: 'फक्त पासवर्ड नसलेली .xlsx, .xlsm, .xltx आणि .xltm वर्कबुक उघडता येतात.',
   xlsxEditorErrorInvalid: 'फाइल खराब झाली आहे किंवा ती वर्कबुक नाही.',
   xlsxEditorErrorFetch: 'वर्कबुक डाउनलोड करता आले नाही.',

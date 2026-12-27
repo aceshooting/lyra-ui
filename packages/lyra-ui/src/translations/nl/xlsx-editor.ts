@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Wijzigingen verwerpen',
   xlsxEditorKeep: 'Doorgaan met bewerken',
   xlsxEditorError: 'De werkmap kan niet worden geopend of opgeslagen.',
-  xlsxEditorErrorTooLarge: 'De werkmap is te groot. De limieten zijn {size}, {cells} cellen en {rows} rijen per blad.',
+  xlsxEditorErrorTooLarge: 'De werkmap is te groot. De limieten zijn {size}, cellen: {cells} en rijen per blad: {rows}.',
   xlsxEditorErrorFormat: 'Alleen .xlsx-, .xlsm-, .xltx- en .xltm-werkmappen zonder wachtwoord kunnen worden geopend.',
   xlsxEditorErrorInvalid: 'Het bestand is beschadigd of is geen werkmap.',
   xlsxEditorErrorFetch: 'De werkmap kan niet worden gedownload.',

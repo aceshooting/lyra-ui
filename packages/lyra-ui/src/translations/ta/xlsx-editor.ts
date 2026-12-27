@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'மாற்றங்களை நிராகரி',
   xlsxEditorKeep: 'திருத்துவதைத் தொடர்',
   xlsxEditorError: 'பணிப்புத்தகத்தைத் திறக்கவோ சேமிக்கவோ முடியவில்லை.',
-  xlsxEditorErrorTooLarge: 'பணிப்புத்தகம் மிகப் பெரியது. வரம்புகள்: {size}, {cells} கலங்கள், ஒரு தாளுக்கு {rows} வரிசைகள்.',
+  xlsxEditorErrorTooLarge: 'பணிப்புத்தகம் மிகப் பெரியது. வரம்புகள்: {size}, கலங்கள்: {cells}, ஒரு தாளுக்கு வரிசைகள்: {rows}.',
   xlsxEditorErrorFormat: 'கடவுச்சொல் இல்லாத .xlsx, .xlsm, .xltx, .xltm பணிப்புத்தகங்களை மட்டுமே திறக்க முடியும்.',
   xlsxEditorErrorInvalid: 'கோப்பு சேதமடைந்துள்ளது அல்லது பணிப்புத்தகம் அல்ல.',
   xlsxEditorErrorFetch: 'பணிப்புத்தகத்தைப் பதிவிறக்க முடியவில்லை.',

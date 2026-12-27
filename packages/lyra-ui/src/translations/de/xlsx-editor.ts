@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Änderungen verwerfen',
   xlsxEditorKeep: 'Weiterbearbeiten',
   xlsxEditorError: 'Die Arbeitsmappe konnte nicht geöffnet oder gespeichert werden.',
-  xlsxEditorErrorTooLarge: 'Die Arbeitsmappe ist zu groß. Die Grenzen sind {size}, {cells} Zellen und {rows} Zeilen pro Blatt.',
+  xlsxEditorErrorTooLarge: 'Die Arbeitsmappe ist zu groß. Die Grenzen sind {size}, Zellen: {cells} und Zeilen pro Blatt: {rows}.',
   xlsxEditorErrorFormat: 'Nur .xlsx-, .xlsm-, .xltx- und .xltm-Arbeitsmappen ohne Kennwort können geöffnet werden.',
   xlsxEditorErrorInvalid: 'Die Datei ist beschädigt oder keine Arbeitsmappe.',
   xlsxEditorErrorFetch: 'Die Arbeitsmappe konnte nicht heruntergeladen werden.',

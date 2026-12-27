@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Απόρριψη αλλαγών',
   xlsxEditorKeep: 'Συνέχιση επεξεργασίας',
   xlsxEditorError: 'Δεν ήταν δυνατό το άνοιγμα ή η αποθήκευση του βιβλίου εργασίας.',
-  xlsxEditorErrorTooLarge: 'Το βιβλίο εργασίας είναι πολύ μεγάλο. Τα όρια είναι {size}, {cells} κελιά και {rows} γραμμές ανά φύλλο.',
+  xlsxEditorErrorTooLarge: 'Το βιβλίο εργασίας είναι πολύ μεγάλο. Τα όρια είναι {size}, κελιά: {cells} και γραμμές ανά φύλλο: {rows}.',
   xlsxEditorErrorFormat: 'Μπορούν να ανοίξουν μόνο βιβλία εργασίας .xlsx, .xlsm, .xltx και .xltm χωρίς κωδικό πρόσβασης.',
   xlsxEditorErrorInvalid: 'Το αρχείο είναι κατεστραμμένο ή δεν είναι βιβλίο εργασίας.',
   xlsxEditorErrorFetch: 'Δεν ήταν δυνατή η λήψη του βιβλίου εργασίας.',

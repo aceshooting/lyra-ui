@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Ännerunge verwerfen',
   xlsxEditorKeep: 'Weider beaarbechten',
   xlsxEditorError: 'D’Aarbechtsmapp konnt net opgemaach oder gespäichert ginn.',
-  xlsxEditorErrorTooLarge: 'D’Aarbechtsmapp ass ze grouss. D’Limitte sinn {size}, {cells} Zellen a {rows} Zeile pro Blat.',
+  xlsxEditorErrorTooLarge: 'D’Aarbechtsmapp ass ze grouss. D’Limitte sinn {size}, Zellen: {cells} a Zeile pro Blat: {rows}.',
   xlsxEditorErrorFormat: 'Nëmmen .xlsx-, .xlsm-, .xltx- an .xltm-Aarbechtsmappen ouni Passwuert kënnen opgemaach ginn.',
   xlsxEditorErrorInvalid: 'D’Datei ass beschiedegt oder keng Aarbechtsmapp.',
   xlsxEditorErrorFetch: 'D’Aarbechtsmapp konnt net erofgeluede ginn.',

@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'ለውጦችን ጣል',
   xlsxEditorKeep: 'አርትዖቱን ቀጥል',
   xlsxEditorError: 'የሥራ መጽሐፉን መክፈት ወይም ማስቀመጥ አልተቻለም።',
-  xlsxEditorErrorTooLarge: 'የሥራ መጽሐፉ በጣም ትልቅ ነው። ገደቦቹ {size}፣ {cells} ሕዋሶች እና በአንድ ሉህ {rows} ረድፎች ናቸው።',
+  xlsxEditorErrorTooLarge: 'የሥራ መጽሐፉ በጣም ትልቅ ነው። ገደቦች፦ {size}፣ ሕዋሶች፦ {cells}፣ ረድፎች በአንድ ሉህ፦ {rows}።',
   xlsxEditorErrorFormat: 'የይለፍ ቃል የሌላቸው የ.xlsx፣ .xlsm፣ .xltx እና .xltm የሥራ መጽሐፎች ብቻ ይከፈታሉ።',
   xlsxEditorErrorInvalid: 'ፋይሉ ተበላሽቷል ወይም የሥራ መጽሐፍ አይደለም።',
   xlsxEditorErrorFetch: 'የሥራ መጽሐፉን ማውረድ አልተቻለም።',

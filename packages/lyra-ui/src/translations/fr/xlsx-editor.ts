@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Abandonner les modifications',
   xlsxEditorKeep: 'Poursuivre la modification',
   xlsxEditorError: 'Impossible d’ouvrir ou d’enregistrer le classeur.',
-  xlsxEditorErrorTooLarge: 'Le classeur est trop volumineux. Les limites sont {size}, {cells} cellules et {rows} lignes par feuille.',
+  xlsxEditorErrorTooLarge: 'Le classeur est trop volumineux. Les limites sont {size}, cellules : {cells} et lignes par feuille : {rows}.',
   xlsxEditorErrorFormat: 'Seuls les classeurs .xlsx, .xlsm, .xltx et .xltm sans mot de passe peuvent être ouverts.',
   xlsxEditorErrorInvalid: 'Le fichier est endommagé ou n’est pas un classeur.',
   xlsxEditorErrorFetch: 'Impossible de télécharger le classeur.',

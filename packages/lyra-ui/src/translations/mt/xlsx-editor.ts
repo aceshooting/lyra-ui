@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Warrab il-bidliet',
   xlsxEditorKeep: 'Kompli editja',
   xlsxEditorError: 'Il-ktieb tax-xogħol ma setax jinfetaħ jew jiġi ssejvjat.',
-  xlsxEditorErrorTooLarge: 'Il-ktieb tax-xogħol kbir wisq. Il-limiti huma {size}, {cells} ċella u {rows} ringiela għal kull folja.',
+  xlsxEditorErrorTooLarge: 'Il-ktieb tax-xogħol kbir wisq. Il-limiti huma {size}, ċelloli: {cells} u ringieli għal kull folja: {rows}.',
   xlsxEditorErrorFormat: 'Jistgħu jinfetħu biss kotba tax-xogħol .xlsx, .xlsm, .xltx u .xltm mingħajr password.',
   xlsxEditorErrorInvalid: 'Il-fajl għandu l-ħsara jew mhuwiex ktieb tax-xogħol.',
   xlsxEditorErrorFetch: 'Il-ktieb tax-xogħol ma setax jitniżżel.',

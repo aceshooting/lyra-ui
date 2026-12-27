@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Odbaci izmene',
   xlsxEditorKeep: 'Nastavi uređivanje',
   xlsxEditorError: 'Nije moguće otvoriti ili sačuvati radnu svesku.',
-  xlsxEditorErrorTooLarge: 'Radna sveska je prevelika. Ograničenja su {size}, {cells} ćelija i {rows} redova po listu.',
+  xlsxEditorErrorTooLarge: 'Radna sveska je prevelika. Ograničenja su {size}, ćelije: {cells} i redovi po listu: {rows}.',
   xlsxEditorErrorFormat: 'Mogu se otvoriti samo radne sveske .xlsx, .xlsm, .xltx i .xltm bez lozinke.',
   xlsxEditorErrorInvalid: 'Datoteka je oštećena ili nije radna sveska.',
   xlsxEditorErrorFetch: 'Nije moguće preuzeti radnu svesku.',

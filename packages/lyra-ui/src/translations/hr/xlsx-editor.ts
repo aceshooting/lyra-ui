@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Odbaci promjene',
   xlsxEditorKeep: 'Nastavi uređivati',
   xlsxEditorError: 'Radnu knjigu nije moguće otvoriti ili spremiti.',
-  xlsxEditorErrorTooLarge: 'Radna knjiga je prevelika. Ograničenja su {size}, {cells} ćelija i {rows} redaka po listu.',
+  xlsxEditorErrorTooLarge: 'Radna knjiga je prevelika. Ograničenja su {size}, ćelije: {cells} i redci po listu: {rows}.',
   xlsxEditorErrorFormat: 'Mogu se otvoriti samo radne knjige .xlsx, .xlsm, .xltx i .xltm bez lozinke.',
   xlsxEditorErrorInvalid: 'Datoteka je oštećena ili nije radna knjiga.',
   xlsxEditorErrorFetch: 'Radnu knjigu nije moguće preuzeti.',

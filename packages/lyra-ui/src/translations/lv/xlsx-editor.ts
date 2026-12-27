@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Atmest izmaiņas',
   xlsxEditorKeep: 'Turpināt rediģēšanu',
   xlsxEditorError: 'Darbgrāmatu nevarēja atvērt vai saglabāt.',
-  xlsxEditorErrorTooLarge: 'Darbgrāmata ir pārāk liela. Ierobežojumi ir {size}, {cells} šūnas un {rows} rindas lapā.',
+  xlsxEditorErrorTooLarge: 'Darbgrāmata ir pārāk liela. Ierobežojumi ir {size}, šūnas: {cells} un rindas lapā: {rows}.',
   xlsxEditorErrorFormat: 'Var atvērt tikai .xlsx, .xlsm, .xltx un .xltm darbgrāmatas bez paroles.',
   xlsxEditorErrorInvalid: 'Fails ir bojāts vai nav darbgrāmata.',
   xlsxEditorErrorFetch: 'Darbgrāmatu nevarēja lejupielādēt.',

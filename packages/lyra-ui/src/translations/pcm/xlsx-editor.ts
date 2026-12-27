@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Throw away changes',
   xlsxEditorKeep: 'Continue to edit',
   xlsxEditorError: 'We no fit open or save di workbook.',
-  xlsxEditorErrorTooLarge: 'Di workbook too big. Di limits na {size}, {cells} cells and {rows} rows for each sheet.',
+  xlsxEditorErrorTooLarge: 'Di workbook too big. Di limits na {size}, cells: {cells} and rows for each sheet: {rows}.',
   xlsxEditorErrorFormat: 'Na only .xlsx, .xlsm, .xltx and .xltm workbooks wey no get password fit open.',
   xlsxEditorErrorInvalid: 'Di file don spoil or e no be workbook.',
   xlsxEditorErrorFetch: 'We no fit download di workbook.',

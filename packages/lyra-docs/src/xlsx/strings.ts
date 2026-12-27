@@ -31,7 +31,7 @@ export const XLSX_EDITOR_STRINGS = Object.freeze({
   xlsxEditorDiscard: 'Discard changes',
   xlsxEditorKeep: 'Keep editing',
   xlsxEditorError: 'The workbook could not be opened or saved.',
-  xlsxEditorErrorTooLarge: 'The workbook is too large. The limits are {size}, {cells} cells and {rows} rows per sheet.',
+  xlsxEditorErrorTooLarge: 'The workbook is too large. The limits are {size}, cells: {cells} and rows per sheet: {rows}.',
   xlsxEditorErrorFormat: 'Only .xlsx, .xlsm, .xltx and .xltm workbooks without a password can be opened.',
   xlsxEditorErrorInvalid: 'The file is damaged or is not a workbook.',
   xlsxEditorErrorFetch: 'The workbook could not be downloaded.',

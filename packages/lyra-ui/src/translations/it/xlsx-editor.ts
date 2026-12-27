@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Scarta modifiche',
   xlsxEditorKeep: 'Continua a modificare',
   xlsxEditorError: 'Impossibile aprire o salvare la cartella di lavoro.',
-  xlsxEditorErrorTooLarge: 'La cartella di lavoro è troppo grande. I limiti sono {size}, {cells} celle e {rows} righe per foglio.',
+  xlsxEditorErrorTooLarge: 'La cartella di lavoro è troppo grande. I limiti sono {size}, celle: {cells} e righe per foglio: {rows}.',
   xlsxEditorErrorFormat: 'Si possono aprire solo cartelle di lavoro .xlsx, .xlsm, .xltx e .xltm senza password.',
   xlsxEditorErrorInvalid: 'Il file è danneggiato o non è una cartella di lavoro.',
   xlsxEditorErrorFetch: 'Impossibile scaricare la cartella di lavoro.',

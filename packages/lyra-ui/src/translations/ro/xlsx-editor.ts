@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Renunțați la modificări',
   xlsxEditorKeep: 'Continuați editarea',
   xlsxEditorError: 'Registrul nu a putut fi deschis sau salvat.',
-  xlsxEditorErrorTooLarge: 'Registrul este prea mare. Limitele sunt {size}, {cells} celule și {rows} rânduri pe foaie.',
+  xlsxEditorErrorTooLarge: 'Registrul este prea mare. Limitele sunt {size}, celule: {cells} și rânduri pe foaie: {rows}.',
   xlsxEditorErrorFormat: 'Se pot deschide numai registre .xlsx, .xlsm, .xltx și .xltm fără parolă.',
   xlsxEditorErrorInvalid: 'Fișierul este deteriorat sau nu este un registru.',
   xlsxEditorErrorFetch: 'Registrul nu a putut fi descărcat.',

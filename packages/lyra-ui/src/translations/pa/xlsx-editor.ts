@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'ਤਬਦੀਲੀਆਂ ਛੱਡੋ',
   xlsxEditorKeep: 'ਸੰਪਾਦਨ ਜਾਰੀ ਰੱਖੋ',
   xlsxEditorError: 'ਵਰਕਬੁੱਕ ਖੋਲ੍ਹੀ ਜਾਂ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕੀ।',
-  xlsxEditorErrorTooLarge: 'ਵਰਕਬੁੱਕ ਬਹੁਤ ਵੱਡੀ ਹੈ। ਸੀਮਾਵਾਂ {size}, {cells} ਸੈੱਲ ਅਤੇ ਪ੍ਰਤੀ ਸ਼ੀਟ {rows} ਕਤਾਰਾਂ ਹਨ।',
+  xlsxEditorErrorTooLarge: 'ਵਰਕਬੁੱਕ ਬਹੁਤ ਵੱਡੀ ਹੈ। ਸੀਮਾਵਾਂ: {size}, ਸੈੱਲ: {cells} ਅਤੇ ਪ੍ਰਤੀ ਸ਼ੀਟ ਕਤਾਰਾਂ: {rows}।',
   xlsxEditorErrorFormat: 'ਸਿਰਫ਼ ਬਿਨਾਂ ਪਾਸਵਰਡ ਵਾਲੀਆਂ .xlsx, .xlsm, .xltx ਅਤੇ .xltm ਵਰਕਬੁੱਕਾਂ ਖੋਲ੍ਹੀਆਂ ਜਾ ਸਕਦੀਆਂ ਹਨ।',
   xlsxEditorErrorInvalid: 'ਫਾਈਲ ਖਰਾਬ ਹੈ ਜਾਂ ਵਰਕਬੁੱਕ ਨਹੀਂ ਹੈ।',
   xlsxEditorErrorFetch: 'ਵਰਕਬੁੱਕ ਡਾਊਨਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ।',
