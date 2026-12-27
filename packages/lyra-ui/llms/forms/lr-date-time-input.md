@@ -54,6 +54,9 @@ bubble anchors to the date editor. The editors' own popup, clear and validity ev
 (`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field. A `value` written from an `lr-input`
 listener reaches both editors at once, so the same gesture's `lr-change` keeps it.
 
+When the browser restores a form value, both editors show the restored date and time. The field
+discards unfinished edits and clears the previous interaction state. A custom error still applies.
+
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
 hint and error (see External descriptions in the forms guide). While the field matches
 `:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`. It also publishes

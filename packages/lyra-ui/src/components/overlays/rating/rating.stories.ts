@@ -223,3 +223,18 @@ export const CompatibilityAliases: StoryObj = {
     style="--symbol-color: var(--lr-color-border-strong); --symbol-color-active: var(--lr-color-success); --symbol-size: var(--lr-font-size-2xl); --symbol-spacing: var(--lr-space-m);"
   ></lr-rating>`,
 };
+export const LabelPlacement: StoryObj = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'label-placement="start" lines the label up with the labels of other form fields, and label-display="hidden" keeps it as the accessible name only.',
+      },
+    },
+  },
+  render: () => html`<div style="display: grid; gap: var(--lr-space-m); max-inline-size: 32rem;">
+    <lr-rating with-label label="Satisfaction" label-placement="start" value="4"></lr-rating>
+    <lr-rating with-label label="Delivery speed" label-placement="start" value="3"></lr-rating>
+    <lr-rating with-label label="Overall" label-display="hidden" value="5"></lr-rating>
+  </div>`,
+};

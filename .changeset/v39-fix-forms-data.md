@@ -99,6 +99,9 @@
 - Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.
 - `lr-code-editor`, `lr-markdown-editor`: an edit that arrives right after `readonly` or `disabled` was set is refused.
 - `lr-otp-input`: a code entered with an input method is accepted in browsers that send no further input event.
+- `lr-model-select`, `lr-voice-picker`: `:state(disabled)` follows a disabled `<fieldset>` at once. Before, it waited for the next render.
+- `lr-model-select`, `lr-voice-picker`, `lr-date-time-input`: a control whose value the browser restores no longer keeps the error look from before.
+- `lr-rating`: `label-placement="start"` puts the label of `with-label` beside the symbols, in line with other form fields, and `label-display="hidden"` hides it and keeps the accessible name.
 - `lr-date-time-input`: Enter in a date or time field submits the form, and the clock offers the times that `step` allows from `min`, for example 09:30 and 10:30.
 - `lr-model-select`, `lr-voice-picker` and the other pickers with free text: Enter in the closed field submits the form.
 - `lr-input`: with `mask` or `parseValue`, text typed before the formatting code has loaded gives the right value, and text typed into a server-rendered field is kept.

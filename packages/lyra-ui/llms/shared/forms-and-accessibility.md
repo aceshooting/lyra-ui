@@ -121,8 +121,8 @@ first arrives are replayed when it does, so pages that never use external labels
   `lr-transfer-list`, `lr-tree-select`, `lr-checkbox`, `lr-radio`, `lr-switch`, `lr-otp-input`,
   `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`, `lr-date-time-input`, `lr-phone-input`,
   `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`,
-  `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
-  equivalent with the same `setValidity`/default-capture behavior — `lr-slider` because its value
+  `lr-model-select`, `lr-voice-picker`, `lr-rating`, `lr-chat-composer`, and `lr-known-date`. Some controls
+  adapt the same mixin for non-string values or markup-derived defaults — `lr-slider` because its value
   is numeric (and its range submission has two entries), `lr-combobox` because its value
   can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
   `<lr-option>` rather than a `value` attribute. Divergences are documented per component.
@@ -151,7 +151,7 @@ The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-recurrence-inpu
 `lr-token-input`, `lr-locale-picker`, `lr-country-picker`, `lr-currency-picker`,
 `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`, `lr-voice-picker`, `lr-color-picker`,
 `lr-date-time-input`, `lr-editable`, `lr-emoji-picker`, `lr-file-input`, `lr-graph-query-builder`,
-`lr-known-date`, `lr-rubric-form`, and `lr-chip`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
+`lr-known-date`, `lr-rubric-form`, `lr-rating` (with `with-label`), and `lr-chip`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
 `label-display="visible"` to add its field caption. Supporting text follows each component's own
 hint/error API; `lr-segmented` provides a hint, not form validation or an error field.
 
@@ -186,8 +186,8 @@ Input (including number, recurrence and native-time input), textarea, select, co
 select, transfer list, key-value input, search query input, date, time, date-time, known-date,
 duration, phone, token and OTP inputs, editable, Markdown, rich text and code editors, rubric form,
 graph query builder, signature pad, color, emoji and file pickers, locale and catalog pickers
-(country, currency, time zone and unit), model select and voice picker support start placement. The
-horizontal slider includes its readout in the label column
+(country, currency, time zone and unit), model select, voice picker and rating (with `with-label`)
+support start placement. The horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
 their toolbar below the options. Segmented controls keep their label above.
 

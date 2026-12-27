@@ -8,7 +8,7 @@ import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../interna
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { DATE_INPUT_DRAFT, readDateTime, SET_TIME_STEP_ORIGIN } from '../../../internal/date-time-value.js';
-import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE, type FormSubmissionValue } from '../../../internal/form-associated.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -272,6 +272,17 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   override formResetCallback(): void {
     super.formResetCallback();
+    this.clearEditors();
+  }
+
+  override formStateRestoreCallback(state: FormSubmissionValue, reason: 'autocomplete' | 'restore'): void {
+    super.formStateRestoreCallback(state, reason);
+    this.setInteracted(false);
+    this.clearEditors();
+  }
+
+  /** Closes both editors and drops their unfinished text and error look; they then show the value. */
+  private clearEditors(): void {
     const date = this.dateField;
     const time = this.timeField;
     if (date) {

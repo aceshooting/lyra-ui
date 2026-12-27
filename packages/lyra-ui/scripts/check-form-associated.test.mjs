@@ -15,6 +15,7 @@ import {
   declaresFormResetCallback,
   declaresSetCustomValidity,
   findFormAssociatedViolations,
+  formComponentSources,
   HAND_ROLLED_FORM_VALUE,
   hasRequiredMarker,
   rendersFormControlLabelPart,
@@ -691,4 +692,17 @@ check('the hand-rolled form-value backlog is permanently empty', () => {
   // Every value-carrying form-associated control has been migrated onto the shared FormAssociated
   // mixin; keep the backlog empty so no new hand-rolled ElementInternals dance can be added.
   assert.equal(HAND_ROLLED_FORM_VALUE.size, 0, 'the hand-rolled form-value backlog must stay empty');
+});
+
+check('a shared field outside a class file and its concrete pickers are checked', () => {
+  const sources = {
+    'base.ts': 'const Base = FormAssociated(Element) as unknown as typeof Field; export abstract class Picker<T> extends Base<T> {}',
+    'control.class.ts': 'export class Voice extends Picker<Events> { @property() disabled = false; }',
+    'other.ts': 'export class Helper {}',
+    'other.styles.ts': 'const styles = css`/* static formAssociated = true */`;',
+    'direct.ts': 'export abstract class Direct { static formAssociated = true; }',
+  };
+  const { classFiles, mixinProviders } = formComponentSources(Object.keys(sources), file => sources[file]);
+  assert.deepEqual(classFiles, ['base.ts', 'control.class.ts', 'direct.ts']);
+  assert.deepEqual(rulesFor(sources['control.class.ts'], { mixinProviders }), ['b']);
 });

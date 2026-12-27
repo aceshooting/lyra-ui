@@ -97,7 +97,9 @@ The `label` property and `label` slot share one native label in the standard `fo
 Slotted label content participates in the accessible name in both closed-dropdown and free-text
 modes; an explicit host `aria-label` remains the highest-precedence name.
 
-**Form association:** hand-rolled via `attachInternals()`, mirroring `lr-model-select`: live,
+**Form association:** Like `lr-model-select`, this field uses the shared `FormAssociated` mixin.
+Session history and autofill restore the voice id and clear the previous interaction state without
+clearing custom validation errors. The field has a live,
 non-reflecting `value: string = ''` (the current voice id), reflected
 `defaultValue: string = ''` (attribute `value`, the current reset default), reflected
 `customError: string | null = null` (`custom-error`), `name`, `disabled`
@@ -113,7 +115,8 @@ client-side constraint can express: a non-empty `message` raises `customError` a
 `:state(invalid)`; `''` clears only that consumer layer, leaving a `required` picker with no value
 still `valueMissing`. The custom error survives every intrinsic recomputation in between and a
 `form.reset()`, matching a native control, and the message is used verbatim, never localized.
-`getForm()` returns the browser-resolved owning form.
+`getForm()` returns the browser-resolved owning form. `setFormValue(id: string)` assigns `value`.
+`resetValidity()` clears a custom error and evaluates the current constraints.
 
 **Methods:** `click()` (override) — closed-dropdown mode forwards a real `.click()` to the trigger
 `<button>`, whose own `@click` handler opens it; free-text mode forwards `.click()` to the combobox

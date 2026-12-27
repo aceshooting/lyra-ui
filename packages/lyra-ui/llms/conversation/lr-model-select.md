@@ -23,13 +23,12 @@ its editing field retains an opaque fill.
 
 A provider/model picker that renders as a closed dropdown when a fixed `catalog` is available, or as a
 filterable free-text combobox when it isn't (or when `allow-custom` explicitly permits typing something
-outside the catalog). Form-associated (hand-rolled internals via `attachInternals()` directly, not the
-shared `FormAssociated` mixin — same reasoning as `lr-combobox`/`lr-select`: see the shared-foundation
-notes). Built on the same trigger-button/`aria-activedescendant` listbox technique `<lr-select>` uses
+outside the catalog). It uses the shared `FormAssociated` mixin. It combines the
+trigger-button/`aria-activedescendant` listbox technique `<lr-select>` uses
 and the filter-as-you-type suggestion-popup technique `<lr-combobox>` uses, without composing either
 element. First-party invention (no Web Awesome equivalent).
 Session-history/autofill restoration synchronously restores the model id and form entry without
-emitting `lr-change`.
+emitting `lr-change`. It clears the previous interaction state while retaining custom validation errors.
 
 Removing `label`, `hint`, or `error-text` clears that optional copy in both catalog and free-text
 modes. Removed string properties retain `null` readback, and later assignments restore their
@@ -132,7 +131,7 @@ focus move.
   `--lr-form-control-*` knobs, so a model select sits at the same height as the `lr-select`,
   `lr-input` or `lr-button` beside it in a toolbar row at every tier, plus `[part="expand-icon"]`'s
   box size (see the themeable custom properties below).
-- `value: string` — getter/setter (hand-rolled, not the `FormAssociated` mixin); the current model id,
+- `value: string` — the current model id,
   `''` when nothing is selected. Writing it calls `internals.setFormValue()` synchronously. A named,
   untouched model-select contributes `''` to `FormData` instead of omitting its key.
 - `defaultValue: string = ''` (attribute `value`, reflected) — the current reset default. The live
@@ -171,6 +170,8 @@ and validity; none of these editing methods has an effect in closed-dropdown mod
 
 `getForm()` returns the browser-resolved owning form. `checkValidity()` / `reportValidity()` behave
 as on any form-associated control.
+`setFormValue(id: string)` assigns `value`. `resetValidity()` clears a custom error and evaluates
+the current constraints.
 `setCustomValidity(message: string)` is the standard channel for a server-side rejection ("that
 model was retired by the provider") that no client-side constraint can express: a non-empty
 `message` raises `customError` and becomes `validationMessage`, so the control fails
@@ -354,8 +355,6 @@ listbox along with the other floating surfaces.
   union item type.
 - The synthetic "not in catalog" row only ever appears when `catalog` is non-empty and `value` isn't one
   of its ids — with no `catalog` at all, there's no catalog list to diff `value` against, so no badge.
-- `value`/form-association here is hand-rolled via `attachInternals()` directly, not the shared
-  `FormAssociated` mixin — mirrors `lr-combobox`/`lr-select`'s identical divergence.
 - A visible `error-text` or populated `error` slot sets `aria-invalid="true"` on the trigger or
   free-text input immediately. Native constraint failures appear after interaction.
 - In free-text mode, the input's displayed text is `query` only while `open`; while closed it shows the

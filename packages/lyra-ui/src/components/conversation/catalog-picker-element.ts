@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { hostAriaLabel, nextId } from '../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
@@ -12,7 +12,6 @@ import {
 } from '../../internal/catalog-picker.js';
 import { renderCatalogInput, renderCatalogLabel } from '../../internal/catalog-picker-template.js';
 import { collectionSupport, publicCollectionTruncation } from '../../internal/collection-snapshot.js';
-import { installFormControlLabelSupport } from '../../internal/form-control-labels.js';
 import {
   formControlSupportingState,
   renderFormControlHintError,
@@ -25,7 +24,6 @@ import { SlotPresenceController } from '../../internal/slot-presence-controller.
 import { AutocorrectState } from '../../internal/native-text-control.js';
 import {
   autocorrectConverter,
-  omittedEmptyStringConverter,
   spellcheckFromAttributeConverter,
 } from '../../internal/converters.js';
 import {
@@ -36,13 +34,9 @@ import {
   type LyraLabelPlacement,
   type LyraSize,
 } from '../../internal/variants.js';
-import { LyraFormControlElement } from '../../internal/form-control-element.js';
-import { isBarredFromValidation, isLiveDisabled, type FormOwnerValue } from '../../internal/form-associated.js';
-import { getFormOwner, setFormOwner } from '../../internal/direct-form-associated.js';
-import { FormControlController } from '../../internal/form-control-controller.js';
-import { reflectFormName } from '../../internal/form-control-controller-core.js';
+import { LyraElement } from '../../internal/lyra-element.js';
+import { FormAssociated, isLiveDisabled, type FormAssociatedElementBase } from '../../internal/form-associated.js';
 import { GlassScrollLayer } from '../../internal/glass-scroll-layer.js';
-import { syncValidityStates } from '../../internal/custom-states.js';
 import type { LyraSelectionDirection } from '../../internal/shared-unions.js';
 import { shadowFocusTarget } from '../../internal/active-element.js';
 import {
@@ -56,7 +50,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../internal/focus-navigation.js';
 
-installFormControlLabelSupport();
+const CatalogFormBase = FormAssociated(LyraElement) as unknown as typeof FormAssociatedElementBase;
 
 const EMPTY_GUARD_DEPS: readonly unknown[] = Object.freeze([]);
 
@@ -75,20 +69,13 @@ export interface CatalogPickerHooks<Entry extends LyraCatalogEntry> {
 export abstract class LyraCatalogPickerElement<
   Events,
   Entry extends LyraCatalogEntry = LyraCatalogEntry,
-> extends LyraFormControlElement<Events> {
-  static formAssociated = true;
-
+> extends CatalogFormBase<Events> {
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['catalog']);
   protected static readonly ownedCollectionLimits = { catalog: { entries: 1024 } };
 
   static override properties: PropertyDeclarations = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
-    value: { attribute: false, noAccessor: true },
     defaultValue: {
       attribute: 'value',
       // The controller accessor owns reflection synchronously so clearing an explicit empty
@@ -189,18 +176,18 @@ export abstract class LyraCatalogPickerElement<
   size: LyraSize = 'm';
 
   /** The current selected catalog id (empty string when nothing is selected). */
-  get value(): string {
+  override get value(): string {
     return this.catalogPicker.value;
   }
-  set value(next: string) {
+  override set value(next: string) {
     this.catalogPicker.value = next;
   }
 
   /** Reflected current reset default; changing it never overwrites a dirty live `value`. */
-  get defaultValue(): string {
+  override get defaultValue(): string {
     return this.catalogPicker.defaultValue;
   }
-  set defaultValue(next: string) {
+  override set defaultValue(next: string) {
     this.catalogPicker.defaultValue = next;
   }
 
@@ -221,7 +208,7 @@ export abstract class LyraCatalogPickerElement<
   protected abstract renderOptionRows(rows: DisplayCatalogEntry<Entry>[], activeId: string): TemplateResult[];
   protected readonly announcements = new AnnouncementSinkController(this);
   /** Set on first blur; gates the `data-invalid` reflection so validity styling never flashes. */
-  @state() protected touched = false;
+  protected get touched(): boolean { return this.hasInteracted; }
   // `[part]:empty` never matches because each wrapper contains a literal slot. The shared
   // controller keeps label/hint/error presence hydration-safe and progressively visible in SSR.
   private readonly slotPresence = new SlotPresenceController(this);
@@ -229,18 +216,7 @@ export abstract class LyraCatalogPickerElement<
   private _controlId?: string;
   protected get listId(): string { return (this._listId ??= nextId(`${this.idPrefix}-list`)); }
   protected get controlId(): string { return (this._controlId ??= nextId(`${this.idPrefix}-control`)); }
-  protected internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
-  protected _fieldsetDisabled = false;
-  private _name = '';
-  private _disabled = false;
-  private _required = false;
   private _readonly = false;
-  private reflectingName = false;
-  private reflectingDisabled = false;
-  private reflectingRequired = false;
   private reflectingReadonly = false;
   protected suppressControlBlur = false;
   protected modeFocusRepair?: ComposedFocusRepairSnapshot;
@@ -252,23 +228,11 @@ export abstract class LyraCatalogPickerElement<
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emitUntyped('lr-invalid', init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
-    new GlassScrollLayer(this, '[part="listbox"]', () => (this as unknown as { open: boolean }).open);
-    // A native input always submits "" from construction, so an untouched control is still in FormData.
-    this.internals.setFormValue('');
+    new GlassScrollLayer(this, '[part="listbox"]', () => this.open);
     new InputLimitAnnouncement(this, {
       limited: () => this.inputLimited,
       announce: () => this.announcements.announcePolite(this.localize('catalogPickerInputLimit')),
     });
-  }
-
-  private emitUntyped(name: string, init: { cancelable: true }): CustomEvent<unknown> {
-    return (this.emit as unknown as (n: string, d: null, i: { cancelable: true }) => CustomEvent<unknown>).call(this, name, null, init);
   }
 
   private emitCatalogEvent(name: string, detail: unknown, init?: { cancelable: true }): CustomEvent<unknown> {
@@ -295,7 +259,7 @@ export abstract class LyraCatalogPickerElement<
       ...(hooks.beforeActiveIndexChange ? { beforeActiveIndexChange: hooks.beforeActiveIndexChange } : {}),
       ...(hooks.afterQueryChange ? { afterQueryChange: hooks.afterQueryChange } : {}),
       onValueChange: (value, oldValue) => {
-        this.internals.setFormValue(value);
+        this.commitFormValue(value);
         this.updateValidity();
         this.requestUpdate('value', oldValue);
       },
@@ -310,7 +274,7 @@ export abstract class LyraCatalogPickerElement<
       },
       onControlFocus: (event) => this.captureModeFocus(event),
       onControlBlur: (event) => {
-        if (!isLiveDisabled(this)) this.touched = true;
+        if (!isLiveDisabled(this)) this.setInteracted(true);
         this.retireModeFocusAfterBlur(event);
       },
       forwardFreeInputClick: true,
@@ -333,55 +297,17 @@ export abstract class LyraCatalogPickerElement<
       : undefined;
   }
 
-  protected get formInternals(): ElementInternals { return this.internals; }
-
-  /** The form submission key, reflected synchronously for native form APIs. */
-  get name(): string { return this._name; }
-  set name(next: string) {
-    if (this.reflectingName) return;
-    const old = this._name;
-    this._name = next ?? '';
-    this.reflectingName = true;
-    try {
-      reflectFormName(this, this._name);
-    } finally {
-      this.reflectingName = false;
-    }
-    this.requestUpdate('name', old, { reflect: false });
+  override get disabled(): boolean { return super.disabled; }
+  override set disabled(next: boolean) {
+    const before = this.disabled;
+    super.disabled = next;
+    if (!before && this.disabled) this.releaseOnDisable();
   }
 
-  get disabled(): boolean { return this._disabled; }
-  set disabled(next: boolean) {
-    if (this.reflectingDisabled) return;
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.reflectingDisabled = true;
-    try {
-      this.toggleAttribute('disabled', this._disabled);
-    } finally {
-      this.reflectingDisabled = false;
-    }
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) this.releaseOnDisable();
-    // Disabling bars constraint validation, so the violation is dropped synchronously with it.
-    this.updateValidity();
-    this.requestUpdate('disabled', old, { reflect: false });
-  }
-
-  get required(): boolean { return this._required; }
-  set required(next: boolean) {
-    if (this.reflectingRequired) return;
-    const old = this._required;
-    this._required = Boolean(next);
-    this.reflectingRequired = true;
-    try {
-      this.toggleAttribute('required', this._required);
-    } finally {
-      this.reflectingRequired = false;
-    }
-    this.updateValidity();
-    this.requestUpdate('required', old, { reflect: false });
+  override formDisabledCallback(disabled: boolean): void {
+    const before = this.effectiveDisabled;
+    super.formDisabledCallback(disabled);
+    if (!before && this.effectiveDisabled) this.releaseOnDisable();
   }
 
   /** Keeps user edits and catalog commits from changing `value` while retaining focus, popup
@@ -402,79 +328,18 @@ export abstract class LyraCatalogPickerElement<
     this.requestUpdate('readonly', old, { reflect: false });
   }
 
-  /** Whether the control is disabled explicitly or by an ancestor fieldset. */
-  get effectiveDisabled(): boolean { return this.disabled || this._fieldsetDisabled; }
-
   /** Closes the popup when the control becomes disabled; hosts extend it to stop their own work. */
   protected releaseOnDisable(): void { this.catalogEditing.hide(); }
 
-  /** Own `disabled`/`readonly` and a disabled fieldset bar constraint validation. */
-  protected get barredFromValidation(): boolean { return isBarredFromValidation(this, this.internals); }
+  // The catalog owns the dirty/default pair and the selected entry while results are replaced.
+  protected override isMissingValue(): boolean { return !this.value; }
 
-  /** Whether a touched control presents its violation. `ElementInternals` keeps a custom error while
-   *  validation is barred, so `validity` alone would still read invalid. */
+  // The catalog controller filters structural blurs during a mode switch and disabled blurs.
+  protected override countsAsInteraction(): boolean { return false; }
+  protected override interactionChanged(): void { this.requestUpdate(); }
+
   protected get showsInvalid(): boolean {
-    return !this.barredFromValidation && this.touched && !this.internals.validity.valid;
-  }
-
-  /** `''` is the one "nothing committed" sentinel here (a catalog id is never blank), so `!value` is exact. */
-  protected updateValidity(): void {
-    if (this.barredFromValidation) {
-      this.validityController.setValidity({});
-    } else if (this.required && !(this as unknown as { value: string }).value) {
-      this.validityController.setValidity({ valueMissing: true }, () => this.requiredMessage());
-    } else {
-      this.validityController.setValidity({});
-    }
-    this.publishValidityStates();
-  }
-
-  /** Republishes the validity custom states; `ElementInternals` is driven directly, not through `FormAssociated`. */
-  protected publishValidityStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.touched,
-      barred: this.barredFromValidation,
-    });
-  }
-
-  protected formDisabledChanged(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
-    const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
-    if (wasDisabled === this.effectiveDisabled) return;
-    if (disabled) this.releaseOnDisable();
-    // Cascaded disablement bars constraint validation exactly like the control's own `disabled`.
-    this.updateValidity();
-    this.requestUpdate();
-  }
-
-  protected markInteracted = (): void => {
-    if (this.touched) return;
-    this.touched = true;
-    this.publishValidityStates();
-  };
-
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.updateValidity());
-  }
-  reportValidity(): boolean {
-    return this.validityController.reportValidity(() => {
-      // A barred control is not validated, so reporting it does not mark it interacted.
-      if (!this.barredFromValidation) this.touched = true;
-      this.updateValidity();
-    });
-  }
-
-  /**
-   * Sets or clears a consumer-supplied validation error, e.g. a server-side rejection. A non-empty
-   * `message` raises `customError` and becomes `validationMessage`; `''` clears it and restores the
-   * computed validity. It survives intrinsic recomputation and `form.reset()`. Used verbatim, never
-   * localized.
-   */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.publishValidityStates();
+    return !this.validationBarred && this.touched && !this.internals.validity.valid;
   }
 
   /** @internal */
@@ -482,24 +347,24 @@ export abstract class LyraCatalogPickerElement<
     return this.renderRoot?.querySelector('[part="trigger"], [part="combobox-input"]') ?? null;
   }
 
-  formResetCallback(): void {
-    this.touched = false;
+  override formResetCallback(): void {
     this.catalogEditing.resetValue();
-    // `resetValue()` short-circuits when the live value already equals the default, so republish
-    // custom states and presentation unconditionally to drop stale `:state(user-invalid)` / `aria-invalid`.
-    this.publishValidityStates();
-    // At once, not with the next render: code that reads the field after the reset sees no error.
-    this.removeAttribute('data-invalid');
-    this.requestUpdate();
+    this.clearInteraction();
   }
-  formStateRestoreCallback(
+
+  override formStateRestoreCallback(
     state: string | File | FormData | null,
     _mode?: 'restore' | 'autocomplete',
   ): void {
     this.catalogEditing.restoreState(state);
+    this.clearInteraction();
   }
-  formDisabledCallback(disabled: boolean): void {
-    this.formDisabledChanged(disabled);
+
+  /** Clears the error look at once, not with the next render, so code that reads the field after a
+   *  reset or a restore sees no error. */
+  private clearInteraction(): void {
+    this.setInteracted(false);
+    this.removeAttribute('data-invalid');
   }
 
   protected get supportingState(): FormControlSupportingState {
@@ -537,7 +402,6 @@ export abstract class LyraCatalogPickerElement<
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncCatalogDescription();
-    this.updateValidity();
     this.catalogEditing.connected(this.hasUpdated);
   }
 
@@ -557,15 +421,22 @@ export abstract class LyraCatalogPickerElement<
     this.catalogEditing.adopted();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    // The server cannot see fieldset disablement. Hydration adopts its attributes, so the
+    // combobox, trigger and optional preview button need the inherited state on first paint.
+    if (this.hydratingServerShadow && this.effectiveDisabled) {
+      for (const control of this.renderRoot.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
+        control.disabled = true;
+      }
+    }
+    super.firstUpdated(changed);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncCatalogDescription(this.controlId);
     this.catalogEditing.updated(this.shouldRepositionPopup(changed));
-    if (changed.has('readonly')) this.updateValidity();
     this.toggleAttribute('data-invalid', this.showsInvalid);
-    // Unconditional so the first update also publishes `optional`/`valid` (or `required`/`invalid`)
-    // and `data-invalid` never goes stale when `disabled`, fieldset state, or `customError` flips.
-    this.publishValidityStates();
     this.catalogEditing.suppressControlEvents = false;
     this.finishModeFocus(`${this.idPrefix}-mode-focus`);
   }
@@ -860,8 +731,4 @@ export abstract class LyraCatalogPickerElement<
       ${this.closedMode ? this.renderClosed() : this.renderFreeText()}
     </div>`;
   }
-
-  /** The associated form, including an explicit external form owner. */
-  get form(): HTMLFormElement | null { return getFormOwner(this.formInternals); }
-  set form(owner: FormOwnerValue) { setFormOwner(this, owner); }
 }

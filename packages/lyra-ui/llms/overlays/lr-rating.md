@@ -8,10 +8,9 @@ submission, validity and the `user-*` custom states applies to it.
 Readonly transitions synchronize validity and `aria-invalid` in the same completed update. Form
 reset restores the independent `default-value` rather than the live `value` attribute.
 
-It is form-associated through `ElementInternals` directly rather than through the shared
-`FormAssociated` mixin, whose reflected `value` attribute is the reset default: here the `value`
-content attribute and IDL property both control the live score, while `defaultValue` and its
-`default-value` attribute independently own the reset target that `form.reset()` restores. The
+The shared `FormAssociated` mixin uses a numeric adapter for this field. Both the `value` attribute
+and the property control the live score. The `defaultValue` property and its `default-value`
+attribute set the score that `form.reset()` restores. The
 submitted entry is the clamped value stringified (`"0"` while unrated), and `required` reports
 `valueMissing` until a rating above zero is set. It is deliberately a bare form primitive with no
 `hint`/`errorText` chrome (no `hint`/`error` slots or `form-control`/`hint`/`error` parts); describe
@@ -33,6 +32,14 @@ associated external label focuses the host-owned slider without changing its val
 not fit its allocation, the symbols wrap and retain their order from the inline start. Set `with-label`
 (`withLabel`, default false) to display the supplied
 `label` above the symbols. The visible text exposes the `label` CSS part.
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) positions the label.
+Use `'start'` for an inline-start column, sized by `--lr-form-control-label-inline-size`,
+`--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; the rating then
+fills the inline size of its container like a form field. See
+[Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
+`labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) with `'hidden'`
+removes the visible label and keeps it as the accessible name. Neither shows a label without
+`with-label`.
 
 Set `clearable` (default false) to clear a rating by clicking the selected value again or pressing
 Delete or Backspace. Clearing proposes zero through `lr-change-request` and emits the usual

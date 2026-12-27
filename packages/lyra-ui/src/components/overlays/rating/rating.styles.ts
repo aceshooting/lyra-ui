@@ -49,6 +49,24 @@ export const styles = css`
     font-size: var(--lr-font-size-m);
     overflow-wrap: anywhere;
   }
+  /* The host carries the accessible name, so a hidden label needs no visually hidden box. */
+  :host([label-display='hidden']) [part='label'] {
+    display: none;
+  }
+  /* label-placement="start": the shared label-column arithmetic (internal/form-control/chrome.styles.ts)
+     applied to the host's own row, since the rating has no wrapper element. */
+  :host([label-placement='start']) {
+    --_lr-label-collapse: var(--lr-form-control-label-collapse-inline-size, var(--lr-size-20rem));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--lr-form-control-label-gap, var(--lr-space-m));
+  }
+  :host([label-placement='start']) [part='label'] {
+    flex: 0 0 var(--lr-form-control-label-inline-size, 30%);
+    min-inline-size: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, 100%);
+    max-inline-size: 100%;
+  }
   [part~="base"] {
     display: inline-flex;
     flex-wrap: wrap;

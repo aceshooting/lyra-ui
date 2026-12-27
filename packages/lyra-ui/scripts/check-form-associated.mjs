@@ -305,7 +305,7 @@ function programOf(code) {
  * deeply composed (`extends Outer(FormAssociated(Base))`), or through a local alias of either
  * (`const Base = FormAssociated(LyraElement); export class X extends Base`).
  */
-export function inheritsFrom(code, providers) {
+export function inheritsFrom(code, providers, classes = classesOf(programOf(code))) {
   const program = programOf(code);
   const aliases = mixinAliases(program);
   const seen = new Set();
@@ -315,7 +315,7 @@ export function inheritsFrom(code, providers) {
     seen.add(name);
     return (aliases.get(name) ?? []).some(provides);
   };
-  return classesOf(program).some((classNode) => superclassNames(classNode.superClass).some(provides));
+  return classes.some((classNode) => superclassNames(classNode.superClass).some(provides));
 }
 
 /** Top-level exported binding names, used to publish a file's declarations as validity providers. */
@@ -413,13 +413,14 @@ const FORM_CRITICAL_FIELDS = ['name', 'required', 'disabled'];
  *
  * @param {string} source raw file text (comments included -- rule (c) strips them itself).
  * @param {{ file?: string, component?: string, validityProviders?: Set<string>,
- *          handRolledAllowlist?: Set<string> | null, requireLabelSupport?: boolean }} [options]
+ *          mixinProviders?: Set<string>, handRolledAllowlist?: Set<string> | null, requireLabelSupport?: boolean }} [options]
  * @returns {{ formAssociated: boolean, handRolledFormValue: boolean, violations: Array<{ component: string, file: string, rule: string, message: string }> }}
  */
 export function findFormAssociatedViolations(source, options = {}) {
   const {
     file = 'fixture.class.ts',
     component,
+    mixinProviders = SHARED_FORM_ASSOCIATED_MIXINS,
     validityProviders = DEFAULT_VALIDITY_PROVIDERS,
     formResetProviders = DEFAULT_FORM_RESET_PROVIDERS,
     styleSources = [],
@@ -431,7 +432,7 @@ export function findFormAssociatedViolations(source, options = {}) {
 
   const code = stripComments(source);
   const isDirectFormAssociated = /static\s+formAssociated\s*=\s*true\b/.test(code);
-  const isMixinConsumer = usesSharedFormAssociatedMixin(code);
+  const isMixinConsumer = inheritsFrom(code, mixinProviders);
   if (!isDirectFormAssociated && !isMixinConsumer) {
     return { formAssociated: false, handRolledFormValue: false, violations: [] };
   }
@@ -543,7 +544,7 @@ export function findFormAssociatedViolations(source, options = {}) {
   // backlog is frozen. A submitter carries a `value` only so the pressed button serialises, and is
   // exempt for the same reason it is exempt from rules (c) and (e).
   const handRolledFormValue =
-    carriesValue && !isSubmitter && !usesSharedFormAssociatedMixin(code);
+    carriesValue && !isSubmitter && !isMixinConsumer;
   if (handRolledFormValue && handRolledAllowlist && !handRolledAllowlist.has(file)) {
     add(
       'f',
@@ -651,17 +652,45 @@ function importedStyleSources(classFile) {
   return sources;
 }
 
+/** Shared component bases live outside the registration classes. Check the base itself and
+ *  any concrete class inheriting its synchronous form accessors. */
+export function formComponentSources(files, read = file => readFileSync(file, 'utf8')) {
+  const mixinProviders = new Set(SHARED_FORM_ASSOCIATED_MIXINS);
+  const classFiles = files.filter(file => {
+    if (file.endsWith('.class.ts')) return true;
+    const source = read(file);
+    if (!/\b(?:Checked)?FormAssociated\b|\bformAssociated\b/.test(source)) return false;
+    const code = stripComments(source);
+    if (!usesSharedFormAssociatedMixin(code)) {
+      return classesOf(programOf(code)).some(cls => cls.body.body.some(member =>
+        member.static && memberName(member) === 'formAssociated' && member.value?.value === true));
+    }
+    for (const statement of programOf(code).body) {
+      const cls = statement.type === 'ExportNamedDeclaration' && statement.declaration;
+      if (cls?.type === 'ClassDeclaration' && cls.id && inheritsFrom(code, SHARED_FORM_ASSOCIATED_MIXINS, [cls])) {
+        mixinProviders.add(cls.id.name);
+      }
+    }
+    return true;
+  });
+  return { classFiles, mixinProviders };
+}
+
 /** Scans the whole package and reports. Kept behind a main guard so the self-test can import the
  *  rules above without the scan running (and setting an exit code) as an import side effect. */
 export function main() {
   const sourceFiles = walk(srcRoot)
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.endsWith('.d.ts'))
     .sort();
-  const classFiles = sourceFiles.filter(
-    (file) => file.endsWith('.class.ts') && file.startsWith(componentsRoot),
+  const { classFiles, mixinProviders } = formComponentSources(
+    sourceFiles.filter(file => file.startsWith(componentsRoot)),
   );
   const validityProviders = collectValidityProviders(sourceFiles);
   const formResetProviders = collectFormResetProviders(sourceFiles);
+  for (const base of mixinProviders) {
+    validityProviders.add(base);
+    formResetProviders.add(base);
+  }
 
   const violations = [];
   let scannedFormAssociated = 0;
@@ -675,6 +704,7 @@ export function main() {
     const styleSources = importedStyleSources(file);
     const result = findFormAssociatedViolations(source, {
       file: relPath,
+      mixinProviders,
       validityProviders,
       formResetProviders,
       styleSources,
@@ -696,6 +726,7 @@ export function main() {
       stalePending.has(relPath) &&
       findFormAssociatedViolations(source, {
         file: `${relPath}#pending-recheck`,
+        mixinProviders,
         validityProviders,
         formResetProviders,
         styleSources,

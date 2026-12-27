@@ -29,8 +29,12 @@ import {
 import { reflectAttribute } from '../../../internal/form-control-controller-core.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
+  labelDisplayConverter,
+  labelPlacementConverter,
   normalizeSize,
   requiredSizeConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
   type LyraSize,
   type LyraSizeStep,
 } from '../../../internal/variants.js';
@@ -72,6 +76,8 @@ const NON_HOST_SEMANTIC_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   'hoverValue',
   'hovering',
   'withLabel',
+  'labelDisplay',
+  'labelPlacement',
   'clearable',
   'precision',
   'defaultValue',
@@ -159,7 +165,8 @@ const ratingFormValueAdapter: FormValueAdapter<number> = {
  * The shadow symbol row is presentational chrome, so host ARIA customization cannot create a
  * second competing slider.
  *
- * Set `with-label` to display the supplied `label` above the symbols. With `clearable`, clicking
+ * Set `with-label` to display the supplied `label` above the symbols, or beside them with
+ * `label-placement="start"`. With `clearable`, clicking
  * the selected value again or pressing Delete or Backspace proposes zero through the usual change request.
  *
  * Readonly transitions synchronize validity and aria-invalid in the same completed update. Form reset restores the independent default-value rather than the live value attribute.
@@ -223,6 +230,12 @@ const ratingFormValueAdapter: FormValueAdapter<number> = {
  * @cssprop [--lr-rating-active-color=color-mix(in oklab, var(--lr-rating-empty-color, var(--symbol-color, var(--lr-color-border-strong))), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed-symbol color. Set it independently of
  *   `--lr-rating-empty-color` to recolor the pressed state without changing resting or hover
  *   symbols.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap=var(--lr-space-m)] - Column gap between the label and the
+ *   symbols while `label-placement="start"`.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the symbols.
  * @cssprop [--symbol-color=var(--lr-rating-empty-color,var(--lr-color-border))] - Compatibility
  * alias for the inactive symbol color. `--lr-rating-empty-color` wins when both are set.
  * @cssprop [--symbol-color-active=var(--lr-rating-fill,var(--lr-color-warning))] - Compatibility
@@ -295,6 +308,24 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
   @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Display the supplied label above the symbols. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
+  /**
+   * Whether the label that `with-label` displays is on screen. `hidden` removes it visually and keeps
+   * it as the accessible name. Reflected so styles and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
+  labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Where the label that `with-label` displays sits: `top` (default) above the symbols, or `start` in
+   * an inline-start column of `--lr-form-control-label-inline-size`. The rating then fills the inline
+   * size of its container, like a form field. Below `--lr-form-control-label-collapse-inline-size` the
+   * label returns above the symbols. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Clear the value by clicking the selected value again or pressing Delete or Backspace. */
   @property({ type: Boolean }) clearable = false;
   /** Visual density; changes the private fallback behind `--lr-rating-size`. An inherited or
