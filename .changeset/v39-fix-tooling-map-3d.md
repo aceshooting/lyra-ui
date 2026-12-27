@@ -27,3 +27,5 @@
 `lyra-ui-migrate --origin=lyra-v38` names the right new text key when a date-time field and a phone field in one file both set `valueInvalid`, and no longer reports an Angular `[clearable]` binding on `lr-input` as a selector.
 
 `lr-map`: a coordinate menu that could not be loaded no longer leaves an error on the map after `coordinate-menu` is turned off.
+
+`lyra-ui-migrate --origin=lyra-v38` reports far fewer places that need no work. Row reuse in `lr-table`, unmounted rows in `lr-tree` and `lr-file-tree`, the row height of `lr-data-grid` and the separator of `lr-time-strip` are reported where code depends on them, not at every binding of the data. The renamed default `variant` of `lr-alert`, `lr-menu-item` and `lr-dropdown-item` is reported only where it is read. `streaming-render="plain"` is added to Markdown and streaming text only where `streaming` is set. A listener on a variable that holds a known element is judged by that element, and an event name in a sentence is not reported.

@@ -296,6 +296,7 @@ export function migrateFiles({
     );
     const blockedLocalMigrations = new Set();
     const constructedEvents = new Set();
+    const scriptedDefaults = new Set();
     for (const [file, original] of originals) {
       const analysis = migrateText(original, contract, {
         file: reportPathName(file, cwd),
@@ -303,6 +304,7 @@ export function migrateFiles({
       });
       for (const key of analysis.blockedLocalMigrations) blockedLocalMigrations.add(key);
       for (const name of analysis.constructedEvents ?? []) constructedEvents.add(name);
+      for (const key of analysis.scriptedDefaults ?? []) scriptedDefaults.add(key);
     }
 
     const changes = [];
@@ -315,6 +317,7 @@ export function migrateFiles({
         origin,
         blockedLocalMigrations,
         constructedEvents,
+        scriptedDefaults,
       });
       changes.push(...result.changes);
       warnings.push(...result.warnings);

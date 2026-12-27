@@ -1,6 +1,6 @@
 // What the Lyra rename profile reads out of a text: string literals, selectors, elements and template bindings.
 
-import { VOID_HTML_TAGS, camelCase, findTagEnd, kebabCase, openingTagBraceGroups, parseTagAttributes } from './migration-analysis.mjs';
+import { VOID_HTML_TAGS, camelCase, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
 import { closingBracket, quotedEnd } from './migration-lexer.mjs';
 import { argumentRanges, staticStrings, unwrappedRange } from './migration-static-values.mjs';
 
@@ -281,6 +281,96 @@ export function listenerCalls(text, inComment) {
   return calls;
 }
 
+/**
+ * The Lyra element that a listener call starting at `offset` is made on, when its receiver is a variable
+ * that the file sets once, from a call that names the element or from the id of one element in the file.
+ */
+export function receiverTag(text, offset, openingTokens) {
+  const receiver = receiverBefore(text, offset);
+  if (!receiver || !/^[A-Za-z_$][\w$]*[?!]?$/.test(receiver)) return null;
+  const name = regexEscape(receiver.replace(/[?!]$/, ''));
+  const assigned = [...text.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*(?::[^=;\\n]+)?=(?![=>])\\s*`, 'g'))];
+  // A parameter, a loop variable or a destructured name can be another element.
+  const bound = new RegExp([
+    `(?<!\\b(?:if|while|switch)\\s*)\\((?:[^()]*,)?\\s*${name}\\s*(?:[?:,=][^()]*)?\\)\\s*(?::[^={]+)?(?:=>|\\{)`,
+    `(?<![\\w$.])${name}\\s*=>`,
+    `(?<![\\w$.])${name}\\s+(?:of|in)\\b`,
+    `[{[,]\\s*${name}\\s*[,}\\]][^;(){}]*=(?![=>])`,
+  ].join('|'));
+  if (assigned.length !== 1 || bound.test(text)) return null;
+  if (!/\b(?:const|let|var)\s+$/.test(text.slice(Math.max(0, assigned[0].index - 12), assigned[0].index))) return null;
+  const value = text.slice(assigned[0].index + assigned[0][0].length);
+  const called = /^(?:document|this|[A-Za-z_$][\w$]*)(?:\s*\.\s*(?:shadowRoot|renderRoot)\s*[?!]?)?\s*\.\s*(?:querySelector|createElement|getElementById)\s*(?:<[^>\n]+>)?\(\s*(['"`])([^'"`\n]+)\1\s*\)\s*(?:!|as\s[^;\n]+)?\s*(?:;|\n|$)/.exec(value);
+  if (!called) return null;
+  const byId = /\.\s*getElementById\b/.test(called[0]) ? called[2] : /^#([\w-]+)$/.exec(called[2])?.[1];
+  if (byId === undefined) return /^(lr-[a-z0-9-]+)(?:[#.[:][^\s,>+~]*)?$/.exec(called[2])?.[1] ?? null;
+  const owners = openingTokens.filter((token) => parseTagAttributes(text, token).some((attribute) => attribute.rawName === 'id' && attribute.value === byId));
+  return owners.length === 1 && /^lr-/i.test(owners[0].tag) ? owners[0].tag.toLowerCase() : null;
+}
+
+/**
+ * Offsets where code uses `name`: a custom property, an element that it queries or styles inside another of
+ * its kind, or a member of an element other than
+ * the class around it. `shadowRoot.activeElement` only asks for the focus.
+ */
+function usesOf(text, name, inComment) {
+  if (name.startsWith('lr-')) {
+    const query = `\\b(?:querySelector(?:All)?|closest|getElementsByTagName)\\s*(?:<[^()\\n]*>)?\\(\\s*['"\`][^'"\`\\n]*?(?<![\\w-])`;
+    const nested = `(?<![\\w<-])${name}(?![\\w-])[^,{}<;'"\`]*?[\\s>]`;
+    return [...text.matchAll(new RegExp(`(?:${query}|${nested})(${name})(?![\\w-])`, 'g'))]
+      .map((match) => match.index + match[0].length - name.length).filter((offset) => !inComment(offset));
+  }
+  const pattern = name.startsWith('--')
+    ? new RegExp(`(?<![\\w-])${name}(?![\\w-])`, 'g')
+    : new RegExp(`(?<=[\\w$)\\]!?]\\s*\\.\\s*)(?<!(?<![\\w$.])this\\s*[!?]?\\s*\\.\\s*)${name}(?![\\w$]|\\s*[?!]?\\s*\\.\\s*activeElement\\b)`, 'g');
+  return [...text.matchAll(pattern)].map((match) => match.index).filter((offset) => !inComment(offset));
+}
+
+/** Whether a script sets the attribute or property `name` of an element, other than of the class around it. */
+function setsMember(text, name, inComment) {
+  const pattern = new RegExp(
+    `(?<=[\\w$)\\]])(?<!(?<![\\w$.])this)\\s*(?:\\?\\.|!?\\.)\\s*(?:${camelCase(name)}\\s*=(?![=>])|(?:set|toggle)Attribute\\s*\\(\\s*(['"\`])${name}\\1)`, 'g');
+  return [...text.matchAll(pattern)].some((match) => !inComment(match.index));
+}
+
+/** The sites that notice a change of an entry with `reliesOn`, in a file that uses its component. */
+export function reliedOnSites(text, entries, mentioned, inComment) {
+  const relied = entries.filter(({ reliesOn }) => reliesOn);
+  return relied.flatMap((entry) => entry.reliesOn.flatMap((name) => {
+    // A Lyra custom property names its component itself, and so does an element such as `lr-tree-item`
+    // when the file uses no component that contains it.
+    const named = name.startsWith('--lr-') || (name.startsWith(`${entry.tag}-`) &&
+      !relied.some((other) => mentioned.has(other.tag) && other.reliesOn.includes(name)));
+    return named || mentioned.has(entry.tag) ? usesOf(text, name, inComment).map((offset) => ({ entry, offset })) : [];
+  }));
+}
+
+/**
+ * The defaults with `when` whose attribute a script in `text` sets, as `tag attribute`: `here` for the elements of
+ * this file, `elsewhere` for those of any scanned file. A file without such an element sets it on the component
+ * that it names, such as an imported type, and on any when it names none.
+ */
+export function scriptedDefaults(text, defaults, mentioned, openingTokens, inComment) {
+  const here = new Set();
+  const elsewhere = new Set();
+  const markup = new Set(openingTokens.map((token) => token.tag.toLowerCase()));
+  for (const when of new Set(defaults.flatMap((entry) => entry.when ?? []))) {
+    if (!setsMember(text, when, inComment)) continue;
+    const tags = defaults.filter((entry) => entry.when === when).map(({ tag }) => tag);
+    const own = tags.filter((tag) => markup.has(tag));
+    const named = tags.filter((tag) => mentioned.has(tag));
+    const [target, reached] = own.length ? [here, own] : [elsewhere, named.length ? named : tags];
+    for (const tag of reached) target.add(`${tag} ${when}`);
+  }
+  return { here, elsewhere };
+}
+
+/** Whether the element binds the attribute or property `name`, or may do so through a spread or a computed name. */
+export function maySet(text, token, bound, name) {
+  return bound.has(name) || openingTagBraceGroups(text, token).some(({ body }) => !/^[A-Za-z_$][\w$]*$/.test(body)) ||
+    parseTagAttributes(text, token).some(({ rawName }) => /^(?:v-bind$|(?:v-bind:|:)\[|\$\{(?!\s*ref\s*\())/.test(rawName));
+}
+
 // A receiver that ends in a call which names its element: `document.querySelector('lr-x')`.
 const SELECTED = /\b(?:querySelector|closest|createElement)\s*\(\s*(['"`])([A-Za-z][\w-]*)\1\s*\)!?$/;
 const ASSIGNED_MEMBER =
@@ -320,4 +410,68 @@ export function constructedEventNames(text, inComment) {
     for (const { value } of (name && staticStrings(text, ...name)) ?? []) if (/^lr-[a-z0-9-]+$/.test(value ?? '')) names.add(value);
   }
   return names;
+}
+
+const REVIEW_ACKNOWLEDGEMENT = /lyra-migrate-reviewed:\s*([^\n]*)/g;
+const ACKNOWLEDGEMENT_TOKEN = /^([A-Z][A-Z0-9_]*):(\S+)$/;
+const DEFAULT_SLOT_LABEL = '#default';
+
+export const ackName = (member) => (member === '' ? DEFAULT_SLOT_LABEL : String(member));
+
+/**
+ * Acknowledgement comments. A `lyra-migrate-reviewed: CODE:name` token covers the comment's own
+ * lines; a comment alone on its line (a JSX `{/* ... *\/}` counts) also covers the next line; and a
+ * comment followed only by whitespace and an opening tag covers every line of that tag, so a
+ * reviewed element whose attributes wrap still takes a single comment.
+ */
+export function scanReviewAcknowledgements(text, ignoredRanges, starts, openingTokens) {
+  const tokenAt = new Map(openingTokens.map((token) => [token.start, token]));
+  const records = [];
+  const byLine = new Map();
+  const cover = (line, record) => {
+    const list = byLine.get(line) ?? [];
+    if (!list.includes(record)) list.push(record);
+    byLine.set(line, list);
+  };
+  for (const [start, end] of ignoredRanges) {
+    const body = text.slice(start, end);
+    if (!body.includes('lyra-migrate-reviewed:')) continue;
+    const firstLine = locationAt(starts, start).line;
+    const lastLine = locationAt(starts, Math.max(start, end - 1)).line;
+    let next = end;
+    while (next < text.length && /[\s}]/.test(text[next])) next += 1;
+    const followingTag = tokenAt.get(next);
+    const standalone = /^\s*\{?\s*$/.test(text.slice(starts[firstLine - 1], start));
+    for (const match of body.matchAll(REVIEW_ACKNOWLEDGEMENT)) {
+      const tokens = match[1].replace(/(?:\*\/|--!?>)[\s\S]*$/, '').split(/[\s,]+/).filter(Boolean);
+      const record = {
+        offset: start + match.index,
+        entries: tokens.map((token) => {
+          const parsed = ACKNOWLEDGEMENT_TOKEN.exec(token);
+          return { token, code: parsed?.[1] ?? null, name: parsed?.[2] ?? null, used: false };
+        }),
+      };
+      records.push(record);
+      for (let line = firstLine; line <= lastLine; line += 1) cover(line, record);
+      if (standalone) cover(lastLine + 1, record);
+      if (followingTag) {
+        const tagLast = locationAt(starts, followingTag.end).line;
+        for (let line = locationAt(starts, followingTag.start).line; line <= tagLast; line += 1) cover(line, record);
+      }
+    }
+  }
+  return {
+    consume(line, code, member) {
+      const name = ackName(member);
+      for (const record of byLine.get(line) ?? []) {
+        const entry = record.entries.find((candidate) => candidate.code === code && candidate.name === name);
+        if (entry) {
+          entry.used = true;
+          return true;
+        }
+      }
+      return false;
+    },
+    unused: () => records.flatMap((record) => record.entries.filter((entry) => !entry.used).map((entry) => ({ offset: record.offset, entry }))),
+  };
 }

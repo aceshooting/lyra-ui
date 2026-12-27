@@ -354,8 +354,8 @@ test('a JSX expression on a lowercase name reaches the property, in every origin
     ['lyra-v21', 'lr-thread-list', 'size'],
     ['lyra-v26', 'lr-context-inspector', 'label'],
     ['lyra-v32', 'lr-token-input', 'delimiter'],
-    ['lyra-v38', 'lr-table', 'rows'],
-    ['lyra-v38', 'lr-tree', 'data'],
+    ['lyra-v38', 'lr-drilldown-panel', 'path'],
+    ['lyra-v38', 'lr-code-block', 'highlights'],
   ];
   for (const [origin, tag, name] of reported) {
     const jsx = run(origin, `const el = <${tag} ${name}={value} />;`, 'a.tsx');

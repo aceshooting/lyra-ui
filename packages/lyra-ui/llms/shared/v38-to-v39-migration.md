@@ -30,12 +30,15 @@ spells out. Three things need your attention:
 
 - **Renamed attributes and properties** such as `show-handle` keep working until 41.0.0. Removed events do
   not: an old listener is never called, so its `preventDefault()` silently stops protecting anything.
-- **The tool keeps old defaults.** Where the attribute is missing it adds `streaming-render="plain"`,
-  `links="off"`, `protocol="legacy"` or `appearance="filled-outlined"`. Remove what you do not need: the new
+- **The tool keeps old defaults.** Where the attribute is missing it adds `streaming-render="plain"` (on Markdown
+  and streaming text only if `streaming` is set), `links="off"`, `protocol="legacy"` or `appearance="filled-outlined"`. Remove what you do not need: the new
   defaults render Markdown while it streams, make safe document links usable through `lr-link-activate`,
   speak the public MCP Apps protocol and match the look of `lr-input`. If any scanned file reaches such an
   element through a variable, the tool adds nothing for that tag and reports `MAPPING_REVIEW_BLOCKED` at each
   place. Add the attribute there yourself if you want the earlier behavior.
+- **It reports a few changes only where your code can notice them.** Reused rows of `lr-table` are reported
+  where a file that uses it reads its `shadowRoot`, unmounted rows of a large `lr-tree` or `lr-file-tree` where
+  you query `lr-tree-item` or print. A test helper that finds rows in another way is yours to check.
 - **It does not add `without-images="false"`** to `lr-agent-workspace`, whose built-in messages no longer load
   images. Add it only if you trust the messages.
 

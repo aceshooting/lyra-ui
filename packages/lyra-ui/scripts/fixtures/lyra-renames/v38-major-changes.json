@@ -564,17 +564,13 @@
     "entry": "propertyChanges lr-table expandedRowKeys",
     "syntax": "lit",
     "input": "html`<lr-table .expandedRowKeys=${this.keys}></lr-table>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-table selectedRowKeys",
     "syntax": "lit",
     "input": "html`<lr-table .selectedRowKeys=${this.keys}></lr-table>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-table recycleRows",
@@ -588,17 +584,13 @@
     "entry": "propertyChanges lr-tree data",
     "syntax": "lit",
     "input": "html`<lr-tree .data=${this.value}></lr-tree>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:data"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-file-tree nodes",
     "syntax": "lit",
     "input": "html`<lr-file-tree .nodes=${this.value}></lr-file-tree>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:nodes"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-agent-workspace streamingRender",
@@ -2257,15 +2249,15 @@
   {
     "entry": "defaults lr-markdown streaming-render",
     "syntax": "html",
-    "input": "<lr-markdown></lr-markdown>",
-    "expected": "<lr-markdown streaming-render=\"plain\"></lr-markdown>",
+    "input": "<lr-markdown streaming></lr-markdown>",
+    "expected": "<lr-markdown streaming streaming-render=\"plain\"></lr-markdown>",
     "reports": []
   },
   {
     "entry": "defaults lr-markdown-core streaming-render",
     "syntax": "html",
-    "input": "<lr-markdown-core></lr-markdown-core>",
-    "expected": "<lr-markdown-core streaming-render=\"plain\"></lr-markdown-core>",
+    "input": "<lr-markdown-core streaming></lr-markdown-core>",
+    "expected": "<lr-markdown-core streaming streaming-render=\"plain\"></lr-markdown-core>",
     "reports": []
   },
   {
@@ -2278,15 +2270,15 @@
   {
     "entry": "defaults lr-streaming-text streaming-render",
     "syntax": "html",
-    "input": "<lr-streaming-text></lr-streaming-text>",
-    "expected": "<lr-streaming-text streaming-render=\"plain\"></lr-streaming-text>",
+    "input": "<lr-streaming-text streaming></lr-streaming-text>",
+    "expected": "<lr-streaming-text streaming streaming-render=\"plain\"></lr-streaming-text>",
     "reports": []
   },
   {
     "entry": "defaults lr-streaming-text-core streaming-render",
     "syntax": "html",
-    "input": "<lr-streaming-text-core></lr-streaming-text-core>",
-    "expected": "<lr-streaming-text-core streaming-render=\"plain\"></lr-streaming-text-core>",
+    "input": "<lr-streaming-text-core streaming></lr-streaming-text-core>",
+    "expected": "<lr-streaming-text-core streaming streaming-render=\"plain\"></lr-streaming-text-core>",
     "reports": []
   },
   {
@@ -2519,9 +2511,7 @@
     "entry": "propertyChanges lr-data-grid columns",
     "syntax": "lit",
     "input": "html`<lr-data-grid .columns=${this.cols}></lr-data-grid>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:columns"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-data-grid dataSource",
@@ -2663,17 +2653,13 @@
     "entry": "propertyChanges lr-table rows",
     "syntax": "lit",
     "input": "html`<lr-table .rows=${this.rows}></lr-table>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:rows"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-time-strip segments",
     "syntax": "lit",
     "input": "html`<lr-time-strip .segments=${this.segments}></lr-time-strip>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:segments"
-    ]
+    "reports": []
   },
   {
     "entry": "retiredEvents lr-tool-result-view lr-error",
@@ -3826,17 +3812,13 @@
     "entry": "propertyChanges lr-alert variant",
     "syntax": "lit",
     "input": "html`<lr-alert .variant=${this.tone}></lr-alert>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:variant"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-menu-item variant",
     "syntax": "lit",
     "input": "html`<lr-menu-item .variant=${this.tone}></lr-menu-item>`;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:variant"
-    ]
+    "reports": []
   },
   {
     "entry": "detailChanges lr-action-bar lr-clear",
@@ -6506,9 +6488,7 @@
     "entry": "propertyChanges lr-data-grid columns",
     "syntax": "react",
     "input": "const el = <lr-data-grid columns={value} />;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:columns"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-data-grid columns",
@@ -6576,9 +6556,7 @@
     "entry": "propertyChanges lr-file-tree nodes",
     "syntax": "react",
     "input": "const el = <lr-file-tree nodes={value} />;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:nodes"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-file-tree nodes",
@@ -6632,9 +6610,7 @@
     "entry": "propertyChanges lr-table rows",
     "syntax": "react",
     "input": "const el = <lr-table rows={value} />;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:rows"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-table rows",
@@ -6646,9 +6622,7 @@
     "entry": "propertyChanges lr-time-strip segments",
     "syntax": "react",
     "input": "const el = <lr-time-strip segments={value} />;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:segments"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-time-strip segments",
@@ -6660,9 +6634,7 @@
     "entry": "propertyChanges lr-tree data",
     "syntax": "react",
     "input": "const el = <lr-tree data={value} />;",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:data"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-tree data",
@@ -6932,9 +6904,7 @@
     "entry": "propertyChanges lr-dropdown-item variant",
     "syntax": "html",
     "input": "<lr-dropdown-item variant=\"default\">X</lr-dropdown-item>",
-    "reports": [
-      "PROPERTY_CHANGE_REVIEW:variant"
-    ]
+    "reports": []
   },
   {
     "entry": "propertyChanges lr-dropdown-item variant",
@@ -7518,5 +7488,251 @@
     "reports": [
       "PROPERTY_CHANGE_REVIEW:dataSource"
     ]
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table');\ntable.rows = rows;\nconst row = table.shadowRoot.querySelector('tbody tr');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:rows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "ts",
+    "input": "const row = this.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector('tr');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:rows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "ts",
+    "input": "this.shadowRoot.querySelector('lr-table').rows = rows;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "ts",
+    "input": "const other = document.querySelector('lr-badge').shadowRoot;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "ts",
+    "input": "const items = document.querySelector('lr-tree').querySelectorAll('lr-tree-item');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "lit",
+    "input": "html`<lr-tree .data=${this.value}></lr-tree>`; window.print();",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-tree nodes",
+    "syntax": "ts",
+    "input": "const items = document.querySelector('lr-file-tree').shadowRoot.querySelectorAll('lr-tree-item');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:nodes",
+      "PROPERTY_CHANGE_REVIEW:nodes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-tree nodes",
+    "syntax": "lit",
+    "input": "html`<lr-file-tree .nodes=${this.value}></lr-file-tree>`; window.print();",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:nodes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid columns",
+    "syntax": "css",
+    "input": "lr-data-grid { --row-height: 32px; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:columns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid columns",
+    "syntax": "css",
+    "input": "lr-table { --row-height: 32px; }",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-time-strip segments",
+    "syntax": "css",
+    "input": ":root { --lr-time-strip-segment-separator: 1px solid; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:segments"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "ts",
+    "input": "if (document.querySelector('lr-dropdown-item').variant === 'default') run();",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "ts",
+    "input": "const tone = document.querySelector('lr-menu-item').variant;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-menu-item').getAttribute('variant');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "ts",
+    "input": "const el = document.querySelector('lr-menu-item'); el.variant = 'danger'; el.setAttribute('variant', 'danger');",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "ts",
+    "input": "const tone = document.querySelector('lr-alert').variant;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-alert').getAttribute('variant');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "ts",
+    "input": "const el = document.querySelector('lr-alert'); el.variant = 'danger'; el.setAttribute('variant', 'danger');",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); if (table.expandedRowKeys.has(id)) table.expandedRowKeys = [];",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); if (table.selectedRowKeys.has(id)) table.selectedRowKeys = [];",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown></lr-markdown>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown-core streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown-core></lr-markdown-core>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-streaming-text streaming-render",
+    "syntax": "html",
+    "input": "<lr-streaming-text></lr-streaming-text>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-streaming-text-core streaming-render",
+    "syntax": "html",
+    "input": "<lr-streaming-text-core></lr-streaming-text-core>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "lit",
+    "input": "html`<lr-markdown .streaming=${this.busy}></lr-markdown>`;",
+    "expected": "html`<lr-markdown .streaming=${this.busy} streaming-render=\"plain\"></lr-markdown>`;",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown id=\"a\"></lr-markdown><script>document.getElementById('a').streaming = true;</script>",
+    "expected": "<lr-markdown id=\"a\" streaming-render=\"plain\"></lr-markdown><script>document.getElementById('a').streaming = true;</script>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-change",
+    "syntax": "html",
+    "input": "<lr-switch id=\"s\"></lr-switch><script>const s = document.getElementById('s'); s.addEventListener('lr-change', save);</script>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-change",
+    "syntax": "html",
+    "input": "<lr-tree-select id=\"s\"></lr-tree-select><script>const s = document.getElementById('s'); s.addEventListener('lr-change', save);</script>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-change",
+    "syntax": "ts",
+    "input": "const s = document.querySelector('lr-switch'); list.forEach((s) => s.addEventListener('lr-change', save));",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-change",
+      "NAME_GAINED_OWNER_REVIEW:lr-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-change",
+    "syntax": "ts",
+    "input": "const text = 'Emits `lr-change` with the value.';",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "ts",
+    "input": "let active = document.querySelector('lr-table');\nactive = active.shadowRoot?.activeElement;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "ts",
+    "input": "const row = event.target.closest('lr-tree-item'); import('@aceshooting/lyra-ui/components/lr-tree-item.js');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "css",
+    "input": "lr-tree-item lr-tree-item { opacity: 0.8; } lr-tree-item::part(row) { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "html",
+    "input": "<lr-tree><lr-tree-item expanded>A <lr-tree-item>B</lr-tree-item></lr-tree-item></lr-tree>",
+    "reports": []
   }
 ]

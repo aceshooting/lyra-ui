@@ -131,7 +131,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
         `| Component | Attribute | Inserted when absent to keep the ${from} default |`,
         '|---|---|---|',
         ...profile.defaults.filter((entry) => !entry.summary).map((entry) =>
-          `| \`<${entry.tag}>\` | \`${entry.attribute}\` | ${entry.value === true ? `presence \`${entry.attribute}\`` : `\`${entry.attribute}="${escapeCell(entry.value)}"\``} |`),
+          `| \`<${entry.tag}>\` | \`${entry.attribute}\` | ${entry.value === true ? `presence \`${entry.attribute}\`` : `\`${entry.attribute}="${escapeCell(entry.value)}"\``}${entry.when ? ` where \`${entry.when}\` is set` : ''} |`),
         '',
       );
     }
@@ -157,9 +157,14 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
     }
     if (profile.propertyChanges?.length) {
       lines.push(
+        ...(profile.propertyChanges.some((entry) => entry.reads || entry.reliesOn) ? [
+          'A change that most code cannot notice is reported only where it matters: at reads of the property, or',
+          'at each use of the names given in parentheses.',
+          '',
+        ] : []),
         `| Component | Property | Semantic change in ${to} (reported, never rewritten) |`,
         '|---|---|---|',
-        ...profile.propertyChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.property}${entry.method ? '()' : ''}\` | ${escapeCell(entry.summary)} |`),
+        ...profile.propertyChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.property}${entry.method ? '()' : ''}\` | ${escapeCell(entry.summary)}${entry.reads ? ' (reads)' : entry.reliesOn ? ` (${entry.reliesOn.map((name) => `\`${name}\``).join(', ')})` : ''} |`),
         '',
       );
     }

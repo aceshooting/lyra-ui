@@ -294,10 +294,10 @@ The file is `packages/lyra-ui/scripts/fixtures/lyra-renames.json`, schema 1, wit
 |---|---|---|---|
 | `renames` | `tag`, `kind` (`attribute`, `property`, `event`, `part`, `css-property`, `slot`), `from`, `to`, `polarity?` | required | rewrite or report |
 | `reviews` | `tag`, `kind` (any record kind), `name`; `""` is the default slot | required | report with the record's replacement |
-| `defaults` | `tag`, `attribute`, `value` (string, number, `true`) | — | insert where the attribute and its renamed counterpart are both absent |
+| `defaults` | `tag`, `attribute`, `value` (string, number, `true`); optional `when` (attribute that the default depends on) | — | insert where the attribute and its renamed counterpart are both absent, with `when` only if that attribute is set |
 | `detailChanges` | `tag`, `event` (Lyra 22 name), one-line `summary` | — | report listeners |
 | `retiredEvents` (optional) | `tag`, `event` (removed name), `replacement` (current event), one-line `summary` | published policy history, not a current deprecation | report listeners and strings; never rewrite listener reach |
-| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
+| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names); optional `reads: true` (report reads only) or `reliesOn` (report uses of these member names, custom properties or queried elements instead) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
 | `slotContent` | `tag`, `slot`, exactly one of `report` or `allow` (element names), `summary` | — | report matching direct children |
 
 `retiredEvents` may also be omitted by older profiles and runtime projections. Its entries apply

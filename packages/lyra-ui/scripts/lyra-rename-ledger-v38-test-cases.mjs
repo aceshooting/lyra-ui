@@ -136,6 +136,38 @@ test('an empty lyra-v38 profile passes the CLI, the validators and the reference
   }
 });
 
+test('a change is reported where code can notice it', () => {
+  const invalid = (list, extra, pattern) => assertFinding(validateRenameLedgerShape(engineLedger((profile) => {
+    Object.assign(profile[list].find((entry) => !entry.summary || list !== 'defaults'), extra);
+  })), pattern);
+  invalid('propertyChanges', { reads: false }, /reads may only be true/);
+  invalid('propertyChanges', { reliesOn: [] }, /reliesOn must be a non-empty list/);
+  invalid('propertyChanges', { reliesOn: ['shadow root'] }, /reliesOn must be a non-empty list/);
+  invalid('propertyChanges', { reliesOn: ['shadowRoot'], reads: true }, /reliesOn cannot be combined with/);
+  invalid('defaults', { when: 'notAnAttribute' }, /when/);
+  invalid('defaults', { when: 'streaming', summary: 'A default that is only reported.' }, /cannot have a summary/);
+
+  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
+  try {
+    const page = path.join(scratch, 'page.html');
+    const source = '<lr-markdown id="answer"></lr-markdown>\n';
+    fs.writeFileSync(page, source);
+    invoke(`--origin=${ORIGIN}`, page);
+    assert.equal(fs.readFileSync(page, 'utf8'), source, 'nothing streams');
+    const other = path.join(scratch, 'other.html');
+    fs.writeFileSync(other, '<lr-markdown id="b"></lr-markdown><script>document.getElementById("b").streaming = true;</script>\n');
+    invoke(`--origin=${ORIGIN}`, page, other);
+    assert.equal(fs.readFileSync(page, 'utf8'), source, 'the other page streams its own element');
+    assert.match(fs.readFileSync(other, 'utf8'), /streaming-render="plain"/);
+    const script = path.join(scratch, 'page.js');
+    fs.writeFileSync(script, "document.getElementById('answer').streaming = true;\n");
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.match(fs.readFileSync(page, 'utf8'), /streaming-render="plain"/, 'a script in another file streams');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
 test('a release validates with the profiles it was published with, and only with those', () => {
   const check = (count, historicalReleaseMajor) => {
     const ledger = emptyRenameLedger();

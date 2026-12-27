@@ -95,14 +95,14 @@ export function invertedDefaultFixture() {
   return { target, renames };
 }
 
-export function packagedCli(runtimeLedger = ledger, runtimeInventory = inventory, exportDeprecations = []) {
+export function packagedCli(runtimeLedger = ledger, runtimeInventory = inventory, exportDeprecations = [], compatibilityContext = null) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-renames-cli-'));
   const cliDir = path.join(scratch, 'cli');
   fs.mkdirSync(cliDir);
   buildMigrationRuntime(scriptDir, cliDir);
   fs.writeFileSync(
     path.join(cliDir, 'migration-contract.json'),
-    `${JSON.stringify(createMigrationRuntimeInventory(runtimeInventory, { renameLedger: runtimeLedger, exportDeprecations }))}\n`,
+    `${JSON.stringify(createMigrationRuntimeInventory(runtimeInventory, { renameLedger: runtimeLedger, exportDeprecations, compatibilityContext }))}\n`,
   );
   const invoke = (...args) =>
     spawnSync(process.execPath, [path.join(cliDir, 'migrate-wa.mjs'), ...args], { cwd: scratch, encoding: 'utf8' });

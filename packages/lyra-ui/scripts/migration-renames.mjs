@@ -24,6 +24,7 @@ import { invariant } from './migration-contract.mjs';
 import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
 import { ALL_ENTRY, applyGlobals } from './migration-profile-globals.mjs';
 import {
+  ackName,
   attributeEnd,
   attributeStrings,
   bindingForms,
@@ -38,9 +39,14 @@ import {
   listenerCalls,
   markupEventName,
   markupMemberBinding,
+  maySet,
   mentionedTags,
   quotedStringRanges,
+  receiverTag,
+  reliedOnSites,
+  scanReviewAcknowledgements,
   scriptWrites,
+  scriptedDefaults,
 } from './migration-rename-scan.mjs';
 import { assertsType } from './migration-static-values.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
@@ -77,9 +83,6 @@ const DEPRECATED_MEMBER_REVIEW = 'DEPRECATED_MEMBER_REVIEW';
 const DEPRECATED_CONTENT_REVIEW = 'DEPRECATED_CONTENT_REVIEW';
 const RENAME_CONFLICT_REVIEW = 'RENAME_CONFLICT_REVIEW';
 const UNUSED_ACKNOWLEDGEMENT = 'UNUSED_ACKNOWLEDGEMENT';
-const REVIEW_ACKNOWLEDGEMENT = /lyra-migrate-reviewed:\s*([^\n]*)/g;
-const ACKNOWLEDGEMENT_TOKEN = /^([A-Z][A-Z0-9_]*):(\S+)$/;
-const DEFAULT_SLOT_LABEL = '#default';
 const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
 const TAG_API_CALL_BEFORE =
   /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
@@ -94,8 +97,6 @@ const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
 // a same-named property, where "false" is truthy.
 const ATTRIBUTE_SEMANTICS_FILE = /\.(?:html?|xhtml|md|markdown)$/i;
 const LIT_TEMPLATE_FILE = /\.(?:[cm]?[jt]s)$/i;
-
-const ackName = (member) => (member === '' ? DEFAULT_SLOT_LABEL : String(member));
 
 function mergeRanges(ranges) {
   const merged = [];
@@ -156,64 +157,6 @@ function renameIgnoredRanges(text, file) {
     }
   }
   return mergeRanges([...base, ...extra]);
-}
-
-/**
- * Acknowledgement comments. A `lyra-migrate-reviewed: CODE:name` token covers the comment's own
- * lines; a comment alone on its line (a JSX `{/* ... *\/}` counts) also covers the next line; and a
- * comment followed only by whitespace and an opening tag covers every line of that tag, so a
- * reviewed element whose attributes wrap still takes a single comment.
- */
-function scanReviewAcknowledgements(text, ignoredRanges, starts, openingTokens) {
-  const tokenAt = new Map(openingTokens.map((token) => [token.start, token]));
-  const records = [];
-  const byLine = new Map();
-  const cover = (line, record) => {
-    const list = byLine.get(line) ?? [];
-    if (!list.includes(record)) list.push(record);
-    byLine.set(line, list);
-  };
-  for (const [start, end] of ignoredRanges) {
-    const body = text.slice(start, end);
-    if (!body.includes('lyra-migrate-reviewed:')) continue;
-    const firstLine = locationAt(starts, start).line;
-    const lastLine = locationAt(starts, Math.max(start, end - 1)).line;
-    let next = end;
-    while (next < text.length && /[\s}]/.test(text[next])) next += 1;
-    const followingTag = tokenAt.get(next);
-    const standalone = /^\s*\{?\s*$/.test(text.slice(starts[firstLine - 1], start));
-    for (const match of body.matchAll(REVIEW_ACKNOWLEDGEMENT)) {
-      const tokens = match[1].replace(/(?:\*\/|--!?>)[\s\S]*$/, '').split(/[\s,]+/).filter(Boolean);
-      const record = {
-        offset: start + match.index,
-        entries: tokens.map((token) => {
-          const parsed = ACKNOWLEDGEMENT_TOKEN.exec(token);
-          return { token, code: parsed?.[1] ?? null, name: parsed?.[2] ?? null, used: false };
-        }),
-      };
-      records.push(record);
-      for (let line = firstLine; line <= lastLine; line += 1) cover(line, record);
-      if (standalone) cover(lastLine + 1, record);
-      if (followingTag) {
-        const tagLast = locationAt(starts, followingTag.end).line;
-        for (let line = locationAt(starts, followingTag.start).line; line <= tagLast; line += 1) cover(line, record);
-      }
-    }
-  }
-  return {
-    consume(line, code, member) {
-      const name = ackName(member);
-      for (const record of byLine.get(line) ?? []) {
-        const entry = record.entries.find((candidate) => candidate.code === code && candidate.name === name);
-        if (entry) {
-          entry.used = true;
-          return true;
-        }
-      }
-      return false;
-    },
-    unused: () => records.flatMap((record) => record.entries.filter((entry) => !entry.used).map((entry) => ({ offset: record.offset, entry }))),
-  };
 }
 
 function stylesheetRanges(text, file, inComment) {
@@ -378,6 +321,7 @@ export function migrateRenameText(original, contract, options) {
     bareImportEcosystems: new Set(),
     blockedLocalMigrations: new Set(),
     constructedEvents: new Set(),
+    scriptedDefaults: new Set(),
   };
   if (profile.isEmpty) return result;
 
@@ -460,6 +404,8 @@ export function migrateRenameText(original, contract, options) {
       message: `${message} ${hint(code, member)}`,
     }));
   };
+  /** Whether the name that ends at `end` is only assigned to there. */
+  const assigns = (end) => /^\s*=(?![=>])/.test(original.slice(end, end + 64));
   const reviewMessage = (review) => {
     const subject = review.kind === 'component'
       ? `<${review.tag}>`
@@ -470,7 +416,8 @@ export function migrateRenameText(original, contract, options) {
   };
   const reportReview = (offset, review) =>
     warn(offset, { tag: review.tag, member: review.name, code: DEPRECATED_MEMBER_REVIEW, target: review.replacement, message: reviewMessage(review) });
-  const reportPropertyChange = (offset, entry) => warn(offset, {
+  /** `write` marks a site that only sets the property; an entry can leave those out, or name other sites instead. */
+  const reportPropertyChange = (offset, entry, write = false) => (entry.reliesOn || (write && entry.reads)) || warn(offset, {
     tag: entry.tag, member: entry.property, code: 'PROPERTY_CHANGE_REVIEW', target: entry.property,
     message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
@@ -779,7 +726,7 @@ export function migrateRenameText(original, contract, options) {
     return true;
   };
 
-  const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange, staticValue }) => {
+  const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange, staticValue, write = true }) => {
     const propertyMatch = forms.filter(([candidateKind]) => candidateKind === 'property' || candidateKind === 'attribute')
       .map(([candidateKind, candidate]) => ({ candidateKind, candidate, entry: profile.propertyChangeFor(owner, candidate, candidateKind) }))
       .find((item) => item.entry);
@@ -787,7 +734,7 @@ export function migrateRenameText(original, contract, options) {
       const preservedDefault = propertyMatch.candidateKind === 'attribute' && staticValue !== undefined &&
         profile.defaultsFor(owner).some((entry) => entry.attribute === propertyMatch.candidate &&
           (entry.value === true ? staticValue === '' || staticValue === propertyMatch.candidate : String(entry.value) === staticValue));
-      if (!preservedDefault) reportPropertyChange(start, propertyMatch.entry);
+      if (!preservedDefault) reportPropertyChange(start, propertyMatch.entry, write);
     }
     const review = forms.map(([candidateKind, candidate]) => profile.reviewFor(owner, candidateKind, candidate)).find(Boolean);
     if (review) reportReview(start, review);
@@ -813,7 +760,7 @@ export function migrateRenameText(original, contract, options) {
     ...profile.data.renames.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.from),
     ...profile.data.reviews.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.name),
     ...profile.data.retiredEvents.filter((entry) => entry.tag === owner).map((entry) => entry.event),
-    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner && !entry.method).flatMap((entry) => [
+    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner && !entry.method && !entry.reads && !entry.reliesOn).flatMap((entry) => [
       entry.property,
       ...(entry.attribute ? [entry.attribute] : []),
       ...formerNames(entry),
@@ -875,7 +822,7 @@ export function migrateRenameText(original, contract, options) {
         const review = forms.map(([kind, name]) => profile.reviewFor(owner, kind, name)).find(Boolean);
         if (review) reportReview(group.start + 1, review);
         const propertyChange = profile.propertyChangeFor(owner, camelCase(shorthand));
-        if (propertyChange) reportPropertyChange(group.start + 1, propertyChange);
+        if (propertyChange) reportPropertyChange(group.start + 1, propertyChange, true);
         const rule = forms.map(([kind, name]) => profile.renameFor(owner, kind, name)).find(Boolean);
         if (rule) {
           warn(group.start + 1, {
@@ -1321,7 +1268,7 @@ export function migrateRenameText(original, contract, options) {
         eventSite({ name: call[2], start: valueStart, owner, context: 'listener', conflict: sameHandlerListens(valueStart - 1, call[2]) });
         continue;
       }
-      const rule = memberSite({ owner, kind: 'attribute', name: call[2], start: valueStart, forms: [['attribute', call[2]]], dynamic: true });
+      const rule = memberSite({ owner, kind: 'attribute', name: call[2], start: valueStart, forms: [['attribute', call[2]]], dynamic: true, write: !/^(?:get|has)/.test(member) });
       if (rule && assertsType(original, after + call[0].length)) {
         warn(valueStart, {
           tag: owner, member: rule.from, code: RENAME_REVIEW, target: rule.to,
@@ -1346,7 +1293,7 @@ export function migrateRenameText(original, contract, options) {
       if (change?.method) reportPropertyChange(start, change);
       continue;
     }
-    const rule = memberSite({ owner, kind: 'property', name: member, start, forms: [['property', member]], dynamic: true });
+    const rule = memberSite({ owner, kind: 'property', name: member, start, forms: [['property', member]], dynamic: true, write: assigns(after) });
     if (rule && !writtenByScript(owner, rule, start)) {
       rewrite(start, after, rule.to, {
         tag: owner,
@@ -1365,16 +1312,20 @@ export function migrateRenameText(original, contract, options) {
   const eventNameMatters = (name) =>
     profile.renamesNamed('event', name).length || profile.detailsNamed(name).length || profile.retiredEventsNamed(name).length ||
     profile.reviewsNamed('event', name).length || profile.gainedOwners('event', name).length;
+  const inQuotes = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
   for (const match of original.matchAll(/(['"`])(?:(window|document|body):)?(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1/g)) {
     const name = match[3];
     if (handledStrings.has(match.index) || inComment(match.index) || !eventNameMatters(name)) continue;
     const before = original.slice(Math.max(0, match.index - 120), match.index);
     if (!match[2] && TAG_API_CALL_BEFORE.test(before)) continue;
     const listener = LISTENER_CALL_BEFORE.test(before);
+    const call = /\b(?:add|remove)EventListener\s*\(\s*$/.exec(before);
+    // `name` in a sentence: inside a quoted string, or outside a listener call in Markdown.
+    if (match[1] === '`' && (inQuotes(match.index) || (!listener && /\.(?:md|markdown)$/i.test(file)))) continue;
     eventSite({
       name,
       start: match.index + 1 + (match[2] ? match[2].length + 1 : 0),
-      owner: null,
+      owner: call ? receiverTag(original, match.index - call[0].length, openingTokens) : null,
       context: listener ? 'listener' : 'event name string',
       rewritable: listener,
       conflict: listener && !match[2] && sameHandlerListens(match.index, name),
@@ -1383,6 +1334,9 @@ export function migrateRenameText(original, contract, options) {
 
   // Member access on an unproven receiver, only in files that use a component renaming it.
   const mentioned = mentionedTags(original, profile.tags, inComment);
+  for (const { entry, offset } of reliedOnSites(original, profile.data.propertyChanges, mentioned, inComment)) {
+    reportPropertyChange(offset, { ...entry, reliesOn: undefined });
+  }
   // An event without the prefix is a common word, so only a listener in a file that uses its component counts.
   for (const entry of profile.data.detailChanges) {
     if (!entry.mirror || !mentioned.has(entry.tag)) continue;
@@ -1424,7 +1378,7 @@ export function migrateRenameText(original, contract, options) {
         if (candidate.propertyChange) {
           // `this.setState()` is the method of the class around it, such as a React component.
           if (call && /(?<![\w$.])this$/.test(original.slice(0, match.index))) continue;
-          reportPropertyChange(start, candidate.propertyChange);
+          reportPropertyChange(start, candidate.propertyChange, !call && assigns(start + name.length));
           continue;
         }
         if (candidate.review) {
@@ -1445,15 +1399,15 @@ export function migrateRenameText(original, contract, options) {
     }
   }
 
-  for (const match of original.matchAll(/\.\s*(?:set|get|has|remove|toggle)Attribute\s*\(\s*(['"`])([a-z][a-z0-9-]*)\1/g)) {
-    const name = match[2];
+  for (const match of original.matchAll(/\.\s*(set|get|has|remove|toggle)Attribute\s*\(\s*(['"`])([a-z][a-z0-9-]*)\2/g)) {
+    const name = match[3];
     const start = match.index + match[0].length - 1 - name.length;
     if (handledStrings.has(start - 1) || inComment(match.index)) continue;
     for (const tag of mentioned) {
       const review = profile.reviewFor(tag, 'attribute', name);
       if (review) reportReview(start, review);
       const propertyChange = profile.propertyChangeFor(tag, name, 'attribute');
-      if (propertyChange) reportPropertyChange(start, propertyChange);
+      if (propertyChange) reportPropertyChange(start, propertyChange, !/^(?:get|has)$/.test(match[1]));
       const rule = profile.renameFor(tag, 'attribute', name);
       if (!rule) continue;
       warn(start, {
@@ -1485,6 +1439,10 @@ export function migrateRenameText(original, contract, options) {
     }
   }
   const insertedDefaults = (tag) => profile.defaultsFor(tag).filter((entry) => !entry.summary);
+  const scripted = scriptedDefaults(original, profile.data.defaults, mentioned, openingTokens, inComment);
+  result.scriptedDefaults = scripted.elsewhere;
+  const byScript = new Set([...(options.scriptedDefaults ?? []), ...scripted.elsewhere, ...scripted.here]);
+  const applies = (token, owner, bound, { when }) => !when || byScript.has(`${owner} ${when}`) || maySet(original, token, bound, when);
   if (profile.data.defaults.some((entry) => !entry.summary)) {
     const defaultProfiles = new Map(
       [...new Set(profile.data.defaults.filter((entry) => !entry.summary).map((entry) => entry.tag))].map((tag) => [
@@ -1508,7 +1466,7 @@ export function migrateRenameText(original, contract, options) {
       warn(use.offset, { tag: use.tag, member: use.tag, code: use.warningCode, target: use.tag, message: use.message });
     }
     for (const { token, owner, bound } of defaultTokens) {
-      const missing = insertedDefaults(owner).filter((entry) => absent(owner, bound, entry));
+      const missing = insertedDefaults(owner).filter((entry) => absent(owner, bound, entry) && applies(token, owner, bound, entry));
       if (!missing.length) continue;
       if (blocked.has(localMigrationKey(origin, owner))) {
         warn(token.nameStart, {

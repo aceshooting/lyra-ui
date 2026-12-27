@@ -286,7 +286,11 @@ export function validateRenameEntry(findings, label, entry, projected) {
 }
 
 export function validateDefaultEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'attribute', 'value', 'summary', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'attribute', 'value', 'when', 'summary', ...(projected ? ['since'] : [])]);
+  // The default matters only on an element that also sets this attribute.
+  if (Object.hasOwn(entry, 'when') && validateName(findings, label, 'attribute', 'when', entry.when) && Object.hasOwn(entry, 'summary')) {
+    findings.push(`${label}: when applies only to a default that is inserted, so it cannot have a summary`);
+  }
   // With a summary the old value is reported where the attribute is absent, not inserted.
   if (Object.hasOwn(entry, 'summary')) validateSummary(findings, label, entry.summary);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
@@ -374,10 +378,29 @@ export function validateRetiredEventEntry(findings, label, entry, projected) {
 /** Removed property names a change records: one name, or a list when several went together. */
 export const formerNames = (entry) => (Array.isArray(entry.former) ? entry.former : entry.former === undefined ? [] : [entry.former]);
 
+/**
+ * `reads: true` reports only code that reads the property. `reliesOn` reports, in place of the property,
+ * the code that can notice the change: a DOM member (`shadowRoot`), a custom
+ * property (`--name`) or queries for an element (`lr-name`).
+ */
+function validateReportScope(findings, label, entry) {
+  if (Object.hasOwn(entry, 'reads') && entry.reads !== true) findings.push(`${label}: reads may only be true`);
+  if (!Object.hasOwn(entry, 'reliesOn')) return;
+  const names = entry.reliesOn;
+  if (!Array.isArray(names) || !names.length || new Set(names).size !== names.length ||
+    !names.every((name) => typeof name === 'string' && /^(?:(?:--|lr-)[a-z][a-z0-9-]*|[a-z][A-Za-z0-9]*)$/.test(name))) {
+    findings.push(`${label}: reliesOn must be a non-empty list of member names, custom properties or elements without duplicates`);
+  }
+  if (['reads', 'method', 'former', 'attributes'].some((key) => Object.hasOwn(entry, key))) {
+    findings.push(`${label}: reliesOn cannot be combined with reads, method, former or attributes`);
+  }
+}
+
 export function validatePropertyChangeEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'property', 'method', 'attribute', 'former', 'attributes', 'summary', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'property', 'method', 'attribute', 'former', 'attributes', 'reads', 'reliesOn', 'summary', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   validateName(findings, label, 'property', 'property', entry.property);
+  validateReportScope(findings, label, entry);
   // `method: true`: the name is a method whose argument or result changed; its calls are reported.
   if (Object.hasOwn(entry, 'method') && (entry.method !== true || ['attribute', 'former', 'attributes'].some((key) => Object.hasOwn(entry, key)))) {
     findings.push(`${label}: method may only be true, on an entry with only a name and a summary`);

@@ -9690,12 +9690,14 @@
         {
           "tag": "lr-markdown",
           "attribute": "streaming-render",
-          "value": "plain"
+          "value": "plain",
+          "when": "streaming"
         },
         {
           "tag": "lr-markdown-core",
           "attribute": "streaming-render",
-          "value": "plain"
+          "value": "plain",
+          "when": "streaming"
         },
         {
           "tag": "lr-mcp-app",
@@ -9715,12 +9717,14 @@
         {
           "tag": "lr-streaming-text",
           "attribute": "streaming-render",
-          "value": "plain"
+          "value": "plain",
+          "when": "streaming"
         },
         {
           "tag": "lr-streaming-text-core",
           "attribute": "streaming-render",
-          "value": "plain"
+          "value": "plain",
+          "when": "streaming"
         }
       ],
       "detailChanges": [
@@ -10511,6 +10515,7 @@
           "tag": "lr-alert",
           "property": "variant",
           "attribute": "variant",
+          "reads": true,
           "summary": "Canonical default is now 'brand' instead of 'primary'; 'primary' remains accepted and normalizes to 'brand'."
         },
         {
@@ -10573,7 +10578,10 @@
         {
           "tag": "lr-data-grid",
           "property": "columns",
-          "summary": "A row whose column uses a formatter is now exactly as high as --row-height instead of one pixel taller; content that needs more room still expands the row."
+          "reliesOn": [
+            "--row-height"
+          ],
+          "summary": "A row whose column uses a formatter is now exactly as high as --row-height instead of one pixel taller; content that needs more room still expands the row. Review heights that are derived from this value."
         },
         {
           "tag": "lr-data-grid",
@@ -10662,6 +10670,7 @@
           "tag": "lr-dropdown-item",
           "property": "variant",
           "attribute": "variant",
+          "reads": true,
           "summary": "Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'."
         },
         {
@@ -10713,6 +10722,11 @@
         {
           "tag": "lr-file-tree",
           "property": "nodes",
+          "reliesOn": [
+            "lr-tree-item",
+            "shadowRoot",
+            "print"
+          ],
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
         },
         {
@@ -10833,6 +10847,7 @@
           "tag": "lr-menu-item",
           "property": "variant",
           "attribute": "variant",
+          "reads": true,
           "summary": "Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'."
         },
         {
@@ -10994,6 +11009,7 @@
         {
           "tag": "lr-table",
           "property": "expandedRowKeys",
+          "reads": true,
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
         },
         {
@@ -11011,11 +11027,15 @@
         {
           "tag": "lr-table",
           "property": "rows",
-          "summary": "Rows with only native content are reused in place across updates by default; if code attaches DOM state or listeners to rendered rows, set without-row-reuse (withoutRowReuse) to force new rows."
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "Rows with only native content are reused in place across updates by default, so a row found with an own query can show another record later. Use rowElement() or cellElement(), or set without-row-reuse (withoutRowReuse)."
         },
         {
           "tag": "lr-table",
           "property": "selectedRowKeys",
+          "reads": true,
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
         },
         {
@@ -11057,11 +11077,18 @@
         {
           "tag": "lr-time-strip",
           "property": "segments",
+          "reliesOn": [
+            "--lr-time-strip-segment-separator"
+          ],
           "summary": "--lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap."
         },
         {
           "tag": "lr-tree",
           "property": "data",
+          "reliesOn": [
+            "lr-tree-item",
+            "print"
+          ],
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
         },
         {
