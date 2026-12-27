@@ -9,7 +9,7 @@ import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedSlots } from '../../../internal/localization-runtime-parts.js';
 import { chartPaletteColor, formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -113,7 +113,7 @@ export class LyraRadialBar extends LyraElement {
 
   /** Accessible name for the segment list. A host `aria-label` wins over it; blank falls back to a
    *  localized generic chart name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Shows the segment list as a visible legend with color swatches. */
   @property({ type: Boolean, reflect: true, attribute: 'with-legend' }) withLegend = false;

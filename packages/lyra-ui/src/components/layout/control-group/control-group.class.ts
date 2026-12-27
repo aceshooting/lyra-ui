@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { labeledGroupDescription, renderLabeledGroup } from '../../../internal/labeled-group.js';
@@ -38,7 +39,7 @@ export class LyraControlGroup extends LyraElement {
 
   /** Accessible-name fallback for the internal `role="group"` element when the host has no
    *  `aria-label`; a present host attribute wins, including an explicitly empty value. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Accessible name taking precedence over the label fallback. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

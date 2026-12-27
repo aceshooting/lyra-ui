@@ -12,7 +12,7 @@ import { normalizeCatalog } from '../../../internal/catalog-picker.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './model-settings-panel.styles.js';
 import type { LyraCatalog, LyraModelCatalogEntry } from '../model-select/model-select.class.js';
 import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
@@ -136,13 +136,13 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   size: LyraSize = 'm';
 
   /** Informational provider badge, passed straight through to the internal `lr-model-select`. */
-  @property() provider = '';
+  @property({ converter: declaredDefaultConverter('') }) provider = '';
   /** The clone-owned model list, normalized to unique nonempty first-wins ids by the internal
    *  `lr-model-select` and by this panel's `inCatalog` event computation. Reassign a new array
    *  after changes. */
   @property({ attribute: false }) catalog?: LyraCatalog<LyraModelCatalogEntry>;
   /** The current model id. */
-  @property() model = '';
+  @property({ converter: declaredDefaultConverter('') }) model = '';
   /** Let the model control accept a value outside `catalog`; passed straight through. */
   @property({ type: Boolean, attribute: 'allow-custom' }) allowCustom = false;
   /** The current sampling temperature. A new range or step can correct it without an `lr-change`, so

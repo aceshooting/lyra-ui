@@ -33,7 +33,7 @@ import { RelativeBreakpointUnitObserver } from '../../../internal/relative-break
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -263,7 +263,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   /** Allocation breakpoint in pixels, host `em`, root `rem`, or owner-window `vw` and `vh`.
    * Invalid lengths fall back to `768px`. */
-  @property({ attribute: 'mobile-breakpoint' }) mobileBreakpoint = '768px';
+  @property({ attribute: 'mobile-breakpoint', converter: declaredDefaultConverter('768px') }) mobileBreakpoint = '768px';
 
   /** Uses the rendered block sizes of sticky banner, header and subheader regions for offsets.
    * Height tokens set the minima and supply offsets until measurement is available. */

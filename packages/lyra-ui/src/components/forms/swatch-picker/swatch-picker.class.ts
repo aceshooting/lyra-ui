@@ -17,7 +17,7 @@ import { getSwatchGemstoneAssets, loadSwatchGemstoneAssets } from './swatch-gems
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -320,7 +320,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   /** Accessible-name fallback for the radiogroup when the host has no `aria-label`, used when no
    *  visible label context exists around it (e.g. no wrapping `<label>` or adjacent heading).
    *  The resolved name is set on the `role="radiogroup"` element. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   /** Locks the whole picker: every rendered swatch becomes a genuinely `disabled` `<button>` (so
    *  it leaves the tab sequence and stops emitting activation), arrow/Home/End navigation and

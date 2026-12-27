@@ -15,7 +15,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
-import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import {
@@ -491,8 +491,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private cancelViewTogglesOverflow?: () => void;
   private cancelScrollRegions?: () => void;
 
-  /** Header title. Removing the attribute omits the copy without changing null readback. */
-  @property() label = '';
+  /** Header title. Removing the attribute omits the copy and restores the empty default. */
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Semantic level of the header label. Null and `none` leave the label as plain text, as does a
    *  label with no accessible text (blank `label`, or label-slot content that is blank or hidden).
    *  Unsupported values normalize to `null` and remove the reflected attribute.
@@ -520,7 +520,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    *  own host-override pattern. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Secondary header copy. Removed or empty attributes render no fallback text. */
-  @property() sublabel = '';
+  @property({ converter: declaredDefaultConverter('') }) sublabel = '';
   /** Renders a header button that collapses and expands the widget body. */
   @property({ type: Boolean, reflect: true }) collapsible = false;
   /** Whether the body is collapsed. Reflects to the `collapsed` attribute. Also settable from
@@ -549,10 +549,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   }
   /** CSS `inset` shorthand applied to the fullscreen panel instead of its safe-area default.
    * The backdrop remains viewport-filling unless `backdropInset` is also set. */
-  @property({ attribute: 'fullscreen-inset' }) fullscreenInset = '';
+  @property({ attribute: 'fullscreen-inset', converter: declaredDefaultConverter('') }) fullscreenInset = '';
   /** Overrides the fullscreen backdrop's viewport-filling inset independently of
    * `fullscreenInset`. Invalid values retain the default `0`. */
-  @property({ attribute: 'backdrop-inset' }) backdropInset = '';
+  @property({ attribute: 'backdrop-inset', converter: declaredDefaultConverter('') }) backdropInset = '';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens header/body
    * padding for constrained spaces; `m` (the default) and larger keep the regular padding.

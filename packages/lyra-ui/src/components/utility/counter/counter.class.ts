@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -109,22 +109,22 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   direction: LyraCounterDirection = 'down';
 
   /** An accessible name for the timer. A host `aria-label` takes precedence; a blank label is ignored. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** The largest unit to show; larger time rolls up into it. An invalid pair falls back to days through seconds. */
-  @property({ attribute: 'largest-unit' }) largestUnit: LyraCounterUnit = 'days';
+  @property({ attribute: 'largest-unit', converter: declaredDefaultConverter('days') }) largestUnit: LyraCounterUnit = 'days';
 
   /** The smallest unit to show; smaller time is dropped. An invalid pair falls back to days through seconds. */
-  @property({ attribute: 'smallest-unit' }) smallestUnit: LyraCounterUnit = 'seconds';
+  @property({ attribute: 'smallest-unit', converter: declaredDefaultConverter('seconds') }) smallestUnit: LyraCounterUnit = 'seconds';
 
   /** The unit label style: `long` (the default), `short` or `narrow`. */
-  @property() format: LyraCounterFormat = 'long';
+  @property({ converter: declaredDefaultConverter('long') }) format: LyraCounterFormat = 'long';
 
   /** Hides the unit labels and keeps every unit so the digits hold their place, like a clock. */
   @property({ type: Boolean, attribute: 'without-labels', reflect: true }) withoutLabels = false;
 
   /** Text shown between units, such as `:`. */
-  @property() delimiter = '';
+  @property({ converter: declaredDefaultConverter('') }) delimiter = '';
 
   /** Pauses the counter; clearing it continues from the time shown. */
   @property({ type: Boolean, reflect: true }) paused = false;

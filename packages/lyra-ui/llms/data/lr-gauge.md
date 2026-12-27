@@ -3,7 +3,7 @@
 Dependency-free SVG radial, full-circle ring, or linear meter (no charting library).
 
 Removing `label` omits the visible SVG label in radial, linear, and ring shapes and restores the
-localized gauge name unless `aria-label` is authored. The property retains removal `null`;
+localized gauge name unless `aria-label` is authored. The property then reads `''`;
 explicitly empty labels remain empty and later labels render normally.
 
 Linear captions share the track width and ellipsize when their combined text exceeds it. The radial and ring shapes remain

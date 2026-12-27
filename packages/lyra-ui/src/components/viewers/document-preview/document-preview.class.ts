@@ -52,7 +52,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import { guard } from 'lit/directives/guard.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -321,7 +321,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    *  the generic fallback's download `href`). The value is validated against
    *  a sink-specific scheme allowlist before use. Optional — gracefully
    *  absent while, e.g., a conversion is still in progress. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over
    * `src`; clearing the property resumes the current URL. The local byte ceiling is 25 MiB. */
@@ -332,7 +332,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
 
   /** Shown in the header and used as the suggested download name. Defaults to a local File’s name. */
-  @property() filename = '';
+  @property({ converter: declaredDefaultConverter('') }) filename = '';
 
   /** Alternative text for an image preview. When omitted, `filename` (or a
    * localized generic fallback) is used. Set this explicitly to an empty
@@ -360,7 +360,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    *  internally past this height instead of growing the page — same
    *  contract as `<lr-json-viewer>`'s identically-named prop. Fitting images stay centered;
    *  oversized images start inside the reachable scroll range. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Wraps the rendered image (image format only) in an internal `<lr-pan-zoom>`. `false`
    *  (the default) renders no `<lr-pan-zoom>` -- an inline thumbnail (e.g. in a chat stream) must

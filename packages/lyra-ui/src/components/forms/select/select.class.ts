@@ -32,7 +32,7 @@ import {
 } from '../../../internal/variants.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   FormAssociated,
   isLiveDisabled,
@@ -191,7 +191,7 @@ const LyraSelectBase = FormAssociated(
  * Host `aria-describedby` targets (or, where the browser reflects ARIA element references, host
  * `ariaDescribedByElements`) supplement internal hint/error guidance on the semantic control,
  * including live target replacement and document adoption. Removing label, hint, or
- * error attributes safely omits their content while retaining native null property readback.
+ * error attributes omits their content and restores the empty default.
  * Mounted option `selected` writes immediately update the live value and submission silently;
  * reset defaults stay independent, and later default changes preserve a dirty selection.
  * Programmatic option `selected` writes reconcile parent selection once in the next microtask;
@@ -536,10 +536,10 @@ export class LyraSelect<
    *  consumer never has to re-localize that string in its own catalog to cover the empty half of a
    *  pending state -- see {@link loading}. The trigger's accessible name is unaffected either way.
    * @default '' */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Visible label. A host `aria-label` wins on the internal trigger by attribute presence,
    * including an explicitly empty value; a whitespace-only one is ignored. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -559,17 +559,17 @@ export class LyraSelect<
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are present. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** SSR slot-presence hints for pre-hydration form chrome. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Forwarded to the internal trigger button. */
   @property({ type: Boolean }) override autofocus = false;
   /** Forwarded to the internal trigger button. */
-  @property() override title = '';
+  @property({ converter: declaredDefaultConverter('') }) override title = '';
   private _open = false;
   /** Whether the listbox is open. Disabled controls synchronously normalize every opening write
    *  back to `false`, including reflected-attribute writes. */

@@ -1,4 +1,5 @@
 export type {} from '../../overlays/empty/empty.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   frameConverter,
   requiredSizeConverter,
@@ -133,7 +134,7 @@ export class LyraResearchProgress extends LyraElement {
    * @default 'card' */
   @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
   /** Semantic level of the heading; `none` keeps the visible text without heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
 
   private stepView?: {
     source: readonly ResearchStep[];

@@ -681,7 +681,7 @@ describe("row-height and gap accept CSS lengths", () => {
     );
     expect(computed(el)).to.deep.equal(["80px", "8px"]);
     const empty = await populated(html`<lr-dashboard-grid gap=""></lr-dashboard-grid>`);
-    expect(empty.gap, "a blank value is unset, like a removed attribute").to.equal(null);
+    expect(empty.gap, "a blank value gives the default, like a removed attribute").to.equal(8);
     expect(computed(empty)[1]).to.equal("8px");
   });
 });

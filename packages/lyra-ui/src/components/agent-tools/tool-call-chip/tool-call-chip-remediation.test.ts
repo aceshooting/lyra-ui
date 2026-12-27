@@ -8,7 +8,7 @@ describe('lr-tool-call-chip removed copy', () => {
       const el = await fixture<LyraToolCallChip>(html`<lr-tool-call-chip name="Tool" category="Group" summary="Result"></lr-tool-call-chip>`);
       el.removeAttribute(attribute);
       await el.updateComplete;
-      expect(el[attribute]).to.equal(null);
+      expect(el[attribute]).to.equal('');
       const part = el.shadowRoot!.querySelector(`[part="${attribute}"]`)!;
       expect(part.hasAttribute('hidden')).to.equal(true);
       el.setAttribute(attribute, '');

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -167,10 +168,10 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
   @property({ attribute: false }) matrix: readonly (readonly number[])[] = [];
 
   /** Accessible chart name. A host `aria-label` takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Accessible chart description. */
-  @property() description = '';
+  @property({ converter: declaredDefaultConverter('') }) description = '';
 
   /** Shows the localized loading state. */
   @property({ type: Boolean, reflect: true }) loading = false;

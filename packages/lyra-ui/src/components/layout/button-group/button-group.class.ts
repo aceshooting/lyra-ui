@@ -1,6 +1,6 @@
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { labeledGroupDescription, renderLabeledGroup } from '../../../internal/labeled-group.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
@@ -38,7 +38,7 @@ export class LyraButtonGroup extends LyraElement {
    *  @default 'horizontal' */
   @property({ reflect: true, converter: ORIENTATION }) orientation: LyraOrientation = 'horizontal';
   /** Accessible group-name fallback when the host `aria-label` is absent. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Accessible name taking precedence over the label fallback. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
@@ -190,7 +191,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
   /** Overrides the region's accessible name; wins over `label` and the localized default. Reads from the `aria-label` attribute. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Heading level of the visible label; `none` renders it as plain text. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
 
   @state() private page = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });

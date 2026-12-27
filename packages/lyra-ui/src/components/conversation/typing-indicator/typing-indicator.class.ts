@@ -2,7 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PropertyValues } from 'lit';
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -134,7 +134,7 @@ export class LyraTypingIndicator extends LyraElement {
    *  explicit host aria-label keeps precedence. An empty or whitespace-only value falls
    *  back to the localized "Thinking…" copy (see
    *  `accessibleLabel`) so the component never loses its accessible name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Visual size on the shared ladder — drop to `s`/`small` (or below) for dense layouts, e.g.
    *  inline with a message bubble. `'m'` (the default) is the standalone status-line size.

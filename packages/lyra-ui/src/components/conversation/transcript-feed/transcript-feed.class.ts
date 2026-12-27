@@ -16,7 +16,7 @@ import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js'
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './transcript-feed.styles.js';
-import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -168,7 +168,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   @property({ converter: blankNumberConverter(500), attribute: 'max-rendered-entries' }) maxRenderedEntries = 500;
   /** Session identity. Changing it resets final-announcement history and treats
    *  the new session's current entries as a silent baseline. */
-  @property({ attribute: 'session-id' }) sessionId = '';
+  @property({ attribute: 'session-id', converter: declaredDefaultConverter('') }) sessionId = '';
   /** Accessible name for the `role="log"` region. Optional. Omitting it localizes the default
    *  `transcriptFeedLabel` message; an explicit empty string renders no visible/accessible label,
    *  unless `accessibleLabel` is also set (it wins over both). */

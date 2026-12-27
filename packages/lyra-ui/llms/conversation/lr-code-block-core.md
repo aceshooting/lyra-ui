@@ -16,9 +16,8 @@ language table.
 Direction behaves exactly as described for `<lr-code-block>` (**Direction** above).
 
 Removing `code`, `language`, or `highlight-lines` treats that input as absent: source becomes empty,
-an absent language selects plain text, and attribute-based emphasis clears. Removal preserves Lit's
-`null` property readback; an explicitly empty attribute stays an empty string, and a later value
-resumes normal rendering. Highlighted gutter labels and locale-formatted line numbers follow live
+an absent language selects plain text, and attribute-based emphasis clears. A removed property
+reads `''`, and a later value resumes normal rendering. Highlighted gutter labels and locale-formatted line numbers follow live
 `.strings` and inherited or explicit locale changes. Unrelated updates retain the existing
 highlighted markup.
 

@@ -23,14 +23,12 @@ interface Renamed {
   readonly oldValues: readonly [unknown, unknown];
   /** Attribute text that turns the second state on, new and old. */
   readonly text: readonly [string, string];
-  /** What removing the old attribute leaves, where a plain string property reads `null` instead of its default. */
-  readonly removed?: null;
 }
 
 const same = { values: [false, true], oldValues: [false, true], text: ['', ''] } as const;
 const inverted = { values: [false, true], oldValues: [true, false], text: ['', 'false'] } as const;
 
-const searchText = { values: ['', 'abc'], oldValues: ['', 'abc'], text: ['abc', 'abc'], removed: null } as const;
+const searchText = { values: ['', 'abc'], oldValues: ['', 'abc'], text: ['abc', 'abc'] } as const;
 
 const renamed: readonly Renamed[] = [
   {
@@ -53,7 +51,7 @@ const renamed: readonly Renamed[] = [
 
 const read = (el: LyraElement, name: string): unknown => Reflect.get(el, name);
 
-for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text, removed } of renamed) {
+for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text } of renamed) {
   describe(`${tag} ${current}`, () => {
     const usage = [{ tag, kind: 'property', name: old }] as const;
     const mount = (attributes = '') => fixture<LyraElement>(`<${tag} aria-label="Renamed" ${attributes}></${tag}>`);
@@ -85,13 +83,20 @@ for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text
       expect(warnings.length).to.equal(0);
     });
 
+    it(`keeps ${attribute} when the absent ${oldAttribute} attribute is removed`, async () => {
+      const el = await mount(`${attribute}="${text[0]}"`);
+      el.removeAttribute(oldAttribute);
+      await el.updateComplete;
+      expect(read(el, current)).to.equal(values[1]);
+    });
+
     it(`still takes the ${oldAttribute} attribute, with a warning`, async () => {
       const warnings = await captureDeprecationWarnings(usage, async () => {
         const el = await mount(`${oldAttribute}="${text[1]}"`);
         expect(read(el, current)).to.equal(values[1]);
         el.removeAttribute(oldAttribute);
         await el.updateComplete;
-        expect(read(el, current)).to.equal(removed === null ? null : values[0]);
+        expect(read(el, current)).to.equal(values[0]);
       });
       expect(warnings.length).to.equal(1);
       expect(warnings[0]!.message).to.contain(attribute);

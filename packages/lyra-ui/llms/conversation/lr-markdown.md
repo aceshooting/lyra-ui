@@ -11,8 +11,7 @@ rendered through a `marked` renderer override that injects `part="..."` attribut
 produced HTML in a single pass (no second DOM walk after insertion).
 
 Removing `content` clears the document and its empty-document tab stop, including while streaming.
-The property keeps Lit's `null` readback after removal; an explicitly empty attribute remains an
-empty string. Later source text renders normally.
+The property then reads `''`. Later source text renders normally.
 
 If an instance disconnects and reconnects before that shared promise settles, only the current
 connection applies the result and reparses; the stale connection callback is generation-guarded.

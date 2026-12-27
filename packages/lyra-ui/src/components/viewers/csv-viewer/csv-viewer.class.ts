@@ -68,7 +68,7 @@ import {
 } from '../viewer-semantic-owner.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -232,7 +232,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   }
 
   /** URL to fetch and parse. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Maximum admitted rows; defaults to 10,000 and can be raised to 100,000. */
   // numeric-guard-exempt: tabularInputLimits bounds the row count before admission.
@@ -264,7 +264,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   /** Source filename or display name used on the shadow viewer owner when host `aria-label` is
    *  absent. A non-empty host label remains on the host; an explicitly empty one is preserved on
    *  the shadow owner. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   private _withoutHeaderRow = false;
   /** Renders the first parsed row as an ordinary data row instead of the persistent header.
    * In source mode, hides the separate labels and clears search/navigation coordinates.
@@ -286,7 +286,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     this.requestUpdate('withoutHeaderRow', previous);
   }
   /** CSS length that caps the scrollable body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes

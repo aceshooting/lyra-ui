@@ -26,8 +26,8 @@ events, including when a listener assigns another value synchronously.
 Secondary mouse buttons leave the value and input/change events untouched. Primary mouse, touch and
 pen gestures remain supported, including concurrent pointers.
 
-Removing `label`, `hint`, `help-text` or `error-text` safely removes the corresponding copy; native
-attribute-removal property readback remains unchanged, including `null`. Supplying an empty string
+Removing `label`, `hint`, `help-text` or `error-text` removes the corresponding copy; the property
+then reads `''`. Supplying an empty string
 or later replacement remains supported. Host `aria-describedby` references resolve in the host's
 root and precede local error/hint descriptions on every slider handle, both range handles included. Target
 replacement, removal, reinsertion, host reconnection and document adoption update the relationship

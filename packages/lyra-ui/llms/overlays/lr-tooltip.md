@@ -13,8 +13,7 @@ means keyboard focus; see `trigger`.
 An open lr-tooltip repositions when its effective host or inherited text direction changes,
 preserving open state without emitting lifecycle events.
 
-Removing `content` safely omits tooltip fallback text while preserving `null` property readback;
-later text renders normally.
+Removing `content` omits tooltip fallback text, and the property reads `''`; later text renders normally.
 
 **Properties:**
 

@@ -9,13 +9,13 @@ import type { LyraRelativeTime } from '../../lr-relative-time.js';
 import { getLyraLocale, setLyraLocale } from '../../../internal/localization-runtime.js';
 import { formatDuration } from '../../../utilities/format.js';
 
-it('uses the declared USD fallback after currency attribute removal without changing readback', async () => {
+it('uses the declared USD fallback after currency attribute removal', async () => {
   const viewer = await fixture<LyraFormatNumber>(html`<lr-format-number lang="en-US" type="currency" value="12.5" currency="EUR"></lr-format-number>`);
   const format = (currency: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(12.5);
   expect(viewer.shadowRoot!.textContent?.trim()).to.equal(format('EUR'));
   viewer.removeAttribute('currency');
   await viewer.updateComplete;
-  expect(viewer.currency).to.equal(null);
+  expect(viewer.currency).to.equal('USD');
   expect(viewer.shadowRoot!.textContent?.trim()).to.equal(format('USD'));
   viewer.setAttribute('currency', '');
   await viewer.updateComplete;

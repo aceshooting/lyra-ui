@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
@@ -373,7 +374,7 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
   }
 
   /** The Markdown source to render. Removing the attribute clears the document and its tab stop. */
-  @property()
+  @property({ converter: declaredDefaultConverter('') })
   override get content(): string { return this.source; }
   override set content(value: string) {
     this.mayAdoptScript = false;

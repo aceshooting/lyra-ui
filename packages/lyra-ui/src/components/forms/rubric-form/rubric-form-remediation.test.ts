@@ -74,7 +74,7 @@ describe('rubric controlled checked values', () => {
 
 describe('rubric removable aggregate copy', () => {
   for (const [attribute, selector] of [['label', '[part~="aggregate-label"]'], ['hint', '[part~="aggregate-hint"]']] as const) {
-    it(`safely removes ${attribute}, preserving null readback and recovery`, async () => {
+    it(`safely removes ${attribute}, restoring the empty default, and recovers`, async () => {
       const field = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${keys}></lr-rubric-form>`);
       field.setAttribute(attribute, 'Guidance');
       await field.updateComplete;
@@ -82,7 +82,7 @@ describe('rubric removable aggregate copy', () => {
       field.removeAttribute(attribute);
       const error = await field.updateComplete.then(() => '', (reason: Error) => reason.message);
       expect(error).to.equal('');
-      expect(field[attribute]).to.equal(null);
+      expect(field[attribute]).to.equal('');
       expect(field.shadowRoot!.querySelector<HTMLElement>(selector)!.hidden).to.equal(true);
       field.setAttribute(attribute, '');
       await field.updateComplete;

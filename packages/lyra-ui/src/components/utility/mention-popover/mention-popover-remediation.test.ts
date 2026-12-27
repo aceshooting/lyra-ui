@@ -53,14 +53,14 @@ it('localizes the non-option overflow description and removes it when the query 
   expect(viewer.shadowRoot!.querySelector('[part="listbox"]')?.hasAttribute('aria-describedby')).to.equal(false);
 });
 
-it('treats removed query as an empty filter without changing null or explicit empty readback', async () => {
+it('treats removed query as an empty filter with the empty default', async () => {
   const { viewer } = await popover();
   viewer.setAttribute('query', 'ada');
   await viewer.updateComplete;
   expect(viewer.filteredItems.length).to.equal(1);
   viewer.removeAttribute('query');
   await viewer.updateComplete;
-  expect(viewer.query).to.equal(null);
+  expect(viewer.query).to.equal('');
   expect(viewer.filteredItems.length).to.equal(2);
   viewer.setAttribute('query', '');
   await viewer.updateComplete;

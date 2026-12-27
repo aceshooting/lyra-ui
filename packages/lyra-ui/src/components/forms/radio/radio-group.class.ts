@@ -39,7 +39,7 @@ import {
   type FormSubmissionValue,
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
@@ -267,7 +267,7 @@ export class LyraRadioGroup extends FormAssociated(
    * @default 'vertical' */
   @property({ reflect: true, converter: RADIO_GROUP_ORIENTATION })
   orientation: RadioGroupOrientation = 'vertical';
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Visually hide the group label while preserving its accessible name. An unsupported value
    *  resolves to `visible`.
    * @default 'visible' */
@@ -284,9 +284,9 @@ export class LyraRadioGroup extends FormAssociated(
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_PLACEMENT })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   private _shoelaceDefaultValue = '';
   /** Shoelace's separate spelling for the reset default. Applied synchronously, like `value`, so
    *  `value`, `defaultValue` and `FormData` read it as soon as the element upgrades. */
@@ -308,10 +308,10 @@ export class LyraRadioGroup extends FormAssociated(
   /** SSR slot-presence hints used before light-DOM assignment can be inspected. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Accessible-name override forwarded to the internal radiogroup. Attribute presence wins,
    * including an explicitly empty `aria-label`, which also suppresses visible-label linkage. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
   private readonly labelId = 'radio-group-label';

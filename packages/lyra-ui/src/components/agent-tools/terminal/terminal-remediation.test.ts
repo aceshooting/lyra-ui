@@ -25,11 +25,11 @@ it('clears rendered match markers when a later query has no matches', async () =
   await waitUntil(() => list.shadowRoot!.querySelectorAll('[data-match]').length === 0);
 });
 
-it('clears removed content while retaining normal null and explicit-empty readback', async () => {
+it('clears removed content and restores the empty default', async () => {
   const el = await fixture<LyraTerminal>(html`<lr-terminal content="Before"></lr-terminal>`);
   el.removeAttribute('content');
   await el.updateComplete;
-  expect(el.content).to.equal(null);
+  expect(el.content).to.equal('');
   expect(el.getPlainText()).to.equal('');
   el.setAttribute('content', '');
   await el.updateComplete;

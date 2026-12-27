@@ -10,7 +10,7 @@ import { captureComposedFocusRepair } from '../../../internal/focus-navigation.j
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { requestContextUpdate } from '../../../internal/context-update.js';
 import type { FlatToolParamSchema, LyraToolParamForm, LyraToolParamFormEventMap, ToolParamFormValue } from '../tool-param-form/tool-param-form.class.js';
 import { EMPTY_SCHEMA, isSupportedFlatToolParamSchema, snapshotFormValue } from '../../../internal/tool-param-schema.js';
@@ -93,15 +93,15 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   protected static override readonly immutableEventDetails = Object.freeze(['lr-question-input', 'lr-question-response']);
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
   /** Correlation identity. Blank identities disable all responses. */
-  @property({ attribute: 'request-id' }) requestId = '';
+  @property({ attribute: 'request-id', converter: declaredDefaultConverter('') }) requestId = '';
   /** Server or agent name shown as request provenance. Supply it for MCP elicitation. */
-  @property() requester = '';
+  @property({ converter: declaredDefaultConverter('') }) requester = '';
   /** Visible question text supplied by the caller. */
-  @property() message = '';
+  @property({ converter: declaredDefaultConverter('') }) message = '';
   /** Visible heading and accessible name; omission localizes the default. */
   @property() label?: string;
   /** Level of the visible heading: `'1'`-`'6'`, or `'none'` for no heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Supported flat primitive form schema. Unknown keywords block acceptance. */
   @property({ attribute: false })
   get schema(): FlatToolParamSchema { return this._schema; }

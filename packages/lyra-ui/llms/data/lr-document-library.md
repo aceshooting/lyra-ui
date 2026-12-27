@@ -14,7 +14,7 @@ row projection. A custom `filter` that depends on mutable closure state can be r
 keyless `requestUpdate()`. Publish document edits with a new outer array as described below.
 
 Own `tags: undefined` is treated like omitted tags; malformed tag arrays and entries remain invalid.
-Removing the `query` attribute clears search filtering without rewriting its `null` property readback; an
+Removing the `query` attribute clears search filtering and the property reads `''`; an
 explicitly empty query also clears filtering and a later query applies normally.
 
 **9.0 migration:** `lr-filter-change.detail.text` is now `searchTerm`, backed by the public

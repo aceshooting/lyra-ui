@@ -331,16 +331,16 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   @property({ attribute: 'max-slices', converter: blankNumberConverter(6) }) maxSlices = 6;
 
   /** Panel title, also the start of each chart's accessible name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Panel subtitle. */
-  @property() sublabel = '';
+  @property({ converter: declaredDefaultConverter('') }) sublabel = '';
 
   /** Heading level of the panel title: `'1'`–`'6'`, or `'none'`/unset for plain text. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel | null = null;
 
   /** Explicit chart height as a CSS length. Unset, the chart uses its height token. */
-  @property({ attribute: 'chart-height' }) chartHeight = '';
+  @property({ attribute: 'chart-height', converter: declaredDefaultConverter('') }) chartHeight = '';
 
   /** Offers a panel header button that enters or leaves fullscreen. */
   @property({ type: Boolean, reflect: true }) expandable = false;

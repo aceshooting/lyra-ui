@@ -17,7 +17,7 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import { formatTimeOfDay, getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styles } from './conversation-item.styles.js';
-import { autocorrectConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -221,18 +221,18 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   }
 
   /** Stable domain identity included in selection and rename request details. */
-  @property({ attribute: 'conversation-id' }) conversationId = '';
+  @property({ attribute: 'conversation-id', converter: declaredDefaultConverter('') }) conversationId = '';
 
   /** The session's visible label. The inherited native `title` remains available for host tooltip
    *  semantics and is not used as conversation content. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** A short preview snippet of the last message. Omit for no excerpt line. Ignored entirely when the
    *  `excerpt` slot has assigned content — see that slot's own description. Only non-focusable
    *  content should be slotted there: `role="button"` on `[part="select-button"]` forbids focusable
    *  descendants (axe's `nested-interactive` rule); an interactive control belongs in the `actions`
    *  slot instead. */
-  @property() excerpt = '';
+  @property({ converter: declaredDefaultConverter('') }) excerpt = '';
 
   /** When the session was last active. Accepts a `Date` or anything
    *  `new Date()` can parse (e.g. an ISO 8601 string); invalid input is
@@ -273,7 +273,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   /** Forwarded to the in-place rename `<input>`'s own `autocapitalize`. Empty string omits the
    *  attribute (browser default). */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
 
   private readonly autocorrectState = new AutocorrectState(this, true);
 

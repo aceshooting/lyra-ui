@@ -31,7 +31,7 @@ import { tag } from '../../../internal/prefix.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraVideo, LyraVideoControls } from '../../lr-video.js';
 import { styles } from './video-playlist.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
@@ -242,7 +242,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   controls: LyraVideoControls = 'full';
 
   /** Icon library forwarded to every direct child video. */
-  @property({ attribute: 'icon-library' }) iconLibrary = 'system';
+  @property({ attribute: 'icon-library', converter: declaredDefaultConverter('system') }) iconLibrary = 'system';
 
   /** Stops an ended current video from advancing automatically; `repeat` then has no effect.
    *  Errors never change selection either way. */

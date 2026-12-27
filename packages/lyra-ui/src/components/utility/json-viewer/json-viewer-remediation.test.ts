@@ -4,11 +4,11 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-json-viewer.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
 
-it('renders safely after query removal, preserves null and empty readback, and accepts a later query', async () => {
+it('renders safely after query removal, restores the empty default, and accepts a later query', async () => {
   const viewer = await fixture<LyraJsonViewer>(html`<lr-json-viewer .data=${['needle', 'other']} query="needle"></lr-json-viewer>`);
   viewer.removeAttribute('query');
   await viewer.updateComplete;
-  expect(viewer.query).to.equal(null);
+  expect(viewer.query).to.equal('');
   expect(viewer.shadowRoot!.querySelectorAll('[data-match]').length).to.equal(0);
   viewer.setAttribute('query', '');
   await viewer.updateComplete;

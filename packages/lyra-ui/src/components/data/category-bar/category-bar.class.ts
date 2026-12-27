@@ -8,7 +8,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { chartPaletteColor, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { callerFormatterString } from '../../../internal/caller-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -145,7 +145,7 @@ export class LyraCategoryBar extends LyraElement {
 
   /** Accessible name for the group. A host `aria-label` wins over it; blank falls back to a
    *  localized generic chart name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Shows each range's start value, and the scale's end, under the bar. */
   @property({ type: Boolean, reflect: true, attribute: 'with-labels' }) withLabels = false;

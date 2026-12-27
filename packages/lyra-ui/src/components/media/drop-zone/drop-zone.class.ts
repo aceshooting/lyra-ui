@@ -7,7 +7,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { fileIcon } from '../../../internal/icons.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
 import {
@@ -172,7 +172,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   @property({ type: Boolean, reflect: true, converter: falseDefaultBooleanConverter }) multiple = false;
   /** Native-`accept`-style allowlist (`".csv,.xlsx"`, `"image/*"`, comma-separated mixes) --
    *  identical parsing to `lr-file-input`'s `accept`, via the same `matchesAccept()`. */
-  @property() accept = '';
+  @property({ converter: declaredDefaultConverter('') }) accept = '';
   private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
   private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME allowlist, identical to `lr-file-input`'s. Assignment takes a bounded immutable
@@ -246,7 +246,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
    *  the zone handles drags over that element and lays its overlay over it, so a server-rendered
    *  region becomes a drop target without being wrapped. An id that matches nothing binds nothing;
    *  it is re-resolved when elements or ids in the root change. `target` takes precedence. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   /** An element to attach to directly, taking precedence over `for` while it is connected. Same
    *  behavior as `for`; property only. */
   @property({ attribute: false }) target: Element | null = null;

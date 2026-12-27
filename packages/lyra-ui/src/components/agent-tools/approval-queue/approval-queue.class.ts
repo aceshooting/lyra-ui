@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
@@ -135,7 +136,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Outline level of the title. `none` preserves its text without a heading role. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
 
   /** Prevents the reviewer from starting or editing a decision. */
   @property({ type: Boolean, reflect: true }) disabled = false;

@@ -29,7 +29,7 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bidiStyles, type ChartTextDirection } from './chart-bidi.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import {
   normalizeChartChromeLegendPosition,
@@ -550,11 +550,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Renders a size-stable skeleton over the plot area and sets `aria-busy="true"`. */
   @property({ type: Boolean, reflect: true }) loading = false;
   /** CSS `height` fallback for the plot surface; `--lr-chart-height` takes precedence. */
-  @property() height = '280px';
+  @property({ converter: declaredDefaultConverter('280px') }) height = '280px';
   /** Horizontal axis title. */
-  @property({ attribute: 'x-label' }) xLabel = '';
+  @property({ attribute: 'x-label', converter: declaredDefaultConverter('') }) xLabel = '';
   /** Vertical axis title. */
-  @property({ attribute: 'y-label' }) yLabel = '';
+  @property({ attribute: 'y-label', converter: declaredDefaultConverter('') }) yLabel = '';
   /** Lets the value axis start at the data minimum instead of always including zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
   /** Activation target for categorical bar charts (`'point'` or `'category'`). */
@@ -630,13 +630,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Draws bar marks with rounded top corners. */
   @property({ type: Boolean, attribute: 'rounded-bars' }) roundedBars = false;
   /** Missing-value display mode (`'skip'` or `'gap-mark'`). */
-  @property({ attribute: 'null-style' }) nullStyle: LyraLiteChartNullStyle = 'skip';
+  @property({ attribute: 'null-style', converter: declaredDefaultConverter('skip') }) nullStyle: LyraLiteChartNullStyle = 'skip';
   /** Omits bar marks whose value is exactly `0`. */
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
   /** Calendar tick unit for prepared line series with epoch-millisecond x coordinates. */
   @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
   /** IANA time zone (or `'local'`) for `timeAxis` ticks and readouts; defaults to UTC. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
   /** Value-axis gutter width in px, or `'auto'` to measure rendered tick strings. */
   @property({ converter: autoNumberConverter, attribute: 'value-axis-gutter' }) valueAxisGutter?: number | 'auto';
   /** Fraction of a category slot reserved as inter-category gap (default `0.2`). */
@@ -882,7 +882,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Synchronizes the active category with categorical charts in the same document. */
-  @property({ attribute: 'sync-group' }) syncGroup = '';
+  @property({ attribute: 'sync-group', converter: declaredDefaultConverter('') }) syncGroup = '';
   /** Suppresses native mark titles and synchronized tooltips while keeping accessible names. */
   @property({ type: Boolean, attribute: 'without-tooltip', reflect: true }) withoutTooltip = false;
 

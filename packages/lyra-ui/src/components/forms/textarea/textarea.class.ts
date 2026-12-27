@@ -45,6 +45,7 @@ import {
   blankNumberConverter,
   literalSetConverter,
   optionalLiteralSetConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
@@ -138,8 +139,8 @@ class LyraTextareaBase extends LyraElement<LyraTextareaEventMap> {}
  * fit the value up to `--lr-textarea-max-block-size`. A smaller host allocation takes precedence,
  * and overflowing text remains scrollable as that allocation changes.
  *
- * Removing `label`, `hint`, `help-text` or `error-text` safely omits that content while preserving
- * native null property readback. Explicit empty strings stay empty; later text renders normally.
+ * Removing `label`, `hint`, `help-text` or `error-text` omits that content and restores the
+ * empty default. Later text renders normally.
  *
  * @customElement lr-textarea
  * @event input - Native-style composed event fired on every user-driven edit.
@@ -347,12 +348,12 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   @property({ attribute: 'with-count', type: Boolean, reflect: true })
   withCount = false;
   /** Placeholder text forwarded to the native textarea; also the accessible-name fallback when there is no label. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Forwards native read-only behavior to the internal textarea. The value remains focusable,
    *  selectable, copyable, and form-submittable; constraint validation is suspended until the
    *  property is unset. */
   @property({ type: Boolean, reflect: true }) readonly = false;
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -390,13 +391,13 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    */
   @property({ attribute: 'input-dir', reflect: true, converter: TEXTAREA_INPUT_DIR })
   inputDir?: TextareaInputDir | undefined;
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are set. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Native textarea name. An empty override is preserved. Whitespace alone falls back to the label, placeholder, or localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Forwarded to the native `<textarea>`'s own `spellcheck`. Defaults to `true`, matching the
@@ -405,18 +406,18 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   /** Forwarded to the internal native textarea. */
   @property({ type: Boolean }) override autofocus = false;
   /** Forwarded to the internal native textarea. */
-  @property() override title = '';
+  @property({ converter: declaredDefaultConverter('') }) override title = '';
   /** Forwarded to the native `<textarea>`'s own `autocapitalize`. Empty string omits the
    *  attribute (browser default). */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Forwarded to the native `<textarea>`'s own `wrap`. */
-  @property() wrap: TextareaWrap = 'soft';
+  @property({ converter: declaredDefaultConverter('soft') }) wrap: TextareaWrap = 'soft';
   /** Native editing-assistance attributes forwarded to the wrapped textarea. Empty strings omit
    *  the corresponding attribute and retain the browser default. */
-  @property() autocomplete = '';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Native editing-assistance state forwarded as canonical `autocorrect="on"|"off"`. Reads are
    * boolean. Writes accept Web Awesome's boolean IDL and Shoelace's string vocabulary:
    * `'off'`/`'false'` normalize to false and every other string normalizes to true. */

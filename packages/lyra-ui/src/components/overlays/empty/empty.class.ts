@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -95,7 +96,7 @@ export class LyraEmpty extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** Short heading, e.g. "No results". */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
   /** Semantic level of the visible property/slotted heading. Use `none` for visual-only text;
    *  invalid untyped values use level 3. */
@@ -103,7 +104,7 @@ export class LyraEmpty extends LyraElement {
   headingLevel: LyraHeadingLevel = '3';
 
   /** Supporting copy, e.g. "Try a different search." */
-  @property() description = '';
+  @property({ converter: declaredDefaultConverter('') }) description = '';
 
   /** Density on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/`xl`,
    *  or `small`/`medium`/`large`. `s` and the steps below it select the compact density, for use

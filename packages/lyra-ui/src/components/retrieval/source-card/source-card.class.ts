@@ -147,7 +147,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
   @property({ attribute: 'source-id', converter: declaredDefaultConverter('') }) sourceId = '';
 
   /** The source's display title, e.g. a filename, rendered as the `title` button's own text. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
 
   /** Optional page reference, e.g. `12` or `"iv"` — rendered as-is (never

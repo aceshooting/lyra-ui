@@ -15,7 +15,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { THEME_ATTRIBUTES as OBSERVED_THEME_ATTRIBUTES } from '../../../internal/theme-observation.js';
 import { styles } from './zoomable-frame.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -327,30 +327,30 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   }
 
   /** The URL of the content to display. Active/non-embeddable schemes are rejected. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Inline HTML to display. A present `srcdoc` wins over `src`, including an empty attribute; a
    *  nonstring property value renders as an empty document. */
-  @property() srcdoc = '';
+  @property({ converter: declaredDefaultConverter('') }) srcdoc = '';
   /** Forwards the native fullscreen opt-in to the iframe. */
   @property({ type: Boolean }) allowfullscreen = false;
   /** Permissions Policy for the framed document. Filtered: only `accelerometer`, `autoplay`,
    * `clipboard-write`, `encrypted-media`, `fullscreen`, `gyroscope`, `magnetometer`,
    * `picture-in-picture` and `web-share` survive, each limited to the `'self'`, `'src'` and `'none'`
    * keywords. It never alters the sandbox policy. */
-  @property() allow = '';
+  @property({ converter: declaredDefaultConverter('') }) allow = '';
   /** Browsing-context name, so links and forms can target the frame with `target="<name>"`.
    * Blank values and reserved `_`-prefixed keywords are ignored. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Accessible name (iframe title). A host `aria-label` wins; blank falls back to the localized
    * default. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Controls native iframe loading behavior. Invalid runtime values fall back to `eager`. */
-  @property() loading: LyraZoomableFrameLoading = 'eager';
+  @property({ converter: declaredDefaultConverter('eager') }) loading: LyraZoomableFrameLoading = 'eager';
   /** Native iframe referrer policy. Invalid non-empty values fail closed to `no-referrer`. */
-  @property() referrerpolicy = '';
+  @property({ converter: declaredDefaultConverter('') }) referrerpolicy = '';
   /** Iframe sandbox tokens. The attribute is always rendered; the script/same-origin pair is
    * narrowed to scripts in a unique origin. */
-  @property() sandbox = DEFAULT_IFRAME_SANDBOX;
+  @property({ converter: declaredDefaultConverter(DEFAULT_IFRAME_SANDBOX) }) sandbox = DEFAULT_IFRAME_SANDBOX;
   private _zoom = 1;
   /** Current iframe scale. Programmatic values need not appear in `zoomLevels`. */
   // numeric-guard-exempt: setter immediately clamps every write into [MIN_ZOOM, MAX_ZOOM] via finiteRange
@@ -366,7 +366,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   /** Space-separated decimal and percentage stops used only by `zoomIn()`/`zoomOut()`. The
    * normalized projection reads at most 16,384 UTF-16 code units and 256 whitespace-delimited
    * tokens, ignores a token cut by the source ceiling, and is cached until this string changes. */
-  @property({ attribute: 'zoom-levels' }) zoomLevels = DEFAULT_ZOOM_LEVELS;
+  @property({ attribute: 'zoom-levels', converter: declaredDefaultConverter(DEFAULT_ZOOM_LEVELS) }) zoomLevels = DEFAULT_ZOOM_LEVELS;
   /** Removes the zoom-control group. */
   @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
   /** Removes the iframe from sequential focus and disables pointer interaction. */

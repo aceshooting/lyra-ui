@@ -1,6 +1,7 @@
 export type {} from '../provenance-panel/provenance-panel.class.js';
 export type {} from '../../agent-tools/confirm-bar/confirm-bar.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   frameConverter,
   requiredSizeConverter,
@@ -437,7 +438,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   @property({ attribute: false }) thresholds: LyraScoreThresholds = DEFAULT_SCORE_THRESHOLDS;
 
   /** Semantic level of the section headings; `none` keeps the visible text without heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
 
   /** Fallback overall group name. A non-empty host `aria-label` makes the host the sole owner; an
    *  explicitly empty host label stays empty on the group, and so does an explicitly empty

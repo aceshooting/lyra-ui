@@ -8,7 +8,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './scroller.styles.js';
@@ -129,7 +129,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   /** Distance in CSS pixels the control buttons scroll per activation; zero, negative or non-finite scrolls 80% of the viewport size. */
   @property({ converter: blankNumberConverter(0), attribute: 'scroll-step' }) scrollStep = 0;
   /** Accessible name of the scroll viewport; the host `aria-label` takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Accessible name of the scroll viewport. A present host aria-label takes precedence. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 

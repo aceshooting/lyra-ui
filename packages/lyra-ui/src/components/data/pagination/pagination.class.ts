@@ -17,7 +17,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -320,7 +320,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  A string uses `{page}` as the placeholder (`/products?page={page}`); a function receives the
    *  page number and returns the URL. A page whose resolved URL is not a safe navigation target
    *  falls back to a button. */
-  @property({ attribute: 'href-template' }) hrefTemplate:
+  @property({ attribute: 'href-template', converter: declaredDefaultConverter('') }) hrefTemplate:
     | string | ((page: number) => string) = '';
   /** Resting look of every control. The applied page stays a solid brand chip in all of them, so
    *  it is never the appearance that decides whether the current page is identifiable. */

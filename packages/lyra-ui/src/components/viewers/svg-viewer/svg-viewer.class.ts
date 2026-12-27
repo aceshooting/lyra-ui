@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -170,15 +171,15 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerLoadingStyles, srOnly];
 
   /** URL of the SVG document, Windows metafile or Visio drawing to fetch and render inline. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Accessible name for the rendered SVG surface. The surface is an image while passive and a
    * region when zoom controls or highlight actions make it interactive. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
 
   /** CSS length that caps the scrollable body. Fitting content stays centered; overflowing
    * SVG content starts inside the reachable scroll range. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes

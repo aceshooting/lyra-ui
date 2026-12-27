@@ -30,7 +30,7 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './copy-button.styles.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { PlaceStrategy } from '../../../internal/positioner.js';
 import {
   PositioningStrategyState,
@@ -182,7 +182,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   static override styles = [LyraElement.styles, sizes, styles];
 
   /** The plain text to copy. */
-  @property() value = '';
+  @property({ converter: declaredDefaultConverter('') }) value = '';
 
   /** Lazily produces text on activation when both `from` and `value` are empty.
    * May return a string or a promise. Only one provider activation runs while pending. */
@@ -190,7 +190,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** Id-based source expression. Takes precedence over `value`; supports `id`, `id[attr]`, and
    * `id.property`. */
-  @property() from = '';
+  @property({ converter: declaredDefaultConverter('') }) from = '';
 
   /** Accessible name and resting tooltip text. When omitted, uses localized Copy; an explicit
    *  empty string intentionally suppresses that fallback. */

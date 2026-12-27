@@ -7,7 +7,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { forcedColorEncoding, type ForcedColorEncodingName } from '../../../internal/forced-color-chart.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -265,7 +265,7 @@ export class LyraTimeStrip extends LyraElement {
   /** Presentation and display names keyed by segment kind. */
   @property({ attribute: false }) kinds: readonly LyraTimeStripKind[] = [];
   /** Places overlaps on one row ('single') or packs them into separate rows ('pack'). Adjacent intervals may share a row. */
-  @property({ attribute: 'lane-mode' }) laneMode: LyraTimeStripLaneMode = 'single';
+  @property({ attribute: 'lane-mode', converter: declaredDefaultConverter('single') }) laneMode: LyraTimeStripLaneMode = 'single';
   /** Independent range labels centered over the primary track and included in its alternative table. */
   @property({ attribute: false }) annotations: readonly LyraTimeStripAnnotation[] = [];
   /** Optional underlines spanning subranges, with caller-owned labels. */
@@ -287,21 +287,21 @@ export class LyraTimeStrip extends LyraElement {
    */
   @property({ attribute: false }) positionFormatter?: LyraTimeStripPositionFormatter;
   /** Shows the data table in a disclosure, keeps it visually hidden, or omits it for a caller-provided equivalent. */
-  @property() table: LyraTimeStripTable = 'disclosure';
+  @property({ converter: declaredDefaultConverter('disclosure') }) table: LyraTimeStripTable = 'disclosure';
   /** Intervals sharing the secondary lane and its legend entry. */
   @property({ attribute: false }) bands: readonly LyraTimeStripEdge[] = [];
   /** Legend label for the secondary lane. Defaults to the localized marked-range label. */
-  @property({ attribute: 'band-label' }) bandLabel = '';
+  @property({ attribute: 'band-label', converter: declaredDefaultConverter('') }) bandLabel = '';
   /** Places the thin band lane above or below the segment track. */
-  @property({ attribute: 'band-placement' }) bandPlacement: LyraTimeStripBandPlacement = 'bottom';
+  @property({ attribute: 'band-placement', converter: declaredDefaultConverter('bottom') }) bandPlacement: LyraTimeStripBandPlacement = 'bottom';
   /** Point marks crossing the primary track at individual axis positions. */
   @property({ attribute: false }) marks: readonly LyraTimeStripMark[] = [];
   /** Shows point labels above or below the plot. The default shows only the named mark lines. */
-  @property({ attribute: 'mark-label-placement' }) markLabelPlacement: LyraTimeStripMarkLabelPlacement = 'none';
+  @property({ attribute: 'mark-label-placement', converter: declaredDefaultConverter('none') }) markLabelPlacement: LyraTimeStripMarkLabelPlacement = 'none';
   /** Accessible name; a host aria-label takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Caller-supplied summary replacing the localized axis and count. */
-  @property() summary = '';
+  @property({ converter: declaredDefaultConverter('') }) summary = '';
   /** Whether the summary renders on screen (`'visible'`, default) or is visually hidden while
    *  remaining available to assistive technology (`'hidden'`). Unsupported values, `null` and
    *  attribute removal normalize to `'visible'`. */

@@ -58,7 +58,7 @@ import { captureFocusedButtonPart } from '../viewer-pager.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { ViewerSearchState } from '../../../internal/viewer-search.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
@@ -372,7 +372,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   });
 
   /** URL to fetch and render as a PDF document. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
   @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
 
@@ -385,7 +385,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  `noopener,noreferrer`. */
   @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Display name used as the document's accessible label fallback. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** One-based current page, clamped to the loaded document's page count. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** Page zoom multiplier, clamped to the range 0.25–4. */
@@ -404,19 +404,19 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   @property({ reflect: true, converter: TOOLBAR_CONVERTER }) toolbar: LyraPdfViewerToolbar = 'standard';
 
   /** A CSS length (e.g. `"30rem"`) overriding `--lr-pdf-viewer-height`. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /** Fills a parent with a definite block size so the page list becomes the single scroller. */
   @property({ type: Boolean, reflect: true }) fill = false;
   /** URL of the `pdfjs-dist` web worker chunk (`pdfjs-dist/build/pdf.worker.min.mjs`). */
-  @property({ attribute: 'worker-src' }) workerSrc = '';
+  @property({ attribute: 'worker-src', converter: declaredDefaultConverter('') }) workerSrc = '';
   /** Safe-origin URL of the `pdfjs-dist` character-map directory (`cmaps/`) for CJK and non-Latin
    *  PDFs. Validated via `safeFetchUrlFor(this, url)` and forwarded to `pdfjs.getDocument()`
    *  alongside `cMapPacked: true`; unsafe or empty URLs are ignored. */
-  @property({ attribute: 'c-map-url' }) cMapUrl = '';
+  @property({ attribute: 'c-map-url', converter: declaredDefaultConverter('') }) cMapUrl = '';
   /** Safe-origin URL of the `pdfjs-dist` standard font data directory (`standard_fonts/`) for PDFs
    *  that omit embedded standard fonts. Validated via `safeFetchUrlFor(this, url)` and forwarded
    *  to `pdfjs.getDocument()`; unsafe or empty URLs are ignored. */
-  @property({ attribute: 'standard-font-data-url' }) standardFontDataUrl = '';
+  @property({ attribute: 'standard-font-data-url', converter: declaredDefaultConverter('') }) standardFontDataUrl = '';
 
   /** Shows the annotation toolbar and lets the user create, comment on, delete, undo and redo annotations. */
   @property({ type: Boolean, reflect: true }) annotate = false;

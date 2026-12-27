@@ -5,11 +5,11 @@ import '../../lr-widget.js';
 import type { LyraWidget } from './widget.class.js';
 
 for (const attribute of ['label', 'sublabel'] as const) {
-  it(`treats removed ${attribute} as absent while preserving null, empty and recovery`, async () => {
+  it(`treats removed ${attribute} as absent with the empty default and recovers`, async () => {
     const element = await fixture<LyraWidget>(html`<lr-widget label="Title" sublabel="Detail">Content</lr-widget>`);
     element.removeAttribute(attribute);
     await element.updateComplete;
-    expect(element[attribute]).to.equal(null);
+    expect(element[attribute]).to.equal('');
     expect(element.shadowRoot!.querySelector(`[part="${attribute}"]`)?.textContent?.trim() ?? '').to.equal('');
     element.setAttribute(attribute, '');
     await element.updateComplete;

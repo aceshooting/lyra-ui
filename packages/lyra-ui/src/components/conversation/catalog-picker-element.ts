@@ -25,6 +25,7 @@ import { AutocorrectState } from '../../internal/native-text-control.js';
 import {
   autocorrectConverter,
   spellcheckFromAttributeConverter,
+  declaredDefaultConverter,
 } from '../../internal/converters.js';
 import {
   labelDisplayConverter,
@@ -87,7 +88,7 @@ export abstract class LyraCatalogPickerElement<
   };
 
   /** Informational only (e.g. `'ollama'`, `'elevenlabs'`); rendered as a small leading badge. */
-  @property() provider = '';
+  @property({ converter: declaredDefaultConverter('') }) provider = '';
   /** Let the user type/commit a value that isn't in `catalog`, even when `catalog` is non-empty. */
   @property({ type: Boolean, reflect: true, attribute: 'allow-custom' }) allowCustom = false;
   /**
@@ -122,14 +123,14 @@ export abstract class LyraCatalogPickerElement<
    *  error chrome renders. */
   @property({ attribute: 'error-text' }) errorText: string | null = '';
   /** Text shown in the trigger while no value is selected; also the accessible-name fallback when no label is set. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Forwarded to the free-text mode's native `<input>`'s own `spellcheck`. Defaults to `true`,
    *  matching the native element's own default. No effect in closed-dropdown mode (no native text
    *  input there). `spellcheck="false"` is parsed as `false`. */
   @property({ converter: spellcheckFromAttributeConverter }) override spellcheck = true;
   /** Forwarded to the free-text mode's native `<input>`'s own `autocapitalize`. Empty string omits
    *  the attribute (browser default). */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native editing-assistance state forwarded as canonical `autocorrect="on"|"off"`. Reads are
    *  boolean; writes accept the boolean IDL and the `'on'`/`'off'` vocabulary.
@@ -143,9 +144,9 @@ export abstract class LyraCatalogPickerElement<
     this.autocorrectState.set(next);
   }
   /** Native editing and virtual-keyboard hints forwarded to free-text mode's input. */
-  @property() autocomplete = 'off';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ converter: declaredDefaultConverter('off') }) autocomplete = 'off';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /**
    * Shows the open listbox in the browser top layer wherever the native Popover API exists, so it
    * paints above every page layer whatever the stacking contexts around it. Use it inside a fixed

@@ -63,7 +63,7 @@ import {
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -313,7 +313,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   }
 
   /** URL to fetch and parse. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Maximum admitted rows; defaults to 10,000 and can be raised to 100,000. */
   // numeric-guard-exempt: tabularInputLimits bounds the row count before admission.
@@ -360,9 +360,9 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   }
 
   /** Source filename or display name, used as the viewer's accessible name. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** A CSS `max-height`; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes

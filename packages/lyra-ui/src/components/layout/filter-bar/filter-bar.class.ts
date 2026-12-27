@@ -13,7 +13,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -364,7 +364,7 @@ export class LyraFilterBar<
   /** Accessible-name fallback for the root `role="group"` wrapper when the host has no
    *  `aria-label`, matching `<lr-control-group>`. Attribute presence wins, including an
    *  explicitly empty `aria-label`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Disables every composed filter control and the reset button. Plain property -- see the
    *  class doc for why this component isn't form-associated / fieldset-cascaded. */

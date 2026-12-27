@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { property } from 'lit/decorators.js';
@@ -362,7 +363,7 @@ export class LyraMarkdownCore extends MarkdownRuntimeBase {
   }
 
   /** The Markdown source to render. Removing the attribute clears the document and its tab stop. */
-  @property() override content = '';
+  @property({ converter: declaredDefaultConverter('') }) override content = '';
 
   /** Grammar definitions this instance can highlight, e.g. `{ json: jsonGrammar }` (import from
    *  `shiki/langs/<name>.mjs`), or a lazy loader per key, e.g.

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { html, svg, nothing, type TemplateResult, type SVGTemplateResult, type PropertyValues } from 'lit';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -155,10 +156,10 @@ export class LyraFlowMinimap extends LyraElement {
 
   /** Id of the target `lr-flow-canvas`. When empty, the nearest ancestor is used (the
    *  slotted-into-a-corner-slot case, the primary wiring). */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   /** Accessible name for the map region when the host has no `aria-label`; falls back to
    *  `flowMinimapLabel`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled corner surface. `'plain'` removes the border, background and corner radius,
    *  for a minimap placed in a host panel or toolbar that already draws its own surface, so the

@@ -8,7 +8,7 @@ it('restores localized naming on removed label and accepts later caller copy', a
   const el = await fixture<LyraTypingIndicator>(html`<lr-typing-indicator label="Caller copy" .strings=${{ thinking: 'Working now' }}></lr-typing-indicator>`);
   el.removeAttribute('label');
   await el.updateComplete;
-  expect(el.label).to.equal(null);
+  expect(el.label).to.equal('');
   expect(el.getAttribute('aria-label')).to.equal('Working now');
   el.setAttribute('label', '');
   await el.updateComplete;

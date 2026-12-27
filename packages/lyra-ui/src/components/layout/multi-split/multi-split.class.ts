@@ -36,7 +36,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './multi-split.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -431,7 +431,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  back to). A negative length is floored at `0`, i.e. never crossed.
    *
    *  Default: `640`. */
-  @property({ attribute: 'rail-breakpoint' }) railBreakpoint:
+  @property({ attribute: 'rail-breakpoint', converter: { fromAttribute: (value) => value ?? 640 } }) railBreakpoint:
     | number
     | string = 640;
   /** Width below which the collapsing pane instead becomes an absolutely-positioned overlay above
@@ -439,7 +439,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  `railBreakpoint`; an unparseable value falls back to the `400` default.
    *
    *  Default: `400`. */
-  @property({ attribute: 'float-breakpoint' }) floatBreakpoint:
+  @property({ attribute: 'float-breakpoint', converter: { fromAttribute: (value) => value ?? 400 } }) floatBreakpoint:
     | number
     | string = 400;
   /** Which box `railBreakpoint`/`floatBreakpoint` measure. `'container'` (the default) observes
@@ -503,7 +503,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  is set. Resolved on updates and when the drawer opens or closes. The split does not watch its
    *  root for the id to appear: a launcher inserted after the split has rendered is picked up on
    *  its next update, so call `requestUpdate()` after inserting it. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   /** Overrides the auto-inserted divider's `aria-label` — receives the divider's 0-based index
    *  and the total panel count (`lr-multi-split` supports N panels, so a single fixed string can't
    *  express every divider's label; a function can). Unset (the default) uses the localized `Resize divider between panel {a} and panel {b}` template (see `this.localize()`). */

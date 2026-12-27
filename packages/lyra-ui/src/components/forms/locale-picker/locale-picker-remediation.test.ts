@@ -34,7 +34,7 @@ for (const attribute of ['label', 'hint', 'error-text']) {
     await settle(el);
     el.removeAttribute(attribute);
     await settle(el);
-    expect(Reflect.get(el, property)).to.equal(null);
+    expect(Reflect.get(el, property)).to.equal('');
     expect(el.shadowRoot!.textContent?.includes('Guidance')).to.equal(false);
     el.setAttribute(attribute, '');
     await settle(el);

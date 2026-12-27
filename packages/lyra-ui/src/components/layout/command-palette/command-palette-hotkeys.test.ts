@@ -290,16 +290,20 @@ it("ignores repeated hotkeys and gives one last-connected palette ownership", as
   expect(first!.open).to.be.true;
 });
 
-it('ignores a removed hotkey and key-less autofill keydown events', async () => {
+it('switches off with an empty hotkey, restores the default on removal and ignores key-less autofill keydown events', async () => {
   const el = await fixture<LyraCommandPalette>(html`<lr-command-palette hotkey="mod+k"></lr-command-palette>`);
   const errors: string[] = []; const record = (event: ErrorEvent) => errors.push(event.message);
   window.addEventListener('error', record);
   try {
     window.dispatchEvent(new Event('keydown'));
+    const press = () => { for (const init of [{ ctrlKey: true }, { metaKey: true }]) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ...init })); };
+    el.setAttribute('hotkey', ''); await el.updateComplete;
+    press();
+    expect(el.open, 'an empty hotkey is off').to.equal(false);
     el.removeAttribute('hotkey'); await el.updateComplete;
-    expect(el.hotkey).to.equal(null);
-    for (const init of [{ ctrlKey: true }, { metaKey: true }]) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ...init }));
-    expect(el.open).to.equal(false); expect(errors).to.deep.equal([]);
+    expect(el.hotkey).to.equal('mod+k');
+    press();
+    expect(el.open, 'the default is back').to.equal(true); expect(errors).to.deep.equal([]);
   } finally { window.removeEventListener('error', record); }
 });
 

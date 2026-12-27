@@ -44,6 +44,7 @@ import {
   spellcheckConverter,
   blankNumberConverter,
   optionalLiteralSetConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
@@ -365,7 +366,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  `--lr-radius-pill`. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Placeholder text forwarded to the native input; also the accessible-name fallback when there is no label. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Shows a built-in clear action for non-empty `text` and `search` inputs. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
   /** Shoelace's spelling of {@link withClear}, kept in sync without reflecting a second attribute
@@ -390,7 +391,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   @property({ converter: blankNumberConverter(undefined) }) debounce?: number;
   /** Forwards native read-only behavior to the internal input and disables the clear action. */
   @property({ type: Boolean, reflect: true }) readonly = false;
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -419,28 +420,28 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * @attr input-dir
    */
   @property({ attribute: 'input-dir', reflect: true, converter: INPUT_DIR_CONVERTER }) inputDir?: LyraInputDirection;
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** SSR slot-presence hint for label content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint/help-text content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Native input name. An empty override is preserved. Whitespace alone falls back to the label, placeholder, or localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   /** Forwarded to the internal native control. */
-  @property() override title = '';
+  @property({ converter: declaredDefaultConverter('') }) override title = '';
   /** Forwarded to the internal native `<input>`, so the browser's own autofocus algorithm targets
    *  the real text control rather than the (non-focusable) custom-element host. */
   @property({ type: Boolean }) override autofocus = false;
   @property({ converter: spellcheckConverter }) override spellcheck = true;
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   readonly #autocorrectState = new AutocorrectState(this, true);
   /** Native virtual-keyboard hint (`inputmode`) forwarded to the input; empty omits it. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Native editing-assistance state forwarded as canonical `autocorrect="on"|"off"`. Reads are
    * boolean. Writes accept Web Awesome's boolean IDL and Shoelace's `'on'`/`'off'` vocabulary.
    * @default true

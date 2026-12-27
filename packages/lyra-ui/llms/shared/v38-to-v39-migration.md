@@ -368,6 +368,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 ## Forms, text and data
 
+- **A removed attribute gives the default.** After `removeAttribute()`, a property of the type `string` is its
+  default again, no longer `null`. To test for absence, write `!el.hasAttribute('label')` instead of
+  `el.label === null`: `el.label === ''` is also true with `label=""`. Properties typed `string | null` keep their
+  component-specific behavior.
+- **`lr-command-palette`**: set `hotkey=""` to switch the shortcut off. Removing the attribute restores `mod+k`.
 - **`lr-tree-select multiple`**: `value` is an array of the whole selection instead of its first value.
 
   ```ts

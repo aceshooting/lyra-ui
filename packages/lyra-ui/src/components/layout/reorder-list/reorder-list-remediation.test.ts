@@ -7,11 +7,11 @@ import type { LyraReorderList } from './reorder-list.class.js';
 
 const button = (item: LyraReorderItem, direction: string) => item.shadowRoot!.querySelector<HTMLButtonElement>(`[part="move-${direction}-button"]`)!;
 
-it('renders standalone value removal as absence with null readback and later recovery', async () => {
+it('renders standalone value removal as absence with the empty default and later recovery', async () => {
   const item = await fixture<LyraReorderItem>(html`<lr-reorder-item value="a">A</lr-reorder-item>`);
   item.removeAttribute('value');
   await item.updateComplete;
-  expect(item.value).to.equal(null);
+  expect(item.value).to.equal('');
   expect(button(item, 'up').disabled).to.equal(true);
   expect(button(item, 'down').disabled).to.equal(true);
   item.setAttribute('value', '');

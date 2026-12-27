@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -168,7 +169,7 @@ export class LyraTileMap extends LyraElement {
   /** At most 256 records, identified by case-insensitive region code. The first valid duplicate wins. */
   @property({ attribute: false }) regions: readonly LyraTileMapRegion[] = [];
   /** Built-in schematic arrangement. */
-  @property() layout: LyraTileMapLayout = 'europe';
+  @property({ converter: declaredDefaultConverter('europe') }) layout: LyraTileMapLayout = 'europe';
   /** Custom positions keyed by uppercase code. Each zero-based coordinate must be an integer from 0 to 63.
    *  At most 4,096 keys are enumerated. Reassign, or call `requestUpdate()` with no arguments
    *  after changing `regions` or `tiles` in place.
@@ -178,7 +179,7 @@ export class LyraTileMap extends LyraElement {
   /** Accessible map name, also visible as the figure caption. Blank text falls back to the
    *  localized name and hides the caption. An authored empty host `aria-label` marks the plot
    *  decorative while the ranked table keeps a caption. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Heading for the formatted values in the legend and table. Omitted or whitespace-only, the
    *  localized heading is used; an explicit empty string shows no heading. */
   @property({ attribute: 'value-label' }) valueLabel?: string;

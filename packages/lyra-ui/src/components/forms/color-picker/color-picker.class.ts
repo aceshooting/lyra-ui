@@ -391,7 +391,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
   static override styles = [LyraElement.styles, srOnly, sizes, styles];
 
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -409,14 +409,14 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Server-rendering hint that the `label` slot is populated before client slot observation. */
   @property({ type: Boolean, attribute: 'with-label', reflect: true }) withLabel = false;
   /** Server-rendering hint that the `hint` slot is populated before client slot observation. */
   @property({ type: Boolean, attribute: 'with-hint', reflect: true }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Accessible name of the picker, bound to the host's `aria-label` attribute; used instead of the visible `label` when set. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   private _readonly = false;
   /** Forwards native read-only behavior to the internal value field and blocks every other
    *  value-committing affordance (the popup panel opening, the saturation/hue/opacity handles,
@@ -467,7 +467,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    *  strings, or an array of `{ color, label }` objects. Every colour the picker can parse is
    *  accepted. A blank object label is treated as absent so the localized raw-colour
    *  accessible-name fallback remains. */
-  @property() swatches: string | string[] | LyraColorPickerSwatch[] = '';
+  @property({ converter: declaredDefaultConverter('') }) swatches: string | string[] | LyraColorPickerSwatch[] = '';
   /** Removes the button that cycles between formats. */
   @property({ type: Boolean, attribute: 'without-format-toggle', reflect: true }) withoutFormatToggle = false;
   /** Shoelace spelling for {@link withoutFormatToggle}, kept in sync without reflecting a second

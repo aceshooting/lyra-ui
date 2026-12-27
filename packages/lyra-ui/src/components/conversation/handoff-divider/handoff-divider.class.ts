@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -49,15 +50,15 @@ export class LyraHandoffDivider extends LyraElement {
 
   /** The destination agent now in control. With nothing else set, renders
    *  `'Transferred to {agent}'`. */
-  @property({ attribute: 'to-agent' }) toAgent = '';
+  @property({ attribute: 'to-agent', converter: declaredDefaultConverter('') }) toAgent = '';
 
   /** Optional source agent. With both `fromAgent` and `toAgent` set, renders `'Transferred from
    *  {from} to {to}'` — worded, not an arrow, so RTL needs no mirroring. */
-  @property({ attribute: 'from-agent' }) fromAgent = '';
+  @property({ attribute: 'from-agent', converter: declaredDefaultConverter('') }) fromAgent = '';
 
   /** Full override, rendered as-is. With nothing set at all, the generic `'Agent handoff'`
    *  fallback renders. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   private readonly slots = new SlotPresenceController(this);
 

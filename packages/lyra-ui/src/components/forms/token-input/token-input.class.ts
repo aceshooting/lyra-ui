@@ -23,7 +23,7 @@ import {
 import { setCustomState } from '../../../internal/custom-states.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { autocorrectConverter, spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, spellcheckConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   dispatchNativeEvent,
@@ -129,8 +129,8 @@ class LyraTokenInputBase extends LyraFormControlElement<LyraTokenInputEventMap> 
  * editor without adding, removing, committing or closing tokens.
  * Host-root external descriptions precede local hint/error guidance on the native draft input
  * and follow live source replacement, removal, reconnection and document adoption.
- * Removing label, hint or error-text safely removes the copy without changing native
- * attribute-removal property readback. Editable token labels keep their text vertically centered.
+ * Removing label, hint or error-text removes the copy and restores the empty
+ * default. Editable token labels keep their text vertically centered.
  * `select()`, the selection getters/setters, `setSelectionRange()`, and `setRangeText()` expose the
  * native draft input's editing surface. Range edits synchronize the pending draft without
  * emitting user events, so a later delimiter/Enter/Tab/blur commit consumes the edited text.
@@ -343,7 +343,7 @@ export class LyraTokenInput extends FormAssociated(
     },
   };
 
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -362,7 +362,7 @@ export class LyraTokenInput extends FormAssociated(
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Server-rendering hint that a `label` slot is filled, so the label row renders before slot
    *  content is observed. Display only: an empty reserved label never replaces the fallback
    *  accessible name. */
@@ -370,9 +370,9 @@ export class LyraTokenInput extends FormAssociated(
   /** Server-rendering hint that a `hint` slot is filled, so the hint row renders before slot
    *  content is observed. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Placeholder shown in the draft input while it is empty. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Native autocomplete hint forwarded to both token editors. */
   @property({ useDefault: true }) autocomplete = '';
   /** Native virtual-keyboard mode forwarded to both token editors. */
@@ -383,7 +383,7 @@ export class LyraTokenInput extends FormAssociated(
    *  attribute vocabulary. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to both native text inputs. Empty preserves the browser default. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native editing-assistance state forwarded to both text inputs. Reads are boolean; writes
    * accept booleans and the native/Shoelace string vocabulary (`off`/`false` disable it).
@@ -401,7 +401,7 @@ export class LyraTokenInput extends FormAssociated(
   declare enterkeyhint: string;
   /** Names the wrapper and draft input. An empty attribute suppresses label linkage.
    * Whitespace alone falls back to the visible label, placeholder, or localized name. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`. The Web Awesome /
    *  Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a
    *  tag rename with no attribute rewrite. */

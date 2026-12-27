@@ -11,7 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './budget-meter.styles.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -136,7 +136,7 @@ export class LyraBudgetMeter extends LyraElement {
   /** Optional host-supplied unit label, shown with the actual quantities. */
   @property() unit?: string;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Visible heading and the meter's accessible name; omission uses the localized default. A host
    *  `aria-label` names the group and the meter instead. */
   @property() label?: string;

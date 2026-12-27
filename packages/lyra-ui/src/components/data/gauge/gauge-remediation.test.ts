@@ -8,7 +8,7 @@ for (const shape of ['radial', 'linear', 'ring'] as const) {
     expect(element.shadowRoot!.querySelector('[part="label"]')?.textContent).to.equal('Before');
     element.removeAttribute('label');
     await element.updateComplete;
-    expect(element.label as unknown).to.equal(null);
+    expect(element.label).to.equal('');
     expect(element.shadowRoot!.querySelectorAll('[part="label"]').length).to.equal(0);
     expect(element.shadowRoot!.querySelector('[part="value"]')?.textContent).to.equal('42');
     expect(element.shadowRoot!.querySelectorAll('svg title').length).to.equal(0);

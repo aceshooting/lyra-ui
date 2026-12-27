@@ -18,8 +18,7 @@ Direction behaves exactly as described for `<lr-markdown>` (**Direction** above)
 `--lr-markdown-code-block-bg` in both palettes.
 
 Removing `content` clears the document and its empty-document tab stop, including while streaming.
-The property keeps Lit's `null` readback after removal; an explicitly empty attribute remains an
-empty string. Later source text renders normally.
+The property then reads `''`. Later source text renders normally.
 
 A fenced code block whose language isn't a key in `languages` always renders the plain-text fallback
 — there is no default/full-table highlighter here to fall back to, the same default (not degraded)

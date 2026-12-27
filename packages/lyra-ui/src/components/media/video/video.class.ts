@@ -56,7 +56,7 @@ import { discardBody, readResponseText, resolveOwnerFetchTarget } from '../../..
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { styles } from './video.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -358,7 +358,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Current finite media duration. Read-only in normal use. */
   @property({ converter: blankNumberConverter(0) }) duration = 0;
   /** Icon library handed to every control fallback `<lr-icon>`. */
-  @property({ attribute: 'icon-library' }) iconLibrary = 'system';
+  @property({ attribute: 'icon-library', converter: declaredDefaultConverter('system') }) iconLibrary = 'system';
   /** Restarts playback when the video reaches its end. */
   @property({ type: Boolean }) loop = false;
   /** Current authored mute state; reflected for state styling. */
@@ -370,7 +370,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     return this.isPlaying;
   }
   /** Poster URL. Executable schemes fail closed. */
-  @property() poster = '';
+  @property({ converter: declaredDefaultConverter('') }) poster = '';
   private _preload: LyraVideoPreload = 'metadata';
   /** Native preload policy. */
   @property({ converter: VIDEO_PRELOAD })
@@ -383,9 +383,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Direct video URL. Executable schemes fail closed. */
   @property({ useDefault: true }) src = '';
   /** URL of a WebVTT thumbnail file. Reads are byte- and cue-capped. */
-  @property() thumbnails = '';
+  @property({ converter: declaredDefaultConverter('') }) thumbnails = '';
   /** Video title and accessible-name context. */
-  @property() override title = '';
+  @property({ converter: declaredDefaultConverter('') }) override title = '';
   /** Audio volume from zero to one. */
   @property({ converter: blankNumberConverter(1) }) volume = 1;
   /** Playback-rate multiplier for the native video, clamped to the native range; removing the

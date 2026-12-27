@@ -35,7 +35,7 @@ import {
 import { styles } from './tool-select-dialog.styles.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
-import { trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import { trueDefaultSpellcheckConverter as spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -368,7 +368,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   private readonly autocorrectHint = new AutocorrectHint(this, '');
 
   /** Outline level of the title. `none` preserves its text without a heading role. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
 
   /** Whether the dialog is open. Set this directly or use `show()`/`hide()`/`close()`. */
   @property({ type: Boolean, reflect: true }) open = false;
@@ -404,9 +404,9 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
    *  leaves the field visually empty while its accessible name falls back to the localized default. */
   @property({ attribute: 'search-placeholder' }) searchPlaceholder?: string | undefined;
   /** Native editing-assistance and virtual-keyboard hints forwarded to the search input. */
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   @property({ converter: spellcheckConverter }) override spellcheck = true;
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   /** Native autocorrection of the search input. Unset (`null`) by default, which leaves it to the
    *  browser and reads back as `true`.
    *  @default true */
@@ -420,8 +420,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
     this.autocorrectHint.set(next);
   }
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
 
   /** Overrides the built-in case-insensitive name/description substring match. */
   @property({ attribute: false }) filter: ToolSelectFilter | null = null;

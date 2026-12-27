@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { readServerTime, type ServerTime } from './server-time.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -71,7 +72,7 @@ export class LyraFormatDate extends LyraElement {
   @property({ attribute: 'time-zone' })
   timeZone?: Intl.DateTimeFormatOptions['timeZone'];
   /** Hour cycle (attribute `hour-format`): `'auto'` (default) follows the locale, `'12'` forces a 12-hour clock, `'24'` a 24-hour clock. */
-  @property({ attribute: 'hour-format' }) hourFormat: LyraFormatDateHour = 'auto';
+  @property({ attribute: 'hour-format', converter: declaredDefaultConverter('auto') }) hourFormat: LyraFormatDateHour = 'auto';
 
   /** What a server rendered from its own clock and time zone, shown by the hydrating render only. */
   private serverTime?: ServerTime;

@@ -21,7 +21,7 @@ import { hasSlotContent } from '../../../internal/slot-content.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 
 import { TOOL_CALL_STATUSES, TOOL_STATUS_LABEL_KEY, toolStatusIcon, type ToolStatus } from '../tool-status.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './tool-call-chip.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -154,7 +154,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** The tool/function name, e.g. `web_search`. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Names the chip's button in place of its computed name (category, name, summary, status and
    *  duration). Reads from the host `aria-label` attribute; an empty or whitespace-only value keeps
    *  the computed name, since the button must stay named. */
@@ -166,7 +166,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   @property({ attribute: 'display-name' }) displayName?: string;
 
   /** Optional grouping label, e.g. `research`. Removing the attribute clears its displayed text. */
-  @property() category = '';
+  @property({ converter: declaredDefaultConverter('') }) category = '';
 
   /**
    * The call's current lifecycle state — drives the glyph, color, and
@@ -178,7 +178,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   status: ToolStatus = 'pending';
 
   /** Short human-readable status text, e.g. `Searching web…`. Removing the attribute clears its displayed text. */
-  @property() summary = '';
+  @property({ converter: declaredDefaultConverter('') }) summary = '';
 
   /** How long the call took, in milliseconds. Omitted from the chip entirely when unset. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.
@@ -186,11 +186,11 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
 
   /** Literal icon hint (e.g. an emoji) used when the `status-icon` slot is empty — see the class doc's
    *  icon-precedence note. Ignored once anything is assigned to `slot="status-icon"`. */
-  @property() icon = '';
+  @property({ converter: declaredDefaultConverter('') }) icon = '';
 
   /** Unique identifier for this specific invocation — echoed back in `lr-tool-call-chip-select`'s
    *  detail so a listener can correlate the click with the call it fired for. */
-  @property({ attribute: 'call-id' }) callId = '';
+  @property({ attribute: 'call-id', converter: declaredDefaultConverter('') }) callId = '';
 
   /**
    * Shows the open detail tooltip in the browser top layer wherever the native Popover API exists,

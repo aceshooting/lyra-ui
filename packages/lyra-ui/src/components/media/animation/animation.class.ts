@@ -350,7 +350,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Built-in preset or consumer-registered `animation.<name>` key. */
-  @property() name: string = 'none';
+  @property({ converter: declaredDefaultConverter('none') }) name: string = 'none';
   /** Custom Web Animations keyframes for the slotted child; when set they always win over `name`. Property-only. */
   @property({ attribute: false }) keyframes: Keyframe[] | undefined = undefined;
   /** Plays the animation while true; reflects to the `play` attribute and resets to false when it finishes or is canceled. */
@@ -358,15 +358,15 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   /** Milliseconds to wait before playback starts (default 0); may be negative. */
   @property({ converter: blankNumberConverter(0) }) delay = 0;
   /** Web Animations playback direction (`normal`, `reverse`, `alternate` or `alternate-reverse`); other values read as `normal`. */
-  @property() direction: PlaybackDirection = 'normal';
+  @property({ converter: declaredDefaultConverter('normal') }) direction: PlaybackDirection = 'normal';
   /** Duration of one iteration in milliseconds (default 1000); ignored while `timingPreset` is not `custom`. */
   @property({ converter: blankNumberConverter(1000) }) duration = 1000;
   /** CSS easing function for each iteration (default `linear`); an unsupported value falls back to `linear`. Ignored while `timingPreset` is not `custom`. */
-  @property() easing = 'linear';
+  @property({ converter: declaredDefaultConverter('linear') }) easing = 'linear';
   /** Milliseconds to wait after the last iteration before the animation ends (default 0). */
   @property({ converter: blankNumberConverter(0), attribute: 'end-delay' }) endDelay = 0;
   /** Web Animations fill mode (`none`, `forwards`, `backwards`, `both` or `auto`); other values read as `auto`. */
-  @property() fill: FillMode = 'auto';
+  @property({ converter: declaredDefaultConverter('auto') }) fill: FillMode = 'auto';
   /** Number of times the animation repeats (default `Infinity`); an invalid or negative value reads as 1. */
   @property({ converter: blankNumberConverter(Infinity) }) iterations: number = Infinity;
   /** Iteration offset at which playback begins (default 0); non-negative. */

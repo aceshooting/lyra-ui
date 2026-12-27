@@ -45,19 +45,19 @@ relabel its navigation; the popup's `view` and `focused-date` stay internal.
 For `lr-date-input`, host `aria-describedby` targets resolve in the host's root and describe the
 native combobox input through element references, before its existing error and hint descriptions.
 Replacement, removal, reinsertion, newly resolved IDs, reconnect, and adoption update those
-relationships. Removing `label`, `hint`, or `error-text` safely omits that copy while preserving
-`null` property readback; later supplied values render normally.
+relationships. Removing `label`, `hint`, or `error-text` omits that copy; the property then
+reads `''`, and later supplied values render normally.
 
 `lr-date-input`'s `clearLabel`, `openLabel`, and `dialogLabel` retain their initial defaults (`''`,
 `''`, and `'Choose date'`). Omitted labels localize; explicitly supplied text, built-in English
-labels, and empty strings win over `.strings`. Attribute removal restores localization while
-preserving `null` readback. The composed calendar applies the same range endpoint and
+labels, and empty strings win over `.strings`. Attribute removal restores the default
+and localization. The composed calendar applies the same range endpoint and
 inclusive-length admission rules as the standalone picker.
 
 An authored host `aria-label` names an enclosing calendar group. Individual month and selection
 grids retain their distinct generated period names; changing or removing the purpose label updates
-the group without changing a caller-authored host role. Removing the `value` attribute renders an
-empty selection safely while preserving `null` readback; a subsequent valid value works normally.
+the group without changing a caller-authored host role. Removing the `value` attribute clears the
+selection, and the property reads `''`; a subsequent valid value works normally.
 
 Live constraints repair roving state without moving focus from an unrelated control. If a focused
 cell becomes unavailable, focus recovers onto an enabled cell. Explicit distant bounds seed the
@@ -260,8 +260,8 @@ localize (`previousMonth`/`nextMonth` in the days view, the generic `previous`/`
 months/years/decades views, which page by 1, 12 and 120 years), while explicit text, the built-in
 English labels, and empty strings win over locale and `.strings` copy in every view. Year-range
 titles and decade labels use the locale's own range format (`formatRange()`), as `lr-date-input`
-does for its ranges. Removing either label attribute restores localized omission while preserving
-`null` property readback.
+does for its ranges. Removing either label attribute restores the initial property value
+and the localized label.
 
 **Methods:** `clear()`, `focus(options?)`, `goToToday()`, and
 `goToDate(date: string | Date)`. Valid navigation dates are clamped to `min`/`max`; invalid values

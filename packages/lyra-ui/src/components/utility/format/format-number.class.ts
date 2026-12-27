@@ -13,7 +13,7 @@ import {
   type LyraFormatNumberNotation,
   type LyraFormatNumberType,
 } from './format-options.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 
 export type { LyraFormatCurrencyDisplay, LyraFormatNumberNotation, LyraFormatNumberType } from './format-options.js';
 
@@ -42,28 +42,28 @@ export class LyraFormatNumber extends LyraElement {
   // numeric-guard-exempt: numberFormatInput rejects negative and non-safe-integer scales.
   @property({ attribute: 'minor-units', reflect: true, useDefault: true, converter: blankNumberConverter(0) }) minorUnits = 0;
   /** Apply decimal SI prefixes to a caller-supplied unit symbol. */
-  @property() scale: LyraFormatNumberScale = 'none';
+  @property({ converter: declaredDefaultConverter('none') }) scale: LyraFormatNumberScale = 'none';
   /** Base unit symbol for SI scaling, such as Wh or W. */
-  @property() unit = '';
+  @property({ converter: declaredDefaultConverter('') }) unit = '';
   /** Smallest allowed SI prefix. The empty string denotes the base unit. */
-  @property({ attribute: 'min-prefix' }) minPrefix: LyraSiPrefix = '';
+  @property({ attribute: 'min-prefix', converter: declaredDefaultConverter('') }) minPrefix: LyraSiPrefix = '';
   /** Largest allowed SI prefix. */
-  @property({ attribute: 'max-prefix' }) maxPrefix: LyraSiPrefix = 'T';
+  @property({ attribute: 'max-prefix', converter: declaredDefaultConverter('T') }) maxPrefix: LyraSiPrefix = 'T';
   /** Separator between amount and prefixed symbol, initially a narrow no-break space. */
-  @property({ attribute: 'unit-separator' }) unitSeparator = '\u202f';
+  @property({ attribute: 'unit-separator', converter: declaredDefaultConverter('\u202f') }) unitSeparator = '\u202f';
   /** Formatting style: `'decimal'` (default), `'currency'` or `'percent'`. */
-  @property() type: LyraFormatNumberType = 'decimal';
+  @property({ converter: declaredDefaultConverter('decimal') }) type: LyraFormatNumberType = 'decimal';
   /** ISO currency code. Removed or blank attributes format with the existing USD fallback. */
-  @property() currency = 'USD';
+  @property({ converter: declaredDefaultConverter('USD') }) currency = 'USD';
   /** How the currency is shown when `type="currency"` (attribute `currency-display`): `'symbol'` (default), `'narrowSymbol'`, `'code'` or `'name'`. */
-  @property({ attribute: 'currency-display' }) currencyDisplay: LyraFormatCurrencyDisplay = 'symbol';
+  @property({ attribute: 'currency-display', converter: declaredDefaultConverter('symbol') }) currencyDisplay: LyraFormatCurrencyDisplay = 'symbol';
   /** Web Awesome grouping alias. When both grouping aliases are false, `Intl` keeps the locale's
    * default grouping policy rather than being forced on. */
   @property({ type: Boolean, attribute: 'without-grouping' }) withoutGrouping = false;
   /** Shoelace grouping alias; equivalent to `withoutGrouping`. */
   @property({ type: Boolean, attribute: 'no-grouping' }) noGrouping = false;
   /** Number notation: `'standard'` (default), `'scientific'`, `'engineering'` or `'compact'`. */
-  @property() notation: LyraFormatNumberNotation = 'standard';
+  @property({ converter: declaredDefaultConverter('standard') }) notation: LyraFormatNumberNotation = 'standard';
   /** Minimum integer digits (attribute `minimum-integer-digits`), clamped to 1-21; unset leaves the `Intl` default. */
   @property({ attribute: 'minimum-integer-digits', type: Number, converter: optionalPrecision }) minimumIntegerDigits?: number;
   /** Minimum fraction digits (attribute `minimum-fraction-digits`), clamped to 0-100; unset leaves the `Intl` default. Swapped with the maximum when larger. */

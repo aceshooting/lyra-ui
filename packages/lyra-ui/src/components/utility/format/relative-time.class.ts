@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { readServerTime, type ServerTime } from './server-time.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -40,11 +41,11 @@ export class LyraRelativeTime extends LyraElement {
   /** Construction-time instant by default. Removing the date attribute restores that instant. */
   @property({ converter: dateSourceConverter, useDefault: true }) date: string | number | Date = new Date();
   /** Unit of the relative phrase (`'second'` through `'year'`); `'auto'` (default) picks the largest fitting unit. */
-  @property() unit: LyraRelativeTimeUnit | 'auto' = 'auto';
+  @property({ converter: declaredDefaultConverter('auto') }) unit: LyraRelativeTimeUnit | 'auto' = 'auto';
   /** Phrase style passed to `Intl.RelativeTimeFormat` as `style`: `'long'` (default), `'short'` or `'narrow'`. */
-  @property() format: LyraFormatDisplay = 'long';
+  @property({ converter: declaredDefaultConverter('long') }) format: LyraFormatDisplay = 'long';
   /** Whether to always use numbers (`'always'`) or allow phrases such as "yesterday" (`'auto'`, the default). */
-  @property() numeric: LyraRelativeTimeNumeric = 'auto';
+  @property({ converter: declaredDefaultConverter('auto') }) numeric: LyraRelativeTimeNumeric = 'auto';
   /** When set, the text refreshes itself at the moment the displayed phrase would change. Off by default. */
   @property({ type: Boolean, attribute: 'sync' }) sync = false;
   /** What a server rendered from its own clock and time zone, shown by the hydrating render only. */

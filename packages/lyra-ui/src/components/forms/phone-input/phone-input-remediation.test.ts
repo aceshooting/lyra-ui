@@ -10,14 +10,14 @@ const adapter: LyraPhoneNumberAdapter = {
 const mount = async () => fixture<LyraPhoneInput>(html`<lr-phone-input label="Phone" default-country="LU" .adapter=${adapter}></lr-phone-input>`);
 const settle = async (el: LyraPhoneInput) => { await el.updateComplete; await aTimeout(0); await el.updateComplete; };
 
-it('phone-input safely removes default-country without changing null readback', async () => {
+it('phone-input safely removes default-country with the empty default', async () => {
   const el = await mount();
   el.setAttribute('default-country', 'FR');
   await settle(el);
   expect(el.country).to.equal('LU');
   el.removeAttribute('default-country');
   await settle(el);
-  expect(el.defaultCountry).to.equal(null);
+  expect(el.defaultCountry).to.equal('');
   expect(el.country).to.equal('LU');
   el.setAttribute('default-country', '');
   await settle(el);

@@ -15,9 +15,8 @@ carrying that captured edit.
 
 Host `aria-describedby` references resolve onto the internal `role="switch"` before its local
 error/hint guidance. The relationship tracks missing IDs, target replacement/removal/reinsertion,
-reconnect, and document adoption. Removing `hint`, `help-text`, or `error-text` safely omits that
-content while preserving native `null` property readback; explicit empty and later text work
-normally.
+reconnect, and document adoption. Removing `hint`, `help-text`, or `error-text` omits that content;
+the property then reads `''`.
 
 **Properties:**
 

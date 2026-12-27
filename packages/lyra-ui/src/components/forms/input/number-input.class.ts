@@ -10,6 +10,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import {
   blankNumberConverter, literalSetConverter, trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import {
   installDeprecatedAliases,
@@ -257,7 +258,7 @@ export class LyraNumberInput extends LyraInputShared {
   /** Numeric inputs use the outlined field treatment by default. */
   @property({ reflect: true, converter: appearanceConverter('outlined') }) override appearance: LyraAppearance = 'outlined';
   /** Requests a numeric virtual keyboard unless the consumer chooses `decimal`. */
-  @property({ attribute: 'inputmode' }) override inputMode = 'numeric';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('numeric') }) override inputMode = 'numeric';
   /** Native step-grid default. */
   @property() override step: number | 'any' | undefined = 1;
   /** Restores the browser's built-in spin buttons. Defaults to `false` so the component's own

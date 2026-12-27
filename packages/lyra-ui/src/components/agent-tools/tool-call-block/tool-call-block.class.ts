@@ -7,7 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
@@ -186,7 +186,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Tool name. An empty name renders the localized generic tool-call label in its place. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
 
   /** The tool's display label, e.g. an application-translated `Lecture d’un fichier`. Replaces
    *  `name` in the header verb only; `name` still selects the result renderer and is still reported
@@ -195,7 +195,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   @property({ attribute: 'display-name' }) displayName?: string;
 
   /** Invocation id, echoed in `lr-toggle` and `lr-render-error` details. */
-  @property({ attribute: 'call-id' }) callId = '';
+  @property({ attribute: 'call-id', converter: declaredDefaultConverter('') }) callId = '';
 
   /** Call status. `incomplete` is a call that ended without a result (an interrupted stream, a
    *  cancelled run). Values outside `pending | running | success | error | denied | incomplete`

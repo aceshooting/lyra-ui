@@ -13,7 +13,7 @@ for (const property of ['heading', 'description'] as const) {
     expect(part().hidden).to.be.false;
     el.removeAttribute(property);
     await el.updateComplete;
-    expect(el[property] === null).to.be.true;
+    expect(el[property]).to.equal('');
     expect(part().hidden).to.be.true;
     el.setAttribute(property, '');
     await el.updateComplete;

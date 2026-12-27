@@ -18,12 +18,12 @@ const rowKey = (row: Row) => row.id;
 
 
 describe('table live derived rows and responsive bands', () => {
-  it('treats removed query and deprecated filter-text as absence and recovers without changing null readback', async () => {
+  it('treats removed query and deprecated filter-text as absence and recovers with the empty default', async () => {
     const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" query="z" .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
     expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(1);
     element.removeAttribute('query');
     await element.updateComplete;
-    expect(element.query as unknown).to.equal(null);
+    expect(element.query).to.equal('');
     expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
     element.setAttribute('query', 'z');
     await element.updateComplete;
@@ -40,7 +40,7 @@ describe('table live derived rows and responsive bands', () => {
         expect(legacy.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(1);
         legacy.removeAttribute('filter-text');
         await legacy.updateComplete;
-        expect(legacy.filterText as unknown).to.equal(null);
+        expect(legacy.filterText).to.equal('');
         expect(legacy.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
       },
     );

@@ -11,13 +11,13 @@ function descriptionIds(owner: HTMLElement): string[] {
 }
 
 for (const attribute of ['label', 'hint'] as const) {
-  it(`treats removed ${attribute} as absent without changing null or explicit empty readback`, async () => {
+  it(`treats removed ${attribute} as absent with the empty default`, async () => {
     const viewer = await fixture<LyraKnownDate>(html`<lr-known-date></lr-known-date>`);
     viewer.setAttribute(attribute, 'Supplied copy');
     await viewer.updateComplete;
     viewer.removeAttribute(attribute);
     await viewer.updateComplete;
-    expect(viewer[attribute]).to.equal(null);
+    expect(viewer[attribute]).to.equal('');
     const chrome = viewer.shadowRoot!.querySelector<HTMLElement>(attribute === 'label' ? '[part="legend"]' : '[part="hint"]')!;
     expect(chrome.hidden).to.equal(true);
     viewer.setAttribute(attribute, '');

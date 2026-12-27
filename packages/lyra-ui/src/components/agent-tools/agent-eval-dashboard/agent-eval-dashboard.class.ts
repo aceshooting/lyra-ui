@@ -26,7 +26,7 @@ import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { RovingListController } from '../../../internal/roving-list-controller.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -168,18 +168,18 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
    *  metric; a non-empty unmatched id also shows the `metric-unavailable` note. */
   @property({ attribute: 'metric-id' }) metricId: string | null = null;
   /** ISO 4217 currency code used by metrics whose format is `currency`. Invalid codes use USD. */
-  @property() currency = 'USD';
+  @property({ converter: declaredDefaultConverter('USD') }) currency = 'USD';
   /** Accessible/visible heading override. Optional. Omitting it localizes the default
    *  `evaluationDashboardLabel` message; an explicit empty string renders no visible/accessible
    *  label. */
   @property() label?: string;
   /** Level of the visible heading, with the run history heading one level below it: `'1'`-`'6'`, or
    *  `'none'` for no heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Suppresses the metric trend chart. */
   @property({ type: Boolean, attribute: 'without-chart', reflect: true }) withoutChart = false;
   /** Height of the metric trend chart, as a CSS length. Defaults to `220px`. */
-  @property({ attribute: 'chart-height' }) chartHeight = '220px';
+  @property({ attribute: 'chart-height', converter: declaredDefaultConverter('220px') }) chartHeight = '220px';
   /** Maximum history entries rendered into both the run list and trend chart. Clamped to 1–500. The
    *  first N runs in input order are kept, so pass newest-first history to chart the most recent runs. */
   @property({ converter: blankNumberConverter(100), attribute: 'max-rendered-runs' }) maxRenderedRuns = 100;

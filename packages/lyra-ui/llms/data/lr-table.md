@@ -381,7 +381,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `query: string = ''` (attribute `query`) — controlled filter query. Removing the attribute clears
-  the effective filter safely while retaining native removal readback (and offers no clear control
+  the effective filter (and offers no clear control
   for it); a later supplied value filters normally. The field re-asserts this value on every render,
   so a listener that resets it during `lr-filter-change` is reflected.
 - `filterText: string = ''` (attribute `filter-text`, deprecated) — deprecated alias of `query`.

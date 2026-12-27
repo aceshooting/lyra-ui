@@ -13,7 +13,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
@@ -281,7 +281,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   }
 
   /** Accessible-name fallback for the group when the host has no `aria-label`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Disables every owned toggle, leaving each toggle's own `disabled` untouched. */
   get disabled(): boolean {

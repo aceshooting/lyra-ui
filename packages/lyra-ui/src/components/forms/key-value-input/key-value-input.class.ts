@@ -10,7 +10,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -449,7 +449,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   @property({ converter: trueDefaultSpellcheckConverter }) override spellcheck = true;
 
   /** Forwarded to the key and value inputs. Empty string leaves the browser default. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
 
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Forwarded to the key and value inputs as `autocorrect="on"|"off"`. Writes accept a boolean or
@@ -467,7 +467,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   /** Visible label text rendered above or beside the field. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /**
    * Controls whether the label renders visually (`'visible'`) or is visually hidden while remaining
@@ -486,10 +486,10 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text rendered below the control. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** External error text rendered below the control. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** SSR hint reserving the label row before slotted content is observed. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;

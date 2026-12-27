@@ -11,6 +11,7 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import {
   reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
@@ -380,10 +381,10 @@ export class LyraTransferList extends FormAssociated(
   @property({ type: Boolean, attribute: 'allow-reorder' }) allowReorder = false;
 
   /** Custom heading text for the available pane (defaults to localized `'Available'`). */
-  @property({ attribute: 'available-label' }) availableLabel = '';
+  @property({ attribute: 'available-label', converter: declaredDefaultConverter('') }) availableLabel = '';
 
   /** Custom heading text for the selected pane (defaults to localized `'Selected'`). */
-  @property({ attribute: 'selected-label' }) selectedLabel = '';
+  @property({ attribute: 'selected-label', converter: declaredDefaultConverter('') }) selectedLabel = '';
 
   /** Hides the item/checked counts inside each pane header. */
   @property({ type: Boolean, attribute: 'without-counts', reflect: true }) withoutCounts = false;
@@ -422,13 +423,13 @@ export class LyraTransferList extends FormAssociated(
   }
 
   /** Visible field label rendered above or beside the shuttle panes. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Supporting hint text rendered below the control. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** Author-supplied error text rendered below the control. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** Explicit accessible name forwarded from host `aria-label`. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

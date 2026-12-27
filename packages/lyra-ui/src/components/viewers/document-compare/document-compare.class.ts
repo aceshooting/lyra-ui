@@ -20,7 +20,7 @@ import { projectLanguages } from '../../../internal/shiki-language-sources.js';
 import type { LyraDiffView, LyraDiffViewLayout } from '../../utility/diff-view/diff-view.class.js';
 import type { LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type {
   LyraClipboardWriteFailure,
   LyraClipboardWriteSuccess,
@@ -324,7 +324,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
    *  attribute every other content-viewer sibling exposes, rather than requiring a consumer to set
    *  the differently-named CSS custom property inline. In `view="diff"` it caps the diff view's
    *  own block size instead. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Forwarded to the internal `<lr-diff-view>`'s `languageLoaders` while `view="diff"`. */
   @property({ attribute: false }) languageLoaders?: LyraDiffView['languageLoaders'];

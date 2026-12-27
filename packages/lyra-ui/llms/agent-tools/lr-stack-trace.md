@@ -12,8 +12,8 @@ its state. Customize that name with `stackTraceInternalFrames` and its `{count}`
 
 Direction: function names (`::part(frame-function)`) and locations (`::part(frame-location)`) carry `dir="ltr"`, so `Object.<anonymous>` and file paths read left-to-right inside a right-to-left document; the frame button itself follows the page direction.
 
-Removing the `trace` attribute clears parsed content and copies empty text; the property retains
-`null` until assigned again.
+Removing the `trace` attribute clears parsed content and copies empty text; the property then
+reads `''`.
 
 **Properties:**
 

@@ -50,7 +50,7 @@ describe('slider attribute removal', () => {
     ['help-text', 'helpText', '[part~="hint"]'],
     ['error-text', 'errorText', '[part="error"]'],
   ] as const) {
-    it(`renders safely after removing ${attribute}, retaining null readback and later recovery`, async () => {
+    it(`renders safely after removing ${attribute}, restoring the empty default, and recovers`, async () => {
       const slider = await fixture<LyraSlider>(html`<lr-slider></lr-slider>`);
       slider.setAttribute(attribute, 'Guidance');
       await slider.updateComplete;
@@ -58,7 +58,7 @@ describe('slider attribute removal', () => {
       slider.removeAttribute(attribute);
       const error = await slider.updateComplete.then(() => '', (reason: Error) => reason.message);
       expect(error).to.equal('');
-      expect(slider[property]).to.equal(null);
+      expect(slider[property]).to.equal('');
       expect(slider.shadowRoot!.querySelector<HTMLElement>(selector)!.hidden).to.equal(true);
       slider.setAttribute(attribute, '');
       await slider.updateComplete;

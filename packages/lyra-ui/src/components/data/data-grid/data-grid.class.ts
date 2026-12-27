@@ -10,6 +10,7 @@ import {
   trueDefaultSpellcheckConverter as spellcheckConverter,
   blankNumberConverter,
   repairReflectedAttribute,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -673,7 +674,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  default. */
   @property({ attribute: 'error-heading' }) errorHeading?: string;
   /** Failed-load supporting copy. */
-  @property({ attribute: 'error-description' }) errorDescription = '';
+  @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
   /** Maximum simultaneous sorts; zero is unlimited. */
   @property({ converter: blankNumberConverter(0), attribute: 'max-multi-sort' }) maxMultiSort = 0;
   /** One-based page index. */
@@ -687,7 +688,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Shows the localized range and exact item count alongside the page controls. */
   @property({ type: Boolean, attribute: 'pagination-with-summary' }) paginationWithSummary = false;
   /** Layout of the page controls. Compact includes a page-number field. */
-  @property({ attribute: 'pagination-format' }) paginationFormat: LyraPaginationFormat = 'standard';
+  @property({ attribute: 'pagination-format', converter: declaredDefaultConverter('standard') }) paginationFormat: LyraPaginationFormat = 'standard';
   /** Enables open-ended navigation when the server cannot supply a total. */
   @property({ type: Boolean, attribute: 'unknown-total' }) unknownTotal = false;
   /** Whether the server has another page when the total is unknown. */
@@ -744,7 +745,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     | ((value: unknown, term: string, row: Row) => boolean)
     | null = null;
   /** Controlled global search query. */
-  @property() query = '';
+  @property({ converter: declaredDefaultConverter('') }) query = '';
   /** Controlled global search term.
    * @deprecated Use `query`. */
   @property({ attribute: false }) searchTerm = '';
@@ -752,7 +753,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  `true`, matching the native element; `spellcheck="false"` is parsed as `false`. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the same inputs' native `autocapitalize`. Empty string omits the attribute. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectHint = new AutocorrectHint(this, '');
   /** Native autocorrection of the same inputs. Unset (`null`) by default, which leaves it to the
    *  browser and reads back as `true`.

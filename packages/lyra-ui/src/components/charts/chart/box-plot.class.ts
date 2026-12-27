@@ -1,4 +1,5 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -402,11 +403,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   })
   legendPosition: LyraChartChromeLegendPosition = 'bottom';
   /** A CSS `height` for the chart surface (default `280px`); the public `--lr-chart-height` token takes precedence. */
-  @property() height = '280px';
+  @property({ converter: declaredDefaultConverter('280px') }) height = '280px';
   /** Category (x) axis title, mirroring `yLabel`. Unset (the default) renders no title. */
-  @property({ attribute: 'x-label' }) xLabel = '';
+  @property({ attribute: 'x-label', converter: declaredDefaultConverter('') }) xLabel = '';
   /** Value (y) axis title. Empty (the default) renders no title. */
-  @property({ attribute: 'y-label' }) yLabel = '';
+  @property({ attribute: 'y-label', converter: declaredDefaultConverter('') }) yLabel = '';
   /** Lets the value axis start at the data minimum instead of always including zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
 

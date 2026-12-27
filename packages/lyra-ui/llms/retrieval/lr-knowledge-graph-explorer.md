@@ -21,8 +21,8 @@ slotted element's `lr-hide` never closes the details. Disconnecting or adopting 
 closes the details popover but keeps the selection, so details reopen on reconnect. A `null`
 `entityDetails`, `nodeTypes` or `path` reads as empty.
 
-Removing `query` retains `null` property readback while clearing the search input, results
-and search dimming; an explicitly empty value remains empty and later queries work normally.
+Removing `query` restores `''` and clears the search input, results and search
+dimming; later queries work normally.
 Path-node `lr-entity-select` is consumed by the explorer and enters the same selection, graph
 focus and details flow as other entity activations, emitting one `lr-selection-change`.
 `lr-relation-activate` continues to pass through unchanged. The canonical search event fields remain

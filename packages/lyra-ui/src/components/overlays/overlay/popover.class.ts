@@ -419,7 +419,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    * @default false */
   @property({ type: Boolean, attribute: 'hover-bridge', reflect: true }) hoverBridge = false;
   /** Accessible name for the semantic popup. An authored host `aria-label` wins by presence. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   private _popupRole: LyraPopupRole = 'dialog';
   /** Semantic role used by the popup (`dialog`, `menu`, or `none`).
    * @default 'dialog' */

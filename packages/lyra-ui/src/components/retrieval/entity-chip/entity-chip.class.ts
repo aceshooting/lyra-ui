@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -78,14 +79,14 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Echoed verbatim in both events. Blank identities disable activation. */
-  @property({ attribute: 'entity-id' }) entityId = '';
+  @property({ attribute: 'entity-id', converter: declaredDefaultConverter('') }) entityId = '';
   /** The visible chip text (unlike citation-badge, the chip renders its own text, not `[n]`).
-   *  Removing the attribute leaves null readback and uses the localized untitled accessible name;
+   *  Removing the attribute restores the empty default and uses the localized untitled accessible name;
    *  a non-string value likewise renders no text. */
-  @property() text = '';
+  @property({ converter: declaredDefaultConverter('') }) text = '';
   /** The entity's `lr-graph` `nodeTypes` id; reflected so hosts theme per type from CSS.
-   *  A removed attribute is treated as an absent type without rewriting null readback. */
-  @property({ reflect: true }) type = '';
+   *  A removed attribute restores the empty default: no type. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) type = '';
   /** Resolved display label for `type`; when set, the accessible name speaks it instead of the raw
    *  type id. */
   @property({ attribute: 'type-label' }) typeLabel?: string;

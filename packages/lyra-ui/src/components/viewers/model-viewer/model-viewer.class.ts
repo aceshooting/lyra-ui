@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isInertInComposedTree } from '../../../internal/list-navigation.js';
@@ -187,7 +188,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   /** Text alternative rendered in every loading, ready and failure state. A built-in sentence is used when empty. */
-  @property() alt = '';
+  @property({ converter: declaredDefaultConverter('') }) alt = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and the camera
@@ -198,10 +199,10 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   @property({ type: Boolean, reflect: true }) fill = false;
 
   /** Browsing context of the download link. A nonempty target always adds `noopener noreferrer`. */
-  @property() target = '_blank';
+  @property({ converter: declaredDefaultConverter('_blank') }) target = '_blank';
 
   /** Additional link relationships for the download link; `opener` is always removed. */
-  @property() rel = '';
+  @property({ converter: declaredDefaultConverter('') }) rel = '';
 
   /** Omits the viewer's download action when a composing shell owns that action.
    *  Property-only: this is a composition control rather than author-facing markup state. */

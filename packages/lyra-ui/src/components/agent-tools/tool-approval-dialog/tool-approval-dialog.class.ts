@@ -288,7 +288,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   });
 
   /** Outline level of the title. `none` preserves its text without a heading role. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
 
   /** Prevents the reviewer from starting or editing a decision. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -309,10 +309,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   /** Stable identity/generation for the proposal. Changing it while open resets draft and pending
    *  state even when the replacement proposal happens to reuse the same visible name/arguments. */
-  @property({ attribute: 'proposal-key' }) proposalKey = '';
+  @property({ attribute: 'proposal-key', converter: declaredDefaultConverter('') }) proposalKey = '';
 
   /** The proposed tool/function's name, e.g. `web_search`. Drives the heading and the dialog's accessible name. */
-  @property({ attribute: 'tool-name' }) toolName = '';
+  @property({ attribute: 'tool-name', converter: declaredDefaultConverter('') }) toolName = '';
 
   /** Accessible name for the dialog. A non-empty host `aria-label` takes precedence over a
    *  direct property value; without either, the visible heading names the dialog. */
@@ -361,8 +361,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   @property({ converter: declaredDefaultConverter('off') }) autocomplete = 'off';
   /** Native `wrap` mode of the arguments editor textarea: `soft` (default), `hard` or `off`. */
   @property({ converter: declaredDefaultConverter<ToolApprovalDialogWrap>('soft') }) wrap: ToolApprovalDialogWrap = 'soft';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
 
   @state() private editing = false;
   /** The textarea's current raw text while editing — deliberately independent of `args` until Approve is pressed, so a malformed in-progress edit never overwrites it. */

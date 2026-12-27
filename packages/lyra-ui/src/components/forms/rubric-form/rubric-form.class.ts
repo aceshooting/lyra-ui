@@ -10,7 +10,7 @@ import {
   BUILDER_CHILD_FOCUS_EVENTS,
   containShadowChildEvents,
 } from '../../../internal/child-event-containment.js';
-import { omittedEmptyStringConverter } from '../../../internal/converters.js';
+import { omittedEmptyStringConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -480,8 +480,8 @@ const rubricFormValueAdapter: FormValueAdapter<RubricValue> = {
  * in the aggregate error region so a blocking whole-form error is never silent.
  * Host-root external descriptions precede the aggregate hint/error guidance and follow live source
  * identity changes, reconnection and adoption. They stay on the aggregate group; child fields keep
- * their own guidance. Removing label or hint safely removes that copy while retaining native
- * attribute-removal property readback.
+ * their own guidance. Removing label or hint removes that copy and restores the empty
+ * default.
  *
  * @customElement lr-rubric-form
  * @slot label - Aggregate rubric label rendered before all fields.
@@ -610,7 +610,7 @@ export class LyraRubricForm extends FormAssociated(
   };
 
   /** Aggregate label for the complete rubric. Rich content can use the matching slot. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the aggregate `label` renders on screen. `hidden` keeps the label as the accessible
    * name but removes it visually; hint and error semantics are unaffected.
@@ -630,9 +630,9 @@ export class LyraRubricForm extends FormAssociated(
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Aggregate supporting text. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Aggregate visible error text. A consumer custom-validity message is shown when this is empty. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR label-presence hint; hydrated instances also discover populated slots. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR hint-presence hint; hydrated instances also discover a populated hint slot. */

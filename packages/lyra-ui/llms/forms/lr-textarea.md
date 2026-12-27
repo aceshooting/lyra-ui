@@ -23,8 +23,8 @@ submission/validation/reset via `name`/`value`/`disabled`/`required`/`checkValid
 `reportValidity()`). Ships an opt-in `label`/`hint`/`errorText` form-control chrome mirroring
 `lr-select` -- left unset, none of it renders.
 
-Removing `label`, `hint`, `help-text`, or `error-text` safely omits the corresponding content while
-preserving native `null` property readback. Explicit empty strings stay empty; later supplied text
+Removing `label`, `hint`, `help-text`, or `error-text` omits the corresponding content; the property
+then reads `''`. Explicit empty strings stay empty; later supplied text
 renders normally.
 
 Changing own `disabled` from true to false in the same task that disables an ancestor fieldset keeps

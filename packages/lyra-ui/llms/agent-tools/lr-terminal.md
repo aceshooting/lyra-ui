@@ -17,7 +17,7 @@ bounded chunks and consume this event when complete capture matters.
 Direction: every line is left-to-right. With `without-wrap`, the scrollport is laid out left-to-right as well, so a long line scrolls from its start and, under `dir="rtl"`, the vertical scrollbar sits on the physical right; the toolbar and jump-to-latest control still follow the page direction. By default (lines soft-wrap), the scrollport follows the page direction.
 
 A search with no matches clears earlier rendered match markers. Removing the `content` attribute
-clears output and preserves the normal `null` property readback.
+clears output; the property then reads `''`.
 
 **Properties:** `content: string = ''` — initial/replaceable buffer content, parsed for ANSI/SGR
 codes. `replace(content: string): void` synchronously replaces the parsed buffer and reactive

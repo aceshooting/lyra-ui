@@ -21,9 +21,8 @@ reports `aria-disabled="true"`.
 Host `aria-describedby` references resolve in the host's root and precede local hint/error guidance
 on that aggregate group. Target replacement, removal, reinsertion, reconnection and document
 adoption keep the relationship current. Aggregate guidance is not copied to every child field; each
-retains its own description/error ownership. Removing `label` or `hint` safely removes the copy
-while retaining native attribute-removal property readback, including `null`; explicit empty and
-later replacement strings remain supported.
+retains its own description/error ownership. Removing `label` or `hint` removes the copy; the
+property then reads `''`.
 
 Assigning the same `value` object again after a user edit changes nothing; assign a new object to
 replace the answers. Replacing `value` after a multiple-category user edit reconciles the actual checkbox checked states,

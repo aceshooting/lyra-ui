@@ -298,7 +298,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   withMinimap = false;
 
   /** Accessible label fallback for `role="tree"`; a host `aria-label` takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Optional custom card body renderer `(node, context) => TemplateResult | unknown`. */
   @property({ attribute: false }) renderNode?: LyraOrgChartNodeRenderer;

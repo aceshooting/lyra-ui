@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -70,7 +71,7 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  *
  * Host `aria-describedby` references resolve onto the internal switch before its local error/hint
  * guidance, tracking target changes, reconnect and document adoption. Removing `hint`, `help-text`
- * or `error-text` safely omits the content while preserving native null property readback.
+ * or `error-text` omits the content and restores the empty default.
  *
  * @customElement lr-switch
  * @slot - Label text, rendered next to the track. Clicking it toggles the
@@ -223,14 +224,14 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
   size: LyraSize = 'm';
 
   /** Hint text below the switch. Unset: no hint chrome renders. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** WA SSR slot-presence hint used before light-DOM assignment can be inspected. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   /** Error text below the switch (overridden by slotted `error` content). Unset: no error chrome
    *  renders. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   @state() private hasLabelSlot = false;
   @state() private hasExternalLabel = false;

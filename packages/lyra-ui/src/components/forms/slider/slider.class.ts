@@ -18,7 +18,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
   labelDisplayConverter,
@@ -180,8 +180,8 @@ const sliderFormValueAdapter: FormValueAdapter<number> = {
  * Every handle references visible error content before hint content through `aria-describedby`.
  * Host-root external descriptions precede that local guidance on every handle, including both
  * range handles, and follow live source replacement, removal and reconnection. Removing label,
- * hint, help-text or error-text safely removes the corresponding copy while preserving native
- * attribute-removal readback.
+ * hint, help-text or error-text removes the corresponding copy and restores the empty
+ * default.
  * The `reference` slot supplies endpoint/unit context in the `references` part. All four text
  * regions wrap unbroken content within the slider's allocation in LTR and RTL instead of widening
  * it.
@@ -642,7 +642,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    *  host `aria-label` nor this property, the localized generic `sliderLabel` message applies so
    *  the focusable thumb is never nameless (the same pattern as `<lr-input>`/`<lr-textarea>`'s
    *  built-in generic labels). */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -667,13 +667,13 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
 
   /** Plain-text description of what the slider controls, rendered below the track and wired to
    *  every handle through `aria-describedby`. Use the `hint` slot instead for rich content. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** Shoelace-compatible spelling of `hint`; `hint` wins when both are supplied. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
 
   /** Plain-text error associated with every handle; rich content can use the `error` slot. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** SSR presence hint for visible label chrome. Hydrated instances also inspect slot content. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
@@ -764,11 +764,11 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   /** Visible readout text. `formatted` reuses valueFormatter (then tooltipFormatter when absent)
    * for each handle, with localized numeric fallback for nullish results. The numeric default
    * preserves the existing withValue contract. Does not change ARIA, tooltip or event behavior. */
-  @property({ attribute: 'value-display' }) valueDisplay: SliderValueDisplay = 'numeric';
+  @property({ attribute: 'value-display', converter: declaredDefaultConverter('numeric') }) valueDisplay: SliderValueDisplay = 'numeric';
 
   /** Position of the withValue readout. `label` places it at the inline end of a separate label
    * row without including its text in the control's accessible name. */
-  @property({ attribute: 'value-placement' }) valuePlacement: SliderValuePlacement = 'inline';
+  @property({ attribute: 'value-placement', converter: declaredDefaultConverter('inline') }) valuePlacement: SliderValuePlacement = 'inline';
 
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }

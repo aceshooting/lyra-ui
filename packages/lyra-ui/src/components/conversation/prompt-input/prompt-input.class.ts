@@ -22,6 +22,7 @@ import {
   literalSetConverter,
   spellcheckFromAttributeConverter,
   blankNumberConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { frameConverter } from '../../../internal/variants.js';
 import {
@@ -388,7 +389,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private suggestionCaretGeneration = 0;
   private _value = '';
   /** Current text of the composed composer (controlled; reflects edits and suggestion insertions). */
-  @property()
+  @property({ converter: declaredDefaultConverter('') })
   get value(): string {
     return this._value;
   }
@@ -411,7 +412,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     this.requestUpdate('status', previous);
   }
   /** Placeholder text forwarded to the composed composer. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Disables editing, suggestions and actions in the composed composer and its controls. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Makes the composed prompt controls read-only while keeping source inspection, queue
@@ -501,7 +502,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     true;
   /** Forwarded to the composed native textarea's own `autocapitalize`. Empty string omits the
    * attribute and preserves the browser default. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native autocorrect state forwarded through the composer. Reads are boolean; writes accept
    * boolean or the legacy `'off'`/`'false'` strings.
@@ -515,13 +516,13 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     this.autocorrectState.set(next);
   }
   /** Native wrapping behavior forwarded to the composed textarea. */
-  @property() wrap: ChatComposerWrap = 'soft';
+  @property({ converter: declaredDefaultConverter('soft') }) wrap: ChatComposerWrap = 'soft';
   /** Native autocomplete hint forwarded to the composed textarea. */
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   /** Virtual-keyboard input hint forwarded to the composed textarea. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
   /** Virtual-keyboard enter-action hint forwarded to the composed textarea. */
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Attachment chips keyed by unique, nonempty `attachmentId`; the first duplicate wins. */
   @property({ attribute: false })
   attachments: readonly LyraPromptInputAttachment[] = [];
@@ -540,11 +541,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ attribute: false }) modelCatalog?: LyraCatalog<LyraModelCatalogEntry>;
   /** Selected model id. A pick in the built-in model picker updates it before `lr-model-change`,
    * so reassigning the previous id rolls the picker back. */
-  @property() model = '';
+  @property({ converter: declaredDefaultConverter('') }) model = '';
   /** Voice catalog for the voice picker shown above the composer; no picker renders while unset or empty. */
   @property({ attribute: false }) voiceCatalog?: LyraCatalog<LyraVoiceCatalogEntry>;
   /** Selected voice id. A pick in the built-in voice picker updates it before `lr-voice-change`. */
-  @property() voice = '';
+  @property({ converter: declaredDefaultConverter('') }) voice = '';
   /** Retrieval sources keyed by unique nonblank `id`; malformed and later duplicate roots are
    * omitted before controls are rendered or forwarded. */
   @property({ attribute: false }) sources: readonly LyraSourceEntry[] = [];

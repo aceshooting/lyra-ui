@@ -47,7 +47,7 @@ import {
 } from './heatmap-config.js';
 import { legendStopsChanged } from './heatmap-model.js';
 import type { LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, OwnedAnimationFrame, HeatmapScale, HeatmapData, MatrixCellPos, CalendarCellPos, CellPos, HeatmapAnnotation, HeatmapLegendStop, HeatmapSelectedCell, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapCalendarGeometry, LyraHeatmapEventMap, LyraHeatmapExportFormat } from './heatmap-model.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { samePos, HeatmapCells } from './heatmap-cells.js';
 import { HeatmapLayout } from './heatmap-layout.js';
 import { HeatmapPainter } from './heatmap-painter.js';
@@ -239,7 +239,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private sourceViewportInput: LyraHeatmapMatrixViewport | null = null;
   private sourceViewportInvalid = false;
   /** Reducer used only for aggregate tile colors; exact events never contain tile means. */
-  @property({ attribute: 'matrix-reducer' }) matrixReducer: LyraHeatmapMatrixReducer = 'mean';
+  @property({ attribute: 'matrix-reducer', converter: declaredDefaultConverter('mean') }) matrixReducer: LyraHeatmapMatrixReducer = 'mean';
   private sourceNeedsConfigure = true;
   /** @internal Shared with the matrix-source view. */
   sourceViewportExplicit = false;
@@ -525,7 +525,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Roving tab stop of each axis-label group. */
   @state() private axisFocus = { row: 0, col: 0 };
   /** Color scaling: `'linear'` (default) or `'sqrt'` square-root compression in both modes. */
-  @property() scale: HeatmapScale = 'linear';
+  @property({ converter: declaredDefaultConverter('linear') }) scale: HeatmapScale = 'linear';
   /** Trailing horizontal gap in CSS px (default 1 in matrix mode; opt-in override of the 2px default in calendar mode). */
   // A blank or removed attribute is `null`: unset, so calendar mode keeps its own spacing.
   @property({ converter: blankNumberConverter(null), attribute: 'cell-gap-x' }) cellGapX = 1;

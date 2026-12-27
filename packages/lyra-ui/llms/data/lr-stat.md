@@ -9,8 +9,7 @@ Temporary target and relation values are restored after activation unless the li
 attributes itself.
 
 Removing `caption` or `sub` omits the attribute fallback without hiding assigned slot content.
-Removal retains `null` property readback; explicit empty strings remain empty and later supplied
-values render normally.
+The property then reads `''`, and later supplied values render normally.
 
 `--lr-stat-align` (default `normal`) aligns the vertical tile's
 stacked content: `center` centres the label, value row, icon and trend chips and their text, and

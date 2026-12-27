@@ -342,9 +342,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   /** Lays the trigger out at full height: the host, `trigger` part, and slotted trigger stretch to `block-size: 100%`, for stretch-aligned grid tiles or full-height cells. */
   @property({ type: Boolean, attribute: 'full-height-trigger', reflect: true }) fullHeightTrigger = false;
   /** Plain-text tooltip content, painted when the active content slot carries nothing of its own. */
-  @property() content = '';
+  @property({ converter: declaredDefaultConverter('') }) content = '';
   /** Accessible name for the tooltip and its trigger description; a host `aria-label` wins. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   /** Persistent focus-return target for focus-returning closes.
    * @default null */
   @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;

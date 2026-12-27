@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { createRef, ref, type Ref } from 'lit/directives/ref.js';
@@ -242,22 +243,22 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, viewerPagerStyles, srOnly, viewerLoadingStyles];
 
   /** URL fetched as an ArrayBuffer and rendered as an EPUB. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** External chapter links emit only (`event`, default), are inert (`off`), or open in a new tab
    *  after an uncanceled activation (`native`). Internal relative book links stay navigable. */
   @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Display name used as the reading region's accessible-name fallback. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** A CSS `max-height` that caps the mount area epub.js renders into; invalid values are
    *  ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** A CFI or spine href identifying the current reading position. Set before the book has
    *  finished loading (or while the first chapter is still displaying), it's recorded and applied
    *  via `rendition.display()` once loading finishes; set after, it applies immediately. Kept in sync with epub.js's own `relocated`
    *  event (fired on any user navigation) without re-triggering a `display()` call for a change
    *  that originated from that same event. Not reflected as an attribute -- CFIs are long. */
-  @property() location = '';
+  @property({ converter: declaredDefaultConverter('') }) location = '';
 
   /** Anchor kinds this viewer resolves: `cfi` displays directly via `rendition.display()`;
    *  `text-quote` resolves by scanning the book's spine with epub.js's own `item.find()`. */

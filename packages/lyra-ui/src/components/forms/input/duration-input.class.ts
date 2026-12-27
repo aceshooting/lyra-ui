@@ -5,7 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
+import { blankNumberConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect, declaredDefaultConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -173,13 +173,13 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Positive interval measured from min, or zero when min is absent. */
   @property({ converter: blankNumberConverter(null) }) step: number | null = null;
   /** Field caption. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Supporting text. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Author-supplied error guidance. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Example shown in an empty input. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Accessible name forwarded to the input. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Placement of the caption. */
@@ -203,14 +203,14 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Shared field size. */
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Native virtual keyboard, editing assistance and autofill hints. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
   /** Native virtual keyboard action hint. */
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Whether native spellchecking is enabled. Removing the attribute restores the `false` default.
    * @default false */
   @property({ converter: falseDefaultSpellcheckConverter }) override spellcheck = false;
   /** Native automatic capitalization preference. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   /** Native autofill hint. Removing the attribute restores the `off` default. */
   @property({ useDefault: true }) autocomplete = 'off';
   private readonly autocorrectState = new AutocorrectState(this, false);

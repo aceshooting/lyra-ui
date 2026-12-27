@@ -7,14 +7,14 @@ import {
 } from './graph-model.js';
 
 describe('graph length attributes', () => {
-  const parse = (value: string | null): unknown => graphLengthConverter.fromAttribute!(value, undefined);
+  const parse = (value: string | null): unknown => graphLengthConverter(800).fromAttribute!(value, undefined);
 
-  it('keeps a unit-bearing length as trimmed text, parses a bare number, and reports a removed attribute as null', () => {
+  it('keeps a unit-bearing length as trimmed text, parses a bare number, and gives the default for a removed attribute', () => {
     expect(parse(' 12rem ')).to.equal('12rem');
     expect(parse('50vh')).to.equal('50vh');
     expect(parse('300')).to.equal(300);
     expect(Number.isNaN(parse('wide'))).to.equal(true);
-    expect(parse(null)).to.equal(null);
+    expect(parse(null)).to.equal(800);
     expect([parse(''), parse('   ')].every((value) => Number.isNaN(value))).to.equal(true);
   });
 });

@@ -3,7 +3,7 @@ import type { PropertyDeclaration, PropertyValues, TemplateResult } from 'lit';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { normalizeShikiLanguage, type ShikiLanguageSource } from '../../../internal/shiki/core.js';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { parseLinkSchemes } from '../../../internal/safe-url.js';
@@ -225,7 +225,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    * -- a rejected scheme drops the anchor/image, rendering only its text/alt content. The scheme
    * allowlist still admits any http(s), relative or `data:` image; set `withoutImages` for untrusted
    * content that must not load images at all. */
-  @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode =
+  @property({ attribute: 'html-mode', converter: declaredDefaultConverter('sanitize') }) htmlMode: MarkdownHtmlMode =
     'sanitize';
 
   /** Disables GitHub-flavored Markdown (tables, strikethrough, autolinks, task lists). */
@@ -265,7 +265,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    *  treated as internal — its click is intercepted and reported via
    *  `lr-link-activate` instead of navigating. Empty (the default) means
    *  every link is treated as external. */
-  @property({ attribute: 'internal-link-prefix' }) internalLinkPrefix =
+  @property({ attribute: 'internal-link-prefix', converter: declaredDefaultConverter('') }) internalLinkPrefix =
     '';
 
   /** Added to every rendered heading's source `token.depth` before emitting
@@ -291,7 +291,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    * unfinished block is rendered again less often the longer it gets. `plain` keeps the accumulated
    * source as plain text. Once `streaming` becomes false the complete document is parsed, including
    * cross-block reference links. */
-  @property({ attribute: 'streaming-render' })
+  @property({ attribute: 'streaming-render', converter: declaredDefaultConverter('progressive') })
   streamingRender: MarkdownStreamingRenderMode = 'progressive';
 
   /** Adds a language label and source-copy button to the first 200 non-empty built-in code blocks.
@@ -340,7 +340,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   /** A CSS length (e.g. `"20rem"`); once set, the rendered document scrolls internally past this
    * height instead of growing the page. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Renders fenced code blocks of the given languages your own way, for example
    *  `{ mermaid: createDiagramFenceRenderer() }`. Keys match the fence's language as written, then in

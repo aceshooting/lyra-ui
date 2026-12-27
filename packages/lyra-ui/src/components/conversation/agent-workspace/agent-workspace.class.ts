@@ -39,7 +39,7 @@ import type { ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../agent-
 import type { LyraToolTimeline } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 export type { ToolTimelineEntry } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 import { styles } from './agent-workspace.styles.js';
-import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter, spellcheckFromAttributeConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter, spellcheckFromAttributeConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
@@ -244,7 +244,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   /** Forwarded to each message's Markdown; see `lr-markdown`'s `streamingRender`. A message with only
    *  `text` streams while its `status` is `'streaming'`. */
-  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
+  @property({ attribute: 'streaming-render', converter: declaredDefaultConverter('progressive') }) streamingRender: MarkdownStreamingRender = 'progressive';
 
   /** Shows every image of the built-in messages as its alternative text, so that text written by a
    *  model cannot make the page request an address of its choice. Forwarded to `<lr-message-parts>`
@@ -261,7 +261,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property() label?: string;
 
   /** Outline level of the workspace title. Details use the next level, up to six. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
 
   /** Host-level accessible-name override for the internal `role="region"` root. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
@@ -298,7 +298,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ type: Boolean, attribute: 'retrieval-has-more' }) retrievalHasMore = false;
 
   /** Caller-supplied retrieval error text. */
-  @property({ attribute: 'retrieval-error-text' }) retrievalErrorText = '';
+  @property({ attribute: 'retrieval-error-text', converter: declaredDefaultConverter('') }) retrievalErrorText = '';
 
   /** Grounding assessment for the current assistant answer. */
   @property({ attribute: false }) groundingAssessment: Readonly<GroundingAssessment> | null = null;
@@ -325,7 +325,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ type: Boolean, attribute: 'without-composer', reflect: true }) withoutComposer = false;
 
   /** Controlled value of the built-in composer. */
-  @property({ attribute: 'composer-value' }) composerValue = '';
+  @property({ attribute: 'composer-value', converter: declaredDefaultConverter('') }) composerValue = '';
 
   private composerStatusValue: ChatComposerStatus = 'idle';
   /** Status of the built-in composer (`idle`, busy states); unrecognized values fall back to `idle`. */
@@ -394,7 +394,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
    *  `false` keyword matches in any letter case. */
   @property({ converter: spellcheckFromAttributeConverter, attribute: 'composer-spellcheck' }) composerSpellcheck = true;
   /** Native `autocapitalize` hint forwarded to the built-in composer's textarea; empty leaves it unset. */
-  @property({ attribute: 'composer-autocapitalize' }) composerAutocapitalize = '';
+  @property({ attribute: 'composer-autocapitalize', converter: declaredDefaultConverter('') }) composerAutocapitalize = '';
   private readonly composerAutocorrectState = new AutocorrectState(this, true, 'composer-autocorrect');
   /** Native autocorrect state for the built-in composer.
    * @default true */
@@ -406,13 +406,13 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     this.composerAutocorrectState.set(next);
   }
   /** Native textarea `wrap` mode (`soft`, `hard`, or `off`) for the built-in composer. */
-  @property({ attribute: 'composer-wrap' }) composerWrap: ChatComposerWrap = 'soft';
+  @property({ attribute: 'composer-wrap', converter: declaredDefaultConverter('soft') }) composerWrap: ChatComposerWrap = 'soft';
   /** Native `autocomplete` value forwarded to the built-in composer's textarea; empty leaves it unset. */
-  @property({ attribute: 'composer-autocomplete' }) composerAutocomplete = '';
+  @property({ attribute: 'composer-autocomplete', converter: declaredDefaultConverter('') }) composerAutocomplete = '';
   /** Native `inputmode` hint forwarded to the built-in composer's textarea; empty leaves it unset. */
-  @property({ attribute: 'composer-inputmode' }) composerInputMode = '';
+  @property({ attribute: 'composer-inputmode', converter: declaredDefaultConverter('') }) composerInputMode = '';
   /** Native `enterkeyhint` value forwarded to the built-in composer's textarea; empty leaves it unset. */
-  @property({ attribute: 'composer-enterkeyhint' }) composerEnterKeyHint = '';
+  @property({ attribute: 'composer-enterkeyhint', converter: declaredDefaultConverter('') }) composerEnterKeyHint = '';
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
   private lastInputNotice = '';

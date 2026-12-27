@@ -6,7 +6,7 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
@@ -341,14 +341,14 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   @property({ attribute: false }) thresholds: readonly LyraContextMeterThreshold[] = [];
 
   /** Caller-provided unit wording for the observed total in proportion mode. */
-  @property() unit = '';
+  @property({ converter: declaredDefaultConverter('') }) unit = '';
 
   /** Meter geometry. Foreign attribute values normalize to the default bar shape. */
   @property({ reflect: true, converter: CONTEXT_METER_SHAPE })
   shape: ContextMeterShape = 'bar';
 
   /** Overall accessible label/caption, e.g. `"128K context window"`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Renders a static `[part="legend"]` key below the meter — one swatch/label pair per `segments`
    *  entry, each swatch painted with that segment's resolved `color`/`tone`. Off by default.

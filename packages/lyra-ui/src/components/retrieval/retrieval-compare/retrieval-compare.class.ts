@@ -185,7 +185,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   }
   private _selectedChunkId = '';
   /** Semantic level of each result-set heading; `none` keeps the visible text without heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
   /** Fallback name for the comparison region. Omitting it falls back to a localized default; an
    *  explicit empty string clears it. A non-empty host `aria-label` makes the host the sole
    *  overall owner; an explicitly empty host label stays empty on the region. */

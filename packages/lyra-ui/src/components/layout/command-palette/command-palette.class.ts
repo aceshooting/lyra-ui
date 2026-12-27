@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { html as staticHtml, literal } from 'lit/static-html.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -478,7 +479,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
    * Control, Command, Alt or `mod` modifier (`/`, `shift+?`) is ignored while focus is in a text
    * field, so it stays typeable; any chord is ignored while the palette sits in a hidden or inert
    * subtree. */
-  @property() hotkey = 'mod+k';
+  @property({ converter: declaredDefaultConverter('mod+k') }) hotkey = 'mod+k';
   /** Accessible name for the dialog. Omitted falls back to the localized `commandPaletteLabel`
    *  default. An explicitly empty `aria-label` is used as-is. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

@@ -22,7 +22,7 @@ export type { IngestionQueueItem } from '../ingestion-queue/ingestion-queue.clas
 import { styles } from './knowledge-base-admin.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -209,7 +209,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   @property() label?: string;
   /** Semantic level of the heading, with the nested source inventory's heading one level below it;
    *  `none` removes heading semantics from both. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Hides the ingestion tab and queue. An active ingestion tab moves to Sources, and focus on the
    *  ingestion tab or inside its queue moves to the Sources tab. */
   @property({ type: Boolean, attribute: 'without-ingestion' }) withoutIngestion =

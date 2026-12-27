@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { mentionBindings } from './mention-binding.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -403,8 +404,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   /** The text typed since the trigger character (`@`/`/`/…) — drives the
    *  built-in internal filtering (see `filter` to override it). Removing the attribute
-   *  uses the unfiltered empty-query behavior without changing null readback. */
-  @property() query = '';
+   *  restores the empty query, which is unfiltered. */
+  @property({ converter: declaredDefaultConverter('') }) query = '';
 
   /** Whether the popover is shown. */
   @property({ type: Boolean, reflect: true }) open = false;

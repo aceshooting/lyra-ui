@@ -10,13 +10,13 @@ function nameButtons(element: LyraDocumentLibrary): HTMLButtonElement[] {
   return [...element.shadowRoot!.querySelector('lr-table')!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="document-name"]')];
 }
 
-it('treats a removed query attribute as absence in the composed table without changing null readback', async () => {
+it('treats a removed query attribute as absence in the composed table with the empty default', async () => {
   const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library query="Alpha" .documents=${documents}></lr-document-library>`);
   expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Alpha']);
   element.removeAttribute('query');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 2);
-  expect(element.query as unknown).to.equal(null);
+  expect(element.query).to.equal('');
   const opened: string[] = [];
   element.addEventListener('lr-open', (event) => opened.push((event as CustomEvent<{ documentId: string }>).detail.documentId));
   nameButtons(element)[1]!.click();

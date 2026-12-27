@@ -10,14 +10,14 @@ import '../../lr-textarea.js';
 
 for (const tag of ['lr-input', 'lr-number-input', 'lr-native-time-input', 'lr-time-input']) {
   for (const attribute of tag === 'lr-time-input' ? ['label', 'hint'] : ['label', 'hint', 'help-text', 'error-text']) {
-    it(`${tag} safely renders removed ${attribute} without changing null readback`, async () => {
+    it(`${tag} safely renders removed ${attribute} with the empty default`, async () => {
       const el = await fixture<LyraInput | LyraTimeInput>(`<${tag}></${tag}>`);
       const property = attribute === 'help-text' ? 'helpText' : attribute === 'error-text' ? 'errorText' : attribute;
       el.setAttribute(attribute, 'Guidance');
       await el.updateComplete;
       el.removeAttribute(attribute);
       await el.updateComplete;
-      expect(Reflect.get(el, property)).to.equal(null);
+      expect(Reflect.get(el, property)).to.equal('');
       expect(el.shadowRoot!.textContent?.includes('Guidance')).to.equal(false);
       el.setAttribute(attribute, '');
       await el.updateComplete;

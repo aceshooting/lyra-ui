@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
@@ -237,7 +238,7 @@ export class LyraCheckboxGroup extends FormAssociated(
 
   static override properties = {
     size: { reflect: true },
-    orientation: { reflect: true },
+    orientation: { reflect: true, converter: declaredDefaultConverter<CheckboxGroupOrientation>('vertical') },
     value: { attribute: false, noAccessor: true },
   };
 
@@ -257,7 +258,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   /** Option flow and the matching WA public attribute. */
   orientation: CheckboxGroupOrientation = 'vertical';
 
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Visually hide the group label while preserving its accessible name. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
@@ -272,16 +273,16 @@ export class LyraCheckboxGroup extends FormAssociated(
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Supporting text used when the hint property is empty. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** SSR slot-presence hint for label content unavailable before hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint content unavailable before hydration. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Accessible name of the group, bound to the host's `aria-label` attribute; used instead of the visible `label` when set. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
 

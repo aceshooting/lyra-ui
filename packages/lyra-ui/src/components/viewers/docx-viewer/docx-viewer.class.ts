@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -240,7 +241,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
 
   /** URL to fetch and convert as a DOCX document. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Policy for hyperlinks in converted markup: `'event'` (default) neutralizes links and emits
    *  cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
    *  uncanceled links in a new tab with `noopener,noreferrer`. */
@@ -254,10 +255,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** Accessible name for the rendered document when the host has no `aria-label`. Host
    *  `aria-label` wins by attribute presence, including an empty value. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
 
   /** A CSS `max-height` that caps the scrollable document body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes

@@ -3,6 +3,7 @@ export type {} from '../neighbor-list/neighbor-list.class.js';
 export type {} from '../../data/stat/stat.class.js';
 export type {} from '../../layout/tab-group/tab-group.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -204,7 +205,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
    *  identically. */
   @property({ attribute: false }) types: readonly LyraNodeTypeStyle[] = [];
   /** Forwarded to `lr-entity-card`'s own `communityLabel`. */
-  @property({ attribute: 'community-label' }) communityLabel = '';
+  @property({ attribute: 'community-label', converter: declaredDefaultConverter('') }) communityLabel = '';
   /** Forwarded to `lr-entity-card`'s own `headingLevel`, so the entity title can sit at the
    *  page's outline level (`none` drops its heading semantics). Unset, the card uses level 3. */
   @property({ attribute: 'heading-level' }) headingLevel?: LyraHeadingLevel;

@@ -16,7 +16,7 @@ import {
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import {
   observeScrollOverflow,
@@ -330,7 +330,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   /** The timeline's accessible name, for assistive technology. Especially useful when more than one
    *  timeline is on the page. A host `aria-label` wins over it; both win over the localized
    *  default `"Timeline"`. Whitespace-only text is ignored. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /**
    * How items are distributed along the main axis.

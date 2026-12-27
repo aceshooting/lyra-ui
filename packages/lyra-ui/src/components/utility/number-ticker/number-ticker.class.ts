@@ -2,7 +2,7 @@ import { html, type PropertyDeclaration, type PropertyValues, type TemplateResul
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -108,22 +108,22 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   @property({ converter: blankNumberConverter(0) }) delay = 0;
 
   /** Any CSS easing function (`linear`, `ease-in-out`, `cubic-bezier()`, `steps()`, `linear()`); an invalid one falls back to the default. */
-  @property() easing = DEFAULT_EASING;
+  @property({ converter: declaredDefaultConverter(DEFAULT_EASING) }) easing = DEFAULT_EASING;
 
   /** Starts counting right away instead of waiting until the ticker is half visible. Without an IntersectionObserver, counting always starts immediately. */
   @property({ type: Boolean }) eager = false;
 
   /** The number style: `decimal` (the default), `currency` or `percent`. */
-  @property() type: LyraNumberTickerType = 'decimal';
+  @property({ converter: declaredDefaultConverter('decimal') }) type: LyraNumberTickerType = 'decimal';
 
   /** Turns grouping separators off. */
   @property({ type: Boolean, attribute: 'without-grouping' }) withoutGrouping = false;
 
   /** The ISO 4217 currency code used when `type` is `currency`. */
-  @property() currency = 'USD';
+  @property({ converter: declaredDefaultConverter('USD') }) currency = 'USD';
 
   /** How a currency is shown: `symbol` (the default), `narrowSymbol`, `code` or `name`. */
-  @property({ attribute: 'currency-display' }) currencyDisplay: LyraNumberTickerCurrencyDisplay = 'symbol';
+  @property({ attribute: 'currency-display', converter: declaredDefaultConverter('symbol') }) currencyDisplay: LyraNumberTickerCurrencyDisplay = 'symbol';
 
   /** Minimum integer digits, 1-21. */
   // numeric-guard-exempt: resolveNumberFormatter() drops a non-finite count and clamps the rest to 1-21.

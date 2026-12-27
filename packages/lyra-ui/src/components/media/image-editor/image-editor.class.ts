@@ -17,7 +17,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
@@ -241,9 +241,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   /** Image URL. Cross-origin sources must permit anonymous CORS access. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Optional original image URL for the Export button and exportBlob(). A per-call source overrides this URL. */
-  @property({ attribute: 'export-src' }) exportSrc = '';
+  @property({ attribute: 'export-src', converter: declaredDefaultConverter('') }) exportSrc = '';
   private readyTargets = new WeakSet<HTMLCanvasElement>();
   private exportRequest?: { source: string; original: string };
   /** Accessible description of the image preview. Omitted uses the localized image-editor name; an

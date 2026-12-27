@@ -20,7 +20,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 // Through the progress bar's class module, so the gauge's declarations keep its published tag-map entry.
 import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
 import { styles } from './gauge.styles.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -220,8 +220,8 @@ export class LyraGauge extends LyraElement {
     writeOptionalSize(this, this.#size, next, (value) => { this.#size = value; });
   }
   /** Optional visible label. Attribute removal omits the SVG label and restores the localized
-   * gauge name unless an author supplied aria-label; the property retains null readback. */
-  @property() label = '';
+   * gauge name unless an author supplied aria-label, and the property is empty again. */
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Displayed/announced value text, e.g. `'72°F'` for a raw `value` of `72`.
    * An empty string is treated the same as unset and falls back to the numeric `value`. */
   @property({ attribute: 'value-text' }) valueText?: string;

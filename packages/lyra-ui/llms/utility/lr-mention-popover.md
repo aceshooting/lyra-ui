@@ -93,8 +93,7 @@ silent.
 
 Forward native input keydown events to `handleKeyDown()` as usual. Events with `isComposing` or
 legacy `keyCode === 229` return false without preventing default, moving the active suggestion,
-selecting, or closing the popover. Removing `query` uses the unfiltered empty-query behavior while
-preserving null readback; an explicitly empty query remains empty.
+selecting, or closing the popover. Removing `query` restores `''`, the unfiltered behavior.
 
 **Properties:**
 

@@ -1,7 +1,7 @@
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { TOOL_CALL_STATUSES } from '../tool-status.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -128,7 +128,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   @property({ attribute: false }) registry?: ToolRendererRegistry;
 
   /** The tool's name — the primary dispatch key (see `findToolRenderer()`). */
-  @property({ attribute: 'tool-name' }) toolName = '';
+  @property({ attribute: 'tool-name', converter: declaredDefaultConverter('') }) toolName = '';
 
   /** The tool call's result payload, handed to the matched renderer's `render()` (and to `matches()` for shape-based dispatch, and to the `<lr-json-viewer>` fallback). */
   @property({ attribute: false }) result: unknown;

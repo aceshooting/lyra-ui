@@ -42,16 +42,16 @@ const GRAPH_LENGTH_WITH_UNIT = new RegExp(`^${CSS_NUMBER_SOURCE}(?:px|rem|em|vw|
 /** `width`/`height` attributes of the graph components: a value carrying a `px`, `rem`, `em`,
  *  `vw` or `vh` unit stays the authored CSS length, resolved to pixels when it is used; any other
  *  value parses with `Number()`, exactly as the pixel-only attributes always have (a plain number
- *  is pixels, a removed attribute is `null`). A blank value is `NaN`, so it keeps the default size
- *  instead of parsing as zero. */
-export const graphLengthConverter: ComplexAttributeConverter<number | string> = {
+ *  is pixels). A removed attribute gives `declaredDefault`. A blank value is `NaN`, so it keeps the
+ *  default size instead of parsing as zero. */
+export const graphLengthConverter = (declaredDefault: number): ComplexAttributeConverter<number | string> => ({
   fromAttribute: (value) => {
-    if (value === null) return value as unknown as number;
+    if (value === null) return declaredDefault;
     const trimmed = value.trim();
     if (trimmed === '') return Number.NaN;
     return GRAPH_LENGTH_WITH_UNIT.test(trimmed) ? trimmed : Number(value);
   },
-};
+});
 
 /** `LyraGraphEdge.dash` as a dense array of finite, non-negative lengths, or `undefined` when the
  *  value is not such an array (a string, a sparse array, `NaN` or a negative entry). `maxLength`

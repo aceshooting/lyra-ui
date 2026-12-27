@@ -4,7 +4,7 @@ import { html, isServer, nothing, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
 import { ViewerSourceController } from '../../../internal/viewer-source-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -167,14 +167,14 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** OpenAPI document. When supplied, takes precedence over src. */
   @property({ attribute: false }) spec?: unknown;
   /** URL of an OpenAPI JSON document. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Byte limit for src only. Defaults to 25 MiB, clamped to 1 byte through 250 MiB. */
   // numeric-guard-exempt: resolveMaxResourceBytes clamps the byte budget before reading the response.
   @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' })
   maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
   /** Opt-in URL fragment namespace for the expanded operation and tag links. A `/` in it is kept, so
    *  it can be a hash router's own route; closing the operation restores that route. */
-  @property({ attribute: 'hash-prefix' }) hashPrefix = '';
+  @property({ attribute: 'hash-prefix', converter: declaredDefaultConverter('') }) hashPrefix = '';
   /** `replace` keeps one history entry for the viewer. `push` adds one whenever the reader opens or
    *  closes an operation or jumps to a tag, so the Back button returns to the previous one. Has no
    *  effect without `hashPrefix`. */

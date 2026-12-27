@@ -40,6 +40,7 @@ import {
   literalSetConverter,
   spellcheckFromAttributeConverter,
   blankNumberConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
@@ -260,7 +261,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   static override styles = [LyraElement.styles, styles];
 
   /** Placeholder text of the internal textarea; also the accessible-name fallback when `aria-label` is unset. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Minimum visible rows of the internal textarea (default `1`). */
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
   /** Maximum rows the internal textarea grows to before scrolling (default `8`). */
@@ -427,7 +428,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     true;
   /** Forwarded to the internal `<textarea>`'s own `autocapitalize`. Empty string omits the
    *  attribute (browser default). */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native autocorrect state. Reads are boolean; writes accept boolean or the legacy
    * `'off'`/`'false'` string vocabulary and reflect canonical `on`/`off`.
@@ -441,10 +442,10 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.autocorrectState.set(next);
   }
   /** Native editing-assistance attributes forwarded to the internal textarea. */
-  @property() wrap: ChatComposerWrap = 'soft';
-  @property() autocomplete = '';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ converter: declaredDefaultConverter('soft') }) wrap: ChatComposerWrap = 'soft';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
 
   private readonly slots = new SlotPresenceController(this);
   @state() private touched = false;

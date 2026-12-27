@@ -61,7 +61,7 @@ import type { LyraPathElement } from '../path-strip/path-strip.class.js';
 export type { LyraPathElement } from '../path-strip/path-strip.class.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import {
@@ -516,9 +516,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
 
   /** Requested width of the composed graph viewport. */
-  @property({ converter: graphLengthConverter }) width: number | string = 800;
+  @property({ converter: graphLengthConverter(800) }) width: number | string = 800;
   /** Requested height of the composed graph viewport. */
-  @property({ converter: graphLengthConverter }) height: number | string = 600;
+  @property({ converter: graphLengthConverter(600) }) height: number | string = 600;
   /** Fallback name for the root group; defaults to localized `graphExplorerLabel`. */
   @property() label?: string;
 
@@ -534,7 +534,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private _highlight: KnowledgeGraphHighlight = 'selection';
 
   /** The search filter applied to the visible node set. */
-  @property() query = '';
+  @property({ converter: declaredDefaultConverter('') }) query = '';
 
   private get queryText(): string { return typeof this.query === 'string' ? this.query : ''; }
   private get pathElements(): readonly LyraPathElement[] { return isRuntimeArray(this.path) ? this.path : []; }

@@ -5,14 +5,14 @@ import '../../lr-checkbox.js';
 import '../../lr-checkbox-group.js';
 
 for (const attribute of ['error-text']) {
-  it(`lr-checkbox safely removes ${attribute} with null readback and later recovery`, async () => {
+  it(`lr-checkbox safely removes ${attribute} with the empty default and later recovery`, async () => {
     const el = await fixture<LyraCheckbox>('<lr-checkbox></lr-checkbox>');
     const property = attribute === 'help-text' ? 'helpText' : attribute === 'error-text' ? 'errorText' : attribute;
     el.setAttribute(attribute, 'Guidance');
     await el.updateComplete;
     el.removeAttribute(attribute);
     await el.updateComplete;
-    expect(Reflect.get(el, property)).to.equal(null);
+    expect(Reflect.get(el, property)).to.equal('');
     expect(el.shadowRoot!.textContent?.includes('Guidance')).to.equal(false);
     el.setAttribute(attribute, '');
     await el.updateComplete;

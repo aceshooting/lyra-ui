@@ -101,7 +101,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Accessible name of the trigger. Empty (the default) uses the localized `details` message. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Preferred side of the explanation relative to the trigger; flips when space is short and
    *  mirrors under RTL. */
@@ -130,13 +130,13 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
 
   /** Named document-wide group: opening one explanation closes any other open popover or help in
    *  the same group. Empty (the default) keeps ordinary peer behaviour. */
-  @property() group = '';
+  @property({ converter: declaredDefaultConverter('') }) group = '';
 
   /** Name of a glyph that replaces the built-in "?" in the trigger, resolved through `library`
    *  like `<lr-icon-button>`'s `icon`. Decorative: the trigger keeps its `label` or localized
    *  name. Empty (the default) keeps the "?", and so does a name that no
    *  library resolves (a development build warns). */
-  @property() icon = '';
+  @property({ converter: declaredDefaultConverter('') }) icon = '';
 
   /** Icon library that resolves `icon`, forwarded to the trigger. Unset uses the default
    *  library. */

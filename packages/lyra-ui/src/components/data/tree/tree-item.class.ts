@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
@@ -345,7 +346,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    * The row's label in the declarative model, used when no label content is slotted. Ignored when
    * an `item` object is assigned (`item.label` is the label then).
    */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Removes this item from roving focus and prevents select/toggle activation, in the declarative
    * model. Ignored when an `item` is assigned (`item.disabled` decides then).

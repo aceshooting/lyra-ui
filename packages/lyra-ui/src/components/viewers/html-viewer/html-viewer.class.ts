@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -106,15 +107,15 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
 
   /** URL to fetch and render as sanitized inline HTML. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Policy for hyperlinks in sanitized markup: `'event'` (default) neutralizes links and emits
    *  cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
    *  uncanceled links in a new tab with `noopener,noreferrer`. */
   @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Accessible name for the rendered HTML document. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes

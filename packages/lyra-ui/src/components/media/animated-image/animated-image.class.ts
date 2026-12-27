@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -129,7 +130,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
 
   /** The path to the image to load. Always re-validated against a
    *  safe-scheme allowlist before use -- see the class doc. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** A description of the image used by assistive devices. Absent/empty means decorative. */
   @property() alt?: string;
@@ -153,7 +154,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
    *  without losing the Play/Pause distinction should override the
    *  `playWithContext`/`pauseWithContext`/`animatedImageDefaultAlt` strings
    *  instead. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   @state() private hasLoaded = false;
   @state() private hasError = false;

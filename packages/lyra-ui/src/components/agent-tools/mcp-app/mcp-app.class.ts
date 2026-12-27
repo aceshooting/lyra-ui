@@ -12,7 +12,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { lengthOrNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { lengthOrNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -462,13 +462,13 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   /** Initial frame height: a number of pixels, or a CSS length in `px`, `rem`, `em`, `vw` or `vh`
    *  (resolved when set). Clamped to at least 120px and at most `max-height`; an unresolvable value
    *  uses the 320px default. */
-  @property({ converter: lengthOrNumberConverter }) height: number | string = 320;
+  @property({ converter: lengthOrNumberConverter(320) }) height: number | string = 320;
   /** Upper bound for `height` and for the frame's own resize requests: a number of pixels, or a CSS
    *  length in `px`, `rem`, `em`, `vw` or `vh` (resolved when set). Clamped to 120px-10000px; an
    *  unresolvable value uses the 800px default. */
-  @property({ attribute: 'max-height', converter: lengthOrNumberConverter }) maxHeight: number | string = 800;
+  @property({ attribute: 'max-height', converter: lengthOrNumberConverter(800) }) maxHeight: number | string = 800;
   /** Purpose-specific iframe title used ahead of the resource title and localized fallback. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Programmatic iframe title when no authored host `aria-label` attribute is present. An empty
    *  value cannot leave the executable frame unnamed. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

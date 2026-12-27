@@ -32,7 +32,7 @@ import { resolveViewerSource, type LyraViewerSource } from '../viewer-source.js'
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
@@ -751,7 +751,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   static override styles = [LyraElement.styles, terminalTokens, styles, viewerLoadingStyles];
 
   /** URL to fetch and parse as a notebook. Ignored while `notebook` is present. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Document links emit only (`event`, default), are inert (`off`), or open in a new tab
    * after an uncanceled activation (`native`). */
@@ -810,7 +810,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   /** Display name used as the viewer's accessible label. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
 
   /** A plain-text output longer than this many lines renders collapsed behind a toggle. `0`
    *  disables collapsing. */
@@ -819,7 +819,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   /** A CSS length (e.g. `"30rem"`) or `"none"`. Unset, the cell list scrolls internally past
    *  `--lr-virtual-list-height` (`24rem` by default); setting a length caps the viewer there, and
    *  `"none"` removes that cap. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Anchor kinds this component resolves via `scrollToAnchor()`. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['node-path', 'fragment'];

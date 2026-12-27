@@ -333,7 +333,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   /** Controlled feedback comment restored from persisted feedback. Assigning a new value replaces
    *  the active draft comment without emitting events. */
-  @property() comment = '';
+  @property({ converter: declaredDefaultConverter('') }) comment = '';
 
   /** Enables explicit feedback withdrawal via `lr-feedback-withdraw-request` (renders a withdraw
    *  button in the detail panel and routes clearing an active rating through withdrawal). */
@@ -362,7 +362,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   /** Which rating opens the configured detail panel. `'none'` explicitly makes even a populated
    *  configuration thumbs-only; `'up'`, `'down'` (default), and `'both'` select ownership. */
-  @property({ attribute: 'detail-for' }) detailFor: MessageFeedbackDetailFor = 'down';
+  @property({ attribute: 'detail-for', converter: declaredDefaultConverter('down') }) detailFor: MessageFeedbackDetailFor = 'down';
 
   /** Read-only display of a recorded rating -- both thumbs become inert. */
   @property({ type: Boolean, reflect: true }) disabled = false;

@@ -26,7 +26,7 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './stat.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bdi } from '../../../internal/bidi.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import {
@@ -241,13 +241,13 @@ export class LyraStat extends LyraElement {
   static override styles = [LyraElement.styles, styles, srOnly, loadingBlockStyles];
 
   /** Metric name displayed above the value. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Host accessible-name override forwarded to the linked anchor when `href` is safe. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Headline metric value, formatted by the caller. */
-  @property() value = '';
+  @property({ converter: declaredDefaultConverter('') }) value = '';
   /** Optional unit displayed beside the headline value. */
-  @property() unit = '';
+  @property({ converter: declaredDefaultConverter('') }) unit = '';
   /** Semantic color of the headline value. Unsupported values, `null` and attribute removal
    *  normalize to `neutral`. */
   @property({ reflect: true, converter: VARIANT })
@@ -275,7 +275,7 @@ export class LyraStat extends LyraElement {
   }
 
   /** Caption fallback. Removing the attribute omits it without hiding assigned caption content. */
-  @property() caption = '';
+  @property({ converter: declaredDefaultConverter('') }) caption = '';
   private _goodDirection: StatGoodDirection = 'up';
   /** Which trend direction counts as "good" — inverts arrow/color polarity for
    *  cost/latency/error-rate-style metrics where a decrease is the win. Unsupported values, `null`
@@ -329,11 +329,11 @@ export class LyraStat extends LyraElement {
   /** Exact value shown as a tooltip on the headline `value` (e.g. `value="$1.2K"
    * exact-value="$1,204.37"`). The keyboard-focusable value or card link exposes it as a description
    * and, while keyboard-focused, shows it on its own line below the value. */
-  @property({ attribute: 'exact-value' }) exactValue = '';
+  @property({ attribute: 'exact-value', converter: declaredDefaultConverter('') }) exactValue = '';
   /** A secondary line distinct from `caption` (e.g. a comparison-period label), rendered between the
    *  trend pill and the caption. It is the fallback for the `sub` slot: removing the attribute omits
    *  it without hiding assigned sub content. */
-  @property() sub = '';
+  @property({ converter: declaredDefaultConverter('') }) sub = '';
   /** Renders `value` as smaller/lighter prose (e.g. a loading/status message) instead of the bold
    *  numeric headline style, and hides `unit`. */
   @property({ type: Boolean, reflect: true }) prose = false;

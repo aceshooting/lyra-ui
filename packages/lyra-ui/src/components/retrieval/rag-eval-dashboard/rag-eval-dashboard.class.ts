@@ -180,10 +180,10 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
    *  value that matches no declared `metrics` entry selects no metric at all (no button renders
    *  `aria-pressed="true"`, and no chart renders) rather than silently substituting the first
    *  metric -- the host's own readback always agrees with what is rendered. */
-  @property({ attribute: 'metric-id' }) metricId = '';
+  @property({ attribute: 'metric-id', converter: declaredDefaultConverter('') }) metricId = '';
   /** Controlled evaluation slice. An unavailable value is preserved and renders an explicit
    * localized state until the host changes it or supplies a matching run. */
-  @property() slice = '';
+  @property({ converter: declaredDefaultConverter('') }) slice = '';
   /** Visible dashboard heading and fallback overall-region name. Omitting it falls back to a
    *  localized default; an explicit empty string clears both. A non-empty host `aria-label`
    *  makes the host the sole overall owner; an explicitly empty host label stays empty. */
@@ -193,7 +193,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   withoutChart = false;
   /** Semantic level of the dashboard heading, with the run-history heading one level below it;
    *  `none` keeps the visible text without heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** CSS block size forwarded to the composed trend chart. Removing the attribute restores the
    *  `220px` default. */
   @property({ attribute: 'chart-height', converter: declaredDefaultConverter('220px') })

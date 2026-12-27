@@ -342,11 +342,11 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
    *  of pixels, or a CSS length (`px`, `rem`, `em`, `vw`, `vh`) resolved to pixels when the grid
    *  renders -- `rem` against the document root, `em` against this element. A numeric attribute
    *  value parses to a number. */
-  @property({ attribute: 'row-height', converter: lengthOrNumberConverter })
+  @property({ attribute: 'row-height', converter: lengthOrNumberConverter(80) })
   rowHeight: number | string = 80;
   /** Gap between cells on both axes: a number of pixels, or a CSS length resolved like
    *  `rowHeight`. A numeric attribute value parses to a number. */
-  @property({ converter: lengthOrNumberConverter }) gap: number | string = 8;
+  @property({ converter: lengthOrNumberConverter(8) }) gap: number | string = 8;
   private collisionValue: LyraDashboardCollisionPolicy = 'reject';
   /** How a move/resize that would overlap another cell is resolved. Foreign runtime values
    * normalize to the safe `reject` policy. */

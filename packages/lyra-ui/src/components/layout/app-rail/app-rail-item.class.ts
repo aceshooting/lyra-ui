@@ -27,7 +27,7 @@ import { composedAccessibilityText } from '../../../internal/accessibility-visib
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -266,10 +266,10 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   }
 
   /** Optional destination. Without `href`, the item renders as a button. */
-  @property() href = '';
+  @property({ converter: declaredDefaultConverter('') }) href = '';
 
   /** Optional link target. Any target adds `noopener noreferrer` to the rendered `rel`. */
-  @property() target = '';
+  @property({ converter: declaredDefaultConverter('') }) target = '';
 
   /** Link relationship tokens for the anchor; `opener` is dropped and a `target` always adds
    *  `noopener noreferrer`. */

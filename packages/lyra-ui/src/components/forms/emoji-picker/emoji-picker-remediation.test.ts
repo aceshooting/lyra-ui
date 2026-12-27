@@ -49,7 +49,7 @@ for (const [attribute, property, part] of [
   ['hint', 'hint', 'hint'],
   ['error-text', 'errorText', 'error'],
 ] as const) {
-  it(`renders safely after removing ${attribute}, preserving null readback and later values`, async () => {
+  it(`renders safely after removing ${attribute}, restoring the empty default and later values`, async () => {
     const el = await picker();
     el.setAttribute(attribute, 'Supplied content');
     await el.updateComplete;
@@ -57,7 +57,7 @@ for (const [attribute, property, part] of [
     let failure: unknown;
     try { await el.updateComplete; } catch (error) { failure = error; }
     expect(failure instanceof Error ? failure.message : failure).to.equal(undefined);
-    expect(el[property]).to.equal(null);
+    expect(el[property]).to.equal('');
     const chrome = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
     expect(chrome.hidden).to.equal(true);
     el.setAttribute(attribute, '');

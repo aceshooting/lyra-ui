@@ -3,7 +3,7 @@ import type { LyraCopyButtonTooltip } from '../../utility/copy-button/copy-butto
 import { attributeOf, childrenOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -338,11 +338,11 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   /** What the `copy` built-in copies. Required for it to render at all -- this component never
    *  interprets the slotted message body itself. */
-  @property({ attribute: 'copy-text' }) copyText = '';
+  @property({ attribute: 'copy-text', converter: declaredDefaultConverter('') }) copyText = '';
 
   /** Forwarded to the `copy` built-in's `lr-copy-button` `tooltip`: normal hover or keyboard-focus
    *  tooltip plus feedback (`full`), feedback only (`copy`), or disabled (`none`). */
-  @property() tooltip: LyraCopyButtonTooltip = 'full';
+  @property({ converter: declaredDefaultConverter('full') }) tooltip: LyraCopyButtonTooltip = 'full';
 
   /** Forwarded to the `copy` built-in's `lr-copy-button` `copy-label`: its accessible name and
    *  resting tooltip text. When omitted, the copy button's localized Copy applies; an explicit empty
@@ -364,7 +364,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   feedbackDetail?: MessageFeedbackDetailConfiguration;
 
   /** Which rating opens the embedded `lr-message-feedback` detail panel; forwarded to `.detailFor`. */
-  @property({ attribute: 'feedback-detail-for' })
+  @property({ attribute: 'feedback-detail-for', converter: declaredDefaultConverter('down') })
   feedbackDetailFor: MessageFeedbackDetailFor = 'down';
 
   /** Controlled selected reason identifiers forwarded to the embedded `lr-message-feedback` `.reasonIds`. */
@@ -372,7 +372,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   feedbackReasonIds: readonly string[] = [];
 
   /** Controlled feedback comment forwarded to the embedded `lr-message-feedback` `.comment`. */
-  @property({ attribute: 'feedback-comment' })
+  @property({ attribute: 'feedback-comment', converter: declaredDefaultConverter('') })
   feedbackComment = '';
 
   /** Enables explicit feedback withdrawal on the embedded `lr-message-feedback`; forwarded to `.withdrawable`. */

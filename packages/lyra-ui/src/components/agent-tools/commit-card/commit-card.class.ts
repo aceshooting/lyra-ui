@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -165,11 +166,11 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   }
 
   /** Commit hash. The first seven characters display and the copy button copies the full value. */
-  @property() hash = '';
+  @property({ converter: declaredDefaultConverter('') }) hash = '';
   /** Commit subject and optional body. Removing the attribute clears both displayed sections. */
   @property() message: string | null = '';
   /** Commit author name, shown in the meta row when non-empty. */
-  @property() author = '';
+  @property({ converter: declaredDefaultConverter('') }) author = '';
   /** Commit time as epoch milliseconds. Unset, non-finite, or out-of-range values hide the time; negative finite values clamp to `0`. */
   @property({ type: Number, attribute: false }) timestamp?: number;
   /** File changes keyed by path. Empty/blank paths are omitted and duplicates normalize

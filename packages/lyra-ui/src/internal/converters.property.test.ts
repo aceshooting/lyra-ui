@@ -3,7 +3,7 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { lengthOrNumberConverter } from './converters.js';
 
-const read = (value: string | null) => (lengthOrNumberConverter.fromAttribute as (value: string | null) => unknown)(value);
+const read = (value: string | null): unknown => lengthOrNumberConverter(null).fromAttribute!(value);
 
 it('never yields a non-finite number, and keeps any non-numeric text verbatim', async () => {
   await fc.assert(fc.property(fc.oneof(fc.string(), fc.double().map(String), fc.constantFrom('Infinity', '-Infinity', 'NaN', ' ', '12rem')), (text) => {

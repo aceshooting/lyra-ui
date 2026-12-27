@@ -23,8 +23,8 @@ country code) is `invalid` rather than `incomplete`. Decimal digits of any scrip
 ASCII digits before the text reaches the adapter. The loader
 returns its discovered country catalog as a frozen array of frozen records.
 
-For `default-country`, removing the attribute safely uses the existing country fallback while
-leaving property readback at native `null`; an existing selected country remains selected.
+For `default-country`, removing the attribute uses the existing country fallback, and the
+property reads `''`; an existing selected country remains selected.
 Explicit empty strings remain empty, and later valid default-country values work normally.
 
 Host `aria-describedby` references resolve onto the telephone input before its local hint/error

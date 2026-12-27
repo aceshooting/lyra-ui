@@ -15,7 +15,7 @@ import {
 } from '../../../internal/safe-url.js';
 import { styles } from './media-card.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -193,7 +193,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
 
   /** The media URL. Always re-validated against a safe-scheme allowlist
    *  before use — see the class doc. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Explicit format dispatch. Leave unset to auto-detect from `mime-type`; an empty or
    *  unrecognized `kind` value also auto-detects, reads back as `undefined` and removes a stale
@@ -261,7 +261,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  `--lr-media-card-max-height` custom property for this instance only —
    *  same contract as `<lr-document-preview>`'s identically-named prop. Invalid values are
    *  ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Visual chrome, on the library-wide `frame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled box. `'plain'` removes the border, background, padding and corner radius, so

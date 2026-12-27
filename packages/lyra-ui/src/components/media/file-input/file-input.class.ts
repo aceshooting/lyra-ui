@@ -26,7 +26,7 @@ import { observeValidatorAttributes, runFormValidators } from '../../../internal
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
-import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
@@ -363,7 +363,7 @@ export class LyraFileInput extends FormAssociated<
   /** Comma-separated file types the picker offers and the intake accepts (extensions, MIME types or wildcards such as `image/*`), like the native `accept` attribute. Empty (default) accepts any type. */
   @property({ useDefault: true }) accept = '';
   /** Mobile capture hint forwarded to the native file picker. */
-  @property() capture: LyraFileInputCapture = '';
+  @property({ converter: declaredDefaultConverter('') }) capture: LyraFileInputCapture = '';
   private readonly inputs: { files?: unknown; allowed?: unknown; forbidden?: unknown } = {};
   private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
   /** Exact MIME allowlist. Assignment takes a bounded immutable snapshot. */
@@ -468,7 +468,7 @@ export class LyraFileInput extends FormAssociated<
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Plain-text validation error. A custom-validity message is shown when this is empty. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR slot-presence hint for label content. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint content. */

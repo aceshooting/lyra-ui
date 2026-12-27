@@ -13,7 +13,7 @@ import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './funnel.styles.js';
 import { bdi } from '../../../internal/bidi.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -164,10 +164,10 @@ export class LyraFunnel extends LyraElement {
   @property({ attribute: false }) comparison: readonly LyraFunnelStage[] = [];
 
   /** Name for the comparison series. Falls back to a localized generic label. */
-  @property({ attribute: 'comparison-label' }) comparisonLabel = '';
+  @property({ attribute: 'comparison-label', converter: declaredDefaultConverter('') }) comparisonLabel = '';
 
   /** Accessible name for the stage list. A host `aria-label` wins over it. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Omits the change from the previous stage that is otherwise rendered above each later stage. */
   @property({ type: Boolean, reflect: true, attribute: 'without-dropoff' }) withoutDropoff = false;

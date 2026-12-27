@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -179,7 +180,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
 
   /** The raw stack trace text to parse and render. Removing the attribute clears its displayed text. */
-  @property() trace = '';
+  @property({ converter: declaredDefaultConverter('') }) trace = '';
 
   /** Shows runs of internal frames (matching `internalPatterns`) inline instead of folding them
    *  behind a count-labeled toggle. */
@@ -230,7 +231,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
 
   /** Caps the rendered block size and enables an internal scrollbar once content exceeds it
    *  (any valid CSS length, e.g. `'20rem'`). Empty string (the default) grows with content. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   @state() private groups: StackGroup[] = [];
   @state() private boundedSource = '';

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import type { PropertyValues } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -63,11 +64,11 @@ export class LyraResultCard extends LyraElement {
 
   /** Small visible heading for the card. Leave unset for an untitled card.
    *  This is deliberately separate from the host's native `title` tooltip. Removing the attribute clears its displayed text. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
   /** Semantic level of `[part="heading"]`. The default `none` keeps it a plain label; `1`–`6` also
    *  exposes it to heading navigation at that level. Invalid untyped values resolve to the default `none`. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('none') }) headingLevel: LyraHeadingLevel = 'none';
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header/body

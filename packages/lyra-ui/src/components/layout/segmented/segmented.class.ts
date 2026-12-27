@@ -370,7 +370,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   /** Field caption and accessible-name fallback. Hidden visually unless `labelDisplay` is
    *  `'visible'`. Assigned `label` slot content replaces this text and names the radiogroup in
    *  either mode. A present host `aria-label`, including an empty value, wins for naming only. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Shared field-caption display vocabulary. Only `'visible'` opts into visible label chrome;
    *  the default `'hidden'` preserves the existing track-only footprint. Unsupported values
@@ -386,7 +386,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting text below the track, referenced by the radiogroup. The `hint` slot replaces it. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   private readonly slotPresence = new SlotPresenceController(this);
   @state() private hasNativeLabelAssignment = false;

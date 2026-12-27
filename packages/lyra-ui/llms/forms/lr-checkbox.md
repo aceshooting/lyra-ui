@@ -8,7 +8,7 @@ Value event details capture the user’s edit. Disabling or removing the control
 listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
 carrying that captured edit.
 
-Removing `error-text` safely omits the message while preserving native `null` property readback.
+Removing `error-text` omits the message; the property then reads `''`.
 Explicit empty text stays empty; later supplied text renders normally.
 
 **Properties:**

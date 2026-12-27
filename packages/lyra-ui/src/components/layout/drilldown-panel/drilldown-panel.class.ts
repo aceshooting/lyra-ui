@@ -11,7 +11,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { isCrossRealmPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -614,7 +614,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   activeCategory: LyraDrilldownCategory | '' = '';
 
   /** Forwarded to every nested entity card. */
-  @property({ attribute: 'community-label' }) communityLabel = '';
+  @property({ attribute: 'community-label', converter: declaredDefaultConverter('') }) communityLabel = '';
 
   /** Hides the built-in focus action of every nested entity card, for pages with no graph.
    *  Forwarded to each card as its own `withoutFocusButton`. */

@@ -24,7 +24,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import { labelDisplayConverter, labelPlacementConverter, type LyraLabelDisplay, type LyraLabelPlacement } from '../../../internal/variants.js';
 import type { LyraSelectionDirection, LyraTextWrap } from '../../../internal/shared-unions.js';
-import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
 import { relayNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -325,7 +325,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
    *  valid modes the switch is hidden. */
   @property({ useDefault: true }) modes = 'write preview split';
   /** Placeholder of the source; also the accessible-name fallback when there is no label. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   private _readonly = false;
   /** Keeps the value focusable, selectable and submittable while barring edits and constraint
    *  validation. Hides the formatting buttons; the mode switch stays available. Validity and
@@ -344,7 +344,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     this.syncValidityStates();
     this.requestUpdate('readonly', previous, { reflect: false });
   }
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
@@ -358,8 +358,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
@@ -371,7 +371,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   /** Forwarded to the internal native textarea. */
   @property({ type: Boolean }) override autofocus = false;
   /** Forwarded to the native textarea's `autocapitalize`; empty omits it. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Forwarded to the native textarea's `wrap`. */
   @property({ useDefault: true }) wrap: LyraTextWrap = 'soft';

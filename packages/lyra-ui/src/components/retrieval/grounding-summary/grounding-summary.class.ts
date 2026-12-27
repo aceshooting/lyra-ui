@@ -2,6 +2,7 @@ export type {} from '../../data/stat/stat.class.js';
 export type {} from '../citation-badge/citation-badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../claim-evidence/claim-evidence.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -351,7 +352,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
 
   /** Semantic level of the warnings and evidence section headings. Use `none` to keep the visual
    *  heading text without exposing it to heading navigation. Invalid untyped values use level 3. */
-  @property({ attribute: 'heading-level' })
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') })
   headingLevel: LyraHeadingLevel = '3';
 
   private readonly canonicalAssessmentBySource = new WeakMap<

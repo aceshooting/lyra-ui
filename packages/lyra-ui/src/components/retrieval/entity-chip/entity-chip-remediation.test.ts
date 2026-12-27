@@ -7,11 +7,11 @@ import '../../lr-entity-chip.js';
 import type { LyraEntityChip } from '../../lr-entity-chip.js';
 
 for (const attribute of ['text', 'type'] as const) {
-  it(`treats removed ${attribute} as absent while retaining null and allowing recovery`, async () => {
+  it(`treats removed ${attribute} as absent with the empty default and recovers`, async () => {
     const el = await fixture<LyraEntityChip>(html`<lr-entity-chip text="Alpha" type="person"></lr-entity-chip>`);
     el.removeAttribute(attribute);
     await el.updateComplete;
-    expect(el[attribute]).to.equal(null);
+    expect(el[attribute]).to.equal('');
     const name = () => el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label');
     expect(name()).to.equal(attribute === 'text' ? 'Untitled entity, person' : 'Alpha');
     el.setAttribute(attribute, '');

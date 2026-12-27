@@ -36,7 +36,7 @@ import {
 import { HostDescription } from '../../../internal/host-description.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   labelDisplayConverter,
   labelPlacementConverter,
@@ -526,11 +526,11 @@ export class LyraGraphQueryBuilder extends FormAssociated(
 
   /** Semantic level of the saved-queries heading: `1`-`6` expose it as a heading at that level
    *  (default `3`), `none` renders plain text so it stays out of the document outline. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
   /** Accessible name for the whole component; falls back to the localized `graphQueryBuilderLabel`.
    *  A host-level `aria-label` attribute wins over both this property and the localized default --
    *  see the class doc's "Accessible name" note. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -551,9 +551,9 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting text rendered below the outer label. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Caller-supplied outer error text. Field-level validation remains on the affected controls. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   @state() private _errors: Record<string, string> = {};
   @state() private touchedFields = new Set<string>();

@@ -9,7 +9,7 @@ import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
 import { styles as scatterStyles } from './scatter-chart.styles.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
@@ -131,7 +131,7 @@ export class LyraScatterChart extends LyraChart {
    * Opt-in point-color ramp driven by each point's `colorValue`. `none` (default) keeps the
    * series colors; an unrecognized value behaves as `none`.
    */
-  @property({ attribute: 'color-scale' }) colorScale: LyraScatterColorScale = 'none';
+  @property({ attribute: 'color-scale', converter: declaredDefaultConverter('none') }) colorScale: LyraScatterColorScale = 'none';
 
   /** Lower color-domain bound. Unset uses the smallest `colorValue`; values outside are clamped. */
   // numeric-guard-exempt: scatterColorDomain() ignores a non-finite bound or midpoint before use.

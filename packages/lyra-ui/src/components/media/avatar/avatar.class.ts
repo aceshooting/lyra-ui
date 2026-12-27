@@ -8,7 +8,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { requiredSizeConverter, variantConverter, type LyraSize, type LyraVariant } from '../../../internal/variants.js';
 import { LYRA_AVATAR_SHAPE_VALUES } from '../../../internal/variant-values.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './avatar.styles.js';
 
 export type LyraAvatarShape = 'circle' | 'rounded' | 'square';
@@ -87,7 +87,7 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
 
   /** Native `<img loading>` passthrough. `'lazy'` defers the request until the avatar approaches
    *  the viewport — worth setting for avatars far down a long list, never for one above the fold. */
-  @property() loading: LyraAvatarLoading = 'eager';
+  @property({ converter: declaredDefaultConverter('eager') }) loading: LyraAvatarLoading = 'eager';
 
   private _size: LyraSize = 'm';
   /** Visual size, on the shared six-step ladder. `'large'`/`'l'` is a 4rem diameter;

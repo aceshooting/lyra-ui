@@ -28,8 +28,7 @@ subclass's species constructor never runs), and a list whose `length` cannot be 
 empty. The optional loader's adapter stops just past the same ceilings, so oversized peer data still
 reaches the `limit` notice without being copied in full.
 
-Removing `label`, `hint`, or `error-text` treats the removed value as absent for rendering while
-preserving native attribute-removal property readback. Host `aria-describedby` references resolve in
+Removing `label`, `hint`, or `error-text` omits that content; the property then reads `''`. Host `aria-describedby` references resolve in
 the host root onto the value-owning listbox before its local error/hint guidance. Target
 replacement, removal, reinsertion, reconnect, and adoption keep that relationship current. The
 search input keeps its separate description ownership.

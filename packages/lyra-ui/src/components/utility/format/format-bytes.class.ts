@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { styles } from './format.styles.js';
 import { byteFormat, formatByteAmount, formatWithFallbacks, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames, type LyraFormatDisplay } from './format-options.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_formatIecUnit } from '../../../internal/default-strings/utility.generated.js';
@@ -41,13 +41,13 @@ export class LyraFormatBytes extends LyraElement {
   /** Size to format, in `unit`s (bytes by default). A non-finite value renders the default slot instead. */
   @property({ converter: blankNumberConverter(0) }) value = 0;
   /** Unit family of `value`: `'byte'` (default) or `'bit'`. */
-  @property() unit: LyraFormatBytesUnit = 'byte';
+  @property({ converter: declaredDefaultConverter('byte') }) unit: LyraFormatBytesUnit = 'byte';
   /** Use IEC symbols with binary steps, or SI names with the configured unitStep. */
-  @property({ attribute: 'unit-names' }) unitNames: LyraFormatBytesUnitNames = 'si';
+  @property({ attribute: 'unit-names', converter: declaredDefaultConverter('si') }) unitNames: LyraFormatBytesUnitNames = 'si';
   /** Time unit when formatting a rate. Omit for a plain quantity. */
   @property() per?: LyraFormatBytesPer;
   /** Unit label style passed to `Intl.NumberFormat` as `unitDisplay`: `'short'` (default), `'long'` or `'narrow'`. */
-  @property() display: LyraFormatDisplay = 'short';
+  @property({ converter: declaredDefaultConverter('short') }) display: LyraFormatDisplay = 'short';
   /** Size of each step in the unit ladder (attribute `unit-step`): `1000` (default) for decimal units, `1024` for binary steps. */
   @property({ converter: blankNumberConverter(DEFAULT_UNIT_STEP), attribute: 'unit-step' }) unitStep = DEFAULT_UNIT_STEP;
   /** Maximum number of fraction digits shown, clamped to 0-10. Defaults to `1`. */

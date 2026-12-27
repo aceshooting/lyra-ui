@@ -16,7 +16,7 @@ describe('usage badge removal and overlay routing', () => {
       expect(badge.shadowRoot!.querySelector(`[part="${part}"]`)?.textContent?.trim()).to.equal('Original');
       badge.removeAttribute(attribute);
       await badge.updateComplete;
-      expect(badge[property] === null).to.be.true;
+      expect(badge[property]).to.equal('');
       expect(badge.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('tabindex')).to.be.false;
       badge.setAttribute(attribute, '');
       await badge.updateComplete;

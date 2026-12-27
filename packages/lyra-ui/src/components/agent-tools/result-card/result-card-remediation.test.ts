@@ -9,7 +9,7 @@ describe('result components removed labels', () => {
     const el = await fixture<LyraResultCard>(html`<lr-result-card heading="Before"><button slot="actions">Action</button>Value</lr-result-card>`);
     el.removeAttribute('heading');
     await el.updateComplete;
-    expect(el.heading).to.equal(null);
+    expect(el.heading).to.equal('');
     expect(el.shadowRoot!.querySelectorAll('[part="heading"]').length).to.equal(0);
     expect(el.shadowRoot!.querySelector('[part="header"]')!.hasAttribute('hidden')).to.equal(false);
     el.setAttribute('heading', '');
@@ -24,7 +24,7 @@ describe('result components removed labels', () => {
     const el = await fixture<LyraResultField>(html`<lr-result-field label="Before" value="Retained"></lr-result-field>`);
     el.removeAttribute('label');
     await el.updateComplete;
-    expect(el.label).to.equal(null);
+    expect(el.label).to.equal('');
     expect(el.shadowRoot!.querySelectorAll('[part="label"]').length).to.equal(0);
     expect(el.shadowRoot!.querySelector('[part="value"]')!.textContent).to.equal('Retained');
     el.setAttribute('label', '');

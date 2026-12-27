@@ -21,7 +21,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { composedContains, sameNodes } from '../../../internal/composed-tree.js';
 import { styles } from './chip-group.styles.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMoreCollapsed, LYRA_DEFAULT_showMoreOverflowLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -317,7 +317,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    * verbosity without adding information, and applying it unconditionally would change the
    * accessibility tree of every decorative chip row already shipped.
    */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   @state() private childCount = 0;
 

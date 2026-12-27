@@ -3,7 +3,7 @@ import { combineShikiLanguageSources } from '../../../internal/shiki-language-so
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { html, isServer, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -50,7 +50,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   /** The full current text so far -- always the complete string, never a
    *  delta to append. */
-  @property() content = '';
+  @property({ converter: declaredDefaultConverter('') }) content = '';
 
   /** Shows the blinking cursor after the rendered text. Reflects, so a host
    *  can also target `[streaming]` in CSS. */
@@ -60,7 +60,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
    * Markdown as it arrives; `plain` shows its source as text until streaming ends.
    * Use `progressive` with `content-mode="markdown"`: in `auto` mode the element switches from plain text to
    * Markdown when detection first succeeds, which replaces the displayed reply once, mid-stream. */
-  @property({ attribute: 'streaming-render' })
+  @property({ attribute: 'streaming-render', converter: declaredDefaultConverter('progressive') })
   streamingRender: MarkdownStreamingRender = 'progressive';
 
   // Declared by each concrete tag, as the Markdown elements do, so each tag's own manifest entry
@@ -104,7 +104,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   /** Forwarded verbatim to the composed Markdown element's own `htmlMode` -- how authored raw
    *  HTML is handled (`'sanitize'`, `'escape'`, or `'trusted'`). `'sanitize'` (the default)
    *  matches the composed element's own default. */
-  @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode = 'sanitize';
+  @property({ attribute: 'html-mode', converter: declaredDefaultConverter('sanitize') }) htmlMode: MarkdownHtmlMode = 'sanitize';
 
   /** Forwarded verbatim to the composed Markdown element's own `withoutGfm` -- disables
    *  GitHub-flavored Markdown (tables, strikethrough, autolinks, task lists). Unset (the default)
@@ -136,7 +136,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   /** Forwarded verbatim to the composed Markdown element's own `internalLinkPrefix`. Empty (the
    *  default) matches the composed element's own default -- every link is treated as external. */
-  @property({ attribute: 'internal-link-prefix' }) internalLinkPrefix = '';
+  @property({ attribute: 'internal-link-prefix', converter: declaredDefaultConverter('') }) internalLinkPrefix = '';
 
   /** Forwarded verbatim to the composed Markdown element's own `headingOffset`. `0` (the
    *  default) matches the composed element's own default. */
@@ -166,7 +166,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   /** Forwarded verbatim to the composed Markdown element's own `maxHeight`. Empty (the default)
    *  matches the composed element's own default -- the rendered document never scrolls
    *  internally. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   // The coalesced value actually rendered -- lags `content` by up to
   // `coalesceMs` (or zero, for the immediate-flush cases documented above).

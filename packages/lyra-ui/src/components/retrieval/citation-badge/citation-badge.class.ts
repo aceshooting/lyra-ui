@@ -11,7 +11,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './citation-badge.styles.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -192,16 +192,16 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
 
   /** Id of a corresponding `<lr-source-card>` elsewhere on the page —
    *  echoed back verbatim in both events, never read or validated here. */
-  @property({ attribute: 'source-id' }) sourceId = '';
+  @property({ attribute: 'source-id', converter: declaredDefaultConverter('') }) sourceId = '';
 
   /** Optional direct link target for the citation's source. Carried into
    *  `lr-citation-open`'s detail as-is; this component never navigates. */
-  @property() href = '';
+  @property({ converter: declaredDefaultConverter('') }) href = '';
 
   /** Adds source context to the accessible name while retaining the visible citation index
    *  (`"Citation {index}, {label}"`). Trimmed; a blank or whitespace-only label is absent, so
    *  the localized status name applies. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Optional tab index for the internal citation button when a parent owns a roving list. */
   @property({ attribute: false }) rovingTabIndex?: number;

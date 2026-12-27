@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   DIALOG_HEADING_SELECTOR,
   DialogBodyOverflowObserver,
@@ -407,7 +408,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   /** Visible mapped title. The richer `label` slot wins when both are supplied. */
-  @property({ reflect: true }) label = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) label = '';
 
   /** Semantic level of the generated visible title. Use `none` for visual-only text. A direct
    *  light-DOM heading retains its own native/ARIA level; invalid untyped values use level 3. */

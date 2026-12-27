@@ -31,7 +31,7 @@ describe('calendar admission and lifecycle regressions', () => {
       let completed = true;
       try { await settle(el); } catch { completed = false; }
       expect(completed).to.equal(true);
-      expect(el[property]).to.equal(null);
+      expect(el[property]).to.equal('');
       const part = attribute === 'label' ? 'form-control-label' : attribute === 'hint' ? 'hint' : 'error';
       expect(el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!.hidden).to.equal(true);
       el.setAttribute(attribute, 'Recovered');
@@ -39,13 +39,13 @@ describe('calendar admission and lifecycle regressions', () => {
       expect(el.shadowRoot!.textContent).to.contain('Recovered');
     });
   }
-  it('treats a removed date-picker value as empty while retaining null readback', async () => {
+  it('treats a removed date-picker value as empty with the empty default', async () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-07-15"></lr-date-picker>`);
     el.removeAttribute('value');
     let completed = true;
     try { await settle(el); } catch { completed = false; }
     expect(completed).to.equal(true);
-    expect(el.value).to.equal(null);
+    expect(el.value).to.equal('');
     expect(el.selection.from).to.equal(null);
     el.value = '2026-08-01';
     await settle(el);
@@ -208,7 +208,7 @@ describe('calendar labels and rendered styles', () => {
       el.setAttribute(attribute, 'Attribute');
       el.removeAttribute(attribute);
       await settle(el);
-      expect(el[property]).to.equal(null);
+      expect(el[property]).to.equal(initial);
       expect(button(el, selector).getAttribute('aria-label')).to.equal('Translated');
     });
   }
@@ -229,7 +229,7 @@ describe('calendar labels and rendered styles', () => {
       el.setAttribute(attribute, 'Attribute');
       el.removeAttribute(attribute);
       await settle(el);
-      expect(el[property]).to.equal(null);
+      expect(el[property]).to.equal(initial);
       expect(button(el, selector).getAttribute('aria-label')).to.equal('Translated');
     });
   }

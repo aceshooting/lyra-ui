@@ -8,7 +8,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { normalizeLyraTimestamp, renderTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon, retryIcon } from '../../../internal/icons.js';
-import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { literalSetConverter, trueDefaultBooleanConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, activeElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -270,7 +270,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
 
   /** Optional stable application-defined identifier for this message. Included in `lr-message-retry`
    *  detail when set. */
-  @property({ attribute: 'message-id', reflect: true }) messageId = '';
+  @property({ attribute: 'message-id', reflect: true, converter: declaredDefaultConverter('') }) messageId = '';
 
   /** When the message was sent/received. Accepts a `Date` or anything
    *  `new Date()` can parse (e.g. an ISO 8601 string); invalid input is
@@ -311,7 +311,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
    *  renders attachments immediately above the body -- both DOM and visual
    *  order move together (no CSS `order` trick), so reading/focus order
    *  always matches what's on screen. */
-  @property({ attribute: 'attachments-placement' })
+  @property({ attribute: 'attachments-placement', converter: declaredDefaultConverter('after') })
   attachmentsPlacement: ChatMessageAttachmentsPlacement = 'after';
 
   private _actionsPlacement: ChatMessageActionsPlacement = 'inside';

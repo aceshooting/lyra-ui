@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -186,7 +187,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   /** Whether the toolbar is shown; it also requires a nonempty `text`. Reflects to the `open` attribute. */
   @property({ type: Boolean, reflect: true }) open = false;
   /** Selected text the toolbar acts on (copied by the `copy` action); the toolbar stays hidden while empty. */
-  @property() text = '';
+  @property({ converter: declaredDefaultConverter('') }) text = '';
   /** Clone-owned selection anchor. Reassign a new record after changing any path segment. */
   @property({ attribute: false }) anchor: DocumentLocator | null = null;
   /** Viewport rect of the selection. Reassign it on `selectionchange` and whenever an ancestor

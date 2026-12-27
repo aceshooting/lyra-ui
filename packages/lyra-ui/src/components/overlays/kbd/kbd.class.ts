@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { detectPlatform } from '../../../internal/platform.js';
@@ -115,7 +115,7 @@ export class LyraKbd extends LyraElement {
 
   /** A `+`-separated shortcut, e.g. `'mod+k'`. See the class doc for the
    *  full token grammar. */
-  @property() keys = '';
+  @property({ converter: declaredDefaultConverter('') }) keys = '';
 
   /** Platform used for the platform-neutral `mod` and `alt` tokens. `auto` performs browser
    * detection; an explicit value is deterministic across browsers, SSR, screenshots, and tests. An

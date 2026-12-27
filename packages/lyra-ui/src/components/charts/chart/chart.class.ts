@@ -29,7 +29,7 @@ import { type LyraChartLegendKey, emitPreparedSourceSelection as emitSourceSelec
 import { enrichDatasetVisibilityProposal, resolveCanonicalHiddenDatasets } from './chart-keyed-visibility.js';
 import { bidiStyles } from './chart-bidi.js';
 import type { LyraChartZoomAxis, LyraChartZoomLimits, LyraChartAnnotation, LyraChartArea, LyraChartInstance, LyraChartConfiguration, LyraChartDatasetConfiguration, LyraChartIndexAxis, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { ChartModel, loadChartPreparedRuntime, type RuntimeChartConfiguration, normalizeChartType } from './chart-model.js';
 import { ChartText } from './chart-text.js';
 import { renderChartUnavailable } from './chart-unavailable.js';
@@ -533,7 +533,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   // numeric-guard-exempt: normalizeChartRecordLimit() in chart-table-sampling.ts normalizes render budgets through finiteCount().
   @property({ converter: blankNumberConverter(1_000), attribute: 'max-records' }) maxRecords = 1_000;
   /** Draw every admitted category mark on line and bar charts up to 10,000 plotted records when `'none'`. */
-  @property() sampling: LyraChartSampling = 'auto';
+  @property({ converter: declaredDefaultConverter('auto') }) sampling: LyraChartSampling = 'auto';
   @state() private samplingWidth = 0;
 
   /** @internal Current source indexes for either legend contract. */
@@ -608,7 +608,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ reflect: true, useDefault: true, converter: requiredSizeConverter })
   size: LyraSize = 'm';
   /** Chart.js index axis (`'y'` renders horizontal bars/lines). */
-  @property({ attribute: 'index-axis' }) indexAxis: LyraChartIndexAxis = 'x';
+  @property({ attribute: 'index-axis', converter: declaredDefaultConverter('x') }) indexAxis: LyraChartIndexAxis = 'x';
   /** Accessible chart label. A host `aria-label` still has highest precedence. */
   @property() label: string | null = null;
   /** Legend placement. `auto` uses a right legend above 480px and a bottom legend below it. */
@@ -618,7 +618,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   })
   legendPosition: LyraChartLegendPosition = 'top';
   /** Scale type for the value axis (`'linear'` or `'logarithmic'`). */
-  @property({ attribute: 'scale-type' }) scaleType: LyraChartScaleType = 'linear';
+  @property({ attribute: 'scale-type', converter: declaredDefaultConverter('linear') }) scaleType: LyraChartScaleType = 'linear';
   /** Declarative reference lines (`value`) and shaded bands (`from`/`to`) on an axis. */
   @property({ attribute: false }) annotations: readonly LyraChartAnnotation[] = [];
   /** Maximum value-axis bound. Non-finite values are ignored. */
@@ -658,11 +658,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Enables wheel, drag, and pinch zoom via `chartjs-plugin-zoom` and shows `reset-zoom-button` while zoomed. */
   @property({ type: Boolean }) zoomable = false;
   /** Axes that accept zoom gestures (`'x'`, `'y'`, or `'xy'`). */
-  @property({ attribute: 'zoom-axis' }) zoomAxis: LyraChartZoomAxis = 'x';
+  @property({ attribute: 'zoom-axis', converter: declaredDefaultConverter('x') }) zoomAxis: LyraChartZoomAxis = 'x';
   /** Optional zoom gesture limits in original axis units. */
   @property({ attribute: false }) zoomLimits?: LyraChartZoomLimits;
   /** CSS `height` fallback for the chart surface (default `280px`); `--lr-chart-height` takes precedence. */
-  @property() height = '280px';
+  @property({ converter: declaredDefaultConverter('280px') }) height = '280px';
   /** Horizontal axis title. */
   @property({ attribute: 'x-label' }) xLabel: string | null = null;
   /** Vertical axis title. */
@@ -815,7 +815,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @state() private keyboardDatumAnnouncement = '';
 
   /** Synchronizes the active category with categorical vertical bar/line charts in the same document. */
-  @property({ attribute: 'sync-group' }) syncGroup = '';
+  @property({ attribute: 'sync-group', converter: declaredDefaultConverter('') }) syncGroup = '';
 
   /** A specialized chart may supply its own renderer without requesting canvas peers. */
   protected get usesChartJs(): boolean { return true; }

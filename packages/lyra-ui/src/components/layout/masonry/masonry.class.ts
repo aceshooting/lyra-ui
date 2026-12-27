@@ -195,7 +195,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
   /** Optional accessible landmark name for `[part="base"]`. When a non-empty name is provided via
    *  this property or host `aria-label`, `[part="base"]` exposes `role="region"`. A present host
    *  `aria-label` wins, including an explicitly empty value. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Accessible name taking precedence over `label`. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

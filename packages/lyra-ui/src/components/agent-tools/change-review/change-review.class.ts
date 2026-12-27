@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -115,7 +116,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   /** Disable decision controls while preserving readable changes and disclosure. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Hide decision actions while preserving their current state. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   /** Visible heading and accessible name. Omission uses the localized default. */

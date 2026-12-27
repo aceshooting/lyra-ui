@@ -13,6 +13,7 @@ import {
   literalSetConverter,
   spellcheckConverter,
   trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -376,11 +377,11 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    *  other levels move to the nearest offered level. */
   @property({ attribute: 'heading-levels', useDefault: true }) headingLevels = '2 3';
   /** Shown while the content is empty; also the accessible-name fallback when there is no label. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Keeps the content focusable, selectable and submitted while barring edits and validation. Hides
    *  the toolbar. */
   @property({ type: Boolean, reflect: true }) readonly = false;
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
@@ -394,8 +395,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
@@ -407,7 +408,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   /** Focuses the content once the editor has mounted. */
   @property({ type: Boolean }) override autofocus = false;
   /** Forwarded to the content's `autocapitalize`; empty omits it. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native `autocorrect` hint, forwarded to the content as `on`/`off`.
    * @default true */
@@ -434,9 +435,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    *  navigation, and the `table` action (`insert`, row/column/header/delete operations). */
   @property({ type: Boolean, reflect: true }) table = false;
   /** `'_blank'` gives every link in the value `target="_blank"`; empty keeps links in the same tab. */
-  @property({ attribute: 'link-target' }) linkTarget: '' | '_blank' = '';
+  @property({ attribute: 'link-target', converter: declaredDefaultConverter('') }) linkTarget: '' | '_blank' = '';
   /** Author `rel` tokens for links; merged with `noopener noreferrer` whenever a target is set. */
-  @property({ attribute: 'link-rel' }) linkRel = '';
+  @property({ attribute: 'link-rel', converter: declaredDefaultConverter('') }) linkRel = '';
   /** Space- or comma-separated link schemes to admit (`https`, `http`, `mailto`, `relative`). Unset
    *  admits all four; tokens outside that set are ignored. */
   @property({ attribute: 'link-schemes' }) linkSchemes: string | null = null;

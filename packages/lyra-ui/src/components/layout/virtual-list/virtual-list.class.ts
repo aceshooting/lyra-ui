@@ -9,7 +9,7 @@ import { ref } from 'lit/directives/ref.js';
 import { keyedContent } from '../../../internal/keyed-content.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { RowSlotPool } from './row-slot-pool.js';
 import { VIRTUAL_LIST_ROW_ATTRIBUTE } from './virtual-list-attributes.js';
 export { VIRTUAL_LIST_ROW_ATTRIBUTE, VIRTUAL_LIST_STICKY_ATTRIBUTE } from './virtual-list-attributes.js';
@@ -364,7 +364,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   @property({ converter: overscanConverter }) overscan = DEFAULT_OVERSCAN_ROWS;
 
   /** When set and matching a row's typed key, that row is scrolled into view on change. */
-  @property({ attribute: 'active-item-id' }) activeItemId: VirtualListKey | '' = ''; // oxlint-disable-line typescript/no-redundant-type-constituents -- `''` is the documented "no active item" value
+  @property({ attribute: 'active-item-id', converter: declaredDefaultConverter('') }) activeItemId: VirtualListKey | '' = ''; // oxlint-disable-line typescript/no-redundant-type-constituents -- `''` is the documented "no active item" value
 
   /** Marks the list as busy: sets `aria-busy` and suppresses `lr-load-more`. */
   @property({ type: Boolean, reflect: true }) loading = false;

@@ -17,6 +17,7 @@ import {
   blankNumberConverter,
   literalSetConverter,
   trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -285,10 +286,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ attribute: false }) levels: readonly LyraLogLevel[] = [];
 
   /** Filter query applied as substring match or safe regular expression when `regex` is set. */
-  @property() query = '';
+  @property({ converter: declaredDefaultConverter('') }) query = '';
 
   /** Former name of `query`. @deprecated Use `query`. */
-  @property() search = '';
+  @property({ converter: declaredDefaultConverter('') }) search = '';
 
   /** Enables regular-expression matching for `query`; unsafe or invalid patterns fail closed to literal matching.
    *  A pattern may hold one open-ended quantifier (`+`, `*`, `{n,}`); bound the others, as in `\w{1,40}`.

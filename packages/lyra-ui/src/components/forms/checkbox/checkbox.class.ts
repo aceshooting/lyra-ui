@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -86,8 +87,7 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * The internal checkbox role exposes explicit stateful `aria-invalid`: visible error chrome wins
  * immediately, while intrinsic/custom invalidity is exposed only after user interaction.
  *
- * Removing `error-text` safely omits the message while preserving native null property readback.
- * Explicit empty text stays empty; later supplied text renders normally.
+ * Removing `error-text` omits the message and restores the empty default. Later supplied text renders normally.
  *
  * A host `aria-describedby` attribute is resolved onto the internal `role="checkbox"` through
  * `ariaDescribedByElements` so externally-owned descriptions remain valid across the shadow
@@ -234,13 +234,13 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   size: LyraSize = 'm';
 
   /** Web Awesome supporting text. It wins when both mapped spellings are supplied. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Shoelace alias for {@link hint}. */
-  @property({ attribute: 'help-text' }) helpText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
   /** WA SSR slot-presence hint used before light-DOM assignment can be inspected. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   /** Error text associated with the inner checkbox; custom markup can use the `error` slot. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   @state() private hasLabelSlot = false;
   @state() private hasExternalLabel = false;
   private readonly slotPresence = new SlotPresenceController(this);

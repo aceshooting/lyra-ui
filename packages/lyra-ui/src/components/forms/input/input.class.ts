@@ -132,8 +132,8 @@ function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
  * height (never below the 24px minimum target), so it grows the `2xs` through `m` rows only by the
  * row border around it; `l` and `xl` keep their shared control heights.
  *
- * Removing label, hint, help-text, or error-text safely omits the content while retaining
- * native null property readback. Explicit empty strings remain empty.
+ * Removing label, hint, help-text, or error-text omits the content and restores the
+ * empty default.
  *
  * `keypad` adds an on-screen digit pad (0–9 and backspace) below a text-like field for touch
  * entry of identifiers that mix letters from the device keyboard with digits from the pad. Keys

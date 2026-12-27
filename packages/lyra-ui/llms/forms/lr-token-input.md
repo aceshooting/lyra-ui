@@ -27,9 +27,8 @@ Enter, delimiter, Tab, Backspace and Escape behavior is unchanged after composit
 
 Host `aria-describedby` references resolve in the host's root and precede local hint/error guidance
 on the native draft input. Live source replacement, removal, reinsertion, host reconnection and
-document adoption update the relationship. Removing `label`, `hint` or `error-text` safely removes
-that copy while preserving native attribute-removal property readback, including `null`; explicit
-empty and later replacement strings remain supported.
+document adoption update the relationship. Removing `label`, `hint` or `error-text` removes that
+copy; the property then reads `''`.
 
 Editable token labels vertically center their text within the existing pointer target while
 retaining narrow-content ellipsis, wrapping and alignment with the remove action. The ordinary

@@ -9,7 +9,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
-import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -318,7 +318,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   /** Mutes the audio; stays in sync with the player's own mute control. */
   @property({ type: Boolean }) muted = false;
   /** How much media the browser fetches before playback: `none`, `metadata` (default) or `auto`; other values read as `metadata`. */
-  @property() preload: LyraAvPreload = 'metadata';
+  @property({ converter: declaredDefaultConverter('metadata') }) preload: LyraAvPreload = 'metadata';
   private _playbackRate = 1;
   private _volume = 1;
   /** Playback-rate multiplier, reflected to the native media element. Clamped to

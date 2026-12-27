@@ -16,7 +16,7 @@ import { styles } from './usage-badge.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -112,7 +112,7 @@ export class LyraUsageBadge extends LyraElement {
   @property({ converter: blankNumberConverter(undefined), attribute: 'tokens-out' }) tokensOut?: number;
 
   /** Pre-formatted cost (e.g. `"$0.012"`), rendered verbatim. Currency formatting is host domain. */
-  @property({ attribute: 'cost-text' }) costText = '';
+  @property({ attribute: 'cost-text', converter: declaredDefaultConverter('') }) costText = '';
 
   /** Latency in milliseconds, formatted with the shared duration algorithm (or `formatLatency`,
    *  when set). */
@@ -121,7 +121,7 @@ export class LyraUsageBadge extends LyraElement {
 
   /** Visible text used when there are no built-in token/cost/latency segments. Required to make a
    *  details-only badge into a discoverable tooltip trigger; the `summary` slot takes precedence. */
-  @property() summary = '';
+  @property({ converter: declaredDefaultConverter('') }) summary = '';
 
   /** Overrides the shared short-duration rendering of `latencyMs` (`'{ms}ms'`, or one-decimal
    *  seconds above 1000ms — no minutes/hours tier) in both the visible strip and the tooltip row.

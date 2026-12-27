@@ -39,7 +39,7 @@ import { sanitizePercentRect, type SafePercentRect } from '../../../internal/saf
 import { Announcer, AnnouncementSinkController } from '../../../internal/announcer.js';
 import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, literalSetConverter, repairReflectedNumber } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -377,10 +377,10 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
 
   /** Image URL; validated with `safeMediaSrc` before it ever reaches the `<img>`. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Accessible name of `[part="base"]`; a host `aria-label` wins, then the localized
    *  `imageViewerLabel` fallback. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Image alt text. Unset falls back to `name`; explicitly `""` marks the image decorative. */
   @property() alt?: string;
   private _fit: LyraImageFit = 'contain';

@@ -46,7 +46,7 @@ import { DocumentLibraryCursorController } from './document-library-cursor-contr
 import { DocumentLibraryPageSourceController } from './document-library-page-source.js';
 import { DocumentLibraryLocalProjection } from './document-library-local.js';
 import { DocumentLibraryColumns } from './document-library-columns.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_documentLibraryClearSelection, LYRA_DEFAULT_documentLibraryCursorEmptyBatch, LYRA_DEFAULT_documentLibraryCursorEnd, LYRA_DEFAULT_documentLibraryCursorFailed, LYRA_DEFAULT_documentLibraryCursorHistoryLimit, LYRA_DEFAULT_documentLibraryCursorNavigation, LYRA_DEFAULT_documentLibraryCursorRestart, LYRA_DEFAULT_documentLibraryEmptyHeading, LYRA_DEFAULT_documentLibraryFilterByTag, LYRA_DEFAULT_documentLibraryFreshnessAging, LYRA_DEFAULT_documentLibraryFreshnessColumn, LYRA_DEFAULT_documentLibraryFreshnessFresh, LYRA_DEFAULT_documentLibraryFreshnessStale, LYRA_DEFAULT_documentLibraryLabel, LYRA_DEFAULT_documentLibraryNameColumn, LYRA_DEFAULT_documentLibraryNoMatchesHeading, LYRA_DEFAULT_documentLibraryOmitted, LYRA_DEFAULT_documentLibraryOwnerColumn, LYRA_DEFAULT_documentLibrarySearchPlaceholder, LYRA_DEFAULT_documentLibrarySelectAll, LYRA_DEFAULT_documentLibrarySelectColumn, LYRA_DEFAULT_documentLibrarySelectDocument, LYRA_DEFAULT_documentLibrarySelectPage, LYRA_DEFAULT_documentLibrarySelectedCount, LYRA_DEFAULT_documentLibraryTagsColumn, LYRA_DEFAULT_documentLibraryTypeColumn, LYRA_DEFAULT_documentLibraryUpdatedColumn, LYRA_DEFAULT_documentLibraryVersionColumn } from '../../../internal/default-strings/data.generated.js';
@@ -535,11 +535,11 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
 
   /** Controlled search query applied to document names, owners, and tags. Removing the
-   * attribute clears filtering while retaining the native null property readback. */
-  @property() query = '';
+   * attribute clears filtering and restores the empty default. */
+  @property({ converter: declaredDefaultConverter('') }) query = '';
 
   /** Former name of `query`. @deprecated Use `query`. */
-  @property({ attribute: 'search-term' }) searchTerm = '';
+  @property({ attribute: 'search-term', converter: declaredDefaultConverter('') }) searchTerm = '';
 
   /** Shows the library's loading state. */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -555,7 +555,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   @property({ attribute: 'error-heading' }) errorHeading?: string;
 
   /** Failed-load supporting copy, forwarded to the nested table. */
-  @property({ attribute: 'error-description' }) errorDescription = '';
+  @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
 
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   private get hasErrorSlot(): boolean { return this.slotPresence.has('error'); }

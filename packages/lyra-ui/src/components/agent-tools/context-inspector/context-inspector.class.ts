@@ -23,7 +23,7 @@ import { exportDecimalConverter, exportDelimiterConverter, exportLineEndingConve
 import { styles } from './context-inspector.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextInspectorCopyLabel, LYRA_DEFAULT_contextInspectorEmpty, LYRA_DEFAULT_contextInspectorLabel, LYRA_DEFAULT_contextInspectorLimit, LYRA_DEFAULT_contextInspectorRedacted, LYRA_DEFAULT_contextInspectorSegmentTokens, LYRA_DEFAULT_contextInspectorTruncatedCount } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -243,7 +243,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   @property({ attribute: false }) exportFormats: readonly LyraExportFormatOption[] = ['json'];
 
   /** Download filename (no extension) passed through to `<lr-export-button>`. */
-  @property({ attribute: 'export-filename' }) exportFilename = 'context';
+  @property({ attribute: 'export-filename', converter: declaredDefaultConverter('context') }) exportFilename = 'context';
 
   /** CSV field separator passed through to `<lr-export-button>`'s `delimiter`: `','` (default),
    *  `';'`, `'\t'` (attribute `tab`) or `'auto'`. Applies only to a CSV entry in `exportFormats`. */

@@ -52,7 +52,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -235,7 +235,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   };
 
   /** URL of the PPTX file. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Maximum source bytes; defaults to 25 MiB and can be raised to 250 MiB.
    * @default 26214400 */
@@ -300,14 +300,14 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     return this.data ?? this.src;
   }
   /** Optional presentation name. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Accessible-name override for the viewer region. Omitting it falls back to `name`, then a
    *  localized default; an explicit empty string clears it. */
   @property() label?: string;
   /** One-based current slide for page-addressed integrations; assignments navigate when ready. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** A CSS `max-height` that caps the scrollable renderer output container; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /** Shows the current slide's speaker notes as plain text in `[part="notes"]` below the slides,
    *  following slide changes. A slide without notes shows a localized empty state; notes that
    *  cannot be read within the archive limits show a localized unavailable state, never an error.
@@ -333,7 +333,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   @property({ converter: blankNumberConverter(1) }) zoom = 1;
   /** Scaling baseline for `zoom`: `'width'` fits slides to the container width; `'none'` uses the
    *  presentation's intrinsic slide size. Any other value behaves as `'width'`. Defaults to `'width'`. */
-  @property() fit: LyraPptxViewerFit = 'width';
+  @property({ converter: declaredDefaultConverter('width') }) fit: LyraPptxViewerFit = 'width';
   /**
    * Searches the renderer's complete presentation model, including slides that windowed rendering
    * has not mounted. Queries are capped at 4,096 code units, peer output validation at 4,000,000

@@ -1,6 +1,7 @@
 export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../citation-badge/citation-badge.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -213,7 +214,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   /** Citation records resolved by each claim's `citationIds`. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) citations: readonly Citation[] = [];
   /** Controlled id of the selected claim, marked `aria-pressed` and `claim-selected`. */
-  @property({ attribute: 'selected-claim-id' }) selectedClaimId = '';
+  @property({ attribute: 'selected-claim-id', converter: declaredDefaultConverter('') }) selectedClaimId = '';
   /** Fallback name for the claim-and-evidence region; omitting it falls back to the localized
    *  default and an explicit empty string clears it. A non-empty host `aria-label` makes the host
    *  the sole overall owner; an explicitly empty host label stays empty on the region. */

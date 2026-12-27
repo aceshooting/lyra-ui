@@ -89,8 +89,8 @@ describe('MCP app public port and resource boundaries', () => {
     el.removeAttribute('height');
     el.removeAttribute('max-height');
     await el.updateComplete;
-    expect(el.height).to.equal(null);
-    expect(el.maxHeight).to.equal(null);
+    expect(el.height).to.equal(320);
+    expect(el.maxHeight).to.equal(800);
     expect(getComputedStyle(el.shadowRoot!.querySelector<HTMLIFrameElement>('iframe')!).height).to.equal('320px');
   });
 });

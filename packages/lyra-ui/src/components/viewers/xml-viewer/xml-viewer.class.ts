@@ -49,7 +49,7 @@ import {
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { VIEWER_SEARCH_QUERY_LIMIT } from '../viewer-search-limits.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   findParserError,
   isRenderedXmlChild,
@@ -361,7 +361,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private get effectiveMaxBytes(): number { return resolveMaxResourceBytes(this.maxBytes); }
 
   /** URL to fetch and parse as XML. Ignored once `xml` is set. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Raw XML text to parse and render, wins over `src`. Setting this parses synchronously. */
   @property({ attribute: false })
@@ -391,13 +391,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   }
 
   /** Display name used as the viewer's accessible label. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Elements at or beyond this nesting depth (root = 0) start collapsed. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'expand-depth' }) expandDepth?: number;
   /** Shows copy-to-clipboard affordances: one for the whole document, plus one per element. */
   @property({ type: Boolean, reflect: true }) copyable = false;
   /** A CSS length capping the viewer's scrollable block size; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Mounts only the rows near the viewport of large content also while the page, or another box
    *  around the viewer, scrolls. Printing mounts every row. */

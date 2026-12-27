@@ -16,7 +16,7 @@ import { cloneSafeSvg } from '../../../internal/safe-svg.js';
 import { attributeOf, firstChildOf, flattenedAssignedNodesOf, hasAttributeOf, localNameOf, nextSiblingOf, nodeTypeOf, shadowRootOf, textContentOf } from '../../../internal/safe-dom-read.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteCount, finiteNumber, positiveInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
@@ -308,7 +308,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   private pulseBadge = false;
 
   /** Canonical Lyra glyph name. Shoelace's `name` alias delegates to the same state. */
-  @property() icon = '';
+  @property({ converter: declaredDefaultConverter('') }) icon = '';
   /** Shoelace alias for `icon`. Reads and writes remain synchronized in both directions; an
    * upstream `undefined` write clears both to the canonical empty-string read value. */
   @property()
@@ -332,7 +332,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
    *  content. Defaults to `0` (no transform). */
   @property({ converter: blankNumberConverter(0) }) rotate = 0;
   /** Accessible name forwarded to the internal native button or anchor; bound to the host's `aria-label` attribute. Takes precedence over `label`. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   /** Host `aria-haspopup` value, forwarded to the internal native button or anchor; `null` omits it. */
   @property({ attribute: 'aria-haspopup' }) private triggerHasPopup: string | null = null;
   /** Host `aria-keyshortcuts` value, forwarded to the internal native button or anchor; `null` omits it. */
@@ -351,7 +351,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   @property({ attribute: false }) pressed: boolean | 'mixed' | null = null;
   @property({ attribute: 'aria-current' }) private triggerCurrent: string | null = null;
   /** Accessible name of the internal control when the host has no `aria-label`; empty falls back to a localized default unless slotted content names the button. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Safe link URL (`http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative). When valid, the
    *  native root is an anchor rather than a button; `download` drops the three handoff schemes. */
   @property() href?: string;

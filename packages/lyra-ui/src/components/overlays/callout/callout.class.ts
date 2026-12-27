@@ -37,6 +37,7 @@ import {
   literalSetConverter,
   optionalLiteralSetConverter,
   presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -222,7 +223,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   size: CalloutSize = 'm';
 
   /** Visible heading text, rendered ahead of the `heading` slot content. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
   /** Semantic level of the visible property/slotted heading. Use `none` for visual-only text;
    *  invalid attributes and untyped writes normalize to reflected level 3. */

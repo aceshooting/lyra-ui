@@ -15,7 +15,8 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import {
   trueDefaultBooleanConverter, blankNumberConverter, literalSetConverter,
-  trueDefaultSpellcheckConverter as spellcheckConverter
+  trueDefaultSpellcheckConverter as spellcheckConverter,
+  declaredDefaultConverter
 } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
@@ -564,7 +565,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   /** Column key identifying the active sort. */
-  @property({ attribute: 'sort-key' }) sortKey = '';
+  @property({ attribute: 'sort-key', converter: declaredDefaultConverter('') }) sortKey = '';
 
   private _sortDir: TableSortDirection = 'asc';
   /** Direction of the active sort (`'asc'` or `'desc'`). */
@@ -606,7 +607,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
 
   /** Optional visible or visually hidden `<caption>` naming the grid. Consumer-supplied text, not localized. */
-  @property() caption = '';
+  @property({ converter: declaredDefaultConverter('') }) caption = '';
 
   /** Whether the `caption` renders on screen (`'visible'` or `'hidden'`).
    *  @attr caption-display */
@@ -675,10 +676,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Shows the built-in row filter field. */
   @property({ type: Boolean, reflect: true }) filterable = false;
   /** Controlled row filter query. */
-  @property() query = '';
+  @property({ converter: declaredDefaultConverter('') }) query = '';
   /** Controlled row filter text.
    * @deprecated Use `query`. */
-  @property({ attribute: 'filter-text' }) filterText = '';
+  @property({ attribute: 'filter-text', converter: declaredDefaultConverter('') }) filterText = '';
   /** Custom row-matching predicate used by the filter field. */
   @property({ attribute: false }) filter?: (row: T, text: string) => boolean;
   /** Optional filter label override (verbatim when supplied). */
@@ -688,7 +689,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Forwarded to the filter field and text cell editors. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the filter field and text cell editors. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectHint = new AutocorrectHint(this, '');
   /** Native autocorrection of the filter field and text cell editors. Unset (`null`) by default,
    *  which leaves it to the browser and reads back as `true`.
@@ -828,13 +829,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Optional failed-load heading override (verbatim when supplied). */
   @property({ attribute: 'error-heading' }) errorHeading?: string;
   /** Optional failed-load description (rendered verbatim). */
-  @property({ attribute: 'error-description' }) errorDescription = '';
+  @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
   /** Announces a failed-load state already set at first mount through the shared assertive sink. */
   @property({ type: Boolean, reflect: true }) announce = false;
   /** Empty-state heading override (verbatim when supplied). */
   @property({ attribute: 'empty-heading' }) emptyHeading?: string;
   /** Empty-state supporting description. */
-  @property({ attribute: 'empty-description' }) emptyDescription = '';
+  @property({ attribute: 'empty-description', converter: declaredDefaultConverter('') }) emptyDescription = '';
 
   private _emptySize?: LyraSize;
   /** Size of the built-in `[part='empty']` state on the shared size ladder. */
@@ -853,7 +854,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Heading override for the built-in no-columns state (verbatim when supplied). */
   @property({ attribute: 'empty-columns-heading' }) emptyColumnsHeading?: string;
   /** Supporting description for the built-in no-columns state. */
-  @property({ attribute: 'empty-columns-description' }) emptyColumnsDescription = '';
+  @property({ attribute: 'empty-columns-description', converter: declaredDefaultConverter('') }) emptyColumnsDescription = '';
   /** Tooltip override for revealing lower-priority columns. */
   @property({ attribute: 'reveal-columns-label' }) revealColumnsLabel?: string;
   /** Tooltip override for hiding revealed lower-priority columns. */

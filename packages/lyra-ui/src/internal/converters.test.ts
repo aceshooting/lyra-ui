@@ -144,17 +144,16 @@ it('serializes autocorrect through its enumerated on/off vocabulary', () => {
 });
 
 describe('lengthOrNumberConverter', () => {
-  const read = (value: string | null) => (lengthOrNumberConverter.fromAttribute as (value: string | null) => unknown)(value);
+  const read = (value: string | null, fallback: number | null = 96): unknown => lengthOrNumberConverter(fallback).fromAttribute!(value);
 
-  it('reads finite numbers as pixels, blank as unset and other text as a CSS length', () => {
+  it('reads finite numbers as pixels, blank and absent as the fallback and other text as a CSS length', () => {
     expect(read('12')).to.equal(12);
     expect(read(' 1e3 ')).to.equal(1000);
     expect(read('-5')).to.equal(-5);
     expect(read('12px')).to.equal('12px');
     expect(read('Infinity')).to.equal('Infinity');
-    expect(read('')).to.equal(null);
-    expect(read('   ')).to.equal(null);
-    expect(read(null)).to.equal(null);
+    expect(['', '   ', null].map((value) => read(value))).to.deep.equal([96, 96, 96]);
+    expect(read(null, null)).to.equal(null);
   });
 });
 

@@ -6,7 +6,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import {
@@ -325,7 +325,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   @property({ reflect: true, converter: KNOWN_DATE_APPEARANCE }) appearance: LyraKnownDateAppearance = 'outlined';
   /** Draws each field with fully rounded corners. */
   @property({ type: Boolean, reflect: true }) pill = false;
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -343,17 +343,17 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** BCP-47 override for field order and field-label localization sampling. Empty string falls
    *  back to `this.effectiveLocale` (inherited `lang`/ancestor), exactly like `lr-date-input`'s
    *  `locale`. Redeclared (non-reflecting) over `LyraElement`'s own reflecting `locale` for the
    *  same reason `lr-date-input` does. */
-  @property() override locale = '';
+  @property({ converter: declaredDefaultConverter('') }) override locale = '';
   /** Browser autofill family. `'bday'` expands into the three field-specific birthday tokens;
    *  `'on'`/`'off'` apply to every field, and any other non-empty token is forwarded only to the
    *  year field, matching the mirrored control. */
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   /** SSR slot-presence hint for a slotted label. Runtime slot detection remains automatic. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for slotted hint content. Runtime slot detection remains automatic. */
@@ -616,7 +616,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   }
 
   /** IANA zone for converting the complete calendar date to or from an instant. Empty uses browser-local midnight. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
 
   /** The first instant of the selected day, or null while incomplete or unresolvable. */
   get valueAsDate(): Date | null {

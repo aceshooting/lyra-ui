@@ -40,7 +40,7 @@ import type { LyraToolResultViewEventMap } from '../../agent-tools/tool-result-v
 import type { LyraAttachmentChipEventMap } from '../../media/attachment-chip/attachment-chip.class.js';
 import type { LyraCitationBadgeEventMap } from '../../retrieval/citation-badge/citation-badge.class.js';
 import type { LyraJsonViewerEventMap } from '../../utility/json-viewer/json-viewer.class.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
@@ -338,12 +338,12 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   @property({ attribute: false }) widgetBindingState?: unknown;
 
   /** Rendering mode forwarded to built-in text and reasoning Markdown parts. */
-  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
+  @property({ attribute: 'streaming-render', converter: declaredDefaultConverter('progressive') }) streamingRender: MarkdownStreamingRender = 'progressive';
   /** Adds source-copy headers to built-in text and reasoning Markdown parts. Custom renderers replace this surface. */
   @property({ type: Boolean, attribute: 'code-block-header' }) codeBlockHeader = false;
   /** Raw-HTML handling forwarded to built-in text and reasoning Markdown parts (`sanitize`, the
    *  default, `escape` or `trusted`), matching `<lr-markdown>`'s own `htmlMode`. */
-  @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode = 'sanitize';
+  @property({ attribute: 'html-mode', converter: declaredDefaultConverter('sanitize') }) htmlMode: MarkdownHtmlMode = 'sanitize';
   /** Renders every image in built-in text and reasoning Markdown parts as its alt text, so model
    *  output never makes the page load an image, and shows an image widget (`<lr-media-card>` in the
    *  widget registry) as its file name. Set it for untrusted message content. A media card type of
@@ -360,7 +360,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
    *  renders fenced code blocks of the given languages, such as diagrams. Unset shows code blocks. */
   @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
   /** CSS length past which each built-in Markdown part scrolls internally. Empty (the default) never caps. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** `0` (the default) renders every part -- unbounded. A positive
    *  value windows rendering to the newest N parts (host `parts` data is untouched); citation

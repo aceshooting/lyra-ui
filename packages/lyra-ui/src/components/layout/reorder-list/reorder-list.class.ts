@@ -22,7 +22,7 @@ import {
 } from './reorder-owner.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { styles } from './reorder-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -246,7 +246,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   /** Accessible-name fallback for the internal `role="list"` element when the host has no
    *  `aria-label`, matching `<lr-control-group>`. Native lists don't require an accessible name,
    *  so this has no forced fallback string when both are left unset. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Disables every item's move-up/move-down buttons and the Ctrl/Cmd+Arrow shortcut, without
    *  removing any item from the DOM or mutating any item's own `disabled` attribute. */

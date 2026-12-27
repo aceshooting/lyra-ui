@@ -301,7 +301,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'length', 'format', 'type')];
   }
   /** Visible label text, rendered before any `label`-slot content. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -320,9 +320,9 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting text, rendered before any `hint`-slot content. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Validation text, rendered before any `error`-slot content; marks the input invalid. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR slot-presence hint for label content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint content that cannot be inspected before hydration. */
@@ -356,7 +356,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    * back to `length`. Only the first 4,096 UTF-16 code units are parsed, and no more than 32
    * segments are retained.
    */
-  @property() format = '';
+  @property({ converter: declaredDefaultConverter('') }) format = '';
   /** Which characters are accepted; also drives the mobile keyboard through `inputmode`. */
   @property({ reflect: true,
     converter: declaredDefaultConverter<OtpInputType>('numeric'),

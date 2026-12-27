@@ -11,7 +11,7 @@ for (const attribute of ['caption', 'sub'] as const) {
     const part = () => element.shadowRoot!.querySelector<HTMLElement>(`[part="${attribute}"]`)!;
     element.removeAttribute(attribute);
     await element.updateComplete;
-    expect(element[attribute] as unknown).to.equal(null);
+    expect(element[attribute]).to.equal('');
     expect(getComputedStyle(part()).display).to.equal('none');
     expect(element.shadowRoot!.querySelector('[part="value"]')?.textContent).to.equal('42');
     element.setAttribute(attribute, '');
@@ -28,7 +28,7 @@ for (const attribute of ['caption', 'sub'] as const) {
     await waitUntil(() => !part().hidden);
     element.removeAttribute(attribute);
     await element.updateComplete;
-    expect(element[attribute] as unknown).to.equal(null);
+    expect(element[attribute]).to.equal('');
     expect(getComputedStyle(part()).display).not.to.equal('none');
     expect(supplied.getBoundingClientRect().height).to.be.greaterThan(0);
   });

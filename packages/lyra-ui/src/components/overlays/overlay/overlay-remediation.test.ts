@@ -12,7 +12,7 @@ it('safely removes tooltip content and recovers later text', async () => {
   const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip content="Original"><button>Help</button></lr-tooltip>`);
   tooltip.removeAttribute('content');
   await tooltip.updateComplete;
-  expect(tooltip.content === null).to.be.true;
+  expect(tooltip.content).to.equal('');
   tooltip.content = '';
   await tooltip.updateComplete;
   expect(tooltip.content).to.equal('');

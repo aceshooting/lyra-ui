@@ -13,7 +13,7 @@ for (const tagName of ['lr-markdown', 'lr-markdown-core']) {
       await waitUntil(() => !!el.shadowRoot!.querySelector('[part="content"]')?.textContent?.includes('Before'));
       el.removeAttribute('content');
       await el.updateComplete;
-      expect(el.content).to.equal(null);
+      expect(el.content).to.equal('');
       const content = () => el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
       await waitUntil(() => content().textContent?.trim() === '', 'cleared Markdown content');
       expect(content().hasAttribute('tabindex')).to.equal(false);

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -137,7 +138,7 @@ export class LyraHistogram extends LyraChart {
    *  keeps its newest 10,000 samples. */
   @property({ attribute: false }) values: readonly number[] = [];
   /** Rendering backend. The builtin SVG renderer works without Chart.js. */
-  @property() renderer: LyraHistogramRenderer = 'chartjs';
+  @property({ converter: declaredDefaultConverter('chartjs') }) renderer: LyraHistogramRenderer = 'chartjs';
   /** Draw builtin SVG bars with rounded top corners. Chart.js uses its configured bar radius. */
   @property({ type: Boolean, attribute: 'rounded-bars' }) roundedBars = false;
   /** Categorized numeric observations. A supplied array replaces values and stacks one series per category. */

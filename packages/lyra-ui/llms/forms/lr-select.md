@@ -67,8 +67,8 @@ parent value array for a bulk replacement.
 
 Host `aria-describedby` resolves external guidance onto the trigger before internal value, error,
 and hint guidance. References track missing targets, replacement, removal/reinsertion, reconnect,
-and adoption. Removing `label`, `hint`, `help-text`, or `error-text` safely omits the content
-without changing native `null` property readback; explicit empty strings remain empty.
+and adoption. Removing `label`, `hint`, `help-text`, or `error-text` omits the content; the
+property then reads `''`.
 
 There is no typing-to-filter and no `filter`/`source`/`empty-text` surface — reach for
 `<lr-combobox>` whenever those apply. The popup has a bounded `max-render` surface. Other closed-list features include

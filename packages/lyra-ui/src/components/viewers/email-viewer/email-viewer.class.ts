@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
@@ -522,7 +523,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an RFC 822 message. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Policy for hyperlinks in sanitized HTML message bodies: `'event'` (default) neutralizes links
    *  and emits cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
    *  uncanceled links in a new tab with `noopener,noreferrer`. */
@@ -532,9 +533,9 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
    *  localized `emailViewerLabel` default, matching the `csvViewerLabel`-
    *  style sibling document viewers. Host `aria-label` wins by attribute
    *  presence, including an empty value. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   /** Collapses trailing quoted-reply text/HTML behind a localized toggle. `false` (the default)
    *  renders the whole body unfolded. */
   @property({ type: Boolean, attribute: 'fold-quotes' }) foldQuotes = false;

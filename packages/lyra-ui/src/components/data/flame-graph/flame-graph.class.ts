@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -179,10 +180,10 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ converter: unitAttributeConverter }) unit = 'ms';
 
   /** Case-insensitive search query highlighting matching frames and displaying their matched percentage. */
-  @property() query = '';
+  @property({ converter: declaredDefaultConverter('') }) query = '';
 
   /** Former name of `query`. @deprecated Use `query`. */
-  @property() search = '';
+  @property({ converter: declaredDefaultConverter('') }) search = '';
 
   /** Colors frames by regression or improvement relative to each frame's `baselineValue`. */
   @property({ type: Boolean, reflect: true }) differential = false;
@@ -197,7 +198,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ type: Boolean, attribute: 'show-table' }) showTable = false;
 
   /** Accessible name for the flame graph. A host `aria-label` takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   @query('[part="canvas"]') private canvasEl?: HTMLCanvasElement;
   @query('[part="stage"]') private stageEl?: HTMLElement;

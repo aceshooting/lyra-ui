@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -97,10 +98,10 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** Opaque id echoed in the `lr-restore` event detail. */
-  @property({ attribute: 'checkpoint-id' }) checkpointId = '';
+  @property({ attribute: 'checkpoint-id', converter: declaredDefaultConverter('') }) checkpointId = '';
 
   /** Checkpoint name. The generic `'Checkpoint'` fallback renders while empty. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Optional creation time, rendered as `<time datetime>`, default `hour:minute` in
    *  `effectiveLocale`. Invalid strings are treated as unset. */

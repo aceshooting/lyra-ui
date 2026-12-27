@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import type { PropertyValues } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -41,11 +42,11 @@ export class LyraResultField extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** The field name, e.g. "Status". Leave unset or remove the attribute to render a value with no label. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Plain-text value, e.g. "200 OK". Ignored once the default slot carries
    *  real content — see the `@slot` doc. */
-  @property() value = '';
+  @property({ converter: declaredDefaultConverter('') }) value = '';
 
   @state() private hasValueSlot = false;
 

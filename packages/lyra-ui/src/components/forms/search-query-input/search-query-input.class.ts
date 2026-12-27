@@ -13,9 +13,10 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
-  autocorrectConverter,
   blankNumberConverter,
-  spellcheckConverter,
+  falseDefaultSpellcheckConverter,
+  normalizeAutocorrect,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
@@ -287,7 +288,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   }
 
   /** Visible label text rendered above or beside the search query bar. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Controls whether the label renders visibly or stays screen-reader-only (`hidden`).
    *  @attr label-display */
@@ -300,16 +301,16 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text displayed below the query bar. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** Validation error message displayed below the query bar and linked via `aria-describedby`. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** Placeholder displayed in the text input when no draft text is present. */
   @property() placeholder?: string;
 
   /** Host `aria-label` forwarded to the internal combobox input. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   /** Shows a clear button while the query is non-empty and editable. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
@@ -354,16 +355,16 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   @property({ attribute: 'enterkeyhint', useDefault: true }) override enterKeyHint = 'search';
 
   /** Native spellcheck state forwarded using explicit `'true'`/`'false'` attributes. */
-  @property({ converter: spellcheckConverter }) override spellcheck = false;
+  @property({ converter: falseDefaultSpellcheckConverter }) override spellcheck = false;
 
   /** Native autocapitalize hint forwarded to the internal input. */
-  @property() override autocapitalize = 'none';
+  @property({ converter: declaredDefaultConverter('none') }) override autocapitalize = 'none';
 
   private readonly autocorrectState = new AutocorrectState(this, false);
 
   /** Native autocorrect state forwarded to the internal input.
    *  @default false */
-  @property({ converter: autocorrectConverter })
+  @property({ converter: { fromAttribute: (value: string | null) => value !== null && normalizeAutocorrect(value) } })
   override get autocorrect(): boolean {
     return this.autocorrectState.value;
   }

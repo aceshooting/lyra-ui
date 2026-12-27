@@ -15,7 +15,7 @@ import {
 } from './icon-library.js';
 import type { IconErrorSinkHandle, IconRemoteHost } from './icon-remote-runtime.js';
 import { styles } from './icon.styles.js';
-import { blankNumberConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEFAULT_iconTooLarge } from '../../../internal/default-strings/utility.generated.js';
@@ -230,12 +230,12 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     this.requestUpdate('name', old);
   }
   /** Raw SVG path data, taking precedence over a built-in `name`. */
-  @property() path = '';
+  @property({ converter: declaredDefaultConverter('') }) path = '';
   /** Accessible name. Empty (the default) leaves the icon `aria-hidden`. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Name of a registered icon library. `default` means the built-in glyph set; an
    *  unregistered name also falls back to it, so registration can happen after first render. */
-  @property({ reflect: true }) library = 'default';
+  @property({ reflect: true, converter: declaredDefaultConverter('default') }) library = 'default';
   /** Family forwarded to a registered library resolver. Its vocabulary belongs to the library.
    *  While empty, the family from `setDefaultIconFamily()` is used. */
   @property({ reflect: true, useDefault: true }) family = '';

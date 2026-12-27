@@ -703,12 +703,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  font size, `em` against this element's own) and again after a reparent, an adoption or a theme
    *  change. Any other value uses the 800px default. Ignored
    *  while `fitTo === 'container'`. */
-  @property({ converter: graphLengthConverter }) width: number | string = 800;
+  @property({ converter: graphLengthConverter(800) }) width: number | string = 800;
   /** Requested graph viewport height, in the same forms as `width` (any other value uses the 600px
    *  default). Also sizes the rendered host itself (see `--lr-canvas-reserved-height`'s doc)
    *  whenever neither that nor an explicit outer `block-size` overrides it. Only the drawing space
    *  is ignored while `fitTo === 'container'`; the host sizing above still applies. */
-  @property({ converter: graphLengthConverter }) height: number | string = 600;
+  @property({ converter: graphLengthConverter(600) }) height: number | string = 600;
   /** Many-body force strength used by the force layout. Negative values repel nodes. */
   @property({ converter: blankNumberConverter(-300), attribute: 'charge-strength' }) chargeStrength =
     -300;

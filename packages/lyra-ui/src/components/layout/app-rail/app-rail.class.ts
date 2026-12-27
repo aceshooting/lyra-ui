@@ -23,7 +23,7 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -698,7 +698,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  alternative to assigning `trigger` directly -- mirrors `<lr-page-rail>`'s `for`. Resolved
    *  against this element's own root (shadow root or document) when the overlay opens and again
    *  when it closes. Ignored once `trigger` is itself set. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
 
   /** Opt-in last-resort focus target for closing the mobile overlay, used only when every built-in
    *  return target is unavailable: the external `trigger`/`for` association, the element that held
@@ -759,7 +759,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  `em`, `vw`, `vh`; a bare number is pixels) resolved live against the document root (`rem`) or
    *  this element (`em`); a drag or keyboard resize writes a number of pixels. Unset defers to the
    *  `--lr-app-rail-width` CSS token's own resolved width. */
-  @property({ attribute: 'rail-width', converter: lengthOrNumberConverter, noAccessor: true })
+  @property({ attribute: 'rail-width', converter: lengthOrNumberConverter(null), noAccessor: true })
   railWidth?: number | string;
 
   static {
@@ -777,20 +777,20 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     definePersistedProperty(this.prototype, 'railWidth', {
       initial: undefined,
       attribute: 'rail-width',
-      converter: lengthOrNumberConverter,
+      converter: lengthOrNumberConverter(null),
     });
   }
 
   /** Minimum `railWidth` a drag/keyboard resize can reach: a CSS length or a number of pixels,
    *  resolved like `railWidth`.
    *  @default 190 */
-  @property({ attribute: 'min-rail-width', converter: lengthOrNumberConverter, useDefault: true })
+  @property({ attribute: 'min-rail-width', converter: lengthOrNumberConverter(190), useDefault: true })
   minRailWidth: number | string = 190;
 
   /** Maximum `railWidth` a drag/keyboard resize can reach: a CSS length or a number of pixels,
    *  resolved like `railWidth`.
    *  @default 440 */
-  @property({ attribute: 'max-rail-width', converter: lengthOrNumberConverter, useDefault: true })
+  @property({ attribute: 'max-rail-width', converter: lengthOrNumberConverter(440), useDefault: true })
   maxRailWidth: number | string = 440;
 
   /** `true` for the duration of an active pointer-driven resize drag (not a keyboard step). */

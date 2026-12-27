@@ -12,6 +12,7 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import {
   blankNumberConverter,
   literalSetConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -509,7 +510,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
 
   /** Placeholder text shown when nothing is selected. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
 
   /** Whether the tree popup is open. */
   @property({ type: Boolean, reflect: true })
@@ -569,13 +570,13 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
 
   /** Visible label rendered above or beside the field. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Supporting hint text rendered below the field. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** Author-supplied error guidance rendered below the field. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** Explicit accessible name forwarded from host `aria-label`. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

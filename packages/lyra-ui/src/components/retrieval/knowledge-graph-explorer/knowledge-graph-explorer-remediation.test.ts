@@ -14,13 +14,13 @@ import * as explorerStories from './knowledge-graph-explorer.stories.js';
 
 const nodes = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }];
 
-it('keeps a removed query null while clearing the actual search surface and results', async () => {
+it('restores the empty query when the attribute is removed, clearing the actual search surface and results', async () => {
   const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer
     query="Alpha" .nodes=${nodes}
   ></lr-knowledge-graph-explorer>`);
   el.removeAttribute('query');
   await el.updateComplete;
-  expect(el.query).to.equal(null);
+  expect(el.query).to.equal('');
   const input = el.shadowRoot!.querySelector<LyraInput>('[part="search"]')!;
   await input.updateComplete;
   expect(input.value).to.equal('');

@@ -5,7 +5,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -104,16 +104,16 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
    *  8,192 UTF-16 code units renders in full as plain text with a localized `limit` notice (shown
    *  only while `language` is set);
    *  the ceiling is checked before synchronous syntax tokenization. */
-  @property() code = '';
+  @property({ converter: declaredDefaultConverter('') }) code = '';
 
   /** A shiki-recognized language id or alias (e.g. `"javascript"`,
    *  `"python"`, `"json"`). The code renders as plain text when language is
    *  unset or no matching grammar is available. The core tag uses its supplied
    *  or registered grammars. */
-  @property() language = '';
+  @property({ converter: declaredDefaultConverter('') }) language = '';
 
   /** Shown in the header above the code, when set. */
-  @property() filename = '';
+  @property({ converter: declaredDefaultConverter('') }) filename = '';
 
   /** Accessible-name override for the internal focusable code region. Maps
    *  to the host's `aria-label` attribute and wins over `filename` and
@@ -141,7 +141,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   /** A CSS length (e.g. `"20rem"`); once set, the code scrolls internally
    *  past this height instead of growing the page. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Whether to display one-based line numbers beside the code. Highlighted gutters
    *  follow live locale and line-label string changes. */
@@ -151,7 +151,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   /** Comma-separated 1-based inclusive line ranges (e.g. `"3-5,7"`) to visually emphasize.
    *  Removing the attribute clears these ranges. Declarative sugar over `highlights` — merges with, and renders identically to, any
    *  `line-range` entries in `highlights`. */
-  @property({ attribute: 'highlight-lines' }) highlightLines = '';
+  @property({ attribute: 'highlight-lines', converter: declaredDefaultConverter('') }) highlightLines = '';
 
   /** Turns the (`line-numbers`-gated) gutter into a roving group of buttons emitting `lr-line-activate`. */
   @property({ type: Boolean, attribute: 'activatable-lines' })

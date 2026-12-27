@@ -16,7 +16,7 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { styles } from './sparkline.styles.js';
-import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -468,7 +468,7 @@ export class LyraSparkline extends LyraElement {
   @property() data: string | null = '';
 
   /** Accessible label applied verbatim to the SVG. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Semantic default color; public color custom properties take precedence. */
   @property({ reflect: true, converter: SPARKLINE_TREND, noAccessor: true })

@@ -11,6 +11,7 @@ import {
   blankNumberConverter,
   reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -222,7 +223,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   };
 
   /** Diagram source text. When empty, falls back to a slotted `<script type="text/plain">` or light-DOM text. */
-  @property() code = '';
+  @property({ converter: declaredDefaultConverter('') }) code = '';
 
   /** Diagram format: `'auto'`, `'mermaid'`, `'flowchart'`, or `'sequence'`.
    * @default 'auto' */

@@ -94,7 +94,7 @@ import { containsElement, hourFormatConverter, placementConverter } from './time
 import { styles } from './time-input.styles.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_timeInputDayPeriod, LYRA_DEFAULT_timeInputEmptySegment, LYRA_DEFAULT_timeInputHour, LYRA_DEFAULT_timeInputInvalid, LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputMaxMessage, LYRA_DEFAULT_timeInputMinMessage, LYRA_DEFAULT_timeInputMinute, LYRA_DEFAULT_timeInputNow, LYRA_DEFAULT_timeInputOpen, LYRA_DEFAULT_timeInputPopup, LYRA_DEFAULT_timeInputRangeMessage, LYRA_DEFAULT_timeInputSecond, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
@@ -167,8 +167,7 @@ class LyraTimeInputBase extends LyraElement<LyraTimeInputEventMap> {}
  * Host `aria-labelledby` is deliberately not projected: the rendered visible label owns this
  * group's label relationship.
  *
- * Removing label or hint safely omits that content while retaining native null property
- * readback. An empty host aria-label clears the group name. Whitespace alone uses its visible label or localized time name.
+ * Removing label or hint omits that content and restores the empty default. An empty host aria-label clears the group name. Whitespace alone uses its visible label or localized time name.
  *
  * @customElement lr-time-input
  * @event input - Native `InputEvent` fired for user edits.
@@ -372,13 +371,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   /** Visual treatment of the control row: `accent`, `filled`, `outlined`, `filled-outlined` or `plain`; unknown values use `outlined`. */
   @property({ reflect: true, converter: appearanceConverter('outlined') }) appearance: LyraAppearance = 'outlined';
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   /** Gap in pixels between the field and the time picker popup. */
   @property({ converter: blankNumberConverter(0), reflect: true }) distance = 0;
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Hour display: `12`, `24`, or `auto` to follow the effective locale; unknown values use `auto`. */
   @property({ attribute: 'hour-format', converter: hourFormatConverter, reflect: true }) hourFormat: LyraTimeInputHourFormat = 'auto';
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -395,9 +394,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
   /** Earliest allowed time as `HH:MM` or `HH:MM:SS`; earlier values fail validation. Empty means no lower bound. */
-  @property({ reflect: true }) min = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) min = '';
   /** Latest allowed time as `HH:MM` or `HH:MM:SS`; later values fail validation. Empty means no upper bound. */
-  @property({ reflect: true }) max = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) max = '';
   /** Rounds the control row to a full pill. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Popup placement relative to the field (`top`, `right`, `bottom`, `left`, each with optional `-start`/`-end`); unknown values use `bottom-start`. */
@@ -439,7 +438,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** Shows a `Now` button in the popup footer that sets the current time, unless a `footer` slot is supplied. */
   @property({ type: Boolean, attribute: 'with-now' }) withNow = false;
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   @state() private activeSegment: SegmentName = 'hour';
   @state() private touched = false;

@@ -13,7 +13,7 @@ import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount, finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { lengthOrNumberConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { lengthOrNumberConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraHighlight, LyraHighlightTone } from '../../../internal/document-anchors.js';
 import type {
@@ -153,7 +153,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   @property({ attribute: false }) viewer: PageThumbnailSource | null = null;
   /** Id of a `PageThumbnailSource` in the same root, the label/`htmlFor`-style alternative to
    *  `viewer`. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   /** Mediated-mode page count. Ignored while a viewer is wired (`viewer` or a resolved `for`). */
   @property({ converter: blankNumberConverter(0), attribute: 'page-count' }) pageCount = 0;
   /** Current page: auto-tracked in wired mode, host-bound in mediated mode. */
@@ -177,10 +177,10 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
    *  length (`px`, `rem`, `em`, `vw`, `vh`, or `%` of the rail's width) resolved to pixels when a
    *  thumbnail renders -- `rem` against the document root, `em` against this element. A numeric
    *  attribute value parses to a number; an unresolvable value falls back to the default. */
-  @property({ attribute: 'thumb-width', converter: lengthOrNumberConverter })
+  @property({ attribute: 'thumb-width', converter: lengthOrNumberConverter(96) })
   thumbWidth: number | string = 96;
   /** Overrides the computed accessible name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   @state() private resolvedPageCount = 0;
   @state() private thumbnailStates = new Map<number, ThumbnailState>();

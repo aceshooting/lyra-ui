@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   appearanceConverter,
   labelDisplayConverter,
@@ -203,7 +204,7 @@ export class LyraSignaturePad extends FormAssociated(
   };
 
   /** Visible label, before the `label` slot. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -224,9 +225,9 @@ export class LyraSignaturePad extends FormAssociated(
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Hint text, before the `hint` slot. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Error text, before the `error` slot. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Visual treatment of the drawing surface, from the library's shared vocabulary and with the same
    *  meanings as `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair
    *  behind `--lr-signature-pad-fill`/`--lr-signature-pad-border-color`.

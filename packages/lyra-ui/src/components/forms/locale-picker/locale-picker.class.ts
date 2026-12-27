@@ -171,7 +171,7 @@ class LyraLocalePickerBase extends LyraFormControlElement<LyraLocalePickerEventM
  *
  * Host aria-describedby targets supplement local error/hint guidance on the trigger. The
  * relationships track target replacement, missing IDs, removal/reinsertion, reconnect, and adoption.
- * Removed label/hint/error-text content is safely omitted without changing null property readback.
+ * Removing label, hint or error-text omits the content and restores the empty default.
  *
  * Explicit locale catalogs retain the first 512 source entries; unset discovery remains live. Input loss is disclosed through the limit part.
  *
@@ -425,15 +425,15 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   @property({ type: Boolean, reflect: true }) searchable = false;
 
   /** Native autocomplete hint for the optional filter input. */
-  @property() autocomplete = 'off';
+  @property({ converter: declaredDefaultConverter('off') }) autocomplete = 'off';
   /** Native keyboard hint for the optional filter input. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
   /** Native enter-key hint for the optional filter input. */
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Native spellchecking for the filter; removing the attribute restores false. */
   @property({ converter: localeSpellcheckConverter, useDefault: true }) override spellcheck = false;
   /** Native capitalization hint for the optional filter input. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native filter autocorrection; HTML accepts on/off. Reads are boolean. Writes accept a boolean
    * or the attribute strings: `'off'`/`'false'` (ASCII case-insensitive) normalize to false, every
@@ -443,7 +443,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   override get autocorrect(): boolean { return this.autocorrectState.value; }
   override set autocorrect(next: boolean | string) { this.autocorrectState.set(next); }
 
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -459,8 +459,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Whether the option popup is open. Disabled controls reject direct reopen attempts, including
    * the synchronous fieldset cascade before `formDisabledCallback()` runs. */
   @property({ type: Boolean, reflect: true })

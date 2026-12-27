@@ -64,7 +64,7 @@ import {
   viewerSemanticRole,
 } from '../viewer-semantic-owner.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -268,7 +268,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   }
 
   /** URL to fetch and parse as delimited text. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Maximum admitted rows; defaults to 10,000 and can be raised to 100,000. */
   // numeric-guard-exempt: tabularInputLimits bounds the row count before admission.
@@ -347,9 +347,9 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   /** Display name used for the table's row-count caption and for `[part="base"]` when host
    *  `aria-label` is absent. A non-empty host label remains on the host; an explicitly empty one
    *  stays explicit on the shadow owner. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /**
    * Which element scrolls when the table overflows. `'self'` preserves contained horizontal

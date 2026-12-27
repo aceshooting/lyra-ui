@@ -47,9 +47,8 @@ filtering.
 
 Host `aria-describedby` resolves external descriptions onto the native combobox filter before local
 error/hint guidance. References track missing targets, replacement, removal/reinsertion, reconnect,
-and adoption. Removing `label`, `hint`, or `error-text` safely omits the content while leaving
-removed string properties at their native `null` readback; explicit empty strings remain supplied
-empty strings.
+and adoption. Removing `label`, `hint`, or `error-text` omits the content; the property then
+reads `''`.
 
 **First-interaction registration.** Where initial-route weight is stricter than a static combobox
 registration allows, keep a labelled native `<input list>` as the working pre-JavaScript control

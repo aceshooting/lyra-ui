@@ -32,7 +32,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { RovingTreeFocus } from '../../../internal/roving-tree-focus.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { viewerSearchDetail } from '../../../internal/viewer-search.js';
 import {
@@ -712,7 +712,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   expandDepth?: number;
   /** A CSS length (e.g. `"20rem"`); once set, the viewer scrolls internally past this height
    * instead of growing the page. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Mounts only the rows near the viewport of large content also while the page, or another box
    *  around the viewer, scrolls. Printing mounts every row. */
@@ -732,8 +732,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   @property({ converter: JSON_VIEWER_LAYOUT }) layout: LyraJsonViewerLayout = 'auto';
   /** Shows copy-to-clipboard affordances: one for the whole value, plus one per node. */
   @property({ type: Boolean, reflect: true }) copyable = false;
-  /** Removing the attribute clears search without changing its null readback. Case- and accent-insensitive substring match against keys/values; matches are highlighted and their ancestors auto-expanded. See also `runSearch()`/`searchNext()`/`searchPrevious()`/`clearSearch()` for imperative, cursor-navigable search built on top of this property. */
-  @property() query = '';
+  /** Removing the attribute clears the search and restores the empty default. Case- and accent-insensitive substring match against keys/values; matches are highlighted and their ancestors auto-expanded. See also `runSearch()`/`searchNext()`/`searchPrevious()`/`clearSearch()` for imperative, cursor-navigable search built on top of this property. */
+  @property({ converter: declaredDefaultConverter('') }) query = '';
   /**
    * Per-path (`JSON.stringify(path)`) explicit expand/collapse, overriding
    * the `expandDepth`/search defaults once a node's toggle has been used.

@@ -7,7 +7,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { prepareChartModel } from './chart-prepared-data.js';
@@ -205,7 +205,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Accessible chart description, which replaces the generated summary. */
   @property() description: string | null = null;
   /** Plot height as a CSS length. */
-  @property() height = '280px';
+  @property({ converter: declaredDefaultConverter('280px') }) height = '280px';
   /** Category axis title. */
   @property({ attribute: 'x-label' }) xLabel: string | null = null;
   /** Frequency axis title. */
@@ -213,7 +213,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Let the frequency axis start above zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
   /** Linear or logarithmic frequency axis. */
-  @property({ attribute: 'scale-type' }) scaleType: LyraChartScaleType = 'linear';
+  @property({ attribute: 'scale-type', converter: declaredDefaultConverter('linear') }) scaleType: LyraChartScaleType = 'linear';
   /** Maximum rendered records, 2–1,000. A distribution must fit every bin. */
   // numeric-guard-exempt: normalizeChartRecordLimit() in chart-table-sampling.ts normalizes render budgets through finiteCount().
   @property({ converter: blankNumberConverter(1_000), attribute: 'max-records' }) maxRecords = 1_000;
@@ -236,7 +236,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Let a reader reveal the data table. */
   @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   /** Synchronize the active category with other charts in the same group. */
-  @property({ attribute: 'sync-group' }) syncGroup = '';
+  @property({ attribute: 'sync-group', converter: declaredDefaultConverter('') }) syncGroup = '';
   /** Reference lines and bands. X-axis positions are zero-based bin indexes. */
   @property({ attribute: false }) annotations: readonly LyraChartAnnotation[] = [];
   /** Cartesian axis visibility. */

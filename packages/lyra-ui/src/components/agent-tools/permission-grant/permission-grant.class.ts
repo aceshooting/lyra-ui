@@ -4,7 +4,7 @@ import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
@@ -86,13 +86,13 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   static override styles = [LyraElement.styles, styles];
 
   /** Stable identity supplied by the host. Decision events are suppressed for blank identities. */
-  @property({ attribute: 'request-id' }) requestId = '';
+  @property({ attribute: 'request-id', converter: declaredDefaultConverter('') }) requestId = '';
   /** Visible request label; defaults to the localized generic permission-request label. */
   @property() label?: string;
   /** Host-supplied explanation of the requested operation. */
-  @property() description = '';
+  @property({ converter: declaredDefaultConverter('') }) description = '';
   /** Host-supplied scope that must be validated by the host before authorization. */
-  @property() scope = '';
+  @property({ converter: declaredDefaultConverter('') }) scope = '';
   private statusValue: PermissionGrantStatus = 'pending';
 
   /** Controlled host-owned status; an unknown value reads as `pending`. */

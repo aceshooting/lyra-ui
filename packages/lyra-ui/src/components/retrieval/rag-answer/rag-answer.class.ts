@@ -1,4 +1,5 @@
 export type {} from '../../overlays/empty/empty.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -184,7 +185,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     'lr-claim-select',
   ]);
   /** Markdown answer content rendered when the `answer` slot is empty. */
-  @property() answer = '';
+  @property({ converter: declaredDefaultConverter('') }) answer = '';
   /** Citations referenced by the answer and grounding assessment. */
   @property({ attribute: false }) citations: readonly Citation[] = [];
   /** Source records rendered when the `sources` slot is empty. */
@@ -198,7 +199,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   /** Caller-supplied error text. The visible message is deliberately not a shadow live region;
    *  new non-empty values are announced through a shared assertive light-DOM region. Content
    *  present on the initial render or reconnect is not replayed unless `announce` is set. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Opts this answer into announcing the error it is already presenting the first time it
    *  mounts, through the same shared assertive light-DOM region and the same verbatim
    *  caller-supplied text a later `errorText` change takes. Set it where the answer is rendered
@@ -219,7 +220,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   withoutClaims = false;
   /** Semantic level of the Citations and Sources headings, forwarded to the grounding summary;
    *  `none` keeps the visible text without heading semantics. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
   /** Visible answer label and fallback article name, used when omitted; falls back to the
    *  localized `ragAnswerLabel`. An explicitly empty override stays empty. */
   @property() label?: string;

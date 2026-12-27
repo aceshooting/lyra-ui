@@ -36,7 +36,7 @@ import {
   type SchemaChild,
 } from './schema-viewer-keywords.js';
 import { overallSemanticLabel } from '../semantic-owner.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerOmittedKeywords, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -198,7 +198,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   /** Accessible name of the viewer region. It renders no visible heading, so an empty value
    *  falls back to the localized `schemaViewerLabel` default rather than leaving the region
    *  unnamed; a host `aria-label` remains authoritative. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private previousNotices: readonly string[] = [];
   private suppressNextLimitAnnouncement = true;

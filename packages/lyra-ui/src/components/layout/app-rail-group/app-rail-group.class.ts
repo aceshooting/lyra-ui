@@ -9,7 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
 import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -166,10 +166,10 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
   }
 
   /** The group's heading text. The `heading` slot replaces it when populated. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
   /** Heading semantic level. `none` keeps the title visible without a heading landmark. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
 
   /** Opts in the built-in collapse control. `false` (the default) renders the heading as inert
    *  text, exactly as a plain section title. `collapsed` still governs whether the content

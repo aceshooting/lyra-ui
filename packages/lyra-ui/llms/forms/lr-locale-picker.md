@@ -33,9 +33,8 @@ Optional `searchable` adds a text filter; free text never becomes a locale selec
 
 Host `aria-describedby` references resolve onto the role=combobox trigger before its local error and
 hint guidance. The relationship tracks missing IDs, target replacement, removal/reinsertion,
-reconnect, and document adoption. Removing `label`, `hint`, or `error-text` safely omits that
-content while leaving native `null` property readback unchanged; explicit empty strings remain empty
-and later supplied text renders normally.
+reconnect, and document adoption. Removing `label`, `hint`, or `error-text` omits that content;
+the property then reads `''`, and later supplied text renders normally.
 
 Public `--lr-locale-picker-*` theme inputs stay undeclared on the host, so an ancestor theme
 wrapper can override size-tier fallbacks; a value set directly on the element still wins.

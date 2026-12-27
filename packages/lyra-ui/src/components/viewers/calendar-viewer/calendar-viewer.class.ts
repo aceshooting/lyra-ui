@@ -24,7 +24,7 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -315,7 +315,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an iCalendar document. Ignored while `events` is set. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   private _events: readonly LyraCalendarViewerEventRecord[] | null = null;
   private eventsSnapshot: CalendarEventsSnapshot | null = null;
   private eventsSource?: WeakRef<object>;
@@ -363,9 +363,9 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   /** Display name associated with the calendar. It names `[part='base']` when host `aria-label` is
    *  absent, before the localized fallback. A non-empty host label remains on the host; an
    *  explicitly empty one is preserved on the shadow owner. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** CSS length that caps the scrollable event body; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   @state() private fetchState: CalendarFetchState = { kind: 'idle' };
   private readonly sourceHost = new ViewerSourceHostController<string>(this, {
     localize: this.localize.bind(this),

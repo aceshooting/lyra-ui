@@ -404,7 +404,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** Do not shade the locale's non-working days. */
   @property({ attribute: 'without-non-working-days', type: Boolean, reflect: true }) withoutNonWorkingDays = false;
   /** Accessible name (attribute `aria-label`). A host `aria-label` wins; when absent, the localized default is used. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   @state() private collapsedIds: ReadonlySet<string> = new Set();
   @state() private cursor: GanttCursor = { row: 0, col: 0 };

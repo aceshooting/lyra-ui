@@ -35,7 +35,7 @@ import type { LyraTreeItem } from './tree-item.class.js';
 // Keep the public exports here. Shared types live in tree-types to avoid a cycle with tree-item.
 import type { TreeBadge, LyraTreeNodeData, LyraTreePointerReorderDetail, TreeSelection } from './tree-types.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   EMPTY_TREE_DATA,
   normalizeTreeData,
@@ -419,7 +419,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    * attribute presence, including when explicitly empty; `label` is used only when that attribute
    * is absent or whitespace. A whitespace-only name falls back to the localized tree name. External `aria-labelledby` idrefs are not forwarded across the shadow boundary.
    */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Maximum object-model nodes, from 1 to 10000; invalid or unset values use 1000.
    * Set before assigning data. Reassign excluded data after raising the limit to restore it.
    * Declarative light-DOM items have no node-count cap; both models retain the depth limit. */

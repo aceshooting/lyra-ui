@@ -48,7 +48,7 @@ for (const tagName of ['lr-code-block', 'lr-code-block-core']) {
         await el.updateComplete;
         el.removeAttribute(attribute);
         await el.updateComplete;
-        expect(el[property]).to.equal(null);
+        expect(el[property]).to.equal('');
         if (attribute === 'code') expect(Array.from(el.shadowRoot!.querySelectorAll('.line-source'), (line) => line.textContent ?? '').join('')).to.equal('');
         if (attribute === 'language') expect(el.shadowRoot!.querySelectorAll('pre.shiki').length).to.equal(0);
         if (attribute === 'highlight-lines') expect(el.shadowRoot!.querySelectorAll('[data-highlighted]').length).to.equal(0);

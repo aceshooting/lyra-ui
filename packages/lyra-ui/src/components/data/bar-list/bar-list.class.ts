@@ -223,7 +223,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   /** Accessible name for the list of rows. A host `aria-label` wins over it; blank falls back to a
    *  localized generic chart name. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** The value a full-length bar represents. Unset, non-finite or non-positive uses the largest
    *  value in `items`. */

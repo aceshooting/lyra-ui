@@ -118,7 +118,7 @@ import {
   type CalendarMode,
   type WeekdayFormat,
 } from './calendar-core.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -425,7 +425,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   private _value = '';
   /** ISO value: `YYYY-MM-DD` or `YYYY-MM-DD/YYYY-MM-DD`; `YYYY-MM` or `YYYY` under a `month` or
    * `year` granularity, which also accept a full date and read it as the period containing it. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: declaredDefaultConverter('') })
   get value(): string {
     return this._value;
   }
@@ -460,9 +460,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ converter: modeConverter, reflect: true }) mode: CalendarMode =
     'single';
   /** Earliest selectable date as ISO `YYYY-MM-DD`; earlier dates are disabled. Empty means no lower bound. */
-  @property({ reflect: true }) min = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) min = '';
   /** Latest selectable date as ISO `YYYY-MM-DD`; later dates are disabled. Empty means no upper bound. */
-  @property({ reflect: true }) max = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) max = '';
   /** Disables the whole calendar; no date or navigation control can be activated. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Keeps the calendar navigable but prevents the user from changing the selection. */
@@ -482,7 +482,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    *  as an `lr-popover`, a card or a drawer, so only one frame is drawn. */
   @property({ reflect: true, converter: frameConverter })
   frame: LyraFrame = 'card';
-  @property({ reflect: true }) override locale = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) override locale = '';
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
   @property({ attribute: 'first-day-of-week', reflect: true, converter: firstDayOfWeekConverter })
   firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
@@ -507,11 +507,11 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   withWeekNumbers = false;
   /** Dates to disable: a comma/space-separated string of ISO dates, or an array of ISO strings or `Date` objects.
    * The first 10,000 entries count; entries that are not days in years 0000-9999 are ignored. */
-  @property({ attribute: 'disabled-dates' })
+  @property({ attribute: 'disabled-dates', converter: declaredDefaultConverter('') })
   disabledDates: LyraDatePickerDisabledDates = '';
   /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
    * From script, a single integer `0`-`6` or an array of names or digits also works; any other non-string value disables nothing. */
-  @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
+  @property({ attribute: 'disabled-days-of-week', converter: declaredDefaultConverter('') }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
   /** Optional JavaScript renderer for individual calendar-day content. A day showing custom
@@ -519,7 +519,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ attribute: false }) dayContent?: LyraDatePickerDayContent;
 
   /** Quick-range placement. `start` places the list beside the calendar when it fits. */
-  @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
+  @property({ attribute: 'presets-placement', converter: declaredDefaultConverter('top') }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
   /** Allows omitted `start` and/or `end` preset bounds to remain open when `min`/`max` are unset. */
   @property({ type: Boolean, attribute: 'allow-open-bounds', reflect: true }) allowOpenBounds = false;
   /** Whether clicking a quick-range preset commits immediately (`immediate`, default) or stages an
@@ -529,9 +529,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** Shows optional local wall-clock times in day-range mode. */
   @property({ type: Boolean, attribute: 'with-time' }) withTime = false;
   /** Local range start time as `HH:mm`, or empty for an unspecified time. */
-  @property({ attribute: 'start-time' }) startTime = '';
+  @property({ attribute: 'start-time', converter: declaredDefaultConverter('') }) startTime = '';
   /** Local range end time as `HH:mm`, or empty for an unspecified time. */
-  @property({ attribute: 'end-time' }) endTime = '';
+  @property({ attribute: 'end-time', converter: declaredDefaultConverter('') }) endTime = '';
 
   private get timeEnabled(): boolean {
     return this.withTime && this.effectiveMode === 'range' && this.effectiveGranularity === 'day';
@@ -597,12 +597,12 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ attribute: 'page-by', reflect: true, converter: pageByConverter })
   pageBy: LyraDatePickerPageBy = 'months';
   /** IANA reporting zone for instant accessors, today and preset anchors. Empty uses the browser zone. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
 
   /** ISO date (`YYYY-MM-DD`) that overrides what counts as today; empty uses the system date. */
-  @property({ reflect: true }) today = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) today = '';
   /** ISO date (`YYYY-MM-DD`) of the day that holds the roving focus and anchors the visible month; empty uses the selection or the first enabled date. */
-  @property({ attribute: 'focused-date', reflect: true }) focusedDate = '';
+  @property({ attribute: 'focused-date', reflect: true, converter: declaredDefaultConverter('') }) focusedDate = '';
   /** Active calendar view: `days`, `months`, `years` or `decades`. */
   @property({ reflect: true, converter: viewConverter })
   view: LyraDatePickerView = 'days';
@@ -610,7 +610,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * "Previous" outside the days view); explicit text, even empty, wins verbatim.
    * @default 'Previous month'
    */
-  @property({ attribute: 'previous-label' })
+  @property({ attribute: 'previous-label', converter: declaredDefaultConverter('Previous month') })
   previousLabel = 'Previous month';
   private previousLabelAuthored = false;
 
@@ -618,7 +618,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * outside the days view); explicit text, even empty, wins verbatim.
    * @default 'Next month'
    */
-  @property({ attribute: 'next-label' })
+  @property({ attribute: 'next-label', converter: declaredDefaultConverter('Next month') })
   nextLabel = 'Next month';
   private nextLabelAuthored = false;
 
@@ -673,6 +673,17 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       markVetoGuardWrite(instance.selectGuard);
     });
     return attributes;
+  }
+
+  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+    super.attributeChangedCallback(name, oldValue, newValue);
+    if (newValue !== null) return;
+    // The converter restores the English default; removal also relinquishes authored copy, so the
+    // label is localized again.
+    if (name === 'previous-label') this.previousLabelAuthored = false;
+    else if (name === 'next-label') this.nextLabelAuthored = false;
+    else return;
+    this.requestUpdate();
   }
 
   /** @internal */

@@ -35,6 +35,7 @@ import type { LyraOption } from './option.class.js';
 import {
   autocorrectConverter,
   blankNumberConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
@@ -167,7 +168,7 @@ const LyraComboboxBase = FormAssociated(
  * Host `aria-describedby` targets (or, where the browser reflects ARIA element references, host
  * `ariaDescribedByElements`) supplement internal hint/error guidance on the semantic control,
  * including live target replacement and document adoption. Removing label, hint, or
- * error attributes safely omits their content while retaining native null property readback.
+ * error attributes omits their content and restores the empty default.
  * Mounted option `selected` writes immediately update the live value and submission silently;
  * reset defaults stay independent, and later default changes preserve a dirty selection.
  *
@@ -553,8 +554,8 @@ export class LyraCombobox<
   };
 
   /** Placeholder shown in the filter input while empty; hidden once a single-select value is chosen. */
-  @property() placeholder = '';
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -572,10 +573,10 @@ export class LyraCombobox<
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Supporting text used when the hint property is empty. */
-  @property({ attribute: 'help-text' }) helpText = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'help-text', converter: declaredDefaultConverter('') }) helpText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Whether the listbox is open. Disabled, readonly, or below-minimum queries reject direct
    * reopen attempts, including a synchronous fieldset cascade. */
   @property({ type: Boolean, reflect: true })
@@ -776,13 +777,13 @@ export class LyraCombobox<
   @property({ attribute: false }) validators: LyraComboboxValidator[] = [];
   /** Native editing-assistance attributes forwarded to the wrapped input. */
   @property({ useDefault: true }) autocomplete = 'off';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Native spellchecking forwarded to the filter input. Attribute removal restores this
    * component's declared `false` default instead of the converter's native-HTML `true` fallback. */
   @property({ converter: comboboxSpellcheckConverter, useDefault: true })
   override spellcheck = false;
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Optional no-match copy override. Omission localizes `noMatches`; a supplied string, including
    * `"No matches"` or `""`, renders verbatim. */

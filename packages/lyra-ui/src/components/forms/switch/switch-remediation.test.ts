@@ -5,14 +5,14 @@ import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../.
 import { setForcedColors } from '../../../../test/wtr-media.js';
 
 for (const attribute of ['hint', 'help-text', 'error-text']) {
-  it(`lr-switch safely removes ${attribute} with null readback and later recovery`, async () => {
+  it(`lr-switch safely removes ${attribute} with the empty default and later recovery`, async () => {
     const el = await fixture<LyraSwitch>('<lr-switch></lr-switch>');
     const property = attribute === 'help-text' ? 'helpText' : attribute === 'error-text' ? 'errorText' : attribute;
     el.setAttribute(attribute, 'Guidance');
     await el.updateComplete;
     el.removeAttribute(attribute);
     await el.updateComplete;
-    expect(Reflect.get(el, property)).to.equal(null);
+    expect(Reflect.get(el, property)).to.equal('');
     expect(el.shadowRoot!.textContent?.includes('Guidance')).to.equal(false);
     el.setAttribute(attribute, '');
     await el.updateComplete;

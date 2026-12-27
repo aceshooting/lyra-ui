@@ -137,7 +137,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
    * Resolved in this element's own root, so it works inside a shadow tree where an idref could not
    * cross the boundary.
    */
-  @property({ reflect: true }) for = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) for = '';
 
   /** Element, same-root id string, or Floating UI-compatible virtual element to position against.
    *  Takes precedence over `for` and the anchor slot; `virtualAnchor` remains the highest-priority
@@ -170,19 +170,19 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
    * Space-delimited placements `flip` tries, in order, instead of just the opposite side —
    * `flip-fallback-placements="right bottom"`. Unrecognised entries are ignored.
    */
-  @property({ attribute: 'flip-fallback-placements' }) flipFallbackPlacements = '';
+  @property({ attribute: 'flip-fallback-placements', converter: declaredDefaultConverter('') }) flipFallbackPlacements = '';
 
   /**
    * What `flip` settles on when none of the candidate placements fit: `best-fit` takes the
    * least-overflowing one, `initial` keeps `placement` as written. `initial-placement` remains a
    * compatibility alias.
    */
-  @property({ attribute: 'flip-fallback-strategy' })
+  @property({ attribute: 'flip-fallback-strategy', converter: declaredDefaultConverter('best-fit') })
   flipFallbackStrategy: LyraPopupFlipFallbackStrategy = 'best-fit';
 
   /** Shared clipping boundary. `viewport` ignores clipping ancestors; `scroll` uses them. The
    *  separate flip/shift/auto-size boundaries below override this value one middleware at a time. */
-  @property() boundary: LyraPopupBoundary = 'viewport';
+  @property({ converter: declaredDefaultConverter('viewport') }) boundary: LyraPopupBoundary = 'viewport';
 
   /** Element(s) `flip` measures overflow against, instead of the popup's clipping ancestors. */
   @property({ attribute: false }) flipBoundary: PlaceBoundary | null = null;

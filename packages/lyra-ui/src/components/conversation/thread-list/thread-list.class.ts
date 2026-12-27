@@ -46,7 +46,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChatThread, ThreadListGrouping } from './thread-list-types.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import {
   ThreadListModelCache,
@@ -548,7 +548,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    * Internal group and thread keys are separately namespaced, so ids such as `group:today` remain
    * ordinary thread ids rather than colliding with a group header.
    */
-  @property({ attribute: 'active-conversation-id' }) activeConversationId = '';
+  @property({ attribute: 'active-conversation-id', converter: declaredDefaultConverter('') }) activeConversationId = '';
 
   /** Shows the built-in search field. */
   @property({ type: Boolean, reflect: true }) searchable = false;
@@ -578,7 +578,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   /** Data mode: bucket rows under localized date headers (a future timestamp counts as today, a
    *  missing or invalid one files under "Previous 30 days"), use `groupBy` with `'custom'`, or use
    *  `'none'` for a flat list in host order. */
-  @property() grouping: ThreadListGrouping = 'date';
+  @property({ converter: declaredDefaultConverter('date') }) grouping: ThreadListGrouping = 'date';
 
   /** `grouping="custom"`: derives an arbitrary controlled nonblank group id for every visible
    * thread. Rows whose callback fails or returns an invalid id are omitted from the grouped view. */
@@ -672,7 +672,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   @property({ attribute: 'error-heading' }) errorHeading?: string;
 
   /** Failed-load supporting copy. */
-  @property({ attribute: 'error-description' }) errorDescription = '';
+  @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
 
   /** Data mode only: wraps each row's built-in `<lr-conversation-item>` with host-supplied
    *  content placed inside a library-owned `part="row-wrapper"` block `<div>`. */

@@ -19,7 +19,7 @@ import { styles } from './pan-zoom.styles.js';
 import { captureViewAnchor, pointerInViewport, restoreViewAnchor, viewportGeometry, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
 export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { deferClick } from '../../../internal/deferred-click.js';
@@ -249,9 +249,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   @property({ converter: fitConverter, reflect: true })
   fit: LyraImageFit = 'actual';
   /** URL of an image to inspect inside the frame; empty (default) shows only the slotted content. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   /** Alternative text for the `src` image. Empty (default) marks it decorative. */
-  @property() alt = '';
+  @property({ converter: declaredDefaultConverter('') }) alt = '';
   /** Names the focusable viewport, like a host `aria-label` (an empty or blank value uses the default); defaults to a localized purpose name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 

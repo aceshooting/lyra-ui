@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { resolveViewerSourceError, viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -681,7 +682,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   /** URL of the GeoJSON document to fetch and render; empty shows the idle state. Ignored while
    *  `data` is set. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
   private _data: unknown = null;
   private dataSnapshot: GeoJsonDataSnapshot | null = null;
   private dataSource?: WeakRef<object>;
@@ -732,9 +733,9 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   }
   /** Accessible-name fallback for the current region owner: the root in non-map states, or the
    * loaded map canvas when the optional peer is available. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** A CSS `max-height` capping `[part="base"]`; invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
   @state() private loadState: GeoJsonViewerState = { kind: 'idle' };
   @state() private mapReady = false;
   private mapCanvas: HTMLCanvasElement | null = null;

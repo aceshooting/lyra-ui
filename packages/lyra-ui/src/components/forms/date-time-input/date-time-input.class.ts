@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property } from 'lit/decorators.js';
@@ -143,19 +144,19 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   static override styles = [LyraElement.styles, sizes, styles];
   /** Reporting zone. New ambiguous clock times use their earlier occurrence. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
   /**
    * Inclusive lower date-time bound: a local date and time, or an instant with `Z` or an offset.
    * Instants are read in `time-zone`, or in the browser's zone when no zone is set. Its date
    * also disables earlier days in the calendar.
    */
-  @property() min = '';
+  @property({ converter: declaredDefaultConverter('') }) min = '';
   /** Inclusive upper date-time bound, read like `min`. Its date also disables later days in the calendar. */
-  @property() max = '';
+  @property({ converter: declaredDefaultConverter('') }) max = '';
   /** Allowed interval in seconds, based on min, the default value, or the epoch. */
   @property({ converter: timeStepConverter }) step: number | 'any' = 60;
   /** Caption shared by the date and time editors. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Visual size forwarded to both the date and time editors on the shared control ladder.
    * @default 'm' */
   @property({ reflect: true, useDefault: true, converter: requiredSizeConverter })
@@ -188,9 +189,9 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Text below the editors. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Author-supplied error guidance. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Accessible name of the combined group. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   private _readonly = false;

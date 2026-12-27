@@ -22,7 +22,7 @@ import { advanceViewerSearchIndex, announceSearchResult, viewerSearchDetail } fr
 import { isAsciiLowerSafeLocale, isAsciiText } from '../../../internal/ascii-text.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
   getOwnDataDescriptor,
@@ -300,7 +300,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   /** A CSS length (e.g. `"20rem"`); once set, the view scrolls internally past this height
    *  instead of growing the page. Invalid values are ignored. */
-  @property({ attribute: 'max-height' }) maxHeight = '';
+  @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
   /** Mounts only the rows near the viewport of large content also while the page, or another box
    *  around the viewer, scrolls. Printing mounts every row. */
@@ -315,7 +315,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   /** A shiki-recognized language id. Highlighting activates only when this has a matching entry in
    *  `languages` or `languageLoaders` -- there is deliberately no default full-table
    *  `lr-code-block`-style fallback, so this component never reaches shiki's dynamic-import table. */
-  @property() language = '';
+  @property({ converter: declaredDefaultConverter('') }) language = '';
 
   /** Resolved grammar definitions this instance can highlight. If either input exceeds 8,192
    *  UTF-16 code units, both sides retain their full

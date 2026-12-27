@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { attributeOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
@@ -113,7 +114,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   /** Fully consumer-built, already-pluralized header summary, e.g. `"3 sources"`
    *  or `"1 source"` — this component never counts or pluralizes on its own
    *  (see the class doc). Takes precedence over `label` when both are set. */
-  @property({ attribute: 'label-plural' }) labelPlural = '';
+  @property({ attribute: 'label-plural', converter: declaredDefaultConverter('') }) labelPlural = '';
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and list

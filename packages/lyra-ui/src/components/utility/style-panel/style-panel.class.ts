@@ -3,7 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { activeFocusFromHost, captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -419,7 +419,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * or providing no recognized names renders the six default controls.
    * @default 'mode look surface surface-opacity density accent'
    */
-  @property() axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
+  @property({ converter: declaredDefaultConverter(DEFAULT_STYLE_PANEL_AXES.join(' ')) }) axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
 
   /**
    * Groups the controls in a compact topbar when set to launcher, in this order: a language picker
@@ -459,7 +459,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * and duplicates are ignored.
    * @default 'language mode accent design end'
    */
-  @property({ attribute: 'launcher-order' }) launcherOrder: string = DEFAULT_LAUNCHER_ORDER.join(' ');
+  @property({ attribute: 'launcher-order', converter: declaredDefaultConverter(DEFAULT_LAUNCHER_ORDER.join(' ')) }) launcherOrder: string = DEFAULT_LAUNCHER_ORDER.join(' ');
 
   /**
    * Opts the launcher's accent gemstone trigger glyph into the shared selected-gemstone halo and

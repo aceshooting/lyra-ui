@@ -18,7 +18,7 @@ it('safely removes the dialog label and restores later text', async () => {
   try {
     dialog.removeAttribute('label');
     await dialog.updateComplete;
-    expect(dialog.label === null).to.be.true;
+    expect(dialog.label).to.equal('');
     expect(panelName(dialog)).to.equal('');
     dialog.label = '';
     await dialog.updateComplete;

@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -117,7 +118,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
    * whitespace-only, or duplicate value from movement until its identity becomes valid. Direct
    * property or attribute edits refresh the owner's movement boundaries. Removed standalone values
    * render as absent. */
-  @property() value = '';
+  @property({ converter: declaredDefaultConverter('') }) value = '';
 
   /** The host `aria-label`: names the row and, in place of its content, both move actions. */
   @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;

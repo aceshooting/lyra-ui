@@ -38,7 +38,7 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import {
@@ -464,7 +464,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   /** A label that names the viewer for assistive technology, e.g. "Vacation photos". A host
    *  `aria-label` wins over it; blank falls back to the localized default. Reflected. */
-  @property({ reflect: true }) label = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) label = '';
 
   /** Base image sizing policy, using the same vocabulary as `<lr-image-viewer>`. `actual`
    * preserves the current natural-size behavior; `contain` fits the complete image inside the
@@ -490,7 +490,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Place details at inline-end when space allows, or always below the slide. */
-  @property({ attribute: 'details-placement' }) detailsPlacement: LyraLightboxDetailsPlacement = 'end';
+  @property({ attribute: 'details-placement', converter: declaredDefaultConverter('end') }) detailsPlacement: LyraLightboxDetailsPlacement = 'end';
 
   private readonly slotPresence = new SlotPresenceController(this);
   // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('itemsVersion').

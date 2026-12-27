@@ -61,7 +61,8 @@ import {
 } from '../../../internal/native-event-relay.js';
 import {
   autocorrectConverter,
-  trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+  trueDefaultSpellcheckConverter as spellcheckConverter,
+  declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -138,8 +139,8 @@ class LyraPhoneInputBase extends LyraElement<LyraPhoneInputEventMap> {}
  * form value, and submission. `autofocus` targets the real native telephone input.
  *
  * Host aria-describedby targets supplement local hint/error guidance on the telephone input,
- * including live target changes, reconnect, and adoption. Removing default-country safely uses
- * the existing country fallback while retaining null property readback. Explicit countryLabel,
+ * including live target changes, reconnect, and adoption. Removing default-country uses the
+ * existing country fallback and restores the empty default. Explicit countryLabel,
  * incompleteText, and invalidText values win over locale strings; removing those copy attributes
  * restores their English property defaults and localized presentation. Empty validation copy
  * retains a nonempty localized native error reason.
@@ -319,8 +320,8 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.requestUpdate('countries', previous);
   }
   /** Country selected when no explicit `country` has been set. */
-  @property({ attribute: 'default-country' }) defaultCountry = '';
-  @property() label = '';
+  @property({ attribute: 'default-country', converter: declaredDefaultConverter('') }) defaultCountry = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -342,14 +343,14 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** SSR slot-presence hint for label content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   /** Placeholder shown in the national-number input while it is empty. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`. The Web Awesome /
    *  Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a
    *  tag rename with no attribute rewrite.
@@ -374,7 +375,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   countryLabel = 'Country';
   private countryLabelAuthored = false;
   /** Accessible-name override for the telephone input. */
-  @property({ attribute: 'phone-label' }) phoneLabel = '';
+  @property({ attribute: 'phone-label', converter: declaredDefaultConverter('') }) phoneLabel = '';
   /** Validation message for a number that may still become valid with more digits. Explicit copy wins over locale strings; omission localizes.
    * @default 'This phone number is incomplete.'
    */
@@ -389,7 +390,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   private invalidTextAuthored = false;
   @property({ useDefault: true }) autocomplete = 'tel';
   @property({ attribute: 'inputmode', useDefault: true }) override inputMode: string = 'tel';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Lowercase mapped IDLs that delegate to the camel-case native spellings. */
   get inputmode(): string {
     return this.inputMode;
@@ -430,7 +431,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the internal `<input>`'s own `autocapitalize`. Empty string omits the attribute,
    *  leaving the browser's own default behavior. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native editing-assistance state forwarded as canonical `autocorrect="on"|"off"`. Reads are
    * boolean; writes accept the boolean IDL and the `'on'`/`'off'` vocabulary.

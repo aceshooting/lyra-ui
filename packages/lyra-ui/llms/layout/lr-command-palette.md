@@ -12,8 +12,8 @@ dismissal, ref-counted document scroll lock).
 
 Closing returns focus to the element that held it when the palette opened, including an opener the host re-shows only after the close.
 
-Hotkeys share last-connected eligible ownership with `lr-app-rail` in the same window. Removing the
-`hotkey` attribute disables the chord, and key-less browser autofill events are ignored. Non-ASCII
+Hotkeys share last-connected eligible ownership with `lr-app-rail` in the same window. An empty
+`hotkey` switches the chord off, removing the attribute restores `mod+k`, and key-less browser autofill events are ignored. Non-ASCII
 layout keys may match a single ASCII letter/digit chord through `event.code`; printed ASCII keys
 remain authoritative.
 

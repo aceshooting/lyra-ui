@@ -12,7 +12,7 @@ import { hostAriaLabel } from '../../internal/a11y.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { collectionSupport } from '../../internal/collection-snapshot.js';
-import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter } from '../../internal/converters.js';
+import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter, declaredDefaultConverter } from '../../internal/converters.js';
 import { relayNativeEvent } from '../../internal/native-event-relay.js';
 import { emitValueEvents } from '../../internal/value-events.js';
 import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../internal/request-commit.js';
@@ -87,7 +87,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze(['lr-input', 'lr-change', 'lr-change-request']);
   /** Visible field label; the label slot takes precedence. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Whether the `label` renders on screen; `hidden` keeps it as the accessible name.
    * @attr label-display
    * @default 'visible' */
@@ -104,9 +104,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Field guidance; the hint slot takes precedence. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Validation guidance; the error slot takes precedence. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Empty display text; omission localizes Select, while an explicit empty string stays empty. */
   @property() placeholder?: string;
   /** Host naming override, taking precedence over labels and external aria-labelledby. */
@@ -148,13 +148,13 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Native autocomplete guidance for the optional filter input. */
   @property({ useDefault: true }) autocomplete = 'off';
   /** Native input keyboard hint for the optional filter. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
   /** Native enter-key hint for the optional filter. */
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Native spellchecking for the optional filter. */
   @property({ converter: pickerSpellcheckConverter, useDefault: true }) override spellcheck = false;
   /** Native capitalization guidance for the optional filter. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private autocorrectValue = true;
   /** Native autocorrection guidance for the optional filter; HTML accepts on/off. Reads are
    * boolean. Writes accept Web Awesome's boolean IDL and Shoelace's string vocabulary:

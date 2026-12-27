@@ -52,7 +52,7 @@ import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } 
 import type { LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { advanceViewerSearchIndex, sameViewerSearchDetail, viewerSearchDetail } from '../../../internal/viewer-search.js';
-import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { attributeOf, nodeTypeOf, parentNodeOf, shadowRootHostOf } from '../../../internal/safe-dom-read.js';
@@ -338,7 +338,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   static override styles = [LyraElement.styles, terminalTokens, agentActionButtonStyles, styles, srOnly];
 
   /** Text that replaces the buffer whenever it changes; use `write()` to append instead. */
-  @property() content = '';
+  @property({ converter: declaredDefaultConverter('') }) content = '';
   /** Line-count scrollback buffer limit. NaN/negative/oversized (e.g. `Infinity`) normalize to a
    *  1..10,000 range. Retained text is additionally limited to 2,000,000 UTF-16 units, each line
    *  to 20,000 scalar columns, and each write/content commit to 1,000,000 input UTF-16 units.
@@ -356,12 +356,12 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Shows a download button that saves the buffer text as a file. Reflects to the `downloadable` attribute. */
   @property({ type: Boolean, reflect: true }) downloadable = false;
   /** File name used for the downloaded buffer text; empty uses `terminal.log`. */
-  @property() filename = 'terminal.log';
+  @property({ converter: declaredDefaultConverter('terminal.log') }) filename = 'terminal.log';
   /** Announces newly written output to assistive technology through a live region. */
   @property({ type: Boolean, attribute: 'announce-output' }) announceOutput = false;
   /** Accessible name for the nested `role="log"`; a non-empty host `aria-label` is forwarded,
    *  while an empty value falls back to the localized terminal-purpose label. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
   /** Last caller-assigned array: a parent re-committing the same binding is not a change. */
   private lastHighlightsInput: unknown = this._highlights;

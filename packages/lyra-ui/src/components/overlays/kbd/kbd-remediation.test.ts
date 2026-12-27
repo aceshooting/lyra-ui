@@ -8,7 +8,7 @@ it('safely removes keys and restores later shortcut rendering', async () => {
   const el = await fixture<LyraKbd>(html`<lr-kbd keys="Ctrl+K"></lr-kbd>`);
   el.removeAttribute('keys');
   await el.updateComplete;
-  expect(el.keys === null).to.be.true;
+  expect(el.keys).to.equal('');
   expect(el.shadowRoot!.querySelectorAll('[part="key"]').length).to.equal(0);
   el.keys = '';
   await el.updateComplete;

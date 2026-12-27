@@ -67,8 +67,8 @@ form-associated via the same `FormAssociated` mixin as `lr-textarea`. Ships the 
 `label`/`hint`/`errorText` form-control chrome as `lr-textarea`/`lr-select`, and the same
 `size` scale as `lr-select`/`lr-combobox`.
 
-Removing `label`, `hint`, `help-text`, or `error-text` omits that content while retaining native
-`null` property readback. Explicit empty strings remain empty. `lr-number-input` and
+Removing `label`, `hint`, `help-text`, or `error-text` omits that content; the property then
+reads `''`. Explicit empty strings remain empty. `lr-number-input` and
 `lr-native-time-input` share this behavior.
 
 The password reveal members and a settable `type` belong to `lr-input` alone. `lr-number-input`,

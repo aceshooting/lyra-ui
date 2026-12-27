@@ -19,8 +19,7 @@ panel's width and height, then return to their previous size on restore.
 
 **Properties:**
 
-- `label: string = ''` — header title; a removed attribute renders as absent while preserving
-  `null` readback. Supplied empty strings remain empty and later values recover normally.
+- `label: string = ''` — header title; a removed attribute restores `''`. Supplied empty strings remain empty and later values recover normally.
 - `headingLevel: LyraHeadingLevel | null = null` (reflected, attribute `heading-level`) —
   set `1`–`6` to include the visible label in the document outline, including while fullscreen.
   The label keeps its typography and tooltip. A native or ARIA heading in the `label` slot

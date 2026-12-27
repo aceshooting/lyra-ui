@@ -56,7 +56,7 @@ does not change a content-sized parent's sizing rule. In a shrink-to-fit composi
 the panel a definite or otherwise constrained available inline size. Preserve containment so the
 `layout="auto"` container query can continue following the viewer's width.
 
-Removing `query` clears matches while retaining null property readback. Before any match is active,
+Removing `query` clears matches; the property then reads `''`. Before any match is active,
 `searchPrevious()` selects the final match; later next/previous navigation wraps. Navigation may
 reopen the selected match’s ancestors while unrelated manual collapse remains intact.
 

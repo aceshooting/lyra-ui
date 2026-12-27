@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { fitIcon, lockClosedIcon, lockOpenIcon, minusIcon, plusIcon } from '../../../internal/icons.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -97,9 +98,9 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   /** Id of the `lr-flow-canvas` this cluster drives. Empty (the default) resolves to the nearest
    *  ancestor canvas -- the slotted-into-a-corner-slot case. Changing it at runtime re-resolves and
    *  re-subscribes; a target that mounts later is picked up too. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   /** Accessible name of the control group when the host has no aria-label. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Layout axis of the button cluster. */
   @property({ reflect: true, converter: verticalOrientationConverter })
   orientation: LyraOrientation = 'vertical';

@@ -47,7 +47,7 @@ import type {
 import type { LyraPptxViewerEventMap } from '../pptx-viewer/pptx-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from '../notebook-viewer/notebook-viewer.class.js';
 import { styles } from './document-viewer.styles.js';
-import { optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -205,16 +205,16 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** Display name passed to the renderer and shown as the dialog's visible heading (the localized
    *  viewer label when blank). A host `aria-label` independently overrides the nested dialog's
    *  accessible name by attribute presence. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
 
   /** MIME type used for renderer dispatch. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type', converter: declaredDefaultConverter('') }) mimeType = '';
 
   /** Source URL passed to the renderer or fallback preview. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Application-provided PDF.js worker URL. Also applies when a renderer payload is supplied. */
-  @property({ attribute: 'worker-src' }) workerSrc = '';
+  @property({ attribute: 'worker-src', converter: declaredDefaultConverter('') }) workerSrc = '';
 
   /** Page fitting mode forwarded to fit-capable renderers such as `<lr-pdf-viewer>` (`'none'`,
    *  `'width'`, or `'page'`). When set, takes precedence over `payload.file.fit`; when unset,

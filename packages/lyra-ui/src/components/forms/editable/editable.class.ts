@@ -12,6 +12,7 @@ import {
   literalSetConverter,
   spellcheckConverter,
   trueDefaultBooleanConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
@@ -253,7 +254,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   };
 
   /** Placeholder text displayed when `value` is empty and forwarded to the internal editor. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
 
   /** Whether the element is currently displaying its editable `<input>` or `<textarea>`. */
   @property({ type: Boolean, reflect: true }) editing = false;
@@ -306,7 +307,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   /** Visible label text rendered above or beside the control. Hidden when unset and no `label` slot is provided. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** Controls whether the label renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    *  @attr label-display
@@ -321,10 +322,10 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text rendered below the control. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
 
   /** Validation or guidance error text rendered below the control. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** Explicit host `aria-label` forwarded onto the active preview or editor control. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
@@ -333,7 +334,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   @property({ converter: spellcheckConverter }) override spellcheck = true;
 
   /** Forwarded to the internal editor's native `autocapitalize` attribute; empty omits the attribute. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
 
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native editing-assistance state forwarded as `autocorrect="on"|"off"` when explicitly configured.

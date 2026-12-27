@@ -110,7 +110,7 @@ describe('lr-dashboard-grid property edges', () => {
     el.removeAttribute('row-height');
     el.removeAttribute('gap');
     await el.updateComplete;
-    expect(el.rowHeight).to.equal(null);
+    expect([el.rowHeight, el.gap]).to.deep.equal([80, 8]);
     expect(getComputedStyle(base).gridAutoRows).to.equal('80px');
     expect(getComputedStyle(base).columnGap).to.equal('8px');
   });

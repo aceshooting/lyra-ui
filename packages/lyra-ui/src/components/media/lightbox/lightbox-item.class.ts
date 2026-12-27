@@ -9,7 +9,7 @@ import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { playIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -105,22 +105,22 @@ export class LyraLightboxItem extends LyraElement {
   type: LyraLightboxItemType = 'image';
 
   /** URL of the full-size image or video. The trigger links to it, including in server-rendered HTML without client JavaScript. */
-  @property() src = '';
+  @property({ converter: declaredDefaultConverter('') }) src = '';
 
   /** Image sources for the full-size image, in `<img srcset>` format. */
-  @property() srcset = '';
+  @property({ converter: declaredDefaultConverter('') }) srcset = '';
 
   /** The `sizes` hint for `srcset`; a single `px` or `vw` length narrows the chosen candidate. */
-  @property() sizes = '';
+  @property({ converter: declaredDefaultConverter('') }) sizes = '';
 
   /** Alternative text for the full-size media. Defaults to the slotted thumbnail's `alt`. */
-  @property() alt = '';
+  @property({ converter: declaredDefaultConverter('') }) alt = '';
 
   /** Plain-text caption shown with the item in the lightbox (the `caption` slot is an alternative). */
-  @property() caption = '';
+  @property({ converter: declaredDefaultConverter('') }) caption = '';
 
   /** Thumbnail URL for the strip and the item itself when no `<img>` is slotted. */
-  @property() thumbnail = '';
+  @property({ converter: declaredDefaultConverter('') }) thumbnail = '';
 
   /** Intrinsic width of the full-size media in pixels. Pair with `height` to reserve space. */
   // numeric-guard-exempt: dimension() and the parent lightbox admit only finite positive sizes.

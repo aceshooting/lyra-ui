@@ -10,7 +10,7 @@ notation, honors grouping and digit options, and promotes an amount that rounds 
 prefix to share a scale across chart labels. `unitSeparator` (attribute `unit-separator`) defaults to a narrow no-break space
 and accepts an empty string. A missing unit or invalid prefix interval displays the fallback slot.
 
-Removing `currency` preserves the removal readback while formatting with the declared USD fallback.
+Removing `currency` restores the `'USD'` default.
 An explicitly blank currency also keeps its existing USD formatting fallback, and a later valid
 currency takes effect normally.
 

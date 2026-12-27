@@ -3,6 +3,7 @@ export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/chip/chip.class.js';
 export type {} from '../../forms/button/button.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
@@ -196,7 +197,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
    *  color; an unresolvable `entity.type` renders as its raw id in a neutral badge. */
   @property({ attribute: false }) types: readonly LyraNodeTypeStyle[] = [];
   /** Display label for `entity.communityId`'s chip; falls back to the raw id. */
-  @property({ attribute: 'community-label' }) communityLabel = '';
+  @property({ attribute: 'community-label', converter: declaredDefaultConverter('') }) communityLabel = '';
   /** Hides the built-in focus action, for pages with no graph. */
   @property({ type: Boolean, reflect: true, attribute: 'without-focus' })
   withoutFocus = false;

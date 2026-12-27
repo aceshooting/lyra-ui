@@ -36,7 +36,7 @@ import {
 import { DEFAULT_SCORE_THRESHOLDS, resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -230,7 +230,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
    *  attribute keeps the default score order. */
   @property({ converter: CHUNK_INSPECTOR_SORT }) sort: ChunkInspectorSort = 'score';
   /** Marks the chunk currently open in the viewer. */
-  @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
+  @property({ attribute: 'active-chunk-id', converter: declaredDefaultConverter('') }) activeChunkId = '';
   /** Row count above which rendering switches to the internal virtual list. */
   @property({ converter: blankNumberConverter(50), attribute: 'virtualize-at' }) virtualizeAt = 50;
   /**

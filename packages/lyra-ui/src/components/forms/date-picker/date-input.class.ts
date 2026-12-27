@@ -62,6 +62,7 @@ import {
   autocorrectConverter,
   spellcheckFromAttributeConverter as spellcheckConverter,
   blankNumberConverter,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import {
   DATE_INPUT_APPEARANCE as APPEARANCE,
@@ -450,7 +451,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    *  single override of `--lr-date-input-radius`, so a consumer setting that property directly
    *  still wins for a bespoke shape. */
   @property({ type: Boolean, reflect: true }) pill = false;
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -468,10 +469,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
-  @property() hint = '';
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Placeholder shown in the empty text input. A nonempty placeholder overrides the explicit date-format hint. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   /** Forwarded to the internal `<input>`'s own `spellcheck`. Defaults to `true`, matching the
    *  native element's own default. Uses {@link spellcheckConverter} rather than Lit's default
    *  presence-based `type: Boolean` converter -- see that converter's doc comment. A bare
@@ -481,7 +482,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the internal `<input>`'s own `autocapitalize`. Empty string omits the
    *  attribute (browser default). */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Native editing-assistance state forwarded as canonical `autocorrect="on"|"off"`. Reads are
    *  boolean; writes accept the boolean IDL and the `'on'`/`'off'` vocabulary.
@@ -495,9 +496,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.autocorrectState.set(next);
   }
   /** Forwarded to the internal date text input. Empty strings preserve the browser default. */
-  @property() autocomplete = '';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   /** Lowercase alias of {@link inputMode}. */
   declare inputmode: string;
   /** Lowercase alias of {@link enterKeyHint}. */
@@ -508,7 +509,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    *  host-level `aria-label` so a plain-markup consumer gets ARIA-name
    *  forwarding without setting a JS property. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  @property() override locale = '';
+  @property({ converter: declaredDefaultConverter('') }) override locale = '';
   private _dateFormat: LyraDateInputFormat = 'auto';
   /** Editable date order and separators. `auto` follows the locale. The explicit patterns use
    * locale digits and keep the calendar language and ISO form value. Unsupported values use `auto`.
@@ -547,7 +548,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** Place the nested range calendar's preset list above the calendar or at its inline start. The popup
    * widens for a start column only while at least one preset can render. */
-  @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
+  @property({ attribute: 'presets-placement', converter: declaredDefaultConverter('top') }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
   /** Allows omitted `start` and/or `end` preset bounds to remain open when `min`/`max` are unset. */
   @property({ type: Boolean, attribute: 'allow-open-bounds', reflect: true }) allowOpenBounds = false;
   /** Whether clicking a quick-range preset commits immediately (`immediate`, default) or stages an
@@ -589,11 +590,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   withWeekNumbers = false;
   /** Dates to disable: a comma/space-separated string of ISO dates, or an array of ISO strings or `Date` objects.
    * The first 10,000 entries count; entries that are not days in years 0000-9999 are ignored. */
-  @property({ attribute: 'disabled-dates' })
+  @property({ attribute: 'disabled-dates', converter: declaredDefaultConverter('') })
   disabledDates: LyraDatePickerDisabledDates = '';
   /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
    * From script, a single integer `0`-`6` or an array of names or digits also works; any other non-string value disables nothing. */
-  @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
+  @property({ attribute: 'disabled-days-of-week', converter: declaredDefaultConverter('') }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
   /** Optional JavaScript renderer for individual calendar-day content. */
@@ -610,10 +611,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   @property({ converter: pageByConverter, attribute: 'page-by', reflect: true })
   pageBy: LyraDatePickerPageBy = 'months';
   /** IANA reporting zone for instant accessors, today and preset anchors. Empty uses the browser zone. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
 
   /** ISO date (`YYYY-MM-DD`) that overrides what counts as today; empty uses the system date. */
-  @property({ reflect: true }) today = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) today = '';
   /** Gap in pixels between the field and the calendar popover. */
   // numeric-guard-exempt: normalized via finiteNumber() in date-input-popup-controller.ts.
   @property({ converter: blankNumberConverter(0), reflect: true }) distance = 0;
@@ -649,7 +650,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * including the built-in English label or an empty string, wins verbatim.
    * @default ''
    */
-  @property({ attribute: 'clear-label' })
+  @property({ attribute: 'clear-label', converter: declaredDefaultConverter('') })
   clearLabel = '';
   private clearLabelAuthored = false;
 
@@ -657,7 +658,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * including the built-in English label or an empty string, wins verbatim.
    * @default ''
    */
-  @property({ attribute: 'open-label' })
+  @property({ attribute: 'open-label', converter: declaredDefaultConverter('') })
   openLabel = '';
   private openLabelAuthored = false;
 
@@ -665,7 +666,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * including the built-in English label or an empty string, wins verbatim.
    * @default 'Choose date'
    */
-  @property({ attribute: 'dialog-label' })
+  @property({ attribute: 'dialog-label', converter: declaredDefaultConverter('Choose date') })
   dialogLabel = 'Choose date';
   private dialogLabelAuthored = false;
 
@@ -783,6 +784,18 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       if (ownershipChanged) instance.requestUpdate();
     });
     return attributes;
+  }
+
+  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+    super.attributeChangedCallback(name, oldValue, newValue);
+    if (newValue !== null) return;
+    // The converter restores the English default; removal also relinquishes authored copy, so the
+    // label is localized again.
+    if (name === 'clear-label') this.clearLabelAuthored = false;
+    else if (name === 'open-label') this.openLabelAuthored = false;
+    else if (name === 'dialog-label') this.dialogLabelAuthored = false;
+    else return;
+    this.requestUpdate();
   }
 
   constructor() {

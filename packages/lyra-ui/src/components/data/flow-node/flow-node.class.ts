@@ -19,7 +19,7 @@ import {
   flowStatusVariantPaint,
   snapshotFlowHandles,
 } from '../../../internal/flow-model.js';
-import { omittedEmptyStringConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { omittedEmptyStringConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import {
   writeOptionalSize,
@@ -139,12 +139,12 @@ export class LyraFlowNode extends LyraElement {
   @property({ attribute: 'data-node-type', reflect: true, converter: omittedEmptyStringConverter })
   flowType = '';
   /** Visible card heading. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
   /** Semantic level of the visible `heading`. `none` (the default) keeps it plain text, as cards
    *  inside a canvas usually are; `1`-`6` expose it as a heading at that level, for a standalone
    *  card in a document outline. Invalid untyped values resolve to the default `none`. A blank or
    *  whitespace-only `heading` is never exposed as a heading. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('none') }) headingLevel: LyraHeadingLevel = 'none';
   private _status: LyraToolStatus | null = null;
   /** Canonical tool lifecycle status. Invalid runtime/attribute values normalize to null. */
   @property({ reflect: true })
@@ -160,15 +160,15 @@ export class LyraFlowNode extends LyraElement {
   /** Determinate progress percentage (0-100) shown as `[part="progress"]`; null hides the bar. */
   @property({ converter: blankNumberConverter(null) }) progress: number | null = null;
   /** Text appended to the status line. */
-  @property({ attribute: 'status-detail' }) statusDetail = '';
+  @property({ attribute: 'status-detail', converter: declaredDefaultConverter('') }) statusDetail = '';
   /** Host-defined state refining `status` (for example `skipped`), painted from
    *  `--lr-flow-status-<variant>-color` with the `status` color as fallback. Only a lowercase key
    *  of 1-64 characters (`a-z`, `0-9`, `-`, starting with a letter) applies; anything else, or no
    *  `status`, renders the built-in status alone. */
-  @property({ attribute: 'status-variant' }) statusVariant = '';
+  @property({ attribute: 'status-variant', converter: declaredDefaultConverter('') }) statusVariant = '';
   /** Localized name that replaces the built-in status name in the status chip; whitespace-only
    *  text keeps the built-in name. Shown only while `status` is set. */
-  @property({ attribute: 'status-label' }) statusLabel = '';
+  @property({ attribute: 'status-label', converter: declaredDefaultConverter('') }) statusLabel = '';
   /** Elapsed run time in milliseconds, formatted into the status line. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.
   @property({ converter: blankNumberConverter(null), attribute: 'duration-ms' }) durationMs: number | null = null;

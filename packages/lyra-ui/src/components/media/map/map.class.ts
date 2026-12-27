@@ -4,7 +4,7 @@ import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
@@ -744,7 +744,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Turns `anchor-body` into a non-scrolling flex column so a slotted card fills and scrolls itself. */
   @property({ type: Boolean, attribute: 'anchor-fill', reflect: true }) anchorFill = false;
   /** Native map construction trigger (`'visible'`, `'idle'`, `'eager'`, or `'interaction'`). */
-  @property() initialization: LyraMapInitialization = 'visible';
+  @property({ converter: declaredDefaultConverter('visible') }) initialization: LyraMapInitialization = 'visible';
   /** Optional delay in milliseconds before `initialization="interaction"` constructs automatically. */
   // numeric-guard-exempt: normalized via finiteDuration() in map-engine-connection.ts.
   @property({ converter: blankNumberConverter(undefined), attribute: 'initialization-delay' }) initializationDelay?: number;
@@ -827,7 +827,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Point markers rendered over the map (first 2,000 entries inspected). */
   @property({ attribute: false }) markers: readonly LyraMapMarker[] = [];
   /** Explicit marker ID highlighted as the current location. */
-  @property({ attribute: 'selected-marker-id' }) selectedMarkerId = '';
+  @property({ attribute: 'selected-marker-id', converter: declaredDefaultConverter('') }) selectedMarkerId = '';
 
   /** Focuses a rendered marker by explicit ID without moving the camera or toggling popups. */
   focusMarker(id: string): boolean { return this.session.markers.focusMarker(id); }
@@ -918,7 +918,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Enables the secondary-click/context-menu coordinate action menu. */
   @property({ type: Boolean, attribute: 'coordinate-menu' }) coordinateMenu = false;
   /** Optional external maps URL template with `{lat}` and `{lng}` placeholders. */
-  @property({ attribute: 'maps-url-template' }) mapsUrlTemplate = '';
+  @property({ attribute: 'maps-url-template', converter: declaredDefaultConverter('') }) mapsUrlTemplate = '';
 
   /** Enables coordinate picking via pointer click or the localized center-pick button. */
   @property({ type: Boolean, attribute: 'pick-mode' })

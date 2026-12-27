@@ -12,7 +12,7 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { finiteDuration, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
 import { formatMediaTime } from '../../../internal/media-time.js';
 import { styles } from './push-to-talk.styles.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedFrame, OwnedInterval, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { deferClick } from '../../../internal/deferred-click.js';
@@ -199,9 +199,9 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
    * A stream-only take requests one-second chunks unless timeslice-ms specifies a positive interval. */
   @property({ type: Boolean, attribute: 'stream-only' }) streamOnly = false;
   /** Recording MIME type passed to `MediaRecorder`; empty picks the first supported of WebM/Opus, WebM or MP4. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type', converter: declaredDefaultConverter('') }) mimeType = '';
   /** Input device id requested exactly from `getUserMedia`; empty uses the browser's default microphone. */
-  @property({ attribute: 'device-id' }) deviceId = '';
+  @property({ attribute: 'device-id', converter: declaredDefaultConverter('') }) deviceId = '';
   /** Additional audio constraints (`echoCancellation`, …). `deviceId` has one authority: the
    *  top-level `deviceId` property. */
   @property({ attribute: false }) audioConstraints?: PushToTalkAudioConstraints;

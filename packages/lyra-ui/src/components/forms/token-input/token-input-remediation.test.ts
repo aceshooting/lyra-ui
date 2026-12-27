@@ -36,7 +36,7 @@ describe('token input attribute removal', () => {
     ['hint', 'hint', '[part="hint"]'],
     ['error-text', 'errorText', '[part="error"]'],
   ] as const) {
-    it(`renders after removing ${attribute} while preserving null readback and later values`, async () => {
+    it(`renders after removing ${attribute} while restoring the empty default and later values`, async () => {
       const field = await fixture<LyraTokenInput>(html`<lr-token-input></lr-token-input>`);
       field.setAttribute(attribute, 'Guidance');
       await field.updateComplete;
@@ -44,7 +44,7 @@ describe('token input attribute removal', () => {
       field.removeAttribute(attribute);
       const error = await field.updateComplete.then(() => '', (reason: Error) => reason.message);
       expect(error).to.equal('');
-      expect(field[property]).to.equal(null);
+      expect(field[property]).to.equal('');
       expect(field.shadowRoot!.querySelector<HTMLElement>(selector)!.hidden).to.equal(true);
       field.setAttribute(attribute, '');
       await field.updateComplete;

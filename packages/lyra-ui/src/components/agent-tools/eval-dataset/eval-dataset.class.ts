@@ -26,7 +26,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { getCollator, getListFormat, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
-import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
 import type { ChipSelectDetail } from '../../overlays/chip/chip.class.js';
 import type { LyraFileInputEventMap } from '../../media/file-input/file-input.class.js';
@@ -522,7 +522,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   /** Native autocomplete hint forwarded to the built-in search input while `searchable`. An empty
    *  string (the default) leaves the browser default in effect. */
-  @property() autocomplete = '';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
 
   /** Whether the browser spellchecks the built-in search input. Defaults to `true`; the literal
    *  `spellcheck="false"` attribute is deliberately parsed as false instead of as a presence-based
@@ -530,7 +530,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   @property({ converter: spellcheckConverter }) override spellcheck = true;
 
   /** Native capitalization hint forwarded to the built-in search input while `searchable`. */
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
 
   /** Native autocorrection of the built-in search input while `searchable`. Unset (`null`) by
    *  default, which leaves it to the browser and reads back as `true`.
@@ -548,15 +548,15 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   /** Native virtual-keyboard input-mode hint forwarded to the built-in search input while
    *  `searchable`. */
-  @property({ attribute: 'inputmode' }) override inputMode = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
 
   /** Native virtual-keyboard enter-key hint forwarded to the built-in search input while
    *  `searchable`. */
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
 
   /** Forwarded to the internal `<lr-file-input>`'s own `accept` (native-file-input-style pattern,
    *  e.g. `'.json,.csv'`). Empty (the default) accepts any file type. */
-  @property() accept = '';
+  @property({ converter: declaredDefaultConverter('') }) accept = '';
 
   /** Forwarded to the internal `<lr-export-button>`'s own `formats`. */
   @property({ attribute: false }) exportFormats: readonly LyraExportFormatOption[] = ['csv', 'json'];

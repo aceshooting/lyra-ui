@@ -211,7 +211,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   @property() heading?: string;
   /** Semantic level of the visible toolbar heading. Use `none` to keep the visual heading text
    *  without exposing it to heading navigation. Invalid untyped values resolve to the default `none`. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('none') }) headingLevel: LyraHeadingLevel = 'none';
   /** Marks a prompt run as in progress and disables the run action. Reflects to the `running` attribute. */
   @property({ type: Boolean, reflect: true }) running = false;
   /** Disables editing, reordering, version, save and run controls. Reflects to the `disabled` attribute. */
@@ -223,7 +223,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   private readonly autocorrectHint = new AutocorrectHint(this, '');
   /** Native editing-assistance attributes forwarded to the message textarea and variable inputs. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
-  @property() override autocapitalize = '';
+  @property({ converter: declaredDefaultConverter('') }) override autocapitalize = '';
   /** Native autocorrection of the message textarea and variable inputs. Unset (`null`) by default,
    *  which leaves it to the browser and reads back as `true`.
    *  @default true */

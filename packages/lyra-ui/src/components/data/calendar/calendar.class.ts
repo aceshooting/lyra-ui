@@ -5,7 +5,7 @@ import { html, isServer, nothing, type PropertyValues, type TemplateResult } fro
 import { repeat } from 'lit/directives/repeat.js';
 import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
@@ -251,6 +251,9 @@ const CALENDAR_YEAR_DAY_MODE = literalSetConverter<LyraCalendarYearDayMode>(['de
  *  instead of a parallel string union. */
 export type LyraCalendarFirstDayOfWeek = LyraDatePickerFirstDayOfWeek;
 
+/** The first day (`YYYY-MM-DD`) of this browser's current month. */
+const currentMonth = (): string => formatISO(new Date()).slice(0, 7) + '-01';
+
 /** `<lr-calendar>` — responsive calendar with month, agenda, and year views.
  *
  * Month-view event markers are real buttons inside each focusable gridcell, so
@@ -401,13 +404,13 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   /** Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) events: readonly CalendarEvent[] = [];
   /** Selected date as an ISO `YYYY-MM-DD` string; empty when no date is selected. Activating a day sets it. */
-  @property() value = '';
+  @property({ converter: declaredDefaultConverter('') }) value = '';
   /** Earliest navigable and selectable ISO `YYYY-MM-DD` date. Blank, unparseable, or reversed bounds leave the lower limit unset. */
-  @property({ reflect: true }) min = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) min = '';
   /** Latest navigable and selectable ISO `YYYY-MM-DD` date. Blank, unparseable, or reversed bounds leave the upper limit unset. */
-  @property({ reflect: true }) max = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) max = '';
   /** Visible month or year as an ISO day (attribute `view-date`). Defaults to the first day of the current month. */
-  @property({ attribute: 'view-date' }) viewDate: string = formatISO(new Date()).slice(0, 7) + '-01';
+  @property({ attribute: 'view-date', converter: { fromAttribute: (value) => value ?? currentMonth() } }) viewDate: string = currentMonth();
   /** Displayed Gregorian year, derived from `viewDate`. Setting a year from 0 to 9999 changes
    *  `viewDate` to January 1 of that year. Invalid and blank writes are ignored.
    *  @default new Date().getFullYear()
@@ -438,7 +441,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   @property({ attribute: 'year-day-mode', reflect: true, converter: CALENDAR_YEAR_DAY_MODE })
   yearDayMode: LyraCalendarYearDayMode = 'default';
   /** First day of the week: `'auto'` (default) derives it from the effective locale; `'sun'` through `'sat'` pins it explicitly. */
-  @property({ attribute: 'first-day-of-week' })
+  @property({ attribute: 'first-day-of-week', converter: declaredDefaultConverter('auto') })
   firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto';
   /** Optional JavaScript renderer for extra content under each month- or year-view day number, called with a
    *  copy of the day's `Date` and a {@link LyraCalendarDayContext}. Return `null`/`undefined` for

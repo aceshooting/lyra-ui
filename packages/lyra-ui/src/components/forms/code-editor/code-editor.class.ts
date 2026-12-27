@@ -49,6 +49,7 @@ import {
   blankNumberConverter,
   literalSetConverter,
   normalizeAutocorrect,
+  declaredDefaultConverter,
 } from '../../../internal/converters.js';
 import {
   lengthLimitConverter,
@@ -400,7 +401,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
 
   /** Visible label for the editor. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -419,11 +420,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting instructions shown below the editor. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /** Error shown below the editor and associated with its text field. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Native placeholder shown when the editor is empty. */
-  @property() placeholder = '';
+  @property({ converter: declaredDefaultConverter('') }) placeholder = '';
   private _readonly = false;
   /** Native read-only state forwarded to the textarea. Bars constraint validation as soon as it is
    *  written, so validity and `aria-invalid` never trail the reflected attribute by a render.
@@ -533,11 +534,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   /** Focuses the editor's textarea when it is first rendered, like the native `autofocus` attribute. */
   @property({ type: Boolean }) override autofocus = false;
   /** Native `title` tooltip text forwarded to the textarea; empty omits it. */
-  @property() override title = '';
-  @property() override autocapitalize = 'off';
-  @property() autocomplete = '';
-  @property({ attribute: 'inputmode' }) override inputMode = '';
-  @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
+  @property({ converter: declaredDefaultConverter('') }) override title = '';
+  @property({ converter: declaredDefaultConverter('off') }) override autocapitalize = 'off';
+  @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
+  @property({ attribute: 'inputmode', converter: declaredDefaultConverter('') }) override inputMode = '';
+  @property({ attribute: 'enterkeyhint', converter: declaredDefaultConverter('') }) override enterKeyHint = '';
   private readonly autocorrectState = new AutocorrectState(this, false);
   /** Native `autocorrect` toggle forwarded to the textarea as `on`/`off`; the attribute accepts `on`/`off`.
    *  Removing the attribute or writing `null` restores the `false` default.
@@ -560,7 +561,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   declare inputmode: string;
   declare enterkeyhint: string;
   /** An empty aria-label attribute clears the name. Whitespace alone uses the visible label or localized editor name. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
   /** The shared interaction flag behind `:state(user-*)`: an edit, a blur, a report or a submission attempt. */
   private get touched(): boolean {
     return this.hasInteracted;

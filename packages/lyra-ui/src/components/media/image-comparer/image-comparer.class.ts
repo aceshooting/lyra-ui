@@ -19,7 +19,7 @@ import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { horizontalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './image-comparer.styles.js';
-import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -124,9 +124,9 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   @property({ reflect: true, converter: IMAGE_COMPARER_ORIENTATION })
   orientation: LyraImageComparerOrientation = 'horizontal';
   /** Text shown for the before side when the `before` slot is empty. */
-  @property({ attribute: 'before-label' }) beforeLabel = '';
+  @property({ attribute: 'before-label', converter: declaredDefaultConverter('') }) beforeLabel = '';
   /** Text shown for the after side when the `after` slot is empty. */
-  @property({ attribute: 'after-label' }) afterLabel = '';
+  @property({ attribute: 'after-label', converter: declaredDefaultConverter('') }) afterLabel = '';
   /** A nonblank host label names the comparison and its range. Blank labels use the localized default. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 

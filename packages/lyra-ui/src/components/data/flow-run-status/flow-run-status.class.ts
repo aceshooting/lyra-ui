@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -99,7 +100,7 @@ export class LyraFlowRunStatus extends LyraElement {
   static override styles = [LyraElement.styles, styles, srOnly];
 
   /** Id of the target `lr-flow-canvas`; empty resolves to the nearest ancestor canvas. */
-  @property() for = '';
+  @property({ converter: declaredDefaultConverter('') }) for = '';
   private _decorations: FlowRunDecorations = Object.freeze({});
   private decorationsSource?: FlowRunDecorations;
   /** Detached, deeply frozen decoration snapshot, bounded to 10,000 keys and a finite nested-data
@@ -122,7 +123,7 @@ export class LyraFlowRunStatus extends LyraElement {
   @property({ type: Boolean, attribute: 'without-summary' }) withoutSummary = false;
 
   /** Accessible name of the summary strip; defaults to a localized label. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, shadowed floating strip. `'plain'` removes the border, background, shadow,
    *  padding and corner radius, so a summary strip dropped directly into a host toolbar that

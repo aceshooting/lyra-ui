@@ -17,7 +17,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraTranscriptFeed, LyraTranscriptEntry } from '../transcript-feed/transcript-feed.class.js';
 import type { AudioVisualizerState } from '../audio-visualizer/audio-visualizer.class.js';
 import type { LyraPushToTalk, LyraPushToTalkEventMap, PushToTalkAudioConstraints, PushToTalkMode } from '../push-to-talk/push-to-talk.class.js';
@@ -282,7 +282,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
 
   /** Stable identity forwarded to the transcript feed. Changing it resets finalized-entry
    *  announcement history so reused entry ids in a new session remain unambiguous. */
-  @property({ attribute: 'session-id' }) sessionId = '';
+  @property({ attribute: 'session-id', converter: declaredDefaultConverter('') }) sessionId = '';
   /** Transcript entries forwarded to the transcript feed. */
   @property({ attribute: false }) entries: readonly LyraTranscriptEntry[] = [];
   /** Mutes microphone capture and shows the unmute action; the host is told through `lr-mute-change`. Reflects to the `muted` attribute. */

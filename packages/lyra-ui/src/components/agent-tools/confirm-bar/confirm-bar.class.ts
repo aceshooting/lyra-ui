@@ -259,14 +259,14 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   static override styles = [LyraElement.styles, approvalArgumentsStyles, styles];
 
   /** Drives the default heading through the existing dialog keys. */
-  @property({ attribute: 'tool-name' }) toolName = '';
+  @property({ attribute: 'tool-name', converter: declaredDefaultConverter('') }) toolName = '';
 
   /** Free-form heading override for non-tool proposals. Wins over `toolName` when set. */
-  @property() heading = '';
+  @property({ converter: declaredDefaultConverter('') }) heading = '';
 
   /** Semantic level of `[part="heading"]`. The default `none` keeps it a plain label of the
    *  `role="group"`; `1`–`6` also exposes it to heading navigation at that level. */
-  @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
+  @property({ attribute: 'heading-level', converter: declaredDefaultConverter('none') }) headingLevel: LyraHeadingLevel = 'none';
 
   /** Shown read-only inside a collapsed `lr-details` + `lr-json-viewer` when defined, or as plain
    *  text when the viewer cannot be loaded. Approve waits until they can be shown. */

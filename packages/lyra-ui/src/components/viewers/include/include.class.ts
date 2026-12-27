@@ -4,7 +4,7 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import {
   resolveOwnerFetchTarget,
@@ -243,7 +243,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
    * An empty/falsy value is a no-op: no fetch, no events, existing content
    * untouched.
    */
-  @property({ reflect: true }) src = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) src = '';
 
   /**
    * Forwarded to `fetch(url, { mode })`. Deliberately defaults to

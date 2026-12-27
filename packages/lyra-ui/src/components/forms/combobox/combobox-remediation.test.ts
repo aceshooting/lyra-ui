@@ -129,14 +129,14 @@ for (const tag of ['lr-combobox', 'lr-select'] as const) {
   });
 
   for (const attribute of tag === 'lr-select' ? ['label', 'hint', 'help-text', 'error-text'] : ['label', 'hint', 'error-text']) {
-    it(`${tag} safely renders removed ${attribute} without changing null readback`, async () => {
+    it(`${tag} safely renders removed ${attribute} with the empty default`, async () => {
       const { el } = await mount();
       const property = attribute === 'error-text' ? 'errorText' : attribute === 'help-text' ? 'helpText' : attribute;
       el.setAttribute(attribute, 'Guidance');
       await settle(el);
       el.removeAttribute(attribute);
       await settle(el);
-      expect(Reflect.get(el, property)).to.equal(null);
+      expect(Reflect.get(el, property)).to.equal('');
       expect(el.shadowRoot!.textContent?.includes('Guidance')).to.equal(false);
       el.setAttribute(attribute, '');
       await settle(el);

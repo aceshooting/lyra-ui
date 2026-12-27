@@ -1,3 +1,4 @@
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -198,7 +199,7 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  * and `aria-label`/`accessibleLabel` is not, the grid's accessible name switches from the
  * localized default to `aria-labelledby` pointing at the visible label, mirroring
  * `<lr-checkbox-group>`'s identical `accessibleLabel`-wins-over-`aria-labelledby` precedence.
- * Removing a chrome text attribute hides its empty chrome without changing property readback.
+ * Removing a chrome text attribute hides its empty chrome and restores the empty default.
  * Host `aria-describedby` references describe the value-owning listbox before local error/hint
  * guidance; search retains its separate description ownership. Form reset clears interaction
  * state and restores the default value while required and custom validity constraints remain.
@@ -450,7 +451,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   /** Accessible name forwarded from the host to the internal emoji listbox. Omission falls back
    *  to the visible label or localized default; an explicitly empty host attribute stays empty. */
-  @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
 
   /** Visible placeholder of the search field. `undefined` (the default) uses the localized
    *  `emojiPickerSearchPlaceholder` string; a blank value, or a blank localized string, falls back
@@ -472,7 +473,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   /** Visible label content, rendered above the search/grid. Empty (the default) renders no label
    *  chrome at all -- see the class doc above for the full label/hint/error contract. */
-  @property() label = '';
+  @property({ converter: declaredDefaultConverter('') }) label = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -483,7 +484,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /** Supporting text rendered below the search/grid. */
-  @property() hint = '';
+  @property({ converter: declaredDefaultConverter('') }) hint = '';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -494,7 +495,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Validation-error text rendered below the hint. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   private readonly slotPresence = new SlotPresenceController(this);
   /** The shared interaction flag behind `:state(user-valid|user-invalid)`: a blur that leaves the

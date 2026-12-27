@@ -20,7 +20,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { closeIcon, expandIcon, iconFrame } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { TOOL_CALL_STATUSES, TOOL_STATUS_LABEL_KEY, toolStatusIcon, type ToolStatus } from '../tool-status.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './tool-result-dialog.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -215,7 +215,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** The tool's name, rendered prominently in the header. */
-  @property({ attribute: 'tool-name' }) toolName = '';
+  @property({ attribute: 'tool-name', converter: declaredDefaultConverter('') }) toolName = '';
 
   /**
    * The tool call's current lifecycle state — drives the header's status

@@ -13,8 +13,7 @@ editor's internal scroll extent instead of widening the page. The `Narrow RTL lo
 
 `form.reset()` restores the default value and pristine interaction feedback. Required and custom
 validity constraints remain; a required-empty editor is still invalid. Removing `label`, `hint`, or
-`error-text` treats the removed value as absent for rendering while retaining native
-attribute-removal property readback.
+`error-text` omits that content; the property then reads `''`.
 
 Host `aria-describedby` references resolve in the host root onto the native textarea before its
 local error/hint guidance. Target replacement, removal, reinsertion, unresolved IDs, reconnect, and

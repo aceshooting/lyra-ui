@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   defaultFileTypeMetadataRegistry,
   type LyraFileTypeIcon,
@@ -138,9 +138,9 @@ export class LyraFileIcon extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** MIME type used to resolve metadata. Also exposed as a `title` tooltip on the badge. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type', converter: declaredDefaultConverter('') }) mimeType = '';
   /** Optional filename used for fallback detection and badge-token selection with an empty or generic MIME type. */
-  @property() name = '';
+  @property({ converter: declaredDefaultConverter('') }) name = '';
   /** File size **in bytes**, shown alongside the label in `mode="label"` mode. `0` (the default)
    *  renders no size. Named `bytes`, not `size`: everywhere else in this library `size` names a tier
    *  on the shared size ladder, and a numeric byte count answering to the same property name is the
