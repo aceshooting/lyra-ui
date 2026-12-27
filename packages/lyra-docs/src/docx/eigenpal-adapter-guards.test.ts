@@ -434,10 +434,14 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
   let headOffset = 0;
   const pasted: { kind: 'prepared' | 'sync'; plain: string; html: string | null; at: [number, number] }[] = [];
   let usePrepared = true;
+  let engineQueue = Promise.resolve();
   Object.defineProperty(h.engine, 'surface', {
     configurable: true,
     value: {
-      session: { packageRevision: () => revision },
+      session: { packageRevision: () => revision, part: () => ({}) },
+      flushPendingInput() {},
+      preparedInputSettled: () => engineQueue,
+      activeScope: () => ({ kind: 'body' }),
       state: () => ({
         selection: { anchor: { paragraphId: 'p1', offset: anchorOffset }, head: { paragraphId: 'p1', offset: headOffset } },
         cellSelection: null,
@@ -451,6 +455,8 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
   });
   Object.assign(h.engine, { mountGeneration: 0 });
   const port = await openSubscribed(h);
+
+  const inserted = async () => { while (port.pendingInput!()) await port.pendingInput!(); };
 
   const makeClipboardEvent = (type: 'paste' | 'drop', entries: Record<string, string> | null) => {
     const event = new Event(type, { cancelable: true }) as Event & { clipboardData?: unknown; dataTransfer?: unknown };
@@ -529,10 +535,11 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     h.child.dispatchEvent(plainOnly);
     assert.equal(plainOnly.defaultPrevented, false);
 
-    // Ordinary HTML paste without docx fragment calls pasteRichPrepared synchronously after sync sanitization.
+    // Ordinary HTML paste without docx fragment is cleaned at once and inserted before the next task.
     const htmlPaste = makeClipboardEvent('paste', { 'text/plain': 'hi', 'text/html': '<svg></svg><p>hi</p>' });
     h.child.dispatchEvent(htmlPaste);
     assert.equal(htmlPaste.defaultPrevented, true);
+    await inserted();
     assert.equal(pasted.length, 1);
     assert.equal(pasted[0]!.kind, 'prepared');
     assert.equal(pasted[0]!.html?.includes('<svg'), false);
@@ -541,6 +548,7 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     usePrepared = false;
     const fallbackPaste = makeClipboardEvent('paste', { 'text/plain': 'fb', 'text/html': '<svg></svg><p>fb</p>' });
     h.child.dispatchEvent(fallbackPaste);
+    await inserted();
     assert.equal(pasted.length, 2);
     assert.equal(pasted[1]!.kind, 'sync');
 
@@ -558,6 +566,7 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     anchorOffset = 1; headOffset = 4; // The reader's own selection, away from the drop point.
     assert.equal(drop(h, dropDirty), true, 'the engine still sees the drop, so it can clear its drop caret');
     assert.equal(dropDirty.defaultPrevented, true);
+    await inserted();
     assert.equal(pasted.length, 3);
     assert.deepEqual(pasted[2]!.at, [7, 7], 'content lands at the drop point and the selected text stays');
     assert.equal(pasted[2]!.html?.includes('<svg'), false);
@@ -568,7 +577,8 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     h.child.dispatchEvent(fragPaste);
     assert.equal(fragPaste.defaultPrevented, true);
     assert(port.pendingInput!(), 'a save can wait for the paste');
-    while (port.pendingInput!()) await port.pendingInput!();
+    await assert.rejects(port.save(new AbortController().signal), 'bytes without the paste are not offered');
+    await inserted();
     assert.equal(pasted.length, 4);
 
     // A dropped fragment is inserted at its drop point too, after the async admission.
@@ -576,28 +586,48 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     const fragDropped = makeClipboardEvent('drop', { 'text/plain': 'frag', 'text/html': fragHtml });
     drop(h, fragDropped, 9);
     assert.equal(fragDropped.defaultPrevented, true);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await inserted();
     assert.deepEqual(pasted.pop()?.at, [9, 9]);
     assert.equal(pasted.length, 4);
 
-    // Drop with data-docx-fragment also enters async dispatchSanitizedHtml; changing revision discards stale paste.
+    // Drop with data-docx-fragment also enters async dispatchSanitizedHtml; a change of the document does not lose it.
     const fragDrop = makeClipboardEvent('drop', { 'text/plain': 'stale', 'text/html': fragHtml });
     drop(h, fragDrop);
     revision++;
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(pasted.length, 4, 'revision change cancels async paste commit');
+    await inserted();
+    assert.deepEqual(pasted.pop()?.at, [7, 7]);
 
-    // Moving selection cancels async paste commit.
+    // A caret that moves on does not take the paste with it, and stays where the reader put it.
     const movedPaste = makeClipboardEvent('paste', { 'text/plain': 'moved', 'text/html': fragHtml });
     h.child.dispatchEvent(movedPaste);
-    anchorOffset = 5;
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(pasted.length, 4, 'selection change cancels async paste commit');
+    anchorOffset = 5; headOffset = 5;
+    await inserted();
+    assert.deepEqual(pasted.pop()?.at, [7, 7]);
+    assert.deepEqual([anchorOffset, headOffset], [5, 5]);
+    assert.equal(pasted.length, 4);
+
+    // Plain text joins the queue only while something waits before it.
+    h.child.dispatchEvent(makeClipboardEvent('paste', { 'text/plain': 'first', 'text/html': fragHtml }));
+    const plainAfter = makeClipboardEvent('paste', { 'text/plain': 'second' });
+    h.child.dispatchEvent(plainAfter);
+    assert.equal(plainAfter.defaultPrevented, true);
+    await inserted();
+    assert.deepEqual(pasted.splice(4).map(({ plain, html }) => [plain, html === null]), [['first', false], ['second', true]]);
+
+    // Input that the engine queues itself is waited for once.
+    let release!: () => void;
+    engineQueue = new Promise(resolve => { release = resolve; });
+    const waiting = port.pendingInput!();
+    assert(waiting);
+    release();
+    await waiting;
+    assert.equal(port.pendingInput!(), null);
 
     // Empty plain text + stripped fragment HTML skips invokeSurfacePaste cleanly.
     const emptySanitized = makeClipboardEvent('paste', { 'text/plain': '', 'text/html': '<svg data-docx-fragment="1"></svg>' });
     h.child.dispatchEvent(emptySanitized);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await inserted();
+    assert.equal(port.takeLostInput!(), false, 'content that holds nothing safe is not a loss');
     assert.equal(pasted.length, 4);
 
     // Destroyed or readOnly ports ignore paste/drop.

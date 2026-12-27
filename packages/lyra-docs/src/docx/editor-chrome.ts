@@ -124,6 +124,11 @@ export function editorStatusText(
   return localize('docxEditorIdle');
 }
 
+/** Whether two snapshots show the same content. */
+export function sameRevision(a: Readonly<DocxSnapshot> | null, b: Readonly<DocxSnapshot> | null): boolean {
+  return a?.revision?.documentId === b?.revision?.documentId && a?.revision?.value === b?.revision?.value;
+}
+
 /** Dirty content worth confirming: an edited single page with no text, picture or table has nothing to lose. */
 export function hasUnsavedDocumentContent(
   snapshot: Readonly<DocxSnapshot> | null,

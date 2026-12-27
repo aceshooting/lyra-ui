@@ -63,15 +63,18 @@ function descendants(node: Node | undefined, uri: string, name: string, found: N
 const clip = (text: string) => clipText(text.trim(), LIMITS.text);
 
 /** Cached points (`c:strCache`/`c:numCache`) keyed by their declared index. A multi-level category
- * cache contributes only its first `c:lvl`, the leaf labels; outer grouping levels would overwrite them. */
-function points(reference: Node | undefined): Map<number, string> {
+ * cache contributes only its first `c:lvl`, the leaf labels; outer grouping levels would overwrite them.
+ * Null when a point lies beyond the limit. */
+function points(reference: Node | undefined): Map<number, string> | null {
   const values = new Map<number, string>();
   const multiLevel = descendants(reference, C, 'multiLvlStrCache')[0];
   const source = multiLevel ? child(multiLevel, C, 'lvl') : reference;
   for (const point of descendants(source, C, 'pt')) {
     const declared = point.attributes['idx'] ?? '';
-    if (!/^\d{1,9}$/.test(declared)) continue;
+    if (!/^\d+$/.test(declared)) continue;
     const index = Number(declared);
+    // Also an index far beyond the limit counts: without its point the chart would look complete.
+    if (index >= LIMITS.points) return null;
     const value = child(point, C, 'v');
     if (value) values.set(index, value.text);
   }
@@ -83,20 +86,23 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
   const root = tree(xml);
   if (!root || root.uri !== C || root.name !== 'chartSpace') return null;
   const chart = child(root, C, 'chart'), plot = child(chart, C, 'plotArea');
-  const group = plot?.children.find(entry => entry.uri === C && (BAR.has(entry.name) || LINE.has(entry.name)));
-  if (!group) return null;
+  // A plot that combines chart kinds keeps the placeholder too: only one of its groups could be painted.
+  const [group, ...others] = plot?.children.filter(entry => entry.uri === C && entry.name.endsWith('Chart')) ?? [];
+  if (!group || others.length || !(BAR.has(group.name) || LINE.has(group.name))) return null;
   const series = children(group, C, 'ser');
   // A chart over a limit keeps the placeholder: a part of its data would look like the whole.
   if (!series.length || series.length > LIMITS.series) return null;
   let count = 0;
-  const parsed = series.map((entry, index) => {
+  const parsed: { label: string; categories: Map<number, string>; values: Map<number, string> }[] = [];
+  for (const [index, entry] of series.entries()) {
     const label = clip(descendants(child(entry, C, 'tx'), C, 'v')[0]?.text ?? '') || String(index + 1);
     const categories = points(child(entry, C, 'cat'));
     const values = points(child(entry, C, 'val'));
+    if (!categories || !values) return null;
     for (const key of [...categories.keys(), ...values.keys()]) count = Math.max(count, key + 1);
-    return { label, categories, values };
-  });
-  if (!count || count > LIMITS.points) return null;
+    parsed.push({ label, categories, values });
+  }
+  if (!count) return null;
   const labels = Array.from({ length: count }, (_, index) =>
     clip(parsed.find(entry => entry.categories.has(index))?.categories.get(index) ?? String(index + 1)));
   const data = parsed.map(entry => Object.freeze({ label: entry.label, data: Object.freeze(Array.from({ length: count }, (_, index) => {

@@ -23,5 +23,6 @@ declare module '#lyra-docx-engine/store' {
   export const reviewItemKey: typeof import('@docx-editor.dev/core/store').reviewItemKey;
   export const commentPartNameOf: typeof import('@docx-editor.dev/core/store').commentPartNameOf;
   export const commentsExtendedPartNameOf: typeof import('@docx-editor.dev/core/store').commentsExtendedPartNameOf;
+  export const paragraphTextOf: typeof import('@docx-editor.dev/core/store').paragraphTextOf;
   export const stylesPartOf: typeof import('@docx-editor.dev/core/store').stylesPartOf;
 }

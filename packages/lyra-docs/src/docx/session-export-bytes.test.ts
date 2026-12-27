@@ -74,12 +74,25 @@ test('a save waits for an accepted paste and contains it', async () => {
   value(session.acknowledgeSaved(receipt));
   assert.equal(session.snapshot().dirty, false);
 
+  let lost = true;
+  engine.takeLostInput = () => { const was = lost; lost = false; return was; };
+  refusal(await session.save(), 'save-failed');
+  value(await session.save());
+
   paste = deferred<void>();
   const aborted = new AbortController(), canceled = session.save({ signal: aborted.signal });
-  aborted.abort(); paste.resolve(); paste = null;
+  assert.equal(session.snapshot().activity, 'saving');
+  refusal(await session.exportBytes(), 'busy');
+  // The paste is never ready: neither a canceled request nor a destroyed session waits for it.
+  aborted.abort();
   refusal(await canceled, 'aborted');
+  assert.equal(session.snapshot().activity, null, 'the session takes requests again');
+  const stale = session.save({ expectedRevision: session.snapshot().revision! });
+  f.emit('change');
+  paste.resolve(); paste = null;
+  refusal(await stale, 'stale-revision');
   paste = deferred<void>();
-  const destroyed = session.save();
-  session.destroy(); paste.resolve(); paste = null;
+  const destroyed = session.exportBytes();
+  session.destroy();
   refusal(await destroyed, 'destroyed');
 });

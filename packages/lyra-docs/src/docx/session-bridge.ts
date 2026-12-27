@@ -10,6 +10,7 @@ export interface InternalDocxSessionBridge {
   selectedImageElement(): HTMLElement | null;
   paragraphIndexes(): ReadonlyMap<string, number> | null;
   leaseActive(lease: DocxSelectionLease | null): boolean;
+  pendingInput(): boolean;
 }
 
 const bridges = new WeakMap<DocxSession, InternalDocxSessionBridge>();
@@ -41,6 +42,11 @@ export function internalDocxSelectedImageElement(session: DocxSession | null): H
 /** Component-only bridge for annotating painted body paragraphs. */
 export function internalDocxParagraphIndexes(session: DocxSession): ReadonlyMap<string, number> | null {
   return bridges.get(session)?.paragraphIndexes() ?? null;
+}
+
+/** Component-only: whether a paste or drop was accepted that is not in the document, and so not in its snapshot, yet. */
+export function internalDocxPendingInput(session: DocxSession | null): boolean {
+  return session ? bridges.get(session)?.pendingInput() ?? false : false;
 }
 
 /** Component-only bridge checking whether a retained selection lease is still active in the session. */

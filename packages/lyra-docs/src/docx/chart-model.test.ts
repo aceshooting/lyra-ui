@@ -50,6 +50,17 @@ test('series, points and text are bounded', () => {
   assert.equal(parseDocxChart(far), null);
 });
 
+test('a chart that could be painted only in part keeps the placeholder', () => {
+  const column = chartXml('column'), group = (kind: string) => /<c:(lineChart|barChart)>[\s\S]*<\/c:\1>/.exec(chartXml(kind as 'line'))![0];
+  const [bar, line] = [group('column'), group('line')];
+  for (const extra of [line, bar, line.replaceAll('lineChart', 'scatterChart')]) {
+    assert.equal(parseDocxChart(column.replace(bar, bar + extra)), null);
+    assert.equal(parseDocxChart(column.replace(bar, extra + bar)), null);
+  }
+  for (const idx of ['2000', '1000000000', '9'.repeat(400)]) for (const value of ['<c:v>1</c:v>', ''])
+    assert.equal(parseDocxChart(column.replace('<c:pt idx="2"><c:v>9</c:v></c:pt>', `<c:pt idx="2"><c:v>9</c:v></c:pt><c:pt idx="${idx}">${value}</c:pt>`)), null, idx);
+});
+
 test('chart placements skip chart-free documents, parse each chart part once and isolate a broken part', () => {
   const read = (bytes: Uint8Array) => { const result = store.readOoxmlPackage(bytes); assert(result.ok); return result.package; };
   const plain = read(representativeFixture()), main = plain.parts.get(plain.mainDocumentPart)!;

@@ -6,6 +6,27 @@ import { paints } from './lib/harness.mjs';
 export async function runEditorContracts(page, check, { createEditor, saveEditor }) {
   const host = id => page.locator(`#${id}`);
   const remove = id => page.evaluate(id => document.getElementById(id)?.remove(), id);
+  /** Clipboard markup with a document part inside, and `window.__pasteFragment()` in the page to paste it. */
+  const fragmentHtml = async (target, source) => {
+    await createEditor(target, source);
+    await target.locator(`#${source} .docx-pages`).click();
+    await target.keyboard.insertText('RichSample');
+    await target.waitForFunction(id => document.getElementById(id).snapshot()?.dirty, source);
+    const fragment = Buffer.from(await saveEditor(target, source)).toString('base64');
+    await target.evaluate(id => {
+      document.getElementById(id).remove();
+      window.__pasteFragment = (element, html, then, plain = 'Fallback') => {
+        const data = new DataTransfer();
+        data.setData('text/plain', plain);
+        if (html) data.setData('text/html', html);
+        const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true });
+        Object.defineProperty(event, 'clipboardData', { value: data });
+        element.querySelector('.docx-pages').dispatchEvent(event);
+        return then?.();
+      };
+    }, source);
+    return `<div data-docx-fragment="${fragment}" data-docx-fragment-end="open"><p>Fallback</p></div>`;
+  };
 
   await check('opening registers the deferred controls and charts load their painter', async () => {
     const id = 'contracts-chart';
@@ -347,14 +368,251 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
       const kept = await offline.locator(`#${id}`).evaluate(async element => {
         const before = element.snapshot();
         const result = await element.applyEdits([{ edit: { type: 'alignment', value: 'center' } }], { expectedRevision: before.revision });
-        const after = element.snapshot(), found = element.find('Keep me'), bytes = await element.exportBytes();
-        return { code: result.code, status: after.status, dirty: after.dirty, undo: after.commands.undo.enabled,
-          sameRevision: after.revision.value === before.revision.value, matches: found.ok && found.value.matches.length, exported: bytes.ok };
+        const after = element.snapshot(), count = () => element.find('Keep me').value?.matches.length, matches = count();
+        const undone = [(await element.execute('undo')).ok, count()], redone = [(await element.execute('redo')).ok, count()];
+        const bytes = await element.exportBytes(), opened = bytes.ok && await element.open(bytes.value);
+        return { code: result.code, status: after.status, dirty: after.dirty, matches, undone, redone,
+          sameRevision: after.revision.value === before.revision.value, reopened: [opened.ok, count()] };
       });
       assert.ok(refused > 0, 'The batch code was not requested');
-      assert.deepEqual(kept, { code: 'unsupported', status: 'ready', dirty: true, undo: true, sameRevision: true, matches: 1, exported: true });
+      assert.deepEqual(kept, { code: 'unsupported', status: 'ready', dirty: true, matches: 1, undone: [true, 0], redone: [true, 1],
+        sameRevision: true, reopened: [true, 1] });
+      const pasted = await offline.locator(`#${id}`).evaluate(async (element, html) => {
+        const code = await window.__pasteFragment(element, html, () => element.applyEdits(
+          [{ edit: { type: 'alignment', value: 'center' } }], { expectedRevision: element.snapshot().revision }).then(result => result.code));
+        const saved = await element.save(), opened = await element.open(saved.value.bytes);
+        return { code, opened: opened.ok, markers: element.find('RichSample').value?.matches.length };
+      }, await fragmentHtml(offline, 'contracts-offline-source'));
+      assert.deepEqual(pasted, { code: 'unsupported', opened: true, markers: 1 }, 'a paste before the batch');
     } finally {
       await offline.close();
     }
+  });
+
+  await check('every accepted paste and drop reaches the saved document, whatever follows it at once', async () => {
+    const html = await fragmentHtml(page, 'contracts-order-source');
+    for (const [name, expected] of [
+      ['twice', { markers: 2, text: 'AnchorRichSampleRichSample' }],
+      ['three times', { markers: 3, text: 'AnchorRichSampleRichSampleRichSample' }],
+      ['then ordinary content', { markers: 1, text: 'AnchorRichSampleOrdinary' }],
+      ['after ordinary content', { markers: 1, text: 'AnchorOrdinaryRichSample' }],
+      ['then plain text', { markers: 1, text: 'AnchorRichSamplePlain' }],
+      ['then typing', { markers: 1, text: 'AnchorRichSampleTyped' }],
+      ['then a batch', { markers: 1, text: 'AnchorRichSample' }],
+      ['then a command', { markers: 1, text: 'AnchorRichSample' }],
+      ['then another selection', { markers: 1, text: 'AnchorRichSample' }],
+      ['then a microtask', { markers: 2, text: 'AnchorRichSampleRichSample' }],
+      ['two exports', { markers: 2, text: 'AnchorRichSampleRichSample' }],
+    ]) {
+      const id = 'contracts-paste-order';
+      await createEditor(page, id);
+      await type(id, 'Anchor');
+      await paints(page);
+      const seen = await host(id).evaluate(async (element, { name, html }) => {
+        const paste = (markup, plain = 'Fallback') => window.__pasteFragment(element, markup, undefined, plain);
+        const results = [];
+        if (name === 'after ordinary content') paste('<svg></svg><span>Ordinary</span>', 'Ordinary');
+        paste(html);
+        if (name === 'twice' || name === 'three times' || name === 'two exports') paste(html);
+        if (name === 'three times') paste(html);
+        if (name === 'then ordinary content') paste('<svg></svg><span>Ordinary</span>', 'Ordinary');
+        if (name === 'then plain text') paste('', 'Plain');
+        if (name === 'then typing') element.querySelector('.docx-pages').dispatchEvent(new InputEvent('beforeinput',
+          { inputType: 'insertText', data: 'Typed', bubbles: true, cancelable: true, composed: true }));
+        if (name === 'then a batch') results.push((await element.applyEdits([{ edit: { type: 'alignment', value: 'center' } }],
+          { expectedRevision: element.snapshot().revision })).ok);
+        if (name === 'then a command') results.push((await element.execute({ type: 'alignment', value: 'center' })).ok);
+        if (name === 'then another selection') results.push(element.selectFragmentBlock(element.readFragment().value.blocks[0].id).ok);
+        if (name === 'then a microtask') { await Promise.resolve(); paste(html); }
+        const [saved, copy] = await Promise.all([element.save(), name === 'two exports' ? element.exportBytes() : null]);
+        // Two exports at once: one of them may answer that the editor is busy, but neither may leave a paste out.
+        const receipt = saved.ok ? saved.value.bytes : copy?.value;
+        if (!receipt) return { code: saved.code };
+        const opened = await element.open(receipt), fragment = element.readFragment();
+        return { results, opened: opened.ok, markers: element.find('RichSample').value?.matches.length,
+          text: fragment.value?.blocks.map(block => block.text).join('') };
+      }, { name, html });
+      assert.deepEqual(seen, { results: /batch|command|selection/u.test(name) ? [true] : [], opened: true, ...expected }, name);
+      await remove(id);
+    }
+  });
+
+  await check('a request that is aborted before the document is replaced keeps the document, its undo and export', async () => {
+    const id = 'contracts-abort-replace';
+    await createEditor(page, id);
+    await type(id, 'Keep me');
+    await page.waitForFunction(id => document.getElementById(id).snapshot()?.commands.undo.enabled, id);
+    const seen = await host(id).evaluate(async element => {
+      const bytes = (await element.exportBytes()).value, url = URL.createObjectURL(new Blob([bytes])), wrong = [];
+      const before = element.snapshot().revision;
+      const requests = {
+        bytes: signal => element.open(bytes, { signal }),
+        file: signal => element.open(new File([bytes], 'next.docx'), { signal }),
+        url: signal => element.openUrl(url, { signal }),
+        blank: signal => element.newDocument({ signal }),
+      };
+      for (const [kind, request] of Object.entries(requests)) for (const step of ['sync', 'microtask', 'after the call']) {
+        // Nothing asked the application yet when the download itself is canceled.
+        if (kind === 'url' && step === 'after the call') continue;
+        const abort = new AbortController();
+        const cancel = () => {
+          if (step === 'sync') abort.abort();
+          else if (step === 'microtask') queueMicrotask(() => abort.abort());
+        };
+        element.addEventListener('lr-before-open', cancel, { once: true });
+        const pending = request(abort.signal);
+        if (step === 'after the call') abort.abort();
+        const result = await pending;
+        element.removeEventListener('lr-before-open', cancel);
+        const now = element.snapshot(), exported = await element.exportBytes();
+        const state = [result.code, now?.status, now?.dirty, now?.commands.undo.enabled, now?.revision.value === before.value,
+          element.find('Keep me').value?.matches.length, exported.ok];
+        if (JSON.stringify(state) !== JSON.stringify(['aborted', 'ready', true, true, true, 1, true])) wrong.push([kind, step, ...state]);
+      }
+      // A listener that exports as soon as the new document is there still leaves one lr-ready, for that document.
+      const ready = [], note = event => { ready.push(event.detail.revision.documentId); };
+      const exportAtOnce = ({ detail: { snapshot } }) => {
+        if (snapshot?.status !== 'ready' || snapshot.revision.documentId === before.documentId) return;
+        element.removeEventListener('lr-change', exportAtOnce);
+        void element.exportBytes();
+      };
+      element.addEventListener('lr-ready', note);
+      element.addEventListener('lr-change', exportAtOnce);
+      const opened = await element.open(new File([bytes], 'next.docx'));
+      element.removeEventListener('lr-ready', note);
+      URL.revokeObjectURL(url);
+      return { wrong, opened: opened.ok, filename: element.filename, ready: ready.map(id => id === opened.value?.documentId) };
+    });
+    assert.deepEqual(seen, { wrong: [], opened: true, filename: 'next.docx', ready: [true] });
+    await remove(id);
+  });
+
+  await check('whatever a listener calls while a document is replaced, each document is announced once and the editor stays usable', async () => {
+    const id = 'contracts-replace-listeners';
+    await createEditor(page, id);
+    await type(id, 'Keep me');
+    await page.waitForFunction(id => document.getElementById(id).snapshot()?.dirty, id);
+    const wrong = await host(id).evaluate(async first => {
+      const bytes = (await first.exportBytes()).value, found = [];
+      const settle = async () => { for (let count = 0; count < 5; count++) await new Promise(resolve => { setTimeout(resolve); }); };
+      const actions = {
+        nothing: () => {}, snapshot: el => el.snapshot(), can: el => el.can('undo'), find: el => el.find('Keep me'),
+        edit: el => { const match = el.find('Keep').value?.matches[0]; if (match) el.replaceMatch(match.id, 'Hold'); },
+        exportBytes: el => { void el.exportBytes(); }, save: el => { void el.save(); }, focusEditor: el => { el.focusEditor(); },
+        readonly: el => { el.readonly = true; }, readonlyCan: el => { el.readonly = true; el.can('undo'); el.readonly = false; el.can('undo'); },
+        locale: el => { el.locale = 'fr'; }, abort: (_, abort) => { abort.abort(); }, remove: el => el.remove(),
+        move: el => { const { parentNode } = el; el.remove(); parentNode.append(el); },
+        open: (el, _, more) => { more.push(el.open(bytes)); }, damaged: (el, _, more) => { more.push(el.open(new Uint8Array([1, 2, 3, 4]))); },
+        blank: (el, _, more) => { more.push(el.newDocument()); },
+        openTwice: (el, _, more) => { more.push(el.open(bytes), el.open(bytes)); },
+      };
+      for (const when of ['before', 'new', 'ready']) for (const [action, act] of Object.entries(actions)) {
+        const el = document.createElement('lr-docx-editor'), problems = [];
+        first.parentNode.append(el);
+        await el.updateComplete;
+        const start = await el.open(bytes), old = start.value?.documentId;
+        const match = el.find('Keep me').value.matches[0];
+        el.replaceMatch(match.id, 'Keep me changed');
+        const abort = new AbortController(), more = [], ready = [];
+        let done = false, last = el.snapshot();
+        const listen = (type, name, matches = () => true) => {
+          el.addEventListener(type, event => { if (when === name && !done && matches(event.detail)) { done = true; act(el, abort, more); } });
+        };
+        el.addEventListener('lr-change', ({ detail }) => { last = detail.snapshot; });
+        el.addEventListener('lr-ready', ({ detail }) => { ready.push(detail.revision.documentId); });
+        listen('lr-before-open', 'before');
+        listen('lr-change', 'new', ({ snapshot }) => snapshot?.status === 'ready' && snapshot.revision.documentId !== old);
+        listen('lr-ready', 'ready');
+        const result = await el.open(bytes, { signal: abort.signal });
+        const others = [];
+        for (const one of more) others.push(await one);
+        await settle();
+        const opened = [result, ...others].filter(({ ok }) => ok).length;
+        if (!done) problems.push('no event');
+        if (ready.includes(old)) problems.push('the old document is ready again');
+        if (new Set(ready).size !== ready.length) problems.push('ready twice');
+        if (ready.length < opened) problems.push(`ready ${ready.length} of ${opened}`);
+        if (last !== el.snapshot() && el.snapshot()) problems.push('the last change is not the state');
+        if (when === 'before' && opened === 0 && !['remove', 'move'].includes(action)) {
+          if (el.find('Keep me changed').value?.matches.length !== 1 && action !== 'edit') problems.push('changes lost');
+          if (!el.snapshot()?.commands.undo.enabled) problems.push('undo lost');
+        }
+        // The same file again, after a reconnection without a change of data.
+        const { parentNode } = first;
+        el.remove();
+        parentNode.append(el);
+        await el.updateComplete;
+        el.readonly = false;
+        ready.length = 0;
+        const again = await el.open(bytes);
+        await settle();
+        if (!again.ok || ready.join() !== again.value.documentId || !(await el.exportBytes()).ok) problems.push(`again ${again.code} ${ready.length}`);
+        // A revision or match of an earlier document never applies to this one.
+        if (el.replaceMatch(match.id, 'Wrong').ok || el.applyEdits && (await el.exportBytes({ expectedRevision: start.value })).ok) problems.push('an old revision was accepted');
+        if (problems.length) found.push([when, action, result.code ?? 'ok', ...problems]);
+        el.remove();
+      }
+      return found;
+    });
+    assert.deepEqual(wrong, []);
+    await remove(id);
+  });
+
+  await check('a paste that is still prepared belongs to its document, whatever is called next', async () => {
+    const id = 'contracts-paste-orders';
+    const html = await fragmentHtml(page, 'contracts-paste-orders-source');
+    await createEditor(page, id);
+    const wrong = await host(id).evaluate(async (first, html) => {
+      const bytes = (await first.exportBytes()).value, found = [], count = el => el.find('RichSample').value?.matches.length;
+      const lateAbort = new AbortController();
+      const actions = {
+        // [what follows the paste, markers in the open document afterwards]
+        reopen: [el => el.open(bytes, {}), 1], blank: [el => el.newDocument(), 1],
+        reconnect: [async el => { const { parentNode } = el; el.remove(); parentNode.append(el); await el.updateComplete; return el.open(bytes); }, 0],
+        abortedSave: [async el => { const abort = new AbortController(), saved = el.save({ signal: abort.signal }); abort.abort(); const { code } = await saved; return { ok: code === 'aborted' }; }, 1],
+        lateAbort: [async el => { const saved = await el.save({ signal: lateAbort.signal }); lateAbort.abort(); return saved; }, 1],
+        saveTwice: [async el => { const [one, two] = await Promise.all([el.save(), el.save()]); return { ok: one.ok && two.code === 'busy' }; }, 1],
+        lockAndUnlock: [async el => { el.readonly = true; el.can('undo'); el.readonly = false; el.can('undo'); return el.exportBytes(); }, 1],
+        bold: [el => el.execute('bold'), 1],
+        boldWhileSaving: [async el => { const saved = el.exportBytes(), bold = await el.execute('bold'); return { ok: (await saved).ok && bold.code === 'busy' }; }, 1],
+      };
+      for (const [name, [act, markers]] of Object.entries(actions)) {
+        const el = document.createElement('lr-docx-editor');
+        first.parentNode.append(el);
+        await el.updateComplete;
+        await el.open(bytes);
+        el.focusEditor();
+        window.__pasteFragment(el, html);
+        const result = await Promise.race([act(el), new Promise(resolve => { setTimeout(resolve, 15_000, { ok: false, code: 'no answer' }); })]);
+        const saved = await el.exportBytes();
+        const seen = count(el);
+        // A replacement may be refused for the pending content, or go on without it; the content never moves to the next document.
+        const expected = ['reopen', 'blank'].includes(name) ? (result.ok ? 0 : 1) : markers;
+        if ((!result.ok && !['reopen', 'blank'].includes(name)) || !saved.ok || seen !== expected) found.push([name, result.ok, result.code, saved.code, seen]);
+        el.remove();
+      }
+      return found;
+    }, html);
+    assert.deepEqual(wrong, []);
+    await remove(id);
+  });
+
+  await check('a document that is not one, or an edit after the approval, keeps the document that is open', async () => {
+    const id = 'contracts-refused-replace';
+    await createEditor(page, id);
+    await type(id, 'Keep me');
+    await page.waitForFunction(id => document.getElementById(id).snapshot()?.dirty, id);
+    const seen = await host(id).evaluate(async element => {
+      const bytes = (await element.exportBytes()).value;
+      const damaged = await element.open(new Uint8Array([1, 2, 3, 4]));
+      const afterDamaged = [element.snapshot()?.status, element.find('Keep me').value?.matches.length];
+      const match = element.find('Keep me').value.matches[0];
+      let edited;
+      element.addEventListener('lr-before-open', () => { queueMicrotask(() => { edited = element.replaceMatch(match.id, 'Changed').ok; }); }, { once: true });
+      const late = await element.open(new File([bytes], 'next.docx'));
+      return { damaged: damaged.ok, afterDamaged, edited, late: late.code, changed: element.find('Changed').value?.matches.length };
+    });
+    assert.deepEqual(seen, { damaged: false, afterDamaged: ['ready', 1], edited: true, late: 'stale-revision', changed: 1 });
+    await remove(id);
   });
 }

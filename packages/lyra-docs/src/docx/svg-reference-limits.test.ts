@@ -5,19 +5,19 @@ import {
   MAX_SVG_USE_CLONES,
   MAX_SVG_USE_DEPTH,
   evaluateSvgReferenceCost,
-  extractSvgStyleFragmentIds,
   recordSvgElement,
   withinSvgReferenceLimits,
   type SvgNodeRecord,
 } from './svg-reference-limits.js';
+import { createSvgStyleMatcher, extractSvgStyleFragmentIds } from './svg-style-rules.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function parseSvg(body: string): { root: SvgNodeRecord; styleIds: string[] } {
+function parseSvg(body: string): { root: SvgNodeRecord; styleSheets: string[] } {
   const xml = `<svg xmlns="${SVG_NS}" xmlns:xlink="http://www.w3.org/1999/xlink">${body}</svg>`;
   const stack: SvgNodeRecord[] = [];
   const styleBuffers: string[][] = [];
-  const styleIds: string[] = [];
+  const styleSheets: string[] = [];
   let root: SvgNodeRecord | null = null;
   const parser = new SaxesParser({ xmlns: true });
   parser.on('opentag', node => {
@@ -27,19 +27,21 @@ function parseSvg(body: string): { root: SvgNodeRecord; styleIds: string[] } {
     stack.push(record);
     if (node.local.toLowerCase() === 'style') styleBuffers.push([]);
   });
-  parser.on('text', chunk => {
+  const styleText = (chunk: string) => {
     if (styleBuffers.length > 0) styleBuffers[styleBuffers.length - 1]!.push(chunk);
-  });
+  };
+  parser.on('text', styleText);
+  parser.on('cdata', styleText);
   parser.on('closetag', tag => {
     stack.pop();
     if (tag.local.toLowerCase() === 'style') {
-      styleIds.push(...extractSvgStyleFragmentIds(styleBuffers.pop()!.join('')));
+      styleSheets.push(styleBuffers.pop()!.join(''));
     }
   });
   parser.write(xml);
   parser.close();
   assert.ok(root);
-  return { root, styleIds };
+  return { root, styleSheets };
 }
 
 test('rejects direct, indirect and paint-server SVG reference cycles', () => {
@@ -57,8 +59,8 @@ test('rejects direct, indirect and paint-server SVG reference cycles', () => {
     ['filter cycle', '<defs><filter id="f"><feImage href="#f"/></filter></defs><rect filter="url(#f)"/>'],
   ] as const) {
     const parsed = parseSvg(body);
-    assert.equal(evaluateSvgReferenceCost(parsed.root, parsed.styleIds), Infinity, label);
-    assert.equal(withinSvgReferenceLimits(parsed.root, parsed.styleIds), false, label);
+    assert.equal(evaluateSvgReferenceCost(parsed.root, parsed.styleSheets), Infinity, label);
+    assert.equal(withinSvgReferenceLimits(parsed.root, parsed.styleSheets), false, label);
   }
 });
 
@@ -162,7 +164,7 @@ test('accounts for multi-token presentation attributes and non-NCName SVG2 IDs',
   assert.equal(evaluateSvgReferenceCost(numericFeImage.root), Infinity, 'numeric ID in feImage href="#1"');
 
   const unicodeStyle = parseSvg('<defs><filter id="α"><feImage href="#α"/></filter></defs><style>rect { filter: url(#α); }</style><rect/>');
-  assert.equal(evaluateSvgReferenceCost(unicodeStyle.root, unicodeStyle.styleIds), Infinity, 'Unicode ID in <style> url(#α)');
+  assert.equal(evaluateSvgReferenceCost(unicodeStyle.root, unicodeStyle.styleSheets), Infinity, 'Unicode ID in <style> url(#α)');
 
   const unicodeFill = parseSvg('<defs><pattern id="α"><rect fill="url(#α)"/></pattern></defs><rect fill="url(#α)"/>');
   assert.equal(evaluateSvgReferenceCost(unicodeFill.root), Infinity, 'Unicode ID in fill="url(#α)"');
@@ -186,8 +188,8 @@ test('strings, comments and ignored declarations never hide a reference from the
     + '<pattern id="p"><use href="#g3"/></pattern></defs>';
   const shapes = '<rect/>'.repeat(10);
   const refused = (body: string): boolean => {
-    const { root, styleIds } = parseSvg(defs + body);
-    return !withinSvgReferenceLimits(root, styleIds);
+    const { root, styleSheets } = parseSvg(defs + body);
+    return !withinSvgReferenceLimits(root, styleSheets);
   };
   assert.equal(refused(`<g fill="url(#p)">${shapes}</g>`), true);
   assert.equal(refused(`<g fill="url(#p)"><g fill="none">${shapes}</g></g>`), false);
@@ -210,13 +212,75 @@ test('strings, comments and ignored declarations never hide a reference from the
 
 test('a mask, clip or filter from a style sheet counts for containers as for shapes', () => {
   const refused = (tag: string, rects: number): boolean => {
-    const { root, styleIds } = parseSvg(`<style>.c{mask:url(#m)}</style><mask id="m">${'<rect/>'.repeat(rects)}</mask>${`<${tag} class="c"/>`.repeat(500)}`);
-    return !withinSvgReferenceLimits(root, styleIds);
+    const { root, styleSheets } = parseSvg(`<style>.c{mask:url(#m)}</style><defs><mask id="m">${'<rect/>'.repeat(rects)}</mask></defs>${`<${tag} class="c"/>`.repeat(500)}`);
+    return !withinSvgReferenceLimits(root, styleSheets);
   };
   for (const tag of ['rect', 'g', 'a', 'svg', 'switch', 'image']) {
     assert.equal(refused(tag, 500), true, tag);
     assert.equal(refused(tag, 5), false, tag);
   }
+});
+
+test('markers and clones that a style sheet paints cost what the same attributes cost', () => {
+  const cost = (css: string, body: string): number => {
+    const { root, styleSheets } = parseSvg(`<style>${css.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</style>${body}`);
+    return evaluateSvgReferenceCost(root, styleSheets);
+  };
+  const rects = (count: number) => '<rect/>'.repeat(count), path = `M0 0${' L1 1'.repeat(1000)}`;
+  const marker = `<defs><marker id="mk">${rects(500)}</marker></defs>`;
+  const clones = `<defs><pattern id="p"><g>${'<circle/>'.repeat(500)}</g></pattern><g id="sub">${rects(1000)}</g></defs><use href="#sub"/>`;
+  const markedClones = `${marker}<defs><g id="sub">${`<path d="M0 0${' L1 1'.repeat(200)}"/>`.repeat(10)}</g></defs><use href="#sub"/>`;
+  for (const [css, body] of [
+    ['path{marker-mid:url(#mk)}', `${marker}<path d="${path}"/>`],
+    ['svg{marker:url(#mk)}', `${marker}<g><path d="${path}"/></g>`],
+    ['path{--m:url(#mk);marker:var(--m)}', `${marker}<path d="${path}"/>`],
+    [`path{d:path("${path}");marker-mid:url(#mk)}`, `${marker}<path d="M0 0"/>`],
+    ['', `${marker}<path marker-mid="url(#mk)" style='d:path("${path}")'/>`],
+    ['use{fill:url(#p)}', clones], ['svg{fill:url(#p)}', clones], ['#sub>rect{fill:url(#p)}', clones], ['rect{fill:url(#p)}', clones],
+    ['use{marker-mid:url(#mk)}', markedClones],
+    // One pattern in another: ten shapes, each with ten shapes, five times over.
+    [[1, 2, 3, 4, 5].map(n => `#p${n - 1} rect{fill:url(#p${n})}`).join('') + '.top{fill:url(#p0)}',
+      `<defs>${[0, 1, 2, 3, 4, 5].map(n => `<pattern id="p${n}">${rects(10)}</pattern>`).join('')}</defs><circle class="top"/>`],
+    ['.c{mask:url(#m)} rect{mask:inherit}', `<defs><mask id="m">${'<circle/>'.repeat(500)}</mask></defs><g class="c">${rects(500)}</g>`],
+    ['svg{--m:url(#m)} rect{mask:var(--m)}', `<defs><mask id="m">${'<circle/>'.repeat(500)}</mask></defs><g>${rects(500)}</g>`],
+  ] as const) assert.equal(cost(css, body), Infinity, css || body.slice(-60));
+  // The same rules on pictures of a usual size.
+  assert.equal(cost('path{marker-mid:url(#mk)}', `<defs><marker id="mk"><path d="M0 0"/></marker></defs><path d="M0 0 L1 1"/>`), Infinity, 'the marker marks itself');
+  assert.ok(cost('.line{marker-mid:url(#mk)}', `<defs><marker id="mk"><path d="M0 0"/></marker></defs>${'<path class="line" d="M0 0 L1 1 L2 2"/>'.repeat(200)}`) < 5_000);
+});
+
+test('a rule counts for the elements that its selector can match, and for no others', () => {
+  // The pattern is over the limit as soon as one more shape than allowed uses it.
+  const defs = `<defs><pattern id="p">${'<circle/>'.repeat(9_000)}</pattern></defs>`;
+  const body = `${defs}<g id="a" class="x y">${'<rect class="r"/>'.repeat(12)}</g><g class="z"><g><path d="M0 0"/></g></g>`;
+  const refused = (css: string, picture = body): boolean => {
+    const { root, styleSheets } = parseSvg(`<style><![CDATA[${css}]]></style>${picture}`);
+    return !withinSvgReferenceLimits(root, styleSheets);
+  };
+  for (const selector of ['rect', '.r', '*', '#a rect', '.x.y .r', 'svg > g > rect', 'svg|rect', 'rect:hover', 'rect[class]', ':is(rect, path)', 'path, rect', 'rect + rect',
+    'g#a ~ rect', ':root rect', '.z, /* , */ .r', 'path:not(.a, .b), rect', 'rect::before'])
+    for (const [before, after] of [['', ''], ['<!-- ', ' -->'], ['--> ', ''], ['@media (width > 1px) { @supports (fill: red) {', '}}'], ['@import-like "x;{"; ', '']])
+      assert.equal(refused(`${before}${selector}{fill:url(#p)}${after}`), true, before + selector);
+  for (const css of ['path{fill:url(#p)}', '.z rect{fill:url(#p)}', 'rect.x{fill:url(#p)}', '#b rect{fill:url(#p)}', 'rect rect{fill:url(#p)}', ':root{--c:url(#p)}', '#a:root rect{fill:url(#p)}',
+    'rect{stroke:none}', '@font-face{font-family:a}', 'rect{color:red}', '', ';}', 'rect{fill:url(#p'.slice(0, 5)])
+    assert.equal(refused(css), false, css);
+  assert.equal(refused('g rect{fill:none}', body.replace('id="a"', 'fill="url(#p)"')), false, 'a rule ends the inherited paint');
+  assert.equal(refused('g rect{fill:none!important}', body.replace('id="a"', 'fill="url(#p)"')), false);
+  for (const css of ['rect:hover{fill:none}', '@media print{rect{fill:none}}', 'rect{fill:bogus}', 'g > rect{fill:none}'])
+    assert.equal(refused(css, body.replace('id="a"', 'fill="url(#p)"')), true, css);
+  for (const name of ['r\u{1f600}', 'r\u00a0', '\u00e9'])
+    assert.equal(refused(`.${name}{fill:url(#p)}`, body.replaceAll('class="r"', `class="${name}"`)), true, name);
+  // Blocks that browsers may read differently count for every element.
+  for (const css of ['g{rect{fill:url(#p)}}', 'rect{a:"\n;fill:url(#p)}', 'rect{fill:url(#p)', '@keyframes k{to{fill:url(#p)}}', `${'@media all{'.repeat(40)}rect{fill:url(#p)}`])
+    assert.equal(refused(css), true, css);
+});
+
+test('a picture that needs too many comparisons is refused quickly', () => {
+  const { root } = parseSvg(`<g class="${Array.from({ length: 50 }, (_, index) => `c${index}`).join(' ')}">${'<rect/>'.repeat(20_000)}</g>`);
+  const start = performance.now();
+  assert.equal(evaluateSvgReferenceCost(root, ['*.a{fill:url(#p)}'.replace('.a', '').repeat(2_000)]), Infinity);
+  assert.ok(performance.now() - start < 5_000);
+  assert.equal(createSvgStyleMatcher(['g{color:red}']), null);
 });
 
 test('reading references takes linear time on text without any closing bracket or quote', () => {

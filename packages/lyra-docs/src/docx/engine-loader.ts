@@ -11,6 +11,7 @@ type EditorFeature = 'layout' | 'paint' | 'surface' | 'tables' | 'notes' | 'cont
 
 export interface DocxEngineModule {
   readonly tableReaders?: TableReaders;
+  readonly paragraphText?: typeof import('@docx-editor.dev/core/store').paragraphTextOf;
   readonly imageInsertion?: ImageInsertionEngine;
   readonly review?: EigenpalReviewDependencies;
   createDocxEditor(config: DocxEditorConfig): DocxEditorInstance;
@@ -35,5 +36,6 @@ export async function loadDocxEngine(): Promise<DocxEngineModule> {
     insertionCache.set(store, cached);
   }
   return { createDocxEditor: module.createDocxEditor, prepareFeatures: module.prepareFeatures, prepareCommandFeatures: module.prepareCommandFeatures, tableReaders: { findNode: store.findNode, parentNodeOf: store.parentNodeOf },
+    ...(typeof store.paragraphTextOf === 'function' ? { paragraphText: store.paragraphTextOf } : {}),
     ...(cached.value ? { imageInsertion: cached.value } : {}), ...(review ? { review } : {}) };
 }

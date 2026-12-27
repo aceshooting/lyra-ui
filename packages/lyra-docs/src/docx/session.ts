@@ -175,6 +175,7 @@ class InternalDocxSession implements DocxSession {
       selectedImageElement: () => this.selectedImageElement(),
       paragraphIndexes: () => this.paragraphIndexes(),
       leaseActive: lease => this.leaseActive(lease),
+      pendingInput: () => Boolean(this.engine?.pendingInput?.()),
     });
     this.publish();
   }
@@ -1252,23 +1253,25 @@ class InternalDocxSession implements DocxSession {
     if (signal?.aborted()) return refused('aborted');
     const regate = this.gate();
     if (regate) return refused(regate);
-    // An accepted paste that is still being checked belongs to the document that is saved.
-    for (let pending = this.engine!.pendingInput?.(); pending; pending = this.engine!.pendingInput?.()) {
-      await pending;
-      this.owned();
-      const changed = this.completionFailure() ?? this.gate() ?? (this.composing ? 'composing' : null) ?? (signal?.aborted() ? 'aborted' : null);
-      if (changed) return refused(changed);
-    }
     if (expectedRevision && !equalRevision(expectedRevision, this.revision)) return refused('stale-revision');
+    const operation = this.begin(signal), engine = this.engine!;
+    this.publish();
+    const stopped = (): DocxRefusalCode | null => !this.owned() || this.operation !== operation ? this.completionFailure() ?? 'destroyed' :
+      operation.controller.signal.aborted ? 'aborted' : null;
+    // An accepted paste that is still being checked belongs to the document that is saved.
+    let stop = stopped();
+    for (let pending = engine.pendingInput?.(); pending && !stop; pending = engine.pendingInput?.()) {
+      await Promise.race([pending, operation.interruption]);
+      stop = stopped() ?? (this.composing ? 'composing' : null);
+    }
+    // Bytes without accepted content must not pass for the document. The next request can save what is there.
+    stop ??= engine.takeLostInput?.() ? 'save-failed' : expectedRevision && !equalRevision(expectedRevision, this.revision) ? 'stale-revision' : null;
+    if (stop) {
+      this.end(operation); this.publish();
+      return refused(this.completionFailure() ?? stop);
+    }
     if (purpose === 'save') this.receipt = null;
     const revision = this.revision!;
-    const operation = this.begin(signal);
-    this.publish();
-    if (!this.owned() || this.operation !== operation) return refused(this.completionFailure() ?? 'destroyed');
-    if (operation.controller.signal.aborted) {
-      this.end(operation); this.publish();
-      return refused(this.completionFailure() ?? 'aborted');
-    }
     // Caller cancellation keeps busy until the port has released its barrier.
     // Destruction is terminal and can settle promptly without enabling more work.
     let result: DocxResult<Uint8Array>;

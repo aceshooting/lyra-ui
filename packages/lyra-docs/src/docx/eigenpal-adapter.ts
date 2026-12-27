@@ -9,6 +9,7 @@ import type { ImageCopy, ImageIntent } from './eigenpal-images.js';
 import { tableAvailability, tableContext } from './eigenpal-table-context.js';
 import { loadDocxEngine } from './engine-loader.js';
 import { createEigenpalEditing, eigenpalCommand } from './eigenpal-editing.js';
+import { createDocxInsertions } from './eigenpal-insertions.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
 import type { DocxBatchPlanStep } from './eigenpal-batch.js';
 import { isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
@@ -92,9 +93,6 @@ export async function openEigenpalDocument(
   let compositionVersion = 0;
   let saving = false;
   let executingGuarded = false;
-  let pasteSequence = 0;
-  /** The accepted pastes and drops that have not reached the document yet; a save waits for them. */
-  let pendingPaste: Promise<void> | null = null;
   let insertionOwner: object | null = null;
   let releaseInsertion: (() => void) | null = null;
   let nativeSettling = false;
@@ -297,46 +295,24 @@ export async function openEigenpalDocument(
     'pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'compositionstart']) {
     listen(name, blockedInput, true);
   }
-  const invokeSurfacePaste = (
-    surface: NonNullable<DocxEditorInstance['surface']>,
-    plain: string,
-    html: string | null,
-  ): unknown => {
-    const target = surface as NonNullable<DocxEditorInstance['surface']> & {
-      pasteRichPrepared?: (text: string, markup: string | null) => Promise<unknown>;
-      pasteRich?: (text: string, markup: string | null) => unknown;
-    };
-    return typeof target.pasteRichPrepared === 'function' ? target.pasteRichPrepared(plain, html) : target.pasteRich?.(plain, html);
-  };
-  const trackPaste = (work: Promise<unknown>): void => {
-    const paste: Promise<void> = Promise.allSettled([pendingPaste, work]).then(() => undefined).finally(() => { if (pendingPaste === paste) pendingPaste = null; });
-    pendingPaste = paste;
-  };
+  const insertions = createDocxInsertions({
+    surface: () => destroyed || fault || !owned() ? null : editor?.surface ?? null,
+    quiet: () => destroyed || fault || !(saving || executingGuarded || composing || nativeSettling || nativeDispatching()),
+    prepare: command => module.prepareCommandFeatures(command),
+    paragraphText: module.paragraphText,
+    silently(action) {
+      muteSelection++;
+      try { action(); }
+      finally { muteSelection--; }
+    },
+  });
+  /** The engine replaces this promise whenever it queues input; it never rejects. */
+  let settledInput: Promise<void> | null = null;
+  const engineInput = (): Promise<void> | null =>
+    (editor?.surface as { preparedInputSettled?: () => Promise<void> } | null | undefined)?.preparedInputSettled?.() ?? null;
   const dispatchSanitizedHtml = (plain: string, html: string): void => {
-    const active = editor;
-    const surface = active?.surface;
-    if (!active || !surface) return;
-    if (!hasDocxFragmentAttribute(html)) {
-      const sanitized = sanitizeClipboardHtmlSync(html);
-      if (plain || sanitized) trackPaste(Promise.resolve(invokeSurfacePaste(surface, plain, sanitized)));
-      return;
-    }
-    const generation = active.mountGeneration;
-    const revision = surface.session.packageRevision();
-    const currentSelection = surface.state().selection;
-    const anchor = { ...currentSelection.anchor };
-    const head = { ...currentSelection.head };
-    const token = ++pasteSequence;
-    trackPaste(sanitizeClipboardHtml(html, operation.signal).then(async sanitized => {
-      if (destroyed || fault || operation.readOnly || saving || executingGuarded || composing || !owned()) return;
-      if (token !== pasteSequence || editor !== active || active.surface !== surface || active.mountGeneration !== generation) return;
-      if (surface.session.packageRevision() !== revision) return;
-      const now = surface.state().selection;
-      if (now.anchor.paragraphId !== anchor.paragraphId || now.anchor.offset !== anchor.offset ||
-          now.head.paragraphId !== head.paragraphId || now.head.offset !== head.offset) return;
-      if (!plain && !sanitized) return;
-      await invokeSurfacePaste(surface, plain, sanitized);
-    }));
+    insertions.add(plain, hasDocxFragmentAttribute(html) ? sanitizeClipboardHtml(html, operation.signal)
+      : Promise.resolve(html ? sanitizeClipboardHtmlSync(html) : null));
   };
   listen('paste', event => {
     if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
@@ -344,7 +320,8 @@ export async function openEigenpalDocument(
     if (!clipboard) return;
     const plain = clipboard.getData('text/plain') ?? '';
     const html = clipboard.getData('text/html') ?? '';
-    if (!html) return;
+    // The engine inserts plain text itself, unless content that was pasted before it still waits.
+    if (!html && !(plain && insertions.pending())) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     dispatchSanitizedHtml(plain, html);
@@ -397,6 +374,7 @@ export async function openEigenpalDocument(
       imageDecodePort: rasterDecodePort(options.mount.ownerDocument.defaultView) });
     releases.push(editor.on('change', change => {
       if (ready && !change.source) {
+        insertions.documentChanged();
         editing.invalidateSearch();
         inspection.invalidate();
         review?.invalidate();
@@ -418,7 +396,7 @@ export async function openEigenpalDocument(
       const native = event as DragEvent, transfer = native.dataTransfer, surface = editor?.surface;
       const html = transfer?.getData('text/html') ?? '';
       if (!transfer || !html) return;
-      if (!hasDocxFragmentAttribute(html) && sanitizeClipboardHtmlSync(html) === html) return;
+      if (!hasDocxFragmentAttribute(html) && !insertions.pending() && sanitizeClipboardHtmlSync(html) === html) return;
       native.preventDefault();
       if (!surface) return;
       const point = { paragraphId: position.paragraphId, offset: position.offset };
@@ -433,6 +411,7 @@ export async function openEigenpalDocument(
     if (operation.signal.aborted) { destroy(); return { ok: false, code: 'aborted' }; }
     if (!owned()) { destroy(); return { ok: false, code: 'invalid-mount' }; }
     ready = true;
+    settledInput = engineInput();
 
     const beginImageInsertion = (): DocxResult<DocxEngineImageInsertion> => {
       if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
@@ -1285,9 +1264,17 @@ export async function openEigenpalDocument(
         pins.delete(token);
         if (pin && editor && !destroyed) editor.releaseSelection(pin.pin);
       },
-      pendingInput: () => pendingPaste,
+      pendingInput() {
+        const own = insertions.pending();
+        if (own) return own;
+        // Plain text, dropped content and notes that the engine inserts itself wait for each other there.
+        const queued = destroyed ? null : engineInput();
+        if (!queued || queued === settledInput) return null;
+        return queued.then(() => { settledInput = queued; });
+      },
+      takeLostInput: insertions.takeLost,
       async save(signal) {
-        if (signal.aborted || composing || saving || executingGuarded) throw new Error('Save unavailable');
+        if (signal.aborted || composing || saving || executingGuarded || insertions.pending()) throw new Error('Save unavailable');
         const document = mount.ownerDocument;
         const hadFocus = mount.contains(mountFocus(mount));
         const wasInert = mount.inert;

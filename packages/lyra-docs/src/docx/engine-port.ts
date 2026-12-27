@@ -120,6 +120,8 @@ export interface DocxEnginePort {
   save(signal: AbortSignal): Promise<Uint8Array>;
   /** Input that was accepted but has not reached the document yet; settles without a rejection. */
   pendingInput?(): Promise<void> | null;
+  /** Whether accepted input could not be put into the document since the last call. */
+  takeLostInput?(): boolean;
   /** Terminal, releases engine-owned resources even if the facade is retained. */
   destroy(): void;
 }

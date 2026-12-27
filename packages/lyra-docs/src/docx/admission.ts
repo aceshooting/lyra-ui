@@ -6,7 +6,7 @@ import { inspectDocxImage, isDocxMetafileSignature, isDocxRasterSignature } from
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
 import { isUint8Array } from '../shared/realm-brands.js';
 import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from '../shared/ooxml.js';
-import { extractSvgStyleFragmentIds, recordSvgElement, withinSvgReferenceLimits, type SvgNodeRecord } from './svg-reference-limits.js';
+import { recordSvgElement, withinSvgReferenceLimits, type SvgNodeRecord } from './svg-reference-limits.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 // The input cap matches the largest package the session exports, so a saved document always reopens.
@@ -114,7 +114,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   const styleBuffers: string[][] = [];
   const svgStack: SvgNodeRecord[] = [];
   let svgRoot: SvgNodeRecord | null = null;
-  const svgStyleFragmentIds: string[] = [];
+  const svgStyleSheets: string[] = [];
   const ids = new Set<string>();
   const relationships = isRelationshipsPart(name);
   const contentTypesPart = name === '[Content_Types].xml';
@@ -210,7 +210,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
       if (tag.local.toLowerCase() === 'style') {
         const css = styleBuffers.pop()!.join('');
         inspectSvgCss(css);
-        for (const fragmentId of extractSvgStyleFragmentIds(css)) svgStyleFragmentIds.push(fragmentId);
+        svgStyleSheets.push(css);
       }
     }
   });
@@ -236,7 +236,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   }
   parser.close();
   if (!root) reject();
-  if (svg && svgRoot && !withinSvgReferenceLimits(svgRoot, svgStyleFragmentIds)) reject('resource-limit');
+  if (svg && svgRoot && !withinSvgReferenceLimits(svgRoot, svgStyleSheets)) reject('resource-limit');
 }
 
 

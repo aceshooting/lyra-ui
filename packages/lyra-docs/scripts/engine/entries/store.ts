@@ -14,5 +14,6 @@ export {
   reviewItemKey,
   commentPartNameOf,
   commentsExtendedPartNameOf,
+  paragraphTextOf,
   stylesPartOf,
 } from '@docx-editor.dev/core/store';

@@ -17,5 +17,6 @@ export const capabilities = Object.freeze({
   get reviewItemKey() { return source.reviewItemKey; },
   get commentPartNameOf() { return source.commentPartNameOf; },
   get commentsExtendedPartNameOf() { return source.commentsExtendedPartNameOf; },
+  get paragraphTextOf() { return source.paragraphTextOf; },
   get stylesPartOf() { return source.stylesPartOf; },
 });

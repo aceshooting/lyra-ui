@@ -20,11 +20,13 @@
 - `<lr-xlsx-editor>`: the selected cell stays in the grid and takes focus when an undo makes the sheet smaller and the width, the locale or the sheet changes afterwards.
 - `<lr-xlsx-editor>` and `createXlsxSession()`: many single edits one after the other no longer become slower with each edit.
 - `<lr-docx-editor>` and `createDocxSession()`: when the code for a batch of edits cannot be loaded, `applyEdits()` returns `unsupported` and the document stays open; before, it was lost.
-- `<lr-docx-editor>`: `save()` right after a paste waits for the pasted text.
+- `<lr-docx-editor>`: `save()` and `exportBytes()` right after a paste wait for the pasted content. Several pastes and drops are inserted in their order, each at its place, also when typing or a batch of edits follows at once. If content cannot be inserted, the next save returns `save-failed` once.
+- `<lr-docx-editor>`: a request that is aborted in or after `lr-before-open`, or that names a file that is refused, no longer closes a document with unsaved changes. An edit made after `lr-before-open` refuses the request with `stale-revision`.
+- `<lr-docx-editor>`: `lr-ready` and `lr-error` are no longer left out when an `lr-change` listener edits or exports the new document at once.
 - `<lr-docx-editor>`: a file that an `lr-before-open` listener opens is no longer replaced by the file that was asked for first.
 - `<lr-docx-editor>`: `readonly` and the locale apply as they were when a document was opened, not when the editor code arrived.
 - `previewEdits()` refuses to move blocks while changes are tracked, as `applyEdits()` does.
 - A photo whose metadata stands between or after its scans can be inserted; the metadata is removed.
-- An SVG image can no longer hide the cost of masks, clips and filters that a style sheet applies to groups.
+- An SVG image can no longer hide the cost of masks, clips, filters, markers and patterns that a style sheet applies, also to groups, to the points of a path and to copied shapes. A rule counts only for the elements that its selector can match.
 - The notice of the package lists the four engine files that the build changes.
-- `<lr-docx-editor>`: a chart with more than 16 series or 500 points is no longer painted without the rest of its data. Up to 64 series and 2,000 points are painted; a larger chart keeps the placeholder.
+- `<lr-docx-editor>`: a chart with more than 16 series or 500 points is no longer painted without the rest of its data. Up to 64 series and 2,000 points are painted; a larger chart, or one that combines several chart kinds, keeps the placeholder.

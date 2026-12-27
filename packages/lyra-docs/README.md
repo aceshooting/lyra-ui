@@ -242,7 +242,7 @@ and zoom, is decorative (inert and hidden from assistive technology, like the pl
 it covers), and never edits the chart: chart parts are preserved on save. Pie, scatter,
 and other chart kinds keep the placeholder. At most 32 charts are painted. A
 chart with more than 64 series or 2,000 points, or a chart part over 2 MiB, keeps the
-placeholder, so a painted chart always shows all of its data (above 1,000 records, a sample).
+placeholder, and so does one that combines several chart kinds, so a painted chart always shows all of its data (above 1,000 records, a sample).
 
 Selecting an editable image paints a frame with eight resize handles over it. Drag a
 corner to scale proportionally or an edge to change one axis; hold Shift to invert that
@@ -298,7 +298,11 @@ available. The native file input remains available for an accepted Open request.
 Without a canceled request, New and Open show an in-editor confirmation when the current
 document has unsaved content. A new blank document starts clean, and an edited document
 reduced to one empty page is replaced without asking. Programmatic `newDocument()` and `open()` do not show that
-confirmation; use the cancelable `lr-before-open` event to apply a host policy.
+confirmation; use the cancelable `lr-before-open` event to apply a host policy. A document with unsaved
+content also stays open, with its undo history, when the request is aborted before the replacement, when the
+new file is refused, when the editor code cannot be loaded, and with the code `stale-revision` when it is
+changed after `lr-before-open`. A paste or drop that is not in the document yet counts as unsaved content;
+`save()` and `exportBytes()` wait for it, and return `save-failed` once if it could not be inserted.
 
 The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, options)`,
 `newDocument(options)`, `can(action)`, `execute(action, options)`,

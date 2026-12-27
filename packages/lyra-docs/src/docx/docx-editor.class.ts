@@ -6,7 +6,7 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '@aceshooti
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
 import { loadDocumentControls } from './editor-controls.js';
-import { internalDocxLeaseActive, internalDocxParagraphIndexes, setInternalDocxZoom } from './session-bridge.js';
+import { internalDocxLeaseActive, internalDocxParagraphIndexes, internalDocxPendingInput, setInternalDocxZoom } from './session-bridge.js';
 import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import type { DocxEditPreviewResult } from './edit-preview.js';
@@ -27,7 +27,7 @@ import { EditorKeyboard, documentControls, innerEvents } from './editor-keyboard
 import {
   documentToolsPlacements, editorErrorMessage, editorStatusText, fileActionsConverter, hasUnsavedDocumentContent, literalConverter,
   normalizeLiteral, normalizedReflectedAttribute, normalizeZoom, renderDiscardConfirm, renderEditorZoom,
-  renderFileActionGroup, renderNavigationBar, requestedFileTools, toolbarDensities, toolbarLayouts, toolbarPlacements,
+  renderFileActionGroup, renderNavigationBar, requestedFileTools, sameRevision, toolbarDensities, toolbarLayouts, toolbarPlacements,
   validateOpenOptions, zoomConverter,
   type DocxDocumentToolsPlacement, type DocxEditorZoom, type DocxToolbarDensity, type DocxToolbarLayout, type DocxToolbarPlacement,
 } from './editor-chrome.js';
@@ -73,7 +73,7 @@ const emptyCommandRows: readonly never[] = Object.freeze([]);
  *
  * @event lr-new-request - Cancelable New from the toolbar or command palette. Fires before confirmation or blank document creation.
  * @event lr-open-request - Cancelable Open from the toolbar or command palette. Fires before confirmation or the native file picker.
- * @event lr-before-open - Cancelable when a document with unsaved content would be replaced; an untouched or emptied single blank page is replaced without asking.
+ * @event lr-before-open - Cancelable when a document with unsaved content would be replaced; an untouched or emptied single blank page is replaced without asking. An edit after it refuses the replacement with `stale-revision`.
  * @event lr-paint - Materialized, repainted or evicted page indexes after painted body paragraphs receive their current data-lr-block-index.
  * @event lr-ready - A document finished opening.
  * @event lr-change - Session state or revision changed; no document bytes are included.
@@ -375,6 +375,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private unsubscribeSession: (() => void) | null = null;
   private toolbarSelection: DocxSelectionLease | null = null;
   @state() private openInProgress = false;
+  /** The open document while the one that replaces it is prepared. */
+  private replacing: DocxSession | null = null;
   private pendingFilename: string | null = null;
   private sourceReadSequence = 0;
   /** Cancels the in-flight `openUrl()` request when a newer source supersedes it. */
@@ -473,7 +475,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.hint = null;
     this.currentSnapshot = null;
     this.openInProgress = false;
-    this.pendingFilename = null;
+    this.pendingFilename = this.replacing = null;
     this.openingFile = false;
     this.localError = null;
     this.wasDisconnected = true;
@@ -563,7 +565,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
     this.session?.destroy();
-    this.session = null;
+    this.session = this.told = null;
     this.appliedZoom = null;
     this.tools.lastUsable.clear();
     this.mount?.replaceChildren();
@@ -574,6 +576,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.controllers.clearDrafts();
     this.editError = null;
   }
+
+  /** The session status that the application was last told with its own event. */
+  private told: DocxSnapshot['status'] | null = null;
 
   private syncSession(): void {
     const owner = this.session;
@@ -588,7 +593,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (!this.isConnected || this.session !== owner || this.currentSnapshot !== previous || owner.snapshot() !== next) return;
     this.controllers.panels?.releaseStaleIntent(next);
     this.currentSnapshot = next;
-    if (this.openInProgress && (next.status === 'ready' || next.status === 'error' || next.status === 'destroyed')) {
+    // A document that is about to be replaced can still change; the request for the next one goes on.
+    if (this.openInProgress && this.replacing !== owner && (next.status === 'ready' || next.status === 'error' || next.status === 'destroyed')) {
       this.openInProgress = false;
       this.openingFile = false;
       if (next.status === 'ready' && this.pendingFilename !== null) this.filename = this.pendingFilename;
@@ -611,8 +617,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.controllers.panels?.invalidateReports();
     }
     this.emit('lr-change', { snapshot: next });
+    // A listener that changed the state again has had the rest told for the newer state.
     if (!current()) return;
-    if (this.announcementsArmed && next.status === 'opening' && previous?.status !== 'opening')
+    const { told } = this;
+    this.told = next.status;
+    if (this.announcementsArmed && next.status === 'opening' && told !== 'opening')
       this.politeSink?.announce(this.localize('docxEditorOpening'));
     if (this.announcementsArmed && next.activity === 'saving' && previous?.activity !== 'saving')
       this.politeSink?.announce(this.localize('docxEditorSaving'));
@@ -620,11 +629,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.politeSink?.announce(this.localize('docxEditorInsertingImage'));
     if (this.announcementsArmed && next.activity === 'replacing-image' && previous?.activity !== 'replacing-image')
       this.politeSink?.announce(this.localize('docxEditorReplacingImage'));
-    if (next.status === 'ready' && previous?.status !== 'ready' && next.revision) {
+    if (next.status === 'ready' && told !== 'ready' && next.revision) {
       this.emit('lr-ready', { revision: next.revision });
       if (!current()) return;
     }
-    if (this.announcementsArmed && next.status === 'ready' && previous?.status !== 'ready')
+    if (this.announcementsArmed && next.status === 'ready' && told !== 'ready')
       this.politeSink?.announce(this.localize('docxEditorReady'));
     if (this.announcementsArmed && next.dirty && !previous?.dirty && next.status === 'ready')
       this.politeSink?.announce(this.localize('docxEditorUnsaved'));
@@ -636,11 +645,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     // A cancelled open settles as `aborted` without an error report, as the open() result itself says.
     const failure = next.status === 'destroyed' ? 'destroyed' :
       next.status === 'error' && next.error?.code !== 'aborted' ? next.error?.code : undefined;
-    if (failure && (previous?.status !== next.status || previous.error?.code !== next.error?.code)) {
+    if (failure && (told !== next.status || previous?.error?.code !== next.error?.code)) {
       this.emit('lr-error', { code: failure });
       if (!current()) return;
     }
-    if (this.announcementsArmed && failure && previous?.status !== next.status)
+    if (this.announcementsArmed && failure && told !== next.status)
       this.assertiveSink?.announce(failure === 'destroyed' ? this.localize('docxEditorDisconnected') : this.errorMessage(failure));
   }
 
@@ -662,7 +671,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (this.announcementsArmed) this.assertiveSink?.announce(this.errorMessage(code));
   }
 
-  private confirmReplaceDirty(kind: DocxSource['kind']): DocxResult<void> {
+  private confirmReplaceDirty(kind: DocxSource['kind'], signal: AbortSignal | undefined): DocxResult<void> {
     if (!this.hasUnsavedContent()) return { ok: true, value: undefined };
     const priorSession = this.session;
     const priorSnapshot = this.currentSnapshot;
@@ -672,10 +681,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       kind,
       currentRevision: this.currentSnapshot?.revision ?? null,
     }, { cancelable: true });
-    if (event.defaultPrevented) return refused('aborted');
+    if (event.defaultPrevented || isSignalAborted(signal)) return refused('aborted');
     if (!this.isConnected || this.mount !== priorMount) return refused('destroyed');
-    if (this.session !== priorSession || this.currentSnapshot !== priorSnapshot || this.openInProgress)
-      return refused('busy');
+    if (this.session !== priorSession || this.openInProgress) return refused('busy');
+    if (!sameRevision(this.session?.snapshot() ?? null, priorSnapshot)) return refused('stale-revision');
+    if (this.currentSnapshot !== priorSnapshot) return refused('busy');
     // A listener asked for another file, which is still being read: the newer request wins.
     if (this.sourceReadSequence !== sequence) return refused('aborted');
     return { ok: true, value: undefined };
@@ -698,17 +708,29 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       catch { return refused('invalid-option'); }
     }
     if (!confirmed) {
-      const allowed = this.confirmReplaceDirty(source.kind);
+      const allowed = this.confirmReplaceDirty(source.kind, signal);
       if (!allowed.ok) return allowed;
     }
     this.openInProgress = true;
-    this.pendingFilename = filename;
     this.localError = null;
     this.wasDisconnected = false;
     this.pendingAction = null;
-    this.disposeSession();
-    this.currentSnapshot = null;
-    this.filename = '';
+    // An open document is given up only when nothing but the opening itself can still stop the next one. An image
+    // insertion that still runs is the exception: the request ends it, so that it cannot change the document any more.
+    const kept = this.currentSnapshot?.status === 'ready' && (this.currentSnapshot.activity ?? 'saving') === 'saving' ? this.session : null, approved = kept?.snapshot() ?? null;
+    const approvedPaste = internalDocxPendingInput(kept);
+    const giveUpCurrent = () => {
+      this.disposeSession();
+      this.currentSnapshot = null;
+      this.filename = '';
+      this.pendingFilename = filename;
+    };
+    this.replacing = kept;
+    if (!kept) giveUpCurrent();
+    const stop = () => {
+      this.openInProgress = false;
+      this.pendingFilename = this.replacing = null;
+    };
     const sequence = this.sourceReadSequence, mount = this.mount;
     // As they are for this request; a change while the editor code loads is for the next document.
     const readOnly = this.readonly, locale = this.effectiveLocale;
@@ -724,10 +746,19 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       createDocxSession = sessionMod.createDocxSession;
       this.observeParagraphPaintFn = paintMod.observeParagraphPaint;
       this.zoomControlsReady = true;
+      // Unsaved content is not given up for a file that is refused anyway.
+      if (kept && source.kind === 'docx' && this.hasUnsavedContent()) {
+        const { admitDocx } = await import('./admission.js');
+        const admitted = await admitDocx(source.bytes, signal);
+        if (!admitted.ok && this.isConnected && this.mount === mount && this.sourceReadSequence === sequence && !isSignalAborted(signal)) {
+          stop();
+          this.reportError(admitted.code);
+          return admitted;
+        }
+      }
     } catch {
       if (this.isConnected && this.mount === mount && this.sourceReadSequence === sequence) {
-        this.openInProgress = false;
-        this.pendingFilename = null;
+        stop();
         this.reportError('open-failed');
       }
       return refused('open-failed');
@@ -735,10 +766,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (!this.isConnected || this.mount !== mount) return refused('destroyed');
     if (this.sourceReadSequence !== sequence) return refused('aborted');
     if (isSignalAborted(signal)) {
-      this.openInProgress = false;
-      this.pendingFilename = null;
-      this.emit('lr-change', { snapshot: null });
+      stop();
+      if (!kept) this.emit('lr-change', { snapshot: null });
       return refused('aborted');
+    }
+    if (kept) {
+      const now = kept.snapshot();
+      if (now.status === 'ready' && (!sameRevision(now, approved) || !approvedPaste && internalDocxPendingInput(kept))) {
+        stop();
+        return refused('stale-revision');
+      }
+      this.replacing = null;
+      giveUpCurrent();
     }
     const created = createDocxSession({
       mount: this.mount,
@@ -746,8 +785,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       locale,
     });
     if (!created.ok) {
-      this.openInProgress = false;
-      this.pendingFilename = null;
+      stop();
       this.reportError(created.code);
       return created;
     }
@@ -798,7 +836,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       let bytes: Uint8Array;
       try { bytes = new Uint8Array(input); }
       catch { return refused('invalid-option'); }
-      const allowed = this.confirmReplaceDirty('docx');
+      const allowed = this.confirmReplaceDirty('docx', signal);
       if (!allowed.ok) return allowed;
       this.supersedeSource();
       this.openingFile = false;
@@ -908,7 +946,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (this.openInProgress) return refused('busy');
     if (!this.isConnected || !this.mount) return refused('invalid-mount');
     if (isSignalAborted(signal)) return refused('aborted');
-    const allowed = this.confirmReplaceDirty('blank');
+    const allowed = this.confirmReplaceDirty('blank', signal);
     if (!allowed.ok) return allowed;
     this.supersedeSource();
     this.openingFile = false;
@@ -1031,7 +1069,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   /** Dirty content worth confirming: an edited single page with no text, picture or table has nothing to lose. */
   private hasUnsavedContent(): boolean {
-    return hasUnsavedDocumentContent(this.currentSnapshot, this.mount);
+    return hasUnsavedDocumentContent(this.currentSnapshot, this.mount) || internalDocxPendingInput(this.session);
   }
 
   private releaseToolbarSelection(): void {
