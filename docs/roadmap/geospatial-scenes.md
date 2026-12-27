@@ -22,10 +22,6 @@ Related plan: [WebGL 3D views](lyra-3d.md).
     map's WebGL context without disturbing its state, within a resource budget;
   - `model/model-asset.ts`: a shared, leased model asset.
 
-  `packages/lyra-map/src/scene` also holds three tested helpers that nothing calls yet:
-  `interpolateGeographic` (`geographic.mjs`), `createSceneCompletionDiagnostics` (`completion.mjs`) and
-  `mapSceneAnchorPixel` (`completion-observation.mjs`). Use them in this work or delete them with it.
-
   Run `node packages/lyra-3d/scripts/map-gpu-test.mjs` to check the map and renderer boundary
   in Chromium. Set `LYRA_3D_GPU` to `vulkan` or `egl` to require a hardware renderer. The check
   constructs and retires a borrowed Three renderer and separately draws a triangle using

@@ -22,7 +22,7 @@ per-element shadow roots into one document-adopted constructed stylesheet, cutti
 multi-element memory dramatically. However, standalone component imports still pay a fixed shared
 JavaScript and shadow-CSS floor to preserve zero-stylesheet compatibility on unstyled pages:
 
-| Module | Role today | Static cost (raw authored TS) | Why it stays in every component today |
+| Module | Role | Source size in 38.4.0 | Why every component carried it |
 |---|---|---|---|
 | `packages/lyra-ui/src/internal/document-token-css.generated.ts` | Full fallback document token stylesheet injected into `document.adoptedStyleSheets` on first connect | ~25 KiB | Guarantees styled rendering when consumers omit `theme-core.css` / `theme.css` |
 | `packages/lyra-ui/src/internal/document-tokens.ts` | Document & shadow-root token adoption, scope detection, and recovery | ~36 KiB | Tracks dynamic theme scopes and adopts fallback sheets across realms |
@@ -31,11 +31,13 @@ JavaScript and shadow-CSS floor to preserve zero-stylesheet compatibility on uns
 | `packages/lyra-ui/src/internal/aria-controls.ts` | Host-to-shadow ARIA description/control bridging | ~36 KiB | Imported eagerly by base form/overlay utilities |
 | `packages/lyra-ui/src/internal/inherited-context-observer.ts` | Ancestor attribute/style mutation observation for nested scopes | ~27 KiB | Observes `<html>` / ancestor scope changes even when apps rely purely on CSS cascade |
 
-Compatible reductions, none of which changes a public API or the rendering without a stylesheet:
+Implemented reductions, none of which changes a public API or the rendering without a stylesheet:
 
-- load optional observers and dynamic scope recovery only where they are used;
-- strip development diagnostics from production builds;
-- remove duplication inside `HOST_TOKEN_CSS`, keeping its preference arms.
+- optional observers and dynamic scope recovery load only where they are used, among them
+  `inherited-context-observer.ts`;
+- production builds carry no development diagnostics;
+- `HOST_TOKEN_CSS` repeats less and keeps its preference arms. The two generated token modules shrank from
+  about 40 to 22 KB, and `document-tokens.ts` from 36 to 16 KB.
 
 Not in scope: requiring a theme stylesheet or an explicit token-adoption call, moving the preference arms to
 document-level rules, and splitting `LyraElement` in a way that changes its public behaviour.
@@ -48,6 +50,8 @@ document-level rules, and splitting `LyraElement` in a way that changes its publ
 > headings, simple tables and pictures, without claiming the exact Office layout. A server conversion adapter is
 > not in scope.
 
+Implemented:
+
 - **Legacy Word and PowerPoint (`.doc`, `.ppt`):** the bounded reader described above.
 - **Visio (`.vsdx`):** pages and shapes rendered into sanitized SVG, with strict ZIP entry,
   inflation-ratio and byte ceilings.
@@ -55,9 +59,11 @@ document-level rules, and splitting `LyraElement` in a way that changes its publ
   already qualifies a browser decoder for metafiles embedded in DOCX.
 
 `lr-document-viewer` keeps its safe download preview for formats no viewer claims. Every decoder must
-enforce `safeFetchUrlFor` origin checks, hard byte, entry and pixel ceilings, decoding in a worker where
-possible, unconditional `DOMPurify.sanitize()` on any emitted HTML or SVG, and localized failure and empty
-states. It loads on demand and adds nothing to the default import graph.
+enforce `safeFetchUrlFor` origin checks, hard byte, entry, pixel and work ceilings, and localized failure and
+empty states. It loads on demand and adds nothing to the default import graph. The readers create DOM nodes
+directly and emit no markup, so they need no sanitizer; a decoder that emits HTML or SVG must pass it through
+`DOMPurify.sanitize()`. They decode on the main thread within their work ceilings. Decoding in a worker is a
+possible later improvement.
 
 ---
 
@@ -71,12 +77,16 @@ Editing engines stay in `@aceshooting/lyra-docs`; `@aceshooting/lyra-ui` keeps t
 
 ### First version (experimental, `<lr-xlsx-editor>`)
 
+Implemented, except for the round trip on real workbooks:
+
 - Change cell values and write only the changed cells back into the original file, so that parts the editor
   does not understand survive the round trip: sheets, formulas, shared strings, data types, styles, merges and
   frozen panes.
 - Follow the `<lr-docx-editor>` security and persistence model: host-owned fetch and storage, explicit byte, row
   and cell ceilings, and the revision-receipt save flow.
-- Use only permissively licensed code, and prove the round trip on real multi-sheet workbooks before release.
+- Edit with a formula bar, range selection, copy, cut and paste, undo and redo, and switch between sheets.
+- Use only permissively licensed code, and prove the round trip on real multi-sheet workbooks before release. The
+  tests so far use hand-written workbooks; files saved by Excel or LibreOffice are still to be checked.
 
 ### Later increments
 
@@ -84,9 +94,8 @@ Editing engines stay in `@aceshooting/lyra-docs`; `@aceshooting/lyra-ui` keeps t
   formula engines, and community-edition writers that drop formulas, number formats, merges, conditional
   formatting or column widths, are excluded.
 - **Scale and editing features:** a virtualized 2D cell pool for 100k+ rows by 50+ columns at 60 fps with bounded
-  DOM and heap; formula bar, range selection, copy and paste (TSV, CSV, HTML), undo and redo, sheet switching,
-  renaming and reordering, column and row resize, number and date formatting, and localized formula and
-  validation announcements.
+  DOM and heap; sheet renaming and reordering, column and row resize, number and date formatting, and
+  localized formula and validation announcements.
 
 ### Conditional read-only document viewer consolidation
 
@@ -192,7 +201,7 @@ in the public stress suite.
    viewport a 100 kB answer needs about half the layouts of the previous progressive mode. Breaking
    because parts, headings and code blocks appear during streaming, not at its end; `plain` keeps the
    text form.
-3. **Lean first load.** Partly done: the five-component kit (button, input, dialog, checkbox, badge)
+3. **Lean first load.** Implemented: the five-component kit (button, input, dialog, checkbox, badge)
    dropped from about 111 to 96 KiB of gzipped JavaScript, and `bundle-initial-budgets.json` keeps a
    ceiling for the kit and for one button. The accessible-text engine left the kit, and the ARIA
    relationship bridge loads with the first described host, which waits for it before it renders.
@@ -223,7 +232,7 @@ screen-reader behaviour, and before/after measurements on the workloads above.
 
 ## 6. Public API consistency
 
-An audit of all 363 tags compared names, defaults, event details and types for the same concept. Members that
+An audit of the 363 tags of `38.4.0` compared names, defaults, event details and types for the same concept. Members that
 mirror Web Awesome or Shoelace keep their name and default. Every change below needs a `lyra-v38` rewrite or
 review entry, and none removes a feature.
 

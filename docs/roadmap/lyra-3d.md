@@ -68,10 +68,8 @@ Not in scope:
 
 ### Later (lyra-3d 2.x)
 
-- [ ] 100k graph nodes with progressive layout and a real-GPU performance gate. The groundwork is
-  `packages/lyra-3d/src/graph/presentation-work.ts` and `graph/presentation-roots.ts`: they prepare a
-  complete replacement graph in bounded steps, then swap it in at once. No entry reaches them yet. Next:
-  connect them to `graph/engine.ts`, then measure. Split `presentation-work.ts` as part of that work.
+- [ ] 100k graph nodes with progressive layout and a real-GPU performance gate. It starts from
+  `graph/engine.ts`: prepare a complete replacement graph in bounded steps, swap it in at once, then measure.
 - [ ] [Georeferenced models on `lr-map`](geospatial-scenes.md#p1), built on `packages/lyra-3d/src/map/`.
 - [ ] Expand optional WebXR presentation beyond unlabeled 3D points, only on demand and separately
   qualified.

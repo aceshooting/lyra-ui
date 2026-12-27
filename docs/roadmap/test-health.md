@@ -7,8 +7,9 @@ for the UI result. README badges publish the Codecov flag percentage through the
 retain a previous figure when a report is unavailable, so a badge alone is not exact-commit evidence.
 See [coverage gates](../agents/ci-and-gates.md#release-integrity). The stored raw line and statement
 floors remain 99.75%; they are unchanged and separate from the Codecov goal. New candidates need
-complete, exact-commit reports before claiming progress. The published UI flag is about 99.3%, and
-[39.0.0](v39-major.md#pre-release-verification-checklist-for-3900) requires 99.5%.
+complete, exact-commit reports before claiming progress. On 2026-12-27 the UI flag
+measured 99.54% and the repository 99.55%;
+[39.0.0](v39-major.md#pre-release-verification-checklist-for-3900) requires 99.5% for both.
 
 ## Tasks
 

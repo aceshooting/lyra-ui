@@ -42,7 +42,7 @@ Moving read-only viewers into this package is
 [conditional](v39-major.md#conditional-read-only-document-viewer-consolidation) on size, dependency and
 parity gates; no viewer has moved.
 
-Each format gets its own entry point and separately qualified engine: DOCX today, spreadsheets as an
+Each format gets its own entry point and separately qualified engine: DOCX, and spreadsheets as an
 experimental second format. Presentation and PDF editing are not implied. Importing one format must not
 load engines for other formats, and an engine must load only when needed.
 
