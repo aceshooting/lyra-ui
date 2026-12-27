@@ -17,7 +17,7 @@ Also changed in `@aceshooting/lyra-3d/graph-gl2`:
 - The item under a pointer that comes to rest is always reported, also while earlier lookups are still running.
 - A repeated `webglcontextrestored` event, or an engine disposed inside `wheelZoom`, no longer leaks GPU objects or a timer.
 - White nodes and edges are white. White, and other colors with full green and blue and at least half red, was drawn black or dark.
-- An edge that passes behind the camera is drawn up to the camera. Before, it vanished or flipped.
+- An edge that passes behind the camera is drawn up to the camera, also when its other end is very far behind it. Before, it vanished or flipped.
 - Hits follow a new `pointSize` or `lineWidth` from `setStyle()` at once.
 - A pointer at rest is looked up again after new data, pins, size or style, so the reported hover is the item now under it.
 - Arrows, dashes and line widths no longer depend on perspective or on other, curved edges, and arrows of curved edges end at their node.

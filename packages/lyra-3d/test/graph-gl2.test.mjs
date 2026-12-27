@@ -1318,8 +1318,8 @@ test('the edge shader keeps exactly the parts of a curve in front of the camera,
   browser.flushFrames();
   const shader = browser.gl.callsOf('shaderSource').flat(2).find((source) => typeof source === 'string' && source.includes('float frontParameter('));
   engine.dispose();
-  const body = shader.slice(shader.indexOf('{', shader.indexOf('float frontParameter(')) + 1, shader.indexOf('\n}\n', shader.indexOf('float frontParameter(')))
-    .replace(/\b(?:float|bool|vec2) (\w+) =/gu, 'let $1 =').replace(/\breturn ([^;]+);/gu, 'return { t: $1, range };');
+  const source = shader.slice(shader.indexOf('{', shader.indexOf('float frontParameter(')) + 1, shader.indexOf('\n}\n', shader.indexOf('float frontParameter(')));
+  const body = source.replace(/\b(?:float|bool|vec2) (\w+) =/gu, 'let $1 =').replace(/\breturn ([^;]+);/gu, 'return { t: $1, range };');
   const clamp = (value, low, high) => typeof value === 'number' ? Math.min(Math.max(value, low), high) : { x: clamp(value.x, low, high), y: clamp(value.y, low, high) };
   const frontParameter = new Function('u', 'ga', 'gc', 'gb', 'vec2', 'clamp', 'mix', 'min', 'max', 'sqrt', 'floor', `let range;${body}`);
   const run = (u, ga, gc, gb) => frontParameter(u, ga, gc, gb, (x, y) => ({ x, y }), clamp, (a, b, f) => a + (b - a) * f, Math.min, Math.max, Math.sqrt, Math.floor);
@@ -1333,6 +1333,15 @@ test('the edge shader keeps exactly the parts of a curve in front of the camera,
       const u = step / 200;
       if (Math.abs(at(u)) > 1e-9) assert.equal(shown(u), at(u) > 0, `${[ga, gc, gb]} at ${u}`);
     }
+  }
+  // A graphics card stores each step in 32 bits: an end far behind the camera must still be cut off.
+  const f = Math.fround, exact = new Function('u', 'ga', 'gc', 'gb', 'vec2', 'clamp', 'mix', 'min', 'max', 'sqrt', 'floor', 'f',
+    `let range;${source.replace(/\bfloat (\w+) = ([^;]+);/gu, 'let $1 = f($2);').replace(/\b(?:bool|vec2) (\w+) =/gu, 'let $1 =').replace(/\breturn ([^;]+);/gu, 'return { t: $1, range };')}`);
+  for (const far of [-50, -5000, -1e6, -1e7]) for (const middle of [0, 1e-3, -1e-3, far / 2, far * 0.6, far * 2]) for (const near of [1e-6, 1e-4, 0.05, 1, 40]) for (const turned of [false, true]) {
+    const ends = [f(far), f(middle), f(near)], [ga, gc, gb] = turned ? ends.reverse() : ends;
+    const { t: u } = exact(turned ? 1 : 0, ga, gc, gb, (x, y) => ({ x, y }), clamp, (a, b, part) => a + (b - a) * part, Math.min, Math.max, Math.sqrt, Math.floor, f);
+    const depth = ga * (1 - u) ** 2 + 2 * gc * u * (1 - u) + gb * u * u;
+    assert.ok(Math.abs(depth) <= 1e-6 * Math.max(Math.abs(far), Math.abs(middle)) + near, `${[ga, gc, gb]} starts at ${u}, ${depth} from the plane`);
   }
 });
 

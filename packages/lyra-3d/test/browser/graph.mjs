@@ -177,6 +177,18 @@ export const graphCases = {
     for (const ends of [hollow, [...hollow].reverse()]) for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(ends, curvature));
     cases.hollow = { results, passed: results.filter((result) => result.behind > 0).length === 2 &&
       results.every((result) => result.checked > 5 && result.drawn > 0 && result.stray === 0 && result.missing === 0 && result.error === 0 && !result.hidden.includes(true)) };
+    // An end just in front of the camera and one very far behind it: the curve leaves the picture to the right.
+    const distant = [];
+    for (const far of [2e6, 4e6, 8e6]) for (const turned of [false, true]) {
+      const ends = [[far - 100, 0, far], [0, 0, 99.8]];
+      const { lit, error } = await drawGl2({ nodeCount: 2, positions: new Float32Array((turned ? ends.reverse() : ends).flat()),
+        source: new Uint32Array([0]), target: new Uint32Array([1]),
+        spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([turned ? -1 : 1]) } }, 1);
+      let columns = 0;
+      for (let x = WIDTH / 2 + 10; x < WIDTH; x += 1) for (let y = HEIGHT / 2 - 12; y <= HEIGHT / 2 + 12; y += 1) if (lit(x, y)) { columns += 1; break; }
+      distant.push({ far, turned, columns, error });
+    }
+    cases.distant = { distant, passed: distant.every(({ columns, error }) => columns > WIDTH / 2 - 20 && error === 0) };
     return { passed: Object.values(cases).every((entry) => entry.passed), cases };
   },
   async 'graph-gl2-lengths-on-the-screen'() {

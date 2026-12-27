@@ -8,10 +8,17 @@ export async function privateDisplay() {
   });
   process.on('exit', () => display.kill('SIGTERM'));
   const name = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Test display startup timeout')), 5000);
+    const timer = setTimeout(() => {
+      display.kill('SIGTERM');
+      reject(new Error('Test display startup timeout'));
+    }, 5000);
     display.once('error', (error) => {
       clearTimeout(timer);
       reject(error);
+    });
+    display.once('exit', (code, signal) => {
+      clearTimeout(timer);
+      reject(new Error(`Xvfb ended before it named a display (${signal ?? `exit code ${code}`})`));
     });
     let value = '';
     display.stdio[3].on('data', (chunk) => {

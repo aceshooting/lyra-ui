@@ -322,7 +322,8 @@ float frontParameter(float u, float ga, float gc, float gb, out vec2 range) {
   if (ga >= 0.0 && gb >= 0.0 && gc >= 0.0) return u;
   float curve = ga - 2.0 * gc + gb;
   float slope = gc - ga;
-  float disc = slope * slope - curve * ga;
+  // Equal to slope * slope - curve * ga, whose two large halves cancel when ga or gb is far behind the camera.
+  float disc = gc * gc - ga * gb;
   // An end exactly on the plane shows nothing by itself.
   bool bothHidden = ga <= 0.0 && gb <= 0.0;
   if (disc <= 0.0 || (bothHidden && gc <= 0.0)) return bothHidden ? -1.0 : u;
