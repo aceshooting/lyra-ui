@@ -23,8 +23,9 @@ export async function loadScopedRegistry(
   if (!supportsScopedRegistries()) throw new Error('Scoped custom element registries are not supported by this environment.');
   const closure = new Set<string>();
   for (const tag of tags) {
-    if (!Object.prototype.hasOwnProperty.call(scopedDefinitionClosures, tag)) throw new Error(`Unknown Lyra scoped tag: ${tag}`);
-    for (const dependency of scopedDefinitionClosures[tag]!) closure.add(dependency);
+    if (!Object.prototype.hasOwnProperty.call(COMPONENT_LOADERS, tag)) throw new Error(`Unknown Lyra scoped tag: ${tag}`);
+    closure.add(tag);
+    for (const dependency of scopedDefinitionClosures[tag] ?? []) closure.add(dependency);
   }
   const definitions = await Promise.all([...closure].map(async (tag) => {
     const loader = (COMPONENT_LOADERS as Readonly<Record<string, (() => Promise<CustomElementConstructor>) | undefined>>)[tag];

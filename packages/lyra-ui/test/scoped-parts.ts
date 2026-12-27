@@ -150,11 +150,15 @@ async function show(el: Element_, { attrs = '', body = '', props = {}, prepare, 
   return first;
 }
 
+/** Every other tag that `tag` needs in a scope. */
+const partsOf = (tag: string): readonly string[] => scopedDefinitionClosures[tag] ?? [];
+const definitionsOf = (tag: string): readonly string[] => [tag, ...partsOf(tag)];
+
 /** Mounts the sample of `tag` in a scope that has all it needs except `parts`. */
 export async function mountWithoutParts(tag: string, parts: readonly string[], owner: Document = document): Promise<ScopedSample> {
   const sample = sampleOf(tag);
-  const needed = new Set(scopedDefinitionClosures[tag]);
-  for (const [, child] of (sample.body ?? '').matchAll(/<(lr-[\w-]+)/g)) for (const name of scopedDefinitionClosures[child!] ?? []) needed.add(name);
+  const needed = new Set(definitionsOf(tag));
+  for (const [, child] of (sample.body ?? '').matchAll(/<(lr-[\w-]+)/g)) for (const name of definitionsOf(child!)) needed.add(name);
   for (const part of parts) needed.delete(part);
   needed.add(tag);
   const scope = createScopedRegistry(await classes(needed), { document: owner });
@@ -169,7 +173,7 @@ export async function mountWithoutParts(tag: string, parts: readonly string[], o
 
 /** With nothing but its own class in the scope, the component still renders and names what it lacks. */
 export async function expectRendersAlone(tag: string): Promise<void> {
-  const { el, errors, remove } = await mountWithoutParts(tag, scopedDefinitionClosures[tag]!.filter((name) => name !== tag));
+  const { el, errors, remove } = await mountWithoutParts(tag, partsOf(tag));
   try {
     expect(el.shadowRoot!.childElementCount, 'it renders').to.be.greaterThan(0);
     const lacking = [...new Set([...el.shadowRoot!.querySelectorAll(':not(:defined)')].map((child) => child.localName))];
@@ -237,7 +241,7 @@ export async function expectWorksWithoutParts(tag: string, parts: readonly strin
     await waitUntil(() => lacking.every((name) => errors.some((text) => text.includes(` needs <${name}>`))), `reported: ${lacking.join()} in ${errors.join('; ')}`);
     expect(new Set(errors).size, 'each is reported once').to.equal(errors.length);
 
-    for (const [name, Class] of Object.entries(await classes(new Set(parts.flatMap((part) => [...scopedDefinitionClosures[part]!]))))) {
+    for (const [name, Class] of Object.entries(await classes(new Set(parts.flatMap((part) => definitionsOf(part)))))) {
       if (!scope.registry.get(name)) scope.define(name, Class);
     }
     await rendered(el);

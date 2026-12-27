@@ -9,8 +9,8 @@ const packageDir = fileURLToPath(new URL('..', import.meta.url));
 const outputPath = 'src/internal/scoped-definitions.generated.ts';
 const quote = (value) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
-/** A scope also needs the tags an entry renders without defining them. */
-const closure = (entry) => [...new Set([entry.tag, ...entry.registers, ...(entry.unregistered ?? [])])].sort();
+/** The other tags a scope needs, with those an entry renders without defining them. */
+const closure = (entry) => [...new Set([...entry.registers, ...(entry.unregistered ?? [])])].filter((tag) => tag !== entry.tag).sort();
 
 /** The registration graph is the single authority for each root's transitive closure. */
 export function generateScopedDefinitions(manifest, graph) {
@@ -37,8 +37,9 @@ export function generateScopedDefinitions(manifest, graph) {
   return [
     '// GENERATED FILE — do not edit. Regenerate with pnpm run scoped-definitions.',
     '',
+    '/** The other tags each tag needs in a scope. A tag without a row needs only itself. */',
     'export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]>> = Object.freeze({',
-    ...entries.map((entry) => `  ${quote(entry.tag)}: [${closure(entry).map(quote).join(', ')}],`),
+    ...entries.filter((entry) => closure(entry).length > 0).map((entry) => `  ${quote(entry.tag)}: [${closure(entry).map(quote).join(', ')}],`),
     '});',
     '',
   ].join('\n');
