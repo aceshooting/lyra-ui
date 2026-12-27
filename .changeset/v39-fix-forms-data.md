@@ -82,6 +82,8 @@
 - `lr-thread-list`, `lr-widget`, `lr-button`: rows, a label or a start or end adornment that a wrapper forwards are shown, named and laid out also when they arrive or change later.
 - `lr-option`, `lr-checkbox`, `lr-switch`: the label follows text that is replaced behind two nested wrappers.
 - `lr-widget`: bare text that a wrapper forwards into the `label` slot names the widget.
+- `lr-responsive-panel`: bare text that a wrapper forwards into the `header` slot names the panel, and a later change of forwarded text updates the name; content behind a hidden forwarding slot does not.
+- `lr-menu-item`, `lr-menubar-item`: content behind a hidden forwarding slot in a closed shadow root is not part of the item's name.
 - `lr-option` and other components that read their name from content also find content that a closed shadow root forwards.
 - `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.

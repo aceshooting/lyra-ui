@@ -312,7 +312,8 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
 
   private syncLabel = (requireRendered = true): void => {
     const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
-    const nodes = slot?.assignedNodes({ flatten: true }) ?? Array.from(this.childNodes).filter(node =>
+    // Not flattened: a wrapper's forwarding slot can itself be hidden.
+    const nodes = slot?.assignedNodes() ?? Array.from(this.childNodes).filter(node =>
       node.nodeType !== 1 || !attributeOf(node, 'slot'));
     this.label = composedAccessibilityText(nodes, {
       // Only while this item renders: an unrendered ancestor outside it would otherwise empty an

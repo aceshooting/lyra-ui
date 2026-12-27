@@ -824,8 +824,9 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     slot: HTMLSlotElement | null = this.defaultLabelSlot(),
     requireRendered = true,
   ): string {
+    // Not flattened: a wrapper's forwarding slot can itself be hidden.
     const nodes = slot
-      ? slot.assignedNodes({ flatten: true })
+      ? slot.assignedNodes()
       : Array.from(this.childNodes).filter(isDefaultLabelNode);
     return composedAccessibilityText(nodes, {
       ancestorBoundary: this,

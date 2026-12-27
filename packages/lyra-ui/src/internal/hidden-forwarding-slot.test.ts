@@ -1,6 +1,9 @@
 import { expect, fixture } from '@open-wc/testing';
 import { twoFrames } from '../../test/frames.js';
+import '../components/lr-menu-item.js';
+import '../components/lr-menubar-item.js';
 import '../components/lr-option.js';
+import '../components/lr-responsive-panel.js';
 import '../components/lr-widget.js';
 
 const part = (host: Element, name: string) => host.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
@@ -11,6 +14,12 @@ const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; r
     read: (host) => [host.labelSlotText ?? null, part(host, 'label').getAttribute('role')],
   },
   { open: 'lr-option value="v"', visible: 'Secret', hidden: '', read: (host) => host.defaultLabel },
+  { open: 'lr-menu-item', visible: 'Secret', hidden: '', read: (host) => host.getTextLabel() },
+  { open: 'lr-menubar-item', visible: 'Secret', hidden: '', read: (host) => host.textLabel },
+  {
+    open: 'lr-responsive-panel mode="overlay"', slot: 'header', visible: 'Secret', hidden: 'Panel',
+    read: (host) => part(host, 'panel').getAttribute('aria-label'),
+  },
 ];
 
 const build = async (open: string, slot: string | undefined, hiding: string, mode: ShadowRootMode, nested: boolean, light: string) => {
@@ -70,3 +79,32 @@ for (const { open, slot, visible, hidden, read } of cases) {
     });
   });
 }
+
+describe('lr-responsive-panel heading behind forwarding slots', () => {
+  for (const mode of ['open', 'closed'] as const) {
+    it(`names the panel by a visible heading, not by one in a hidden slot (${mode} root)`, async () => {
+      const outer = await fixture<HTMLElement>('<div><h2 slot="a">First</h2><div slot="b"><h2>Second</h2></div></div>');
+      const root = outer.attachShadow({ mode });
+      root.innerHTML = '<lr-responsive-panel mode="overlay"><div slot="header">Text <slot name="a" hidden></slot><slot name="b"></slot></div></lr-responsive-panel>';
+      const host = root.firstElementChild as HTMLElement & { open: boolean };
+      const name = () => part(host, 'panel').getAttribute('aria-label');
+      await settle();
+      const seen = [name()];
+      root.querySelector('slot')!.hidden = false;
+      // WebKit computes the new style only for an open panel.
+      host.open = true;
+      await settle();
+      seen.push(name());
+      outer.querySelector('h2')!.firstChild!.nodeValue = 'Changed';
+      await settle();
+      seen.push(name());
+      const parent = host.parentNode!;
+      host.remove();
+      outer.querySelector('h2')!.firstChild!.nodeValue = 'Moved';
+      parent.append(host);
+      await settle();
+      seen.push(name());
+      expect(seen).to.deep.equal(['Second', 'First', 'Changed', 'Moved']);
+    });
+  }
+});

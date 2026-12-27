@@ -4,6 +4,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import { AllocationObserverController, OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
@@ -37,7 +38,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
-import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/layout.generated.js';
@@ -45,6 +46,33 @@ import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/
 
 export { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+
+const isSlot = (node: Node): node is HTMLSlotElement => localNameOf(node as Element) === 'slot';
+
+/** The nodes that `node` shows: a wrapper's forwarding slot shows what is assigned to it. */
+function shownNodes(node: Node): readonly Node[] {
+  const assigned = isSlot(node) ? node.assignedNodes() : [];
+  return assigned.length > 0 ? assigned : [...node.childNodes];
+}
+
+/** The first heading that neither it nor a node around it, up to `nodes`, hides. */
+function exposedHeading(nodes: readonly Node[]): Element | undefined {
+  for (const node of nodes) {
+    if (!isElementNode(node)) continue;
+    const heading = node.matches(HEADING_SELECTOR) ? node : exposedHeading(shownNodes(node));
+    if (heading && !isAccessibilitySubtreeExcluded(node)) return heading;
+  }
+  return undefined;
+}
+
+/** `nodes` and what every forwarding slot in them forwards, which is outside their subtrees. */
+function withForwardedNodes(nodes: readonly Node[]): Node[] {
+  return nodes.flatMap((node) => {
+    if (!isElementNode(node)) return [node];
+    const slots = [node, ...node.querySelectorAll('slot')].filter(isSlot);
+    return [node, ...slots.flatMap((slot) => withForwardedNodes(slot.assignedNodes()))];
+  });
+}
 const DEFAULT_OVERLAY_BREAKPOINT = '768px';
 /** `DEFAULT_OVERLAY_BREAKPOINT` in CSS pixels, for an `overlayBreakpoint` that does not resolve. */
 const DEFAULT_OVERLAY_BREAKPOINT_PX = 768;
@@ -432,6 +460,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
         if (this.resolvedMode === mode) this.emit('lr-mode-change', { mode });
       }, 'responsive-mode-change');
     }
+    // WebKit keeps the old style of header content that is shown or hidden while the panel is closed.
+    if (!this.isFirstUpdate && changed.has('open') && this.open) {
+      this.scheduleAfterUpdate(() => this.refreshHeader(), 'responsive-header');
+    }
     if (this.focusOverlayAfterUpdate) {
       this.focusOverlayAfterUpdate = false;
       this.overlayHandle?.focusInitial();
@@ -460,12 +492,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       activate: () => this.activateOverlayChrome(),
     });
     if (this.hasUpdated) {
-      this.queueOwnerMicrotask(() => {
-        const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(
-          'slot[name="header"]'
-        );
-        if (slot) this.syncHeaderSlot(slot.assignedElements({ flatten: true }));
-      });
+      this.queueOwnerMicrotask(() => this.refreshHeader());
     }
   }
 
@@ -600,19 +627,24 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.belowBreakpoint = inlineSize <= breakpoint;
   }
 
+  private refreshHeader(): void {
+    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="header"]');
+    if (slot) this.syncHeaderSlot(slot.assignedNodes());
+  }
+
   private onHeaderSlotChange = (e: Event): void => {
     const slot = e.currentTarget as HTMLSlotElement;
     // A slot change can arrive while hydration completes; the header is read right after it.
-    this.updateBrowserDerivedState(() => this.syncHeaderSlot(slot.assignedElements({ flatten: true })));
+    this.updateBrowserDerivedState(() => this.syncHeaderSlot(slot.assignedNodes()));
   };
 
-  private syncHeaderSlot(assigned: Element[]): void {
+  private syncHeaderSlot(assigned: Node[]): void {
     const result = this.headerText(assigned);
     this.headingText = result.text.trim() || undefined;
     this.resetHeaderObserver();
     if (!this.isConnected) return;
-    for (const element of [...assigned, ...result.traversedShadowRoots, ...result.referencedElements]) {
-      this.headerObserver.observe(element, {
+    for (const node of [...withForwardedNodes(assigned), ...result.traversedShadowRoots, ...result.referencedElements]) {
+      this.headerObserver.observe(node, {
         attributes: true,
         attributeFilter: ['aria-hidden', 'aria-label', 'aria-labelledby', 'hidden', 'inert', 'slot'],
         childList: true,
@@ -633,25 +665,14 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   /** A slotted heading names the panel, whether it is a header element itself or sits inside a
    *  slotted wrapper beside other header content (a close button, say); otherwise the header's
    *  whole text does. */
-  private headerText(children: Element[]) {
+  private headerText(nodes: readonly Node[]) {
     // The first heading in document order that is not hidden from assistive technology (by
     // `hidden`, `aria-hidden`, `inert` or its own `display: none`, on itself or an ancestor inside
     // the header) names the panel; a visible heading still wins even when blank.
-    const heading = children
-      .flatMap(el => [...(el.matches(HEADING_SELECTOR) ? [el] : []), ...el.querySelectorAll(HEADING_SELECTOR)])
-      .find(found => !this.excludedWithinHeader(found, children));
-    return composedAccessibilityTextResult(heading ?? children, {
+    return composedAccessibilityTextResult(exposedHeading(nodes) ?? nodes, {
       skipRootAncestorValidation: true,
       requireRendered: false,
     });
-  }
-
-  private excludedWithinHeader(element: Element, roots: Element[]): boolean {
-    for (let current: Element | null = element; current; current = parentElementOf(current)) {
-      if (isAccessibilitySubtreeExcluded(current)) return true;
-      if (roots.includes(current)) return false;
-    }
-    return false;
   }
 
   /**
