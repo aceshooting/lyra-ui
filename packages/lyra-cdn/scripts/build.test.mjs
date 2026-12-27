@@ -216,6 +216,9 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   const chunks = readdirSync(join(scratch, 'dist', 'chunks'))
     .filter(name => name.endsWith('.js'))
     .map(name => readFileSync(join(scratch, 'dist', 'chunks', name), 'utf8'));
+  const tables = readdirSync(join(scratch, 'dist', 'chunks')).filter(name => name.startsWith('catalog-keys-'));
+  assert.ok(tables.some(name => chunks.filter(source => source.includes(name)).length > 1),
+    'several locale slices should reference the same key table');
   const bundled = chunks.filter(text => text.includes('Kopiraj'));
   assert.ok(chunks.some(text => text.includes('複製')), 'the Traditional Chinese catalog uses literal UTF-8');
   assert.ok(bundled.length > 0, 'the Serbian Latin catalog is bundled');

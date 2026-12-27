@@ -239,6 +239,12 @@ test('packs repeated catalog keys while preserving registration arguments and th
     assert.deepEqual(Object.entries(built.call[1]), expected);
     assert.throws(() => assembledCatalogKeys(built.output.replace(':documentEditorParagraph', '!')), /unsupported catalog module/u);
   }
+  // The short common prefix "form" should not hide better groups within a small slice.
+  const nested = [...run('formInput').slice(0, 12), ...run('formValidation').slice(0, 12), 'other'];
+  const small = await assembleFrench(nested.map((key, index) => key + ':' + JSON.stringify(String(index))));
+  assert.match(small.output, /:formInput  0 .*:formValidation  0 .*: other/u);
+  assert.deepEqual(assembledCatalogKeys(small.output), nested);
+  assert.deepEqual(Object.entries(small.call[1]), nested.map((key, index) => [key, String(index)]));
   for (const properties of [[], ['short:"small"'], ['plural:{one:"a",other:"b"}']]) {
     const { output, original } = await assembleFrench(properties);
     assert.equal(output, original);

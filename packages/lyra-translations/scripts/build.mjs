@@ -102,18 +102,25 @@ export function parseStringLiteral(literal) {
 // occur in the identifier grammar below. It sets the prefix for following suffixes (including
 // an empty suffix when a key is itself the prefix); a lone colon resets it.
 function groupedKeys(keys) {
+  // A short common prefix across a whole run can obscure much longer ones inside it.
+  // Choose consecutive groups from the end, charging each group for its own prefix token.
+  const plans = [];
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const next = plans[i + 1];
+    let best = { end: i + 1, prefix: '', saved: (next?.saved ?? 0) - (next?.prefix ? 2 : 0) };
+    let prefix = keys[i];
+    for (let end = i + 1; end < keys.length; end++) {
+      while (!keys[end].startsWith(prefix)) prefix = prefix.slice(0, -1);
+      if (!prefix) break;
+      const saved = (end - i) * prefix.length - 2 + (plans[end + 1]?.saved ?? 0);
+      if (saved > best.saved) best = { end: end + 1, prefix, saved };
+    }
+    plans[i] = best;
+  }
   const tokens = [];
   let previous = '';
   for (let i = 0; i < keys.length;) {
-    let end = i + 1;
-    let prefix = '';
-    while (end < keys.length) {
-      let next = end === i + 1 ? keys[i] : prefix;
-      while (!keys[end].startsWith(next)) next = next.slice(0, -1);
-      if (next.length < 4) break;
-      prefix = next;
-      end++;
-    }
+    const { end, prefix } = plans[i];
     if (prefix !== previous) {
       tokens.push(':' + prefix);
       previous = prefix;
@@ -182,10 +189,10 @@ function compactCatalog(source) {
   let expression = pluralMap
     ? '((k,v,p,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=p[i]??v[i];return o})(' + suffixes + '.split(" "),' + values + pluralMap + ')'
     : '((k,v,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=v[i];return o})(' + suffixes + '.split(" "),' + values + ')';
-  // Reserve the extra decoding work for slices where it removes at least a KiB of key text.
-  if (!prefix && suffixes.length > 1024) {
+  // Charge the grouped form for its larger decoder even on short slices.
+  if (!prefix && suffixes.length > 64) {
     const grouped = JSON.stringify(groupedKeys(keys));
-    if (suffixes.length - grouped.length >= 1024) {
+    if (suffixes.length - grouped.length >= 64) {
       const data = pluralMap ? 'Object.assign(' + values + pluralMap + ')' : values;
       expression = GROUPED_START + grouped + '.split(" "),' + data + ')';
     }

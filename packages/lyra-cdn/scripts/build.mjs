@@ -6,6 +6,7 @@
 // are emitted beside the chunk that references them; lyra-flags, whose per-flag modules resolve
 // adjacent SVG files, is copied verbatim under `dist/vendor/`.
 import { chmod, copyFile, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,10 +129,15 @@ function cdnResolution(ui, scriptsDir) {
   const localizationEntry = join(ui, 'dist', 'localization.js');
   const uiManifest = join(ui, 'package.json');
   const tslibEntry = resolveSingleTslib(ui);
+  // Match only the compact assembler's identifier list, before any message data.
+  // Leave .split() in the slice so the shared module only exports an immutable string.
+  const keyTables = new Map();
+  const compactKeys = /^import\{registerLyraLocale\}from"@aceshooting\/lyra-ui\/localization\.js";const strings=\(\(k,v,.{1,160}?return o\}\)\(("[\w: ]{1024,}")\.split\(" "\),/u;
   const canonicalScriptsDir = existsSync(scriptsDir) ? realpathSync(scriptsDir) : scriptsDir;
   return {
     name: 'lyra-cdn-resolution',
     async resolveId(source, importer, options) {
+      if (keyTables.has(source)) return source;
       // Unify every transitive tslib import on one copy so the bundle never emits duplicate copies.
       if (source === 'tslib') return tslibEntry;
       if (source === FLAGS_PACKAGE || source.startsWith(`${FLAGS_PACKAGE}/`)) {
@@ -165,7 +171,16 @@ function cdnResolution(ui, scriptsDir) {
       }
       return null;
     },
+    transform(code, id) {
+      if (!isInside(id, translationsDir)) return null;
+      const keys = compactKeys.exec(code)?.[1];
+      if (!keys) return null;
+      const keyId = 'lyra-cdn-keys:' + createHash('sha256').update(keys).digest('hex') + '/catalog-keys.js';
+      keyTables.set(keyId, keys);
+      return 'import catalogKeys from "' + keyId + '";' + code.replace(keys, 'catalogKeys');
+    },
     load(id) {
+      if (keyTables.has(id)) return 'export default ' + keyTables.get(id) + ';';
       if (id.startsWith(`${SHIM_NAMESPACE}:`)) return SHIMS[id.slice(SHIM_NAMESPACE.length + 1)];
       return null;
     },
@@ -438,7 +453,7 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
         [`${CHUNKS}/model.worker`]: companion('lyra-3d', 'model/model.worker.js'),
       },
       platform: 'browser',
-      preserveEntrySignatures: 'allow-extension',
+      preserveEntrySignatures: 'exports-only',
       transform: {
         target: 'es2022',
         define: { 'process.env.NODE_ENV': '"production"' },
@@ -461,6 +476,8 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
         sourcemap: false,
         strictExecutionOrder: true,
         codeSplitting: {
+          // Inline small shared helpers only when duplicating them costs at most two KiB.
+          inlineChunks: { maxSize: 1024, maxDuplicatedSize: 2048 },
           groups: [
             {
               name: 'lyra-runtime',
