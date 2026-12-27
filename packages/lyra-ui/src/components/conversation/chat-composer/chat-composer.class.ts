@@ -571,14 +571,10 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     return super.scheduleUpdate();
   }
 
-  private shouldMeasureTextareaOnMount(): boolean {
-    return this.value !== '' || this.effectiveMinRows > 1;
-  }
-
-  protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed);
-    this.armTextareaResizeObserver();
-    if (this.shouldMeasureTextareaOnMount()) {
+  private mountTextarea(reconnecting: boolean): void {
+    const textarea = this.textareaEl;
+    if (textarea && this.isConnected) this.textareaResizeObserver.observe(textarea);
+    if (this.value !== '' || this.effectiveMinRows > 1 || (reconnecting && textarea?.style.height)) {
       this.resizeTextarea();
     } else {
       this.fittedTextarea = { value: '', minRows: 1, maxRows: this.effectiveMaxRows };
@@ -586,18 +582,14 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.hostDescription.sync();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.mountTextarea(false);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    // Reconnecting a rendered textarea does not trigger firstUpdated again.
-    if (this.hasUpdated) {
-      this.armTextareaResizeObserver();
-      if (this.shouldMeasureTextareaOnMount() || this.textareaEl?.style.height) {
-        this.resizeTextarea();
-      } else {
-        this.fittedTextarea = { value: '', minRows: 1, maxRows: this.effectiveMaxRows };
-      }
-      this.hostDescription.sync();
-    }
+    if (this.hasUpdated) this.mountTextarea(true);
   }
 
   override disconnectedCallback(): void {
@@ -751,12 +743,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.fittedTextarea = { value: ta.value, minRows, maxRows };
   }
 
-  private armTextareaResizeObserver(): void {
-    const textarea = this.textareaEl;
-    if (!textarea || !this.isConnected) return;
-    this.textareaResizeObserver.observe(textarea);
-  }
-
   private resetTextareaResizeWork(): void {
     this.textareaResizeObserver.clear();
     this.resizeFrame.cancel();
@@ -764,25 +750,17 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.lastTextareaWidth = undefined;
   }
 
-  private onTextareaInput = (event: InputEvent): void => {
+  private onTextareaEdit = (event: Event): void => {
     if (isLiveDisabled(this) || this.readonly) {
       event.stopPropagation();
       return;
     }
     this.value = (event.target as HTMLTextAreaElement).value;
-    this.resizeTextarea();
+    const input = event.type === 'input';
+    if (input) this.resizeTextarea();
     relayNativeEvent(this, event);
-    this.emit('lr-input', { value: this.value });
-  };
-
-  private onTextareaChange = (event: Event): void => {
-    if (isLiveDisabled(this) || this.readonly) {
-      event.stopPropagation();
-      return;
-    }
-    this.value = (event.target as HTMLTextAreaElement).value;
-    relayNativeEvent(this, event);
-    this.emit('lr-change', { value: this.value });
+    if (input) this.emit('lr-input', { value: this.value });
+    else this.emit('lr-change', { value: this.value });
   };
 
   private onTextareaKeyDown = (e: KeyboardEvent): void => {
@@ -895,8 +873,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             ?required=${this.required}
             ?disabled=${this.effectiveDisabled}
             ?readonly=${this.readonly}
-            @input=${this.onTextareaInput}
-            @change=${this.onTextareaChange}
+            @input=${this.onTextareaEdit}
+            @change=${this.onTextareaEdit}
             @keydown=${this.onTextareaKeyDown}
             @focus=${this.onTextareaFocus}
             @blur=${this.onTextareaBlur}

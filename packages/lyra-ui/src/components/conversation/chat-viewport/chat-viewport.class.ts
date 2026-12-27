@@ -21,7 +21,6 @@ import type {
 } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './chat-viewport.styles.js';
 import { findReadingRow, isInTranscript } from './reading-row.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   literalSetConverter,
   trueDefaultBooleanConverter,
@@ -37,7 +36,7 @@ import {
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
+  firstComposedFocusTarget,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -381,11 +380,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   });
   private scrollSizeMeasured = false;
   private readonly growthFrame = new OwnedFrame(this);
-  private listenedVirtualList?: LyraVirtualList;
+  /** The observed virtual list, null for slotted messages, undefined while disconnected. */
+  private listenedVirtualList?: LyraVirtualList | null;
   private observerWindow?: Window;
-  /** Which shape `armObservers()` last actually built watchers for -- `null` after a teardown.
-   *  Guards against rebuilding on a redundant `armObservers()` call (see its own comment). */
-  private armedMode: 'virtual' | 'slotted' | null = null;
   /** Bumped on every real (non-skipped) `armObservers()` call and on teardown -- invalidates a
    *  still-pending deferred initial-measurement microtask from a now-stale arm. */
   private armGeneration = 0;
@@ -481,7 +478,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.messageElementsCache = null;
     if (this.hasUpdated && changed.has('follow') && this.follow && changed.get('follow') === false) {
       const pill = this.renderRoot.querySelector<HTMLElement>('[part="jump-pill"]')!;
-      this.followFocusRepair = captureComposedFocusRepair(pill, this.transcriptFocusOwner());
+      this.followFocusRepair = captureComposedFocusRepair(pill, () => this.transcriptFocusOwner());
     }
     // Read before the render below adds the jump pill (`position: absolute`, outside the scroller),
     // while the layout is still clean; reading after it would force one layout and the
@@ -553,11 +550,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private transcriptFocusOwner(): HTMLElement | null {
     const list = this.virtualListEl;
-    if (!list) return this.scrollEl;
-    return collectComposedFocusTargets(list, {
-      includeRoot: false,
-      mode: 'programmatic',
-    }).elements[0] ?? null;
+    return list ? firstComposedFocusTarget(list, { includeRoot: false }) : this.scrollEl;
   }
 
   /** Scrolls to the end and re-engages `follow`. Default `smooth`, forced to `instant` under
@@ -804,7 +797,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private pillLabel(count: number): string {
     if (count <= 0) return this.localize('jumpToLatest');
     return this.localize('newMessagesCount', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(count),
+      count: this.formatLocaleNumber(count),
       pluralCount: count,
     });
   }
@@ -1125,12 +1118,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.messageElementsCache = null;
     if (this.onlyAddedMessages(event)) return;
     this.announceNewProjectedNodes();
-    const wasVirtual = this.armedMode === 'virtual';
+    const wasVirtual = !!this.listenedVirtualList;
     this.armObservers();
     // `[part="base"]`'s `data-virtual` marker is computed in render() from the light-DOM children,
     // and a slot assignment change alone schedules no Lit update -- re-render only when the mode
     // actually flipped, so an ordinary slotchange stays as cheap as before.
-    if ((this.armedMode === 'virtual') !== wasVirtual) this.requestUpdate();
+    if (!!this.listenedVirtualList !== wasVirtual) this.requestUpdate();
   };
 
   /** Whether this slotchange only reports children that the mutation observer, which runs first, has
@@ -1138,7 +1131,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private onlyAddedMessages(event: Event): boolean {
     const slot = this.contentSlot;
     // The event of a forwarded slot has that slot as its target.
-    const only = event.target === slot && this.armedMode === 'slotted' && this.hasSeveralMessages &&
+    const only = event.target === slot && this.listenedVirtualList === null && this.hasSeveralMessages &&
       this.sawAddition && !this.sawOtherChange;
     this.sawAddition = false;
     this.sawOtherChange = false;
@@ -1376,23 +1369,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!this.isConnected) return;
     const owner = this.ownerDocument.defaultView;
     const list = this.virtualListEl;
-    const mode: 'virtual' | 'slotted' = list ? 'virtual' : 'slotted';
     // Re-observing an unchanged target delivers another size baseline.
-    if (
-      this.observerWindow === owner &&
-      this.armedMode === mode &&
-      (mode === 'slotted' || this.listenedVirtualList === list)
-    ) {
-      return;
-    }
+    if (this.observerWindow === owner && this.listenedVirtualList === list) return;
     for (const node of this.messageElements) this.knownProjectedNodes.add(node);
     this.teardownObservers();
     this.reachedEdges = undefined;
     this.observerWindow = owner ?? undefined;
-    this.armedMode = mode;
+    this.listenedVirtualList = list;
     const generation = ++this.armGeneration;
     if (list) {
-      this.listenedVirtualList = list;
       list.addEventListener('lr-virtual-scroll', this.onVirtualScroll);
       // Watch the spacer's style: a ResizeObserver on it would trip the list's row-measurement delivery.
       void Promise.resolve(list.updateComplete).then(() => {
@@ -1431,7 +1416,6 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.listenedVirtualList?.removeEventListener('lr-virtual-scroll', this.onVirtualScroll);
     this.listenedVirtualList = undefined;
     this.observerWindow = undefined;
-    this.armedMode = null;
     this.armGeneration++;
     this.growthFrame.cancel();
   }

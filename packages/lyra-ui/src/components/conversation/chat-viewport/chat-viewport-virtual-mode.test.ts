@@ -138,22 +138,32 @@ describe("virtual mode", () => {
       .to.be.true;
   });
 
-  it("moves focus from a controlled-away jump pill to the virtual list actual focus owner", async () => {
-    const el = (await fixture(virtualFixtureMarkup(20))) as LyraChatViewport;
-    el.follow = false;
-    await el.updateComplete;
-    const list = el.querySelector("lr-virtual-list") as LyraVirtualList;
-    const pill = el.shadowRoot!.querySelector(
-      '[part="jump-pill"]'
-    ) as HTMLButtonElement;
-
-    pill.focus();
-    el.follow = true;
-    await el.updateComplete;
-
-    expect(list.shadowRoot!.activeElement?.getAttribute("part")).to.equal(
-      "base"
-    );
+  it('only searches for focus when the jump pill owns it and stops at the first target', async () => {
+    const viewport = await fixture<LyraChatViewport>(virtualFixtureMarkup(20));
+    const list = viewport.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    await list.updateComplete;
+    const base = list.scrollContainer!;
+    const later = document.createElement('button');
+    base.append(later);
+    for (const focused of [false, true]) {
+      viewport.follow = false;
+      await viewport.updateComplete;
+      if (focused) await focusByKeyboard(viewport.shadowRoot!.querySelector<HTMLButtonElement>('[part="jump-pill"]')!);
+      const original = window.getComputedStyle;
+      let extraReads = 0;
+      try {
+        window.getComputedStyle = (element, pseudo) => {
+          if (element === later || (!focused && element === base)) extraReads++;
+          return original.call(window, element, pseudo);
+        };
+        viewport.follow = true;
+        await viewport.updateComplete;
+      } finally {
+        window.getComputedStyle = original;
+      }
+      expect(list.shadowRoot!.activeElement === base).to.equal(focused);
+      expect(extraReads).to.equal(0);
+    }
   });
 
   it("sizes the slotted list to the full bounded viewport with no consumer CSS", async () => {
