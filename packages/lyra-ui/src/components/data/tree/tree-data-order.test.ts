@@ -299,6 +299,79 @@ for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
       expect(toggled.length).to.equal(count + 40);
     });
 
+    it('names a lazy branch in lr-bulk-toggle that a listener filled at once', async () => {
+      const sub: LyraTreeNodeData = { id: 'sub', label: 'Sub', children: [leaf('sub-0')] };
+      const { tree } = await mount(many(count).map((node, index) => (index === 5 ? { id: 'b5', label: 'Lazy', lazy: true } : node)));
+      tree.addEventListener('lr-lazy-load', () => { tree.data = many(count).map((node, index) => (index === 5 ? { ...node, children: [sub] } : node)); });
+      let opened: string[] = [];
+      tree.addEventListener('lr-bulk-toggle', (event) => { opened = [...event.detail.nodeIds].sort(); });
+      await tree.expandAll(); await settled(tree);
+      expect(opened).to.deep.equal([...names(count), 'sub'].sort());
+    });
+
+    for (const at of [1, 3]) {
+      it(`collapseAll() reports no row that new data removed at event ${at}`, async () => {
+        const { tree, toggled } = await mount(many(count, { expanded: true }));
+        const begun: string[] = [];
+        const ended: string[] = [];
+        tree.addEventListener('lr-collapse', (event) => { if (begun.push(event.detail.item.nodeId) === at) tree.data = []; });
+        tree.addEventListener('lr-after-collapse', (event) => ended.push(event.detail.item.nodeId));
+        await tree.collapseAll(); await settled(tree);
+        expect([begun.length, toggled.length]).to.deep.equal([at, at]);
+        expect(ended.length).to.be.at.most(at);
+        expect(items(tree).length).to.equal(0);
+      });
+    }
+
+    for (const other of [10, 300]) {
+      it(`collapseAll() goes on with ${other} new open nodes and the kept ones`, async () => {
+        const { tree, toggled } = await mount(many(count, { expanded: true }));
+        let closed: string[] = [];
+        tree.addEventListener('lr-bulk-toggle', (event) => { closed = [...event.detail.nodeIds].sort(); });
+        tree.addEventListener('lr-collapse', () => {
+          tree.data = [...many(5, { expanded: true }), ...many(other, { expanded: true }, 'n')];
+        }, { once: true });
+        await tree.collapseAll(); await settled(tree);
+        const first = `b${count - 1}`;
+        const expected = [first, ...names(5), ...names(other, 'n')].sort();
+        expect(toggled.sort()).to.deep.equal(expected);
+        expect(closed).to.deep.equal(expected);
+        expect(items(tree).filter((item) => item.expanded).length).to.equal(0);
+        toggled.length = 0;
+        await tree.collapseAll(); await settled(tree);
+        expect(toggled.length).to.equal(0);
+      });
+    }
+
+    it('collapseAll() closes a branch that a listener removed and brought back open', async () => {
+      const { tree, toggled } = await mount(many(count, { expanded: true }));
+      tree.addEventListener('lr-collapse', () => { tree.data = []; tree.data = many(3, { expanded: true }); }, { once: true });
+      await tree.collapseAll(); await settled(tree);
+      expect(toggled.sort()).to.deep.equal([`b${count - 1}`, ...names(3)].sort());
+      expect(items(tree).filter((item) => item.expanded).length).to.equal(0);
+    });
+
+    it('collapseAll() keeps a branch open that a listener opened again with new data', async () => {
+      const { tree, toggled } = await mount(many(count, { expanded: true }));
+      const last = `b${count - 1}`;
+      tree.addEventListener('lr-node-toggle', () => {
+        tree.data = tree.data.map((node) => (node.id === last ? { ...node, expanded: false } : node));
+        tree.data = tree.data.map((node) => (node.id === last ? { ...node, expanded: true } : node));
+      }, { once: true });
+      await tree.collapseAll(); await settled(tree);
+      expect(toggled.sort()).to.deep.equal(names(count));
+      await tree.collapseAll(); await settled(tree);
+      expect(toggled.length).to.equal(count + 1);
+    });
+
+    it('collapseAll() ends when every event brings a new open branch', async () => {
+      const { tree } = await mount(many(count, { expanded: true }));
+      let next = 0;
+      tree.maxNodes = 1000;
+      tree.addEventListener('lr-collapse', () => { tree.data = [...tree.data, ...many(1, { expanded: true }, `n${next++}-`)]; });
+      expect(await inTime(tree.collapseAll())).to.equal('settled');
+    });
+
     it('reports an open branch that is hidden when everything closes', async () => {
       const { tree, toggled } = await mount(many(count, { expanded: true }));
       const hidden = row(tree, 'b0')!;

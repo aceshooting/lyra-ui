@@ -94,20 +94,26 @@ export function expandTreeWindow(
         item?.expand();
         if (item ? item.expanded : toggleRow(window, row, expansion, true)) changed.add(row.nodeId);
       }
-      if (row.expanded) next.push(...row.children);
+      if (!row.expanded) continue;
+      // A lazy branch opens only when the data its request brought is rendered.
+      if (tried.has(row.stay)) changed.add(row.nodeId);
+      next.push(...row.children);
     }
     level = next;
   }
 }
 
-/** Closes every branch, last row first, including branches below closed ones. */
+/** Closes every branch, last row first, including branches below closed ones. `known` holds the rows
+ *  of earlier passes, whose state is up to the listeners now. */
 export function collapseTreeWindow(
   window: TreeWindow,
   expansion: TreeDataExpansion,
   changed: Set<string>,
+  known: Set<unknown>,
   current: () => boolean,
 ): void {
-  const rows = window.disclosedRows;
+  const all = [...window.allRows].filter((row) => !known.has(row.stay));
+  const rows = window.disclosedRows.filter((row) => !known.has(row.stay));
   const displayed = new Set<LyraTreeNodeData>();
   const open = rows.filter((row) => row.expanded || row.element?.loading);
   // Read while the stored state is still open: until its own turn, each row counts as open.
@@ -116,8 +122,8 @@ export function collapseTreeWindow(
     else row.closing = true;
   }
   for (const row of rows) if (row.expanded) displayed.add(row.item);
-  expansion.closeAll(changed, displayed);
-  for (const row of window.allRows) {
+  expansion.closeAll(changed, displayed, known);
+  for (const row of all) {
     if (window.isDisclosed(row)) continue;
     row.closing = false;
     if (!row.element) continue;
@@ -129,6 +135,8 @@ export function collapseTreeWindow(
     for (; index >= 0; index--) {
       if (!current()) return;
       const row = open[index]!;
+      // New data of a listener removed this row.
+      if (expansion.stayOf(row.nodeId) !== row.stay) continue;
       const item = row.element;
       const counted = item ? item.expanded && row.hasChildren && !row.isDisabled : row.closing || row.expanded;
       item?.collapse();

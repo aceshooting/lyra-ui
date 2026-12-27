@@ -147,9 +147,12 @@ async function expandNestedTree(
         if (!node.expanded && !tried.has(key)) {
           tried.add(key);
           withHoistedTreeMotion(node, motionBatch, () => node.expand());
-          if (node.expanded) changed.add(node.nodeId);
         }
-        if (node.expanded) branchesToAwait.push(entry);
+        if (node.expanded) {
+          // Also a lazy branch that opened with the data its request brought.
+          if (tried.has(key)) changed.add(node.nodeId);
+          branchesToAwait.push(entry);
+        }
       }
     }
     if (branchesToAwait.length > 0) {
@@ -214,41 +217,51 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
   if (generation === host.bulkExpansionGeneration) emitTreeBulkToggle(host, true, changed);
 }
 
-/** Collapses every branch of a windowed tree. */
-async function collapseWindowedTree(
+/** Closes the branches of a tree that renders nested rows, last row first. Skips the rows in `known`. */
+function collapseNestedTree(
   host: TreeBulkHost,
-  window: TreeWindow,
-  priorCollapse: number,
+  motionBatch: TreeBulkMotionBatch,
   changed: Set<string>,
-  focused: LyraTreeItem | null,
+  known: Set<unknown>,
+  nodes: readonly LyraTreeItem[],
   attached: () => boolean,
-): Promise<void> {
-  host.bulkExpansions += 1;
-  try {
-    collapseTreeWindow(
-      window,
-      host.dataExpansion,
-      changed,
-      () => host.window === window && host.treeSource === undefined && attached(),
-    );
-  } finally {
-    host.bulkExpansions -= 1;
+): void {
+  const { dataExpansion, hasAuthoredItems } = host;
+  const open = hasAuthoredItems ? nodes : nodes.filter((node) => !known.has(dataExpansion.stayOfData(node.item)));
+  if (!hasAuthoredItems) {
+    // Trust a mounted row's disclosure until it accepts the new lazy data.
+    const mounted = new Set<LyraTreeNodeData>();
+    for (const node of open) if (node.item) mounted.add(node.item);
+    dataExpansion.closeAll(changed, mounted, known);
   }
-  window.invalidate();
-  host.setSelectionSyncPending(true);
-  host.requestWindowUpdate();
-  const active = window.get(host.activeId);
-  if (!active || active.parent || !active.navigable) {
-    host.setActive(window.roots.find((row) => !row.isDisabled));
+  for (let index = open.length - 1; index >= 0; index--) {
+    if (host.treeSource !== undefined) return;
+    const node = open[index]!;
+    if (!attached()) {
+      if (node.item) node[TREE_ITEM_SYNC_EXPANDED](false);
+      continue;
+    }
+    // New data of a listener removed this row.
+    if (!hasAuthoredItems && node.item && dataExpansion.stayOf(node.item.id) !== dataExpansion.stayOfData(node.item)) continue;
+    if (node.isDisabled) node.expanded = false;
+    else {
+      const counted = node.expanded && node.hasChildren;
+      withHoistedTreeMotion(node, motionBatch, () => node.collapse());
+      if (counted && !node.expanded) changed.add(node.nodeId);
+    }
   }
-  if (focused) host.setPendingFocusId(host.activeId);
-  const generation = changed.size && priorCollapse === host.bulkCollapseGeneration
-    ? ++host.bulkCollapseGeneration
-    : undefined;
-  await host.updateComplete;
-  if (generation === host.bulkCollapseGeneration && host.element.isConnected && host.treeSource === undefined) {
-    emitTreeBulkToggle(host, false, changed);
+}
+
+/** The rows of a nested tree, including those below closed branches. */
+function flushedTreeNodes(host: TreeBulkHost): LyraTreeItem[] {
+  if (!host.hasAuthoredItems) {
+    const stack = [...host.nodeElements()];
+    for (let node = stack.pop(); node; node = stack.pop()) {
+      node[TREE_ITEM_FLUSH]();
+      stack.push(...host.childrenOf(node));
+    }
   }
+  return host.allNodeElements();
 }
 
 /** Recursively collapses every branch in either nested or windowed mode. */
@@ -258,69 +271,71 @@ export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
   host.bulkExpansionGeneration++;
   const priorCollapse = host.bulkCollapseGeneration;
   const changed = new Set<string>();
+  /** The rows that had their turn. New data from a listener starts over, and passes them by. */
+  const known = new Set<unknown>();
   // A listener that removes the tree ends the reports.
   const wasConnected = host.element.isConnected;
   const attached = (): boolean => !wasConnected || host.element.isConnected;
   const focused = host.deepFocusedNode();
-  if (host.window) return collapseWindowedTree(host, host.window, priorCollapse, changed, focused, attached);
-  const topLevel = host.nodeElements();
-  if (!host.hasAuthoredItems) {
-    const stack = [...topLevel];
-    for (let node = stack.pop(); node; node = stack.pop()) {
-      node[TREE_ITEM_FLUSH]();
-      stack.push(...host.childrenOf(node));
-    }
-  }
-  const nodes = host.allNodeElements();
-  if (!host.hasAuthoredItems) {
-    // Trust a mounted row's disclosure until it accepts the new lazy data.
-    const mounted = new Set<LyraTreeNodeData>();
-    for (const node of nodes) if (node.item) mounted.add(node.item);
-    host.dataExpansion.closeAll(changed, mounted);
-  }
-  const bulkInstant = shouldCollapseBulkInstant(nodes, TREE_BULK_INSTANT_BRANCH_THRESHOLD);
-  const systemReduced = preferenceMediaMatches(host.element.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
-  const motionBatch = createTreeBulkMotionBatch(
-    host.element,
-    systemReduced,
-    systemReduced ? 'reduce' : inheritedPreference(host.element, 'data-lr-motion', 'reduce'),
-    false,
-    bulkInstant,
-  );
+  let motionBatch: TreeBulkMotionBatch | undefined;
+  let limit = Infinity;
   host.bulkExpansions += 1;
   try {
-    for (let index = nodes.length - 1; index >= 0; index--) {
-      if (host.treeSource !== undefined) return;
-      const node = nodes[index]!;
-      if (!attached()) {
-        if (node.item) node[TREE_ITEM_SYNC_EXPANDED](false);
-        continue;
+    while (known.size < limit) {
+      const { data, window } = host;
+      if (window) {
+        collapseTreeWindow(window, host.dataExpansion, changed, known, () =>
+          host.window === window && host.treeSource === undefined && attached());
+        window.invalidate();
+      } else {
+        const nodes = flushedTreeNodes(host);
+        if (!motionBatch) {
+          const systemReduced = preferenceMediaMatches(host.element.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
+          motionBatch = createTreeBulkMotionBatch(
+            host.element,
+            systemReduced,
+            systemReduced ? 'reduce' : inheritedPreference(host.element, 'data-lr-motion', 'reduce'),
+            false,
+            shouldCollapseBulkInstant(nodes, TREE_BULK_INSTANT_BRANCH_THRESHOLD),
+          );
+        }
+        collapseNestedTree(host, motionBatch, changed, known, nodes, attached);
+        if (host.treeSource !== undefined) return;
       }
-      if (node.isDisabled) node.expanded = false;
-      else {
-        const counted = node.expanded && node.hasChildren;
-        withHoistedTreeMotion(node, motionBatch, () => node.collapse());
-        if (counted && !node.expanded) changed.add(node.nodeId);
-      }
+      if (host.hasAuthoredItems || host.treeSource !== undefined || !attached() || (host.data === data && host.window === window)) break;
+      // Ends a listener that brings new rows on every report.
+      if (limit === Infinity) limit = known.size + host.nodeWalkLimit;
+      host.flush();
     }
   } finally {
     host.bulkExpansions -= 1;
   }
-  if (host.bulkExpansions === 0 && host.syncRequested) host.scheduleTreeSync();
-  // Use data only before mount. Live rows reflect DOM exclusions from the tab order.
-  const mountedTopLevel = host.hasAuthoredItems || topLevel.length > 0;
-  const activeTopLevel = mountedTopLevel
-    ? topLevel.some((node) => host.isNavigable(node) && node.nodeId === host.activeId)
-    : host.data.some((item) => !item.disabled && item.id === host.activeId);
-  if (!activeTopLevel) {
-    // Patch the tab stop directly: when no branch toggles, nothing else re-renders the rows.
-    const fallback = topLevel.find((node) => host.isNavigable(node));
-    if (fallback) host.setActiveNode(fallback);
-    else host.activeId = mountedTopLevel ? null : firstEnabledTreeId(host.data);
-  }
-  if (focused) {
-    host.setPendingFocusId(host.activeId);
-    host.scheduleTreeSync();
+  if (host.window) {
+    host.setSelectionSyncPending(true);
+    host.requestWindowUpdate();
+    const active = host.window.get(host.activeId);
+    if (!active || active.parent || !active.navigable) {
+      host.setActive(host.window.roots.find((row) => !row.isDisabled));
+    }
+    if (focused) host.setPendingFocusId(host.activeId);
+  } else {
+    if (host.bulkExpansions === 0 && host.syncRequested) host.scheduleTreeSync();
+    // Use data only before mount. Live rows reflect DOM exclusions from the tab order.
+    const topLevel = host.nodeElements();
+    const mountedTopLevel = host.hasAuthoredItems || topLevel.length > 0;
+    const activeTopLevel = mountedTopLevel
+      ? topLevel.some((node) => host.isNavigable(node) && node.nodeId === host.activeId)
+      : host.data.some((item) => !item.disabled && item.id === host.activeId);
+    if (!activeTopLevel) {
+      // Patch the tab stop directly: when no branch toggles, nothing else re-renders the rows.
+      const fallback = topLevel.find((node) => host.isNavigable(node));
+      if (fallback) host.setActiveNode(fallback);
+      else host.activeId = mountedTopLevel ? null : firstEnabledTreeId(host.data);
+    }
+    if (focused) {
+      host.setPendingFocusId(host.activeId);
+      host.scheduleTreeSync();
+    }
   }
   // A repeated no-op collapse should not erase the first effective report.
   const generation = changed.size && priorCollapse === host.bulkCollapseGeneration
@@ -328,7 +343,7 @@ export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
     : undefined;
   // Resolve after the hierarchy sync has restored any displaced focus, as `expandAll()` does.
   await host.updateComplete;
-  flushTreeBulkMotionBatch(motionBatch);
+  if (motionBatch) flushTreeBulkMotionBatch(motionBatch);
   if (generation === host.bulkCollapseGeneration && host.element.isConnected && host.treeSource === undefined) {
     emitTreeBulkToggle(host, false, changed);
   }

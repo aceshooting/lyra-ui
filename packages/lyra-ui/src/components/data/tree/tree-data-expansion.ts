@@ -96,9 +96,12 @@ export class TreeDataExpansion {
     entry.state = entry.item.children?.length ? 'open' : 'awaiting-children';
   }
 
-  /** Closes dormant rows and drops pending intent. Requests do not count as opened branches. */
-  closeAll(changed: Set<string>, mounted: ReadonlySet<LyraTreeNodeData>): void {
+  /** Closes dormant rows and drops pending intent. Requests do not count as opened branches. Leaves
+   *  out the rows in `known`, which an earlier pass closed, and adds the others to it. */
+  closeAll(changed: Set<string>, mounted: ReadonlySet<LyraTreeNodeData>, known: Set<unknown>): void {
     for (const [id, entry] of this.entries) {
+      if (known.has(entry.stay)) continue;
+      known.add(entry.stay);
       if (entry.state === 'open' && !mounted.has(entry.item)) changed.add(id);
       entry.state = 'closed';
     }
