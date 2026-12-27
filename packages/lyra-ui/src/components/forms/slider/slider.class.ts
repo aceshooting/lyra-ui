@@ -408,6 +408,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   private _minValueDirty = false;
   private _maxValueDirty = false;
   private applyingRangeValueAttribute = false;
+  private resetBeforeConnection = false;
   private _defaultMinValue = 0;
   private _defaultMaxValue = 50;
   private pendingValueBatch?: {
@@ -822,6 +823,9 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Writes are recorded from the first connection on, and this reset came before it.
+    if (this.resetBeforeConnection) this.noteReset();
+    this.resetBeforeConnection = false;
     if (this.hasUpdated) {
       this.syncExternalDescription();
       // disconnectedCallback() released the marks observer; a moved slider re-arms it here.
@@ -1008,9 +1012,14 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     this.syncFormValue();
     this.syncValidityStates();
     this.requestUpdate();
-    noteWrite(this, 'value', () => this.restoreSliderLiveValueFromDefault());
-    noteWrite(this, 'minValue', () => this.restoreHandleFromDefault('min'));
-    noteWrite(this, 'maxValue', () => this.restoreHandleFromDefault('max'));
+    this.resetBeforeConnection = !this.hasUpdated && !this.isConnected;
+    this.noteReset();
+  }
+
+  private noteReset(): void {
+    if (!this._sliderValueDirty) noteWrite(this, 'value', () => this.restoreSliderLiveValueFromDefault());
+    if (!this._minValueDirty) noteWrite(this, 'minValue', () => this.restoreHandleFromDefault('min'));
+    if (!this._maxValueDirty) noteWrite(this, 'maxValue', () => this.restoreHandleFromDefault('max'));
   }
 
   private restoreHandleFromDefault(handle: 'min' | 'max'): void {

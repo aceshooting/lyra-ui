@@ -186,6 +186,20 @@ The entry points, then:
   `waitForLyraElement()`/`waitForToast()` for awaiting a lazily registered mount),
   `@aceshooting/lyra-ui/utilities/*` (the curated shared helpers, all documented below).
 
+### Properties set before an element is defined
+
+You can set properties on an element before its code has loaded. They apply when the element is
+defined, and a later write or form reset replaces them as usual, provided the element is in the
+document by then.
+
+This does not hold for an element that is still outside the document and that you upgrade there with
+`customElements.upgrade()`. If you write a property again, call a method such as `click()` or
+`stepUp()`, or reset the form before you insert the element, the value from before the definition
+can come back when you insert it. This applies to every component. To avoid it, do one of these:
+
+- insert the element into the document before you write to it again;
+- load the component's code before you set any property on the element.
+
 ### One runtime per document
 
 Active Lyra components and overlay utilities in a `Document`, including lazy chunks, must share

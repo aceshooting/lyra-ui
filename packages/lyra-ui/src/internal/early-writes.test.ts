@@ -1,6 +1,18 @@
 import { expect } from '@open-wc/testing';
 import { inNewPage } from '../../test/new-page.js';
 
+/** Page code: `atDefinition(tag, write)` runs `write` in the same task as the definition of `tag`, before
+ *  the first update. A write after `await load()` can come after that update and would prove nothing. */
+const AT_DEFINITION = `
+  const define = customElements.define;
+  const atDefinition = (tag, write) => {
+    customElements.define = function (name, ...rest) {
+      define.call(this, name, ...rest);
+      if (name === tag) write();
+    };
+  };
+`;
+
 /** Component, attributes, property, value before the definition, later value. */
 const CASES: [string, string, string, unknown, unknown][] = [
   ['carousel', 'currentslide="1"', 'loop', true, false],
@@ -27,16 +39,17 @@ const CASES: [string, string, string, unknown, unknown][] = [
 
 for (const [tag, attributes, property, early, later] of CASES) {
   it(`lr-${tag} ${attributes} keeps a ${property} written right after the definition`, async () => {
-    const value = await inNewPage<unknown>(`
+    const value = await inNewPage<unknown>(`${AT_DEFINITION}
       document.body.innerHTML = '<lr-${tag} ${attributes}></lr-${tag}>';
       const el = document.body.firstElementChild;
       el.${property} = ${JSON.stringify(early)};
+      let pending;
+      atDefinition('lr-${tag}', () => { pending = !el.hasUpdated; el.${property} = ${JSON.stringify(later)}; });
       await load('components/lr-${tag}.ts');
-      el.${property} = ${JSON.stringify(later)};
       await settle(el);
-      return el.${property};
+      return [pending, el.${property}];
     `);
-    expect(value).to.equal(later);
+    expect(value).to.deep.equal([true, later]);
   });
 }
 
@@ -97,6 +110,28 @@ it('lr-slider keeps a sibling written after a reset, and an early value beside a
   expect(values).to.deep.equal([['40', 40], ['40', 40], ['10,20', 15], ['12,20', 0]]);
 });
 
+it('lr-slider keeps a reset from before its first connection', async () => {
+  const values = await inNewPage<unknown>(`
+    const cases = [['value="10"', 'value', 40], ['range min-value="10" max-value="50"', 'minValue', 30]].map(([attributes, name, early]) => {
+      const form = document.createElement('form');
+      form.innerHTML = '<lr-slider name="s" label="L" ' + attributes + '></lr-slider>';
+      form.firstElementChild[name] = early;
+      return [form, name];
+    });
+    await load('components/lr-slider.ts');
+    const values = [];
+    for (const [form, name] of cases) {
+      customElements.upgrade(form);
+      form.reset();
+      document.body.append(form);
+      await settle(form.firstElementChild);
+      values.push(form.firstElementChild[name]);
+    }
+    return values;
+  `);
+  expect(values).to.deep.equal([10, 10]);
+});
+
 it('runs the formResetCallback() of a subclass once', async () => {
   const calls = await inNewPage<unknown>(`
     const { LyraRadioGroup } = await load('components/forms/radio/radio-group.class.ts');
@@ -113,6 +148,25 @@ it('runs the formResetCallback() of a subclass once', async () => {
   `);
   expect(calls).to.deep.equal([1, '']);
 });
+
+for (const [tag, first, second] of [
+  ['log-viewer', 'query', 'search'], ['log-viewer', 'search', 'query'],
+  ['flame-graph', 'query', 'search'], ['flame-graph', 'search', 'query'],
+  ['document-library', 'query', 'searchTerm'], ['document-library', 'searchTerm', 'query'],
+] as const) {
+  it(`lr-${tag} clears an early ${first} through ${second}`, async () => {
+    const values = await inNewPage<unknown>(`${AT_DEFINITION}
+      const el = Object.assign(document.createElement('lr-${tag}'), { ${first}: 'early' });
+      document.body.append(el);
+      let pending;
+      atDefinition('lr-${tag}', () => { pending = !el.hasUpdated; el.${second} = ''; });
+      await load('components/lr-${tag}.ts');
+      await settle(el);
+      return [pending, el.${first}, el.${second}];
+    `);
+    expect(values).to.deep.equal([true, '', '']);
+  });
+}
 
 it('copies of a waiting element get its attributes only', async () => {
   const got = await inNewPage<unknown>(`
