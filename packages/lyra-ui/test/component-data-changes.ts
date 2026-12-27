@@ -1,7 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { COMPONENTS, createSample, settled, type SampleComponent } from './component-samples.js';
 
-const KEYS = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageDown', 'Enter', ' ', 'Delete', 'Escape', 'b'];
 const CONTROLS = 'button,a[href],input,textarea,[tabindex],[role]';
 
 /** The controls a user can reach in the component, its slotted content and the components it renders. */
@@ -34,13 +33,19 @@ const CHANGES = {
   },
 } satisfies Record<string, (el: SampleComponent, tag: string) => void>;
 
-const USES: ((control: HTMLElement) => void)[] = [
-  ...KEYS.map(key => (control: HTMLElement): void => {
-    control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
-  }),
-  control => { control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true })); },
-  control => { control.dispatchEvent(pointer('pointermove', 40)); control.dispatchEvent(pointer('pointerup', 40)); },
-  control => { control.dispatchEvent(pointer('pointermove', 9)); control.dispatchEvent(pointer('pointercancel', 9)); },
+const pressKey = (key: string) => (control: HTMLElement): void => {
+  control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+};
+
+const USE_GROUPS: readonly (readonly [string, readonly ((control: HTMLElement) => void)[]])[] = [
+  ['arrow keys', ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].map(pressKey)],
+  ['navigation keys', ['Home', 'End', 'PageDown'].map(pressKey)],
+  ['action keys', ['Enter', ' ', 'Delete', 'Escape', 'b'].map(pressKey)],
+  ['clicks and drags', [
+    control => { control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true })); },
+    control => { control.dispatchEvent(pointer('pointermove', 40)); control.dispatchEvent(pointer('pointerup', 40)); },
+    control => { control.dispatchEvent(pointer('pointermove', 9)); control.dispatchEvent(pointer('pointercancel', 9)); },
+  ]],
 ];
 
 /** Uses every control of each sample component in the task in which the application changes that component. */
@@ -58,38 +63,55 @@ export const describeControlsDuring = (change: keyof typeof CHANGES): Mocha.Suit
     window.removeEventListener('click', stayOnPage);
   });
 
+  const dir = change === 'shortened' ? 'rtl' : 'ltr';
   for (const [tag, { attrs = '', body, props }] of Object.entries(COMPONENTS)) {
     // Components without lists or children have no data to take away.
     if (change !== 'disabled' && !props && !body) continue;
     // Its style choices need the theme style sheet, which these pages do not load.
     if (tag === 'lr-style-panel') continue;
-    it(`${tag} takes keys, clicks and drags while it is ${change}, then shows new data`, async () => {
-      const box = await fixture<HTMLElement>(html`<div style="inline-size:600px" dir=${change === 'shortened' ? 'rtl' : 'ltr'}></div>`);
-      const usual = createSample(tag);
-      box.append(usual);
-      const expected = await settled(usual);
-      // Samples share their waits; an open overlay covers the others, so those take turns.
-      const opened = /\bopen\b/.test(attrs);
-      for (const batch of opened ? USES.map(use => [use]) : [USES]) {
-        const samples = batch.map(() => createSample(tag));
-        box.replaceChildren(...samples);
-        await Promise.all(samples.map(settled));
-        samples.forEach((el, index) => {
-          const targets = controls(el.shadowRoot!, controls(el)).slice(0, 40);
-          for (const control of targets) control.dispatchEvent(pointer('pointerdown', 10));
-          targets.at(-1)?.focus();
-          CHANGES[change](el, tag);
-          for (const control of targets) batch[index]!(control);
-        });
-        await Promise.all(samples.map(settled));
-        expect(errors).to.deep.equal([]);
-        for (const el of samples) {
-          // A key or click may have closed what the sample had opened.
-          if ('disabled' in el) el.disabled = false;
-          Object.assign(el, props, opened ? { open: true } : {});
+    // Samples share their waits; an open overlay covers the others, so those take turns.
+    const opened = /\bopen\b/.test(attrs);
+    describe(tag, () => {
+      let expected = 0;
+      before(async () => {
+        const host = document.createElement('div');
+        host.style.inlineSize = '600px';
+        host.dir = dir;
+        document.body.append(host);
+        try {
+          const usual = createSample(tag);
+          host.append(usual);
+          expected = await settled(usual);
+        } finally {
+          host.remove();
         }
-        const shown = await Promise.all(samples.map(settled));
-        expect(shown.map(count => count > 0)).to.deep.equal(samples.map(() => expected > 0));
+      });
+
+      for (const [groupName, uses] of USE_GROUPS) {
+        it(`${tag} takes ${groupName} while it is ${change}, then shows new data`, async () => {
+          const box = await fixture<HTMLElement>(html`<div style="inline-size:600px" dir=${dir}></div>`);
+          for (const batch of opened ? uses.map(use => [use]) : [uses]) {
+            const samples = batch.map(() => createSample(tag));
+            box.replaceChildren(...samples);
+            await Promise.all(samples.map(settled));
+            samples.forEach((el, index) => {
+              const targets = controls(el.shadowRoot!, controls(el)).slice(0, 40);
+              for (const control of targets) control.dispatchEvent(pointer('pointerdown', 10));
+              targets.at(-1)?.focus();
+              CHANGES[change](el, tag);
+              for (const control of targets) batch[index]!(control);
+            });
+            await Promise.all(samples.map(settled));
+            expect(errors).to.deep.equal([]);
+            for (const el of samples) {
+              // A key or click may have closed what the sample had opened.
+              if ('disabled' in el) el.disabled = false;
+              Object.assign(el, props, opened ? { open: true } : {});
+            }
+            const shown = await Promise.all(samples.map(settled));
+            expect(shown.map(count => count > 0)).to.deep.equal(samples.map(() => expected > 0));
+          }
+        });
       }
     });
   }

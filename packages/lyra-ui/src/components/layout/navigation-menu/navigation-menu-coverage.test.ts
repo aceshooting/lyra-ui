@@ -256,15 +256,18 @@ describe('lr-navigation-menu coverage backfill', () => {
     expect(removable.open).to.equal(false);
 
     // 4) Delayed hover show aborts when another pre-opened item is inserted and receives focus inside its panel.
-    baseEl(trig2).dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true, composed: true }));
     const preOpen = document.createElement('lr-navigation-menu-item') as LyraNavigationMenuItem;
     preOpen.innerHTML = 'Pre<div slot="panel"><a id="pre-link" href="#pre">Pre Link</a></div>';
     preOpen.open = true;
-    menu.append(preOpen);
+    wrapper.append(preOpen);
     await preOpen.updateComplete;
-    await aTimeout(0);
     const preLink = preOpen.querySelector<HTMLAnchorElement>('#pre-link')!;
+
+    baseEl(trig2).dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true, composed: true }));
+    menu.append(preOpen);
+    menu.shadowRoot!.querySelector<HTMLSlotElement>('[part~="list"] > slot')!.dispatchEvent(new Event('slotchange'));
     preLink.focus();
+    expect(document.activeElement?.id).to.equal('pre-link');
     await aTimeout(50);
     expect(trig2.open).to.equal(false);
     preOpen.remove();

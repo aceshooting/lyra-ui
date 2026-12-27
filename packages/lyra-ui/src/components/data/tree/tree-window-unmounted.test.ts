@@ -41,25 +41,61 @@ function record(tree: LyraTree): string[] {
 }
 
 describe('actions on a tree row that is not mounted', () => {
+  const runSelectSequence = async (
+    selection: TreeSelection,
+    count: number,
+    all: boolean,
+  ): Promise<string[]> => {
+    const tree = await mount(branch(count), { selection, withoutWindowing: all });
+    const root = row(tree, 'root')!;
+    const child = root.childItems().at(-1)!;
+    expect(child.isConnected).to.equal(all);
+    const log = record(tree);
+    for (const act of [() => child.click(), () => child.select(), () => child.click()]) {
+      act();
+      log.push(`selected ${tree.selectedItems.length} ${child.selected} ${root.selected} ${root.indeterminate}`);
+    }
+    await settled(tree);
+    expect(deepActiveElementIn(document) === child).to.equal(true);
+    return log;
+  };
+  const expectedSelectLog = (selection: TreeSelection, id: string): string[] => {
+    if (selection === 'multiple' || selection === 'leaf-multiple') {
+      return [
+        'selection 1',
+        `select ${id}`,
+        'selected 1 true false true',
+        'selection 0',
+        `select ${id}`,
+        'selected 0 false false false',
+        'selection 1',
+        `select ${id}`,
+        'selected 1 true false true',
+      ];
+    }
+    return [
+      'selection 1',
+      `select ${id}`,
+      'selected 1 true false false',
+      `select ${id}`,
+      'selected 1 true false false',
+      `select ${id}`,
+      'selected 1 true false false',
+    ];
+  };
+
   for (const selection of ['multiple', 'single', 'leaf', 'leaf-multiple'] as TreeSelection[]) {
-    it(`selects like a mounted row (${selection})`, async () => {
-      const run = async (all: boolean): Promise<string[]> => {
-        const tree = await mount(branch(600), { selection, withoutWindowing: all });
-        const root = row(tree, 'root')!;
-        const child = root.childItems().at(-1)!;
-        expect(child.isConnected).to.equal(all);
-        const log = record(tree);
-        for (const act of [() => child.click(), () => child.select(), () => child.click()]) {
-          act();
-          log.push(`selected ${tree.selectedItems.length} ${child.selected} ${root.selected} ${root.indeterminate}`);
-        }
-        await settled(tree);
-        expect(deepActiveElementIn(document) === child).to.equal(true);
-        return log;
-      };
-      const nested = await run(true);
-      expect(nested.filter((entry) => entry === 'select n599')).to.have.length(3);
-      expect(await run(false)).to.deep.equal(nested);
+    it(`selects an unmounted row like a mounted row (${selection}, windowed)`, async () => {
+      const log = await runSelectSequence(selection, 600, false);
+      expect(log.filter((entry) => entry === 'select n599')).to.have.length(3);
+      expect(log).to.deep.equal(expectedSelectLog(selection, 'n599'));
+    });
+
+    it(`selects a mounted row with the same events (${selection}, without windowing)`, async () => {
+      // Non-windowed mode has no 500-node threshold; 20 children verify the same selection event sequence.
+      const log = await runSelectSequence(selection, 20, true);
+      expect(log.filter((entry) => entry === 'select n19')).to.have.length(3);
+      expect(log).to.deep.equal(expectedSelectLog(selection, 'n19'));
     });
   }
 
@@ -112,22 +148,37 @@ describe('actions on a tree row that is not mounted', () => {
     expect(document.activeElement === outside).to.equal(true);
   });
 
-  it('expands and collapses with the events of a mounted row', async () => {
-    const run = async (all: boolean): Promise<string[]> => {
-      const data = branch(600);
-      const last = { ...data[0]!.children![599]!, children: [{ id: 'leaf', label: 'Leaf' }] };
-      const tree = await mount([{ ...data[0]!, children: [...data[0]!.children!.slice(0, 599), last] }], { withoutWindowing: all });
-      const item = row(tree, 'root')!.childItems().at(-1)!;
-      const log = record(tree);
-      item.expand();
-      await waitUntil(() => log.includes('lr-after-expand n599'));
-      await settled(tree);
-      expect(item.childItems().map((child) => child.nodeId)).to.deep.equal(['leaf']);
-      item.collapse();
-      await waitUntil(() => log.includes('lr-after-collapse n599'));
-      return log;
-    };
-    expect(await run(false)).to.deep.equal(await run(true));
+  const runExpandCollapse = async (count: number, all: boolean): Promise<string[]> => {
+    const data = branch(count);
+    const lastIndex = count - 1;
+    const lastId = `n${lastIndex}`;
+    const last = { ...data[0]!.children![lastIndex]!, children: [{ id: 'leaf', label: 'Leaf' }] };
+    const tree = await mount([{ ...data[0]!, children: [...data[0]!.children!.slice(0, lastIndex), last] }], { withoutWindowing: all });
+    const item = row(tree, 'root')!.childItems().at(-1)!;
+    const log = record(tree);
+    item.expand();
+    await waitUntil(() => log.includes(`lr-after-expand ${lastId}`));
+    await settled(tree);
+    expect(item.childItems().map((child) => child.nodeId)).to.deep.equal(['leaf']);
+    item.collapse();
+    await waitUntil(() => log.includes(`lr-after-collapse ${lastId}`));
+    return log;
+  };
+  const expectedExpandCollapseLog = (id: string): string[] => [
+    `lr-expand ${id}`,
+    `toggle ${id} true`,
+    `lr-after-expand ${id}`,
+    `lr-collapse ${id}`,
+    `toggle ${id} false`,
+    `lr-after-collapse ${id}`,
+  ];
+
+  it('expands and collapses an unmounted row with the events of a mounted row (windowed)', async () => {
+    expect(await runExpandCollapse(600, false)).to.deep.equal(expectedExpandCollapseLog('n599'));
+  });
+
+  it('expands and collapses a mounted row with the same events (without windowing)', async () => {
+    expect(await runExpandCollapse(20, true)).to.deep.equal(expectedExpandCollapseLog('n19'));
   });
 });
 
@@ -227,7 +278,7 @@ describe('pending lazy rows of a windowed tree', () => {
     expect([last.loading, last.expanded, last.hasChildren]).to.deep.equal([false, false, false]);
   });
 
-  it('does not keep excluded rows mounted either', async () => {
+  it('does not keep inert rows mounted past the window limit', async () => {
     const tree = await mount(branch(600));
     const items = row(tree, 'root')!.childItems();
     // Less than the height of the mounted rows, so that every row gets its turn.
@@ -238,9 +289,11 @@ describe('pending lazy rows of a windowed tree', () => {
     }
     const inert = items.filter((item) => item.inert);
     expect(inert.length).to.be.greaterThan(LIMIT);
+  });
 
-    // A hidden row leaves the list, and returns when its own item is shown again.
-    await scroll(tree, 0);
+  it('unmounts a hidden row and restores the same item when shown again', async () => {
+    const tree = await mount(branch(600));
+    const items = row(tree, 'root')!.childItems();
     const first = items[0]!;
     first.hidden = true;
     await settled(tree);

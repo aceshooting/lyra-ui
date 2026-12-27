@@ -364,13 +364,17 @@ describe('<lr-log-viewer> scroll resilience', () => {
     expect(viewport.scrollTop, 'unrelated wrapped replacement resets to top').to.equal(0);
   });
 
-  it('drops pending tail pinning when follow turns off while hidden or detached without losing match reveals', async () => {
-    for (const wrap of [false, true]) {
-      const make = wrap ? wrappedEntries : fixedEntries;
-      for (const mode of ['hide', 'remove'] as const) {
+  for (const wrap of [false, true]) {
+    const make = wrap ? wrappedEntries : fixedEntries;
+    const kind = wrap ? 'wrapped' : 'fixed';
+
+    for (const mode of ['hide', 'remove'] as const) {
+      const state = mode === 'hide' ? 'hidden' : 'detached';
+
+      it(`drops pending tail pinning when follow turns off while ${state} (${kind})`, async () => {
         const { wrapper, el } = await mountViewer(make(1_600), { follow: true, wrap });
         try {
-          const viewport = await startSmoothMidFlight(el, 450, `${wrap ? 'wrapped' : 'fixed'} ${mode}-off`);
+          const viewport = await startSmoothMidFlight(el, 450, `${kind} ${mode}-off`);
           if (mode === 'hide') wrapper.hidden = true;
           else el.remove();
           await twoFrames();
@@ -385,19 +389,19 @@ describe('<lr-log-viewer> scroll resilience', () => {
           await waitForScrollIdle(viewport);
           await settled(el);
 
-          expect(el.follow, `${wrap ? 'wrapped' : 'fixed'} ${mode}-off stays unfollowed`).to.equal(false);
-          expect(tailDistance(el), `${wrap ? 'wrapped' : 'fixed'} ${mode}-off does not jump to tail`).to.be.greaterThan(120);
+          expect(el.follow, `${kind} ${mode}-off stays unfollowed`).to.equal(false);
+          expect(tailDistance(el), `${kind} ${mode}-off does not jump to tail`).to.be.greaterThan(120);
           expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null).to.equal(true);
         } finally {
           wrapper.remove();
         }
-      }
+      });
 
       // Contrast: keeping follow enabled while hidden or detached still reaches the newly appended tail.
-      for (const mode of ['hide', 'remove'] as const) {
+      it(`reaches the newly appended tail when follow stays enabled while ${state} (${kind})`, async () => {
         const { wrapper, el } = await mountViewer(make(1_600), { follow: true, wrap });
         try {
-          const viewport = await startSmoothMidFlight(el, 450, `${wrap ? 'wrapped' : 'fixed'} ${mode}-append`);
+          const viewport = await startSmoothMidFlight(el, 450, `${kind} ${mode}-append`);
           if (mode === 'hide') wrapper.hidden = true;
           else el.remove();
           await twoFrames();
@@ -410,16 +414,17 @@ describe('<lr-log-viewer> scroll resilience', () => {
           await waitForScrollIdle(viewport);
           await settled(el);
 
-          expect(el.follow, `${wrap ? 'wrapped' : 'fixed'} ${mode}-append stays following`).to.equal(true);
-          expect(tailDistance(el), `${wrap ? 'wrapped' : 'fixed'} ${mode}-append reaches tail`).to.be.lessThan(2);
-          expect(isShown(el, 'Entry 1622'), `${wrap ? 'wrapped' : 'fixed'} ${mode}-append shows latest`).to.equal(true);
+          expect(el.follow, `${kind} ${mode}-append stays following`).to.equal(true);
+          expect(tailDistance(el), `${kind} ${mode}-append reaches tail`).to.be.lessThan(2);
+          expect(isShown(el, 'Entry 1622'), `${kind} ${mode}-append shows latest`).to.equal(true);
         } finally {
           wrapper.remove();
         }
-      }
+      });
     }
+  }
 
-    // A pending numeric match reveal queued while hidden survives turning follow off before showing.
+  it('keeps a pending numeric match reveal queued while hidden when follow turns off before showing', async () => {
     const { wrapper, el } = await mountViewer(fixedEntries(2_500), { follow: true, query: 'Entry' });
     const viewport = viewportOf(el);
     await waitUntil(() => tailDistance(el) < 2, 'initially at tail');
@@ -436,10 +441,12 @@ describe('<lr-log-viewer> scroll resilience', () => {
     expect(viewport.scrollTop).to.be.lessThan(200);
   });
 
-  it('pauses follow instead of yanking to tail when upward scroll and append run in the same task', async () => {
-    for (const wrap of [false, true]) {
-      const make = wrap ? wrappedEntries : fixedEntries;
-      for (const scenario of ['smooth-scroll', 'smooth-wheel', 'tail-scroll', 'tail-wheel'] as const) {
+  for (const wrap of [false, true]) {
+    const make = wrap ? wrappedEntries : fixedEntries;
+    const kind = wrap ? 'wrapped' : 'fixed';
+
+    for (const scenario of ['smooth-scroll', 'smooth-wheel', 'tail-scroll', 'tail-wheel'] as const) {
+      it(`pauses follow instead of yanking to tail on same-task upward ${scenario} and append (${kind})`, async () => {
         const { wrapper, el } = await mountViewer(make(1_600), { follow: true, wrap });
         try {
           const viewport = viewportOf(el);
@@ -449,9 +456,9 @@ describe('<lr-log-viewer> scroll resilience', () => {
           });
 
           if (scenario.startsWith('tail-')) {
-            await waitUntil(() => tailDistance(el) < 2, `${wrap ? 'wrapped' : 'fixed'} ${scenario} initial tail`);
+            await waitUntil(() => tailDistance(el) < 2, `${kind} ${scenario} initial tail`);
           } else {
-            await startSmoothMidFlight(el, 450, `${wrap ? 'wrapped' : 'fixed'} ${scenario}`);
+            await startSmoothMidFlight(el, 450, `${kind} ${scenario}`);
           }
           const before = viewport.scrollTop;
           followEvents.length = 0;
@@ -466,7 +473,7 @@ describe('<lr-log-viewer> scroll resilience', () => {
           await waitForScrollIdle(viewport);
           await settled(el);
 
-          const label = `${wrap ? 'wrapped' : 'fixed'} ${scenario}`;
+          const label = `${kind} ${scenario}`;
           expect(el.follow, `${label} pauses follow`).to.equal(false);
           expect(followEvents, `${label} emits a single follow pause`).to.deep.equal([false]);
           expect(tailDistance(el), `${label} stays away from tail`).to.be.greaterThan(120);
@@ -476,42 +483,45 @@ describe('<lr-log-viewer> scroll resilience', () => {
         } finally {
           wrapper.remove();
         }
-      }
+      });
+    }
 
-      // Same-task upward scroll + entries reassignment also yields to the reader.
+    it(`pauses follow instead of yanking to tail on same-task upward scroll and entries reassignment (${kind})`, async () => {
       const { wrapper: reassignWrapper, el: reassignViewer } = await mountViewer(make(1_600), { follow: true, wrap });
       try {
         const reassignViewport = viewportOf(reassignViewer);
-        await waitUntil(() => tailDistance(reassignViewer) < 2, `${wrap ? 'wrapped' : 'fixed'} reassign initial tail`);
+        await waitUntil(() => tailDistance(reassignViewer) < 2, `${kind} reassign initial tail`);
         const beforeReassign = reassignViewport.scrollTop;
         reassignViewport.scrollTo({ top: Math.max(0, beforeReassign - 240), behavior: 'instant' });
         reassignViewer.entries = [...reassignViewer.entries, ...make(23, 1_600)];
         await settled(reassignViewer);
-        expect(reassignViewer.follow, `${wrap ? 'wrapped' : 'fixed'} reassign pauses follow`).to.equal(false);
-        expect(tailDistance(reassignViewer), `${wrap ? 'wrapped' : 'fixed'} reassign stays away from tail`).to.be.greaterThan(120);
+        expect(reassignViewer.follow, `${kind} reassign pauses follow`).to.equal(false);
+        expect(tailDistance(reassignViewer), `${kind} reassign stays away from tail`).to.be.greaterThan(120);
         expect(reassignViewport.scrollTop).to.be.lessThan(beforeReassign - 50);
       } finally {
         reassignWrapper.remove();
       }
+    });
 
-      // Control: consecutive same-task appends during smooth flight without scrolling up still reach the tail.
+    it(`reaches the tail on consecutive same-task appends during smooth flight (${kind})`, async () => {
       const { wrapper: streamWrapper, el: streamViewer } = await mountViewer(make(1_600), { follow: true, wrap });
       try {
-        const streamViewport = await startSmoothMidFlight(streamViewer, 450, `${wrap ? 'wrapped' : 'fixed'} double-append`);
+        const streamViewport = await startSmoothMidFlight(streamViewer, 450, `${kind} double-append`);
         streamViewer.append(make(12, 1_600));
         streamViewer.append(make(11, 1_612));
         await settled(streamViewer);
         await waitForScrollIdle(streamViewport);
         await settled(streamViewer);
-        expect(streamViewer.follow, `${wrap ? 'wrapped' : 'fixed'} double-append stays following`).to.equal(true);
-        expect(tailDistance(streamViewer), `${wrap ? 'wrapped' : 'fixed'} double-append reaches tail`).to.be.lessThan(2);
+        expect(streamViewer.follow, `${kind} double-append stays following`).to.equal(true);
+        expect(tailDistance(streamViewer), `${kind} double-append reaches tail`).to.be.lessThan(2);
         expect(isShown(streamViewer, 'Entry 1622')).to.equal(true);
       } finally {
         streamWrapper.remove();
       }
-    }
+    });
+  }
 
-    // Explicit scrollToLatest() and follow = true still jump to the tail even right after scrolling up.
+  it('jumps to tail on explicit scrollToLatest() and follow = true right after scrolling up', async () => {
     const { el } = await mountViewer(fixedEntries(1_600), { follow: false });
     const viewport = viewportOf(el);
     viewport.scrollTo({ top: 10_000, behavior: 'instant' });

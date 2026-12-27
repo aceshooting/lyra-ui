@@ -41,10 +41,17 @@ for (const anchor of [{ kind: 'node-path', path: [90] }, { kind: 'fragment', id:
   });
 }
 
-it('preserves search navigation and declarative anchors with identified virtual rows', async () => {
+it('preserves search navigation with identified virtual rows', async () => {
   const { el, list } = await notebook();
   expect(await el.search('Cell 90')).to.equal(1);
   await waitUntil(() => visibleTarget(el, list, 'Cell 90'), 'search did not reveal its identified row');
+});
+
+it('preserves declarative anchors and rejects missing fragments with identified virtual rows', async () => {
+  const { el, list } = await notebook();
+  // Shrink from the 5000ms/250ms defaults so the missing-fragment check below does not wait 5s to settle false.
+  (el as unknown as { anchorTimeoutMs: number }).anchorTimeoutMs = 30;
+  (el as unknown as { anchorRetryIntervalMs: number }).anchorRetryIntervalMs = 5;
   el.anchor = { kind: 'fragment', id: 'cell-20' };
   await waitUntil(() => visibleTarget(el, list, 'Cell 20'), 'declarative anchor did not reveal its identified row');
   expect(list.activeItemId).to.equal('cell-20');
@@ -73,7 +80,43 @@ it('shows the resource-too-large message for oversized SVG/HTML outputs instead 
   expect(list.shadowRoot!.textContent).to.not.include('dompurify');
 });
 
-it('suppresses search and search-step events after detaching and bounds oversized HTML search scans', async () => {
+const oversizedArrayHtmlNotebook = () => ({
+  nbformat: 4,
+  nbformat_minor: 5,
+  cells: [
+    {
+      cell_type: 'code' as const,
+      id: 'png',
+      source: '',
+      execution_count: 1,
+      outputs: [{ output_type: 'display_data' as const, data: { 'image/png': ['a', 'b'], 'text/html': '<p>hidden-by-png</p>' } }],
+    },
+    {
+      cell_type: 'code' as const,
+      id: 'array-html',
+      source: '',
+      execution_count: 2,
+      outputs: [{ output_type: 'display_data' as const, data: { 'text/html': ['<p>array-', 'joined</p>'] } }],
+    },
+    {
+      cell_type: 'raw' as const,
+      id: 'budget-eater',
+      source: 'x'.repeat(3_999_950),
+    },
+    {
+      cell_type: 'code' as const,
+      id: 'truncated-array-html',
+      source: '',
+      execution_count: 3,
+      outputs: [{
+        output_type: 'display_data' as const,
+        data: { 'text/html': ['<span>' + 'a'.repeat(40), 'b'.repeat(40) + '</span>'] },
+      }],
+    },
+  ],
+});
+
+it('suppresses search events after detaching while a search is pending', async () => {
   const { el } = await notebook();
   let events = 0;
   el.addEventListener('lr-search-change', () => { events++; });
@@ -82,7 +125,13 @@ it('suppresses search and search-step events after detaching and bounds oversize
   expect(await pendingSearch).to.equal(0);
   expect(events).to.equal(0);
   await new Promise((resolve) => setTimeout(resolve, 0));
+});
 
+it('suppresses search-step events after detaching while advancing matches', async () => {
+  const { el } = await notebook();
+  let events = 0;
+  el.addEventListener('lr-search-change', () => { events++; });
+  el.remove();
   document.body.append(el);
   await el.updateComplete;
   expect(await el.search('Cell 1')).to.be.greaterThan(1);
@@ -91,49 +140,25 @@ it('suppresses search and search-step events after detaching and bounds oversize
   el.remove();
   expect(await pendingStep).to.equal(false);
   expect(events).to.equal(beforeDetach);
+});
 
-  const huge = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${{
-    nbformat: 4,
-    nbformat_minor: 5,
-    cells: [
-      {
-        cell_type: 'code',
-        id: 'png',
-        source: '',
-        execution_count: 1,
-        outputs: [{ output_type: 'display_data', data: { 'image/png': ['a', 'b'], 'text/html': '<p>hidden-by-png</p>' } }],
-      },
-      {
-        cell_type: 'code',
-        id: 'array-html',
-        source: '',
-        execution_count: 2,
-        outputs: [{ output_type: 'display_data', data: { 'text/html': ['<p>array-', 'joined</p>'] } }],
-      },
-      {
-        cell_type: 'raw',
-        id: 'budget-eater',
-        source: 'x'.repeat(3_999_950),
-      },
-      {
-        cell_type: 'code',
-        id: 'truncated-array-html',
-        source: '',
-        execution_count: 3,
-        outputs: [{
-          output_type: 'display_data',
-          data: { 'text/html': ['<span>' + 'a'.repeat(40), 'b'.repeat(40) + '</span>'] },
-        }],
-      },
-    ],
-  }}></lr-notebook-viewer>`);
+it('skips HTML shadowed by PNG and bounds oversized array-backed HTML search scans', async () => {
+  const huge = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${oversizedArrayHtmlNotebook()}></lr-notebook-viewer>`);
   let exact = true;
   huge.addEventListener('lr-search-change', (event) => { exact = event.detail.matchCountExact; });
   expect(await huge.search('hidden-by-png')).to.equal(0);
   expect(exact).to.equal(false);
+});
+
+it('matches array-joined HTML output while still bounding oversized array-backed HTML search scans', async () => {
+  const huge = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${oversizedArrayHtmlNotebook()}></lr-notebook-viewer>`);
+  let exact = true;
+  huge.addEventListener('lr-search-change', (event) => { exact = event.detail.matchCountExact; });
   expect(await huge.search('array-joined')).to.equal(1);
   expect(exact).to.equal(false);
+});
 
+it('bounds oversized string-backed HTML search scans', async () => {
   const hugeString = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${{
     nbformat: 4,
     nbformat_minor: 5,
@@ -152,7 +177,9 @@ it('suppresses search and search-step events after detaching and bounds oversize
   hugeString.addEventListener('lr-search-change', (event) => { strExact = event.detail.matchCountExact; });
   expect(await hugeString.search('missing-needle')).to.equal(0);
   expect(strExact).to.equal(false);
+});
 
+it('passes max-height="none" through to the virtual list without capping block size', async () => {
   const uncapped = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer max-height="none" .notebook=${{
     nbformat: 4,
     nbformat_minor: 5,

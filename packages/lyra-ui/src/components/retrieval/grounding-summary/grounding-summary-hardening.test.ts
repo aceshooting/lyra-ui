@@ -228,7 +228,6 @@ it('forgets the selected claim after hiding, replacing or disconnecting, but kee
     ['cleared', () => { el.assessment = null; }],
     ['replaced', () => { el.assessment = assess('x', 'y'); }],
     ['hidden', () => { el.withoutClaims = true; }],
-    ['past the shown claims', () => { el.assessment = assess(...Array.from({ length: 500 }, (_, index) => `other-${index}`), 'a'); }],
   ] as const) {
     el.assessment = assess('a', 'b');
     await select();
@@ -253,4 +252,55 @@ it('forgets the selected claim after hiding, replacing or disconnecting, but kee
   await pressed();
   el.assessment = assess('a', 'b');
   expect(await pressed(), 'replaced by a listener').to.deep.equal(['false', 'false']);
+});
+
+it('forgets the selected claim after it moves past the 500 shown claims', async () => {
+  const citations: Citation[] = Array.from({ length: 21 }, (_, index) => ({ id: `c${index}`, quote: `Quote ${index}` }));
+  const allCitationIds = citations.map((citation) => citation.id);
+  const makeClaim = (id: string, citationIds: readonly string[]) => ({
+    id,
+    text: id,
+    status: 'supported' as const,
+    citationIds: [...citationIds],
+  });
+  const el = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary
+    .citations=${citations}
+    .assessment=${{
+      supportedClaims: 2,
+      unsupportedClaims: 0,
+      coverage: 1,
+      warnings: [],
+      claims: [makeClaim('a', allCitationIds), makeClaim('b', allCitationIds)],
+    }}
+  ></lr-grounding-summary>`);
+  const pressed = async () => {
+    await el.updateComplete;
+    const claims = el.shadowRoot!.querySelector('lr-claim-evidence');
+    await claims?.updateComplete;
+    return [...(claims?.shadowRoot!.querySelectorAll('[part="claim-trigger"]') ?? [])].map((trigger) => trigger.getAttribute('aria-pressed'));
+  };
+
+  await pressed();
+  el.shadowRoot!.querySelector('lr-claim-evidence')!.shadowRoot!.querySelector<HTMLButtonElement>('[part="claim-trigger"]')!.click();
+  expect((await pressed())[0]).to.equal('true');
+
+  // 500 filler claims push 'a' to index 500 (past MAX_RENDERED_CLAIMS); filler quotes are unrelated to the claim cap.
+  const filler = Array.from({ length: 500 }, (_, index) => makeClaim(`other-${index}`, []));
+  el.assessment = {
+    supportedClaims: 501,
+    unsupportedClaims: 0,
+    coverage: 1,
+    warnings: [],
+    claims: [...filler, makeClaim('a', allCitationIds)],
+  };
+  await pressed();
+
+  el.assessment = {
+    supportedClaims: 2,
+    unsupportedClaims: 0,
+    coverage: 1,
+    warnings: [],
+    claims: [makeClaim('a', allCitationIds), makeClaim('c', allCitationIds)],
+  };
+  expect(await pressed(), 'past the shown claims').to.deep.equal(['false', 'false']);
 });
