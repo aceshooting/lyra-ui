@@ -1,21 +1,15 @@
 import { createInputMemo } from '../../../internal/input-memo.js';
-import { finiteCount } from '../../../internal/numbers.js';
-import type { DataGridEditingController } from './data-grid-editing.js';
 import { applyCellPatches } from './data-grid-io.js';
 import type {
   DataGridProjection,
-  GridColumnState,
-  GridFocus,
   GridHost,
   GridScroll,
-  GridServices,
 } from './data-grid-projection.js';
-import { DATA_GRID_TREE_NODE_LIMIT, freezeSnapshot } from './data-grid-support.js';
+import { freezeSnapshot } from './data-grid-support.js';
 import type {
   DataGridCellAddress,
   DataGridCellPatch,
   DataGridKey,
-  DataGridPinSide,
 } from './data-grid-types.js';
 
 export const DATA_GRID_IMMUTABLE_EVENTS = Object.freeze([
@@ -43,38 +37,6 @@ export const DATA_GRID_IDENTITY_EVENT_PROPERTIES: Readonly<{
 
 const EMPTY_ROWS: readonly never[] = Object.freeze([]);
 
-/** Live host state read and written by the grid service adapters. */
-export interface GridAdapterTarget<Row> {
-  readonly rawData: () => readonly Row[];
-  readonly maxRows: () => number;
-  readonly maxMultiSort: () => number;
-  readonly effectiveDirection: () => 'ltr' | 'rtl';
-  readonly effectiveLocale: () => string;
-  readonly requestRender: () => void;
-  readonly localize: GridHost<Row>['localize'];
-  readonly emit: GridHost<Row>['emit'];
-}
-
-/** Reactive column state accessors shared with `DataGridProjection`, `DataGridColumns`, and `DataGridHeader`. */
-export interface GridColumnStateAccess {
-  getVisibility(): Map<string, boolean>;
-  setVisibility(value: Map<string, boolean>): void;
-  getPinning(): Map<string, DataGridPinSide>;
-  setPinning(value: Map<string, DataGridPinSide>): void;
-  getWidths(): Map<string, number>;
-  setWidths(value: Map<string, number>): void;
-  getFilterId(): string | null;
-  setFilterId(value: string | null): void;
-  getMenuId(): string | null;
-  setMenuId(value: string | null): void;
-  getResizeId(): string | undefined;
-  setResizeId(value: string | undefined): void;
-  getDragGhost(): string;
-  setDragGhost(value: string): void;
-  getChooserOpen(): boolean;
-  setChooserOpen(value: boolean): void;
-}
-
 /** Reactive scroll-field accessors shared with `DataGridViewport` and `DataGridBody`. */
 export interface GridScrollAccess {
   readonly getBody: () => HTMLElement | undefined;
@@ -85,51 +47,6 @@ export interface GridScrollAccess {
   readonly getHeight: () => number;
   readonly setHeight: (value: number) => void;
   readonly notify: (name: PropertyKey, previous: unknown) => void;
-}
-
-/** Reactive focus and active-editor accessors shared across grid controllers. */
-export interface GridFocusAccess<Row> {
-  readonly getRow: () => number;
-  readonly setRow: (value: number) => void;
-  readonly getColumn: () => number;
-  readonly setColumn: (value: number) => void;
-  readonly getEditor: () => DataGridEditingController<Row> | undefined;
-}
-
-/** Builds the shared `GridServices` facade bound to the host element. */
-export function createGridServices<Row>(target: GridAdapterTarget<Row>): GridServices<Row> {
-  return {
-    get rawData() { return target.rawData(); },
-    get rowLimit() { return Math.max(1, finiteCount(target.maxRows(), DATA_GRID_TREE_NODE_LIMIT, 100_000)); },
-    get sortLimit() { return finiteCount(target.maxMultiSort()); },
-    get effectiveDirection() { return target.effectiveDirection(); },
-    get effectiveLocale() { return target.effectiveLocale(); },
-    requestRender: target.requestRender,
-    localize: target.localize,
-    emit: target.emit,
-  };
-}
-
-/** Builds the shared `GridColumnState` facade bound to host reactive state. */
-export function createGridColumnState(access: GridColumnStateAccess): GridColumnState {
-  return {
-    get visibility() { return access.getVisibility(); },
-    set visibility(value) { access.setVisibility(value); },
-    get pinning() { return access.getPinning(); },
-    set pinning(value) { access.setPinning(value); },
-    get widths() { return access.getWidths(); },
-    set widths(value) { access.setWidths(value); },
-    get filterId() { return access.getFilterId(); },
-    set filterId(value) { access.setFilterId(value); },
-    get menuId() { return access.getMenuId(); },
-    set menuId(value) { access.setMenuId(value); },
-    get resizeId() { return access.getResizeId(); },
-    set resizeId(value) { access.setResizeId(value); },
-    get dragGhost() { return access.getDragGhost(); },
-    set dragGhost(value) { access.setDragGhost(value); },
-    get chooserOpen() { return access.getChooserOpen(); },
-    set chooserOpen(value) { access.setChooserOpen(value); },
-  };
 }
 
 /** Builds the shared `GridScroll` facade that coordinates silent and reactive scroll updates. */
@@ -160,17 +77,6 @@ export function createGridScroll(access: GridScrollAccess): GridScroll {
       else access.setHeight(value);
     },
     notifyScroll: access.notify,
-  };
-}
-
-/** Builds the shared `GridFocus` facade bound to host roving-focus coordinates. */
-export function createGridFocus<Row>(access: GridFocusAccess<Row>): GridFocus<Row> {
-  return {
-    get row() { return access.getRow(); },
-    set row(value: number) { access.setRow(value); },
-    get column() { return access.getColumn(); },
-    set column(value: number) { access.setColumn(value); },
-    get editor() { return access.getEditor(); },
   };
 }
 

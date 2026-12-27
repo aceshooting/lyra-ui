@@ -64,8 +64,7 @@ import {
   keysEqual,
   snapshotCellRange,
 } from './data-grid-support.js';
-import { DataGridProjection, type GridFocus } from './data-grid-projection.js';
-import type { DataGridEditingController } from './data-grid-editing.js';
+import { DataGridProjection, type GridColumnState, type GridFocus, type GridServices } from './data-grid-projection.js';
 import { DataGridViewport } from './data-grid-viewport.js';
 import { DataGridColumns } from './data-grid-columns.js';
 import { DataGridCells } from './data-grid-cells.js';
@@ -87,10 +86,7 @@ import {
 import { DataGridServerController } from './data-grid-server.js';
 import { DataGridEditingBridge } from './data-grid-editing-bridge.js';
 import {
-  createGridColumnState,
-  createGridFocus,
   createGridScroll,
-  createGridServices,
   DATA_GRID_IDENTITY_EVENT_PROPERTIES,
   DATA_GRID_IMMUTABLE_EVENTS,
   DataGridRowPatchStore,
@@ -955,35 +951,56 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   @queryEl('[part="body"]') private bodyElement?: HTMLElement;
 
+  #createServices(): GridServices<Row> {
+    const host = this;
+    return {
+      get rawData() { return host.#data; },
+      get rowLimit() { return Math.max(1, finiteCount(host.maxRows, DATA_GRID_TREE_NODE_LIMIT, 100_000)); },
+      get sortLimit() { return finiteCount(host.maxMultiSort); },
+      get effectiveDirection() { return host.effectiveDirection; },
+      get effectiveLocale() { return host.effectiveLocale; },
+      requestRender: () => super.requestUpdate(),
+      localize: this.localize.bind(this),
+      emit: this.emit.bind(this),
+    };
+  }
+
+  #createColumnState(): GridColumnState {
+    const host = this;
+    return {
+      get visibility() { return host.columnVisibility; },
+      set visibility(value) { host.columnVisibility = value; },
+      get pinning() { return host.columnPinning; },
+      set pinning(value) { host.columnPinning = value; },
+      get widths() { return host.columnWidths; },
+      set widths(value) { host.columnWidths = value; },
+      get filterId() { return host.activeFilterColumn; },
+      set filterId(value) { host.activeFilterColumn = value; },
+      get menuId() { return host.activeColumnMenu; },
+      set menuId(value) { host.activeColumnMenu = value; },
+      get resizeId() { return host.activeResizeColumn; },
+      set resizeId(value) { host.activeResizeColumn = value; },
+      get dragGhost() { return host.dragGhost; },
+      set dragGhost(value) { host.dragGhost = value; },
+      get chooserOpen() { return host.columnsMenuOpen; },
+      set chooserOpen(value) { host.columnsMenuOpen = value; },
+    };
+  }
+
+  #createFocus(): GridFocus<Row> {
+    const host = this;
+    return {
+      get row() { return host.focusedRow; },
+      set row(value) { host.focusedRow = value; },
+      get column() { return host.focusedColumn; },
+      set column(value) { host.focusedColumn = value; },
+      get editor() { return host.editing.active; },
+    };
+  }
+
   // Named Lit updates keep focus and layout changes out of the data refresh path.
-  readonly #services = createGridServices<Row>({
-    rawData: () => this.#data,
-    maxRows: () => Math.max(1, finiteCount(this.maxRows, DATA_GRID_TREE_NODE_LIMIT, 100_000)),
-    maxMultiSort: () => finiteCount(this.maxMultiSort),
-    effectiveDirection: () => this.effectiveDirection,
-    effectiveLocale: () => this.effectiveLocale,
-    requestRender: () => super.requestUpdate(),
-    localize: this.localize.bind(this),
-    emit: this.emit.bind(this),
-  });
-  readonly #settings = createGridColumnState({
-    getVisibility: () => this.columnVisibility,
-    setVisibility: (value) => { this.columnVisibility = value; },
-    getPinning: () => this.columnPinning,
-    setPinning: (value) => { this.columnPinning = value; },
-    getWidths: () => this.columnWidths,
-    setWidths: (value) => { this.columnWidths = value; },
-    getFilterId: () => this.activeFilterColumn,
-    setFilterId: (value) => { this.activeFilterColumn = value; },
-    getMenuId: () => this.activeColumnMenu,
-    setMenuId: (value) => { this.activeColumnMenu = value; },
-    getResizeId: () => this.activeResizeColumn,
-    setResizeId: (value) => { this.activeResizeColumn = value; },
-    getDragGhost: () => this.dragGhost,
-    setDragGhost: (value) => { this.dragGhost = value; },
-    getChooserOpen: () => this.columnsMenuOpen,
-    setChooserOpen: (value) => { this.columnsMenuOpen = value; },
-  });
+  readonly #services = this.#createServices();
+  readonly #settings = this.#createColumnState();
   readonly #scrollState = createGridScroll({
     getBody: () => this.bodyElement,
     getTop: () => this.bodyScrollTop,
@@ -994,13 +1011,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     setHeight: (value) => { this.viewportHeight = value; },
     notify: (name, previous) => { super.requestUpdate(name, previous); },
   });
-  private readonly cursor: GridFocus<Row> = createGridFocus<Row>({
-    getRow: () => this.focusedRow,
-    setRow: (value) => { this.focusedRow = value; },
-    getColumn: () => this.focusedColumn,
-    setColumn: (value) => { this.focusedColumn = value; },
-    getEditor: (): DataGridEditingController<Row> | undefined => this.editing.active,
-  });
+  private readonly cursor = this.#createFocus();
   private readonly model = new DataGridProjection(this, this.#services, this.#settings);
   private readonly viewport = new DataGridViewport(this, this.#services, this.#scrollState, this.model);
   private readonly tracks: DataGridColumns<Row> = new DataGridColumns(this, this.#services,
