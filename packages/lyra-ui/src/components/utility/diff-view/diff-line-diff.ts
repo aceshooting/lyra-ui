@@ -34,16 +34,19 @@ export function commonAffix(oldLines: readonly string[], newLines: readonly stri
   return [head, tail];
 }
 
+/** Size above which `diffMiddle` leaves out the lines that only one side has. */
+const DROP_UNSHARED_THRESHOLD = 64;
+
 /**
- * Finds the middle snake for `oldLines[a0..a0+aLen)` vs `newLines[b0..b0+bLen)` using Myers'
+ * Finds the middle snake for `oldIds[a0..a0+aLen)` vs `newIds[b0..b0+bLen)` using Myers'
  * linear-space bidirectional algorithm (1986, Section 4b). Reverse diagonals are tracked in
  * mirrored `(u, v) = (aLen - x, bLen - y)` coordinates so forward and backward steps are symmetric.
  */
 function findMiddleSnake(
-  oldLines: readonly string[],
+  oldIds: Int32Array,
   a0: number,
   aLen: number,
-  newLines: readonly string[],
+  newIds: Int32Array,
   b0: number,
   bLen: number,
   vf: Int32Array,
@@ -76,180 +79,6 @@ function findMiddleSnake(
       let y = x - k;
       const x0 = x;
       const y0 = y;
-      while (x < aLen && y < bLen && oldLines[a0 + x] === newLines[b0 + y]) {
-        x += 1;
-        y += 1;
-      }
-      vf[offset + k] = x;
-      if (odd && x <= aLen && y <= bLen && k >= delta - (d - 1) && k <= delta + (d - 1)) {
-        const r = delta - k;
-        if (x + vr[offset + r]! >= aLen) {
-          return { x0, y0, x1: x, y1: y };
-        }
-      }
-    }
-
-    // Reverse pass: maximize u = aLen - x on reverse diagonal r = u - v = delta - k.
-    work.steps += 2 * d + 1;
-    if (work.steps > work.limit) {
-      work.exceeded = true;
-      return null;
-    }
-    for (let r = -d; r <= d; r += 2) {
-      let u: number;
-      if (r === -d || (r !== d && vr[offset + r - 1]! < vr[offset + r + 1]!)) {
-        u = vr[offset + r + 1]!;
-      } else {
-        u = vr[offset + r - 1]! + 1;
-      }
-      let v = u - r;
-      const u0 = u;
-      const v0 = v;
-      while (u < aLen && v < bLen && oldLines[a0 + aLen - 1 - u] === newLines[b0 + bLen - 1 - v]) {
-        u += 1;
-        v += 1;
-      }
-      vr[offset + r] = u;
-      if (!odd && u <= aLen && v <= bLen && r >= delta - d && r <= delta + d) {
-        const k = delta - r;
-        if (vf[offset + k]! + u >= aLen) {
-          return { x0: aLen - u, y0: bLen - v, x1: aLen - u0, y1: bLen - v0 };
-        }
-      }
-    }
-  }
-}
-
-function myersRange(
-  oldLines: readonly string[],
-  a0: number,
-  aLen: number,
-  newLines: readonly string[],
-  b0: number,
-  bLen: number,
-  vf: Int32Array,
-  vr: Int32Array,
-  work: MyersWork,
-  ops: LyraDiffOp[],
-): void {
-  if (work.exceeded) return;
-  let head = 0;
-  const shortest = Math.min(aLen, bLen);
-  while (head < shortest && oldLines[a0 + head] === newLines[b0 + head]) head += 1;
-  let tail = 0;
-  while (
-    tail < shortest - head &&
-    oldLines[a0 + aLen - 1 - tail] === newLines[b0 + bLen - 1 - tail]
-  ) tail += 1;
-
-  for (let i = 0; i < head; i += 1) ops.push({ type: 'equal', text: oldLines[a0 + i]! });
-
-  const midA0 = a0 + head;
-  const midB0 = b0 + head;
-  const midALen = aLen - head - tail;
-  const midBLen = bLen - head - tail;
-
-  if (midALen === 0) {
-    for (let i = 0; i < midBLen; i += 1) ops.push({ type: 'add', text: newLines[midB0 + i]! });
-  } else if (midBLen === 0) {
-    for (let i = 0; i < midALen; i += 1) ops.push({ type: 'remove', text: oldLines[midA0 + i]! });
-  } else {
-    const snake = findMiddleSnake(oldLines, midA0, midALen, newLines, midB0, midBLen, vf, vr, work);
-    if (!snake || work.exceeded) return;
-    myersRange(oldLines, midA0, snake.x0, newLines, midB0, snake.y0, vf, vr, work, ops);
-    for (let x = snake.x0; x < snake.x1; x += 1) {
-      ops.push({ type: 'equal', text: oldLines[midA0 + x]! });
-    }
-    myersRange(
-      oldLines,
-      midA0 + snake.x1,
-      midALen - snake.x1,
-      newLines,
-      midB0 + snake.y1,
-      midBLen - snake.y1,
-      vf,
-      vr,
-      work,
-      ops,
-    );
-  }
-
-  for (let i = tail; i > 0; i -= 1) ops.push({ type: 'equal', text: oldLines[a0 + aLen - i]! });
-}
-
-/** Canonicalizes each contiguous non-equal hunk so all removes precede all adds in relative order. */
-function normalizeChangeBlocks(ops: LyraDiffOp[]): void {
-  let i = 0;
-  while (i < ops.length) {
-    if (ops[i]!.type === 'equal') {
-      i += 1;
-      continue;
-    }
-    const start = i;
-    let sawAdd = false;
-    let outOfOrder = false;
-    while (i < ops.length && ops[i]!.type !== 'equal') {
-      if (ops[i]!.type === 'add') sawAdd = true;
-      else if (sawAdd) outOfOrder = true;
-      i += 1;
-    }
-    if (!outOfOrder) continue;
-    const removes: LyraDiffOp[] = [];
-    const adds: LyraDiffOp[] = [];
-    for (let j = start; j < i; j += 1) {
-      const op = ops[j]!;
-      if (op.type === 'remove') removes.push(op);
-      else adds.push(op);
-    }
-    let write = start;
-    for (const op of removes) ops[write++] = op;
-    for (const op of adds) ops[write++] = op;
-  }
-}
-
-/** Threshold above which `computeLineDiffBounded` interns lines to integer IDs and strips unshared lines. */
-const INTERN_DIFF_THRESHOLD = 64;
-
-/**
- * Bidirectional Myers middle snake over interned `Int32Array` line IDs (exact same recurrence as
- * `findMiddleSnake`, avoiding JS string equality checks in the inner diagonal loop).
- */
-function findMiddleSnakeInt(
-  oldIds: Int32Array,
-  a0: number,
-  aLen: number,
-  newIds: Int32Array,
-  b0: number,
-  bLen: number,
-  vf: Int32Array,
-  vr: Int32Array,
-  work: MyersWork,
-): MiddleSnake | null {
-  const delta = aLen - bLen;
-  const odd = (delta & 1) !== 0;
-  const maxD = Math.ceil((aLen + bLen) / 2);
-  const offset = maxD + 1;
-  vf[offset + 1] = 0;
-  vr[offset + 1] = 0;
-
-  // Myers: the two passes always meet by d = maxD, so only a snake or the work limit ends the search.
-  for (let d = 0; ; d += 1) {
-    work.steps += 2 * d + 1;
-    if (work.steps > work.limit) {
-      work.exceeded = true;
-      return null;
-    }
-
-    for (let k = -d; k <= d; k += 2) {
-      let x: number;
-      if (k === -d || (k !== d && vf[offset + k - 1]! < vf[offset + k + 1]!)) {
-        x = vf[offset + k + 1]!;
-      } else {
-        x = vf[offset + k - 1]! + 1;
-      }
-      let y = x - k;
-      const x0 = x;
-      const y0 = y;
       while (x < aLen && y < bLen && oldIds[a0 + x] === newIds[b0 + y]) {
         x += 1;
         y += 1;
@@ -263,6 +92,7 @@ function findMiddleSnakeInt(
       }
     }
 
+    // Reverse pass: maximize u = aLen - x on reverse diagonal r = u - v = delta - k.
     work.steps += 2 * d + 1;
     if (work.steps > work.limit) {
       work.exceeded = true;
@@ -294,7 +124,7 @@ function findMiddleSnakeInt(
 }
 
 /** Collects exact LCS match runs `[faStart, fbStart, length]` in strict left-to-right order. */
-function myersMatchesInt(
+function myersMatches(
   oldIds: Int32Array,
   a0: number,
   aLen: number,
@@ -323,11 +153,11 @@ function myersMatchesInt(
   if (midALen > 0 && midBLen > 0) {
     const midA0 = a0 + head;
     const midB0 = b0 + head;
-    const snake = findMiddleSnakeInt(oldIds, midA0, midALen, newIds, midB0, midBLen, vf, vr, work);
+    const snake = findMiddleSnake(oldIds, midA0, midALen, newIds, midB0, midBLen, vf, vr, work);
     if (!snake || work.exceeded) return;
-    myersMatchesInt(oldIds, midA0, snake.x0, newIds, midB0, snake.y0, vf, vr, work, matches);
+    myersMatches(oldIds, midA0, snake.x0, newIds, midB0, snake.y0, vf, vr, work, matches);
     if (snake.x1 > snake.x0) matches.push(midA0 + snake.x0, midB0 + snake.y0, snake.x1 - snake.x0);
-    myersMatchesInt(
+    myersMatches(
       oldIds,
       midA0 + snake.x1,
       midALen - snake.x1,
@@ -345,12 +175,13 @@ function myersMatchesInt(
 }
 
 /**
- * Exact-LCS-preserving fast path for large ranges: lines that never appear in the opposite
- * sequence cannot belong to any common subsequence, so filtering them out before Myers collapses
- * scattered single-line edits across 10k+ files to near-zero edit distance while preserving the
- * exact minimum LCS edit script and `maxSteps` resource bound.
+ * Diffs the differing middle on integer IDs of its lines, which compare faster than strings. In a
+ * large range, lines that never appear in the opposite sequence are left out first: they cannot
+ * belong to any common subsequence, so scattered single-line edits across 10k+ files collapse to
+ * near-zero edit distance while the exact minimum LCS edit script and the `maxSteps` bound hold.
+ * Each hunk lists its removed lines before its added ones.
  */
-function diffLargeMiddleInterned(
+function diffMiddle(
   oldLines: readonly string[],
   newLines: readonly string[],
   head: number,
@@ -359,6 +190,7 @@ function diffLargeMiddleInterned(
   maxSteps: number,
   ops: LyraDiffOp[],
 ): boolean {
+  const dropUnshared = midALen + midBLen > DROP_UNSHARED_THRESHOLD;
   const newIdByLine = new Map<string, number>();
   let nextId = 1;
   for (let j = 0; j < midBLen; j += 1) {
@@ -370,8 +202,9 @@ function diffLargeMiddleInterned(
   const filteredOldIds: number[] = [];
   const filteredOldPos: number[] = [];
   for (let i = 0; i < midALen; i += 1) {
-    const id = newIdByLine.get(oldLines[head + i]!);
-    if (id !== undefined) {
+    // No new line has ID 0.
+    const id = newIdByLine.get(oldLines[head + i]!) ?? 0;
+    if (id !== 0 || !dropUnshared) {
       seenInOld[id] = 1;
       filteredOldIds.push(id);
       filteredOldPos.push(i);
@@ -382,7 +215,7 @@ function diffLargeMiddleInterned(
   const filteredNewPos: number[] = [];
   for (let j = 0; j < midBLen; j += 1) {
     const id = newIdByLine.get(newLines[head + j]!)!;
-    if (seenInOld[id] === 1) {
+    if (seenInOld[id] === 1 || !dropUnshared) {
       filteredNewIds.push(id);
       filteredNewPos.push(j);
     }
@@ -404,7 +237,7 @@ function diffLargeMiddleInterned(
     const vf = new Int32Array(bufSize);
     const vr = new Int32Array(bufSize);
     const work: MyersWork = { steps: unsharedWork, limit: maxSteps, exceeded: false };
-    myersMatchesInt(oldIdBuf, 0, fALen, newIdBuf, 0, fBLen, vf, vr, work, matches);
+    myersMatches(oldIdBuf, 0, fALen, newIdBuf, 0, fBLen, vf, vr, work, matches);
     if (work.exceeded) return false;
   }
 
@@ -448,19 +281,8 @@ export function computeLineDiffBounded(
     for (let i = 0; i < midBLen; i += 1) ops.push({ type: 'add', text: newLines[head + i]! });
   } else if (midBLen === 0) {
     for (let i = 0; i < midALen; i += 1) ops.push({ type: 'remove', text: oldLines[head + i]! });
-  } else if (midALen + midBLen > INTERN_DIFF_THRESHOLD) {
-    if (!diffLargeMiddleInterned(oldLines, newLines, head, midALen, midBLen, maxSteps, ops)) {
-      return null;
-    }
-  } else {
-    const maxD = Math.ceil((midALen + midBLen) / 2);
-    const bufSize = 2 * (maxD + 2);
-    const vf = new Int32Array(bufSize);
-    const vr = new Int32Array(bufSize);
-    const work: MyersWork = { steps: 0, limit: maxSteps, exceeded: false };
-    myersRange(oldLines, head, midALen, newLines, head, midBLen, vf, vr, work, ops);
-    if (work.exceeded) return null;
-    normalizeChangeBlocks(ops);
+  } else if (!diffMiddle(oldLines, newLines, head, midALen, midBLen, maxSteps, ops)) {
+    return null;
   }
   for (let i = tail; i > 0; i -= 1) ops.push({ type: 'equal', text: oldLines[oldLines.length - i]! });
   return ops;

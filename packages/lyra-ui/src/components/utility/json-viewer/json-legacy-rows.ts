@@ -150,36 +150,50 @@ type WalkStep =
       readonly container: object;
     };
 
-/**
- * Projects an admitted JSON snapshot into a flat preorder row list (opening/scalar rows plus
- * closing bracket rows for expanded containers) in a single pass, returning `null` when total
- * visible rows stay at or below `threshold` so small trees render direct nested DOM.
- */
-export function flattenJsonRowsIfLarge(
-  root: JsonSnapshotValue,
-  deps: JsonFlattenDeps,
-  threshold = JSON_LEGACY_VIRTUAL_THRESHOLD,
-): JsonFlatProjection | null {
-  const rows: JsonFlatRow[] = [];
-  const rowIndexByPath = new Map<string, number>();
-  const rowIndexByKey = new Map<string, number>();
-  const ancestors = new WeakSet<object>();
-  const stack: WalkStep[] = [{
-    kind: 'visit',
-    value: root,
-    pathKey: '[]',
-    labelPath: undefined,
-    keyLabel: undefined,
-    depth: 0,
-  }];
-  let remaining = deps.maxNodes;
-  let truncated = false;
+/** Puts the closing row and the entries of an expanded container on the stack, in document order. */
+function pushContents(
+  stack: WalkStep[],
+  { value, pathKey, labelPath, depth }: Pick<JsonHeadFlatRow, 'value' | 'pathKey' | 'labelPath' | 'depth'>,
+  type: JsonValueType,
+  entries: readonly [JsonPathSegment, JsonSnapshotValue][],
+): void {
+  stack.push({
+    kind: 'close',
+    key: `${pathKey}:close`,
+    depth,
+    closeBracket: type === 'array' ? ']' : '}',
+    container: value as object,
+  });
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const [key, child] = entries[index]!;
+    const keyLabel = String(key);
+    stack.push({
+      kind: 'visit',
+      value: child,
+      pathKey: childJsonPathKey(pathKey, key),
+      labelPath: labelPath === undefined ? keyLabel : `${labelPath}.${keyLabel}`,
+      keyLabel,
+      depth: depth + 1,
+    });
+  }
+}
 
-  while (stack.length > 0) {
+/** Turns the steps on `stack` into rows until the stack or the node budget is used up. With
+ *  `stopWhenTruncated`, the first thing that has to be left out ends the walk. */
+function walkJsonRows(
+  stack: WalkStep[],
+  ancestors: WeakSet<object>,
+  budget: number,
+  deps: JsonFlattenDeps,
+  stopWhenTruncated: boolean,
+): { readonly rows: JsonFlatRow[]; readonly truncated: boolean; readonly remaining: number } {
+  const rows: JsonFlatRow[] = [];
+  let remaining = budget;
+  let truncated = false;
+  while (stack.length > 0 && !(truncated && stopWhenTruncated)) {
     const step = stack.pop()!;
     if (step.kind === 'close') {
       ancestors.delete(step.container);
-      rowIndexByKey.set(step.key, rows.length);
       rows.push({
         kind: 'close',
         key: step.key,
@@ -219,8 +233,6 @@ export function flattenJsonRowsIfLarge(
     }
     const entryCountExact = exact && !deps.dataSnapshotTruncated;
 
-    rowIndexByPath.set(pathKey, rows.length);
-    rowIndexByKey.set(pathKey, rows.length);
     rows.push({
       kind: 'head',
       key: pathKey,
@@ -241,30 +253,32 @@ export function flattenJsonRowsIfLarge(
 
     if (isContainer && expanded) {
       ancestors.add(value as object);
-      stack.push({
-        kind: 'close',
-        key: `${pathKey}:close`,
-        depth,
-        closeBracket: type === 'array' ? ']' : '}',
-        container: value as object,
-      });
-      for (let index = entries.length - 1; index >= 0; index -= 1) {
-        const [key, child] = entries[index]!;
-        const childKeyLabel = String(key);
-        stack.push({
-          kind: 'visit',
-          value: child,
-          pathKey: childJsonPathKey(pathKey, key),
-          labelPath: labelPath === undefined ? childKeyLabel : `${labelPath}.${childKeyLabel}`,
-          keyLabel: childKeyLabel,
-          depth: depth + 1,
-        });
-      }
+      pushContents(stack, step, type, entries);
     }
   }
+  return { rows, truncated, remaining };
+}
 
+/**
+ * Projects an admitted JSON snapshot into a flat preorder row list (opening/scalar rows plus
+ * closing bracket rows for expanded containers) in a single pass, returning `null` when total
+ * visible rows stay at or below `threshold` so small trees render direct nested DOM.
+ */
+export function flattenJsonRowsIfLarge(
+  root: JsonSnapshotValue,
+  deps: JsonFlattenDeps,
+  threshold = JSON_LEGACY_VIRTUAL_THRESHOLD,
+): JsonFlatProjection | null {
+  const { rows, truncated, remaining } = walkJsonRows([{
+    kind: 'visit',
+    value: root,
+    pathKey: '[]',
+    labelPath: undefined,
+    keyLabel: undefined,
+    depth: 0,
+  }], new WeakSet(), deps.maxNodes, deps, false);
   if (rows.length <= threshold) return null;
-  return { rows, truncated, nodeCount: deps.maxNodes - remaining, rowIndexByPath, rowIndexByKey };
+  return { rows, truncated, nodeCount: deps.maxNodes - remaining, ...buildJsonRowIndexes(rows) };
 }
 
 function buildJsonRowIndexes(rows: readonly JsonFlatRow[]): {
@@ -318,23 +332,18 @@ export function patchJsonFlatProjection(
     if (closeIndex < 0) return undefined;
     const nextLength = previous.rows.length - (closeIndex - headIndex);
     if (nextLength <= threshold) return null;
-    const nextRows = new Array<JsonFlatRow>(nextLength);
-    for (let i = 0; i < headIndex; i += 1) nextRows[i] = previous.rows[i]!;
-    nextRows[headIndex] = { ...head, expanded: false, total: deps.containerSize(head.value) };
-    let write = headIndex + 1;
-    for (let i = closeIndex + 1; i < previous.rows.length; i += 1) nextRows[write++] = previous.rows[i]!;
-    const { rowIndexByPath, rowIndexByKey } = buildJsonRowIndexes(nextRows);
+    const collapsed: JsonFlatRow = { ...head, expanded: false, total: deps.containerSize(head.value) };
+    const nextRows = previous.rows.slice(0, headIndex).concat(collapsed, previous.rows.slice(closeIndex + 1));
     return {
       rows: nextRows,
       truncated: false,
       nodeCount: previous.nodeCount - removedNodes,
-      rowIndexByPath,
-      rowIndexByKey,
+      ...buildJsonRowIndexes(nextRows),
     };
   }
 
-  let remaining = deps.maxNodes - previous.nodeCount;
-  const entrySlice = deps.entriesOf(head.value, Math.max(0, remaining));
+  const budget = deps.maxNodes - previous.nodeCount;
+  const entrySlice = deps.entriesOf(head.value, Math.max(0, budget));
   if (entrySlice.truncated) return undefined;
 
   // Reconstruct the ancestor container chain in O(depth) so circular references match a full walk.
@@ -349,126 +358,23 @@ export function patchJsonFlatProjection(
     }
   }
 
-  const inserted: JsonFlatRow[] = [];
-  const stack: WalkStep[] = [{
-    kind: 'close',
-    key: `${pathKey}:close`,
-    depth: head.depth,
-    closeBracket: head.type === 'array' ? ']' : '}',
-    container: head.value as object,
-  }];
-  for (let index = entrySlice.entries.length - 1; index >= 0; index -= 1) {
-    const [key, child] = entrySlice.entries[index]!;
-    const childKeyLabel = String(key);
-    stack.push({
-      kind: 'visit',
-      value: child,
-      pathKey: childJsonPathKey(pathKey, key),
-      labelPath: head.labelPath === undefined ? childKeyLabel : `${head.labelPath}.${childKeyLabel}`,
-      keyLabel: childKeyLabel,
-      depth: head.depth + 1,
-    });
-  }
+  const stack: WalkStep[] = [];
+  pushContents(stack, head, head.type, entrySlice.entries);
+  const { rows: inserted, truncated, remaining } = walkJsonRows(stack, ancestors, budget, deps, true);
+  if (truncated) return undefined;
 
-  let addedNodes = 0;
-  while (stack.length > 0) {
-    const step = stack.pop()!;
-    if (step.kind === 'close') {
-      ancestors.delete(step.container);
-      inserted.push({
-        kind: 'close',
-        key: step.key,
-        depth: step.depth,
-        closeBracket: step.closeBracket,
-      });
-      continue;
-    }
-    if (remaining <= 0) return undefined;
-    remaining -= 1;
-    addedNodes += 1;
-
-    const { value, pathKey: childPath, labelPath, keyLabel, depth } = step;
-    const type = deps.valueType(value);
-    const isCircular = (type === 'object' || type === 'array') && ancestors.has(value as object);
-    const isContainer = (type === 'object' || type === 'array') && !isCircular;
-    const hasEntries = isContainer && deps.hasEntries(value);
-    const withinDepthBudget = depth < deps.maxDepth;
-    if (hasEntries && !withinDepthBudget) return undefined;
-    const toggleable = hasEntries && withinDepthBudget;
-    const childExpanded = hasEntries && withinDepthBudget && deps.isExpanded(childPath, depth);
-    let childEntries: readonly [JsonPathSegment, JsonSnapshotValue][] = [];
-    let total = 0;
-    let exact = true;
-    if (isContainer) {
-      if (childExpanded) {
-        const slice = deps.entriesOf(value, Math.max(0, remaining));
-        if (slice.truncated) return undefined;
-        childEntries = slice.entries;
-        total = slice.total;
-        exact = slice.exact;
-      } else if (hasEntries) {
-        total = deps.containerSize(value);
-      }
-    }
-    inserted.push({
-      kind: 'head',
-      key: childPath,
-      pathKey: childPath,
-      labelPath,
-      keyLabel,
-      value,
-      type,
-      depth,
-      isCircular,
-      isContainer,
-      toggleable,
-      expanded: childExpanded,
-      hasEntries,
-      total,
-      entryCountExact: exact && !deps.dataSnapshotTruncated,
-    });
-    if (isContainer && childExpanded) {
-      ancestors.add(value as object);
-      stack.push({
-        kind: 'close',
-        key: `${childPath}:close`,
-        depth,
-        closeBracket: type === 'array' ? ']' : '}',
-        container: value as object,
-      });
-      for (let index = childEntries.length - 1; index >= 0; index -= 1) {
-        const [k, grandChild] = childEntries[index]!;
-        const grandLabel = String(k);
-        stack.push({
-          kind: 'visit',
-          value: grandChild,
-          pathKey: childJsonPathKey(childPath, k),
-          labelPath: labelPath === undefined ? grandLabel : `${labelPath}.${grandLabel}`,
-          keyLabel: grandLabel,
-          depth: depth + 1,
-        });
-      }
-    }
-  }
-
-  const nextRows = new Array<JsonFlatRow>(previous.rows.length + inserted.length);
-  for (let i = 0; i < headIndex; i += 1) nextRows[i] = previous.rows[i]!;
-  nextRows[headIndex] = {
+  const opened: JsonFlatRow = {
     ...head,
     expanded: true,
     total: entrySlice.total,
     entryCountExact: entrySlice.exact && !deps.dataSnapshotTruncated,
   };
-  let write = headIndex + 1;
-  for (let i = 0; i < inserted.length; i += 1) nextRows[write++] = inserted[i]!;
-  for (let i = headIndex + 1; i < previous.rows.length; i += 1) nextRows[write++] = previous.rows[i]!;
-  const { rowIndexByPath, rowIndexByKey } = buildJsonRowIndexes(nextRows);
+  const nextRows = previous.rows.slice(0, headIndex).concat(opened, inserted, previous.rows.slice(headIndex + 1));
   return {
     rows: nextRows,
     truncated: false,
-    nodeCount: previous.nodeCount + addedNodes,
-    rowIndexByPath,
-    rowIndexByKey,
+    nodeCount: previous.nodeCount + budget - remaining,
+    ...buildJsonRowIndexes(nextRows),
   };
 }
 
