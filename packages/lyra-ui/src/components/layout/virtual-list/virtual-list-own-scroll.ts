@@ -1,4 +1,5 @@
-import type { VirtualListScroll } from './virtual-list-scroll.js';
+import { composedParentElement } from '../../../internal/active-element.js';
+import { withoutBox, type VirtualListScroll } from './virtual-list-scroll.js';
 
 /** The most that Chromium adds in the next frame after an instant move has replaced a smooth scroll:
  *  one step of it, which grows with the distance. */
@@ -36,6 +37,8 @@ export class OwnScrollWatch {
   #move: OwnMove | undefined;
   /** The goal of the last smooth scroll, while it may still run. */
   #running: number | undefined;
+  /** The scroller when a jump began to wait for a hidden list, with an element after the list. */
+  #waiting: { top: number; after: Element | undefined; place: number } | undefined;
   /** An element of the jump's own row that has just received the focus. */
   focused: HTMLElement | undefined;
 
@@ -50,12 +53,43 @@ export class OwnScrollWatch {
 
   clear(): void {
     this.#move = undefined;
+    this.#waiting = undefined;
     this.focused = undefined;
   }
 
   stop(): void {
     this.clear();
     this.#running = undefined;
+  }
+
+  /** Records the scroller for a jump that waits until its hidden list is shown. */
+  wait(): void {
+    this.stop();
+    const native = this.geometry.readNativePosition();
+    if (!native) return;
+    const after = this.#elementAfter();
+    this.#waiting = { top: native.top, after, place: after ? this.geometry.placeOf(after) : 0 };
+  }
+
+  /** Whether somebody else has moved the scroller since `wait()`. Scroll anchoring moves it when the
+   *  list is shown, but keeps what follows the list in its place. */
+  movedWhileWaiting(): boolean {
+    const waiting = this.#waiting;
+    const native = this.geometry.readNativePosition();
+    if (!waiting || !native || Math.abs(native.top - waiting.top) <= 1.5) return false;
+    const { after, place } = waiting;
+    return !after?.isConnected || Math.abs(this.geometry.placeOf(after) - place) > 1.5;
+  }
+
+  #elementAfter(): Element | undefined {
+    const { externalScroller } = this.geometry;
+    let element: Element | null = this.geometry.container ?? null;
+    for (; element && element !== externalScroller; element = composedParentElement(element)) {
+      for (let next = element.nextElementSibling; next; next = next.nextElementSibling) {
+        if (!withoutBox(next)) return next;
+      }
+    }
+    return undefined;
   }
 
   /** Records a move that `applyScrollPosition()` has just made for row `index`. */

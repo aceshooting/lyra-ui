@@ -2,6 +2,7 @@ import { finiteAdd, finiteInteger, finiteRange } from '../../../internal/numbers
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { DEFAULT_GROUP_ESTIMATE_PX } from './virtual-list-groups.js';
+import { withoutBox } from './virtual-list-scroll.js';
 import type { LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list-types.js';
 
 function clampHeight(height: number, fallback: number): number {
@@ -783,11 +784,6 @@ export class VirtualListMeasurementsController<T> {
     if (!this.inResizeDelivery) this.applyPendingRowMeasurements();
   };
 
-  /** Rows of a list that is not displayed report no height. Their real one is still the last. */
-  private withoutBox(base: HTMLElement | undefined): boolean {
-    return base !== undefined && base.getClientRects().length === 0;
-  }
-
   applyPendingRowMeasurements(): void {
     if (this.pendingRowMeasurements.size === 0) return;
     const observations = [...this.pendingRowMeasurements];
@@ -795,7 +791,8 @@ export class VirtualListMeasurementsController<T> {
     if (this.fixedRowHeight != null) return;
     const base = this.deps.scrollContainer();
     const oldScrollTop = this.deps.rawScrollTop();
-    const hidden = this.withoutBox(base);
+    // Rows of a list that is not displayed report no height. Their real one is still the last.
+    const hidden = withoutBox(base);
     let scrollAdjustment = 0;
     let changed = false;
     const indexed = isIndexedSource(this.deps.effectiveSource());
@@ -859,7 +856,7 @@ export class VirtualListMeasurementsController<T> {
     const base = this.deps.scrollContainer();
     const oldScrollTop = this.deps.rawScrollTop();
     const measuredGroupHeights = this.deps.measuredGroupHeights();
-    const hidden = this.withoutBox(base);
+    const hidden = withoutBox(base);
     let scrollAdjustment = 0;
     let changed = false;
     for (const [index, height] of observations) {

@@ -519,9 +519,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     keyFunction?: (item: T, index: number) => string | number;
     activeItemId?: VirtualListKey;
     lastMeasurementGeneration: number;
+    /** The list is hidden inside its visible external scroller. */
+    waitsForBox?: boolean;
   };
   protected measurementGeneration = 0;
   readonly #smoothScrollWait = new OwnedTimeout(this);
+  readonly #hiddenJumpFrame = new OwnedFrame(this);
   #isFirstUpdate = true;
 
   @state() private stickyHeight = 0;
@@ -663,7 +666,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   /** A list without a box cannot scroll: a jump made meanwhile is carried out once it is shown. */
   #replayHiddenJump(previousHeight: number): void {
-    if (previousHeight > 0 || this.viewportHeight <= 0 || !this.pendingScrollCorrection) return;
+    const pending = this.pendingScrollCorrection;
+    if (!pending || this.viewportHeight <= 0) return;
+    if (pending.waitsForBox ? this.scrollGeometry.hiddenInScroller : previousHeight > 0) return;
+    if (pending.waitsForBox && this.#ownScroll.movedWhileWaiting()) {
+      this.#endReplacedJump();
+      return;
+    }
+    pending.waitsForBox = false;
     this.#ownScroll.clear();
     this.measurementGeneration += 1;
     super.requestUpdate();
@@ -1484,7 +1494,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     align: 'start' | 'end' | 'auto',
     activeItemId?: VirtualListKey,
   ): void {
+    const waitsForBox = this.scrollGeometry.hiddenInScroller;
     if (
+      !waitsForBox &&
       this.#measurements.fixedRowHeight != null &&
       !this.#groups.hasUnmeasuredGroupThrough(index) &&
       (this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) > 0
@@ -1500,10 +1512,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       keyFunction: this.keyFunction,
       activeItemId: activeItemId === '' ? undefined : activeItemId,
       lastMeasurementGeneration: this.measurementGeneration,
+      waitsForBox,
     };
+    // A list shown again before this frame ends has the size it had, so its observer stays silent.
+    if (waitsForBox) this.#hiddenJumpFrame.schedule(() => this.#replayHiddenJump(this.viewportHeight));
   }
 
-  /** Returns the offset it scrolled to, or `null` when the row needs no scroll. */
+  /** Returns the offset it scrolled to, or `null` when the row needs no scroll. A list hidden inside
+   *  its scroller leaves the scroller alone and returns the offset for later. */
   #performScrollTo(
     index: number,
     align: 'start' | 'end' | 'auto',
@@ -1516,6 +1532,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       ? this.stickyHeight + this.#groups.readStickyOffset()
       : 0;
     const top = this.#measurements.offsetAt(index);
+    if (this.scrollGeometry.hiddenInScroller) {
+      this.#cappedAnchor = undefined;
+      this.#smoothScrollWait.cancel();
+      this.#ownScroll.wait();
+      return top - inset;
+    }
     const bottom = this.#measurements.rowBottomAt(index);
     const viewTop = metrics.rawScrollTop;
     const viewBottom = viewTop + metrics.viewportHeight;
@@ -1577,6 +1599,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       return;
     }
     if ((this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) <= 0) return;
+    if (this.scrollGeometry.hiddenInScroller) {
+      // The browser moves the scroller itself when the list leaves it or comes back.
+      if (!pending.waitsForBox) this.#ownScroll.wait();
+      pending.waitsForBox = true;
+      return;
+    }
     // The scroll event of a newer move may still be on its way.
     if (this.#ownScroll.moved(pending.index)) {
       this.#endReplacedJump();

@@ -41,6 +41,10 @@ export interface ScrollMetrics {
   scrollDeltaScale: number;
 }
 
+/** Whether an element is not displayed. */
+export const withoutBox = (element: Element | null | undefined): boolean =>
+  element?.getClientRects().length === 0;
+
 /** Maps native scroll positions to the list's logical offsets, caching the scale between the
  *  scroller and the spacer until the host observes a geometry change. */
 export class VirtualListScroll {
@@ -79,6 +83,16 @@ export class VirtualListScroll {
     if (target == null) return undefined;
     if (isWindowScroller(target)) return target;
     return (target as Node).nodeType === ELEMENT_NODE_TYPE ? target : undefined;
+  }
+
+  /** Whether the list is not displayed inside an external scroller that is. The scroller's height
+   *  then does not tell that the list has no place in it. */
+  get hiddenInScroller(): boolean {
+    const external = this.externalScroller;
+    const base = this.host.scrollContainer;
+    if (!external || !withoutBox(base)) return false;
+    const box = isWindowScroller(external) ? external.document?.documentElement : external;
+    return !!box && !withoutBox(box);
   }
 
   /** The scroller's own position and its largest one, untouched by where the list stands in it. */
