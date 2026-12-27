@@ -364,7 +364,7 @@ test('a JSX expression on a lowercase name reaches the property, in every origin
     for (const [text, file] of [
       [`<${tag} ${name}="x"></${tag}>`, 'a.html'],
       [`<${tag} ${name}={value}></${tag}>`, 'a.html'],
-      [`html\`<${tag} ${name}=\${value}></${tag}>\`;`, 'a.ts'],
+      [`html\`<${tag} ${name}=${'${value}'}></${tag}>\`;`, 'a.ts'],
     ]) assert.deepEqual(codes(run(origin, text, file)), [], `${origin} ${file} ${text}`);
   }
   const renamed = run('lyra-v21', 'const el = <lr-graph links={value} />;', 'a.tsx');

@@ -6,7 +6,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
@@ -218,7 +218,8 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  * length still reports its true count in `[part="evidence-count"]` but renders a localized
  * `[part="limit"]` notice after the list rather than mounting an unbounded number of rows. The
  * full citation set is still forwarded to a composed `<lr-claim-evidence>` for claim-to-citation
- * lookup, which applies its own render cap on the claims it lists. Warnings follow the same
+ * lookup, which applies its own render cap on the claims it lists. A claim there shows its first 20
+ * citations; the claim activated last is selected and shows up to 500. Warnings follow the same
  * 500-item budget: `[part="warnings-count"]` reports every warning, and a localized
  * `[part="warnings-limit"]` notice follows a capped `[part="warnings-list"]`.
  *
@@ -473,6 +474,9 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     return this.rowProjection(rows).inputs;
   }
 
+  /** The claim activated last. The claim list shows more citations for it than for the others. */
+  @state() private selectedClaimId = '';
+
   private onNestedClaimSelect(
     claims: readonly CanonicalClaim[],
     event: CustomEvent<unknown>
@@ -483,7 +487,9 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
       selected !== null && typeof selected === 'object'
         ? this.rowProjection(claims).byInput.get(selected)
         : undefined;
-    if (claim) this.emit('lr-claim-select', { claim: claim.source });
+    if (!claim) return;
+    this.selectedClaimId = claim.id;
+    this.emit('lr-claim-select', { claim: claim.source });
   }
 
   private renderEvidenceItem = (
@@ -712,6 +718,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
                 part="claims"
                 .strings=${this.strings}
                 .claims=${guard([claims], () => this.inputsOf(claims))}
+                .selectedClaimId=${this.selectedClaimId}
                 .citations=${guard([citations], () => this.inputsOf(citations))}
                 @lr-claim-select=${(event: CustomEvent<unknown>) =>
                   this.onNestedClaimSelect(claims, event)}

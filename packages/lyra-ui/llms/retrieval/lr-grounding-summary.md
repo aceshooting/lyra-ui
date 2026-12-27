@@ -46,7 +46,8 @@ first valid occurrence wins.
 At most 500 citations render as `evidence-item` rows; a `citations` array past that length still
 reports its true count in `evidence-count` but renders a localized `limit` notice after the list
 rather than mounting an unbounded number of rows. The full citation set is still forwarded to the
-composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap.
+composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap: a claim
+shows its first 20 citations and their quotes, the claim activated last is selected and shows up to 500.
 Warnings follow the same 500-item budget: `warnings-count` reports every warning and a localized
 `warnings-limit` note (`groundingSummaryWarningsLimit`) follows a capped `warnings-list`.
 

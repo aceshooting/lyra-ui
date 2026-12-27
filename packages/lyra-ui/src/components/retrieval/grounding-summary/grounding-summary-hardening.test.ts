@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { expectLimitNoteStyle } from '../../../../test/limit-note.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-grounding-summary.js';
@@ -156,4 +156,26 @@ describe('lr-grounding-summary hardening', () => {
     expect(heading.width).to.be.below(200);
     expect(note.width, 'the note spans the list row apart from its own margins').to.be.above(list.width * 0.9);
   });
+});
+
+it('shows every citation quote of the claim activated last', async () => {
+  const citations: Citation[] = Array.from({ length: 21 }, (_, index) => ({ id: `c${index}`, quote: `Quote ${index}` }));
+  const citationIds = citations.map(({ id }) => id);
+  const el = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary .citations=${citations}
+    .assessment=${{ supportedClaims: 2, unsupportedClaims: 0, coverage: 1, warnings: [], claims: ['a', 'b'].map((id) => ({ id, text: id, status: 'supported' as const, citationIds })) }}
+  ></lr-grounding-summary>`);
+  const claims = el.shadowRoot!.querySelector('lr-claim-evidence')!;
+  await claims.updateComplete;
+  const quotes = () => [...claims.shadowRoot!.querySelectorAll('[part="evidence"]')].map((evidence) => evidence.querySelectorAll('q').length);
+  const triggers = [...claims.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="claim-trigger"]')];
+  expect(quotes()).to.deep.equal([20, 20]);
+  for (const [index, shown] of [[0, [21, 20]], [1, [20, 21]]] as const) {
+    const selected = oneEvent(el, 'lr-claim-select');
+    triggers[index]!.click();
+    expect((await selected).detail.claim.id).to.equal(index ? 'b' : 'a');
+    await el.updateComplete;
+    await claims.updateComplete;
+    expect(quotes()).to.deep.equal(shown);
+    expect(triggers.map((trigger) => trigger.getAttribute('aria-pressed'))).to.deep.equal(index ? ['false', 'true'] : ['true', 'false']);
+  }
 });
