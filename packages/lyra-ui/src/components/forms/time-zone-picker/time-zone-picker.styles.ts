@@ -71,10 +71,11 @@ export const timeZonePickerStyles = css`
     border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
   }
 
-  ${forcedColorsPart('[part="compact-trigger"]:not(:disabled):hover:not(:focus-visible)')}
+  ${forcedColorsPart('[part="compact-trigger"]:not(:disabled):is(:hover, :active):not(:focus-visible)')}
   @media (forced-colors: active) {
     [part='compact-trigger']:not(:disabled):active:not(:focus-visible) {
-      outline: var(--lr-border-width-medium) double Highlight;
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

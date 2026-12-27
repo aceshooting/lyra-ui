@@ -184,6 +184,27 @@ describe('<lr-org-chart> custom card content', () => {
     expect(active(el)).to.equal('r0');
   });
 
+  it('keeps the toolbar press outline visible in forced colors', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const el = await chart(people(1));
+      const buttons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="controls"] button');
+      expect(buttons.length).to.equal(6);
+      for (const button of buttons) {
+        button.style.transition = 'none';
+        await hoverUntilMatched(button, 'button not hovered');
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => getComputedStyle(button).outlineStyle === 'double');
+        const style = getComputedStyle(button);
+        expect(style.outlineColor).to.not.equal(style.backgroundColor);
+        await sendMouse({ type: 'up' });
+      }
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
   it('shows hover and press on the selected card in forced colors', async function () {
     if (!(await enterForcedColors())) this.skip();
     try {

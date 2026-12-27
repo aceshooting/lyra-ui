@@ -5,7 +5,7 @@ import type { LyraEmojiPicker, EmojiPickerGroup } from '../../lr-emoji-picker.js
 import { loadEmojiDataOutcome } from './emoji-data-loader.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 
 type Loader = () => Promise<EmojiPickerGroup[] | null>;
 
@@ -218,6 +218,24 @@ describe('<lr-emoji-picker> pressed and forced-colors states', () => {
       expect(parseFloat(style.outlineOffset)).to.be.at.most(-parseFloat(style.outlineWidth));
     } finally {
       await sendMouse({ type: 'up', button: 'left' });
+    }
+  });
+
+  it('keeps the emoji press outline visible in forced colors', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const el = await mount(undefined, (picker) => { picker.groups = groups; });
+      const button = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="emoji"]')[1]!;
+      button.style.transition = 'none';
+      await hoverUntilMatched(button, 'button not hovered');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'double');
+      const style = getComputedStyle(button);
+      expect(style.outlineColor).to.not.equal(style.backgroundColor);
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
     }
   });
 

@@ -83,6 +83,15 @@ describe('map overlays and data', () => {
       expect(layerWithSuffix(engine, '-fill').paint['fill-opacity']).to.equal(0.35);
       const swatch = el.shadowRoot!.querySelector('[part="legend-derived"] [data-pattern="diagonal"]')!;
       expect(getComputedStyle(swatch).borderTopWidth).to.equal('3px');
+      const derived = el.shadowRoot!.querySelector('[part="legend-derived"]')!;
+      const style = document.createElement('style');
+      style.textContent = 'lr-map::part(legend-derived) { --lr-map-legend-row-gap: 13px; }';
+      el.before(style);
+      try {
+        expect(getComputedStyle(derived).rowGap).to.equal('13px');
+      } finally {
+        style.remove();
+      }
       const original = line.paint['line-color'];
       el.style.setProperty('--boundary-color', '#eeeeee');
       await waitUntil(() => line.paint['line-color'] !== original);

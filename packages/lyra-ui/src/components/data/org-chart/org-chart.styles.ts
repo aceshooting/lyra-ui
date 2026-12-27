@@ -729,4 +729,10 @@ export const styles = css`
   ${forcedColorsInteractiveOutline(
     "[part='zoom-out']:not(:disabled), [part='zoom-in']:not(:disabled), [part='fit-button']:not(:disabled), [part='zoom-reset']:not(:disabled), [part='expand-all']:not(:disabled), [part='collapse-all']:not(:disabled), [part='search-clear']:not(:disabled), [part~='card']:not([part~='card-selected'], [aria-disabled='true']), [part='toggle']:not(:disabled), [part='minimap-svg']",
   )}
+  @media (forced-colors: active) {
+    [part='controls'] button:not(:disabled):is(:hover, :active):not(:focus-visible),
+    :is([part='search-clear'], [part='toggle']):not(:disabled):is(:hover, :active):not(:focus-visible) {
+      outline-color: HighlightText;
+    }
+  }
 `;

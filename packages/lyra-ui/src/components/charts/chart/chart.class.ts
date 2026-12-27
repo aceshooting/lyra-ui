@@ -1040,19 +1040,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!runtime) this.lifecycle.ensureCanvasRuntime();
     const unavailable = !runtime && this.loadFailed;
     const loading = !unavailable && (!runtime || this.loading || (prepared?.spatialImport !== undefined && !this.model.spatialActive));
+    const legend = runtime && !loading && !this.loadFailed && !this.canvasUnavailable
+      ? runtime.surface.renderLegend()
+      : nothing;
     return html`
-      <div
-        part="base"
-        data-legend-position=${!loading && !this.loadFailed && !this.canvasUnavailable && !this.withoutLegend
-          ? this.legendGridPlacement()
-          : nothing}
-      >
+      <div part="base" data-legend-position=${legend === nothing ? nothing : this.legendGridPlacement()}>
         <slot class="config-slot" @slotchange=${this.onConfigSlotChange}></slot>
         ${loading
           ? html`<span class="sr-only">${this.localize('loading')}</span>
               <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton>`
           : runtime
-            ? runtime.renderCanvasChart(this.#descriptionId, this.#dataTableId)
+            ? runtime.renderCanvasChart(this.#descriptionId, this.#dataTableId, legend)
             : renderChartUnavailable(this, this.model, this.text)}
       </div>
     `;

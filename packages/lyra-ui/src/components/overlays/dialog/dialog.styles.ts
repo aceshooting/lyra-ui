@@ -304,7 +304,7 @@ export const styles: CSSResultGroup = [css`
       forced-color-adjust: none;
     }
     [part~="close-button"]:where(:not(:disabled)):active:not(:focus-visible) {
-      outline: var(--lr-border-width-medium) double Highlight;
+      outline: var(--lr-border-width-medium) double HighlightText;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }

@@ -796,6 +796,36 @@ it('honors the mapped item token aliases at the rendered surface', async () => {
   expect(getComputedStyle(surface).transitionDuration.split(',')[0]).to.equal('0.031s');
 });
 
+it('honors durations that the page sets on the toast-item part, and reports the end of the show with them', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <style>
+      lr-toast-item::part(toast-item) { --show-duration: 700ms linear; --hide-duration: 31ms linear; }
+      lr-toast-item.library::part(toast-item) { --lr-toast-show-duration: 23ms linear; }
+    </style>
+  </div>`);
+  const shown = async (className: string): Promise<[string, number]> => {
+    const el = document.createElement('lr-toast-item') as LyraToastItem;
+    el.duration = 0;
+    el.className = className;
+    el.textContent = 'Saved';
+    const done = oneEvent(el, 'lr-after-show');
+    wrapper.append(el);
+    await waitUntil(() => el.hasAttribute('data-visible'));
+    const start = performance.now();
+    await done;
+    const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+    const duration = getComputedStyle(surface).transitionDuration.split(',')[0]!;
+    el.setAttribute('data-hiding', '');
+    expect(getComputedStyle(surface).transitionDuration.split(',')[0]).to.equal('0.031s');
+    el.remove();
+    return [duration, performance.now() - start];
+  };
+  const [slow, elapsed] = await shown('');
+  expect(slow).to.equal('0.7s');
+  expect(elapsed).to.be.at.least(600);
+  expect((await shown('library'))[0], 'the --lr-toast-* name wins').to.equal('0.023s');
+});
+
 it('keeps the region stack gap separate from inherited item geometry hooks', async () => {
   const region = await fixture(html`
     <lr-toast

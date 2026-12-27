@@ -57,6 +57,35 @@ describe('lr-map layout tokens', () => {
     restoreEnv = undefined;
   });
 
+  it('resolves size, colour and spacing overrides on individual controls and legend groups', async () => {
+    const { element, root } = await mount('ltr', el => {
+      el.legend = [{ color: '#ff0000', label: 'Alpha', group: 'One' }];
+    });
+    const style = document.createElement('style');
+    style.textContent = `
+      lr-map::part(zoom-in) { --lr-map-control-size: 24px; }
+      lr-map::part(compass) { --lr-map-control-pressed-color: rgb(7, 8, 9); }
+      lr-map::part(attribution-toggle) {
+        --lr-map-attribution-toggle-size: 49px;
+        --lr-map-attribution-toggle-icon-size: 21px;
+        --lr-map-control-color: rgb(10, 11, 12);
+      }
+      lr-map::part(legend-group) { --lr-map-legend-gap: 13px; --lr-map-legend-row-gap: 17px; }
+    `;
+    element.before(style);
+    const zoom = query(root, '[part~="zoom-in"]');
+    const compass = query(root, '[part~="compass"]');
+    const toggle = query(root, '[part~="attribution-toggle"]');
+    compass.setAttribute('aria-pressed', 'true');
+    expect(getComputedStyle(zoom).minInlineSize).to.equal('24px');
+    expect(getComputedStyle(compass).color).to.equal('rgb(7, 8, 9)');
+    expect(getComputedStyle(toggle).inlineSize).to.equal('49px');
+    expect(getComputedStyle(toggle, '::before').inlineSize).to.equal('21px');
+    expect(getComputedStyle(toggle).color).to.equal('rgb(10, 11, 12)');
+    expect(getComputedStyle(query(root, '[part="legend-group"]')).rowGap).to.equal('13px');
+    expect(getComputedStyle(query(root, '.legend-section-list')).rowGap).to.equal('17px');
+  });
+
   it('restyles every native control from one host token set and restores the defaults when unset', async () => {
     const { element, root } = await mount();
     const zoomIn = query(root, '[part~="zoom-in"]'), compass = query(root, '[part~="compass"]'), geolocate = query(root, '.maplibregl-ctrl-geolocate');

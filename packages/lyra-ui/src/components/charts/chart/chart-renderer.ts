@@ -469,7 +469,7 @@ export class ChartCanvasRenderer {
     });
   }
 
-  renderCanvasChart(descriptionId: string, dataTableId: string): TemplateResult {
+  renderCanvasChart(descriptionId: string, dataTableId: string, legend: TemplateResult | typeof nothing): TemplateResult {
     const { host, state, surface, layout, model } = this;
     const unavailable = state.loadFailed || state.canvasUnavailable;
     const effective = model.effectiveData();
@@ -525,7 +525,7 @@ export class ChartCanvasRenderer {
             </button>`
           : nothing}
       </div>`}
-      ${unavailable ? nothing : surface.renderLegend()}
+      ${legend}
       <p part="description" id=${descriptionId} class="sr-only">${description}</p>
       <p class="sr-only" aria-hidden="true">${state.keyboardDatumAnnouncement}</p>
       <div part="notices">

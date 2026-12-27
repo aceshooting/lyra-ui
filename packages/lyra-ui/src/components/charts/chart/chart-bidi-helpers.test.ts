@@ -372,6 +372,22 @@ describe('lr-chart feature loaders, canvas fallback layout and spatial effective
     }
   });
 
+  it('allocates a side column only while a slice legend has entries', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="pie" legend-position="right" without-animation
+      .datasets=${[{ label: 'Share', data: [] }]}></lr-chart>`);
+    await waitUntil(() => el.chart !== undefined, 'canvas ready', { timeout: 5000 });
+    const legend = () => el.shadowRoot!.querySelectorAll('[part="legend"]').length;
+    const placement = () => el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('data-legend-position');
+    expect([legend(), placement()]).to.deep.equal([0, null]);
+    el.labels = ['First'];
+    el.datasets = [{ label: 'Share', data: [1] }];
+    await el.updateComplete;
+    expect([legend(), placement()]).to.deep.equal([1, 'inline-end']);
+    el.datasets = [];
+    await el.updateComplete;
+    expect([legend(), placement()]).to.deep.equal([0, null]);
+  });
+
   it('omits data-legend-position while canvasUnavailable so the error surface spans full width', async () => {
     const original = HTMLCanvasElement.prototype.getContext;
     const el = document.createElement('lr-chart') as LyraChart;

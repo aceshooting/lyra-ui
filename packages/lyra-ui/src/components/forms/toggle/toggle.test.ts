@@ -535,6 +535,10 @@ describe('<lr-toggle>', () => {
       await hoverUntilMatched(control(pressed), 'the pointer never hovered the pressed toggle');
       await settlePointer();
       expect(getComputedStyle(control(pressed)).backgroundColor).to.equal(pressedFill);
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(control(pressed)).outlineStyle === 'double');
+      expect(getComputedStyle(control(pressed)).outlineColor).to.not.equal(pressedFill);
+      await sendMouse({ type: 'up' });
       await hoverUntilMatched(control(resting), 'the pointer never hovered the resting toggle');
       await waitUntil(
         () => getComputedStyle(control(resting)).outlineStyle !== 'none',

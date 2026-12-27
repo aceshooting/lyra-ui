@@ -245,6 +245,7 @@ describe('dialog toggle churn and deferred closed mount', () => {
             : html`<lr-drawer open label="Forced"><p>Body</p></lr-drawer>`,
         );
         const close = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!;
+        close.style.transition = 'none';
         const rect = close.getBoundingClientRect();
         const x = Math.round(rect.left + rect.width / 2);
         const y = Math.round(rect.top + rect.height / 2);
@@ -254,6 +255,7 @@ describe('dialog toggle churn and deferred closed mount', () => {
           await waitUntil(() => close.matches(':active'));
           const activeStyle = getComputedStyle(close);
           expect(activeStyle.outlineStyle).to.equal('double');
+          expect(activeStyle.outlineColor).to.not.equal(activeStyle.backgroundColor);
           if ('forcedColorAdjust' in activeStyle) {
             expect(activeStyle.forcedColorAdjust).to.equal('none');
           }

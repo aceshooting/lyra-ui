@@ -366,7 +366,7 @@ export const styles = composeStyleGroup(
         background: Highlight;
       }
       [part='emoji']:active:not(:disabled, :focus-visible) {
-        outline: var(--lr-border-width-medium) double Highlight;
+        outline: var(--lr-border-width-medium) double HighlightText;
         outline-offset: calc(-1 * var(--lr-border-width-medium));
       }
       [part='emoji']:disabled {

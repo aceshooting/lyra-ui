@@ -96,6 +96,22 @@ it('inherits close-button hover and active state hooks without changing their de
   }
 });
 
+it('reads both legacy transition durations directly from the toast surface', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <style>lr-toast-item::part(toast-item) { --show-duration: 2s linear; --hide-duration: 3s linear; }</style>
+    <lr-toast-item duration="0">Transition</lr-toast-item>
+  </div>`);
+  const el = wrapper.querySelector('lr-toast-item')!;
+  await waitUntil(() => el.hasAttribute('data-visible'));
+  const surface = el.shadowRoot!.querySelector('[part="toast-item"]')!;
+  expect(getComputedStyle(surface).transitionDuration.split(', ')).to.deep.equal(['2s', '2s']);
+  const afterHide = oneEvent(el, 'lr-after-hide');
+  void el.hide();
+  expect(getComputedStyle(surface).transitionDuration.split(', ')).to.deep.equal(['3s', '3s']);
+  surface.dispatchEvent(new Event('transitionend', { bubbles: true }));
+  await afterHide;
+});
+
 it('uses the configured hide transition duration for lifecycle completion', async () => {
   const el = (await fixture(
     html`<lr-toast-item duration="0">bye</lr-toast-item>`,

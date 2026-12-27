@@ -1,4 +1,4 @@
-import type { TemplateResult } from 'lit';
+import type { TemplateResult, nothing } from 'lit';
 import type { LyraElement, LyraEmitArgs } from '../../../internal/lyra-element.js';
 export { loadChartJs } from './chart-core-loader.js';
 import { ChartPaint } from './chart-paint.js';
@@ -148,8 +148,8 @@ export class ChartCanvasRuntime {
       : this.canvas.buildConfig();
   }
 
-  renderCanvasChart(descriptionId: string, dataTableId: string): TemplateResult {
-    return this.canvasRenderer.renderCanvasChart(descriptionId, dataTableId);
+  renderCanvasChart(descriptionId: string, dataTableId: string, legend: TemplateResult | typeof nothing): TemplateResult {
+    return this.canvasRenderer.renderCanvasChart(descriptionId, dataTableId, legend);
   }
 
   #canStreamAllMarks(): boolean {

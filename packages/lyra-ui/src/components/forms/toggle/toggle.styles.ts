@@ -162,6 +162,11 @@ export const styles = css`
       border-color: Highlight;
     }
 
+    :host([pressed]) [part~='button']:not(:disabled):is(:hover, :active):not(:focus-visible) {
+      outline-color: HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+
     [part~='button']:disabled,
     :host([pressed]) [part~='button']:disabled {
       forced-color-adjust: none;

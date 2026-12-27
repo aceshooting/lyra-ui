@@ -17,7 +17,8 @@ import {
 export const mapEngineChromeStyles = css`
   /* Declared again on the control, credits and scale elements, so a token set through their own part
      changes only them. */
-  :host, .maplibregl-ctrl, .maplibregl-ctrl-group, .maplibregl-ctrl-attrib {
+  :host, .maplibregl-ctrl, .maplibregl-ctrl-group, .maplibregl-ctrl-attrib,
+  .maplibregl-ctrl-group button, .maplibregl-ctrl-attrib-button {
     --_lr-map-engine-gap: var(--lr-map-control-gap, var(--lr-space-xs));
     --_lr-map-engine-ctl-color: var(--lr-map-control-color, var(--lr-color-text));
     --_lr-map-engine-ctl-pressed: var(--lr-map-control-pressed-color, var(--lr-color-brand));

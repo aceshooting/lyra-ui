@@ -429,9 +429,11 @@ export class ChartSurface {
     const effective = model.effectiveData();
     if (!effective.datasets.length) return nothing;
     const sample = model.dataTableSample(effective);
-    let palette = this.paint.seriesPalette();
     // Only slice charts support per-datum legends.
     const datumMode = host.legendMode !== 'dataset' && model.isSliceChart();
+    if (!sample.semanticSeries.length ||
+      (datumMode && (!sample.semanticRows.length || chartDatasetValue(effective.datasets[0], 'legend') === false))) return nothing;
+    let palette = this.paint.seriesPalette();
     if (datumMode) {
       const computed = this.paint.computedStyle();
       const rawFills = Array.from({ length: Math.min(6, palette.length) }, (_, index) =>
@@ -451,7 +453,6 @@ export class ChartSurface {
     const colorCache = new Map<string, Map<string, string>>();
     const keys = [effective, sample, datumMode, needValues, host.strings, model.view.locale(), host.formatter, host.valueFormatter, host.y2ValueFormatter];
     const memo = this.legendMemo?.keys.every((key, index) => key === keys[index]) ? this.legendMemo : undefined;
-    if (!sample.semanticSeries.length || (datumMode && chartDatasetValue(effective.datasets[0], 'legend') === false)) return nothing;
     const entries: LegendEntry[] = memo?.entries ?? (datumMode ? sample.semanticRows : sample.semanticSeries).map((index) => {
       const datasetIndex = datumMode ? 0 : index;
       const dataset = effective.datasets[datasetIndex]!;

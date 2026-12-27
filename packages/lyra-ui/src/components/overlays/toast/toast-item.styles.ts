@@ -8,14 +8,6 @@ import { iconCentring } from '../../../internal/icon-centring.styles.js';
 export const styles: CSSResultGroup = [css`
   :host {
     display: block;
-    --_lr-toast-show-duration: var(
-      --show-duration,
-      var(--lr-transition-base)
-    );
-    --_lr-toast-hide-duration: var(
-      --hide-duration,
-      var(--lr-transition-base)
-    );
     --_lr-toast-padding: var(--lr-space-m);
     --_lr-toast-font-size: var(--lr-font-size-m);
     --_lr-toast-accent-color: var(--lr-color-border);
@@ -32,8 +24,8 @@ export const styles: CSSResultGroup = [css`
     --_lr-toast-accent-w: var(--lr-toast-accent-width, var(--accent-width, var(--lr-size-4px)));
     --_lr-toast-accent-c: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
     --_lr-toast-pad: var(--lr-toast-padding, var(--padding, var(--_lr-toast-padding)));
-    --_lr-toast-show: var(--_lr-motion-transition, var(--lr-toast-show-duration, var(--_lr-toast-show-duration)));
-    --_lr-toast-hide: var(--_lr-motion-transition, var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration)));
+    --_lr-toast-show: var(--_lr-motion-transition, var(--lr-toast-show-duration, var(--show-duration, var(--lr-transition-base))));
+    --_lr-toast-hide: var(--_lr-motion-transition, var(--lr-toast-hide-duration, var(--hide-duration, var(--lr-transition-base))));
   }
   /* One rule for all four non-neutral variants: the shared variants sheet already points
      --lr-color-fill-* at the active variant's semantic-grid row. Neutral is excluded, not mapped,

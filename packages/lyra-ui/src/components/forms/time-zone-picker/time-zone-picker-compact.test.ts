@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -10,6 +12,26 @@ import '../../lr-time-zone-picker.js';
 const ZONES = ['UTC', 'Europe/Paris', 'America/New_York', 'Asia/Beirut'];
 
 describe('<lr-time-zone-picker> compact icon-only expandable display-input mode', () => {
+  it('keeps the compact trigger press outline visible in forced colors', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const el = await fixture<LyraTimeZonePicker>(html`
+        <lr-time-zone-picker trigger-display="compact" .timeZones=${ZONES}></lr-time-zone-picker>
+      `);
+      const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+      button.style.transition = 'none';
+      await hoverUntilMatched(button, 'button not hovered');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'double');
+      const style = getComputedStyle(button);
+      expect(style.outlineColor).to.not.equal(style.backgroundColor);
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
   it('defaults triggerDisplay to full with no compact trigger and normalizes invalid attributes', async () => {
     const el = await fixture<LyraTimeZonePicker>(html`
       <lr-time-zone-picker trigger-display="bogus" label="Time zone" .timeZones=${ZONES}></lr-time-zone-picker>
