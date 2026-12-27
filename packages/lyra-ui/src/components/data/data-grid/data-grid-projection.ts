@@ -243,6 +243,8 @@ export interface GridScroll {
 export interface GridFocus<Row> {
   row: number;
   column: number;
+  /** Moves the tab stop without a render, for a caller that is followed by a render or a pool sync. */
+  setRowSilent(row: number): void;
   readonly editor: DataGridEditingController<Row> | undefined;
 }
 

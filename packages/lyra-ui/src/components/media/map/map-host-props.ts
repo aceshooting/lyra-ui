@@ -1,7 +1,7 @@
 import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { snapshotCenter, sameCenterValue } from './map-camera-controller.js';
+import { DEFAULT_MAP_CENTER, snapshotCenter, sameCenterValue } from './map-camera-controller.js';
 import { isRuntimeArray, normalizeMapLegendGradient } from './map-descriptor-values.js';
 import type { LyraMapStyleSpecification } from './map-empty-style.js';
 import type { MapSession } from './map-engine-session.js';
@@ -125,12 +125,13 @@ export class MapHostPropertyStore {
     this.host.requestUpdate('terrain', old);
   }
 
-  setCenter(value: readonly [number, number]): void {
+  setCenter(value: readonly [number, number] | null): void {
     const { camera } = this.getSession();
     if (camera.hasAssignedCenter && sameCenterValue(value, camera.assignedCenter)) return;
     camera.hasAssignedCenter = true;
     camera.assignedCenter = snapshotCenter(value);
-    camera._center = value;
+    // Lit passes null on removal. Keep that distinct from an assigned [0, 0] after a pan.
+    camera._center = value ?? DEFAULT_MAP_CENTER;
   }
 
   get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined {

@@ -947,7 +947,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    * either direction. */
   private bodyScrollInlineOffset = 0;
   private viewportHeight = 0;
-  @state() private focusedRow = -1;
+  private focusedRow = -1;
   @state() private focusedColumn = 0;
   @state() private dragGhost = '';
   @state() private activeResizeColumn: string | undefined;
@@ -994,7 +994,12 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const host = this;
     return {
       get row() { return host.focusedRow; },
-      set row(value) { host.focusedRow = value; },
+      set row(value) {
+        const previous = host.focusedRow;
+        host.focusedRow = value;
+        host.requestUpdate('focusedRow', previous);
+      },
+      setRowSilent: (value) => { host.focusedRow = value; },
       get column() { return host.focusedColumn; },
       set column(value) { host.focusedColumn = value; },
       get editor() { return host.editing.active; },

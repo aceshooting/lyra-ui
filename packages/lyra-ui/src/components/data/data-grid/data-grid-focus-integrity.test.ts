@@ -348,8 +348,11 @@ describe('data-grid roving focus after structural and lifecycle changes', () => 
       expect(focusedCell(element), 'scrolled away with focus').to.equal('2:1');
       expect(tabStops(element), 'scrolled away with focus').to.equal(1);
       after.focus();
+      let updates = 0;
+      element.addController({ hostUpdated: () => { updates += 1; } });
       await scrollTo(8000);
       expect(tabStops(element), 'after focus left').to.equal(1);
+      if (!rowClass) expect(updates, 'pooled rows scroll without a render').to.equal(0);
       await sendKeys({ press: 'Shift+Tab' });
       expect(focusedCell(element), 'the first visible row').to.equal('200:1');
     });

@@ -461,6 +461,27 @@ describe('map camera', () => {
   });
 
   describe('center compares by value', () => {
+    it('restores the initial pair immediately when the center attribute is removed', () => {
+      const el = document.createElement('lr-map') as LyraMap;
+      el.setAttribute('center', '[10,20]');
+      expect(el.center).to.deep.equal([10, 20]);
+      el.removeAttribute('center');
+      expect(el.center).to.deep.equal([0, 0]);
+      el.center = [10, 20];
+      expect(el.center).to.deep.equal([10, 20]);
+    });
+
+    it('resets the live camera on removal even after a pan from the initial pair', async () => {
+      const { el, engine } = await liveScriptedMap((map) => map.setAttribute('center', '[0,0]'));
+      userPan(engine, 11, 21);
+      await el.updateComplete;
+      expect(el.center).to.deep.equal([11, 21]);
+      el.removeAttribute('center');
+      await el.updateComplete;
+      expect(engine.center).to.deep.equal({ lng: 0, lat: 0 });
+      expect(el.center).to.deep.equal([0, 0]);
+    });
+
     it('keeps the user pan when an equal but new array is assigned', async () => {
       const { el, engine } = await liveScriptedMap((map) => {
         map.center = [10, 20];

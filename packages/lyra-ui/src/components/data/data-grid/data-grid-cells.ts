@@ -93,7 +93,7 @@ export class DataGridCells<Row> {
     if (row >= start && row < end) return;
     const focused = shadowFocusTarget(this.host)?.closest('[data-visible-index]');
     if (focused?.getAttribute('data-visible-index') !== String(row)) {
-      this.cursor.row = start && start + VIRTUAL_OVERSCAN;
+      this.cursor.setRowSilent(start && start + VIRTUAL_OVERSCAN);
     }
   }
 

@@ -82,6 +82,8 @@ export const ZERO_CAMERA_PADDING: Readonly<Required<LyraMapPadding>> = Object.fr
  *  street. */
 const FIT_TO_DATA_MAX_ZOOM = 16;
 
+export const DEFAULT_MAP_CENTER = Object.freeze([0, 0] as const);
+
 type MapCommandKind = 'flyTo' | 'easeTo' | 'jumpTo';
 
 /** A camera command requested before the map existed, with the declarative camera it was
@@ -127,7 +129,7 @@ export class MapCameraController {
    *  however far the camera has since travelled. */
   assignedCenter: unknown;
   hasAssignedCenter = false;
-  _center: readonly [number, number] = Object.freeze([0, 0] as [number, number]);
+  _center: readonly [number, number] = DEFAULT_MAP_CENTER;
   canvasAllocationController?: MapCanvasAllocationController;
   #canvasAllocation?: MapCanvasAllocation;
   #canvasPaddingUsable = true;
