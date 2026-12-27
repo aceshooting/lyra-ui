@@ -178,8 +178,7 @@
   `emitValueEvents()` from `internal/value-events.ts` for each matching native/typed pair.
   Native input/change are `Event` or `InputEvent`, never custom-detail events; use
   `relayNativeEvent()` or `dispatchNativeInputEvent()` when preserving native editing metadata.
-  Preserve explicitly documented compatibility fields, such as known-date's native event detail,
-  and documented primitive exceptions. Submitter-only buttons have no value-edit quartet.
+  Preserve explicitly documented primitive exceptions. Submitter-only buttons have no value-edit quartet.
   Composite forms contain child value events and publish their complete aggregate value once;
   capture the triggering value before dispatching either event so listener writes do not change
   the matching typed detail. Collection-bearing typed details must cross the immutable snapshot boundary or be explicitly

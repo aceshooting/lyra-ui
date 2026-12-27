@@ -90,7 +90,7 @@ it('commits a complete, calendar-valid typed date as canonical ISO and fires cha
   const [nativeChange, lrChange] = await Promise.all([changePromise, lrChangePromise]);
 
   expect(el.value).to.equal('2007-03-27');
-  expect((nativeChange as CustomEvent).detail).to.deep.equal((lrChange as CustomEvent).detail);
+  expect('detail' in nativeChange).to.equal(false);
   expect((lrChange as CustomEvent).detail.value).to.equal('2007-03-27');
   expect((lrChange as CustomEvent).detail.field).to.equal('year');
 });
@@ -104,7 +104,7 @@ it('fires input and lr-input on every keystroke with live per-field text, even w
   typeInto(fieldFor(el, 'day'), '5');
   const [nativeInput, lrInput] = await Promise.all([nativeInputPromise, lrInputPromise]);
 
-  expect((nativeInput as CustomEvent).detail).to.deep.equal((lrInput as CustomEvent).detail);
+  expect(Object.hasOwn(nativeInput, 'detail')).to.equal(false);
   expect((lrInput as CustomEvent).detail.value).to.equal('');
   expect((lrInput as CustomEvent).detail.day).to.equal('5');
   expect((lrInput as CustomEvent).detail.month).to.equal('');
@@ -127,7 +127,7 @@ it('emits one translated input event and suppresses raw private input/change eve
   expect(changes).to.equal(0);
 });
 
-it('uses native InputEvent/Event constructors that carry the same detail as lr-input/lr-change', async () => {
+it('uses native InputEvent/Event constructors without the detail of lr-input/lr-change', async () => {
   const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
   await el.updateComplete;
 
@@ -140,7 +140,7 @@ it('uses native InputEvent/Event constructors that carry the same detail as lr-i
   expect(observedInput.bubbles).to.be.true;
   expect(observedInput.composed).to.be.true;
   expect(observedInput.cancelable).to.be.false;
-  expect((observedInput as unknown as CustomEvent<{ day: string }>).detail.day).to.equal('27');
+  expect(observedInput.detail).to.equal(0);
   expect((lrInput as CustomEvent<{ day: string }>).detail.day).to.equal('27');
 
   typeInto(fieldFor(el, 'month'), '3');
@@ -153,7 +153,7 @@ it('uses native InputEvent/Event constructors that carry the same detail as lr-i
   expect(changeEvent.bubbles).to.be.true;
   expect(changeEvent.composed).to.be.true;
   expect(changeEvent.cancelable).to.be.false;
-  expect((changeEvent as CustomEvent<{ value: string }>).detail.value).to.equal('2007-03-27');
+  expect('detail' in changeEvent).to.equal(false);
   expect((lrChange as CustomEvent<{ value: string }>).detail.value).to.equal('2007-03-27');
 });
 

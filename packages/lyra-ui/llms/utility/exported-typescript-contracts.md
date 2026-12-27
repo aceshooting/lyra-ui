@@ -196,5 +196,4 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 `lr-known-date` also emits typed `lr-input` and `lr-change` after its corresponding native events.
-Both use the existing `LyraKnownDateEventDetail`, including `value`; native InputEvent metadata and
-legacy native-event detail remain available for compatibility.
+Both carry `LyraKnownDateEventDetail`, including `value`. The native events carry no detail of their own.

@@ -663,23 +663,6 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
     ],
   ],
   [
-    'wa-known-date',
-    [
-      [
-        'event',
-        ['change'],
-        'Event',
-        'Event & { readonly detail: LyraKnownDateEventDetail }',
-      ],
-      [
-        'event',
-        ['input'],
-        'InputEvent',
-        'InputEvent & { readonly detail: LyraKnownDateEventDetail }',
-      ],
-    ],
-  ],
-  [
     'wa-lightbox',
     [
       [

@@ -466,7 +466,8 @@ export class ComboboxOptionCatalog {
   collectOptionsFromSlot(slot: HTMLSlotElement): void {
     const read = () => slot.assignedElements({ flatten: true }).filter(isLyraOptionElement);
     const options = read();
-    if (this.#captured && !this.#created.size && this.pendingValues === undefined && sameEntries(options, this.bindings.options())) {
+    const applied = this.#captured || (this.#explicitDefault && options.length > 0);
+    if (applied && !this.#created.size && this.pendingValues === undefined && sameEntries(options, this.bindings.options())) {
       this.adornments.clear();
       this.reflectSelected();
       return;

@@ -702,6 +702,29 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
     }
   });
 
+  it('renders as often with a declared default value as without one, and not for an unchanged slot', async () => {
+    const renders = async (markup: string): Promise<[number, number, string]> => {
+      const holder = document.createElement('div');
+      holder.innerHTML = markup;
+      const el = holder.firstElementChild as LyraCombobox;
+      let count = 0;
+      el.addController({ hostUpdated: () => { count += 1; } });
+      document.body.append(holder);
+      try {
+        for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+        const mounted = count;
+        el.shadowRoot!.querySelector('slot:not([name])')!.dispatchEvent(new Event('slotchange'));
+        for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+        return [mounted, count - mounted, el.value as string];
+      } finally {
+        holder.remove();
+      }
+    };
+    const options = '<lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option>';
+    const [plain] = await renders(`<lr-combobox label="Pick">${options}</lr-combobox>`);
+    expect(await renders(`<lr-combobox label="Pick" default-value="b">${options}</lr-combobox>`)).to.deep.equal([plain, 0, 'b']);
+  });
+
   it('handles reentrant open toggles, post-veto disable/disconnect, and detached open without self-inversion or spurious lr-hide', async () => {
     const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick">
       <lr-option value="a">Alpha</lr-option>

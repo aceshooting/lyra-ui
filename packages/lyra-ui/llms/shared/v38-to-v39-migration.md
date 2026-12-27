@@ -306,7 +306,8 @@ editor.diagnostics = [...editor.diagnostics, next];                     // after
 - **`lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`** ignore `type` and do not reflect it.
   Select them by tag name in CSS. `lr-recurrence-input` lost its keypad, mask and format members, and
   `instanceof LyraInput` is false for it and for `lr-number-input`.
-- **`lr-known-date`** shows `hint` and `error-text` together with slotted content. Set one of the two.
+- **`lr-known-date`** shows `hint` and `error-text` together with slotted content. Set one of the two. Its native `input`
+  and `change` events no longer carry a `detail`: listen for `lr-input` and `lr-change`, or read `value`.
 - **The slot `error-text`** of `lr-tree-select`, `lr-transfer-list`, `lr-key-value-input` and
   `lr-search-query-input` shows only while the slot `error` is empty. Put all error content into `error`.
 - **`lr-transfer-list`** fires `input` before `lr-input`, and `change` before `lr-change`.
