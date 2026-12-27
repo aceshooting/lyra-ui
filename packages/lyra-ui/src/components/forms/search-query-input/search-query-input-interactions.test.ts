@@ -58,6 +58,31 @@ function setInputDraft(input: HTMLInputElement, text: string): void {
 }
 
 describe('<lr-search-query-input> interactions, autocomplete, and hardening', () => {
+  it('suggests a facet when its typed label mixes ASCII and other letters', async () => {
+    const el = await fixture<LyraSearchQueryInput>(html`
+      <lr-search-query-input
+        .facets=${[
+          { key: 'process', label: 'İşlem' },
+          { key: 'record', label: 'Kayıt' },
+          { key: 'size', label: 'Größe' },
+        ]}
+      ></lr-search-query-input>
+    `);
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+    input.focus();
+    for (const [typed, label] of [
+      ['işl', 'İşlem'],
+      ['kayıt', 'Kayıt'],
+      ['größe', 'Größe'],
+    ] as const) {
+      setInputDraft(input, typed);
+      await el.updateComplete;
+      const options = [...el.shadowRoot!.querySelectorAll('[role="option"]')];
+      expect(options.length, typed).to.equal(1);
+      expect(options[0]!.textContent, typed).to.contain(label);
+    }
+  });
+
   afterEach(async () => {
     await resetMouse();
   });

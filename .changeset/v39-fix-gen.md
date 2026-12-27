@@ -18,7 +18,7 @@
 - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
 - `moveChatSurface()` and `restoreGenSnapshotElement()` no longer freeze the page near a form that has a control named `parentNode`.
-- No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time. Nested repetition is still refused.
+- No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time, also together with lookarounds, modifier groups and large counts. Nested repetition is still refused, and so is a counted group with thousands of copies.
 - An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container, and validating it again reports no extra warning for them.
 - `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
 - `whenSettled()` of `<lr-gen-view>` resolves with `superseded` when its document is replaced or removed before the first frame. It stayed pending when the replacement belonged to another surface.

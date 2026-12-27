@@ -349,7 +349,16 @@ export function parseSearchQuery(
   facets?: readonly LyraSearchFacet[],
   maxTokens: number = DEFAULT_MAX_SEARCH_TOKENS,
 ): readonly LyraSearchQueryToken[] {
-  if (typeof raw !== 'string' || raw.length === 0) return EMPTY_TOKENS;
+  return scanSearchQuery(raw, facets, maxTokens).tokens;
+}
+
+/** {@linkcode parseSearchQuery} that also reports whether `raw` holds text the tokens leave out. */
+export function scanSearchQuery(
+  raw: string,
+  facets?: readonly LyraSearchFacet[],
+  maxTokens: number = DEFAULT_MAX_SEARCH_TOKENS,
+): { readonly tokens: readonly LyraSearchQueryToken[]; readonly overflow: boolean } {
+  if (typeof raw !== 'string' || raw.length === 0) return { tokens: EMPTY_TOKENS, overflow: false };
   const limit = normalizeMaxSearchTokens(maxTokens);
   const safeFacets = facets != null ? sanitizeSearchFacets(facets) : EMPTY_FACETS;
   const lookup = buildFacetLookup(safeFacets);
@@ -467,7 +476,8 @@ export function parseSearchQuery(
     i = nextIndex;
   }
 
-  return tokens.length > 0 ? Object.freeze(tokens) : EMPTY_TOKENS;
+  while (i < raw.length && isWhitespaceCode(raw.charCodeAt(i))) i += 1;
+  return { tokens: tokens.length > 0 ? Object.freeze(tokens) : EMPTY_TOKENS, overflow: i < raw.length };
 }
 
 function serializeTextTokenValue(value: string): string {
@@ -732,8 +742,11 @@ export function buildSearchSuggestions(
   while (pos < active.length && isFacetKeyChar(active.charCodeAt(pos))) pos += 1;
   const candidateKey = active.slice(keyStart, pos);
 
-  // Check if the user has already entered a delimiter (`:` or comparison operator).
-  if (candidateKey.length > 0 && pos < active.length) {
+  // Check if the user has already entered a delimiter (`:` or comparison operator). Any other
+  // character (such as the `ş` of a label) belongs to the term that is matched against the facets.
+  const hasDelimiter =
+    active[pos] === ':' || matchComparisonOperator(active, pos, active.length) !== null;
+  if (candidateKey.length > 0 && hasDelimiter) {
     const facet = findFacet(lookup, candidateKey);
     if (!facet || (negated && facet.negated === false)) return [];
 

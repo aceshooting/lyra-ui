@@ -54,7 +54,19 @@ test('chains of optional, repeated and ambiguous parts stay fast on text that al
     assert.deepEqual(codes(validateSchema(value, { type: 'string', maxLength: 400, pattern })), ['schema.pattern'], pattern);
     assert.ok(performance.now() - start < 1_500, pattern);
   }
-  assert.equal(compileSchemaPattern('(?=a)(a?){1}a*a*a*b'), undefined, 'a lookahead beside many open-ended repeats needs the native engine');
+});
+
+test('lookarounds and large counts never reach the backtracking engine', () => {
+  const value = 'a'.repeat(400);
+  for (const pattern of [`(?=)${'a{0,8}'.repeat(9)}!`, `(?=)${'(?:a|aa)?'.repeat(20)}!`, 'a+(?=a+(?=a+(?=a+(?=a+!))))', '(?=a)(a?){1}a*a*a*b', `a{60}${'(?:a|aa)?'.repeat(18)}!`]) {
+    const compiled = compileSchemaPattern(pattern);
+    assert.ok(compiled, pattern);
+    const start = process.cpuUsage();
+    assert.equal(compiled.test(value), false, pattern);
+    const { user, system } = process.cpuUsage(start);
+    assert.ok(user + system < 1_500_000, pattern);
+  }
+  assert.equal(compileSchemaPattern('(?:ab){3000}'), undefined, 'a counted group too large for the matcher is refused');
 });
 
 test('the pattern matcher is the one of the component library', async () => {

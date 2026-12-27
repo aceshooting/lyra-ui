@@ -16,8 +16,12 @@ Also changed in `@aceshooting/lyra-3d/graph-gl2`:
 - **Breaking:** `GraphGl2Data` and `GraphGl2Appearance` have no `edgeLabels`, `withEdgeLabels`, `edgeLabelMinZoom`, `particlesPerEdge` and `particleSpeed` fields. This engine never drew edge labels or particles, so delete them; `@aceshooting/lyra-3d/graph` has the engine that does.
 - The item under a pointer that comes to rest is always reported, also while earlier lookups are still running.
 - A repeated `webglcontextrestored` event, or an engine disposed inside `wheelZoom`, no longer leaks GPU objects or a timer.
+- White nodes and edges are white. White, and other colors with full green and blue and at least half red, was drawn black or dark.
+- An edge that passes behind the camera is drawn up to the camera. Before, it vanished or flipped.
 - Hits follow a new `pointSize` or `lineWidth` from `setStyle()` at once.
+- A pointer at rest is looked up again after new data, pins, size or style, so the reported hover is the item now under it.
+- Arrows, dashes and line widths no longer depend on perspective or on other, curved edges, and arrows of curved edges end at their node.
 
 Changed in `@aceshooting/lyra-3d/panorama`:
 
-- **Breaking:** a camera must be a plain object. An instance of a class with getters counts as the default view; pass `{ yaw: view.yaw, pitch: view.pitch, fieldOfView: view.fieldOfView }`.
+- **Breaking:** a camera must be a plain object. A field that is a getter or is inherited, as in many camera classes, counts as its default (yaw 0, pitch 0, field of view 75); pass `{ yaw: view.yaw, pitch: view.pitch, fieldOfView: view.fieldOfView }`.

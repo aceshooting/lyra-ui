@@ -91,31 +91,41 @@ function findArrowPick(record) {
   return null;
 }
 
-/** Draws one wide edge with graph-gl2 and compares it with the projected curve, sampled in the world. */
-async function gl2EdgeBehindCamera(ends, curvature) {
-  cleanupGraph();
-  const container = document.createElement('div');
-  container.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
-  document.body.replaceChildren(container);
-  const engine = (await import('@aceshooting/lyra-3d/graph-gl2')).createEngine();
-  active = { engine, container };
-  const lost = [];
+/** Draws a scene with graph-gl2 and tells which pixels carry an edge; nodes are green, edges white. */
+async function drawGl2(input, pointSize) {
+  // One engine draws all scenes: a browser allows only a few WebGL contexts on a page.
+  if (!active?.lost) {
+    cleanupGraph();
+    const container = document.createElement('div');
+    container.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
+    document.body.replaceChildren(container);
+    const engine = (await import('@aceshooting/lyra-3d/graph-gl2')).createEngine(), lost = [];
+    active = { engine, container, lost, revision: 0 };
+    await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost: (...reason) => lost.push(reason) });
+  }
+  const { engine, container, lost } = active;
   const camera = { yaw: 0, pitch: 0, distance: 100, target: { x: 0, y: 0, z: 0 } };
   engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#000000', foreground: '#ffffff', muted: '#ffffff',
-    palette: ['#00ff00'], reducedMotion: true, devicePixelRatio: 1, pointSize: 1, lineWidth: 6 });
-  engine.setCamera(camera);
-  await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost: (...reason) => lost.push(reason) });
-  engine.setData({ nodeCount: 2, positions: new Float32Array(ends.flat()), source: new Uint32Array([0]), target: new Uint32Array([1]),
-    spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([curvature]) } }, 1);
+    palette: ['#00ff00'], reducedMotion: true, devicePixelRatio: 1, pointSize, lineWidth: 6 });
+  engine.setData(input, active.revision += 1);
   const gl = container.querySelector('canvas').getContext('webgl2');
   engine.resize(WIDTH, HEIGHT);
   await nextFrame();
-  engine.setCamera({ ...camera, target: { ...camera.target } });
+  engine.setCamera(camera);
   const buffer = await new Promise((resolve) => requestAnimationFrame(() => {
     const result = new Uint8Array(WIDTH * HEIGHT * 4);
     gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, result);
     resolve(result);
   }));
+  const lit = (x, y) => buffer[((HEIGHT - 1 - y) * WIDTH + x) * 4 + 2] > 30;
+  return { engine, camera, lit, error: gl.getError(), lost };
+}
+
+/** Draws one wide edge with graph-gl2 and compares it with the projected curve, sampled in the world. */
+async function gl2EdgeBehindCamera(ends, curvature) {
+  const { engine, camera, lit, error, lost } = await drawGl2({ nodeCount: 2, positions: new Float32Array(ends.flat()),
+    source: new Uint32Array([0]), target: new Uint32Array([1]),
+    spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([curvature]) } }, 1);
   const [a, b] = ends, length = Math.hypot(...b.map((value, axis) => value - a[axis]));
   const direction = b.map((value, axis) => (value - a[axis]) / length);
   // direction x up, as the shader bends an edge that is not vertical.
@@ -128,7 +138,6 @@ async function gl2EdgeBehindCamera(ends, curvature) {
     const point = projectOrbitPoint({ x, y, z }, camera, viewport);
     if (point) reference.push({ ...point, slack: 5 + point.scale });
   }
-  const lit = (x, y) => buffer[((HEIGHT - 1 - y) * WIDTH + x) * 4 + 2] > 30;
   const close = (x, y, extra = 0) => reference.some((point) => Math.hypot(point.x - x, point.y - y) <= point.slack + extra);
   let drawn = 0, stray = 0, missing = 0, checked = 0;
   for (let y = 0; y < HEIGHT; y += 2) for (let x = 0; x < WIDTH; x += 2) if (lit(x, y)) { drawn += 1; if (!close(x, y)) stray += 1; }
@@ -140,7 +149,7 @@ async function gl2EdgeBehindCamera(ends, curvature) {
     for (let dy = -reach; dy <= reach && !found; dy += 1) for (let dx = -reach; dx <= reach && !found; dx += 1) found = lit(x + dx, y + dy);
     if (!found) missing += 1;
   }
-  return { drawn, stray, missing, checked, hidden: [engine.project(0) === null, engine.project(1) === null], error: gl.getError(), lost };
+  return { drawn, stray, missing, checked, behind: 4001 - reference.length, hidden: [engine.project(0) === null, engine.project(1) === null], error, lost };
 }
 
 export const graphCases = {
@@ -163,10 +172,46 @@ export const graphCases = {
     arches.sort((left, right) => right.checked - left.checked);
     cases.arch = { ...arches[0], passed: arches[0].checked > 5 && arches[0].missing === 0 && arches[0].stray === 0 && arches[0].hidden.every(Boolean) };
     cases.away = { ...arches[1], passed: arches[1].drawn === 0 };
-    const hollow = [[-100, 0, 90], [100, 0, 90]], results = [];
-    for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(hollow, curvature));
-    cases.hollow = { results, passed: results.every((result) => result.stray === 0 && result.missing === 0) };
+    // Each way round, one of the two curvatures bends the middle behind the camera while an end stays in view.
+    const hollow = [[0, 0, -20], [600, 0, -20]], results = [];
+    for (const ends of [hollow, [...hollow].reverse()]) for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(ends, curvature));
+    cases.hollow = { results, passed: results.filter((result) => result.behind > 0).length === 2 &&
+      results.every((result) => result.checked > 5 && result.drawn > 0 && result.stray === 0 && result.missing === 0 && result.error === 0 && !result.hidden.includes(true)) };
     return { passed: Object.values(cases).every((entry) => entry.passed), cases };
+  },
+  async 'graph-gl2-lengths-on-the-screen'() {
+    // An edge that runs far into the depth, with a target of 10 pixels across, and far from it an unrelated edge.
+    const draw = async (curvatures, dashes) => {
+      const scene = await drawGl2({ nodeCount: 4, positions: new Float32Array([-20, 0, -100, 10, 0, 50, -20, 30, 0, 20, 30, 0]),
+        source: new Uint32Array([0, 2]), target: new Uint32Array([1, 3]), directed: new Uint8Array([dashes ? 0 : 1, 0]), sizes: new Float32Array([1, 10, 1, 1]),
+        spatialAppearance: { edgeWidths: new Float32Array([4, 2]), edgeCurvatures: new Float32Array(curvatures), ...(dashes ? { edgeDashes: [[8, 8], []] } : {}) } }, 10);
+      const start = scene.engine.project(0), target = scene.engine.project(1), pixels = new Set();
+      let gap = Infinity;
+      for (let y = 220; y < 260; y += 1) for (let x = 0; x < WIDTH; x += 1) if (scene.lit(x, y)) {
+        pixels.add(`${x},${y}`);
+        gap = Math.min(gap, Math.hypot(x + 0.5 - target.x, y + 0.5 - target.y));
+      }
+      // Lengths of the dashes along the middle row of the straight edge, without the cut one at each end.
+      const runs = [];
+      for (let x = Math.ceil(Math.min(start.x, target.x)), lit = false; x < Math.max(start.x, target.x); x += 1) {
+        const now = scene.lit(x, Math.round(start.y));
+        if (now && !lit) runs.push(0);
+        if (now) runs[runs.length - 1] += 1;
+        lit = now;
+      }
+      return { pixels, gap, dashes: runs.slice(1, -1), error: scene.error, lost: scene.lost };
+    };
+    const compare = async (dashes) => {
+      const alone = await draw([0, 0], dashes), beside = await draw([0, 0.6], dashes);
+      const moved = [...alone.pixels].filter((pixel) => !beside.pixels.has(pixel)).length + [...beside.pixels].filter((pixel) => !alone.pixels.has(pixel)).length;
+      return { alone, beside, moved, passed: alone.pixels.size > 50 && moved <= 4 && alone.error === 0 && beside.error === 0 };
+    };
+    const arrow = await compare(false), dashed = await compare(true), curved = await draw([0.3, 0], false);
+    const atRadius = ({ gap }) => gap > 3 && gap < 8;
+    const even = ({ dashes }) => dashes.length > 2 && dashes.every((run) => Math.abs(run - 8) <= 2);
+    const summary = ({ pixels, ...rest }) => ({ drawn: pixels.size, ...rest });
+    return { passed: arrow.passed && dashed.passed && [arrow.alone, arrow.beside, curved].every(atRadius) && [dashed.alone, dashed.beside].every(even),
+      arrow: { ...arrow, alone: summary(arrow.alone), beside: summary(arrow.beside) }, dashed: { ...dashed, alone: summary(dashed.alone), beside: summary(dashed.beside) }, curved: summary(curved) };
   },
   async 'graph-render-label-arrow-pick'() {
     const record = await mount();

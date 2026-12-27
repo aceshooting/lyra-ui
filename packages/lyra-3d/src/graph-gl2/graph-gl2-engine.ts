@@ -364,6 +364,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   let pendingCameraNotify = false;
   let lastHoverReported: number | null = null;
   let pendingHoverCoords: { x: number; y: number } | null = null;
+  /** The last pointer position over the canvas, in client coordinates. */
+  let hoverPointer: { x: number; y: number } | null = null;
   let lastCameraMoveMs = -Infinity;
   let cameraInteracting = false;
   let suppressContextMenu = false;
@@ -1048,6 +1050,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   };
 
   const onPointerMove = (event: PointerEvent): void => {
+    if (event.isPrimary) hoverPointer = { x: event.clientX, y: event.clientY };
     if (disposed || contextLost || failed) return;
     if (drag && drag.id === event.pointerId) {
       const totalDx = event.clientX - drag.startX;
@@ -1104,7 +1107,15 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     }
   };
 
+  /** Drops a lookup made for the old scene and asks again for a pointer that waits for an answer. */
+  const restartHover = (always = false): void => {
+    const waiting = always || pendingHoverCoords !== null || picker.hasPendingHover();
+    picker.cancelAsyncHover(gl);
+    pendingHoverCoords = waiting && hoverPointer && !drag ? canvasCoords(hoverPointer.x, hoverPointer.y) : null;
+  };
+
   const onPointerLeave = (): void => {
+    hoverPointer = null;
     pendingHoverCoords = null;
     picker.cancelAsyncHover(gl);
     if (!drag) reportHover(null);
@@ -1147,6 +1158,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       contextLost = false;
       syncCanvasBackingSize();
       picker.markDirty();
+      restartHover(true);
       requestRedraw(true, true);
       host?.restored?.();
     } catch {
@@ -1400,8 +1412,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         hasStyledEdges: false,
         hasTranslucentEdges: false,
       };
-      picker.cancelAsyncHover(gl);
-      pendingHoverCoords = null;
+      restartHover();
       clearLabelSettle();
       cameraInteracting = false;
       populateTextures(graph, true);
@@ -1441,8 +1452,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         currentGraph.directed = directed;
         textureDirty = true;
       }
-      picker.cancelAsyncHover(gl);
-      pendingHoverCoords = null;
+      restartHover();
       if (textureDirty) populateTextures(currentGraph, false);
       clearLabelSettle();
       cameraInteracting = false;
@@ -1497,8 +1507,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         // Dirty-row update ONLY in NodeDataTexture — zero edge buffer rebuilds!
         nodeTex.setPosition(idx, x, y, z);
       }
-      picker.cancelAsyncHover(gl);
-      pendingHoverCoords = null;
+      restartHover();
       requestRedraw(true);
     },
 
@@ -1512,10 +1521,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       if (graph && styleAffectsTextures(previous, style)) populateTextures(graph, false);
       // Point and line sizes are the pick shapes too.
       const resized = previous.pointSize !== style.pointSize || previous.lineWidth !== style.lineWidth;
-      if (resized) {
-        picker.cancelAsyncHover(gl);
-        pendingHoverCoords = null;
-      }
+      if (resized) restartHover(true);
       requestRedraw(resized, true);
     },
 
@@ -1603,8 +1609,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       if (Number.isFinite(width) && width >= 0) cssWidth = Math.max(1, width);
       if (Number.isFinite(height) && height >= 0) cssHeight = Math.max(1, height);
       syncCanvasBackingSize();
-      picker.cancelAsyncHover(gl);
-      pendingHoverCoords = null;
+      restartHover();
       requestRedraw(true, true);
     },
 

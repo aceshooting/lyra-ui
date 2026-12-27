@@ -16,8 +16,8 @@ import {
 } from './log-viewer-model.js';
 
 describe('log-viewer-model properties', () => {
-  it('compileLogMatcher and findTextMatches never throw or produce out-of-bounds/overlapping ranges', () => {
-    fc.assert(
+  it('compileLogMatcher and findTextMatches never throw or produce out-of-bounds/overlapping ranges', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 80 }),
         fc.boolean(),
@@ -43,13 +43,13 @@ describe('log-viewer-model properties', () => {
     );
   });
 
-  it('every admitted search finishes quickly on a line built to make it backtrack', () => {
+  it('every admitted search finishes quickly on a line built to make it backtrack', async () => {
     const atom = fc.constantFrom('a', 'A', 'aA', 'AAAAAAAA', 'aAaAaAaA', '[ab]', '\\w', '.', '(a|aA)', '(?:A|b)', '(a)');
     const quantifier = fc.constantFrom('', '', '?', '{0,5}', '{0,25}', '{1,40}', '{0,99}', '+', '*');
     const searches = fc.array(fc.tuple(atom, quantifier), { minLength: 1, maxLength: 12 })
       .map((parts) => `${parts.map(([text, suffix]) => text + suffix).join('')}!`);
     const line = 'a'.repeat(400);
-    fc.assert(
+    await fc.assert(
       fc.property(searches, (search) => {
         const matcher = compileLogMatcher(search, true);
         const start = performance.now();
@@ -60,8 +60,45 @@ describe('log-viewer-model properties', () => {
     );
   });
 
-  it('normalizeLogLevels always returns unique canonical LyraLogLevel values', () => {
-    fc.assert(
+  it('a costly search marks the ranges the native expression marks', async () => {
+    const atom = fc.constantFrom('a', 'B', 'ab', '[ab]', '[\\w-.]', '[.-\\d]', '\\-', '\\_', '.', '(a|aB)', '(?:A|b)?', '\\b', '^', '$', ']', '\\x61', '{');
+    const quantifier = fc.constantFrom('', '', '?', '{0,40}', '{1,99}', '{2,60}?', '+', '*?');
+    const quantified = fc.tuple(atom, quantifier).map(([text, suffix]) => /^(?:\\b|\^|\$|\{|.*\?)$/.test(text) || text === '\\b' ? text : text + suffix);
+    const searches = fc.array(quantified, { minLength: 1, maxLength: 6 }).map((parts) => parts.join(''));
+    const line = fc.array(fc.constantFrom('a', 'b', 'A', 'B', '-', '_', '.', '1', ' ', ']', '{'), { maxLength: 14 }).map((parts) => parts.join(''));
+    let costly = 0;
+    await fc.assert(
+      fc.property(searches, fc.array(line, { minLength: 3, maxLength: 3 }), (search, lines) => {
+        const matcher = compileLogMatcher(search, true);
+        if (matcher.regexError) return;
+        if (matcher.linear) costly += 1;
+        for (const text of lines) {
+          const expected = [...text.matchAll(new RegExp(search, 'gi'))].filter((match) => match[0]).map((match) => [match.index, match.index + match[0].length]);
+          expect(findTextMatches(text, matcher).map((range) => [range.start, range.end]), `${search} on ${text}`).to.deep.equal(expected);
+          expect(matcher.testPattern!.test(text), `${search} on ${text}`).to.equal(new RegExp(search, 'i').test(text));
+        }
+      }),
+      propertyRuns(1_500),
+    );
+    expect(costly).to.be.greaterThan(50);
+  });
+
+  it('no admitted search holds the page on one line of the greatest length', () => {
+    const run = 'a'.repeat(4_000);
+    for (const search of ['a+a{0,30}!', 'a{0,30}a{0,30}a{0,30}!', 'a{0,99}a{0,99}!', '\\w{0,30}[\\w-.]{0,30}\\w{0,30}!']) {
+      const matcher = compileLogMatcher(search, true);
+      expect(matcher.regexError, search).to.equal(false);
+      const start = performance.now();
+      expect(matcher.testPattern!.test(run), search).to.equal(false);
+      expect(findTextMatches(run, matcher).length, search).to.equal(0);
+      const late = findTextMatches(`${run} aaa! b aa!`, matcher).map((range) => `${run} aaa! b aa!`.slice(range.start, range.end).trim());
+      expect(late, search).to.deep.equal(['aaa!', 'aa!']);
+      expect(performance.now() - start, search).to.be.lessThan(500);
+    }
+  });
+
+  it('normalizeLogLevels always returns unique canonical LyraLogLevel values', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.oneof(fc.constantFrom(...LOG_LEVELS), fc.string({ maxLength: 12 })), { maxLength: 20 }), (raw) => {
         const result = normalizeLogLevels(raw);
         expect(new Set(result).size).to.equal(result.length);
@@ -73,7 +110,7 @@ describe('log-viewer-model properties', () => {
     );
   });
 
-  it('normalizeLogEntry, extractFieldRows, and exportRecordsToJsonl always produce valid bounded outputs', () => {
+  it('normalizeLogEntry, extractFieldRows, and exportRecordsToJsonl always produce valid bounded outputs', async () => {
     const levelArb = fc.option(fc.constantFrom(...LOG_LEVELS), { nil: undefined });
     const entryArb = fc.record({
       id: fc.option(fc.string({ maxLength: 20 }), { nil: undefined }),
@@ -88,7 +125,7 @@ describe('log-viewer-model properties', () => {
       ),
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entryArb, { maxLength: 10 }), (entries) => {
         const normalized: NormalizedLogRecord[] = [];
         for (let i = 0; i < entries.length; i += 1) {

@@ -143,7 +143,8 @@ Schemas, provider tools and signature prompts carry it. A pattern that does not 
 backreference, or repeats a group holding a variable quantifier or an alternation (`(a+)+`,
 `(a|ab)*`, `(?:-[a-z]+)*`) makes the schema invalid and `createCatalog()` throw, so validation never
 backtracks exponentially; prefer a character class with length bounds such as `^[a-z0-9-]{2,40}$`.
-Polynomial backtracking is not detected, so anchor patterns and keep `maxLength` tight.
+Accepted patterns run in time proportional to the string, also with lookarounds; a counted group with
+thousands of copies, such as `(?:ab){3000}`, is refused.
 
 A role can declare `hostProperties` for element properties that only its trusted
 `prepareProperties` adapter supplies, such as a formatter callback. The view assigns those adapter

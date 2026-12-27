@@ -133,6 +133,8 @@ const CHAPTER_REMOVED_ENTIRELY = new Set([
   'output',
   'portal',
   'script',
+  // Inert without scripts, except that a frame turns one into a shadow tree this policy never sees.
+  'template',
 ]);
 
 const CHAPTER_UNWRAPPED_ELEMENTS = new Set([
@@ -166,6 +168,9 @@ const CHAPTER_STRIPPED_ATTRS = new Set([
   'popovertargetaction',
   'srcdoc',
 ]);
+
+/** What a `<meta http-equiv>` of a chapter may still say. None of these loads or navigates. */
+const CHAPTER_META_DIRECTIVES = new Set(['content-language', 'content-security-policy', 'content-type', 'x-ua-compatible']);
 
 const MAX_SPINE_TARGET_ENTRIES = 10_000;
 
@@ -368,6 +373,27 @@ function silenceChapterNetwork(
   for (const node of [...chapter.childNodes]) {
     if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) chapter.removeChild(node);
   }
+  silenceChapterElements(chapter, bookTargets, false, section);
+  const namespace = root.namespaceURI ?? HTML_NAMESPACE;
+  let head = chapter.querySelector('head');
+  if (!head) {
+    head = chapter.createElementNS(namespace, 'head') as HTMLHeadElement;
+    root.insertBefore(head, root.firstChild);
+  }
+  const policy = chapter.createElementNS(namespace, 'meta');
+  policy.setAttribute('http-equiv', 'Content-Security-Policy');
+  policy.setAttribute('content', EPUB_CHAPTER_CONTENT_SECURITY_POLICY);
+  head.insertBefore(policy, head.firstChild);
+}
+
+/** Applies the element and attribute rules. `silenced` marks a chapter that went through them before,
+ *  so the destinations recorded then are its own and stay. */
+function silenceChapterElements(
+  chapter: Document,
+  bookTargets: () => BookTargetInfo,
+  silenced: boolean,
+  section?: unknown,
+): void {
   for (const element of [...chapter.querySelectorAll('*')]) {
     const local = asciiLower(element.localName);
     if (CHAPTER_REMOVED_ENTIRELY.has(local) || animatesLink(element)) {
@@ -384,7 +410,8 @@ function silenceChapterNetwork(
         continue;
       }
     } else if (local === 'meta') {
-      if (asciiLower((element.getAttribute('http-equiv') ?? '').trim()) === 'refresh') {
+      const directive = element.getAttribute('http-equiv');
+      if (directive !== null && !CHAPTER_META_DIRECTIVES.has(asciiLower(directive.trim()))) {
         element.remove();
         continue;
       }
@@ -397,9 +424,13 @@ function silenceChapterNetwork(
         element.removeAttribute(attrName);
       }
     }
-    if (element.namespaceURI === MATHML_NAMESPACE ? readChapterLinkHref(element) !== null : local === 'a' || local === 'area') {
-      const rawHref = readChapterLinkHref(element);
-      for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
+    const recorded = silenced ? element.getAttribute('data-viewer-href') : null;
+    const rawHref = readChapterLinkHref(element) ?? recorded;
+    if (element.namespaceURI === MATHML_NAMESPACE ? rawHref !== null : local === 'a' || local === 'area') {
+      const externalHref = externalDocumentHref(rawHref);
+      for (const attr of LINK_DANGEROUS_ATTRS) {
+        if (attr !== 'data-viewer-href' || recorded === null || recorded !== externalHref) element.removeAttribute(attr);
+      }
       if (isInternalEpubHtmlLink(element, rawHref, bookTargets, section)) {
         element.removeAttribute('xlink:href');
         element.removeAttributeNS(XLINK_NAMESPACE, 'href');
@@ -407,20 +438,9 @@ function silenceChapterNetwork(
       }
       for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
       element.removeAttributeNS(XLINK_NAMESPACE, 'href');
-      const externalHref = externalDocumentHref(rawHref);
-      if (externalHref) element.setAttribute('data-viewer-href', externalHref);
+      if (externalHref && !element.hasAttribute('data-viewer-href')) element.setAttribute('data-viewer-href', externalHref);
     }
   }
-  const namespace = root.namespaceURI ?? HTML_NAMESPACE;
-  let head = chapter.querySelector('head');
-  if (!head) {
-    head = chapter.createElementNS(namespace, 'head') as HTMLHeadElement;
-    root.insertBefore(head, root.firstChild);
-  }
-  const policy = chapter.createElementNS(namespace, 'meta');
-  policy.setAttribute('http-equiv', 'Content-Security-Policy');
-  policy.setAttribute('content', EPUB_CHAPTER_CONTENT_SECURITY_POLICY);
-  head.insertBefore(policy, head.firstChild);
 }
 
 /** epub.js runs spine content hooks on every loaded chapter before rendering it. */
@@ -446,16 +466,41 @@ const EPUB_CHAPTER_POLICY_PREFIX =
  * including inside the `<meta>` the content hook inserted). Registered once the book is ready, so it
  * runs after that substitution and reads the substituted `section.output`.
  */
-function prefixChapterPolicy(_output: unknown, section: unknown): void {
-  if (!isObjectValue(section)) return;
-  const output = inheritedDataValue(section, 'output');
-  if (typeof output !== 'string') return;
-  (section as { output: string }).output = EPUB_CHAPTER_POLICY_PREFIX + output;
+function registerPolicyPrefixedChapters(book: SafeEpubBook, bookTargets: () => BookTargetInfo, view: Window & typeof globalThis): void {
+  const serializeHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'serialize');
+  savedCallable(serializeHooks, 'register')?.((_output: unknown, section: unknown): void => {
+    if (!isObjectValue(section)) return;
+    const output = inheritedDataValue(section, 'output');
+    if (typeof output !== 'string') return;
+    (section as { output: string }).output = silenceChapterMarkup(EPUB_CHAPTER_POLICY_PREFIX + output, bookTargets, view, section);
+  });
 }
 
-function registerPolicyPrefixedChapters(book: SafeEpubBook): void {
-  const serializeHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'serialize');
-  savedCallable(serializeHooks, 'register')?.(prefixChapterPolicy);
+/** How often a chapter may still change when it is parsed again before it is left out. */
+const MAX_CHAPTER_PASSES = 5;
+
+/**
+ * Applies the chapter rules to the document the frame will build. A chapter is checked first as XML,
+ * where the case of a name matters, but its frame reads the serialized markup as HTML, where it does
+ * not. Returns markup whose own HTML parse needs no change; that of an ordinary chapter is untouched.
+ */
+function silenceChapterMarkup(
+  markup: string,
+  bookTargets: () => BookTargetInfo,
+  view: Window & typeof globalThis,
+  section: unknown,
+): string {
+  const parser = new view.DOMParser();
+  let current = markup;
+  for (let pass = 0; pass < MAX_CHAPTER_PASSES; pass += 1) {
+    const chapter = parser.parseFromString(current, 'text/html');
+    const before = chapter.documentElement.outerHTML;
+    silenceChapterElements(chapter, bookTargets, true, section);
+    const after = chapter.documentElement.outerHTML;
+    if (after === before) return current;
+    current = after;
+  }
+  return EPUB_CHAPTER_POLICY_PREFIX;
 }
 
 /** A public component token, the shared token it falls back to, and the last-resort value. */
@@ -900,7 +945,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         candidateBook = undefined;
         return;
       }
-      registerPolicyPrefixedChapters(book);
+      registerPolicyPrefixedChapters(book, bookTargets, ownerView);
       book.getNavigation();
       const requestedLocation = this.location;
       await rendition.display(requestedLocation || undefined);
@@ -1716,7 +1761,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     }
 
     const enabled = this.links === 'event' || this.links === 'native';
-    for (const element of doc.querySelectorAll('a, area, [data-viewer-href]')) {
+    for (const element of doc.querySelectorAll('a, area, math, math *, [data-viewer-href]')) {
       const local = asciiLower(element.localName);
       if (local === 'a' || local === 'area' || element.namespaceURI === MATHML_NAMESPACE) {
         const captured = element.getAttribute('data-viewer-href');

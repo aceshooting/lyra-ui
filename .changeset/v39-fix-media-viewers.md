@@ -31,7 +31,7 @@
 - `lr-map`: a `mapStyle` that arrives after the stylesheets of the map have loaded builds the map. When the stylesheet of the map engine cannot load, the map shows its error and `whenControlsReady()` rejects; a new style tries again.
 - `lr-map`: the message about a part that could not load goes away when that part is no longer used.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
-- `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter.
+- `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter. The rules that keep a chapter from loading or opening outside pages now apply to the chapter as the browser reads it, whatever the spelling of its markup.
 - `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
 - `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.
 - `lr-contact-viewer`: vCard 2.1 values marked `QUOTED-PRINTABLE` without `ENCODING=` are decoded.

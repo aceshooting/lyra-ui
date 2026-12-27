@@ -32,9 +32,9 @@
 - `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`: `:state(blank)` matches from the first render. The text fields drop their invalid look in the same task as a form reset.
 - `lr-time-range`: `:state(disabled)` matches, also inside a disabled fieldset. `lr-checkbox`: an unknown `size` reads as `m`.
 - `lr-tree-select`: assigning a string or `null` to `defaultValue` replaces `defaultValues`, as assigning an array already does. Before, the assignment was ignored while `defaultValues` was set.
-- `lr-key-value-input`: `key-pattern` checks nested repetition such as `(a+)+` in linear time instead of ignoring it. A pattern with a backreference is still ignored.
+- `lr-key-value-input`: `key-pattern` checks nested repetition such as `(a+)+` in linear time instead of ignoring it. Lookarounds and large counts are checked in linear time too. A pattern with a backreference is still ignored, and so is a counted group with thousands of copies.
 - `lr-log-viewer`: with `regex`, a pattern whose parts differ only in upper and lower case can no longer freeze the page.
-- `lr-log-viewer`: with `regex`, a search that takes longer than one second over all entries stops, shows the invalid-pattern notice and searches for the plain text. Before, a slow pattern could stop the page for minutes on a long log.
+- `lr-log-viewer`: with `regex`, a search that takes longer than one second over all entries stops, shows the invalid-pattern notice and searches for the plain text. Before, a slow pattern could stop the page for minutes on a long log. One long line no longer takes more than a fraction of that second.
 - `lr-data-grid`: a paste of more than 1,000,000 characters or 100,000 cells is refused as a whole, with a message (part `paste-limit`). Before, a part of it was pasted without a word.
 - `lr-condition-builder`: the `limit` note also appears at the built-in limits of 200 conditions and 50 groups, where Add is disabled.
 - `lr-code-editor`: a list of more than 50 diagnostics ends with a row that says so (part `diagnostics-limit`).
@@ -45,7 +45,7 @@
 - `lr-key-value-input`: `spellcheck`, `autocapitalize` and `autocorrect` reach the key and value inputs.
 - `lr-code-editor`: a screen reader says the severity of warnings and notes in the diagnostic list, not only of errors.
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select` and `lr-voice-picker`: on a Turkish or Azerbaijani page, a search with a plain `i` finds codes that contain an `I`, such as `INR` and `Europe/Istanbul`.
-- `lr-log-viewer`, `lr-flame-graph` and `lr-search-query-input`: a search reads `I`, `ı`, `İ` and `i` as the same letter, so `istanbul` finds `İstanbul` and `ığdır` finds `Iğdır`.
+- `lr-log-viewer`, `lr-flame-graph` and `lr-search-query-input`: a search reads `I`, `ı`, `İ` and `i` as the same letter, so `istanbul` finds `İstanbul` and `ığdır` finds `Iğdır`. `lr-search-query-input` also suggests a facet when the typed part of its label mixes ASCII and other letters, such as `işl` for `İşlem` or `grö` for `Größe`.
 - `lr-otp-input`, `lr-phone-input`, `lr-number-input` with `localized` and `lr-time-input` accept the decimal digits of every script in every page language, among them Arabic and Persian digits on a page in plain `ar`.
 - `lr-date-input`, `lr-time-input` and `lr-color-picker`: an open popup moves to the other side of the field when the text direction changes.
 - `lr-data-grid`: a long word in a column header is cut with an ellipsis. Before, it pushed the filter and menu buttons out of the header cell, where they could not be clicked.

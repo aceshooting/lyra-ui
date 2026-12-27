@@ -10,6 +10,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { compileSafePattern, type SafePattern } from '../../../internal/safe-pattern.js';
 
 export const LOG_LEVELS = Object.freeze([
   'trace',
@@ -98,7 +99,9 @@ export interface CompiledLogMatcher {
   readonly regex: boolean;
   readonly regexError: boolean;
   readonly pattern: RegExp | null;
-  readonly testPattern: RegExp | null;
+  readonly testPattern: Pick<RegExp, 'test'> | null;
+  /** Finds where matches begin when trying every position with `pattern` would take too long. */
+  readonly linear?: SafePattern;
   readonly literalLower: string;
   readonly active: boolean;
 }
@@ -152,10 +155,12 @@ const MAX_QUANTIFIER_BOUND = 100;
 const MAX_UNBOUNDED_QUANTIFIERS = 1;
 /**
  * Backtracking a pattern may cost, in tries per start position on a line of
- * `MAX_SEARCH_LINE_LENGTH` characters. At this limit the slowest patterns need one to two seconds
- * for one such line; `a+!` needs about 12 ms.
+ * `MAX_SEARCH_LINE_LENGTH` characters. Tried at every position, the slowest patterns at this limit
+ * would need one to two seconds for one such line; `a+!` needs about 12 ms.
  */
 const MAX_REGEX_WORK = 100_000;
+/** Above this cost a linear matcher finds the positions, and the pattern itself runs only at those. */
+const MAX_NATIVE_REGEX_WORK = 5_000;
 /**
  * Time one pass over the log may spend on a regular expression. The work limit above is for one
  * line; ten thousand such lines would stop the page for hours.
@@ -530,7 +535,12 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
  * @internal
  */
 export function isSafeRegexPattern(pattern: string): boolean {
-  if (pattern.length === 0 || pattern.length > MAX_REGEX_PATTERN_LENGTH) return false;
+  return regexWork(pattern) <= MAX_REGEX_WORK;
+}
+
+/** What a pattern may cost, in the unit of `MAX_REGEX_WORK`; endless for one that is never admitted. */
+function regexWork(pattern: string): number {
+  if (pattern.length === 0 || pattern.length > MAX_REGEX_PATTERN_LENGTH) return Infinity;
   const root = newGroupFrame();
   const stack: GroupFrame[] = [];
   let frame = root;
@@ -543,8 +553,8 @@ export function isSafeRegexPattern(pattern: string): boolean {
     let closed: GroupFrame | null = null;
     if (ch === '\\') {
       const next = pattern[index + 1];
-      if (next === undefined) return false;
-      if ((next >= '1' && next <= '9') || next === 'k') return false;
+      if (next === undefined) return Infinity;
+      if ((next >= '1' && next <= '9') || next === 'k') return Infinity;
       const escape = readEscape(pattern, index);
       index = escape.endIndex;
       if (next === 'b' || next === 'B') {
@@ -554,7 +564,7 @@ export function isSafeRegexPattern(pattern: string): boolean {
       ({ set, literal } = escape);
     } else if (ch === '[') {
       const characters = readCharacterClass(pattern, index);
-      if (!characters) return false;
+      if (!characters) return Infinity;
       index = characters.endIndex;
       set = characters.set;
     } else if (ch === '(') {
@@ -564,9 +574,9 @@ export function isSafeRegexPattern(pattern: string): boolean {
       if (pattern[index + 1] === '?') {
         const marker = pattern[index + 2];
         const fourth = pattern[index + 3];
-        if (marker === '=' || marker === '!' || (marker === '<' && (fourth === '=' || fourth === '!'))) return false;
+        if (marker === '=' || marker === '!' || (marker === '<' && (fourth === '=' || fourth === '!'))) return Infinity;
         const end = pattern.indexOf(marker === '<' ? '>' : ':', index);
-        if (end < 0) return false;
+        if (end < 0) return Infinity;
         index = end;
       }
       stack.push(frame);
@@ -581,7 +591,7 @@ export function isSafeRegexPattern(pattern: string): boolean {
       continue;
     } else if (ch === ')') {
       const parent = stack.pop();
-      if (!parent) return false;
+      if (!parent) return Infinity;
       closed = frame;
       frame = parent;
       if (closed.hasQuantifier) frame.hasQuantifier = true;
@@ -613,13 +623,13 @@ export function isSafeRegexPattern(pattern: string): boolean {
       }
     }
 
-    if (quant.huge) return false;
+    if (quant.huge) return Infinity;
     if (quant.unbounded) {
       unboundedCount += 1;
-      if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return false;
+      if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return Infinity;
     }
     if (closed && quant.repeats && (closed.hasQuantifier || closed.hasAlternation || closed.hasNestedGroup)) {
-      return false;
+      return Infinity;
     }
     frame.literal = null;
     if (quant.repeats || quant.unbounded || quant.choices > 1) frame.hasQuantifier = true;
@@ -629,9 +639,41 @@ export function isSafeRegexPattern(pattern: string): boolean {
     index = quant.endIndex;
   }
 
-  if (stack.length > 0) return false;
+  if (stack.length > 0) return Infinity;
   finishAlternative(root);
-  return root.doneWork <= MAX_REGEX_WORK;
+  return root.doneWork;
+}
+
+/** Rewrites the spellings only patterns without the `u` flag allow, such as `\\-` or `[\\w-.]`. */
+function unicodeSource(pattern: string): string {
+  let source = '';
+  let inClass = false;
+  for (let index = 0; index < pattern.length; index += 1) {
+    const ch = pattern[index]!;
+    if (ch === '\\') {
+      const next = pattern[index += 1]!;
+      const plain = /[^\w^$\\.*+?()[\]{}|/]|[aeg-mo-qyzAC-RT-VX-Z]/.test(next);
+      source += plain ? (inClass && next === '-' ? '\\-' : next) : ch + next;
+      // A range cannot start or end with a set of characters.
+      if (inClass && /[dDsSwW]/.test(next) && pattern[index + 1] === '-' && pattern[index + 2] !== ']') {
+        source += '\\-';
+        index += 1;
+      }
+    } else if (inClass) {
+      inClass = ch !== ']';
+      source += ch === '-' && /^\\[dDsSwW]/.test(pattern.slice(index + 1)) ? '\\-' : ch;
+    } else if (ch === '[') {
+      inClass = true;
+      source += ch;
+    } else if (ch === ']' || ch === '}' || (ch === '{' && !/^\{\d+(?:,\d*)?\}/.test(pattern.slice(index)))) {
+      source += `\\${ch}`;
+    } else if (ch === '{') {
+      const end = pattern.indexOf('}', index);
+      source += pattern.slice(index, end + 1);
+      index = end;
+    } else source += ch;
+  }
+  return source;
 }
 
 /** Matches a regular expression that cannot be used as plain text, and reports that. */
@@ -672,8 +714,21 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       active: true,
     });
   }
-  if (!isSafeRegexPattern(search)) {
-    return literalFallbackMatcher(search);
+  const work = regexWork(search);
+  if (work > MAX_REGEX_WORK) return literalFallbackMatcher(search);
+  if (work > MAX_NATIVE_REGEX_WORK) {
+    const linear = compileSafePattern(unicodeSource(search), false, true);
+    if (!linear) return literalFallbackMatcher(search);
+    return Object.freeze({
+      query: search,
+      regex: true,
+      regexError: false,
+      pattern: new RegExp(linear.native.source, 'iuy'),
+      testPattern: linear,
+      linear,
+      literalLower,
+      active: true,
+    });
   }
   try {
     const pattern = new RegExp(search, 'gi');
@@ -703,9 +758,14 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
     if (spent > MAX_REGEX_PASS_MS) return ranges;
     const started = performance.now();
     const regex = matcher.pattern;
+    const starts = matcher.linear?.starts(bounded);
+    const next = (): RegExpExecArray | null => {
+      if (starts) regex.lastIndex = starts.indexOf(1, regex.lastIndex);
+      return regex.lastIndex < 0 ? null : regex.exec(bounded);
+    };
     regex.lastIndex = 0;
     let match: RegExpExecArray | null;
-    while ((match = regex.exec(bounded)) !== null && ranges.length < MAX_MATCHES_PER_LINE) {
+    while (ranges.length < MAX_MATCHES_PER_LINE && (match = next()) !== null) {
       const length = match[0].length;
       if (length === 0) {
         regex.lastIndex += 1;

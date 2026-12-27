@@ -1268,6 +1268,74 @@ test('EDGE_LINE_VERTEX_SHADER clips behind-camera endpoints cleanly and reentran
   assert.equal(e4.positionOf(0), null);
 });
 
+test('a pointer that rests while the scene changes is looked up in the new scene', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 1, 255], context2d: true });
+  t.after(() => browser.restore());
+  const engine = createEngine(), hovers = [];
+  await engine.mount(browser.container, { hover: (item) => hovers.push(item), pick() {}, camera() {}, lost() {} });
+  engine.resize(640, 480);
+  const data = { nodeCount: 3, positions: new Float32Array([0, 0, 0, 5, 0, 0, 9, 0, 0]), source: new Uint32Array(), target: new Uint32Array() };
+  engine.setData(data, 1);
+  browser.flushFrames();
+  const gl = browser.canvas.contexts.at(-1);
+  let item = 0, ready = true, revision = 1;
+  gl.clientWaitSync = () => (ready ? gl.ALREADY_SIGNALED : gl.TIMEOUT_EXPIRED);
+  gl.getBufferSubData = (_target, _offset, pixel) => { pixel.set([0, 0, item + 1, 255]); };
+  const frames = () => { for (let frame = 0; frame < 4; frame++) browser.flushFrames(); };
+  const move = (x) => browser.canvas.dispatchEvent(pointerEvent('pointermove', { clientX: x, clientY: 50 }));
+  const changes = {
+    style: () => engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, pointSize: 20 + item }),
+    data: () => engine.setData(data, revision += 1),
+    resize: () => engine.resize(600, 400),
+    pins: () => engine.setPins({ indices: new Uint32Array([1]), positions: new Float32Array([5, 1, 0]), pinned: new Uint8Array([1]) }),
+  };
+  for (const [name, change] of Object.entries(changes)) for (const asked of [false, true]) {
+    ready = true; item = 0; move(10); frames();
+    assert.equal(hovers.at(-1), 0);
+    // The answer for the new position is not asked for yet, or still on its way.
+    ready = false; item = 1; move(60);
+    if (asked) browser.flushFrames();
+    change(); ready = true; frames();
+    assert.equal(hovers.at(-1), 1, `${name}, ${asked ? 'on its way' : 'waiting'}`);
+  }
+  // A new point size can uncover another item under a pointer at rest; a pointer that left asks nothing.
+  item = 2; engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, pointSize: 50 }); frames();
+  assert.equal(hovers.at(-1), 2);
+  browser.canvas.dispatchEvent(pointerEvent('pointerleave'));
+  const count = hovers.length;
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, pointSize: 60 }); frames();
+  assert.equal(hovers.length, count);
+  engine.dispose();
+});
+
+test('the edge shader keeps exactly the parts of a curve in front of the camera, also with an end on the near plane', async (t) => {
+  const browser = installFakeBrowser({ context2d: true });
+  t.after(() => browser.restore());
+  const engine = createEngine();
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(640, 480);
+  engine.setData({ nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]), spatialAppearance: { edgeCurvatures: new Float32Array([0.5]) } }, 1);
+  browser.flushFrames();
+  const shader = browser.gl.callsOf('shaderSource').flat(2).find((source) => typeof source === 'string' && source.includes('float frontParameter('));
+  engine.dispose();
+  const body = shader.slice(shader.indexOf('{', shader.indexOf('float frontParameter(')) + 1, shader.indexOf('\n}\n', shader.indexOf('float frontParameter(')))
+    .replace(/\b(?:float|bool|vec2) (\w+) =/gu, 'let $1 =').replace(/\breturn ([^;]+);/gu, 'return { t: $1, range };');
+  const clamp = (value, low, high) => typeof value === 'number' ? Math.min(Math.max(value, low), high) : { x: clamp(value.x, low, high), y: clamp(value.y, low, high) };
+  const frontParameter = new Function('u', 'ga', 'gc', 'gb', 'vec2', 'clamp', 'mix', 'min', 'max', 'sqrt', 'floor', `let range;${body}`);
+  const run = (u, ga, gc, gb) => frontParameter(u, ga, gc, gb, (x, y) => ({ x, y }), clamp, (a, b, f) => a + (b - a) * f, Math.min, Math.max, Math.sqrt, Math.floor);
+  const values = [-3, -1, -0.25, 0, 0.25, 1, 3];
+  for (const ga of values) for (const gc of values) for (const gb of values) {
+    const at = (u) => ga * (1 - u) ** 2 + 2 * gc * u * (1 - u) + gb * u * u;
+    const columns = Array.from({ length: 9 }, (_, column) => run(column / 8, ga, gc, gb).t);
+    const split = columns.every((u) => u >= 0) && Array.from({ length: 99 }, (_, step) => columns[3] + (columns[4] - columns[3]) * (step + 1) / 100).some((u) => at(u) < -1e-9);
+    const shown = (u) => columns.some((from, column) => column < 8 && !(split && column === 3) && from >= 0 && u >= from - 1e-9 && u <= columns[column + 1] + 1e-9);
+    for (let step = 1; step < 200; step++) {
+      const u = step / 200;
+      if (Math.abs(at(u)) > 1e-9) assert.equal(shown(u), at(u) > 0, `${[ga, gc, gb]} at ${u}`);
+    }
+  }
+});
+
 test('graph-gl2 hit shapes follow new point and line sizes, and other style changes keep them', async (t) => {
   const browser = installFakeBrowser({ pixel: [0, 0, 1, 255], context2d: true });
   t.after(() => browser.restore());

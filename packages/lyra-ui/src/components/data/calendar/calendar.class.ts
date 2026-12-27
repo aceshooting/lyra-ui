@@ -678,7 +678,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     this.viewDate = viewDate;
     this.focusedDate = viewDate;
     this.emit('lr-year-change', { year, viewDate });
-    this.announcements.announcePolite(getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(year));
+    this.announcements.announcePolite(getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.viewStart.getFullYear()));
   }
 
   private selectMonth(month: Date): void {

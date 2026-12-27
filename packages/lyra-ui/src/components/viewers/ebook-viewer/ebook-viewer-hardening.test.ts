@@ -127,6 +127,70 @@ describe('lr-ebook-viewer hardening', () => {
     }
   });
 
+  it('applies the chapter rules to the document its frame parses, whatever the case or structure of the XML', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const out = 'https://evil.example/';
+    const page = (body: string, head = ''): string =>
+      `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title>${head}</head><body>${body}</body></html>`;
+    const svg = 'xmlns="http://www.w3.org/2000/svg"';
+    const math = 'xmlns="http://www.w3.org/1998/Math/MathML"';
+    const chapters = [
+      page('<p>x</p>', `<meta HTTP-EQUIV="refresh" CONTENT="0;url=${out}"/>`),
+      page(`<META Http-Equiv="Refresh" content="0;url=${out}"/>`),
+      page(`<svg ${svg}><a><set attributename="href" to="${out}"/><text>Go</text></a></svg>`),
+      page(`<svg ${svg}><a><SET ATTRIBUTENAME="href" to="${out}"/><animate AttributeName="xlink:href" values="${out}"/><text>Go</text></a></svg>`),
+      page(`<math ${math} HREF="${out}"><mrow HREF="${out}"><mi>x</mi></mrow></math><MATH ${math} HREF="${out}"><mi>y</mi></MATH>`),
+      page(`<a HREF="${out}" TARGET="_top" PING="${out}">a</a><A HREF="${out}">b</A><map><area HREF="${out}"/></map>`),
+      page(`<template shadowrootmode="open"><a href="${out}">a</a><math ${math} href="${out}"/></template>`),
+      page(`<div><TEMPLATE ShadowRootMode="open"><meta http-equiv="refresh" content="0;url=${out}"/></TEMPLATE></div>`),
+      page(`<x:style xmlns:x="${out}">&lt;/style>&lt;a href="${out}">a&lt;/a></x:style>`),
+      page(`<style><![CDATA[</style><meta http-equiv="refresh" content="0;url=${out}"><a href="${out}">a</a>]]></style>`),
+      page(`<xmp title="1"><![CDATA[</xmp><math><mi href="${out}">x</mi></math>]]></xmp>`),
+      page(`<!-- --!><a href="${out}">a</a><svg><a><set attributeName="href" to="${out}"/></a></svg> -->`),
+      page(`<FORM action="${out}"><IFRAME srcdoc="x"/><p ONCLICK="alert(1)" AutoFocus="">x</p></FORM>`),
+    ];
+    for (const chapter of chapters) {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-same-origin');
+      frame.srcdoc = renderSection(chapter, fake.hooks);
+      const shown = oneEvent(frame, 'load');
+      document.body.append(frame);
+      try {
+        await shown;
+        const live = [frame.contentDocument!.documentElement, ...frame.contentDocument!.querySelectorAll('*')];
+        const names = live.flatMap((node) => [node.localName, ...node.getAttributeNames().map((name) => `${node.localName}@${name}`)]);
+        expect(names.filter((name) => /@(?:(?:.+:)?href|ping|target|on\w+|autofocus|action|srcdoc)$|^(?:template|set|animate|form|iframe)$/.test(name)), chapter).to.deep.equal([]);
+        expect(live.filter((node) => node.shadowRoot).length, chapter).to.equal(0);
+        const directives = live.filter((node) => node.localName === 'meta').map((node) => node.getAttribute('http-equiv'));
+        expect(new Set(directives), chapter).to.deep.equal(new Set(['Content-Security-Policy']));
+      } finally {
+        frame.remove();
+      }
+    }
+    // Real links still reach the links policy, and links inside the book work.
+    const linked = new DOMParser().parseFromString(renderSection(page(`<a HREF="${out}a">a</a><a href="chapter2.xhtml">b</a>`), fake.hooks), 'text/html');
+    expect([...linked.querySelectorAll('a')].map((node) => node.getAttribute('data-viewer-href') ?? node.getAttribute('href'))).to.deep.equal([`${out}a`, 'chapter2.xhtml']);
+  });
+
+  it('leaves the markup of an ordinary chapter as epub.js wrote it', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const chapter = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><meta name="author" content="A"/></head><body>'
+      + '<pre>\n\nfirst</pre><p>One<br/>two</p><a href="https://example.test/x" title="t">x</a><a href="chapter2.xhtml#n">y</a>'
+      + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle r="5"><animate attributeName="r" to="9"/></circle></svg></body></html>', 'application/xhtml+xml');
+    for (const hook of fake.hooks.content) hook(chapter, {} as { output: string });
+    const written = new XMLSerializer().serializeToString(chapter.documentElement);
+    const section = { output: written };
+    for (const hook of fake.hooks.serialize) hook(written, section);
+    expect(section.output.endsWith(written)).to.equal(true);
+    expect(section.output.length - written.length).to.be.lessThan(400);
+  });
+
   it('fails the load when epub.js reports openFailed instead of settling ready', async () => {
     const fake = fakeBook({ ready: new Promise<void>(() => {}) });
     __setEpubJsForTesting(fake.factory);

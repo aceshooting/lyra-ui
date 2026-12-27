@@ -444,4 +444,24 @@ describe('search-query-parser properties', () => {
     expect(buildSearchSuggestions('-f0:', manyFacets, 'id')[0]?.negated).to.equal(true);
     expect(buildSearchSuggestions('f0:"v0', manyFacets, 'id').length).to.equal(1);
   });
+
+  it('suggests a facet for every typed start of its label, whatever letters it mixes', async () => {
+    const letterArb = fc.constantFrom(...'aIizSkgşŞıİğöüßéжЖ東京9_./&'.split(''));
+    const labelArb = fc
+      .array(letterArb, { minLength: 1, maxLength: 12 })
+      .map((letters) => letters.join(''));
+    await fc.assert(
+      fc.property(labelArb, fc.nat(12), fc.boolean(), (label, cut, negated) => {
+        const facets = sanitizeSearchFacets([{ key: 'field', label, negated: true }]);
+        const typed = `${negated ? '-' : ''}${label.slice(0, cut)}`;
+        const [first] = buildSearchSuggestions(typed, facets, 'p');
+        expect(first?.kind).to.equal('facet');
+        expect(first?.kind === 'facet' && first.insertText).to.equal(`${negated ? '-' : ''}field:`);
+        // A delimiter still ends the key, so an unknown key gives nothing.
+        expect(buildSearchSuggestions(`unknown:${label}`, facets, 'p')).to.deep.equal([]);
+        expect(buildSearchSuggestions(`unknown>${label}`, facets, 'p')).to.deep.equal([]);
+      }),
+      propertyRuns(),
+    );
+  });
 });

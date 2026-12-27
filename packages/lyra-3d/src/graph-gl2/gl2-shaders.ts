@@ -276,9 +276,9 @@ uniform vec4 uAccent;
 uniform float uDimmedOpacity;
 uniform int uHoverIndex;
 
-// Times w, so that the fragment shader gets a length that is linear on the screen.
+// Times w, so that the fragment shader gets lengths that are linear on the screen.
 out float vAlongW;
-out float vCross;
+out float vCrossW;
 flat out float vEdgeLenPx;
 flat out vec2 vDash;
 flat out float vDirected;
@@ -305,6 +305,10 @@ vec4 curvePoint(vec4 a, vec4 c, vec4 b, float t) {
   return mix(mix(a, c, t), mix(c, b, t), t);
 }
 
+vec2 toScreen(vec4 clip) {
+  return (clip.xy / clip.w) * uViewport * 0.5;
+}
+
 // Positive in front of a plane just behind the near plane, where w is still positive: a ribbon cut there
 // is finite, and the hardware clips the short rest.
 float nearSide(vec4 clip) {
@@ -319,7 +323,8 @@ float frontParameter(float u, float ga, float gc, float gb, out vec2 range) {
   float curve = ga - 2.0 * gc + gb;
   float slope = gc - ga;
   float disc = slope * slope - curve * ga;
-  bool bothHidden = ga < 0.0 && gb < 0.0;
+  // An end exactly on the plane shows nothing by itself.
+  bool bothHidden = ga <= 0.0 && gb <= 0.0;
   if (disc <= 0.0 || (bothHidden && gc <= 0.0)) return bothHidden ? -1.0 : u;
   float q = -(slope + (slope < 0.0 ? -sqrt(disc) : sqrt(disc)));
   float first = q == 0.0 ? 0.0 : ga / q;
@@ -400,8 +405,8 @@ void main() {
   vec4 clipD = mix(clipC - clipA, clipB - clipC, t);
   vec4 clipStart = curvePoint(clipA, clipC, clipB, range.x);
   vec4 clipEnd = curvePoint(clipA, clipC, clipB, range.y);
-  vec2 screenA = (clipStart.xy / clipStart.w) * uViewport * 0.5;
-  vec2 screenB = (clipEnd.xy / clipEnd.w) * uViewport * 0.5;
+  vec2 screenA = toScreen(clipStart);
+  vec2 screenB = toScreen(clipEnd);
   // The derivative of xy / w, times a positive factor.
   vec2 tangent = (clipD.xy * clipP.w - clipP.xy * clipD.w) * uViewport / (clipP.w * clipP.w);
 
@@ -428,7 +433,22 @@ void main() {
   bool dimmed = (state & 2) != 0;
   bool hovered = (state & 4) != 0 || (uNodeCount + id) == uHoverIndex;
 
-  float edgeLenPx = max(length(screenB - screenA), 1.0);
+  // Distances are measured on the screen, so perspective and the number of segments do not move them.
+  float edgeLenPx = length(screenB - screenA);
+  float alongPx = length(toScreen(clipP) - screenA);
+  if (abs(curvature) > 1e-4) {
+    edgeLenPx = alongPx = 0.0;
+    vec2 from = screenA;
+    vec2 unused;
+    for (int column = 1; column <= ${EDGE_CURVE_SEGMENTS}; column++) {
+      float u = float(column) / ${EDGE_CURVE_SEGMENTS}.0;
+      vec2 to = toScreen(curvePoint(clipA, clipC, clipB, frontParameter(u, nearSide(clipA), nearSide(clipC), nearSide(clipB), unused)));
+      edgeLenPx += length(to - from);
+      if (u <= aRib.x + 1e-3) alongPx = edgeLenPx;
+      from = to;
+    }
+  }
+  edgeLenPx = max(edgeLenPx, 1.0);
   float tgtRadiusPx = uSizeMode == 1
     ? (max(nTgt.w, 0.0) * uViewport.y * 0.5 * uFocalLength) / clipB.w
     : max(nTgt.w, 0.0);
@@ -442,9 +462,9 @@ void main() {
   vec2 ndcOffset = (perp * side * halfWidthPx * 2.0) / max(uViewport, vec2(1.0));
   gl_Position = vec4(clipP.xy + ndcOffset * clipP.w, clipP.z + 0.0002 * clipP.w, clipP.w);
 
-  vAlongW = (t - range.x) / max(range.y - range.x, 1e-6) * edgeLenPx * clipP.w;
+  vAlongW = alongPx * clipP.w;
   vEdgeLenPx = effectiveLenPx;
-  vCross = side * halfWidthPx;
+  vCrossW = side * halfWidthPx * clipP.w;
   vHalfWidthPx = max(strokePx * 0.5, 0.5);
   vArrowLenPx = arrowLenPx;
   vDirected = arrow ? 1.0 : 0.0;
@@ -475,7 +495,7 @@ void main() {
 }
 #else
 in float vAlongW;
-in float vCross;
+in float vCrossW;
 flat in float vEdgeLenPx;
 flat in vec2 vDash;
 flat in float vDirected;
@@ -488,7 +508,7 @@ out vec4 fragColor;
 void main() {
   float alongPx = vAlongW * gl_FragCoord.w;
   if (alongPx > vEdgeLenPx) discard;
-  float dist = abs(vCross);
+  float dist = abs(vCrossW * gl_FragCoord.w);
   float limit = vHalfWidthPx;
   bool inArrow = vDirected > 0.5 && alongPx >= (vEdgeLenPx - vArrowLenPx);
   if (inArrow) {

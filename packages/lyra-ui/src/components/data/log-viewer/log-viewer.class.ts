@@ -997,6 +997,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.follow = nextFollow;
     this.followPaused = !nextFollow;
     this.emit('lr-follow-change', { following: nextFollow });
+    if (this.follow !== nextFollow) return;
     this.announcements.announcePolite(
       this.localize(nextFollow ? 'logViewerFollowResumed' : 'logViewerFollowPaused'),
     );

@@ -9,8 +9,8 @@
  * alternation. `(a+)+`, `(a|ab)+` and `(?:-[a-z]+)*` are therefore refused while `^[a-z-]{2,40}$`
  * and `(?:,[A-Z]{3})*` pass; prefer a character class with length bounds. A pattern that passes runs
  * on a matcher whose cost is proportional to the string, so chains such as `a+a+a+` or `(a|aa)?(a|aa)?`
- * stay cheap too. Only lookarounds, modifier groups and very large counts need the native engine; those
- * are refused where it could backtrack far.
+ * stay cheap too, also with lookarounds. A counted group too large for that matcher, such as
+ * `(?:ab){3000}`, is refused.
  */
 import { compileSafePattern } from './safe-pattern.js';
 

@@ -574,6 +574,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.pendingZoomEmit = undefined;
     if (!wasMounting && this.isConnected && zoomToEmit !== undefined && zoomToEmit === this.zoom) {
       this.emit('lr-zoom-change', { zoom: zoomToEmit });
+      if (this.zoom !== zoomToEmit) return;
       this.announcements.announcePolite(
         this.localize('orgChartZoomAnnouncement', undefined, {
           percent: this.formatLocaleNumber(Math.round(zoomToEmit * 100)),

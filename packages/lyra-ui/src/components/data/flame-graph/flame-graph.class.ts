@@ -328,6 +328,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (wasZoomed) {
       const root = tree.frames[tree.rootIndex]!;
       this.emit('lr-frame-zoom', { id: null, frame: null });
+      if (normalizeLabel(this.focusedId) !== undefined) return;
       this.announcer.announcePolite(this.localize('flameGraphZoomResetAnnouncement', undefined, { name: root.name }));
     }
   }
@@ -517,6 +518,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       if (currentFocusIndex !== tree.rootIndex || normalizeLabel(this.focusedId) !== undefined) {
         this.focusedId = undefined;
         this.emit('lr-frame-zoom', { id: null, frame: null });
+        if (normalizeLabel(this.focusedId) !== undefined) return;
         this.announcer.announcePolite(this.localize('flameGraphZoomResetAnnouncement', undefined, { name: frame.name }));
       }
       return;
@@ -525,6 +527,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (currentFocusIndex !== frame.index) {
       this.focusedId = frame.id;
       this.emit('lr-frame-zoom', { id: frame.id, frame: detail });
+      if (this.focusedId !== frame.id) return;
       this.announcer.announcePolite(
         this.localize('flameGraphZoomedAnnouncement', undefined, {
           name: frame.name,
@@ -545,6 +548,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     const detail = toFrameDetail(frame, tree.totalValue);
     this.focusedId = frame.id;
     this.emit('lr-frame-zoom', { id: frame.id, frame: detail });
+    // A listener that zoomed on has announced the newer frame already.
+    if (this.focusedId !== frame.id) return;
     this.announcer.announcePolite(
       this.localize('flameGraphZoomedAnnouncement', undefined, {
         name: frame.name,
