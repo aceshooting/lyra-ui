@@ -1,5 +1,6 @@
 import { getActiveNativeModal, getNativeModalMountTarget } from './native-modal-context.js';
 import { nativePopoverSupported } from './native-popover.js';
+import { createElementFor, scopeOf } from './definition-registry.js';
 import { tag } from './prefix.js';
 import {
   TOAST_PLACEMENT,
@@ -8,7 +9,10 @@ import {
 } from './toast-region-protocol.js';
 
 const DEFAULT_PLACEMENT: LyraToastPlacement = 'top-end';
-const regions = new WeakMap<HTMLElement, Map<LyraToastPlacement, ToastRegionElement>>();
+type RegionsByParent = WeakMap<HTMLElement, Map<LyraToastPlacement, ToastRegionElement>>;
+const pageRegions: RegionsByParent = new WeakMap();
+/** A scoped registry has regions of its own, made with its definition of the toast element. */
+const scopedRegions = new WeakMap<CustomElementRegistry, RegionsByParent>();
 /** Removes a modal-owned region's modal listeners without touching the region itself. */
 const modalListenerDisposers = new WeakMap<ToastRegionElement, () => void>();
 
@@ -18,11 +22,13 @@ const modalListenerDisposers = new WeakMap<ToastRegionElement, () => void>();
  * top-level side effects; each component's registration entry loads `<lr-toast>` when needed.
  * Regions are singleton per active native-modal context and placement, so a notification remains
  * in the interaction context that created it and never jumps browsing contexts. An unrecognized
- * placement shares the `top-end` region.
+ * placement shares the `top-end` region. With a `host` from a scoped registry, the region belongs
+ * to that scope; the caller checks that the scope defines `<lr-toast>`.
  */
 export function getToastRegion<T extends ToastRegionElement = ToastRegionElement>(
   requestedPlacement: LyraToastPlacement = DEFAULT_PLACEMENT,
   ownerDocument: Document = document,
+  host?: Element,
 ): T {
   const placement = TOAST_PLACEMENT.normalize(requestedPlacement);
   const modal = getActiveNativeModal(ownerDocument);
@@ -32,6 +38,9 @@ export function getToastRegion<T extends ToastRegionElement = ToastRegionElement
     ? getNativeModalMountTarget(modal)
     : ownerDocument.body ?? ownerDocument.documentElement;
   if (!parent) throw new TypeError('A toast region needs a document element to mount into.');
+  const scope = scopeOf(host);
+  let regions = scope ? scopedRegions.get(scope) : pageRegions;
+  if (!regions) scopedRegions.set(scope!, regions = new WeakMap());
   let documentRegions = regions.get(parent);
   if (!documentRegions) {
     documentRegions = new Map();
@@ -45,7 +54,7 @@ export function getToastRegion<T extends ToastRegionElement = ToastRegionElement
       modalListenerDisposers.get(region)?.();
       modalListenerDisposers.delete(region);
     }
-    region = ownerDocument.createElement(tag('toast')) as ToastRegionElement;
+    region = (scope ? createElementFor(host!, tag('toast')) : ownerDocument.createElement(tag('toast'))) as ToastRegionElement;
     region.placement = placement;
     if (nativePopoverSupported() && typeof region.showPopover === 'function') region.popover = 'manual';
     parent.appendChild(region);

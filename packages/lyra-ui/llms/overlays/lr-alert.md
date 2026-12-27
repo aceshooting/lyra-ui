@@ -56,7 +56,9 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
 **Methods:** `show(): Promise<void>` and `hide(): Promise<void>` resolve after their respective
 after-event. `toast(): Promise<void>` moves the same alert instance into Lyra's singleton logical
 top-end toast region, shows it, and resolves after it hides and is removed. The first call on a page
-that has not registered `lr-toast` loads the toast elements first. Keep the reference to
+that has not registered `lr-toast` loads the toast elements first. An alert in a scoped registry uses
+a region of that scope and loads nothing: add `lr-toast` to the registry, or the alert is removed,
+the promise settles and `console.error` names the missing element once. Keep the reference to
 reuse the same identity with another `toast()` call. An alert adopted into another same-origin
 document uses that document's toast region, timers, motion preference, and focus realm. If external
 DOM reconciliation removes a toast without hiding it, the pending promise settles after that

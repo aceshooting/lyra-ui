@@ -265,6 +265,18 @@ describe('optional scoped registries', () => {
       });
     });
 
+    it('reports it when the component was away at first and comes back', async () => {
+      const scope = createScopedRegistry({ 'lr-scope-needy': Needy });
+      await mounted(scope, 1, async ([host], errors) => {
+        host!.remove();
+        await pause();
+        expect(errors, 'nothing while it is away').to.deep.equal([]);
+        document.body.append(host!);
+        await pause();
+        expect(errors.length).to.equal(1);
+      });
+    });
+
     it('still throws for a template and an element that the application makes itself', () => {
       const scope = createScopedRegistry({ 'lr-scope-needy': Needy });
       const template = document.createElement('template');

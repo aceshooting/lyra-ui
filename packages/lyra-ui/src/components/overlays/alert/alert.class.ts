@@ -31,6 +31,7 @@ import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.
 import { semanticVariantConverter, type SemanticVariant } from '../../../internal/semantic-variant.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
+import { missingInScope, reportMissingFor, scopeOf } from '../../../internal/definition-registry.js';
 import { getToastRegion } from '../../../internal/toast-region.js';
 import {
   AutoDismissTimerController,
@@ -466,7 +467,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
    * window becomes hidden and inert without replaying its show lifecycle when promoted; focus in
    * that surface is repaired through the shared composed-focus contract before it becomes
    * unavailable. If its owner document cannot provide an upgraded bounded region controller, the
-   * unavailable request is removed and settled without fallback.
+   * unavailable request is removed and settled without fallback. In a scoped registry the alert uses
+   * a region of its own scope and loads nothing for the page; a scope without `lr-toast` is such an
+   * unavailable request, and is reported once with `console.error`.
    */
   toast(): Promise<void> {
     if (this.toastPromise) return this.toastPromise;
@@ -489,7 +492,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     this.addEventListener('lr-after-hide', onAfterHide);
     const enqueue = (): void => {
       if (this.toastPromise !== completion) return;
-      const region = getToastRegion(undefined, this.ownerDocument);
+      const region = getToastRegion(undefined, this.ownerDocument, this);
       const controller = region as Partial<ToastRegionController>;
       if (typeof controller[TOAST_REGION_ENQUEUE] === 'function') {
         controller[TOAST_REGION_ENQUEUE](this);
@@ -503,7 +506,11 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       }
     };
     // Dynamic so an alert that is never toasted does not ship the toast stack.
-    if (this.ownerDocument.defaultView?.customElements.get(tag('toast'))) enqueue();
+    if (missingInScope(this, [tag('toast')]).length > 0) {
+      reportMissingFor(this, tag('toast'));
+      this.remove();
+      this.finishToast();
+    } else if (scopeOf(this) || this.ownerDocument.defaultView?.customElements.get(tag('toast'))) enqueue();
     else void import('../../lr-toast.js').then(enqueue, enqueue);
 
     return completion;

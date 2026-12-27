@@ -135,7 +135,19 @@ export function createScopedElement(owner: Document, registry: CustomElementRegi
 
 /** The Lit render options of a component; a scope puts its own `importNode()` there. */
 interface ScopedHost {
-  readonly renderOptions?: { readonly creationScope?: { importNode<T extends Node>(node: T, deep?: boolean): T } };
+  readonly renderOptions?: { readonly creationScope?: ScopedHostCreationScope };
+}
+
+/** What `createScopedRegistry()` gives each component of its scope. */
+export interface ScopedHostCreationScope {
+  importNode<T extends Node>(node: T, deep?: boolean): T;
+  /** Names a missing element on the console, once per scope. */
+  reportMissing?(name: string): void;
+}
+
+/** Reports `name`, which `host` needs outside its own tree and its scope lacks. */
+export function reportMissingFor(host: Element, name: string): void {
+  (host as unknown as ScopedHost).renderOptions?.creationScope?.reportMissing?.(name);
 }
 
 /** `document.createElement()` with the definitions that `host` itself was created with. An element

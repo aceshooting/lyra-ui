@@ -1,4 +1,4 @@
-import { createScopedElement } from '../internal/definition-registry.js';
+import { createScopedElement, type ScopedHostCreationScope } from '../internal/definition-registry.js';
 import { tag } from '../internal/prefix.js';
 import type { LyraElement } from '../internal/lyra-element.js';
 
@@ -37,7 +37,7 @@ export interface LyraScopedRegistry<Definitions extends Readonly<Record<string, 
 }
 interface NativeScopedRegistry extends CustomElementRegistry { initialize(root: Node): void; }
 interface ScopedShadowOptions extends ShadowRootInit { customElementRegistry: CustomElementRegistry; }
-interface LitScopeHost extends HTMLElement { renderOptions: { creationScope?: LyraScopedCreationScope }; requestUpdate(): void; }
+interface LitScopeHost extends HTMLElement { renderOptions: { creationScope?: ScopedHostCreationScope }; requestUpdate(): void; connectedCallback(): void; }
 
 function nativeRegistry(): NativeScopedRegistry {
   return new CustomElementRegistry() as NativeScopedRegistry;
@@ -113,19 +113,25 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
     let hosts = waiting.get(name);
     if (!hosts) waiting.set(name, hosts = new Set());
     if (!hosts.has(ref)) {
-      for (const other of hosts) {
-        if (other.deref()) break;
-        hosts.delete(other);
-      }
+      // Forgets collected hosts each time the set has doubled.
+      if ((hosts.size & (hosts.size - 1)) === 0) for (const other of hosts) if (!other.deref()) hosts.delete(other);
       hosts.add(ref);
     }
+    report(name, host);
+  }
+
+  function report(name: string, host: LitScopeHost): void {
     if (reported.has(name)) return;
     // Nothing loads into a scope by itself. A definition added right after the render still counts.
     setTimeout(() => {
-      if (reported.has(name) || registry.get(name) || !host.isConnected || !(host.shadowRoot?.querySelector(name) ?? host.querySelector(name))) return;
-      reported.add(name);
-      console.error(`Lyra: <${host.localName}> needs <${name}>, which its scoped registry does not define. Add the class with define('${name}', ...) or list it in createScopedRegistry().`);
+      if (host.isConnected && (host.shadowRoot?.querySelector(name) ?? host.querySelector(name))) reportNow(name, host);
     });
+  }
+
+  function reportNow(name: string, host: LitScopeHost): void {
+    if (reported.has(name) || registry.get(name)) return;
+    reported.add(name);
+    console.error(`Lyra: <${host.localName}> needs <${name}>, which its scoped registry does not define. Add the class with define('${name}', ...) or list it in createScopedRegistry().`);
   }
 
   function define(name: string, Base: LyraScopedAcceptedConstructor): void {
@@ -136,15 +142,21 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
       throw new TypeError('Scoped definitions must be custom element classes.');
     }
     class ScopedElement extends Base {
+      readonly #ref: WeakRef<LitScopeHost>;
       constructor() {
         super();
         const host = this as unknown as LitScopeHost;
         if (!host.renderOptions) throw new TypeError('Scoped definitions must extend LyraElement.');
         // Templates of an application's own components are held to the documented contract.
         const library = name.startsWith(tag(''));
-        const ref = new WeakRef(host);
+        const ref = this.#ref = new WeakRef(host);
         const onMissing = (missing: string): void => awaitDefinition(missing, host, ref);
-        host.renderOptions.creationScope = { importNode: (node, deep = false) => cloneNode(node, deep, library ? onMissing : undefined) };
+        host.renderOptions.creationScope = { importNode: (node, deep = false) => cloneNode(node, deep, library ? onMissing : undefined), reportMissing: (missing) => reportNow(missing, host) };
+      }
+      connectedCallback(): void {
+        (Base.prototype as unknown as LitScopeHost).connectedCallback.call(this);
+        // One that was removed before its report ran is asked again.
+        for (const [missing, hosts] of waiting) if (hosts.has(this.#ref)) report(missing, this as unknown as LitScopeHost);
       }
       override attachShadow(init: ShadowRootInit): ShadowRoot {
         if (this.ownerDocument !== owner) throw new Error('Create a scoped registry for the target document before constructing its elements.');
