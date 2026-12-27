@@ -22,6 +22,7 @@
 - `<lr-xlsx-editor>` and `createXlsxSession()`: many single edits one after the other no longer become slower with each edit.
 - `<lr-docx-editor>` and `createDocxSession()`: when the code for a batch of edits cannot be loaded, `applyEdits()` returns `unsupported` and the document stays open; before, it was lost.
 - `<lr-docx-editor>`: `save()` and `exportBytes()` right after a paste wait for the pasted content. Several pastes and drops are inserted in their order, each at its place, also when typing or a batch of edits follows at once. If content cannot be inserted, the next save returns `save-failed` once.
+- `<lr-docx-editor>`: a command that is called while pasted content goes in returns `busy`, so it cannot change another place than the selected one. Input that has already gone in no longer counts as pending.
 - `<lr-docx-editor>`: a request that is aborted in or after `lr-before-open`, or that names a file that is refused, no longer closes a document with unsaved changes. An edit made after `lr-before-open` refuses the request with `stale-revision`.
 - `<lr-docx-editor>`: `lr-ready` and `lr-error` are no longer left out when an `lr-change` listener edits or exports the new document at once.
 - `<lr-docx-editor>`: a file that an `lr-before-open` listener opens is no longer replaced by the file that was asked for first.

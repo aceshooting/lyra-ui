@@ -35,6 +35,8 @@ export interface DocxInsertions {
   documentChanged(): void;
   /** Settles when all accepted content has reached the document. */
   pending(): Promise<void> | null;
+  /** Whether content goes in now, possibly at another selection than that of the user. */
+  inserting(): boolean;
   /** Whether accepted content was lost since the last call. */
   takeLost(): boolean;
 }
@@ -177,6 +179,7 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       if (surface) for (const item of waiting) item.place &&= followed(surface, item.place);
     },
     pending: () => last,
+    inserting: () => inserting,
     takeLost() { const value = lost; lost = false; return value; },
   };
 }

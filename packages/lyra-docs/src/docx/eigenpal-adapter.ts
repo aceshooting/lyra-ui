@@ -93,6 +93,8 @@ export async function openEigenpalDocument(
   let compositionVersion = 0;
   let saving = false;
   let executingGuarded = false;
+  /** Whether a save, a command or an insertion holds the document; an insertion may have moved the selection for itself. */
+  const writing = (): boolean => saving || executingGuarded || insertions.inserting();
   let insertionOwner: object | null = null;
   let releaseInsertion: (() => void) | null = null;
   let nativeSettling = false;
@@ -193,7 +195,7 @@ export async function openEigenpalDocument(
   };
   const editing = createEigenpalEditing(current, action => {
     // Unsettled native input has not reached the document model, so match offsets may be stale.
-    if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+    if (writing() || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
     muteSelection++;
     let result: DocxResult<void>;
     try { result = action(); }
@@ -207,7 +209,7 @@ export async function openEigenpalDocument(
   }, () => {
     if (destroyed) return { ok: false, code: 'destroyed' };
     if (fault) return { ok: false, code: 'engine-failed' };
-    if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+    if (writing() || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
     if (composing) return { ok: false, code: 'composing' };
     if (operation.readOnly) return { ok: false, code: 'read-only' };
     if (!owned()) return { ok: false, code: 'destroyed' };
@@ -216,7 +218,7 @@ export async function openEigenpalDocument(
   const documentReadiness = (): DocxResult<void> => {
     if (destroyed || !owned()) return { ok: false, code: 'destroyed' };
     if (fault) return { ok: false, code: 'engine-failed' };
-    if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+    if (writing() || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
     if (composing) return { ok: false, code: 'composing' };
     return { ok: true, value: undefined };
   };
@@ -297,7 +299,7 @@ export async function openEigenpalDocument(
   }
   const insertions = createDocxInsertions({
     surface: () => destroyed || fault || !owned() ? null : editor?.surface ?? null,
-    quiet: () => destroyed || fault || !(saving || executingGuarded || composing || nativeSettling || nativeDispatching()),
+    quiet: () => destroyed || fault || !owned() || !(saving || executingGuarded || composing || nativeSettling || nativeDispatching()),
     prepare: command => module.prepareCommandFeatures(command),
     paragraphText: module.paragraphText,
     silently(action) {
@@ -310,6 +312,17 @@ export async function openEigenpalDocument(
   let settledInput: Promise<void> | null = null;
   const engineInput = (): Promise<void> | null =>
     (editor?.surface as { preparedInputSettled?: () => Promise<void> } | null | undefined)?.preparedInputSettled?.() ?? null;
+  let watchedInput: Promise<void> | null = null;
+  /** The input that the engine has not inserted yet. */
+  const waitingInput = (): Promise<void> | null => {
+    const queued = engineInput();
+    if (!queued || queued === settledInput) return null;
+    if (queued !== watchedInput) {
+      watchedInput = queued;
+      void queued.then(() => { if (watchedInput === queued) settledInput = queued; });
+    }
+    return queued;
+  };
   const dispatchSanitizedHtml = (plain: string, html: string): void => {
     insertions.add(plain, hasDocxFragmentAttribute(html) ? sanitizeClipboardHtml(html, operation.signal)
       : Promise.resolve(html ? sanitizeClipboardHtmlSync(html) : null));
@@ -375,6 +388,7 @@ export async function openEigenpalDocument(
     releases.push(editor.on('change', change => {
       if (ready && !change.source) {
         insertions.documentChanged();
+        void waitingInput();
         editing.invalidateSearch();
         inspection.invalidate();
         review?.invalidate();
@@ -416,7 +430,7 @@ export async function openEigenpalDocument(
     const beginImageInsertion = (): DocxResult<DocxEngineImageInsertion> => {
       if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
       if (fault) return { ok: false, code: 'engine-failed' };
-      if (saving || executingGuarded || nativeDispatching()) return { ok: false, code: 'busy' };
+      if (writing() || nativeDispatching()) return { ok: false, code: 'busy' };
       if (composing) return { ok: false, code: 'composing' };
       if (operation.readOnly) return { ok: false, code: 'read-only' };
       const dependencies = module.imageInsertion;
@@ -514,7 +528,7 @@ export async function openEigenpalDocument(
     const beginImageReplacement = (): DocxResult<DocxEngineImageReplacement> => {
       if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
       if (fault) return { ok: false, code: 'engine-failed' };
-      if (saving || executingGuarded || nativeDispatching()) return { ok: false, code: 'busy' };
+      if (writing() || nativeDispatching()) return { ok: false, code: 'busy' };
       if (composing) return { ok: false, code: 'composing' };
       if (operation.readOnly) return { ok: false, code: 'read-only' };
       if (!image) return { ok: false, code: 'no-selection' };
@@ -659,7 +673,7 @@ export async function openEigenpalDocument(
           ({ ok: false, code, step, rolledBack: false });
         if (destroyed || !owned()) return refuse('destroyed');
         if (fault) return refuse('engine-failed');
-        if (saving || executingGuarded || nativeDispatching()) return refuse('busy');
+        if (writing() || nativeDispatching()) return refuse('busy');
         if (composing) return refuse('composing');
         if (operation.readOnly) return refuse('read-only');
         const active = current(), surface = active.surface;
@@ -866,7 +880,7 @@ export async function openEigenpalDocument(
         action = normalized.value;
         if (destroyed || !owned()) return { ok: false, code: 'destroyed' };
         if (fault) return { ok: false, code: 'engine-failed' };
-        if (saving || executingGuarded || nativeDispatching()) return { ok: false, code: 'busy' };
+        if (writing() || nativeDispatching()) return { ok: false, code: 'busy' };
         if (composing) return { ok: false, code: 'composing' };
         if (operation.readOnly) return { ok: false, code: 'read-only' };
         if (!review || !validateSettled) return { ok: false, code: 'unsupported' };
@@ -943,7 +957,7 @@ export async function openEigenpalDocument(
         if (isDocxReviewAction(command)) return { ok: false, code: 'unsupported' };
         if (nativeDispatching()) return { ok: false, code: 'busy' };
         const editReadiness = (): DocxResult<void> => {
-          if (saving || executingGuarded) return { ok: false, code: 'busy' };
+          if (writing()) return { ok: false, code: 'busy' };
           if (composing) return { ok: false, code: 'composing' };
           if (operation.readOnly) return { ok: false, code: 'read-only' };
           if (!owned() || destroyed) return { ok: false, code: 'destroyed' };
@@ -1095,7 +1109,7 @@ export async function openEigenpalDocument(
         if (direction !== 'next' && direction !== 'previous') return { ok: false, code: 'invalid-option' };
         if (destroyed || !owned()) return { ok: false, code: 'destroyed' };
         if (fault) return { ok: false, code: 'engine-failed' };
-        if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+        if (writing() || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
         if (composing) return { ok: false, code: 'composing' };
         const active = current(), surface = active.surface, epoch = selectionEpoch;
         if (!surface) return { ok: false, code: 'unsupported' };
@@ -1233,7 +1247,7 @@ export async function openEigenpalDocument(
       paragraphStyles: editing.paragraphStyles,
       fontFamilies: editing.fontFamilies,
       find(query, options) {
-        if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+        if (writing() || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
         return editing.find(query, options);
       },
       selectMatch: editing.selectMatch,
@@ -1268,9 +1282,7 @@ export async function openEigenpalDocument(
         const own = insertions.pending();
         if (own) return own;
         // Plain text, dropped content and notes that the engine inserts itself wait for each other there.
-        const queued = destroyed ? null : engineInput();
-        if (!queued || queued === settledInput) return null;
-        return queued.then(() => { settledInput = queued; });
+        return destroyed ? null : waitingInput();
       },
       takeLostInput: insertions.takeLost,
       async save(signal) {

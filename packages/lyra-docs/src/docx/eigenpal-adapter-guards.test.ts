@@ -649,3 +649,52 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     else delete (globalThis as Record<string, unknown>)['DOMParser'];
   }
 });
+
+test('a command never runs at the place that a paste has selected for itself, and finished input no longer counts as pending', async () => {
+  const h = harness(), gate = deferred<void>(), entered = deferred<void>(), check = deferred<void>();
+  let at = 5, revision = 1, engineQueue = Promise.resolve();
+  Object.defineProperty(h.engine, 'surface', { configurable: true, value: {
+    session: { packageRevision: () => revision, part: () => ({}) }, flushPendingInput() {}, preparedInputSettled: () => engineQueue, activeScope: () => ({ kind: 'body' }),
+    state: () => ({ selection: { anchor: { paragraphId: 'p1', offset: at }, head: { paragraphId: 'p1', offset: at } }, cellSelection: null }),
+    setSelection(next: { anchor: { offset: number } }) { at = next.anchor.offset; },
+    async pasteRichPrepared() { entered.resolve(); await gate.promise; revision++; return true; },
+  } });
+  Object.assign(h.engine, { mountGeneration: 0 });
+  const prepared: number[] = [];
+  h.prepareWith(async () => { prepared.push(at); await check.promise; });
+  const port = await openSubscribed(h);
+  const event = Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { getData: (mime: string) => mime === 'text/html' ? '<b>x</b>' : 'x' } });
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'DOMParser');
+  Object.defineProperty(globalThis, 'DOMParser', { configurable: true, value: class { parseFromString() { return { querySelectorAll: () => [], body: { innerHTML: '<b>x</b>' } }; } } });
+  try {
+    h.child.dispatchEvent(event);
+    at = 2;
+    check.resolve();
+    assert(await reached(entered.promise, port.pendingInput!()!), 'the paste reached the engine');
+    assert.equal(at, 5, 'the paste has selected its own place');
+    const before = prepared.length;
+    assert.deepEqual(await port.execute('bold', undefined, settled), { ok: false, code: 'busy' });
+    assert.equal(prepared.length, before, 'the command did not start');
+    gate.resolve();
+    while (port.pendingInput!()) await port.pendingInput!();
+    assert.equal(at, 2, 'the selection of the user is back');
+
+    const typed = deferred<void>();
+    engineQueue = typed.promise;
+    h.emit('change', { source: null });
+    assert.ok(port.pendingInput!());
+    typed.resolve();
+    await typed.promise;
+    assert.equal(port.pendingInput!(), null);
+
+    const unasked = deferred<void>();
+    engineQueue = unasked.promise;
+    h.emit('change', { source: null });
+    unasked.resolve();
+    await unasked.promise;
+    assert.equal(port.pendingInput!(), null, 'also when nobody asked while the input was waiting');
+  } finally {
+    port.destroy();
+    if (saved) Object.defineProperty(globalThis, 'DOMParser', saved); else delete (globalThis as { DOMParser?: unknown }).DOMParser;
+  }
+});
