@@ -263,3 +263,61 @@ describe('parts that load on first use, in a scoped registry', () => {
     });
   });
 });
+
+describe('rows in the markup of lr-tree whose class is defined after the tree', () => {
+  /** A place for markup whose registry has the tree and lacks its row. */
+  interface Setup { root: HTMLElement | ShadowRoot; define(): void }
+  const parts = { 'lr-tree': LyraTree, 'lr-virtual-list': LyraVirtualList, 'lr-empty': LyraEmpty };
+  const setups: Record<string, (host: HTMLElement) => Setup> = {
+    'createScopedRegistry()': (host) => {
+      const scope = createScopedRegistry(parts);
+      return { root: scope.attachShadow(host), define: () => scope.define('lr-tree-item', LyraTreeItem) };
+    },
+    'new CustomElementRegistry()': (host) => {
+      const customElementRegistry = new CustomElementRegistry();
+      for (const [name, type] of Object.entries(parts)) customElementRegistry.define(name, type);
+      return {
+        root: host.attachShadow({ mode: 'open', customElementRegistry } as ShadowRootInit),
+        define: () => customElementRegistry.define('lr-tree-item', LyraTreeItem),
+      };
+    },
+    // The last one: from here on the page has these elements.
+    'the page': (host) => {
+      for (const [name, type] of Object.entries(parts)) customElements.define(name, type);
+      return { root: host, define: () => customElements.define('lr-tree-item', LyraTreeItem) };
+    },
+  };
+
+  for (const [name, setup] of Object.entries(setups)) {
+    it(`get their positions and one tab stop in ${name}`, async function () {
+      if (name !== 'the page' && !supportsScopedRegistries()) this.skip();
+      const host = document.createElement('div');
+      document.body.append(host);
+      const { root, define } = setup(host);
+      root.innerHTML = '<lr-tree label="Files"><lr-tree-item label="One"></lr-tree-item><lr-tree-item label="Two"></lr-tree-item><lr-tree-item label="Three"></lr-tree-item></lr-tree>'.repeat(3);
+      const [kept, returning, removed] = root.querySelectorAll<LyraTree>('lr-tree') as unknown as [LyraTree, LyraTree, LyraTree];
+      try {
+        await Promise.all([kept, returning, removed].map((tree) => tree.updateComplete));
+        expect(kept.querySelectorAll('lr-tree-item:not(:defined)').length).to.equal(3);
+        removed.remove();
+        returning.remove();
+        root.append(returning);
+        await returning.updateComplete;
+        let updates = 0;
+        const requestUpdate = removed.requestUpdate.bind(removed);
+        removed.requestUpdate = (...args) => { updates++; requestUpdate(...args); };
+        define();
+        for (const tree of [kept, returning]) {
+          const state = () => [...tree.querySelectorAll('lr-tree-item')]
+            .map((row) => ['aria-posinset', 'aria-setsize', 'tabindex'].map((attr) => row.getAttribute(attr)).join(' ')).join(', ');
+          await waitUntil(() => tree.querySelectorAll('lr-tree-item[tabindex="0"]').length === 1, 'one row takes the focus');
+          await tree.updateComplete;
+          expect(state()).to.equal('1 3 0, 2 3 -1, 3 3 -1');
+        }
+        expect(updates, 'a removed tree is left alone').to.equal(0);
+        root.append(removed);
+        await waitUntil(() => removed.querySelectorAll('lr-tree-item[tabindex="0"]').length === 1, 'a tree that returns later has a tab stop');
+      } finally { host.remove(); }
+    });
+  }
+});

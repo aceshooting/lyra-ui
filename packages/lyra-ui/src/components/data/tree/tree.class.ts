@@ -1,4 +1,5 @@
 export type {} from './tree-item.class.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import type { LyraHierarchySource, LyraHierarchyQuery } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
@@ -655,6 +656,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private refreshAuthoredItems(): void {
     const nodes = this.itemElements;
     for (const node of nodes) {
+      if (!('childItems' in node)) this.awaitItemClass(node);
       if (node.hasAttribute('slot') && !this.window?.rowOf(node)) node.removeAttribute('slot');
     }
     const authored = nodes.some((node) => !this.generatedNodes.has(node));
@@ -664,6 +666,15 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       }
     }
     this.hasAuthoredItems = authored;
+  }
+
+  /** Watches for the definition of a row that is in the tree before its class; made only for one. */
+  private itemUpgrades?: CustomElementUpgradeObserver;
+
+  private awaitItemClass(node: Element): void {
+    if (!this.isConnected) return;
+    this.itemUpgrades ??= new CustomElementUpgradeObserver(() => this.onChildrenChanged());
+    this.itemUpgrades.observeElement(node);
   }
 
   private visibleNodeElements(): LyraTreeItem[] {
@@ -1198,6 +1209,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.window?.disconnect();
     this.window?.cancelRequests();
     this.childObserver.clear();
+    this.itemUpgrades?.disconnect();
   }
 
   override adoptedCallback(): void {

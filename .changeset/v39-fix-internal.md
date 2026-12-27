@@ -70,6 +70,7 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - When a token stylesheet loses its rules, or one from another origin is removed, Lyra adds its own tokens again as soon as the next component connects.
 - `adoptLyraTokens(shadowRoot)` recognises a token stylesheet that the shadow root already has, and does not add a second one.
 - In a scoped registry without `lr-tree-item`, `lr-tree` with `data` no longer throws, and shows its rows as soon as the registry defines the item. In a registry made with `new CustomElementRegistry()`, a component no longer creates the version of the page for an element that the registry lacks; development builds name that element once on the console.
+- `lr-tree`: rows in the markup get their positions and a tab stop when `lr-tree-item` is defined after the tree. Before, the keyboard could not reach the tree until its next update.
 - An element that a scoped registry lacks no longer keeps the page or another scope from announcing that the same element could not load.
 - In a scoped registry, an undefined element that the application makes with `document.createElement()` and puts into an `lr-table` cell is not reported as a missing part of the table. A part that was made with the page's registry is loaded for the page when the scope has its class.
 - An element that the page made and a component of a scoped registry shows in its first render keeps the definitions of the page, also in Firefox and Safari.
