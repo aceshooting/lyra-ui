@@ -141,6 +141,18 @@ test('a date gets one added format, and existing formats keep their numbers', as
   assert.deepEqual([cellAt(session, 'A1')!.value, cellAt(session, 'C1')!.value], [{ date: '2026-12-25' }, { date: '1900-03-01T12:00' }]);
 });
 
+test('date edits count only spreadsheet formats and preserve extension elements', async () => {
+  const extension = '<other:xf xmlns:other="urn:example" numFmtId="7"/>';
+  const format = '<xf numFmtId="9" fontId="1"><alignment horizontal="center"/></xf>';
+  const before = workbook({ styles: [extension + format], sheets: [row(1, number('A1', 1, ' s="1"'))] });
+  const after = await editedBytes(before, edit('A1', { date: '2026-03-10' }));
+  const styles = partText(after, 'xl/styles.xml');
+  assert.ok(styles.includes(`<cellXfs count="3">${GENERAL}${extension}${format}`));
+  assert.ok(styles.includes('<xf fontId="1" numFmtId="14" applyNumberFormat="1"><alignment horizontal="center"/></xf>'));
+  assert.equal(cellsOf(after).get('A1')!.attributes['s'], '2');
+  assert.deepEqual(cellAt(await openSession(after), 'A1')!.value, { date: '2026-03-10' });
+});
+
 test('the calculation flag is added where the format allows it, or set where it exists', async () => {
   const sheets = [row(1, formula('A1', 'B1'))], book = async (input: object) => partText(await editedBytes(workbook({ sheets, ...input }), edit('B1', 1)), 'xl/workbook.xml');
   assert.match(await book({}), /<\/sheets><calcPr fullCalcOnLoad=\x221\x22\/><\/workbook>/);
@@ -169,6 +181,12 @@ test('splices that overlap are refused, and tags keep what they are not asked to
   assert.throws(() => applySplices('abcdef', [{ start: 0, end: 3, text: '' }, { start: 2, end: 4, text: '' }]), { code: 'save-failed' });
   assert.equal(applySplices('abc', [{ start: 1, end: 2, text: 'X' }, { start: 1, end: 1, text: '1' }, { start: 1, end: 1, text: '2' }]), 'a12Xc');
   assert.equal(rewriteTag('<c  r = "A1"\n s=\'2\' x:t="a>b" />', ['s', 't'], { t: 'b' }), '<c  r = "A1" x:t="a>b" t="b"/>');
+});
+
+test('tag edits keep unrelated attributes that share a name with an object method', () => {
+  const tag = '<c r="A1" constructor="custom" toString="keep"/>';
+  assert.equal(rewriteTag(tag, [], { r: 'A2' }), '<c constructor="custom" toString="keep" r="A2"/>');
+  assert.equal(rewriteTag(tag, [], { constructor: 'new' }), '<c r="A1" toString="keep" constructor="new"/>');
 });
 
 test('workbook-patch XML scans stop immediately when cancelled', async () => {

@@ -126,6 +126,16 @@ test('parseHtmlTable reads top-level table cells, converts <br>, ignores nested 
   });
   const capped = parseHtmlTable('<table>...</table>', ownerWith(outerTable), 2);
   assert.equal(capped.tooMany, true);
+
+  const empty: StubRow = { closest: () => outerTable, children: [] };
+  const cell: StubRow = { closest: () => outerTable, children: [makeCell('td', 'end')] };
+  const html = '<table>...</table>';
+  outerTable.querySelectorAll = () => [empty, empty, empty];
+  assert.deepEqual(parseHtmlTable(html, ownerWith(outerTable), 2), { rows: [[], []], tooMany: true });
+  outerTable.querySelectorAll = () => [empty, rows[1]!, cell];
+  assert.deepEqual(parseHtmlTable(html, ownerWith(outerTable), 2), { rows: [[], ['end']], tooMany: false });
+  outerTable.querySelectorAll = () => [cell, empty, cell];
+  assert.deepEqual(parseHtmlTable(html, ownerWith(outerTable), 2), { rows: [['end'], []], tooMany: true });
 });
 
 test('hasActiveTextSelection and writeClipboardText cover clipboard API, execCommand fallback, and focus restoration', async () => {

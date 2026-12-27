@@ -86,12 +86,12 @@ async function addDateStyles(text: string, bases: readonly number[], known: numb
       if (depth === 2) section = tag.uri === SHEET_NS ? tag.local : '';
       if (section !== 'cellXfs') return;
       if (depth === 2) list = { start: at, end, text: rewriteTag(text.slice(at, end), [], { count: String(known + bases.length) }) };
-      else if (depth === 3 && tag.local === 'xf') { index++; start = at; }
+      else if (depth === 3 && tag.uri === SHEET_NS && tag.local === 'xf') { index++; start = at; }
     },
     close(tag, depth, at, end) {
       if (section !== 'cellXfs') return;
       if (depth === 2) { place = at; section = ''; }
-      else if (depth === 3 && tag.local === 'xf' && wanted.has(index)) {
+      else if (depth === 3 && tag.uri === SHEET_NS && tag.local === 'xf' && wanted.has(index)) {
         const own = text.slice(start, end), tagEnd = tag.isSelfClosing ? own.length : openEnd(own);
         formats.set(index, rewriteTag(own.slice(0, tagEnd), [], { numFmtId: shortDate, applyNumberFormat: '1' }) + own.slice(tagEnd));
       }

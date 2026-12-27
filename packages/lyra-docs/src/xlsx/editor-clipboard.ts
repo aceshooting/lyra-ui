@@ -98,7 +98,7 @@ export function serializeHtmlTable(rows: readonly (readonly string[])[]): string
   return `<table><tbody>${body}</tbody></table>`;
 }
 
-/** Reads the first table of pasted HTML in an inert document, capped at `maxCells`. */
+/** Reads the first table in an inert document. Each empty row counts as one cell toward `maxCells`. */
 export function parseHtmlTable(html: string, owner: Document, maxCells = XLSX_LIMITS.edits + 1): ParsedMatrix {
   if (html === '') return { rows: [], tooMany: false };
   if (html.length > maxClipboardChars) return { rows: [], tooMany: true };
@@ -110,16 +110,18 @@ export function parseHtmlTable(html: string, owner: Document, maxCells = XLSX_LI
   if (!table) return { rows: [], tooMany: false };
   const rows: string[][] = [];
   let cells = 0;
-  for (const tr of Array.from(table.querySelectorAll('tr'))) {
+  for (const tr of table.querySelectorAll('tr')) {
     if (tr.closest('table') !== table) continue;
+    if (cells >= maxCells) return { rows, tooMany: true };
     const row: string[] = [];
-    for (const cell of Array.from(tr.children)) {
+    for (const cell of tr.children) {
       if (cell.localName !== 'td' && cell.localName !== 'th') continue;
       if (cells >= maxCells) return { rows, tooMany: true };
       for (const br of Array.from(cell.querySelectorAll('br'))) br.replaceWith('\n');
       row.push(cell.textContent ?? '');
       cells++;
     }
+    if (row.length === 0) cells++;
     rows.push(row);
   }
   return { rows, tooMany: false };
