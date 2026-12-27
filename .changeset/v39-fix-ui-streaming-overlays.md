@@ -58,4 +58,4 @@
 - `lr-popover`, `lr-tooltip` and `lr-sheet`: one that finishes opening below another popup no longer takes the focus out of it.
 - When a popup or dialog closes while a text tooltip is open below it, the focus goes to the next popup or, if the opener was removed, near its old place. Before, it could be lost.
 - The focus return after a popup or dialog has closed no longer takes the focus from a third-party modal, or from the trigger of a popup, that opened in the meantime.
-- `lr-tooltip`, `lr-popover` and `lr-help`: when hover or keyboard focus opens them and a listener of `lr-show` moves the focus away, they close again. Before, they could stay open.
+- `lr-tooltip`, `lr-popover` and `lr-help`: when the pointer leaves the trigger, or keyboard focus that opens them moves away, during `lr-show`, they close again. Before, they could stay open.

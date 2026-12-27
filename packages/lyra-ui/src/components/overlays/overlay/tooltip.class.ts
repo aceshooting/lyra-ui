@@ -1075,7 +1075,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (
       this.interactiveContent
         ? this.isPopupTarget(next) || this.retainsPopupInteraction(event)
-        : event.type === 'mouseleave' && this.isPopupTarget(next)
+        : event.type === 'mouseleave'
+          ? this.isPopupTarget(next)
+          // The pointer still holds what it opens, wherever a listener of `lr-show` moves the focus.
+          : this.disclosure.requesting && this.retainsPopupInteraction(event)
     ) {
       return;
     }
@@ -1094,9 +1097,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const touch = this.touchActivation;
     this.touchActivation = undefined;
     if (this.disabled) return;
-    if (!this.opensOn('click')) return;
+    if (!this.opensOn('click') || this.disclosure.requesting) return;
     this.syncTriggerA11y();
-    this.followInteraction((touch !== undefined && !touch.wasOpen) || !this._open);
+    // Unlike hover and focus, a click does not end, so moving the focus does not undo it.
+    if ((touch !== undefined && !touch.wasOpen) || !this._open) void this.show();
+    else void this.hide();
   };
 
   private onPopupEnter = (event: Event): void => {
