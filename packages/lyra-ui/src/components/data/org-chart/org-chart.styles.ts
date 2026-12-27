@@ -405,7 +405,7 @@ export const styles = css`
   [part='title'] {
     ${wrapGuard}
     font-size: var(--lr-font-size-xs);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-color-text);
     line-height: var(--lr-line-height-compact);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -423,7 +423,7 @@ export const styles = css`
   [part='department'] {
     ${wrapGuard}
     font-size: var(--lr-font-size-xs);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-color-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -435,7 +435,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-2xs);
     font-size: var(--lr-font-size-2xs);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-color-text);
     white-space: nowrap;
   }
 
