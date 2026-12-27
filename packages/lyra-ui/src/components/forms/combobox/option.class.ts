@@ -217,6 +217,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
    *  never displays the option. Once an option has them, it keeps them. It renders the same tree
    *  either way, because the server cannot know the parent. */
   #independent = false;
+  /** Whether the option has been in a document. The server may render it without connecting it. */
+  #wasConnected = false;
   /** A render is due that a metadata-only update must not skip. */
   #renderDue = false;
   #content?: OptionContentObserver;
@@ -359,7 +361,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         if (this.isConnected && this.ownerDocument === ownerDocument) this.#handleLabelRecords(pending);
       });
     }
-    if (this.isConnected) {
+    // Nothing observes an option in a document without a window.
+    if (this.isConnected && this.ownerDocument.defaultView) {
       const resolved = (this.#cachedDefaultLabel ??= this.computeDefaultLabel());
       if (this.#observedDefaultLabel === undefined) this.#observedDefaultLabel = resolved;
       return resolved;
@@ -534,6 +537,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   override connectedCallback(): void {
+    this.#wasConnected = true;
     const field = this.#independent ? undefined : this.#dataField();
     if (!field && !this.#independent) {
       this.#createControllers();
@@ -689,8 +693,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   override render(): TemplateResult {
-    // A text-only option of a field needs no slot tracking; the server knows no field and shows all slots.
-    const presence = this.#slotPresence ?? (this.#content ? undefined : this.#createControllers());
+    // A text-only option of a field needs no slot tracking, also not after it left the document; the
+    // server knows no field and shows all slots.
+    const presence = this.#slotPresence ?? (this.#wasConnected ? undefined : this.#createControllers());
     const hasStart = Boolean(presence?.has('start') || presence?.has('prefix'));
     const hasEnd = Boolean(presence?.has('end') || presence?.has('suffix'));
     return html`

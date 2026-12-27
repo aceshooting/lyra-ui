@@ -72,6 +72,7 @@
 - `lr-prompt-input`: the first message about suggestions or catalog entries left out at an input limit is announced when the lists were complete before.
 - `lr-transfer-list`, `lr-tree-select`: after the list shrank, keys act on the row that is marked. In `lr-transfer-list`, Space and Enter first scroll back to an active row that is out of view.
 - `lr-tree-select`: the rows of a closed tree are not rendered, so a large tree is cheap until it opens.
+- `lr-option`: a text-only option that changes while it is out of the document joins the shared mutation observer of its field again. In a document without a window, `label` and `defaultLabel` follow the current text.
 - `lr-checkbox-group`, `lr-toggle-group`: a capturing listener on an ancestor gets one `lr-change` for each choice, the group's own.
 - `lr-checkbox`, `lr-switch`, `lr-toggle`, `lr-radio`: a choice is dropped when an `lr-change-request` listener changes the `value` of the control.
 - `lr-combobox`: a form reset also ends the search for the discarded text.
