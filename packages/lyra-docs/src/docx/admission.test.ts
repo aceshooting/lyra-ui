@@ -208,6 +208,7 @@ test('referenced pictures admit trailing bytes and metafiles, and refuse formats
   for (const metafile of [emf, Uint8Array.of(0xd7, 0xcd, 0xc6, 0x9a, 0, 0), Uint8Array.of(1, 0, 9, 0, 0, 3), Uint8Array.of(0x1f, 0x8b, 8, 0)]) {
     assert.deepEqual(await admitDocx(withRelationship('a.emf', metafile)), { ok: true, value: undefined });
   }
+  assert.deepEqual(await admitDocx(withRelationship('a.SVGZ', Uint8Array.of(0x1f, 0x8b, 8, 0))), invalid, 'a compressed SVG is no metafile');
   for (const sniffed of [new TextEncoder().encode('RIFF\x00\x00\x00\x00WEBPVP8 '), new TextEncoder().encode('BM\x00\x00'), Uint8Array.of(0x49, 0x49, 0x2a, 0)]) {
     assert.deepEqual(await admitDocx(withRelationship('a.bin', sniffed)), invalid);
   }

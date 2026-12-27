@@ -33,7 +33,8 @@ const REFERENCE_ATTRIBUTES = new Set([
 const COPIED_ELEMENTS = new Set(['svg', 'symbol', 'use']);
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
-const PAINTED_ELEMENTS = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
+// A link inside a text paints its own letters.
+const PAINTED_ELEMENTS = new Set(['a', 'circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
 const MARKED_ELEMENTS = new Set(['line', 'path', 'polygon', 'polyline']);
 
 const ANY_PAINT_SERVER = '\u0000paint';
@@ -43,17 +44,21 @@ const EFFECT_TARGETS = new Set(['clippath', 'filter', 'mask']);
 /** A value that may refer to any paint server, marker, mask, clip or filter of the picture. */
 const UNKNOWN_VALUE = 'var(--unknown)';
 
-function trimUrl(value: string): string {
-  return value.replace(/^[\x00-\x20]+/, '').replace(/[\x00-\x20]+$/, '');
+/** Browsers disagree on the blanks of an address, so blanks never tell two ids apart. */
+function withoutBlanks(value: string): string {
+  return value.replace(/[\x00-\x20]+/g, '');
 }
 
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
-/** The ids a fragment can name: browsers drop tabs and line breaks from a URL and also look up its percent-decoded form. */
+/** The ids a fragment can name, without blanks: browsers also look up its percent-decoded form. */
 function fragmentTargets(id: string): readonly string[] {
-  const plain = id.replace(/[\t\n\r]+/g, '');
+  const plain = withoutBlanks(id);
+  if (!plain.includes('%')) return [plain];
   const decoded = plain.replace(/(?:%[0-9a-f]{2})+/gi, run => utf8.decode(Uint8Array.from(run.slice(1).split('%'), byte => parseInt(byte, 16))));
-  return id === decoded ? [id] : [...new Set([id, plain, decoded])];
+  // Some browsers read bytes that are no UTF-8 as one character each.
+  const bytes = unescape(encodeURIComponent(plain.replace(/[\ud800-\udfff]/gu, '\ufffd'))).replace(/%([0-9a-f]{2})/gi, (_escape, byte: string) => String.fromCharCode(parseInt(byte, 16)));
+  return [...new Set([plain, withoutBlanks(decoded), withoutBlanks(bytes)])];
 }
 
 export interface SvgAttributeInput {
@@ -77,6 +82,8 @@ export interface SvgNodeRecord {
   /** What only some browsers read, so that it can apply but ends nothing. */
   readonly maybe: StyleEffect;
   readonly vertices: number;
+  /** Whether a filter part draws the paint of the filtered element. */
+  readonly paintInput: boolean;
   readonly children: SvgNodeRecord[];
 }
 
@@ -93,6 +100,7 @@ export function recordSvgElement(
   let points = '';
   let marker: string | undefined;
   let inline: readonly StyleDeclaration[] | null = [];
+  let paintInput = false;
   const ids = new Set<string>();
   const hrefSet = new Set<string>();
   const declarations: StyleDeclaration[] = [];
@@ -101,8 +109,8 @@ export function recordSvgElement(
     const lower = asciiLower(local);
     if (lower === 'id' && value && (uri === '' || uri === 'http://www.w3.org/XML/1998/namespace')) ids.add(value);
     if (lower === 'href' && uri !== 'http://www.w3.org/2000/xmlns/') {
-      const trimmed = trimUrl(value);
-      if (trimmed) hrefSet.add(trimmed);
+      const address = withoutBlanks(value);
+      if (address) hrefSet.add(address);
     }
     // Names in a picture are case-sensitive: `FILL` is no `fill`.
     if (uri !== '') continue;
@@ -110,6 +118,7 @@ export function recordSvgElement(
     else if (local === 'class') classes = value.split(/[ \t\n\r\f]+/).filter(Boolean);
     else if (local === 'd') d = value;
     else if (local === 'points') points = value;
+    else if (local === 'in' || local === 'in2') paintInput ||= /^\s*(?:fill|stroke)paint\s*$/i.test(value);
     else if (local === 'style') inline = styleDeclarations(value);
     else if (local === 'marker') marker = value;
     else if (REFERENCE_ATTRIBUTES.has(local)) declarations.push([local, value.includes('!') || !isCompleteValue(value) ? UNKNOWN_VALUE : value]);
@@ -120,7 +129,7 @@ export function recordSvgElement(
   const maybe = marker === undefined ? NO_EFFECT : styleEffect([['marker', isCompleteValue(marker) ? marker : UNKNOWN_VALUE]]);
   const vertices = !isSvg ? 0 : lowered === 'path' ? pathVertices(d) : lowered === 'line' ? 2 : MARKED_ELEMENTS.has(lowered) ? pointVertices(points) : 0;
 
-  return { name: localName, localName: lowered, isSvg, id, ids: [...ids], classes, hrefs: [...hrefSet], effect, maybe, vertices, children: [] };
+  return { name: localName, localName: lowered, isSvg, id, ids: [...ids], classes, hrefs: [...hrefSet], effect, maybe, vertices, paintInput, children: [] };
 }
 
 type InheritedContext = ReadonlyMap<InheritedReference, readonly string[]>;
@@ -211,12 +220,13 @@ export function evaluateSvgReferenceCost(
   const passed = new Map<SvgNodeRecord, readonly PassedReference[]>();
   const renderedNodes: SvgNodeRecord[] = [];
 
+  let paintInput = false;
   const walkStack: Array<{ node: SvgNodeRecord; inDefs: boolean; context: InheritedContext | undefined }> = [
     { node: root, inDefs: false, context: undefined },
   ];
   while (walkStack.length > 0) {
     const { node, inDefs, context: parentContext } = walkStack.pop()!;
-    for (const id of node.isSvg ? node.ids : []) {
+    for (const id of new Set(node.isSvg ? node.ids.map(withoutBlanks) : [])) {
       const candidates = byId.get(id);
       if (candidates) candidates.push(node);
       else byId.set(id, [node]);
@@ -224,6 +234,7 @@ export function evaluateSvgReferenceCost(
     if (node.isSvg && PAINT_SERVER_ELEMENTS.has(node.localName)) byId.get(ANY_PAINT_SERVER)!.push(node);
     if (node.isSvg && node.localName === 'marker') byId.get(ANY_MARKER)!.push(node);
     if (node.isSvg && EFFECT_TARGETS.has(node.localName)) byId.get(ANY_EFFECT)!.push(node);
+    if (node.paintInput) paintInput = true;
     const rules = matcher?.(node, parents);
     if (rules === null) return Infinity;
     const style = elementStyle(node, rules, parentContext);
@@ -245,6 +256,8 @@ export function evaluateSvgReferenceCost(
     }
   }
 
+  // Which element a filter is used on, and so which paint it draws, is not followed.
+  if (paintInput && byId.get(ANY_PAINT_SERVER)!.length > 0) return Infinity;
   if (renderedNodes.length === 0) return 0;
 
   interface Metrics {

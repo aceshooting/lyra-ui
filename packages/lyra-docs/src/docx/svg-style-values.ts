@@ -73,8 +73,8 @@ const PLAIN_FUNCTIONS = new Set((
 
 const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 const PATH_VERTEX_TOKEN = /[Zz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
-// Ids of letters, digits and few signs; with quotes also spaces. Browsers read every such `url()` alike.
-const ID = '[\\w.:%\\u00a1-\\uffff-]+', LOCAL_URL = `url\\([ \\t\\n\\r\\f]*(?:\\x27#(${ID}(?: +${ID})*)\\x27|\\x22#(${ID}(?: +${ID})*)\\x22|#(${ID}))[ \\t\\n\\r\\f]*\\)`;
+// Ids of letters, digits and few signs; with quotes also spaces and brackets. Browsers read every such `url()` alike.
+const ID = '[\\w.:%/+@$&,\\u00a1-\\uffff-]+', QUOTED = ID.replace('/', '/()'), LOCAL_URL = `url\\([ \\t\\n\\r\\f]*(?:\\x27#(${QUOTED}(?: +${QUOTED})*)\\x27|\\x22#(${QUOTED}(?: +${QUOTED})*)\\x22|#(${ID}))[ \\t\\n\\r\\f]*\\)`;
 const ONE_LOCAL_URL = new RegExp(`^${LOCAL_URL}$`, 'i');
 const LOCAL_URL_OR_STRING = new RegExp(`(?<![\\w\\u0080-\\uffff-])${LOCAL_URL}|\\x27[^\\x27]*\\x27|\\x22[^\\x22]*\\x22`, 'gi');
 const FUNCTION_NAME = /([\w\u0080-\uffff-]*)\(/g;

@@ -190,6 +190,13 @@ test('inspects pictures that story parts outside a lowercase word/ folder refere
   assert.deepEqual(await admitDocx(fromStory('Word/h1.xml', 'media/a.bin')), limited);
   // Raster bytes in a differently cased word folder are inspected even when unreferenced.
   assert.deepEqual(await admitDocx(docxFixture({ 'Word/media/a.png': hugePng })), limited);
+  // The same holds for an SVG, by its name or its content type.
+  const svg = (body: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
+  const cycle = svg('<defs><g id="a"><use href="#a"/></g></defs><use href="#a"/>');
+  assert.deepEqual(await admitDocx(docxFixture({ 'Word/media/a.SVG': cycle })), limited);
+  assert.deepEqual(await admitDocx(docxFixture({ 'word/media/a.svg': svg('<script/>') })), invalid);
+  assert.deepEqual(await admitDocx(docxFixture({ 'word/media/a.svg': svg('<rect/>') })), accepted);
+  assert.deepEqual(await admitDocx(docxFixture({ 'custom/a.svg': cycle })), accepted);
 });
 
 test('refuses pictures that can run script, embed foreign content or load style resources', async () => {

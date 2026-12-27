@@ -265,11 +265,12 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
       const leaf = name.slice(name.lastIndexOf('/') + 1);
       return info.overrides.get(name.toLowerCase()) ?? (leaf.includes('.') ? info.defaults.get(leaf.split('.').at(-1)!.toLowerCase()) : undefined) ?? '';
     };
+    const isSvg = (name: string) => typeOf(name) === 'image/svg+xml' || /\.svg$/i.test(name);
     // Pictures the document body references reach the browser's decoders. Bytes claiming PNG, GIF or
     // JPEG must be well formed and within pixel limits; Windows metafiles, which no browser decodes, are
     // painted as placeholders; SVG must be plain XML without external references; anything else (WebP,
     // BMP, TIFF, unknown) is refused because browsers sniff and decode it. Unreferenced images such as
-    // package thumbnails are never decoded; every PNG, GIF or JPEG under word/ (in any letter case) is still inspected.
+    // package thumbnails are never decoded; every PNG, GIF, JPEG or SVG under word/ (in any letter case) is still inspected.
     const inspectBodyImage = async (name: string, payload: Uint8Array): Promise<void> => {
       if (checkedImages.has(name)) return;
       checkedImages.add(name);
@@ -279,8 +280,9 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
         if (!image.ok) reject(image.code);
         totalPixels += image.value.pixels;
         if (totalPixels > LIMITS.totalPixels) reject('resource-limit');
-      } else if (typeOf(name) === 'image/svg+xml' || /\.svg$/i.test(name)) await inspectXml(payload, name, info, signal, true);
-      else if (!isDocxMetafileSignature(payload)) reject();
+      } else if (isSvg(name)) await inspectXml(payload, name, info, signal, true);
+      // A compressed SVG starts like a compressed metafile.
+      else if (/\.svgz$/i.test(name) || !isDocxMetafileSignature(payload)) reject();
     };
     for (const entry of entries) {
       check(signal);
@@ -289,7 +291,7 @@ export async function admitDocx(bytes: Uint8Array, signal?: AbortSignal): Promis
       if (entry.name.endsWith('/')) continue;
       const type = typeOf(entry.name);
       if (/\.(?:xml|rels)$/i.test(entry.name) || /(?:\+xml|\/xml)$/.test(type) && type !== 'image/svg+xml') await inspectXml(expanded, entry.name, info, signal);
-      if (isWordPart(entry.name) && isDocxRasterSignature(expanded)) await inspectBodyImage(entry.name, expanded);
+      if (isWordPart(entry.name) && (isSvg(entry.name) || isDocxRasterSignature(expanded))) await inspectBodyImage(entry.name, expanded);
       await checkpoint(signal);
     }
     // Relationships may follow their targets in ZIP order, so referenced pictures are expanded

@@ -381,10 +381,27 @@ test('importance, marker groups, invalid addresses, copies and unusual ids never
     copied('defs rect{fill:none}', `<g id="sub" fill="url(#p)">${many('rect', 12)}</g>`),
     ...['f 1', 'f%201', 'f&#9;1', '%', '\u00e9 "'].map(id => `<defs><filter id="${id.replace('"', '&quot;')}"><feImage href="#${id.replace('"', '&quot;')}"/></filter><filter id="x" href="#${id.replace('"', '&quot;')}"/></defs><rect filter="url(#x)"/>`),
     `<defs><g id="b 1">${many('rect', 5_000)}</g><filter id="f">${'<feImage xlink:href="#b 1"/>'.repeat(30)}</filter></defs><rect filter="url(#f)"/>`, `${defs}<defs><pattern id="p 0"><use href="#t3"/></pattern><pattern id="p1" href="#p%200"/></defs>${many('rect fill="url(#p1)"', 12)}`,
+    ...[['\u00e9', '%E9'], ['a\u00ffb', 'a%FFb'], ['\u00c3\u00a9\u00e9', '\u00e9%E9']].flatMap(([id, address]) => [`${defs}<defs><pattern id="${id}"><use href="#t3"/></pattern></defs>${many(`rect fill="url(#${address})"`, 12)}`, `<defs><g id="${id}"><use href="#${address}"/></g></defs><use href="#${address}"/>`]),
+    ...[['t ', 't '], ['t&#9;', 't&#9;'], ['t&#10;', 't&#10;'], ['t&#13;', 't&#13;'], ['t &#10;', 't &#10;'], ['t', 't '], ['t  ', 't%20 '], ['a&#9;b', 'a&#9;%62'], ['a&#10;b', 'a&#10;%62'], ['a&#9; ', 'a&#9;%20']].flatMap(([id, address]) => [
+      `<defs><g id="${id}"><use href="#${address}"/></g></defs><use href="#${address}"/>`, `${defs}<defs><g id="${id}"><use href="#t3"/></g></defs>${many(`use xlink:href="#${address}"`, 12)}`,
+      `${defs}<defs><pattern id="${id}"><use href="#t3"/></pattern><pattern id="p1" href="#${address}"/></defs>${many('rect fill="url(#p1)"', 12)}`,
+      ...['linearGradient', 'radialGradient'].map(tag => `<defs><${tag} id="g1" href="#${address}"/><${tag} id="${id}" href="#g1"/></defs><rect fill="url(#g1)"/>`),
+      `<defs><g id="${id}">${many('rect', 5_000)}</g><filter id="f">${many(`feImage href="#${address}"`, 30)}</filter></defs><rect filter="url(#f)"/>`]),
+    `${defs}<text>${'<a fill="url(#p)">M</a>'.repeat(12)}</text>`, sheet('a{stroke:url(#p)}', `<text>${'<a>M</a>'.repeat(12)}</text>`),
+    ...['FillPaint', 'StrokePaint', ' fillpaint '].map(input => `${defs}<filter id="f"><feOffset in2="${input}"/></filter><g fill="url(#p)" filter="url(#f)"/>`),
     ...['linearGradient', 'radialGradient'].map(tag => `<defs><${tag} id="g 1" href="#g 2"/><${tag} id="g 2" href="#g 1"/></defs><rect fill="url('#g 1')"/>`),
   ]) {
     const { root, styleSheets } = parseSvg(body);
     assert.equal(withinSvgReferenceLimits(root, styleSheets), false, body.replace(defs, '').slice(0, 200));
   }
   assert.ok(evaluateSvgReferenceCost(parseSvg(sheet('.a{fill:none}', plain)).root) < 10);
+  // Ids that drawing programs write refer to their part, in every property, and count as such.
+  for (const [id, address] of ['Layer/Clip', 'Drop+Shadow', 'Icon@2x', 'A&amp;B', 'clip$1', 'a,b'].flatMap(name => [[name, name], [name, `'${name}'`]]).concat([['Mask (1)', "'Mask (1)'"], ['A, B', "'A, B'"]])) {
+    const url = address!.startsWith("'") ? `url('#${address!.slice(1)})` : `url(#${address})`;
+    for (const [tag, property] of [['clipPath', 'clip-path'], ['mask', 'mask'], ['filter', 'filter'], ['pattern', 'fill'], ['marker', 'marker-mid']] as const) {
+      const body = (count: number) => `<defs><${tag} id="${id}">${many('rect', count)}</${tag}></defs>${many(`path d="M0 0L1 1" ${property}="${url}"`, 60)}`;
+      assert.equal(withinSvgReferenceLimits(parseSvg(body(2)).root), true, `${property} ${url}`);
+      assert.equal(withinSvgReferenceLimits(parseSvg(body(4_000)).root), false, `${property} ${url}`);
+    }
+  }
 });

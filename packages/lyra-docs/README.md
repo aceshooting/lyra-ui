@@ -1038,8 +1038,8 @@ those projections.
 
 ## Input and format limits
 
-Admission checks run before DOCX bytes reach the document engine. Files beyond
-any of these bounds are refused:
+Admission checks run before DOCX bytes reach the document engine. A file
+beyond any of these bounds, which the DOCX viewer shares, is refused with `resource-limit`:
 
 | Resource | Limit |
 | --- | ---: |
@@ -1056,9 +1056,6 @@ any of these bounds are refused:
 | Unique images | 256 |
 | Pixels across unique images | 64 million |
 
-The XML-node ceiling is lower than earlier editor releases; documents above 250,000 nodes now
-return `resource-limit` before opening. The DOCX viewer uses the same package ceilings.
-
 XML must be valid UTF-8. Only stored or deflated, unencrypted, non-ZIP64 DOCX
 archives are accepted; an Info-ZIP Unicode path field must spell the entry name.
 The parser rejects DTDs, processing instructions (except Office's inert `mso-*`
@@ -1071,19 +1068,17 @@ relationships are admitted only when the engine never fetches them: hyperlinks
 was created from, and linked pictures, which render as placeholders. Other
 external targets are refused.
 
-Every PNG, GIF or JPEG under `word/`, and every picture the document references,
-must be a well-formed static image within the pixel limits (trailing bytes after
-the end marker are tolerated). Referenced Windows metafiles (EMF, WMF and their
-compressed forms) are kept and painted as placeholders; referenced SVG must pass
-the XML checks, have an `<svg>` root in the SVG namespace, contain no HTML elements and refer
-only to its own `#fragment` content; other formats that browsers would
-sniff and decode (WebP, BMP, TIFF) are refused. Unreferenced package metadata,
-such as the Word thumbnail, is never decoded.
+PNG, GIF, JPEG and SVG under `word/` are checked, and so is every picture the document
+references. PNG, GIF and JPEG must be well-formed, static and within the pixel limits; bytes after the end
+marker are tolerated. SVG must pass the XML checks, have an `<svg>` root in the SVG
+namespace, contain no HTML elements and refer only to its own `#fragment` content.
+Windows metafiles (EMF, WMF, also compressed) are kept and painted as placeholders.
+A referenced picture in another format (WebP, BMP, TIFF, compressed SVG) is refused.
+Other package images, such as the Word thumbnail, are never decoded.
 
-The engine preservation corpus verifies that selected unknown OPC parts remain
-byte-identical through edit, save, and reopen. That result applies to the tested
-corpus only; it does not establish general preservation of arbitrary DOCX
-extensions or compatibility with desktop word processors.
+Tests verify that selected unknown OPC parts remain byte-identical through edit, save,
+and reopen. This does not establish preservation of arbitrary DOCX extensions or
+compatibility with desktop word processors.
 
 ### Simple table actions
 
