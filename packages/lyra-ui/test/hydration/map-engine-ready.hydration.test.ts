@@ -9,7 +9,8 @@ interface MapInternals {
 }
 
 // The build compacts templates, so only the built element matches the server's template digests.
-before(async () => {
+before(async function () {
+  this.timeout(20_000); // The first import also loads the component graph.
   const built = '/dist/components/lr-map.js';
   await import(built);
 });
