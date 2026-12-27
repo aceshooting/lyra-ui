@@ -684,6 +684,37 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     expect(input.getAttribute('aria-expanded')).to.equal('false');
   });
 
+  it('stays one field across slotted controls and is left for a link in its hint', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <button id="before" type="button">Before</button>
+      <lr-search-query-input label="Search" .facets=${FACETS}>
+        <button slot="start" type="button">Start</button><button slot="end" type="button">End</button>
+        <a slot="hint" href="#help">Help</a>
+      </lr-search-query-input>
+      <button id="after" type="button">After</button>
+    </div>`);
+    const el = wrapper.querySelector<LyraSearchQueryInput>('lr-search-query-input')!;
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    const log: string[] = [];
+    for (const type of ['focus', 'blur'] as const) el.addEventListener(type, (event) => { if (event.target === el) log.push(type); });
+    const steps: Array<[string, () => void, string[], string]> = [
+      ['input', () => el.focus(), ['focus'], 'true'],
+      ['slotted end', () => wrapper.querySelector<HTMLElement>('[slot="end"]')!.focus(), [], 'true'],
+      ['after', () => wrapper.querySelector<HTMLElement>('#after')!.focus(), ['blur'], 'false'],
+      ['slotted start', () => wrapper.querySelector<HTMLElement>('[slot="start"]')!.focus(), ['focus'], 'false'],
+      ['input again', () => input.focus(), [], 'true'],
+      ['hint link', () => wrapper.querySelector<HTMLElement>('[slot="hint"]')!.focus(), ['blur'], 'false'],
+      ['before', () => wrapper.querySelector<HTMLElement>('#before')!.focus(), [], 'false'],
+    ];
+    for (const [name, move, events, open] of steps) {
+      log.length = 0;
+      move();
+      await el.updateComplete;
+      expect([log.join(), input.getAttribute('aria-expanded')], name).to.deep.equal([events.join(), open]);
+    }
+  });
+
   it('suppresses spurious blur on internal focus moves, closes popup when leaving from submit-button, repairs button focus, and formats localized limit counts', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div>

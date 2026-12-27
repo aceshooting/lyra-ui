@@ -137,6 +137,31 @@ it('keeps every term when Enter follows a raised limit or new facets in the same
   expect([el.value, submitted(), searched.pop()]).to.deep.equal(['STATUS:open extra1', 'STATUS:open extra1', 'STATUS:open extra1']);
 });
 
+it('keeps a control pristine, and an open edit uncommitted, when facets respell a filter', async () => {
+  const facets = [{ key: 'STATUS', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
+  const { el, submitted } = await mount(50);
+  const changes: string[] = [];
+  el.addEventListener('lr-change', (event) => { changes.push(event.detail.value); });
+  el.defaultValue = 'status:open x';
+  el.facets = facets;
+  await el.updateComplete;
+  expect(submitted()).to.equal('STATUS:open x');
+  el.defaultValue = 'later';
+  await el.updateComplete;
+  expect(el.value, 'a pristine control follows its default').to.equal('later');
+  el.facets = [];
+  el.value = '';
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector('input')!;
+  input.value = 'status:open';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  changes.length = 0;
+  el.facets = facets;
+  await el.updateComplete;
+  input.dispatchEvent(new FocusEvent('blur'));
+  expect(changes).to.deep.equal(['STATUS:open']);
+});
+
 describe('text past max-tokens', () => {
   const facets = [{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
   const typed = async (text: string, max = 2) => {

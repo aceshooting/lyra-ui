@@ -1087,9 +1087,12 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     }
   }
 
+  /** Whether focus moves within the field, slotted `start` and `end` controls included. A link in the
+   *  label or the hint is outside: going there leaves the field. */
   private isRelatedInside(event: FocusEvent): boolean {
     const related = event.relatedTarget;
-    return isElementNode(related) && composedContains(this, related);
+    if (!isElementNode(related)) return false;
+    return this.renderRoot.contains(related) || (this.wrapperEl != null && composedContains(this.wrapperEl, related));
   }
 
   private onInputFocus = (event: FocusEvent): void => {
