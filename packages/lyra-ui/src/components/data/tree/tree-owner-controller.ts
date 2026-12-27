@@ -58,6 +58,10 @@ export interface TreeRowHost {
   /** `emit()` for a row that may have no item. Without a `detail`, the event carries `{ item }`, and
    *  the item is created when a listener reads it. */
   emitRow(nodeId: string, name: string, detail?: unknown): CustomEvent | undefined;
+  /** The lazy `{ item }` detail for a row of the current window. */
+  rowDetail(nodeId: string): unknown;
+  /** Emits a deferred after-event on the tree while it is still connected in data mode. */
+  emitAfter(name: 'lr-after-expand' | 'lr-after-collapse', detail: unknown): void;
   /** Scrolls the row into the window and focuses it. */
   focus(item: HTMLElement): void;
 }
@@ -402,7 +406,9 @@ export function withTreeItemMotionPreference(
   try { expand(); } finally { bulkMotionState.delete(owner); }
 }
 
-/** @internal */
+/** Consumes the active bulk-motion entry once so listener-initiated re-entrant toggles keep their own lifecycle. @internal */
 export function treeItemBulkMotion(owner: HTMLElement): TreeItemBulkMotion | undefined {
-  return bulkMotionState.get(owner);
+  const motion = bulkMotionState.get(owner);
+  if (motion) bulkMotionState.delete(owner);
+  return motion;
 }

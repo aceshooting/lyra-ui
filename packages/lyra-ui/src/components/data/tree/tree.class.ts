@@ -76,6 +76,7 @@ import {
   emitTreeWindowRowEvent,
   expandAllTreeNodes,
   revealTreeDataNode,
+  type ActiveTreeCollapse,
   type TreeBulkHost,
 } from './tree-bulk-operations.js';
 import {
@@ -338,6 +339,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     if (value !== undefined) {
       this.bulkExpansionGeneration++;
       this.bulkCollapseGeneration++;
+      this.activeCollapse = undefined;
     }
     this.sourceHost.invalidate();
     this.sourceHost.sync(true);
@@ -775,6 +777,20 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     element: this,
     current: (item) => this.window?.isCurrent(item) ?? false,
     emit: (item, name, detail) => this.rowHost.emitRow(this.window!.rowOf(item)!.nodeId, name, detail),
+    rowDetail: (nodeId) => {
+      const window = this.window;
+      const row = window?.get(nodeId);
+      return window && row ? lazyItemDetail(
+        this.ownerDocument.defaultView,
+        // A later read can come after the tree went to other rows for its data. The item then in use is
+        // that of this row only if the id stayed in the data all the time.
+        () => row.element ?? (this.window === window || this.dataExpansion.stayOf(nodeId) !== row.stay
+          ? undefined : this[TREE_ATTACHED_ITEM](nodeId)) ?? window.elementFor(row),
+      ) : undefined;
+    },
+    emitAfter: (name, detail) => {
+      if (this.isConnected && this.treeSource === undefined) this.emit(name, detail as never);
+    },
     emitRow: (nodeId, name, detail) => {
       const window = this.window;
       const row = window?.get(nodeId);
@@ -787,13 +803,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       } else if (name === 'lr-node-toggle' && !row.expanded && window.contains(row, this.activeId) && window.getNavigable(row.nodeId)) {
         this.setActive(row);
       }
-      return this.emit(name as keyof LyraTreeEventMap, (detail ?? lazyItemDetail(
-        this.ownerDocument.defaultView,
-        // A later read can come after the tree went to other rows for its data. The item then in use is
-        // that of this row only if the id stayed in the data all the time.
-        () => row.element ?? (this.window === window || this.dataExpansion.stayOf(nodeId) !== row.stay
-          ? undefined : this[TREE_ATTACHED_ITEM](nodeId)) ?? window.elementFor(row),
-      )) as never);
+      return this.emit(name as keyof LyraTreeEventMap, (detail ?? this.rowHost.rowDetail(nodeId)) as never);
     },
     focus: (item) => {
       const row = this.window?.getNavigable((item as LyraTreeItem).nodeId);
@@ -998,6 +1008,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private bulkExpansions = 0;
   private bulkExpansionGeneration = 0;
   private bulkCollapseGeneration = 0;
+  private connectionGeneration = 0;
+  private activeCollapse?: ActiveTreeCollapse;
   private syncGeneration = 0;
   private syncRequested = false;
   private syncRunning = false;
@@ -1167,8 +1179,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingPointerReorder = undefined;
     super.disconnectedCallback();
     this.sourceHost.clearAnnouncement();
-    this.bulkExpansionGeneration++;
-    this.bulkCollapseGeneration++;
+    this.connectionGeneration++;
     this.syncGeneration += 1;
     this.syncRequested = false;
     this.syncRunning = false;
@@ -1357,6 +1368,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       set bulkExpansionGeneration(value) { host.bulkExpansionGeneration = value; },
       get bulkCollapseGeneration() { return host.bulkCollapseGeneration; },
       set bulkCollapseGeneration(value) { host.bulkCollapseGeneration = value; },
+      get connectionGeneration() { return host.connectionGeneration; },
+      get activeCollapse() { return host.activeCollapse; },
+      set activeCollapse(value) { host.activeCollapse = value; },
       get syncRequested() { return host.syncRequested; },
       set syncRequested(value) { host.syncRequested = value; },
       get activeId() { return host.activeId; },

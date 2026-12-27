@@ -169,9 +169,15 @@ describe('items of the unmounted rows of a windowed tree', () => {
     });
   }
 
-  for (const back of ['in a small tree', 'in a windowed tree', 'before the next event']) {
-    for (const order of ['the first event first', 'the last event first']) {
-      it(`keeps the events of one opening on the old row when a listener replaces the branch ${back} (${order})`, async () => {
+  for (const [label, at, small] of [
+    ['at lr-after-expand in a small tree', 'lr-after-expand', true],
+    ['at lr-after-expand in a windowed tree', 'lr-after-expand', false],
+    ['at lr-expand in a small tree', 'lr-expand', true],
+    ['at lr-expand in a windowed tree', 'lr-expand', false],
+    ['before the next event', 'lr-node-toggle', false],
+  ] as const) {
+    for (const order of at === 'lr-after-expand' ? ['the first event first', 'the last event first'] as const : ['the first event first'] as const) {
+      it(`keeps the events of one opening on the old row when a listener replaces the branch ${label} (${order})`, async () => {
         const leaves = Array.from({ length: 550 }, (_, index) => ({ id: `n${index}`, label: `Row ${index}` }));
         const tree = await mount([...leaves, { id: 'b', label: 'Original', children: [{ id: 'leaf', label: 'Leaf' }] }]);
         const next = { id: 'b', label: 'Replacement', expanded: true, children: [{ id: 'other', label: 'Other' }] };
@@ -179,20 +185,23 @@ describe('items of the unmounted rows of a windowed tree', () => {
         const log: string[] = [];
         const replace = (): void => {
           tree.data = [];
-          tree.data = back === 'in a small tree' ? [next] : [next, ...leaves];
+          tree.data = small ? [next] : [next, ...leaves];
         };
         tree.addEventListener('lr-expand', (event) => {
           details.push(event.detail);
-          if (back !== 'before the next event') replace();
+          if (at === 'lr-expand') replace();
         }, { once: true });
-        tree.addEventListener('lr-node-toggle', () => { if (back === 'before the next event') replace(); }, { once: true });
-        tree.addEventListener('lr-after-expand', (event) => details.push(event.detail), { once: true });
+        tree.addEventListener('lr-node-toggle', () => { if (at === 'lr-node-toggle') replace(); }, { once: true });
+        tree.addEventListener('lr-after-expand', (event) => {
+          details.push(event.detail);
+          if (at === 'lr-after-expand') replace();
+        }, { once: true });
         await tree.expandAll();
         await settled(tree);
-        expect(details.length).to.equal(2);
+        expect(details.length).to.equal(at === 'lr-after-expand' ? 2 : 1);
         if (order === 'the last event first') details.reverse();
         const [first, second] = details.map((detail) => detail.item);
-        expect(first === second).to.equal(true);
+        if (at === 'lr-after-expand') expect(first === second).to.equal(true);
         expect([first!.item!.label, first!.isConnected]).to.deep.equal(['Original', false]);
         tree.addEventListener('lr-node-toggle', (event) => log.push(event.detail.nodeId));
         first!.collapse();

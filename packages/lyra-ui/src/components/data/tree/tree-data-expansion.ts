@@ -4,6 +4,7 @@ type Expansion = 'closed' | 'open' | 'awaiting-children';
 
 interface ExpansionEntry {
   readonly item: LyraTreeNodeData;
+  readonly depth: number;
   readonly branch: boolean;
   /** The same number for as long as the id stays in the data. */
   readonly stay: number;
@@ -13,7 +14,9 @@ interface ExpansionEntry {
 /** Stores disclosure for normalized data rows, including rows with no current element. @internal */
 export class TreeDataExpansion {
   private entries = new Map<string, ExpansionEntry>();
+  private order: ExpansionEntry[] = [];
   private stays = 0;
+  private _revision = 0;
   /** The stay each data object belonged to, so that a refresh does not disown the item that shows it. */
   private readonly stayOfItem = new WeakMap<LyraTreeNodeData, number>();
 
@@ -24,8 +27,18 @@ export class TreeDataExpansion {
     return this.entries.size;
   }
 
+  /** Bumped only when a data replacement alters hierarchy structure, order, branch status, stays,
+   *  or effective disclosure state — not when a listener merely echoes current state. */
+  get revision(): number {
+    return this._revision;
+  }
+
   replace(roots: readonly LyraTreeNodeData[]): void {
     const next = new Map<string, ExpansionEntry>();
+    const nextOrder: ExpansionEntry[] = [];
+    const previousOrder = this.order;
+    let index = 0;
+    let changed = false;
     const stack = roots.map((item) => ({ item, depth: 0 })).reverse();
     while (stack.length > 0) {
       const { item, depth } = stack.pop()!;
@@ -46,12 +59,22 @@ export class TreeDataExpansion {
       }
       const stay = previous?.stay ?? ++this.stays;
       this.stayOfItem.set(item, stay);
-      next.set(item.id, { item, branch, stay, state });
-      for (let index = children.length - 1; index >= 0; index--) {
-        stack.push({ item: children[index]!, depth: depth + 1 });
+      if (!changed) {
+        const prior = previousOrder[index++];
+        if (!prior || prior.depth !== depth || prior.stay !== stay || prior.branch !== branch || prior.state !== state) {
+          changed = true;
+        }
+      }
+      const entry: ExpansionEntry = { item, depth, branch, stay, state };
+      next.set(item.id, entry);
+      nextOrder.push(entry);
+      for (let child = children.length - 1; child >= 0; child--) {
+        stack.push({ item: children[child]!, depth: depth + 1 });
       }
     }
+    if (changed || index !== previousOrder.length) this._revision++;
     this.entries = next;
+    this.order = nextOrder;
   }
 
   /** Tells whether an id left the data since an earlier call: a new number then stands for it. */
@@ -97,10 +120,10 @@ export class TreeDataExpansion {
   }
 
   /** Closes dormant rows and drops pending intent. Requests do not count as opened branches. Leaves
-   *  out the rows in `known`, which an earlier pass closed, and adds the others to it. */
+   *  out the rows in `known`, which an earlier pass closed, and adds closed rows to it. */
   closeAll(changed: Set<string>, mounted: ReadonlySet<LyraTreeNodeData>, known: Set<unknown>): void {
     for (const [id, entry] of this.entries) {
-      if (known.has(entry.stay)) continue;
+      if (known.has(entry.stay) || entry.state === 'closed') continue;
       known.add(entry.stay);
       if (entry.state === 'open' && !mounted.has(entry.item)) changed.add(id);
       entry.state = 'closed';

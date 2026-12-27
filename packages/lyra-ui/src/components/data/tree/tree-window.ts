@@ -53,8 +53,6 @@ export class TreeWindowRow implements TreeNodeLike<TreeWindowRow> {
   toggles = 0;
   /** What the item had been through when it was created, which is nothing a listener did. */
   created?: TreeItemHistory;
-  /** Waits for its turn in a bulk collapse that already closed the stored state. */
-  closing = false;
   /** The state a bulk call is reporting. New data in a listener cannot change what is reported. */
   reporting?: boolean;
   /** The selection the tree last applied, which tells an application's own write apart. */
@@ -384,7 +382,7 @@ export class TreeWindow {
     element.item = row.item;
     row.element = element;
     // Before the context, so that restoring the state is not reported as a change of it.
-    element[TREE_ITEM_SYNC_EXPANDED](row.reporting ?? (row.expanded || row.closing));
+    element[TREE_ITEM_SYNC_EXPANDED](row.reporting ?? row.expanded);
     this.configure(row, element);
     row.setSelection(selected, indeterminate);
     row.created = element[TREE_ITEM_HISTORY]();

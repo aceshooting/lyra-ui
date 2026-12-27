@@ -764,7 +764,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     this.removeEventListener('slotchange', this.handleLabelSlotChange);
     this.removeEventListener('focusin', this.onOwnedFocus);
     this.lightChildrenObserver.clear();
-    this.lifecycleGeneration++;
+    // A windowed row scrolled out of the viewport is still live in its tree and keeps pending bulk after-events.
+    if (!this.ownerContext.rowHost?.current(this)) this.lifecycleGeneration++;
     this.cancelLifecycleTimer();
     // A press interrupted by removal never delivers its pointerup to the detached toggle.
     this.shadowRoot?.querySelector('[part="toggle"]')?.removeAttribute('data-pressed');
@@ -1082,8 +1083,35 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     };
 
     // Child rows of a windowed tree are not inside this item, so there is no motion to wait for.
+    // A bulk call still defers the after-event until its loop ends, matching the nested form.
     if (this.ownerContext.childRows) {
-      finish();
+      if (bulkMotion?.batch) {
+        const rowHost = this.ownerContext.rowHost;
+        const item = this.item;
+        const expansion = treeItemDataExpansion(this);
+        bulkMotion.batch.pending.push({
+          read: () => null,
+          apply: () => {
+            this.cancelLifecycleTimer();
+            if (
+              generation !== this.lifecycleGeneration ||
+              this.expanded !== expanded ||
+              this.ownerDocument.defaultView !== owner ||
+              !(this.isConnected || rowHost?.element.isConnected)
+            ) {
+              return;
+            }
+            const state = item && expansion ? expansion.read(item) : undefined;
+            if (item && expansion && (state === undefined || (state === 'open') !== expanded)) return;
+            treeItemMotions.delete(this);
+            const eventName = expanded ? 'lr-after-expand' : 'lr-after-collapse';
+            if (this.isConnected || this.unmountedHost) this.emit(eventName, { item: this });
+            else rowHost?.emitAfter(eventName, { item: this });
+          },
+        });
+      } else {
+        finish();
+      }
       return;
     }
     if (bulkMotion?.batch) {

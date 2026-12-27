@@ -395,3 +395,153 @@ for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
     });
   });
 }
+
+for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
+  describe(`collapseAll() and its listeners in a ${form} tree`, () => {
+    const mount = async (data: LyraTreeNodeData[]): Promise<{ tree: LyraTree; begun: string[]; toggled: string[]; bulk: string[][] }> => {
+      const port = await fixture<HTMLElement>(html`<div style="height: 300px; overflow: auto">
+        <lr-tree label="Rows" data-lr-motion="reduce"></lr-tree></div>`);
+      const tree = port.querySelector<LyraTree>('lr-tree')!;
+      tree.data = data;
+      await settled(tree);
+      const begun: string[] = [];
+      const toggled: string[] = [];
+      const bulk: string[][] = [];
+      tree.addEventListener('lr-collapse', (event) => begun.push(event.detail.item.nodeId));
+      tree.addEventListener('lr-node-toggle', (event) => toggled.push(event.detail.nodeId));
+      tree.addEventListener('lr-bulk-toggle', (event) => bulk.push([String(event.detail.expanded), ...[...event.detail.nodeIds].sort()]));
+      return { tree, begun, toggled, bulk };
+    };
+    const opened = (tree: LyraTree): string[] => items(tree).filter((item) => item.hasChildren && item.expanded).map((item) => item.nodeId).sort();
+    const last = `b${count - 1}`;
+
+    for (const fresh of [false, true]) {
+      it(`leaves the tree to an expandAll() of a listener (${fresh ? 'with' : 'without'} new data)`, async () => {
+        const { tree, begun, bulk } = await mount(many(count, { expanded: true }));
+        let call: Promise<void> | undefined;
+        tree.addEventListener('lr-collapse', () => {
+          if (fresh) tree.data = many(5, { expanded: false }, 'n');
+          call = tree.expandAll();
+        }, { once: true });
+        await tree.collapseAll(); await call; await settled(tree);
+        expect(begun).to.deep.equal([last]);
+        if (fresh) expect(opened(tree)).to.deep.equal(names(5, 'n'));
+        else expect(row(tree, 'b0')!.expanded).to.equal(true);
+        expect(bulk.filter(([expanded]) => expanded === 'false').length).to.equal(0);
+        begun.length = 0;
+        await tree.collapseAll(); await settled(tree);
+        // A small tree opens the row of the listener again, too; both forms agree on the others.
+        expect(begun.filter((id) => id !== last).length).to.equal(fresh ? 5 : count - 1);
+      });
+    }
+
+    for (const [kind, change] of [
+      ['a leaf', (node) => ({ id: node.id, label: 'Leaf' })],
+      ['disabled', (node) => ({ ...node, disabled: true })],
+      ['closed', (node) => ({ ...node, expanded: false })],
+    ] as [string, (node: LyraTreeNodeData) => LyraTreeNodeData][]) {
+      it(`does not report a row that new data made ${kind}`, async () => {
+        const { tree, begun, toggled, bulk } = await mount(many(count, { expanded: true }));
+        tree.addEventListener('lr-collapse', () => { tree.data = tree.data.map((node) => (node.id === 'b2' ? change(node) : node)); }, { once: true });
+        await tree.collapseAll(); await settled(tree);
+        const others = names(count).filter((id) => id !== 'b2');
+        expect([[...begun].sort(), toggled.sort(), bulk]).to.deep.equal([others, others, [['false', ...others]]]);
+        expect(opened(tree)).to.deep.equal([]);
+      });
+    }
+
+    it('closes a branch that new data opened, and new branches before their parent', async () => {
+      const { tree, begun } = await mount(many(count, { expanded: true }).map((node) => (node.id === 'b0' ? { ...node, expanded: false } : node)));
+      tree.addEventListener('lr-collapse', () => {
+        tree.data = tree.data.map((node) => (node.id === 'b0' ? { ...node, expanded: true }
+          : node.id === 'b2' ? { ...node, children: [leaf('b2-0'), ...many(1, { expanded: true }, 'n')] } : node));
+      }, { once: true });
+      await tree.collapseAll(); await settled(tree);
+      expect(begun.length).to.equal(count + 1);
+      expect(begun.slice(-4)).to.deep.equal(['n0', 'b2', 'b1', 'b0']);
+      expect(opened(tree)).to.deep.equal([]);
+    });
+
+    it('closes a branch that a listener opened before its turn', async () => {
+      const { tree, begun } = await mount(many(count, { expanded: true }).map((node) => (node.id === 'b0' ? { ...node, expanded: false } : node)));
+      const first = row(tree, 'b0')!;
+      tree.addEventListener('lr-collapse', () => { first.expand(); }, { once: true });
+      await tree.collapseAll(); await settled(tree);
+      expect(begun.length).to.equal(count);
+      expect(first.expanded).to.equal(false);
+    });
+
+    it('goes on in the order of the new data', async () => {
+      const { tree, begun } = await mount(many(count, { expanded: true }));
+      tree.addEventListener('lr-collapse', () => { tree.data = [...tree.data].reverse(); }, { once: true });
+      await tree.collapseAll(); await settled(tree);
+      expect(begun).to.deep.equal([last, ...Array.from({ length: count - 1 }, (_, index) => `b${index}`)]);
+    });
+
+    for (const act of ['expandAll', 'collapseAll'] as const) {
+      it(`leaves data alone that a listener assigns after ${act}()`, async () => {
+        const open = act === 'collapseAll';
+        const { tree } = await mount(many(count, { expanded: open }));
+        tree.addEventListener(open ? 'lr-after-collapse' : 'lr-after-expand', () => { tree.data = many(4, { expanded: open }, 'n'); }, { once: true });
+        await tree[act](); await settled(tree); await settled(tree);
+        expect(opened(tree)).to.deep.equal(open ? names(4, 'n') : []);
+      });
+    }
+
+    it('keeps up with a listener that stores every state in the data', async () => {
+      const { tree, toggled } = await mount(many(count));
+      tree.addEventListener('lr-node-toggle', (event) => {
+        const { nodeId, expanded } = event.detail;
+        tree.data = tree.data.map((node) => (node.id === nodeId ? { ...node, expanded } : node));
+      });
+      for (const act of ['expandAll', 'collapseAll'] as const) {
+        toggled.length = 0;
+        await tree[act](); await settled(tree);
+        expect([...toggled].sort()).to.deep.equal(names(count));
+        expect(tree.data.every((node) => node.expanded === (act === 'expandAll'))).to.equal(true);
+      }
+    });
+
+    for (const act of ['expandAll', 'collapseAll'] as const) {
+      it(`finishes ${act}() when a listener moves the tree`, async () => {
+        const open = act === 'collapseAll';
+        const { tree, toggled, bulk } = await mount(many(count, { expanded: open }));
+        const port = tree.parentElement!;
+        tree.addEventListener('lr-node-toggle', () => {
+          if (toggled.length === 2) { tree.remove(); port.append(tree); }
+        });
+        await tree[act](); await settled(tree);
+        expect([[...toggled].sort(), bulk]).to.deep.equal([names(count), []]);
+        toggled.length = 0;
+        await tree[open ? 'expandAll' : 'collapseAll'](); await settled(tree);
+        expect([...toggled].sort()).to.deep.equal(names(count));
+      });
+    }
+
+    for (const [when, at] of [['at once', 1], ['later', 3]] as const) {
+      it(`sends no lr-after-collapse for a closed row removed ${when}`, async () => {
+        const { tree, toggled } = await mount(many(count, { expanded: true }));
+        const after: string[] = [];
+        tree.addEventListener('lr-after-collapse', (event) => after.push(event.detail.item.nodeId));
+        tree.addEventListener('lr-node-toggle', () => {
+          if (toggled.length === at) tree.data = tree.data.filter((node) => node.id !== last);
+        });
+        await tree.collapseAll(); await settled(tree);
+        expect(after.sort()).to.deep.equal(names(count).filter((id) => id !== last));
+      });
+    }
+
+    it('names every closed row once in lr-bulk-toggle on a nested collapseAll()', async () => {
+      const { tree, toggled, bulk } = await mount(many(count, { expanded: true }));
+      const after: string[] = [];
+      let nested: Promise<void> | undefined;
+      tree.addEventListener('lr-after-collapse', (event) => after.push(event.detail.item.nodeId));
+      tree.addEventListener('lr-node-toggle', () => {
+        if (toggled.length === 2) nested = tree.collapseAll();
+      });
+      await tree.collapseAll(); await nested; await settled(tree);
+      expect([[...toggled].sort(), after.sort(), bulk]).to.deep.equal([names(count), names(count), [['false', ...names(count)]]]);
+      expect(opened(tree)).to.deep.equal([]);
+    });
+  });
+}
