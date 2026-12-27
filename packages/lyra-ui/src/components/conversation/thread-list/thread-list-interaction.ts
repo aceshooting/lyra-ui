@@ -422,7 +422,7 @@ export class ThreadListInteractionController implements ReactiveController {
         const targetId = targetItem.thread.id;
         list.scrollToIndex(targetItemIndex, {
           align: 'auto',
-          behavior: 'auto',
+          behavior: 'instant',
         });
 
         // A focus-induced scroll for the old row and the virtual list's coalesced render may both

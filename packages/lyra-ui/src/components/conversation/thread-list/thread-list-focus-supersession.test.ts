@@ -1,8 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { twoFrames } from '../../../../test/frames.js';
 import '../../lr-thread-list.js';
 import type { LyraThreadList } from '../../lr-thread-list.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 
 const threads = Array.from({ length: 60 }, (_, index) => ({ id: `thread-${index}`, title: `Thread ${index}` }));
 
@@ -79,5 +81,97 @@ describe('lr-thread-list pending row focus', () => {
 
     const empty = await fixture<LyraThreadList>(html`<lr-thread-list><span id="note">No threads</span></lr-thread-list>`);
     for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) expect(press(empty.querySelector('#note')!, key), key).to.equal(false);
+  });
+
+  it('focuses End, Home, and search ArrowDown targets across 600 rows when viewport CSS enables smooth scrolling', async () => {
+    const many = Array.from({ length: 600 }, (_, index) => ({
+      id: `thread-${index}`,
+      title: `Thread ${index}`,
+    }));
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <style>
+        lr-thread-list::part(viewport) { scroll-behavior: smooth; }
+      </style>
+      <lr-thread-list
+        searchable
+        style="block-size:260px;inline-size:360px"
+        grouping="none"
+        .threads=${many}
+      ></lr-thread-list>
+    </div>`);
+    const list = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+    await waitUntil(() => list.itemElement('thread-0') !== null);
+    await list.itemElement('thread-0')!.updateComplete;
+    await twoFrames();
+
+    const virtualList = list.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    const viewport = virtualList.scrollContainer!;
+    expect(getComputedStyle(viewport).scrollBehavior).to.equal('smooth');
+    expect(list.itemElement('thread-599') === null).to.equal(true);
+
+    const focusedRowId = (): string => {
+      const rendered = virtualList.renderedRows.flatMap((row) => [
+        ...row.querySelectorAll('lr-conversation-item'),
+      ]);
+      return rendered.find((row) => row.matches(':focus-within'))?.conversationId ?? 'none';
+    };
+
+    const rowInViewport = (id: string): boolean => {
+      const row = list.itemElement(id);
+      if (!row) return false;
+      const vpRect = viewport.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      return rowRect.top >= vpRect.top - 1.5 && rowRect.bottom <= vpRect.bottom + 1.5;
+    };
+
+    const waitForFocusedRow = async (id: string, action: string): Promise<void> => {
+      try {
+        await waitUntil(
+          () => focused(list, id) && rowInViewport(id),
+          `${action} focuses ${id} inside a smooth-scrolling viewport`,
+          { timeout: 2500 },
+        );
+      } catch {
+        expect(
+          {
+            focusedId: focusedRowId(),
+            inViewport: rowInViewport(id),
+            mounted: list.itemElement(id) !== null,
+            scrollTop: Math.round(viewport.scrollTop),
+          },
+          `${action} under smooth viewport`,
+        ).to.deep.equal({
+          focusedId: id,
+          inViewport: true,
+          mounted: true,
+          scrollTop: Math.round(viewport.scrollTop),
+        });
+      }
+    };
+
+    await focusByKeyboard(
+      list.itemElement('thread-0')!.shadowRoot!.querySelector<HTMLElement>('[part="select-button"]')!,
+    );
+    await sendKeys({ press: 'End' });
+    await waitForFocusedRow('thread-599', 'End');
+    await twoFrames();
+    expect(focusedRowId()).to.equal('thread-599');
+    expect(rowInViewport('thread-599')).to.equal(true);
+
+    await sendKeys({ press: 'Home' });
+    await waitForFocusedRow('thread-0', 'Home');
+    await twoFrames();
+    expect(focusedRowId()).to.equal('thread-0');
+    expect(rowInViewport('thread-0')).to.equal(true);
+
+    await sendKeys({ press: 'End' });
+    await waitForFocusedRow('thread-599', 'second End');
+    const searchInput = list.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    await focusByKeyboard(searchInput);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitForFocusedRow('thread-0', 'search ArrowDown');
+    await twoFrames();
+    expect(focusedRowId()).to.equal('thread-0');
+    expect(rowInViewport('thread-0')).to.equal(true);
   });
 });
