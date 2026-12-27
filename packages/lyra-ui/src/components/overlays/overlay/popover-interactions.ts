@@ -187,7 +187,7 @@ export class PopoverInteractionController {
    */
   requestDelayedTransition(next: boolean, deferImmediate = false): void {
     // Decided here and not when the delay ends: the event that moved the focus is over by then.
-    if (next && this.hooks.requesting()) return;
+    if (this.hooks.requesting()) return;
     this.cancelPendingTransition();
     if (next && (this.hooks.open() || !this.hooks.canOpen())) return;
     const commit = (): void => {

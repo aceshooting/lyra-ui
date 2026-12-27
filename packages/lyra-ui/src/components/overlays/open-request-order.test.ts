@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
+import { focusAfterPointer } from '../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../test/wtr-media.js';
 import '../lr-accordion.js';
 import '../lr-accordion-item.js';
@@ -240,6 +241,31 @@ describe('the last request of a listener decides', () => {
       await settle(el);
       invoke('hide', { focusTrigger: true, restoreFocus: true })(el);
       await waitUntil(() => document.activeElement?.id === 'custom', 'focus returns to the given element');
+    });
+  }
+
+  const besideFocus: Readonly<Record<string, TemplateResult>> = {
+    'lr-popover': html`<lr-popover trigger="focus"><button slot="trigger">A</button>Text</lr-popover>`,
+    'lr-help': html`<lr-help trigger="focus" label="Help">Text</lr-help>`,
+    'lr-tooltip': html`<lr-tooltip content="Text"><button>A</button></lr-tooltip>`,
+  };
+  for (const [name, markup] of Object.entries(besideFocus)) for (const delay of [0, 60]) {
+    it(`${name}: focus that leaves the trigger inside lr-show does not stop the opening, hide-delay ${delay}`, async () => {
+      const home = await fixture<HTMLElement>(html`<div><button id="other">Other</button>${markup}</div>`);
+      const el = home.querySelector<Subject>(name)!, other = home.querySelector<HTMLElement>('#other')!;
+      el['hideDelay'] = delay;
+      await settle(el);
+      await focusAfterPointer(el.querySelector<HTMLElement>('button') ?? el.shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!);
+      await settle(el);
+      expect(el['open'], 'a pointer focus opens nothing').to.equal(false);
+      const seen: string[] = [];
+      for (const type of ['lr-show', 'lr-after-show', 'lr-hide']) el.addEventListener(type, () => seen.push(type));
+      el.addEventListener('lr-show', () => { other.focus(); }, { once: true });
+      show(el);
+      await waitUntil(() => seen.includes('lr-after-show'), 'the opening completes');
+      await aTimeout(delay + 60);
+      expect([el['open'], ...seen]).to.deep.equal([true, 'lr-show', 'lr-after-show']);
+      expect(document.activeElement === other, 'focus stays where the listener put it').to.equal(true);
     });
   }
 

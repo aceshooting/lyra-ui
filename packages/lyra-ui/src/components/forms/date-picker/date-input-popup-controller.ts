@@ -100,6 +100,7 @@ export class DateInputPopupManager {
     this.transitionCompletion = { opening, promise: settled };
     if (live && notify) {
       const preflight = this.preflight;
+      const announced = this.announcedOpen;
       preflight.begin(opening);
       const request = opening
         ? this.hooks.emitShowHide('lr-show', true)
@@ -112,6 +113,8 @@ export class DateInputPopupManager {
       if (left || !commits) {
         // A listener wrote `open` and then asked for the state it had before.
         if (!left && superseded && this.hooks.getOpen() !== old) void this.changeOpen(old, false);
+        // Writes to `open` in the listener are silent; the opening they returned to is the announced one.
+        if (!left && this.hooks.getOpen() === old) this.announcedOpen = announced;
         this.host.toggleAttribute('open', this.hooks.getOpen());
         if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
         finish();

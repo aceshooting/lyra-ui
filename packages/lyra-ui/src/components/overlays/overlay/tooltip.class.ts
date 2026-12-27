@@ -926,16 +926,16 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.triggerAria = undefined;
   }
 
-  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask to open. */
+  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask to open or close. */
   private followInteraction(next: boolean): void {
-    if (next && this.disclosure.requesting) return;
+    if (this.disclosure.requesting) return;
     if (next) void this.show();
     else void this.hide();
   }
 
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
-    if (this.disabled || (next && (this.triggerExpanded() || this.disclosure.requesting))) return;
+    if (this.disabled || this.disclosure.requesting || (next && this.triggerExpanded())) return;
     const delay = this.interactionDelay(next);
     if (delay <= 0) {
       this.followInteraction(next);

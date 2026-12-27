@@ -70,6 +70,27 @@ describe('every announced opening of a picker reports its end', () => {
     });
   }
 
+  for (const name of ['lr-time-input', 'lr-date-input']) for (const [how, reopen] of [
+    ['open = false and show()', (el: Subject) => { el.open = false; void (el['show'] as () => unknown)(); }],
+    ['open = false and open = true', (el: Subject) => { el.open = false; el.open = true; }],
+  ] as const) {
+    it(`${name} that a listener of lr-hide kept open with ${how}`, async () => {
+      const el = (await fixture<HTMLElement>(html`<div>${pickers[name]![0]}</div>`)).querySelector<Subject>(name)!;
+      await el.updateComplete;
+      const shows = new Promise((resolve) => { el.addEventListener('lr-after-show', resolve, { once: true }); });
+      void (el['show'] as () => unknown)();
+      await shows;
+      const log: string[] = [];
+      for (const type of ended) el.addEventListener(type, () => log.push(type));
+      el.addEventListener('lr-hide', () => { reopen(el); }, { once: true });
+      void (el['hide'] as () => unknown)();
+      await el.updateComplete;
+      expect([el.open, ...log]).to.deep.equal([true, 'lr-hide']);
+      el.remove();
+      expect(log).to.deep.equal(['lr-hide', 'lr-hide']);
+    });
+  }
+
   for (const end of ['removed', 'not placed'] as const) {
     it(`lr-date-input opened by open = true reports no end without a start when it is ${end}`, async () => {
       const { log } = await open('lr-date-input', 'write', end);

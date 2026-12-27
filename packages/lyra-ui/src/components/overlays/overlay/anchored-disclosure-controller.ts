@@ -56,7 +56,7 @@ export class AnchoredDisclosureController implements ReactiveController {
   }
 
   /** Whether `lr-show` or `lr-hide` is being dispatched. A pointer or focus interaction that a
-   *  listener causes meanwhile, such as focus returning to the trigger, does not ask to open. */
+   *  listener causes meanwhile, such as focus moving to or from the trigger, asks for nothing. */
   get requesting(): boolean {
     return this.preflight.active;
   }
