@@ -53,6 +53,26 @@ for (const kind of ['select', 'combobox'] as const) {
       expect(tree(field.querySelector('lr-option')!)).to.equal(tree(alone));
     });
 
+    it('hold the check icon only while selected, and no whitespace', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
+      await settle(field);
+      const [first, second] = [...field.querySelectorAll<LyraOption>('lr-option')];
+      const icons = (): boolean[] => [first!, second!].map((option) =>
+        option.shadowRoot!.querySelector('[part~="checked-icon"] svg') !== null);
+      expect(icons()).to.deep.equal([false, false]);
+      expect(first!.shadowRoot!.textContent!.replace(/:host[^]*}/, '')).to.equal('');
+      for (const [value, shown] of [['v1', [false, true]], ['v0', [true, false]], ['', [false, false]]] as const) {
+        field.value = value;
+        await settle(field);
+        expect(icons(), `value "${value}"`).to.deep.equal(shown);
+      }
+      second!.remove();
+      second!.selected = true;
+      field.append(second!);
+      await settle(field);
+      expect(icons()[1], 'selected while it was out of the document').to.equal(second!.selected);
+    });
+
     it('follow text, availability and removal through the shared observer', async () => {
       const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 3));
       await settle(field);

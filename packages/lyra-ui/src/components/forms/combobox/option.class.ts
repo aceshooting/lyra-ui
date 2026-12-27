@@ -698,20 +698,17 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     const presence = this.#slotPresence ?? (this.#wasConnected ? undefined : this.#createControllers());
     const hasStart = Boolean(presence?.has('start') || presence?.has('prefix'));
     const hasEnd = Boolean(presence?.has('end') || presence?.has('suffix'));
-    return html`
-      <div part="base">
-        <span part="checked-icon" aria-hidden="true" inert ?hidden=${!this.selected}>
-          ${checkIcon()}
-        </span>
-        <span part="start prefix" aria-hidden="true" inert ?hidden=${!hasStart}>
-          <slot name="start"></slot><slot name="prefix"></slot>
-        </span>
-        <span part="label"><slot @slotchange=${this.#independent ? this.#handleLabelSlotChange : nothing}></slot></span>
-        <span part="end suffix" aria-hidden="true" inert ?hidden=${!hasEnd}>
-          <slot name="end"></slot><slot name="suffix"></slot>
-        </span>
-      </div>
-    `;
+    // Pickers hold thousands of options: no whitespace nodes, and the icon only while it shows. The
+    // server cannot know what the browser will select, so it and the hydrating render include it.
+    const icon = this.renderSlotPresence(this.selected) ? checkIcon() : nothing;
+    return html`<div part="base"
+      ><span part="checked-icon" aria-hidden="true" inert ?hidden=${!this.selected}>${icon}</span
+      ><span part="start prefix" aria-hidden="true" inert ?hidden=${!hasStart}
+        ><slot name="start"></slot><slot name="prefix"></slot></span
+      ><span part="label"><slot @slotchange=${this.#independent ? this.#handleLabelSlotChange : nothing}></slot></span
+      ><span part="end suffix" aria-hidden="true" inert ?hidden=${!hasEnd}
+        ><slot name="end"></slot><slot name="suffix"></slot></span
+    ></div>`;
   }
 }
 

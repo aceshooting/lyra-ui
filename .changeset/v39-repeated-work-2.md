@@ -9,3 +9,4 @@
 - Popups read the scroll containers they share with their anchor fewer times when they open.
 - Charts read their style once per draw instead of once per token.
 - `lr-json-viewer`, `lr-xml-viewer`, `lr-tile-map`, `lr-markdown-editor` and `lr-rich-text-editor` look up a text that repeats in every row or button once per render.
+- `lr-select` and `lr-combobox` with many options need about a quarter less memory and are ready sooner: an option draws its check icon only while it is selected.
