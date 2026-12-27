@@ -1,9 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-search-query-input.js';
 import type { LyraSearchQueryInput } from '../../lr-search-query-input.js';
 
 const mount = async (max: number): Promise<{ el: LyraSearchQueryInput; submitted: () => FormDataEntryValue | null }> => {
-  const form = await fixture<HTMLFormElement>(html`<form><lr-search-query-input name="q" label="Search" max-tokens=${max}></lr-search-query-input></form>`);
+  const form = await fixture<HTMLFormElement>(html`<form @submit=${(event: Event) => event.preventDefault()}><lr-search-query-input name="q" label="Search" max-tokens=${max}></lr-search-query-input></form>`);
   return { el: form.querySelector('lr-search-query-input')!, submitted: () => new FormData(form).get('q') };
 };
 
@@ -113,4 +114,93 @@ it('submits what a changed limit shows, before the next update and after it', as
   expect(submitted(), 'lowered after an update').to.equal('one two');
   await el.updateComplete;
   expect([el.value, submitted()]).to.deep.equal(['one two', 'one two']);
+});
+
+it('keeps every term when Enter follows a raised limit or new facets in the same task', async () => {
+  const { el, submitted } = await mount(2);
+  const searched: string[] = [];
+  el.addEventListener('lr-search', (event) => { searched.push(event.detail.value); });
+  const enter = () => el.shadowRoot!.querySelector('input')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+  el.value = 'one two three';
+  el.maxTokens = 3;
+  expect(el.tokens.length, 'raised').to.equal(3);
+  enter();
+  expect([el.value, submitted(), searched.pop()]).to.deep.equal(['one two three', 'one two three', 'one two three']);
+  await el.updateComplete;
+  el.maxTokens = 2;
+  expect([el.tokens.length, submitted()], 'lowered').to.deep.equal([2, 'one two']);
+  el.value = 'status:open extra1 extra2';
+  el.facets = [{ key: 'STATUS', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
+  expect(submitted(), 'facets').to.equal('STATUS:open extra1');
+  enter();
+  expect([el.value, submitted(), searched.pop()]).to.deep.equal(['STATUS:open extra1', 'STATUS:open extra1', 'STATUS:open extra1']);
+});
+
+describe('text past max-tokens', () => {
+  const facets = [{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
+  const typed = async (text: string, max = 2) => {
+    const { el, submitted } = await mount(max);
+    el.facets = facets;
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector('input')!;
+    const type = async (next: string): Promise<void> => {
+      input.value = next;
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      await el.updateComplete;
+    };
+    el.focus();
+    await type(text);
+    return { el, input, submitted, type };
+  };
+  const leave = {
+    'the field is left': (_el: LyraSearchQueryInput, input: HTMLInputElement) => input.blur(),
+    'Enter is pressed': (_el: LyraSearchQueryInput, input: HTMLInputElement) => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    },
+  };
+  for (const [name, act] of Object.entries(leave)) {
+    it(`stays while it is edited and goes once ${name}`, async () => {
+      const { el, input, submitted } = await typed('one two three');
+      expect([input.value, el.value, submitted()]).to.deep.equal(['one two three', 'one two', 'one two']);
+      act(el, input);
+      await el.updateComplete;
+      expect([input.value, el.value, submitted()]).to.deep.equal(['one two', 'one two', 'one two']);
+      expect(sinkTexts('polite').join(' ')).to.include('2');
+    });
+
+    it(`keeps the terms before a filter past the limit once ${name}`, async () => {
+      const { el, input, submitted } = await typed('one two status:open ');
+      expect(submitted()).to.equal('one two');
+      act(el, input);
+      await el.updateComplete;
+      expect([input.value, el.tokens.length, submitted()]).to.deep.equal(['one two', 2, 'one two']);
+    });
+
+    it(`goes when the filters alone reach the limit once ${name}`, async () => {
+      const { el, input, submitted } = await typed('status:open three', 1);
+      act(el, input);
+      await el.updateComplete;
+      expect([input.value, submitted()]).to.deep.equal(['', 'status:open']);
+      expect(el.shadowRoot!.querySelectorAll('[part="token"]').length).to.equal(1);
+    });
+  }
+
+  it('is submitted after it is shortened before the field is left', async () => {
+    const { el, input, submitted, type } = await typed('one two three');
+    await type('two three');
+    input.blur();
+    await el.updateComplete;
+    expect([input.value, submitted()]).to.deep.equal(['two three', 'two three']);
+  });
+
+  it('does not give way to a suggested filter', async () => {
+    const { el, input, submitted } = await typed('one two status:op');
+    el.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!.click();
+    await el.updateComplete;
+    expect([el.tokens.length, submitted()]).to.deep.equal([2, 'one two']);
+    input.blur();
+    await el.updateComplete;
+    expect(input.value).to.equal('one two');
+  });
 });

@@ -432,9 +432,6 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     if (Object.is(next, this._facets)) return;
     const previous = this._facets;
     this._facets = sanitizeSearchFacets(next, this.ownerDocument?.defaultView);
-    if (super.value) {
-      this.syncFromExternalValue(super.value);
-    }
     this.requestUpdate('facets', previous);
   }
 
@@ -539,17 +536,18 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     super.adoptedCallback();
   }
 
-  /** @internal A new `max-tokens` changes the form entry at once, as a new `value` does. */
+  /** @internal A new `max-tokens` or new `facets` change the tokens and the form entry at once, as a
+   *  new `value` does, so that Enter or leaving the field in the same task keeps every term. */
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     super.requestUpdate(...args);
-    if (args[0] === 'maxTokens' && super.value) this.commitFormValue(super.value);
+    if ((args[0] === 'maxTokens' || args[0] === 'facets') && super.value) {
+      this.syncFromExternalValue(super.value);
+      this.commitFormValue(super.value);
+    }
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('maxTokens') && !this.internalValueSync && super.value) {
-      this.syncFromExternalValue(super.value);
-    }
     if (changed.has('value') || changed.has('maxTokens')) this.dropValueBeyondLimit();
     if ((this.effectiveDisabled || this.readonly) && this.popupOpen) {
       this.closePopup(false);
@@ -799,13 +797,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       return;
     }
 
-    const max = this.resolvedMaxTokens;
-    if (this._committedTokens.length >= max) {
-      this.announcer.announcePolite(
-        this.localize('searchQueryTokensLimit', undefined, {
-          max: this.formatLocaleNumber(max),
-        }),
-      );
+    const { tokens, overflow } = this.scanFreeText(prefix);
+    if (overflow || this._committedTokens.length + tokens.length >= this.resolvedMaxTokens) {
+      this.announceLimit();
       this.closePopup(true);
       return;
     }
@@ -832,21 +826,44 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.emitCommitChange();
   }
 
+  /** The terms of `text` that still fit beside the chips, and whether others do not. */
+  private scanFreeText(text: string): ReturnType<typeof scanSearchQuery> {
+    const room = this.resolvedMaxTokens - this._committedTokens.length;
+    return room > 0
+      ? scanSearchQuery(text, this._facets, room)
+      : { tokens: EMPTY_TOKENS, overflow: text.trim().length > 0 };
+  }
+
+  /** The text may exceed `max-tokens` while it is edited. Once it is committed, the field shows only
+   *  the terms that the value and the form entry have. */
+  private dropDraftBeyondLimit(): void {
+    const { tokens, overflow } = this.scanFreeText(this.draft);
+    if (!overflow) return;
+    this.draft = serializeSearchQuery(tokens);
+    this.announceLimit();
+  }
+
+  private announceLimit(): void {
+    this.announcer.announcePolite(
+      this.localize('searchQueryTokensLimit', undefined, {
+        max: this.formatLocaleNumber(this.resolvedMaxTokens),
+      }),
+    );
+  }
+
   private promoteDraftFacets(commitTrailing: boolean): boolean {
-    const remainingCapacity = Math.max(0, this.resolvedMaxTokens - this._committedTokens.length);
+    if (commitTrailing) this.dropDraftBeyondLimit();
+    // A filter past the limit must not take the place of a term before it.
+    const remainingCapacity = this.scanFreeText(this.draft).overflow
+      ? 0
+      : Math.max(0, this.resolvedMaxTokens - this._committedTokens.length);
     const extracted = extractCommittedFacetsFromDraft(
       this.draft,
       this._facets,
       remainingCapacity,
       commitTrailing,
     );
-    if (extracted.hitLimit) {
-      this.announcer.announcePolite(
-        this.localize('searchQueryTokensLimit', undefined, {
-          max: this.formatLocaleNumber(this.resolvedMaxTokens),
-        }),
-      );
-    }
+    if (extracted.hitLimit) this.announceLimit();
     if (extracted.promoted.length === 0) return false;
     this._committedTokens = Object.freeze([...this._committedTokens, ...extracted.promoted]);
     this.draft = extracted.remainingDraft;
