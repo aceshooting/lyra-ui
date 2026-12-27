@@ -139,20 +139,49 @@ describe('a press while an overlay slides in', () => {
     ['in an embedded page', 'button', 'iframe'],
     ['after a link was dragged', 'a', 'button'],
     ['outside the window', 'button', undefined],
+    ['outside the window that began on text', 'p', undefined],
+    ['in an embedded page of an inner element', 'p', 'div'],
+    ['in an embedded page of a closed inner element, once the pointer is back', 'p', 'section'],
   ] as const) {
     it(`goes on soon after a release ${name}`, async () => {
       const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>
         ${button}<a href="#there" style="display:block;height:40px">A link to drag</a>
         <iframe title="Page" srcdoc="<p>Page</p>" style="width:200px;height:100px"></iframe>
+        <p style="height:20px;margin:0">Text to select</p>
+        <div style="width:200px;height:60px"></div><section style="width:200px;height:60px"></section>
       </lr-dialog>`);
+      for (const [host, mode] of [['div', 'open'], ['section', 'closed']] as const) {
+        dialog.querySelector(host)!.attachShadow({ mode }).innerHTML =
+          '<iframe title="Inner page" srcdoc="<p>Page</p>" style="width:200px;height:60px;border:0"></iframe>';
+      }
       await pressIn(dialog, start);
       const box = to && dialog.querySelector(to)!.getBoundingClientRect();
       const [x, y] = box ? [Math.round(box.x + 50), Math.round(box.y + 20)] : [-50, -50];
       await sendMouse({ type: 'move', position: [x, y] });
       await sendMouse({ type: 'up' });
+      if (to === 'section') {
+        const text = dialog.querySelector('p')!.getBoundingClientRect();
+        await sendMouse({ type: 'move', position: [Math.round(text.x + 30), Math.round(text.y + 10)] });
+      }
       await waitUntil(() => running(dialog), 'the slide goes on', { timeout: 1000 });
     });
   }
+
+  it('goes on when the window loses the focus, not when a control does', async () => {
+    const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>
+      <input aria-label="Name" />${button}<iframe title="Page" srcdoc="<input aria-label='Other' />"></iframe>
+    </lr-dialog>`);
+    await pressIn(dialog, 'button');
+    const input = dialog.querySelector('input')!;
+    input.focus();
+    input.blur();
+    // wait-reason: a release would let the slide go on in a later task.
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(slides(dialog)[0]!.playState).to.equal('paused');
+    dialog.querySelector('iframe')!.contentDocument!.querySelector('input')!.focus();
+    await waitUntil(() => running(dialog), 'the slide goes on', { timeout: 1000 });
+    await sendMouse({ type: 'up' });
+  });
 
   for (const end of ['closed', 'removed']) {
     it(`leaves nothing paused in a navigation menu that is ${end} under the pointer`, async () => {

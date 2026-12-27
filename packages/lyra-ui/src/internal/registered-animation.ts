@@ -108,11 +108,12 @@ function resolveAnimation(
 
 /** The longest that a press holds an animation, for a release that nothing below reports. */
 const PRESS_HOLD_LIMIT_MS = 2000;
-/** What ends a press, on the window and on the target. A native drag and a pointer that goes into a
- *  frame or out of the window can end it without a `pointerup`. */
-const PRESS_ENDS = ['pointerup', 'pointercancel', 'dragstart'] as const;
-const PRESS_LEAVES = ['pointerleave', 'pointerout'] as const;
-const FRAMES = ['iframe', 'object', 'embed'];
+/** What ends a press, seen from the window. A native drag, a pointer that goes into a frame or out of
+ *  the window, and a page that loses the focus or is hidden can end it without a `pointerup`. */
+const PRESS_ENDS = [
+  'pointerup', 'pointercancel', 'dragstart', 'pointermove', 'pointerover', 'blur', 'visibilitychange',
+] as const;
+const FRAMES = ['iframe', 'frame', 'object', 'embed'];
 
 function holdWhilePressed(target: HTMLElement, animation: Animation): Animation {
   const view = target.ownerDocument.defaultView;
@@ -123,7 +124,7 @@ function holdWhilePressed(target: HTMLElement, animation: Animation): Animation 
     clearTimeout(timer);
     timer = undefined;
     for (const type of PRESS_ENDS) view.removeEventListener(type, end, true);
-    for (const type of PRESS_LEAVES) target.removeEventListener(type, end);
+    target.removeEventListener('pointerleave', end);
   };
   const play = (): void => {
     release();
@@ -131,9 +132,14 @@ function holdWhilePressed(target: HTMLElement, animation: Animation): Animation 
     if (animation.playState === 'paused') animation.play();
   };
   const end = (event: Event): void => {
-    const { isTrusted, isPrimary, relatedTarget, type } = event as PointerEvent;
+    const { isTrusted, isPrimary, buttons, type } = event as PointerEvent;
     if (!isTrusted || isPrimary === false) return;
-    if (type === 'pointerout' && !FRAMES.includes((relatedTarget as Element | null)?.localName ?? '')) return;
+    // Some releases show only in the next move, which has no primary button down.
+    if (type === 'pointermove' && buttons & 1) return;
+    // The path also names a frame inside an open shadow root.
+    if (type === 'pointerover' && !FRAMES.includes((event.composedPath()[0] as Element).localName)) return;
+    // The blur of a control passes here too.
+    if (type === 'blur' && event.target !== view) return;
     // The click of this release comes first.
     clearTimeout(timer);
     timer = setTimeout(play);
@@ -144,12 +150,12 @@ function holdWhilePressed(target: HTMLElement, animation: Animation): Animation 
       // pause() alone takes effect with the next frame, which still moves the target.
       const { currentTime } = animation;
       animation.pause();
-      animation.currentTime = currentTime;
+      if (currentTime !== null) animation.currentTime = currentTime;
     } else if (timer === undefined || animation.playState !== 'paused') return;
     clearTimeout(timer);
     timer = setTimeout(play, PRESS_HOLD_LIMIT_MS);
     for (const type of PRESS_ENDS) view.addEventListener(type, end, true);
-    for (const type of PRESS_LEAVES) target.addEventListener(type, end);
+    target.addEventListener('pointerleave', end);
   };
   const stop = (): void => {
     target.removeEventListener('pointerdown', hold, true);
