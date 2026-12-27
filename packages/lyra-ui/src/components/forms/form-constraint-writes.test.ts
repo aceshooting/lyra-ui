@@ -95,3 +95,55 @@ it('lr-otp-input reports no change in the task that set readonly', async () => {
   el.shadowRoot!.querySelector('input')!.dispatchEvent(new Event('change', { bubbles: true }));
   expect(changes).to.equal(0);
 });
+
+/** The ways a connected control gets a form in the task that changed its constraint. */
+const ASSOCIATIONS: Record<string, (el: Control, form: HTMLFormElement) => void> = {
+  'the form property': (el, form) => { el['form'] = form.id; },
+  'the form attribute': (el, form) => { el.setAttribute('form', form.id); },
+  'a form that gets the id later': (el, form) => { form.id = ''; el.setAttribute('form', 'later'); form.id = 'later'; },
+  'a form that is inserted later': (el, form) => {
+    const parent = form.parentNode!;
+    form.remove();
+    el.setAttribute('form', form.id);
+    parent.append(form);
+  },
+  'a removed form attribute': (el, form) => { el.setAttribute('form', 'missing'); form.append(el); el.removeAttribute('form'); },
+  'a move into the form': (el, form) => { form.append(el); },
+  'a move of its parent': (el, form) => { form.append(el.parentElement!); },
+  'an adoption into another document and back': (el, form) => {
+    document.implementation.createHTMLDocument('').body.append(el);
+    form.append(el);
+  },
+  'another form': (el, form) => {
+    const first = document.createElement('form');
+    first.id = 'first-owner';
+    form.before(first);
+    el.setAttribute('form', first.id);
+    el.setAttribute('form', form.id);
+    first.remove();
+  },
+};
+
+for (const [way, associate] of Object.entries(ASSOCIATIONS)) {
+  for (const [name, attributes, property, constraint] of [
+    ['input', 'value="abc"', 'pattern', '[0-9]+'],
+    ['textarea', 'value="abc"', 'minlength', 5],
+    ['number-input', 'value="3"', 'min', 5],
+    ['input', 'required readonly', 'readonly', false],
+  ] as const) {
+    it(`lr-${name}: ${way} applies a ${property} written just before`, async () => {
+      const root = await fixture<HTMLElement>(`<div><form id="owner"></form><p><lr-${name} name="x" label="X" ${attributes}></lr-${name}></p></div>`);
+      const form = root.querySelector('form')!;
+      const el = root.querySelector<Control>(`lr-${name}`)!;
+      await el.updateComplete;
+      let submits = 0;
+      form.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+      Reflect.set(el, property, constraint);
+      associate(el, form);
+      form.requestSubmit();
+      expect([[...form.elements].map((control) => control.localName), form.checkValidity(), submits]).to.deep.equal([[`lr-${name}`], false, 0]);
+      await el.updateComplete;
+      expect(form.checkValidity()).to.equal(false);
+    });
+  }
+}

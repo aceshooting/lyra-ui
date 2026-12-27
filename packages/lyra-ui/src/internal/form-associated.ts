@@ -1128,15 +1128,23 @@ export function FormAssociated<
         super.performUpdate();
       } finally {
         this.updating = false;
+        this.constraintsStale = false;
       }
     }
+
+    /** A constraint that no render has applied yet, written where no form could read it. */
+    private constraintsStale = false;
 
     /** A form reads the stored validity and the `readonly` attribute directly, without asking the
      *  control, so a constraint written in the same task as a submission is applied at once. */
     override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
       super.requestUpdate(...args);
       if (!FORM_READ_CONSTRAINTS.has(args[0] as string) || this.updating || !this.hasUpdated ||
-          !this.isUpdatePending || !this.isConnected || !this.getForm()) return;
+          !this.isUpdatePending) return;
+      if (!this.isConnected || !this.getForm()) {
+        this.constraintsStale = true;
+        return;
+      }
       this.syncConstraintsToNative();
       this.updateValidity();
       this.syncValidityStates();
@@ -1246,6 +1254,15 @@ export function FormAssociated<
       // `required` may already be set from an attribute by the time this
       // runs; reflect validity from the start, not only after the first
       // `value` write.
+      if (this.constraintsStale && this.getForm()) this.syncConstraintsToNative();
+      this.updateValidity();
+      this.syncValidityStates();
+    }
+
+    /** The form that now owns this control reads its validity without asking, so it has to be current. */
+    formAssociatedCallback(): void {
+      if (!this.constraintsStale || !this.isConnected || !this.getForm()) return;
+      this.syncConstraintsToNative();
       this.updateValidity();
       this.syncValidityStates();
     }

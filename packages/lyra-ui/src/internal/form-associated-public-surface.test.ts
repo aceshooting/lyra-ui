@@ -49,6 +49,8 @@ const SUBCLASS_MEMBERS = [
   'reportValidityWith', 'reportsRequired', 'requiredMessage', 'restoreLiveValueCheckpoint',
   'restoreLiveValueFromDefault', 'setInteracted', 'syncConstraintsToNative', 'syncValidityStates',
   'updateValidity', 'updated', 'validationBarred',
+  // Called by the browser when the form owner changes.
+  'formAssociatedCallback',
   // Lit's own update methods, overridden.
   'performUpdate', 'requestUpdate',
 ];
