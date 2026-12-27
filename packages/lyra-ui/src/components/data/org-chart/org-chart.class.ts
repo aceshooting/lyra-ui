@@ -7,6 +7,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { bdi } from '../../../internal/bidi.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -331,6 +332,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private viewportWidth = 0;
   private viewportHeight = 0;
   private readonly announcements = new AnnouncementSinkController(this);
+  private readonly settled = new SettledAnnouncements((message) => this.announcements.announcePolite(message));
   private readonly hostDescription = new HostDescriptionController(
     this,
     () => this.renderRoot?.querySelector<HTMLElement>('[role="tree"]') ?? null,
@@ -573,12 +575,15 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const zoomToEmit = this.pendingZoomEmit;
     this.pendingZoomEmit = undefined;
     if (!wasMounting && this.isConnected && zoomToEmit !== undefined && zoomToEmit === this.zoom) {
-      this.emit('lr-zoom-change', { zoom: zoomToEmit });
-      if (this.zoom !== zoomToEmit) return;
-      this.announcements.announcePolite(
-        this.localize('orgChartZoomAnnouncement', undefined, {
-          percent: this.formatLocaleNumber(Math.round(zoomToEmit * 100)),
-        }),
+      this.settled.after(
+        'zoom',
+        () => this.emit('lr-zoom-change', { zoom: zoomToEmit }),
+        // A zoom that a listener asked for through a method has its own event, and is spoken then.
+        () => this.pendingZoomEmit === undefined
+          ? this.localize('orgChartZoomAnnouncement', undefined, {
+              percent: this.formatLocaleNumber(Math.round(this.safeZoom * 100)),
+            })
+          : undefined,
       );
     }
   }
@@ -886,11 +891,14 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.searchClosed = closed;
     this.ensureValidActiveKey();
     this.requestUpdate('collapsedKeys');
-    this.emit('lr-toggle', { key: entry.id, expanded: willExpand, node: entry.node });
-    this.announcements.announcePolite(
-      this.localize(willExpand ? 'orgChartBranchExpanded' : 'orgChartBranchCollapsed', undefined, {
-        name: entry.name,
-      }),
+    this.settled.after(
+      `branch:${id}`,
+      () => this.emit('lr-toggle', { key: entry.id, expanded: willExpand, node: entry.node }),
+      () => this.searchState.effectiveCollapsed.has(id) === willExpand
+        ? undefined
+        : this.localize(willExpand ? 'orgChartBranchExpanded' : 'orgChartBranchCollapsed', undefined, {
+            name: entry.name,
+          }),
     );
   }
 
@@ -899,9 +907,13 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (!entry || entry.disabled) return;
     this.activeKey = entry.id;
     this.selectedKey = entry.id;
-    this.emit('lr-select', { key: entry.id, node: entry.node });
-    this.announcements.announcePolite(
-      this.localize('orgChartNodeSelected', undefined, { name: entry.name }),
+    this.settled.after(
+      'selection',
+      () => this.emit('lr-select', { key: entry.id, node: entry.node }),
+      () => {
+        const selected = this.model.byId.get(this.selectedKey);
+        return selected && this.localize('orgChartNodeSelected', undefined, { name: selected.name });
+      },
     );
   }
 

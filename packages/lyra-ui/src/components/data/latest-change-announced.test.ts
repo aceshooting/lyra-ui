@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { elementUpdated, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sinkTexts } from '../../../test/announcements.js';
 import { captureReentrantUpdateWarning } from '../../../test/expected-lit-update.js';
 import '../lr-calendar.js';
@@ -67,5 +67,92 @@ describe('a change that its own listener replaces', () => {
     });
     expect(el.zoom).to.equal(1);
     expect(heard('Chart zoom 125')).to.equal(0);
+  });
+
+  it('is announced once by lr-calendar when a listener navigates back or opens the month view', async () => {
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2051-03-01" locale="en-US"></lr-calendar>`);
+    const button = (name: string): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part~="${name}-button"]`)!;
+    await elementUpdated(el);
+    el.addEventListener('lr-year-change', () => button('previous').click(), { once: true });
+    button('next').click();
+    await waitUntil(() => heard('205') > 0);
+    await settled();
+    expect(sinkTexts('polite').filter((text) => text.includes('205'))).to.deep.equal(['2051']);
+    el.addEventListener('lr-year-change', () => { el.view = 'month'; el.viewDate = '2065-07-01'; }, { once: true });
+    button('next').click();
+    await waitUntil(() => heard('2065') > 0);
+    await settled();
+    expect(sinkTexts('polite').filter((text) => text.includes('2065'))).to.deep.equal(['July 2065']);
+  });
+
+  it('is announced once by lr-flame-graph when a listener zooms away and back', async () => {
+    const data = { id: 'root', name: 'root', value: 100, children: [
+      { id: 'parse', name: 'parseAgain', value: 60, children: [{ id: 'scan', name: 'scanAgain', value: 40 }] },
+    ] };
+    const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph label="Profile" .data=${data} focused-id="scan"
+      .strings=${{ flameGraphZoomedAnnouncement: 'Zoomed {name}', flameGraphZoomResetAnnouncement: 'Back to {name}' }}></lr-flame-graph>`);
+    await el.updateComplete;
+    el.addEventListener('lr-frame-zoom', () => { el.resetZoom(); el.focusedId = 'parse'; }, { once: true });
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="breadcrumb-item"]')[1]!.click();
+    await waitUntil(() => heard('Zoomed parseAgain') > 0);
+    await settled();
+    expect(heard('Zoomed parseAgain')).to.equal(1);
+  });
+
+  it('is not announced by lr-log-viewer when a listener undoes it, from every control', async () => {
+    const entries = Array.from({ length: 80 }, (_, i) => ({ id: `e${i}`, message: `Line ${i}`, fields: { step: i } }));
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer label="Log" style="display:block;height:180px" .entries=${entries}
+      .strings=${{ logViewerFollowPaused: 'Follow off', logViewerFollowResumed: 'Follow on', logViewerDetailExpanded: 'Row open', logViewerDetailCollapsed: 'Row closed' }}></lr-log-viewer>`);
+    await el.updateComplete;
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part~="viewport"]')!;
+    const scrollTo = async (top: number): Promise<void> => {
+      viewport.scrollTop = top;
+      viewport.dispatchEvent(new Event('scroll'));
+      await settled();
+    };
+    const follows: boolean[] = [];
+    el.addEventListener('lr-follow-change', (event) => follows.push(event.detail.following));
+    await scrollTo(0);
+    el.addEventListener('lr-follow-change', () => { el.follow = false; }, { once: true });
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="jump-to-latest"]')!.click();
+    await settled();
+    expect(follows).to.deep.equal([true]);
+    expect([heard('Follow on'), heard('Follow off')]).to.deep.equal([0, 0]);
+
+    el.follow = true;
+    await el.updateComplete;
+    await scrollTo(viewport.scrollHeight);
+    el.addEventListener('lr-follow-change', () => { el.follow = true; }, { once: true });
+    await scrollTo(0);
+    expect(follows).to.deep.equal([true, false]);
+    expect([heard('Follow on'), heard('Follow off')]).to.deep.equal([0, 0]);
+
+    const expand = (): boolean => el.shadowRoot!.querySelector('[part~="expand-button"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    const rows: boolean[] = [];
+    el.addEventListener('lr-log-select', (event) => {
+      rows.push(event.detail.expanded);
+      if (rows.length === 1) expand();
+    });
+    expand();
+    await settled();
+    expect(rows).to.deep.equal([true, false]);
+    expect([heard('Row open'), heard('Row closed')]).to.deep.equal([0, 0]);
+  });
+
+  it('is announced by lr-org-chart as the branch and the person that show', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"
+      .nodes=${[{ id: 'a', name: 'Ada' }, { id: 'b', parentId: 'a', name: 'Bob' }, { id: 'c', parentId: 'a', name: 'Cy' }]}
+      .strings=${{ orgChartBranchCollapsed: 'Collapsed {name}', orgChartNodeSelected: 'Selected {name}' }}></lr-org-chart>`);
+    await el.updateComplete;
+    el.addEventListener('lr-toggle', () => { el.collapsedKeys = []; }, { once: true });
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="toggle"]')!.click();
+    await settled();
+    expect(heard('Collapsed Ada')).to.equal(0);
+    el.addEventListener('lr-select', () => { el.selectedKey = 'c'; }, { once: true });
+    el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="card"]')[1]!.click();
+    await waitUntil(() => heard('Selected Cy') > 0);
+    await settled();
+    expect([heard('Selected Bob'), heard('Selected Cy')]).to.deep.equal([0, 1]);
   });
 });

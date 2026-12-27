@@ -78,6 +78,9 @@ const DRAG_VELOCITY_IDLE_MS = 100;
 /** Precision used when deduplicating normalized detent values. */
 const DETENT_PRECISION = 10_000;
 
+/** Half the smallest step between two detents: values one step apart differ by a hair less than it. */
+const DETENT_TOLERANCE = 0.5 / DETENT_PRECISION;
+
 function roundDetent(value: number): number {
   return Math.round(value * DETENT_PRECISION) / DETENT_PRECISION;
 }
@@ -98,7 +101,7 @@ function finalizeDetents(rawValues: readonly number[]): readonly number[] {
   const unique: number[] = [];
   for (const entry of clamped) {
     const prev = unique[unique.length - 1];
-    if (prev !== undefined && Math.abs(entry - prev) < 1e-4) continue;
+    if (prev !== undefined && entry - prev < DETENT_TOLERANCE) continue;
     unique.push(entry);
     if (unique.length >= MAX_SHEET_DETENTS) break;
   }
@@ -239,7 +242,7 @@ export function resolveDragSnap(params: {
   if (velocity >= SNAP_VELOCITY_THRESHOLD) {
     let targetIndex = detents.length - 1;
     for (let index = 0; index < detents.length; index += 1) {
-      if (detents[index]! > current + 1e-4) {
+      if (detents[index]! > current + DETENT_TOLERANCE) {
         targetIndex = index;
         break;
       }
@@ -253,7 +256,7 @@ export function resolveDragSnap(params: {
   if (velocity <= -SNAP_VELOCITY_THRESHOLD) {
     let targetIndex = 0;
     for (let index = detents.length - 1; index >= 0; index -= 1) {
-      if (detents[index]! < current - 1e-4) {
+      if (detents[index]! < current - DETENT_TOLERANCE) {
         targetIndex = index;
         break;
       }

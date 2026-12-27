@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   blankNumberConverter,
@@ -202,6 +203,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private readonly helperSlot = nextId('sheet-helper');
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private readonly announcer = new AnnouncementSinkController(this);
+  private readonly settled = new SettledAnnouncements((message) => this.announcer.announcePolite(message));
   private readonly hostDescription = new HostDescriptionController(this, () => this.dialogEl);
   private readonly openRequest = new ModalOpenRequest();
   /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
@@ -705,10 +707,13 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   private notifySnapChange(index: number): void {
-    const detent = this._detents[index]!;
-    this.emit('lr-snap-change', { index, detent });
-    const size = this.formatLocaleNumber(detent, DETENT_PERCENT_FORMAT);
-    this.announcer.announcePolite(this.localize('sheetSnapped', undefined, { size }));
+    this.settled.after(
+      'size',
+      () => this.emit('lr-snap-change', { index, detent: this._detents[index]! }),
+      () => this.localize('sheetSnapped', undefined, {
+        size: this.formatLocaleNumber(this._detents[this.activeDetent]!, DETENT_PERCENT_FORMAT),
+      }),
+    );
   }
 
   private panelAnimationName(showing: boolean): string {

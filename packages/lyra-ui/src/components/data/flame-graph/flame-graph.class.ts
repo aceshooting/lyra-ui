@@ -3,6 +3,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -28,6 +29,7 @@ import {
   type FlameSummaryRow,
   type FlameTree,
   type FlameZoomView,
+  type LyraFlameFrameDetail,
   type LyraFlameGraphEventMap,
   type LyraFlameGraphMode,
   type LyraFlameNode,
@@ -205,6 +207,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   private pendingHoverLeave = false;
 
   private readonly announcer = new AnnouncementSinkController(this);
+  private readonly settled = new SettledAnnouncements((message) => this.announcer.announcePolite(message));
   private readonly paintFrame = new OwnedFrame(this);
   private stopDprWatch?: () => void;
   private stageWidth = 0;
@@ -326,10 +329,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (!tree) return;
     this.activeIndex = tree.rootIndex;
     if (wasZoomed) {
-      const root = tree.frames[tree.rootIndex]!;
-      this.emit('lr-frame-zoom', { id: null, frame: null });
-      if (normalizeLabel(this.focusedId) !== undefined) return;
-      this.announcer.announcePolite(this.localize('flameGraphZoomResetAnnouncement', undefined, { name: root.name }));
+      this.reportZoom(tree, null, null);
     }
   }
 
@@ -508,6 +508,22 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.announcer.announcePolite(message);
   }
 
+  /** Emits a zoom, then speaks the frame that the graph is zoomed to when every listener is done. */
+  private reportZoom(tree: FlameTree, id: string | null, detail: LyraFlameFrameDetail | null): void {
+    this.settled.after('zoom', () => this.emit('lr-frame-zoom', { id, frame: detail }), () => {
+      if (this.parsedDataRef !== this.data) return undefined;
+      const focusIndex = tree.byId.get(normalizeLabel(this.focusedId) ?? '') ?? tree.rootIndex;
+      const frame = tree.frames[focusIndex]!;
+      if (focusIndex === tree.rootIndex)
+        return this.localize('flameGraphZoomResetAnnouncement', undefined, { name: frame.name });
+      return this.localize('flameGraphZoomedAnnouncement', undefined, {
+        name: frame.name,
+        value: this.formatValue(frame.value),
+        share: this.formatShare(toFrameDetail(frame, tree.totalValue).share),
+      });
+    });
+  }
+
   private selectAndZoomFrame(tree: FlameTree, frame: FlameFrame): void {
     this.activeIndex = frame.index;
     const detail = toFrameDetail(frame, tree.totalValue);
@@ -517,24 +533,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (frame.index === tree.rootIndex) {
       if (currentFocusIndex !== tree.rootIndex || normalizeLabel(this.focusedId) !== undefined) {
         this.focusedId = undefined;
-        this.emit('lr-frame-zoom', { id: null, frame: null });
-        if (normalizeLabel(this.focusedId) !== undefined) return;
-        this.announcer.announcePolite(this.localize('flameGraphZoomResetAnnouncement', undefined, { name: frame.name }));
+        this.reportZoom(tree, null, null);
       }
       return;
     }
 
     if (currentFocusIndex !== frame.index) {
       this.focusedId = frame.id;
-      this.emit('lr-frame-zoom', { id: frame.id, frame: detail });
-      if (this.focusedId !== frame.id) return;
-      this.announcer.announcePolite(
-        this.localize('flameGraphZoomedAnnouncement', undefined, {
-          name: frame.name,
-          value: this.formatValue(frame.value),
-          share: this.formatShare(detail.share),
-        }),
-      );
+      this.reportZoom(tree, frame.id, detail);
     }
   }
 
@@ -547,16 +553,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (this.zoomView?.focusIndex === frame.index) return;
     const detail = toFrameDetail(frame, tree.totalValue);
     this.focusedId = frame.id;
-    this.emit('lr-frame-zoom', { id: frame.id, frame: detail });
-    // A listener that zoomed on has announced the newer frame already.
-    if (this.focusedId !== frame.id) return;
-    this.announcer.announcePolite(
-      this.localize('flameGraphZoomedAnnouncement', undefined, {
-        name: frame.name,
-        value: this.formatValue(frame.value),
-        share: this.formatShare(detail.share),
-      }),
-    );
+    this.reportZoom(tree, frame.id, detail);
   }
 
   private pointerCoords(

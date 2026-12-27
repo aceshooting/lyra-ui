@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { writeClipboardText } from '../../../internal/clipboard.js';
 import {
@@ -383,6 +384,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @state() private revision = 0;
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly settled = new SettledAnnouncements((message) => this.announcements.announcePolite(message));
   private readonly hostDescription = new HostDescriptionController(
     this,
     () => this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
@@ -396,8 +398,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     onLeaveTail: () => {
       this.follow = false;
       this.followPaused = true;
-      this.emit('lr-follow-change', { following: false });
-      this.announcements.announcePolite(this.localize('logViewerFollowPaused'));
+      this.reportFollow(false);
     },
   });
 
@@ -877,10 +878,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const wasFollowing = this.follow;
     this.follow = true;
     this.followPaused = false;
-    if (!wasFollowing) {
-      this.emit('lr-follow-change', { following: true });
-      this.announcements.announcePolite(this.localize('logViewerFollowResumed'));
-    }
+    if (!wasFollowing) this.reportFollow(true);
     this.scroller.scrollToTail();
     this.viewportElement?.focus({ preventScroll: true });
   };
@@ -992,15 +990,21 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.wrap = !this.wrap;
   };
 
+  private reportFollow(following: boolean): void {
+    this.settled.after(
+      'follow',
+      () => this.emit('lr-follow-change', { following }),
+      () => this.follow === following
+        ? this.localize(following ? 'logViewerFollowResumed' : 'logViewerFollowPaused')
+        : undefined,
+    );
+  }
+
   private readonly onFollowToggle = (): void => {
     const nextFollow = !this.follow;
     this.follow = nextFollow;
     this.followPaused = !nextFollow;
-    this.emit('lr-follow-change', { following: nextFollow });
-    if (this.follow !== nextFollow) return;
-    this.announcements.announcePolite(
-      this.localize(nextFollow ? 'logViewerFollowResumed' : 'logViewerFollowPaused'),
-    );
+    this.reportFollow(nextFollow);
   };
 
   private readonly onExportClick = (): void => {
@@ -1066,9 +1070,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.selectedIndex = index;
     this.focusedIndex = index;
     this.revision += 1;
-    this.emit('lr-log-select', { entry: record.entry, index, expanded });
-    this.announcements.announcePolite(
-      this.localize(expanded ? 'logViewerDetailExpanded' : 'logViewerDetailCollapsed'),
+    this.settled.after(
+      `row:${record.key}`,
+      () => this.emit('lr-log-select', { entry: record.entry, index, expanded }),
+      () => this.expandedKeys.has(record.key) === expanded
+        ? this.localize(expanded ? 'logViewerDetailExpanded' : 'logViewerDetailCollapsed')
+        : undefined,
     );
   }
 

@@ -32,6 +32,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './calendar.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import {
@@ -677,8 +678,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     if (!viewDate) return;
     this.viewDate = viewDate;
     this.focusedDate = viewDate;
-    this.emit('lr-year-change', { year, viewDate });
-    this.announcements.announcePolite(getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.viewStart.getFullYear()));
+    this.reportPeriod(() => this.emit('lr-year-change', { year, viewDate }));
   }
 
   private selectMonth(month: Date): void {
@@ -697,10 +697,16 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }, 'calendar-month-drill-down');
   }
 
+  /** Emits a change of the month or year on screen, then speaks the one that shows. */
+  private reportPeriod(emit: () => void): void {
+    this.settled.after('period', emit, () => this.view === 'year'
+      ? getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.viewStart.getFullYear())
+      : dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' }).format(this.viewStart));
+  }
+
   private commitMonth(viewDate: string): void {
     this.viewDate = viewDate;
-    this.emit('lr-month-change', { viewDate });
-    this.announcements.announcePolite(dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' }).format(this.viewStart));
+    this.reportPeriod(() => this.emit('lr-month-change', { viewDate }));
   }
   private selectDate(date: string): void {
     const parsed = parseISO(date);
@@ -812,6 +818,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   }
   private weekdays(): string[] { return weekdayLabels(this.normalizedFirstDayOfWeek, 'short', this.effectiveLocale); }
   private readonly announcements = new AnnouncementSinkController(this);
+  private readonly settled = new SettledAnnouncements((message) => this.announcements.announcePolite(message));
   private inputLimitMessage(): string {
     const limit = publicCollectionTruncation(this, 'events');
     return limit
