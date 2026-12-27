@@ -42,6 +42,22 @@ test('refuses callbacks whose promise the caller drops', () => {
   assert.deepEqual(lines("it('a', async () => {\n  withLocale(async () => { await fc.assert(p); });\n  await withLocale(async () => { await fc.assert(p); });\n});"), [2]);
 });
 
+test('refuses to await or return an array of promises that nothing joins', () => {
+  assert.deepEqual(lines("it('a', async () => {\n  await [fc.assert(p)];\n});\nit('b', () => {\n  return [fc.assert(p)];\n});"), [2, 5]);
+  assert.deepEqual(lines("it('a', async () => {\n  await values.map((value) => fc.assert(q(value)));\n  await Promise.all(values.map((value) => fc.assert(q(value))));\n});"), [2]);
+});
+
+test('follows a stored runner and a helper passed by name', () => {
+  assert.deepEqual(lines("const check = fc.assert;\nit('a', async () => {\n  check(p);\n  await check(p);\n});"), [3]);
+  const helper = 'function holds(p) { return fc.assert(p); }\n';
+  assert.deepEqual(lines(`${helper}it('a', async () => {\n  values.forEach(holds);\n  await values.map(holds);\n  await Promise.all(values.map(holds));\n});\nit('b', holds);`), [3, 4]);
+});
+
+test('accepts a stored promise only when the same block awaits it', () => {
+  assert.deepEqual(lines("it('a', async () => {\n  const run = fc.assert(p);\n  release();\n  await run;\n});"), []);
+  assert.deepEqual(lines("it('a', async () => {\n  const run = fc.assert(p);\n  if (ready) await run;\n});"), [2]);
+});
+
 test('every property of the repository is awaited', () => {
   const { files, failures } = checkAwaitedProperties();
   assert.ok(files > 200);
