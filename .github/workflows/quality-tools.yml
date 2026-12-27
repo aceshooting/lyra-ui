@@ -101,8 +101,8 @@ jobs:
     name: mutation testing (lyra-map)
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 3 * * 1'
     runs-on: ubuntu-latest
-    # About 4 minutes: the unit suite, then every Stryker mutant.
-    timeout-minutes: 15
+    # About 10 minutes: the unit suite, then every Stryker mutant of the configured modules.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

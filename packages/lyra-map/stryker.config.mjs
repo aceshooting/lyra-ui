@@ -7,6 +7,9 @@
 // (base-transform, complete-transform, worker-transform). Their mutants are template strings that only
 // a browser run observes, so a Node-tier score would mislead; the Chromium driver
 // (`pnpm test:browser`) guards them instead.
+// The scene modules are left out as well: with their 11,000 mutants a run takes hours. Test one of them after
+// a change to it, from the monorepo root:
+//   packages/lyra-map/node_modules/.bin/stryker run packages/lyra-map/stryker.config.mjs --mutate packages/lyra-map/src/scene/frame.mjs
 // Run from the monorepo root so the sandbox retains shared tooling and package-relative imports.
 export default {
   testRunner: 'tap',
@@ -27,8 +30,6 @@ export default {
   mutate: [
     'packages/lyra-map/src/vite.mjs',
     'packages/lyra-map/src/pmtiles.mjs',
-    'packages/lyra-map/src/scene/*.mjs',
-    '!packages/lyra-map/src/scene/index.mjs',
     'packages/lyra-map/scripts/prepared-mutations.mjs',
     'packages/lyra-map/scripts/feature-requirements.mjs',
     'packages/lyra-map/scripts/preparation-runtime.mjs',
