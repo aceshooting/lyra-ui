@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { LitElement } from 'lit';
+import { LitElement, type PropertyValues } from 'lit';
 import { FormAssociated } from './form-associated.js';
 import { tag } from './prefix.js';
 
@@ -27,4 +27,28 @@ it('names a missing required value on a control built on plain Lit, in English o
   expect(english.validationMessage).not.to.equal('Obligatoire');
   english.value = 'x';
   expect(english.validity.valid).to.equal(true);
+});
+
+it('applies a constraint derived in willUpdate without reentering the update on plain Lit', async () => {
+  class Field extends PlainField {
+    static override properties = { mode: {}, pattern: {} };
+    declare mode: string;
+    declare pattern: string;
+    updates = 0;
+
+    protected override willUpdate(changed: PropertyValues): void {
+      super.willUpdate(changed);
+      this.updates++;
+      if (changed.has('mode')) this.pattern = this.mode;
+    }
+  }
+  customElements.define(tag('demo-plain-constraint'), Field);
+  const form = await fixture<HTMLFormElement>(html`<form></form>`);
+  const field = new Field();
+  form.append(field);
+  await field.updateComplete;
+  const before = field.updates;
+  field.mode = 'x';
+  await field.updateComplete;
+  expect([field.pattern, field.updates - before]).to.deep.equal(['x', 1]);
 });

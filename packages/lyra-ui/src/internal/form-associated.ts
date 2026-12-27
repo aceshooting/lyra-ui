@@ -1128,9 +1128,13 @@ export function FormAssociated<
     protected override performUpdate(): void {
       const element = this as unknown as LyraElement;
       const hydrating = element.hydratingServerShadow === true && !this.hasUpdated;
+      // Plain Lit has no perform flag. A derived constraint in willUpdate belongs to this render.
+      const applying = this.applyingConstraint;
+      if (element._lf === undefined) this.applyingConstraint = true;
       try {
         super.performUpdate();
       } finally {
+        this.applyingConstraint = applying;
         this.constraintsStale = false;
       }
       // While the update hydrated server markup, a native control kept what the visitor entered.

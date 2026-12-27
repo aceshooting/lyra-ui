@@ -1103,6 +1103,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     );
   }
 
+  // Date constraints read the host directly. Keep the chosen day and week start in one update.
+  protected override get validityFollowsRender(): boolean {
+    return false;
+  }
+
   protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});

@@ -1,6 +1,7 @@
 import { expect, fixture } from '@open-wc/testing';
 import '../lr-chat-composer.js';
 import '../lr-code-editor.js';
+import '../lr-date-input.js';
 import '../lr-date-time-input.js';
 import '../lr-duration-input.js';
 import '../lr-editable.js';
@@ -200,6 +201,18 @@ it('lr-input: a reconnect applies a pattern written while it was disconnected', 
   form.append(el);
   expect(form.checkValidity()).to.equal(false);
 });
+
+for (const [property, value] of [['today', '2026-03-16'], ['disabledDates', []]] as const) {
+  it(`lr-date-input keeps the selected day in the week when ${property} changes before the week start`, async () => {
+    const { form, el } = await mount('<lr-date-input name="x" label="X" granularity="week" first-day-of-week="mon"></lr-date-input>');
+    el.value = '2026-03-16';
+    el[property] = value;
+    el['firstDayOfWeek'] = 'thu';
+    await el.updateComplete;
+    const week = '2026-03-12/2026-03-18';
+    expect([el.value, new FormData(form).get('x')]).to.deep.equal([week, week]);
+  });
+}
 
 it('lr-slider keeps the fraction of a value assigned before its range and step in a form', async () => {
   const { form, el } = await mount('<lr-slider name="x" label="X"></lr-slider>');
