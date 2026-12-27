@@ -1104,8 +1104,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private onReady(event: Event): void {
     const detail = (event as CustomEvent<LyraGenReady>).detail;
     const { view } = this;
-    // The canvas was emptied or got its next revision, and the element only has to render it.
-    if (!view || (detail?.surfaceId === view.surfaceId && detail.revision < view.revision)) return;
+    // The canvas was emptied or got its next revision or another surface, and the element only has to render it.
+    if (!view || (detail && (detail.surfaceId !== view.surfaceId || detail.revision < view.revision))) return;
     this.focusLink.noteReady(detail, this.liveView);
     if (this.withMetrics && this.renderStarted !== undefined) {
       const ms = Math.max(0, performance.now() - this.renderStarted);

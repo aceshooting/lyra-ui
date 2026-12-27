@@ -164,6 +164,24 @@ describe('lr-live-chat failures', () => {
     expect(spoken).to.deep.equal([1, 1, 0]);
   });
 
+  it('a dashboard that is ready after another one replaced it reports nothing for the new one', async () => {
+    const next = { type: 'dashboard', title: 'Second', view: { ...view('Second'), surfaceId: 'other' } } as LiveWireEvent;
+    const element = await server([[dashboard('First'), ...answer], [next, ...answer]], { withMetrics: true });
+    const spoken = (title: string): number => sinkTexts().filter(text => text === `Dashboard updated: ${title}`).length;
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => spoken('First') === 1, 'the first dashboard is announced');
+    let late = 0;
+    element.addEventListener('lr-live-dashboard', () => {
+      late += 1;
+      element.liveView!.dispatchEvent(new CustomEvent('lr-gen-ready', { detail: { surfaceId: 'live', revision: 1 }, bubbles: true, composed: true }));
+    });
+    const before = spoken('Second');
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => spoken('Second') > before, 'the second dashboard is announced');
+    await settle(3);
+    expect([late, spoken('Second') - before]).to.deep.equal([1, 1]);
+  });
+
   it('passes on what a turn cost', async () => {
     const element = await server([[{ ...doneEvent('Q', 'Fine.'), costUsd: 0.25 } as LiveWireEvent]]);
     expect((await sendAndWait(element, 'Q')).detail.costUsd).to.equal(0.25);

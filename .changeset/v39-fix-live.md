@@ -55,7 +55,7 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - A server answers a model it is configured with but leaves out of a `/config` list with `modelsTruncated: true`; the protocol now says so.
 - The Rust file store and the starter's JSON store keep their limit when stored conversations cannot be listed or removed: the new conversation is refused and not kept, and that costs no stored one. A further turn of a stored conversation needs no room. Dropped conversations that a crash leaves behind are deleted at the next start.
 - `<lr-live-chat>`: the question whether to delete a conversation no longer stays open when the element leaves the page or gets another history while that dialog loads.
-- `<lr-live-chat with-metrics>`: a dashboard that is ready while the canvas is emptied no longer shows its render time or announces itself.
+- `<lr-live-chat with-metrics>`: a dashboard that is ready while the canvas is emptied, or while another dashboard replaces it, no longer shows its render time or announces itself.
 - `GET /history/:id/export` answers 404 for an unknown conversation also without `identify`, as `GET /history/:id` does. Before, it answered 200 with an empty list.
 - The protocol and the Rust server allow 200 providers instead of 32. `GET /config` of the TypeScript server lists at most 200 and keeps the default one.
 - `GET /config` leaves out a provider or model whose id is empty or longer than 200 characters. Before, it was offered, and every chat request that named it was refused.
