@@ -16,6 +16,15 @@ import '../../lr-search-query-input.js';
 import '../../lr-known-date.js';
 import '../../lr-tree-select.js';
 import '../../lr-locale-picker.js';
+import '../../lr-time-input.js';
+import '../../lr-date-time-input.js';
+import '../../lr-period-picker.js';
+import '../../lr-country-picker.js';
+import '../../lr-currency-picker.js';
+import '../../lr-time-zone-picker.js';
+import '../../lr-model-select.js';
+import '../../lr-voice-picker.js';
+import '../../lr-otp-input.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition } from '../../lr-filter-bar.js';
 
 const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
@@ -76,16 +85,25 @@ describe('lr-filter-bar control height and font tokens', () => {
 
   it('sizes every kind of text field in a custom filter and keeps their tiers while unset', async () => {
     const names = ['input', 'number-input', 'textarea', 'token-input', 'phone-input', 'search-query-input', 'known-date',
-      'select', 'combobox', 'date-input', 'tree-select', 'locale-picker'];
+      'select', 'combobox', 'date-input', 'tree-select', 'locale-picker', 'time-input', 'date-time-input', 'period-picker',
+      'country-picker', 'currency-picker', 'time-zone-picker', 'model-select', 'voice-picker', 'otp-input'];
     const definition = [{
       filterId: 'own', label: 'Own', type: 'custom', custom: {
         render: () => html`<div>${names.map(markup)}</div>`,
         adapter: { valueFromEvent: () => '', isEmpty: () => true, clearValue: '' },
       },
     }] as unknown as LyraFilterBarFilterDefinition[];
-    const markup = (name: string) => unsafeHTML(`<lr-${name} size="s" label="${name}"${name === 'locale-picker' ? ' without-flags' : ''}></lr-${name}>`);
-    const field = (control: Element): Element | null | undefined => control.shadowRoot?.querySelector(
-      /select|picker/.test(control.localName) ? '[part~="trigger"]' : control.localName === 'lr-known-date' ? '[part~="field-input"]' : 'input:not([type="hidden"]), textarea');
+    const markup = (name: string) => unsafeHTML(`<lr-${name}${name === 'period-picker' ? ' aria-label' : ' size="s" label'}="${name}"${name === 'locale-picker' ? ' without-flags' : ''}></lr-${name}>`);
+    // The visible text of the field; some controls are composed of another Lyra field.
+    const field = (control: Element): Element | null | undefined => {
+      const root = control.shadowRoot;
+      if (/date-time|country|currency|time-zone/.test(control.localName)) {
+        const inner = root?.querySelector('lr-combobox, lr-select, lr-date-input');
+        return inner && field(inner);
+      }
+      return root?.querySelector(/select|picker/.test(control.localName) ? '[part~="trigger"], [part="combobox"]' : control.localName === 'lr-known-date' ? '[part~="field-input"]'
+        : /otp|time-input/.test(control.localName) ? '[part~="segment"]' : 'input:not([type="hidden"]), textarea');
+    };
     const sizes = async (style: string): Promise<Record<string, string>> => {
       const el = await fixture<LyraFilterBar>(html`<lr-filter-bar style=${style} .filters=${definition}></lr-filter-bar>`);
       const all = (): HTMLElement[] => names.map((name) => el.shadowRoot!.querySelector<HTMLElement>(`lr-${name}`)!);

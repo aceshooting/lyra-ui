@@ -45,7 +45,7 @@ export const styles: CSSResultGroup = [
       display: block;
       --_lr-combobox-trigger-padding: var(--lr-form-control-padding-block) var(--lr-space-s);
       --_lr-combobox-trigger-min-height: var(--lr-form-control-height);
-      --_lr-combobox-font-size: var(--lr-form-control-font-size);
+      --_lr-combobox-font-size: var(--_lr-field-font-size, var(--lr-form-control-font-size));
       --_lr-combobox-tag-padding: var(--lr-size-0-1rem) var(--lr-size-0-4rem);
       --_lr-combobox-tag-font-size: var(--lr-font-size-sm);
       --_lr-combobox-expand-size: min(

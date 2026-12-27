@@ -41,7 +41,7 @@ export const styles: CSSResultGroup = [
       --_lr-select-trigger-padding: var(--lr-form-control-padding-block)
         var(--lr-form-control-padding-inline);
       --_lr-select-trigger-min-height: var(--lr-form-control-height);
-      --_lr-select-font-size: var(--lr-form-control-font-size);
+      --_lr-select-font-size: var(--_lr-field-font-size, var(--lr-form-control-font-size));
       --_lr-select-expand-size: min(
         var(--lr-size-1-75rem),
         max(0px, calc(var(--lr-form-control-height) - 2 * var(--lr-form-control-padding-block) - 2 * var(--lr-border-width-thin)))

@@ -51,3 +51,4 @@
 - `lr-flow-canvas`: a pan, node drag or connection drag ends when the content of a node stops the release event, or when the mouse moves with no button pressed.
 - `lr-dashboard-grid`: a cell press or resize that does not hold the pointer ends when the window loses focus.
 - Rows with a `NaN` key keep their elements when the list around them renders again.
+- `lr-filter-bar`: `--lr-filter-bar-control-font-size` also sizes `lr-time-input`, `lr-date-time-input`, `lr-period-picker`, `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select`, `lr-voice-picker` and `lr-otp-input` in a custom filter.

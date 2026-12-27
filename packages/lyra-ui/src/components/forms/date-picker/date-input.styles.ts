@@ -22,7 +22,7 @@ export const styles: CSSResultGroup = [css`
     display: block;
     --_lr-date-input-padding-block: var(--lr-form-control-padding-block);
     --_lr-date-input-padding-inline: var(--lr-form-control-padding-inline);
-    --_lr-date-input-font-size: var(--lr-form-control-font-size);
+    --_lr-date-input-font-size: var(--_lr-field-font-size, var(--lr-form-control-font-size));
     --_lr-date-input-gap: var(--lr-space-xs);
     --_lr-date-input-radius: var(--lr-form-control-radius);
     /* Fill/border pair swapped per appearance, as in lr-input/lr-textarea/lr-otp-input/

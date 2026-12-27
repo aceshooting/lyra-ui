@@ -83,7 +83,7 @@ export const styles: CSSResultGroup = [css`
     justify-content: space-between;
     min-inline-size: min(100%, var(--lr-period-picker-trigger-min-inline-size, var(--lr-size-8rem)));
     padding: var(--lr-space-xs) var(--lr-space-s);
-    font-size: var(--lr-period-picker-trigger-font-size, inherit);
+    font-size: var(--lr-period-picker-trigger-font-size, var(--_lr-field-font-size, inherit));
     font-weight: var(--lr-period-picker-trigger-font-weight, var(--lr-font-weight-semibold));
   }
 

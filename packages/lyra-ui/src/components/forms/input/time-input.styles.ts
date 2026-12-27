@@ -68,7 +68,7 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-time-input-fill, var(--_lr-time-input-fill-default));
     color: var(--lr-time-input-color, var(--_lr-time-input-color-default));
     font: inherit;
-    font-size: var(--lr-form-control-font-size);
+    font-size: var(--_lr-field-font-size, var(--lr-form-control-font-size));
   }
 `,
   formControlAppearance,

@@ -13,7 +13,7 @@ export const inputFrame = css`
     display: block;
     --_lr-input-padding-block-default: var(--lr-form-control-padding-block);
     --_lr-input-padding-inline-default: var(--lr-form-control-padding-inline);
-    --_lr-input-font-size-default: var(--lr-form-control-font-size);
+    --_lr-input-font-size-default: var(--_lr-field-font-size, var(--lr-form-control-font-size));
     --_lr-input-control-min-height-default: var(--lr-form-control-height);
     --_lr-input-gap-default: var(--lr-space-xs);
     --_lr-input-radius-default: var(--lr-form-control-radius);

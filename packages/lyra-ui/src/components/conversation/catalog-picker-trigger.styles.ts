@@ -144,7 +144,7 @@ export function catalogPickerStyles(
       --_lr-picker-trigger-padding: var(--lr-form-control-padding-block)
         var(--lr-form-control-padding-inline);
       --_lr-picker-trigger-min-height: var(--lr-form-control-height);
-      --_lr-picker-font-size: var(--lr-form-control-font-size);
+      --_lr-picker-font-size: var(--_lr-field-font-size, var(--lr-form-control-font-size));
       --_lr-picker-expand-size: var(--lr-size-1-75rem);
       --_lr-picker-gap-default: var(--lr-space-xs);
       --_lr-picker-radius-default: var(--lr-form-control-radius);
