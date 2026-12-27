@@ -194,8 +194,16 @@ export class SelectLifecycleController {
       this.sel.flushOptionRefresh();
     }
     this.sel.updateValidity();
-    if (this.host.hasUpdated && this.host.open) {
-      queueMicrotask(() => this.reconnectOpenPopup());
+    if (this.host.hasUpdated) {
+      const { open } = this.host;
+      queueMicrotask(() => {
+        // Nothing reported a change of the options while they were out of the document.
+        if (this.host.isConnected) {
+          this.sel.adornments.clear();
+          this.sel.flushOptionRefresh();
+        }
+        if (open) this.reconnectOpenPopup();
+      });
     }
   }
 

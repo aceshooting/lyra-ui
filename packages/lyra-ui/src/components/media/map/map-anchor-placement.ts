@@ -157,6 +157,7 @@ export class MapAnchorPlacement {
 
   /** Re-checks registered children and lets newly assigned ones, or ones inside an assigned wrapper, attach. */
   onChildrenChange = (event: Event): void => {
+    // The target, not this map's own slot: an anchor forwarded into a wrapper is assigned only there.
     const refresh = (node: Element): void => { (node as Partial<MapAnchorChild>)[MAP_ANCHOR_SEAM]?.('refresh'); };
     this.childSet.forEach(refresh);
     for (const node of (event.target as HTMLSlotElement).assignedElements({ flatten: true })) {

@@ -54,6 +54,39 @@ for (const kind of ['select', 'combobox']) {
         outer.attachShadow({ mode: 'open' }).append(wrapper);
         return outer;
       }, 'Two,Plain'));
+
+    for (const multiple of [false, true]) {
+      it(`shows the current text of the selected option while closed${multiple ? ', with several values' : ''}`, async () => {
+        const root = await fixture<HTMLElement>(`<div><lr-${kind} label="Choice"${multiple ? ' multiple' : ''}>
+          <lr-option value="a" selected>One</lr-option></lr-${kind}></div>`);
+        const field = root.firstElementChild as Field;
+        const shown = (): string | undefined => {
+          const display = field.shadowRoot!.querySelector<HTMLInputElement>(
+            multiple ? '[part~="tag-label"]' : kind === 'select' ? '[part~="display-input"]' : 'input');
+          return (display?.value ?? display?.textContent ?? undefined)?.trim();
+        };
+        await waitUntil(() => shown() === 'One', `shows ${shown()}`);
+        field.remove();
+        field.querySelector('lr-option')!.firstChild!.nodeValue = 'Two';
+        root.append(field);
+        await waitUntil(() => shown() === 'Two', 'the changed text');
+      });
+    }
+
+    if (kind === 'select') it('lists the current start content of its options', async () => {
+      const root = await fixture<HTMLElement>(`<div><lr-${kind} label="Choice">
+        <lr-option value="a"><span slot="start">1</span>One</lr-option></lr-${kind}></div>`);
+      const field = root.firstElementChild as Field;
+      const start = (): string | undefined => field.shadowRoot!.querySelector('[part~="option-start"]')?.textContent?.trim();
+      field.open = true;
+      await waitUntil(() => start() === '1', 'the first content');
+      field.remove();
+      field.querySelector('[slot="start"]')!.firstChild!.nodeValue = '2';
+      root.append(field);
+      await field.updateComplete;
+      field.open = true;
+      await waitUntil(() => start() === '2', 'the changed content');
+    });
   });
 }
 

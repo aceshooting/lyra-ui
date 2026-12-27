@@ -37,6 +37,19 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     setMapFeatureImporter(loadMapAnchorRuntime);
   });
 
+  it('attaches an anchor that a slot added to its wrapper forwards', async () => {
+    const { map } = await mountMap();
+    const outer = document.createElement('div');
+    map.replaceWith(outer);
+    outer.attachShadow({ mode: 'open' }).append(map);
+    const holder = document.createElement('div'); holder.slot = 'anchors';
+    map.append(holder);
+    await waitUntil(() => map.shadowRoot!.querySelector('slot[name="anchors"]') !== null, 'the anchors slot');
+    const anchor = addAnchor(outer);
+    holder.append(document.createElement('slot'));
+    await placed(anchor);
+  });
+
   it('creates its slot for initial and later anchors and removes it after the final assignment leaves', async () => {
     expectDevWarning('lyra-map-anchor-unattached:slot');
     let initial: LyraMapAnchor | undefined;

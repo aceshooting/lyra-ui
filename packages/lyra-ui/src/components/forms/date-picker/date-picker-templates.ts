@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { assignedConsumerNodes } from '../../../internal/slot-content.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { isoWeekNumber } from '../../../internal/calendar-date.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -64,7 +65,7 @@ export interface DatePickerDelegationHost {
   readonly setRangePreview: (date: Date | null) => void;
   readonly selectDate: (date: Date) => void;
   readonly onDayFocus: (date: Date) => void;
-  readonly onDaySlotChange: (event: Event) => void;
+  readonly onDaySlotChange: (slot: HTMLSlotElement) => void;
   readonly selectWeekRow: (week: readonly Date[]) => void;
   readonly pickViewItem: (date: Date) => void;
   readonly onViewItemFocus: (date: Date) => void;
@@ -168,10 +169,10 @@ export function installDatePickerDelegation(
   }, true);
 
   root.addEventListener('slotchange', (event) => {
-    const target = event.target as HTMLSlotElement | null;
-    if (target && target.localName === 'slot' && target.name.startsWith('day-')) {
-      getHost().onDaySlotChange(event);
-    }
+    // A change of a slot that a wrapper forwards has that slot as its target.
+    const slot = event.composedPath().find((node): node is HTMLSlotElement =>
+      (node as Element).localName === 'slot' && (node as Element).getRootNode() === root);
+    if (slot?.name.startsWith('day-')) getHost().onDaySlotChange(slot);
   });
 }
 
@@ -219,10 +220,9 @@ export class DatePickerDaySlotTracker {
     return true;
   }
 
-  onSlotChange(event: Event): void {
-    const slot = event.target as HTMLSlotElement;
+  onSlotChange(slot: HTMLSlotElement): void {
     const iso = slot.name.slice('day-'.length);
-    const filled = slot.assignedNodes().length > 0;
+    const filled = assignedConsumerNodes(slot).length > 0;
     if (filled === this.slottedDays.has(iso)) return;
     if (filled) this.slottedDays.add(iso);
     else this.slottedDays.delete(iso);

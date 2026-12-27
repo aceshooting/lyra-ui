@@ -1,5 +1,6 @@
 import { tag } from './prefix.js';
 import { attributeOf } from './safe-dom-read.js';
+import { isSlotElement } from './slot-content.js';
 
 /**
  * Whether `element` paints nothing while staying in the accessibility tree (or is hidden
@@ -26,20 +27,23 @@ function isVisuallyHidden(element: Element): boolean {
 
 /**
  * Whether the host's default slot carries exactly one visible element and no text, i.e. an
- * icon-only label. Visually hidden siblings (an `.sr-only` name) do not count as content.
+ * icon-only label. Visually hidden siblings (an `.sr-only` name) do not count as content. A slot that
+ * a wrapper forwards counts as what it shows, its fallback included.
  * Reads light DOM defensively so server-only adapters without `children` answer `false`.
  */
 export function hasIconOnlyDefaultContent(host: Element): boolean {
-  const childElements = (host as unknown as { children?: HTMLCollection }).children;
-  const elements = (childElements ? Array.from(childElements) : [])
-    .filter((element) => !attributeOf(element, 'slot'))
+  const { childNodes, children } = host as unknown as { childNodes?: ArrayLike<Node>; children?: ArrayLike<Node> };
+  const content = Array.from(childNodes ?? children ?? [])
+    .filter((node) => node.nodeType === 3 || (node.nodeType === 1 && !attributeOf(node, 'slot')))
+    .flatMap((node): Node[] => isSlotElement(node) ? node.assignedNodes({ flatten: true }) : [node]);
+  const elements = content
+    .filter((node): node is Element => node.nodeType === 1)
     // A visually hidden label names the action for assistive technology and paints nothing, so
     // counting it as content made an icon+`.sr-only` control render as a wide labelled one with a
     // blank second column. It is invisible content; the icon-only treatment applies.
     .filter((element) => !isVisuallyHidden(element));
   if (elements.length !== 1) return false;
-  const childNodes = (host as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
-  const directText = (childNodes ? Array.from(childNodes) : [])
+  const directText = content
     .filter((node) => node.nodeType === 3)
     .map((node) => node.textContent ?? '')
     .join('')

@@ -76,6 +76,9 @@
 - `lr-color-picker`: a panel that cannot be placed after `lr-show` closes with `lr-hide` and `lr-after-hide`.
 - `lr-select`, `lr-combobox`: a change of content that a wrapper forwards into an `lr-option` no longer empties the list. In Safari a change of the text was enough.
 - `lr-accordion`, `lr-avatar-group`, `lr-chip-group`, `lr-dropdown`, `lr-icon-button`, `lr-menu`, `lr-menu-item`, `lr-popover`, `lr-responsive-panel`, `lr-source-list`, `lr-tooltip`: children stay known when a wrapper forwards content into them, or forwards them through more than one slot, and that content changes.
+- `lr-date-picker`, `lr-date-input`: a day follows content that a wrapper forwards into it, and has its plain name again when that content leaves.
+- `lr-button`, `lr-toggle`: a text that a wrapper forwards no longer gets the layout of a single icon.
+- `lr-select`: text and start or end content of an option that changed while the field was out of the document is shown when it is back, also while the list is closed.
 - `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.
 - Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.

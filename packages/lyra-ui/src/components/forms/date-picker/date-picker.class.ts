@@ -690,7 +690,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       presets: this.presets, setRangePreview: (d) => { this.rangePreview = d; },
       selectDate: (d) => selectDatePickerDay(this.selectionHost(), d),
       onDayFocus: (d) => this.onDayFocus(d),
-      onDaySlotChange: (event) => this.daySlots.onSlotChange(event),
+      onDaySlotChange: (slot) => this.daySlots.onSlotChange(slot),
       selectWeekRow: (w) => selectDatePickerWeekRow(this.selectionHost(), w),
       pickViewItem: (d) => this.pickViewItem(d),
       onViewItemFocus: (d) => this.onViewItemFocus(d),
