@@ -6,11 +6,18 @@ import { containerHost, noticeText } from '../../../internal/layout-fragments.st
 export const styles = css`
   :host {
     ${containerHost}
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='actions'],
+  [part~='cancel'],
+  [part~='retry'],
+  [part~='run'],
+  [part~='run-row'],
+  [part~='run-trigger'] {
     --_lr-sp-bg: var(--lr-subagent-panel-bg, var(--lr-color-surface));
     --_lr-sp-border: var(--lr-subagent-panel-border-color, var(--lr-color-border));
-    --_lr-sp-hover-bg: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
     --_lr-sp-active-bg: ${activeFill('var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised))')};
-    --_lr-sp-selected-border: var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
   }
   [part='list'], .navigation-children { display: flex; flex-direction: column; gap: var(--lr-space-xs); margin: 0; padding: 0; list-style: none; }
   .navigation-children { margin-block-start: var(--lr-space-xs); }
@@ -27,7 +34,7 @@ export const styles = css`
      controls query the remaining row allocation rather than the unindented panel width. */
   [part~='run'] { margin-inline-start: min(calc(var(--lr-subagent-depth, 0) * var(--lr-space-l)), max(0px, calc(100% - var(--lr-size-12rem)))); container-type: inline-size; contain-intrinsic-inline-size: var(--lr-size-12rem); border: var(--lr-border-width-thin) solid var(--_lr-sp-border); border-radius: var(--lr-subagent-panel-radius, var(--lr-radius)); overflow: hidden; }
   [part~='run-selected'] {
-    border-color: var(--_lr-sp-selected-border);
+    border-color: var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
   }
   [part='run-row'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   [part='run-trigger'] {
@@ -40,7 +47,7 @@ export const styles = css`
      hover, so the resting hook could not be used coherently on its own. The fallback is the
      pre-existing token, so an unretuned panel paints exactly as before. */
   [part='run-trigger']:hover {
-    background: var(--_lr-sp-hover-bg);
+    background: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
   }
   /* Pressed is the hover tint pushed a further --lr-color-mix-active toward --lr-color-mix-partner,
      which follows the text colour -- a distinctly deeper step in both light and dark themes. It
@@ -66,7 +73,7 @@ export const styles = css`
   [part='actions'] { display: flex; }
   [part='cancel'], [part='retry'] {
     --_lr-agent-action-fill: var(--_lr-sp-bg);
-    --_lr-agent-action-hover-base: var(--_lr-sp-hover-bg);
+    --_lr-agent-action-hover-base: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
     --_lr-agent-action-separator-color: var(--_lr-sp-border);
     --_lr-agent-action-padding-inline: var(--lr-space-xs);
   }
@@ -95,7 +102,7 @@ export const styles = css`
      selected row keeps an inline-start rule in the same token. Logical, so it mirrors under RTL.
      MUST stay after the plain rule above: both are equal-specificity. */
   :host([frame="plain"]) [part~='run-selected'] {
-    border-inline-start: var(--lr-border-width-thick) solid var(--_lr-sp-selected-border);
+    border-inline-start: var(--lr-border-width-thick) solid var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
   }
   /* no-hover-state: the run row is a roving-focus treeitem that only takes focus from the keyboard
      or by script; its pointer target is [part='run-trigger'], which carries the hover. Inset so the

@@ -10,12 +10,17 @@ export const styles = css`
     --_lr-accordion-item-show-duration: var(--lr-duration-base);
     --_lr-accordion-item-hide-duration: var(--lr-duration-base);
     --_lr-accordion-item-easing: var(--lr-easing-standard);
-    --_lr-ai-spacing: var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing));
-    --_lr-ai-hide: var(--_lr-motion-duration, var(--hide-duration, var(--lr-accordion-item-hide-duration, var(--_lr-accordion-item-hide-duration))));
-    --_lr-ai-show: var(--_lr-motion-duration, var(--show-duration, var(--lr-accordion-item-show-duration, var(--_lr-accordion-item-show-duration))));
-    --_lr-ai-ease: var(--easing, var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing)));
     ${blockHost}
     color: var(--lr-color-text);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="button"],
+  [part~="content"],
+  [part~="icon"],
+  [part~="panel"] {
+    --_lr-ai-spacing: var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing));
+    --_lr-ai-ease: var(--easing, var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing)));
   }
   /* Outlined is the base surface, so an unknown appearance falls back to it as lr-accordion does. */
   [part~="accordion-item"] {
@@ -109,7 +114,7 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     color: var(--lr-color-text-quiet);
-    transition: var(--_lr-motion-animation, rotate var(--_lr-ai-hide) var(--_lr-ai-ease));
+    transition: var(--_lr-motion-animation, rotate var(--_lr-motion-duration, var(--hide-duration, var(--lr-accordion-item-hide-duration, var(--_lr-accordion-item-hide-duration)))) var(--_lr-ai-ease));
   }
   [part~="accordion-item"][data-icon-placement="start"] [part~="icon"] {
     order: -1;
@@ -127,7 +132,7 @@ export const styles = css`
   }
   :host([expanded]) [part~="icon"] {
     rotate: 90deg;
-    transition: var(--_lr-motion-animation, rotate var(--_lr-ai-show) var(--_lr-ai-ease));
+    transition: var(--_lr-motion-animation, rotate var(--_lr-motion-duration, var(--show-duration, var(--lr-accordion-item-show-duration, var(--_lr-accordion-item-show-duration)))) var(--_lr-ai-ease));
   }
   :host([expanded]:dir(rtl)) [part~="icon"] {
     rotate: -90deg;
@@ -140,8 +145,8 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     transition: var(
       --_lr-motion-animation,
-      grid-template-rows var(--_lr-ai-hide) var(--_lr-ai-ease),
-      opacity var(--_lr-ai-hide) var(--_lr-ai-ease)
+      grid-template-rows var(--_lr-motion-duration, var(--hide-duration, var(--lr-accordion-item-hide-duration, var(--_lr-accordion-item-hide-duration)))) var(--_lr-ai-ease),
+      opacity var(--_lr-motion-duration, var(--hide-duration, var(--lr-accordion-item-hide-duration, var(--_lr-accordion-item-hide-duration)))) var(--_lr-ai-ease)
     );
   }
   :host([expanded]) [part~="panel"] {
@@ -149,8 +154,8 @@ export const styles = css`
     opacity: 1;
     transition: var(
       --_lr-motion-animation,
-      grid-template-rows var(--_lr-ai-show) var(--_lr-ai-ease),
-      opacity var(--_lr-ai-show) var(--_lr-ai-ease)
+      grid-template-rows var(--_lr-motion-duration, var(--show-duration, var(--lr-accordion-item-show-duration, var(--_lr-accordion-item-show-duration)))) var(--_lr-ai-ease),
+      opacity var(--_lr-motion-duration, var(--show-duration, var(--lr-accordion-item-show-duration, var(--_lr-accordion-item-show-duration)))) var(--_lr-ai-ease)
     );
   }
   .panel-clip {

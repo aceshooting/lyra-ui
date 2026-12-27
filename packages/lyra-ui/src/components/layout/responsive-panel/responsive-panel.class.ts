@@ -505,7 +505,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     if (this.mode !== 'auto') return;
     this.allocationFrame.schedule(() => {
       const width = this.allocationInlineSize ?? this.offsetWidth;
-      if (width > 0) this.applyMeasuredInlineSize(width);
+      if (width > 0) this.updateBrowserDerivedState(() => this.applyMeasuredInlineSize(width));
     });
   }
 
@@ -517,7 +517,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     }
     if (this.allocationInlineSize === size) return;
     this.allocationInlineSize = size;
-    this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
+    // A size can arrive while the hydration code still loads; it applies right after that render.
+    this.allocationFrame.schedule(() => this.updateBrowserDerivedState(() => this.applyMeasuredInlineSize(size)));
   }
 
   private queueOwnerMicrotask(callback: VoidFunction): void {

@@ -10,14 +10,15 @@ export const styles = css`
        --shadow-color and --shadow-size cssprops (see the class JSDoc), resolved once here so each
        edge-shadow rule below reads one value instead of repeating the three-level fallback chain
        -- the same indirection lr-split-panel and lr-dock-panel use. */
+    --_lr-scroller-ring-room: ${focusRingRoom};
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="end-shadow"],
+  [part~="start-shadow"] {
     --_lr-scroller-effective-shadow-color: var(
       --lr-scroller-shadow-color,
       var(--shadow-color, var(--lr-color-surface))
-    );
-    --_lr-scroller-ring-room: ${focusRingRoom};
-    --_lr-scroller-effective-shadow-size: var(
-      --lr-scroller-shadow-size,
-      var(--shadow-size, var(--lr-size-2rem))
     );
   }
 
@@ -87,7 +88,7 @@ export const styles = css`
     position: absolute;
     z-index: var(--lr-layer-content);
     inset-block: 0;
-    inline-size: var(--_lr-scroller-effective-shadow-size);
+    inline-size: var(--lr-scroller-shadow-size, var(--shadow-size, var(--lr-size-2rem)));
     pointer-events: none;
   }
   [part="start-shadow"] {
@@ -157,7 +158,7 @@ export const styles = css`
   :host([orientation="vertical"]) [part="end-shadow"] {
     inset-inline: 0;
     inline-size: auto;
-    block-size: var(--_lr-scroller-effective-shadow-size);
+    block-size: var(--lr-scroller-shadow-size, var(--shadow-size, var(--lr-size-2rem)));
   }
   :host([orientation="vertical"]) [part="start-shadow"] {
     inset-block: 0 auto;

@@ -5,7 +5,7 @@ import '../../lr-pdf-viewer.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 
 const PAGES = [...Array.from({ length: 11 }, (_, index) => `text ${index + 1}`), 'needle twelve'];
-/** Never mounted before the scan reaches it. */
+/** Far from the pages the changes below move to. */
 const HELD = 9;
 
 /** A viewer whose scans wait at page `HELD` until `release()`. */
@@ -14,6 +14,11 @@ async function heldViewer() {
   installFakeLoader(el, fakeDocumentWithText(PAGES) as never);
   el.src = 'https://example.test/report.pdf';
   await waitFor(el, '[part="toolbar"]');
+  // The list mounts more pages until it knows its height; a mounted page is read from its text layer.
+  const layers = (el as unknown as { pageCanvases: Map<number, unknown> }).pageCanvases;
+  await waitUntil(() => layers.size > 0 && !layers.has(HELD), 'only the pages near the viewport are mounted');
+  await nextFrame();
+  await nextFrame();
   const gate = deferred<string>();
   let waiting = false;
   const held = el as unknown as { getPageText(page: number): Promise<string> };

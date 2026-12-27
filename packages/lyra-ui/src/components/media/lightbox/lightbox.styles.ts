@@ -9,15 +9,26 @@ import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.j
 export const styles: CSSResultGroup = [
   css`
   :host {
-    --_lr-lightbox-overlay-color: var(--backdrop-color, var(--lr-color-overlay-strong));
-    --_lr-lightbox-control-bg: var(--lr-lightbox-control-bg, var(--controls-background, var(--lr-color-neutral)));
-    --_lr-lightbox-control-color: var(--lr-lightbox-control-color, var(--controls-color, var(--lr-color-on-neutral)));
-    --_lr-lightbox-thumb-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
     ${modalHostStyles}
     max-inline-size: none;
     max-block-size: none;
     ${inlineSizeContainer}
     ${dialogChrome}
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="caption"],
+  [part~="close-button"],
+  [part~="counter"],
+  [part~="details"],
+  [part~="next-button"],
+  [part~="previous-button"],
+  [part~="source-retry"],
+  [part~="thumbnail"],
+  [part~="thumbnail-active"],
+  [part~="zoom-button"] {
+    --_lr-lightbox-control-bg: var(--lr-lightbox-control-bg, var(--controls-background, var(--lr-color-neutral)));
+    --_lr-lightbox-control-color: var(--lr-lightbox-control-color, var(--controls-color, var(--lr-color-on-neutral)));
   }
 `,
   dialogOpenHost,
@@ -60,7 +71,7 @@ export const styles: CSSResultGroup = [
     inset: 0;
     background: var(
       --lr-lightbox-overlay-color,
-      var(--_lr-lightbox-overlay-color)
+      var(--backdrop-color, var(--lr-color-overlay-strong))
     );
     backdrop-filter: var(--backdrop-filter, none);
   }
@@ -295,7 +306,7 @@ export const styles: CSSResultGroup = [
     inline-size: 100%;
     block-size: 100%;
     object-fit: contain;
-    background: var(--lr-lightbox-overlay-color, var(--_lr-lightbox-overlay-color));
+    background: var(--lr-lightbox-overlay-color, var(--backdrop-color, var(--lr-color-overlay-strong)));
   }
   [part~="thumbnails"] {
     display: flex;
@@ -318,8 +329,8 @@ export const styles: CSSResultGroup = [
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(--_lr-lightbox-thumb-size);
-    block-size: var(--_lr-lightbox-thumb-size);
+    inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
+    block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
     min-inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
     min-block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
     padding: 0;

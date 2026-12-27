@@ -10,6 +10,11 @@ export const styles = css`
     display: block;
     outline: none; /* the host is the focusable treeitem; the visible ring lives on [part=row] */
     --_lr-tree-toggle-min: ${minimumPointerTarget};
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="checkbox"],
+  [part~="toggle"] {
     --_lr-tree-requested-toggle-size: var(--lr-tree-toggle-size, var(--_lr-tree-tier-toggle-size));
   }
   @media (hover: none), (pointer: coarse) {

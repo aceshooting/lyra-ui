@@ -43,3 +43,4 @@
 - `lr-tab-group`, `lr-page`, `lr-responsive-panel`: a breakpoint in only `rem` or only `em` no longer rebuilds its observer on every update.
 - `lr-data-grid`, `lr-pagination`, `lr-tab-group`, `lr-app-rail-item`, `lr-context-meter`, `lr-sparkline`, `lr-copy-button`, `lr-audio-waveform`, `lr-pdf-viewer`, `lr-xml-viewer`: a documented token set with `::part()` counts on that part. Before, only the value on the element itself counted.
 - `lr-known-date`: a form reset removes `data-invalid` at once, not only after the next update.
+- `lr-responsive-panel`: a server-rendered panel in a narrow place keeps the presentation of the server for its first render also when the browser reports its size before that render.

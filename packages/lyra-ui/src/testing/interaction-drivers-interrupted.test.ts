@@ -78,8 +78,10 @@ describe('interaction drivers interrupted while they wait for rendering', () => 
     expect(el.value).to.equal('2026-03-05T13:45');
   });
 
-  expectLocaleFallback('sv-SE', ['chooseDate', 'clear', 'date', 'openCalendar', 'timeInputDayPeriod', 'timeInputEmptySegment',
-    'timeInputHour', 'timeInputLabel', 'timeInputMinute', 'timeInputNow', 'timeInputOpen', 'timeInputPopup', 'timeInputSecond']);
+  for (const locale of ['sv-SE', 'fr-CA', 'ja-JP']) {
+    expectLocaleFallback(locale, ['chooseDate', 'clear', 'date', 'fieldRequired', 'openCalendar', 'timeInputDayPeriod', 'timeInputEmptySegment',
+      'timeInputHour', 'timeInputLabel', 'timeInputMinute', 'timeInputNow', 'timeInputOpen', 'timeInputPopup', 'timeInputSecond']);
+  }
   // In the first three the date already reads as it is typed, so only the time is edited.
   for (const lang of ['sv-SE', 'en-CA', 'fr-CA', 'en-US', 'ja-JP']) {
     it(`leaves the time alone when a listener refuses the edit or writes a value first (${lang})`, async () => {

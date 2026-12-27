@@ -13,15 +13,22 @@ export const styles = css`
     ${inlineSizeContainer}
     --_lr-gantt-unit-default: var(--lr-size-2-5rem);
     --_lr-gantt-hit: var(--lr-size-24px);
-    --_lr-gantt-gridline: var(--lr-gantt-gridline-color, var(--lr-color-border-subtle));
-    --_lr-gantt-row-hover: var(--lr-gantt-row-hover-bg, var(--lr-color-surface-container-low));
-    --_lr-gantt-row-selected: var(--lr-gantt-row-selected-bg, var(--lr-color-brand-quiet));
-    --_lr-gantt-btn-hover: var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-gantt-btn-active: ${activeFill('var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet))')};
-    --_lr-gantt-dep-color: var(--lr-gantt-dependency-color, var(--lr-color-text-quiet));
-    --_lr-gantt-dep-conflict: var(--lr-gantt-dependency-conflict-color, var(--lr-color-danger));
     --_row: var(--lr-gantt-row-block-size, var(--lr-icon-button-size));
     --_unit: var(--lr-gantt-unit-inline-size, var(--_lr-gantt-unit-default));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="lane"],
+  [part~="row"],
+  [part~="row-selected"],
+  [part~="table"],
+  [part~="tick"],
+  [part~="timescale-major"],
+  [part~="toggle"],
+  [part~="toolbar"] {
+    --_lr-gantt-gridline: var(--lr-gantt-gridline-color, var(--lr-color-border-subtle));
+    --_lr-gantt-row-selected: var(--lr-gantt-row-selected-bg, var(--lr-color-brand-quiet));
+    --_lr-gantt-btn-active: ${activeFill('var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet))')};
   }
   :host([scale='hour']) { --_lr-gantt-unit-default: var(--lr-size-3rem); }
   :host([scale='week']) { --_lr-gantt-unit-default: var(--lr-size-5rem); }
@@ -40,7 +47,7 @@ export const styles = css`
     font: inherit; cursor: pointer; ${interactiveTransition}
   }
   :is([part='zoom-in-button'], [part='zoom-out-button']) { justify-content: center; ${iconCentring} }
-  [part='toolbar'] button:hover:not(:disabled) { background: var(--_lr-gantt-btn-hover); }
+  [part='toolbar'] button:hover:not(:disabled) { background: var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet)); }
   [part='toolbar'] button:active:not(:disabled) { background: var(--_lr-gantt-btn-active); }
   [part='toolbar'] button:focus-visible { ${focusRingInwardOffset} }
   [part='toolbar'] button:disabled { cursor: not-allowed; opacity: var(--lr-opacity-disabled); }
@@ -117,7 +124,7 @@ export const styles = css`
     ${interactiveTransition}
   }
   /* no-pressed-state: a row is a passive container; its cells and bars carry press feedback. */
-  [part~='row']:hover { background: var(--_lr-gantt-row-hover); }
+  [part~='row']:hover { background: var(--lr-gantt-row-hover-bg, var(--lr-color-surface-container-low)); }
   [part~='row-selected'] { background: var(--_lr-gantt-row-selected); }
   /* no-pressed-state: a row is a passive container; its cells and bars carry press feedback. */
   [part~='row-selected']:hover { background: ${hoverFill('var(--_lr-gantt-row-selected)')}; }
@@ -127,7 +134,7 @@ export const styles = css`
   }
   /* no-pressed-state: the sticky table mirrors its passive row tint; its cells carry press feedback. */
   [part~='row']:hover [part='table'] {
-    background: linear-gradient(var(--_lr-gantt-row-hover), var(--_lr-gantt-row-hover)), var(--lr-color-surface);
+    background: linear-gradient(var(--lr-gantt-row-hover-bg, var(--lr-color-surface-container-low)), var(--lr-gantt-row-hover-bg, var(--lr-color-surface-container-low))), var(--lr-color-surface);
   }
   [part~='row-selected'] [part='table'] {
     background: linear-gradient(var(--_lr-gantt-row-selected), var(--_lr-gantt-row-selected)), var(--lr-color-surface);
@@ -157,7 +164,7 @@ export const styles = css`
     content: ''; position: absolute;
     inset: min(0px, calc((100% - var(--_lr-gantt-hit)) / 2));
   }
-  [part='toggle']:hover { background: var(--_lr-gantt-btn-hover); }
+  [part='toggle']:hover { background: var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet)); }
   [part='toggle']:active { background: var(--_lr-gantt-btn-active); }
   [part='toggle'][data-expanded='true'] { transform: rotate(90deg); }
   :host(:dir(rtl)) [part='toggle'][data-expanded='false'] { transform: scaleX(-1); }
@@ -274,13 +281,13 @@ export const styles = css`
     inset-block-start: calc(var(--_lr-gantt-row) * var(--_row));
     inline-size: var(--_chart);
     block-size: calc(var(--_lr-gantt-span) * var(--_row));
-    color: var(--_lr-gantt-dep-color);
+    color: var(--lr-gantt-dependency-color, var(--lr-color-text-quiet));
   }
   [part~='dependency'] line { stroke: currentColor; stroke-width: var(--lr-border-width-medium); fill: none; }
-  [part~='dependency-conflict'] { color: var(--_lr-gantt-dep-conflict); }
+  [part~='dependency-conflict'] { color: var(--lr-gantt-dependency-conflict-color, var(--lr-color-danger)); }
   [part~='dependency-conflict'] line { stroke-dasharray: 4 3; }
-  .arrow path { fill: var(--_lr-gantt-dep-color); }
-  .arrow.conflict path { fill: var(--_lr-gantt-dep-conflict); }
+  .arrow path { fill: var(--lr-gantt-dependency-color, var(--lr-color-text-quiet)); }
+  .arrow.conflict path { fill: var(--lr-gantt-dependency-conflict-color, var(--lr-color-danger)); }
 
   [part='splitter'] {
     position: absolute; inset-block: 0; z-index: var(--lr-layer-sticky);

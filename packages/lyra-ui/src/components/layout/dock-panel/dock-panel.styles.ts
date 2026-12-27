@@ -16,12 +16,14 @@ export const styles = css`
        rail stays comfortably tappable. */
     --_lr-dock-panel-collapsed-size: var(--lr-icon-button-size);
     --_lr-dp-collapsed: var(--lr-dock-panel-collapsed-size, var(--_lr-dock-panel-collapsed-size));
-    --_lr-dp-handle-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
-    --_lr-dp-handle-hover: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
-    --_lr-dp-toggle-hover-bg: var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-dp-toggle-active-bg: ${activeFill('var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet))')};
-    --_lr-dp-toggle-hover-color: var(--lr-dock-panel-collapse-toggle-hover-color, var(--lr-color-brand));
     position: relative;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="collapse-toggle"],
+  [part~="handle"] {
+    --_lr-dp-handle-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    --_lr-dp-toggle-active-bg: ${activeFill('var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet))')};
   }
   :host([placement="start"]),
   :host(:is([placement="end"], :not([placement]))) {
@@ -78,13 +80,13 @@ export const styles = css`
      a button's hover/active feedback are different purposes that shared a token by coincidence.
      Each has its own scoped override, defaulting to the same rendered color. */
   [part="handle"]:hover {
-    background: var(--_lr-dp-handle-hover);
+    background: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
   }
   /* Split out of the :hover selector list so the pressed rule below can be that rule's exact twin:
      swapping :hover for :active in a list also carrying :focus-visible would have repainted the
      focus state as pressed. */
   [part="handle"]:focus-visible {
-    background: var(--_lr-dp-handle-hover);
+    background: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
     ${focusRingInset}
   }
   /* After :focus-visible, so a keyboard-focused handle still shows the deeper pressed fill for the
@@ -92,7 +94,7 @@ export const styles = css`
      --lr-dock-panel-handle-active-color falls back through color-mix() on the hover token, so
      overriding hover alone retints the pressed state too; an explicit active override opts out. */
   [part="handle"]:active {
-    background: var(--lr-dock-panel-handle-active-color, ${activeFill('var(--_lr-dp-handle-hover)')});
+    background: var(--lr-dock-panel-handle-active-color, ${activeFill('var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand))')});
   }
   /* Keep the target inside the clipped panel while leaving its visible line thin. The band lies
      over the panel's own content along its inner edge, so a precise pointer gets exactly the
@@ -178,12 +180,12 @@ export const styles = css`
      color -- rather than an active-only pair, mirroring this file's [part="handle"] precedent
      above, where :active derives straight from the color :hover uses. */
   [part="collapse-toggle"]:hover {
-    background: var(--_lr-dp-toggle-hover-bg);
-    color: var(--_lr-dp-toggle-hover-color);
+    background: var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet));
+    color: var(--lr-dock-panel-collapse-toggle-hover-color, var(--lr-color-brand));
   }
   [part="collapse-toggle"]:active {
     background: var(--_lr-dp-toggle-active-bg);
-    color: var(--_lr-dp-toggle-hover-color);
+    color: var(--lr-dock-panel-collapse-toggle-hover-color, var(--lr-color-brand));
   }
   /* Inset: an outer ring would leave the collapsed rail, which the toggle fills and which sits
      against the edge of the viewport or a clipping shell, and the expanded base clips its overflow. */

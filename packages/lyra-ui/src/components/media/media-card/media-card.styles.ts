@@ -11,9 +11,10 @@ export const styles = css`
        and contract as lr-document-preview's --lr-document-preview-max-height. Width already caps at
        100% of whatever the host message body allows. */
     --_lr-media-card-max-height: var(--lr-size-20rem);
-    --_lr-media-card-max-h: var(--lr-media-card-max-height, var(--_lr-media-card-max-height));
-    --_lr-media-card-bg: var(--lr-media-card-bg, var(--lr-color-surface));
-    --_lr-media-card-hover-border: var(--lr-media-card-hover-border-color, var(--lr-color-brand));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"] {
     --_lr-media-card-active-border: var(
       --lr-media-card-active-border-color,
       ${activeFill('var(--lr-color-brand)')}
@@ -30,7 +31,7 @@ export const styles = css`
        -- the default tier a card actually sits at all day was the only one with no lever, so
        retinting one attachment card meant a ::part(base) rule or an app-wide --lr-color-surface
        change. frame="plain" still wins below: it opts out of card chrome entirely. */
-    background: var(--_lr-media-card-bg);
+    background: var(--lr-media-card-bg, var(--lr-color-surface));
     overflow: hidden;
     font: inherit;
     color: var(--lr-color-text);
@@ -60,7 +61,7 @@ export const styles = css`
   }
   button[part="base"]:not(:disabled):hover,
   a[part="base"]:not([aria-disabled="true"]):hover {
-    border-color: var(--_lr-media-card-hover-border);
+    border-color: var(--lr-media-card-hover-border-color, var(--lr-color-brand));
   }
   /* Pressed deepens both the border the hover rule tints and the card's own fill; frame="plain"
      opts out of card chrome, pressed included. */
@@ -69,7 +70,7 @@ export const styles = css`
     border-color: var(--_lr-media-card-active-border);
     background: var(
       --lr-media-card-active-bg,
-      ${activeFill('var(--_lr-media-card-bg)')}
+      ${activeFill('var(--lr-media-card-bg, var(--lr-color-surface))')}
     );
   }
   /* frame="plain" has no border to tint, so its hover and pressed cues are an outline in the same
@@ -78,7 +79,7 @@ export const styles = css`
      ring for the thin hover outline. */
   :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):hover,
   :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):hover {
-    outline: var(--lr-border-width-thin) solid var(--_lr-media-card-hover-border);
+    outline: var(--lr-border-width-thin) solid var(--lr-media-card-hover-border-color, var(--lr-color-brand));
   }
   :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):active,
   :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):active {
@@ -121,7 +122,7 @@ export const styles = css`
   img[part="media"] {
     display: block;
     max-inline-size: 100%;
-    max-block-size: var(--_lr-media-card-max-h);
+    max-block-size: var(--lr-media-card-max-height, var(--_lr-media-card-max-height));
     object-fit: contain;
   }
   [part="media-error"] {
@@ -139,7 +140,7 @@ export const styles = css`
   video[part="media"] {
     display: block;
     max-inline-size: 100%;
-    max-block-size: var(--_lr-media-card-max-h);
+    max-block-size: var(--lr-media-card-max-height, var(--_lr-media-card-max-height));
   }
 
   /* -- video: base is a plain non-interactive wrapper around the video plus its own separate

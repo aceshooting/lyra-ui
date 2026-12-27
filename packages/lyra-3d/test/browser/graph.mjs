@@ -148,6 +148,11 @@ export const graphCases = {
     // The camera stands at z = 100 and looks toward negative z.
     const front = [-10, -5, -60], behind = [30, 20, 160], swap = [front, behind], back = [behind, front];
     const cases = {};
+    // Shows that the case itself draws and finds an edge.
+    for (const curvature of [0, 0.6]) {
+      const result = await gl2EdgeBehindCamera([[-20, -10, 0], [20, 10, 20]], curvature);
+      cases[`in-front-${curvature}`] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && !result.hidden.includes(true) };
+    }
     for (const [name, ends, curvature] of [['straight', swap, 0], ['straight-back', back, 0], ['curved', swap, 0.6], ['curved-other-side', swap, -0.6], ['curved-back', back, 0.6]]) {
       const result = await gl2EdgeBehindCamera(ends, curvature);
       cases[name] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && result.hidden.filter(Boolean).length === 1 };

@@ -20,20 +20,22 @@ export const styles: CSSResultGroup = [css`
     --_lr-dialog-overlay-color: var(--lr-color-overlay);
     --_lr-dialog-max-width: var(--lr-size-32rem);
     --_lr-dialog-inset: var(--lr-dialog-viewport-inset, var(--lr-space-l));
-    --_lr-dialog-spacing: var(--lr-dialog-spacing, var(--lr-space-l));
-    --_lr-dialog-spacing-pair: var(
-      --spacing,
-      var(--lr-dialog-spacing-block, var(--lr-space-m)) var(--_lr-dialog-spacing)
-    );
-    --_lr-dialog-divider: var(
-      --lr-dialog-divider-color,
-      var(--lr-overlay-border, var(--lr-color-border-subtle))
-    );
     ${modalHostStyles}
     align-items: center;
     justify-content: center;
     padding-block: max(var(--_lr-dialog-inset), var(--lr-safe-area-top)) max(var(--_lr-dialog-inset), var(--lr-safe-area-bottom));
     padding-inline: max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-start)) max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-end));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="body"],
+  [part~="footer"],
+  [part~="header"] {
+    --_lr-dialog-spacing: var(--lr-dialog-spacing, var(--lr-space-l));
+    --_lr-dialog-spacing-pair: var(
+      --spacing,
+      var(--lr-dialog-spacing-block, var(--lr-space-m)) var(--_lr-dialog-spacing)
+    );
   }
 `,
   dialogOpenHost,
@@ -157,7 +159,7 @@ export const styles: CSSResultGroup = [css`
        the two dividers from the edge when a design wants them to differ. */
     border-block-end: var(
       --lr-dialog-header-border,
-      var(--lr-border-width-thin) solid var(--_lr-dialog-divider)
+      var(--lr-border-width-thin) solid var(--lr-dialog-divider-color, var(--lr-overlay-border, var(--lr-color-border-subtle)))
     );
   }
   [part~="heading"] {
@@ -263,7 +265,7 @@ export const styles: CSSResultGroup = [css`
     padding: var(--footer-spacing, var(--_lr-dialog-spacing-pair));
     /* The exact mirror of the header rule above, and repointed with it: two panel-edge rules that
        disagree about which border token they read is a visible defect the moment either is set. */
-    border-block-start: var(--lr-border-width-thin) solid var(--_lr-dialog-divider);
+    border-block-start: var(--lr-border-width-thin) solid var(--lr-dialog-divider-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
     overflow-wrap: anywhere;
   }
   /* Footer content is consumer-owned light DOM, which the wrapper's responsive rules do not select

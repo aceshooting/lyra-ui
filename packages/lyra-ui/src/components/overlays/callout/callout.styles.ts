@@ -20,14 +20,9 @@ export const styles = css`
        which is lr-icon-button's own built-in default, so leaving no default here lets an ancestor's
        value flow straight through exactly as before. */
     --_lr-callout-close-background: transparent;
-    --_lr-callout-close-background-hover: var(
-      --lr-callout-close-hover-bg,
-      var(--_lr-callout-close-hover-bg)
-    );
     /* Reads the PUBLIC hover token (not this callout's own -background-hover default) so that an
        ancestor override of just the hover tier still shapes the press mix -- a cross-reference to a
        DIFFERENT public token than the one being defined here, so it introduces no loop. */
-    --_lr-callout-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-callout-close-hover-bg, var(--_lr-callout-close-hover-bg)) )')};
     --_lr-callout-close-radius: var(--lr-radius-pill);
     /* Unset nested callouts inherit the generic semantic and size slots. The second arms are the
        standalone brand/m defaults; explicit attributes re-point the generic slots in the
@@ -41,7 +36,6 @@ export const styles = css`
     --_lr-callout-solid: var(--_lr-callout-loud);
     --_lr-callout-on-solid: var(--lr-color-on-loud, var(--lr-color-brand-on-loud));
     --_lr-callout-background: var(--_lr-callout-quiet);
-    --_lr-callout-actions-gap: var(--lr-callout-actions-gap, var(--lr-space-s));
     --_lr-callout-border: var(--_lr-callout-edge);
     --_lr-callout-color: var(--_lr-callout-ink);
     --_lr-callout-font-size: var(--lr-form-control-font-size, var(--lr-font-size-m));
@@ -61,6 +55,11 @@ export const styles = css`
     white-space: normal;
     text-transform: none;
     letter-spacing: normal;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='close-button'] {
+    --_lr-callout-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-callout-close-hover-bg, var(--_lr-callout-close-hover-bg)) )')};
   }
   :host(:not([inline]):not([appearance='outlined']):not([appearance='plain']):not([appearance='accent'])) [part='base'] {
     ${tintedQuietText}
@@ -124,9 +123,9 @@ export const styles = css`
   /* The body wraps the message column and the actions: one flex-wrap row, so the actions sit at the
      inline end while the message keeps its minimum size and drop below it otherwise -- intrinsic
      wrapping, so the host needs no size containment (which would collapse a shrink-to-fit host). */
-  [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--_lr-callout-actions-gap); min-inline-size: 0; }
+  [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); min-inline-size: 0; }
   :host([closable]) [part='body'] { align-self: stretch; }
-  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--_lr-callout-actions-gap); margin-inline-start: auto; min-inline-size: 0; max-inline-size: 100%; }
+  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; min-inline-size: 0; max-inline-size: 100%; }
   /* Beside a close control or actions the row is at least that control tall. The content stretches
      to its line and centres its column, so a one-line message sits on the centre line of the close
      control and of actions beside it, while a wrapped message, the tallest item, fills the row from
@@ -149,7 +148,7 @@ export const styles = css`
      --_lr-icon-button-<token>-default tier rather than the public token itself, so an ancestor
      theme wrapper's own --lr-icon-button-* still wins instead of being shadowed by these
      defaults. */
-  [part='close-button'] { grid-column: 3; grid-row: 1; margin-inline-start: var(--_lr-callout-item-gap); --_lr-icon-button-background-default: var(--_lr-callout-close-background); --_lr-icon-button-background-hover-default: var(--_lr-callout-close-background-hover); --_lr-icon-button-background-active-default: var(--_lr-callout-close-background-active); --_lr-icon-button-radius-default: var(--_lr-callout-close-radius); }
+  [part='close-button'] { grid-column: 3; grid-row: 1; margin-inline-start: var(--_lr-callout-item-gap); --_lr-icon-button-background-default: var(--_lr-callout-close-background); --_lr-icon-button-background-hover-default: var(--lr-callout-close-hover-bg, var(--_lr-callout-close-hover-bg)); --_lr-icon-button-background-active-default: var(--_lr-callout-close-background-active); --_lr-icon-button-radius-default: var(--_lr-callout-close-radius); }
   :host(:where([inline])) {
     padding: 0;
     border: 0;

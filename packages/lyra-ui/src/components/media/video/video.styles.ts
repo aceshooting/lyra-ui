@@ -10,12 +10,20 @@ export const styles = css`
 
   :host {
     display: block;
-    --_lr-video-controls-color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
-    --_lr-video-controls-bg: var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong)));
     color: var(--_lr-video-controls-color);
     max-inline-size: 100%;
     ${inlineSizeContainer}
     container-name: lr-video;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='caption'],
+  [part~='controls'],
+  [part~='controls-overlay'],
+  [part~='error'],
+  [part~='video-title-overlay'] {
+    --_lr-video-controls-color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
+    --_lr-video-controls-bg: var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong)));
   }
 
   .sizing-stage, .media-allocation { display: contents; }

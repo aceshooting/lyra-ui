@@ -24,7 +24,10 @@ import { containerHost, noticeText, plainFrameBase, wrapGuard } from '../../../i
 export const styles = css`
   :host {
     ${containerHost}
-    --_lr-org-chart-btn-hover: var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='toggle'] {
     --_lr-org-chart-btn-active: ${activeFill('var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))')};
   }
 
@@ -503,7 +506,7 @@ export const styles = css`
   }
 
   [part='toggle']:hover:where(:not(:disabled)) {
-    background: var(--_lr-org-chart-btn-hover);
+    background: var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet));
   }
 
   [part='toggle']:active:where(:not(:disabled)) {

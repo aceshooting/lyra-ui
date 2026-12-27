@@ -9,13 +9,13 @@ import { activeFill, focusRing, focusRingInsetOffset } from '../../../internal/i
  */
 export const tableEditingStyles = css`
   :host {
+    --_lr-te-invalid-border: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='cell-editor'] {
     --_lr-te-hover-bg: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
     --_lr-te-active-bg: var(--lr-table-control-active-bg, ${activeFill('var(--_lr-te-hover-bg)')});
-    --_lr-te-border: var(--lr-table-cell-editor-border-color, var(--lr-color-border));
-    --_lr-te-focus-border: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
-    --_lr-te-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
-    --_lr-te-min-w: var(--lr-table-cell-editor-min-inline-size, 0);
-    --_lr-te-invalid-border: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
   }
   :where([part='cell-editor']) {
     transition: var(--lr-transition-interactive);
@@ -53,27 +53,27 @@ export const tableEditingStyles = css`
      that draws its own field frame and reads the same table editor tokens below. */
   :where(input, select)[part='cell-editor'] {
     inline-size: 100%;
-    min-inline-size: var(--_lr-te-min-w);
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
     max-inline-size: 100%;
     text-overflow: ellipsis;
     padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--_lr-te-border);
-    border-radius: var(--_lr-te-radius);
+    border: var(--lr-border-width-thin) solid var(--lr-table-cell-editor-border-color, var(--lr-color-border));
+    border-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
   }
   :where(input, select)[part='cell-editor']:focus-visible {
-    border-color: var(--_lr-te-focus-border);
+    border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
     ${focusRing}
   }
   lr-number-input[part='cell-editor'] {
     display: block;
     inline-size: 100%;
-    min-inline-size: var(--_lr-te-min-w);
-    --lr-input-border-color: var(--_lr-te-border);
-    --lr-input-focus-border-color: var(--_lr-te-focus-border);
-    --lr-input-radius: var(--_lr-te-radius);
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
+    --lr-input-border-color: var(--lr-table-cell-editor-border-color, var(--lr-color-border));
+    --lr-input-focus-border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
+    --lr-input-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
   }
   :where(input, select)[part='cell-editor'][aria-invalid='true'] {
     border-color: var(--_lr-te-invalid-border);
@@ -132,7 +132,7 @@ export const tableEditingStyles = css`
   .cell-editor-select {
     position: relative;
     display: block;
-    min-inline-size: var(--_lr-te-min-w);
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
   }
   .cell-editor-select::after {
     content: '';

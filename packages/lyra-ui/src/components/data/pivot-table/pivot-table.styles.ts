@@ -15,11 +15,13 @@ export const styles = css`
     ${blockHost}
     color: var(--lr-color-text);
     font-family: var(--lr-font);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='aggregation'],
+  [part~='scroller'],
+  [part~='zone-list'] {
     --_lr-pt-border: var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
-    --_lr-pt-surface: var(--lr-pivot-table-surface, var(--lr-color-surface));
-    --_lr-pt-header-bg: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
-    --_lr-pt-zone-drop: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
-    --_lr-pt-chip-hover: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
     --_lr-pt-chip-active: ${activeFill('var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised))')};
   }
   [part='base'] {
@@ -43,7 +45,7 @@ export const styles = css`
     overflow-y: auto;
     border: var(--lr-border-width-thin) solid var(--_lr-pt-border);
     border-radius: var(--lr-radius-container);
-    background: var(--_lr-pt-surface);
+    background: var(--lr-pivot-table-surface, var(--lr-color-surface));
   }
   [part='scroller']:focus-visible {
     ${focusRingInset}
@@ -60,7 +62,7 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
     border-inline-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
     white-space: nowrap;
-    background: var(--_lr-pt-surface);
+    background: var(--lr-pivot-table-surface, var(--lr-color-surface));
   }
   thead {
     position: sticky;
@@ -69,7 +71,7 @@ export const styles = css`
   }
   thead th,
   thead td {
-    background: var(--_lr-pt-header-bg);
+    background: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
     font-weight: var(--lr-font-weight-semibold);
     text-align: center;
   }
@@ -99,7 +101,7 @@ export const styles = css`
     padding-inline-start: calc(var(--lr-space-s) + var(--_lr-pivot-depth, 0) * var(--lr-pivot-table-indent, var(--lr-space-m)));
     text-align: start;
     font-weight: var(--lr-font-weight-normal);
-    background: var(--_lr-pt-header-bg);
+    background: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
   }
   [part~='row-group'] > [part~='row-header'],
   [part~='row-header-total'] {
@@ -227,10 +229,10 @@ export const styles = css`
     pointer-events: none;
   }
   [part~='zone-drop-target'] {
-    background: var(--_lr-pt-zone-drop);
+    background: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
   }
   [part~='zone-drop-target'] [part='zone-list'] {
-    background: var(--_lr-pt-zone-drop);
+    background: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
     border-style: solid;
     border-color: var(--lr-color-brand);
   }
@@ -256,7 +258,7 @@ export const styles = css`
   /* no-pressed-state: a press on a chip starts a drag, which the dragging paint already shows. */
   /* A dragged chip keeps its dragging fill under the pointer. */
   [part~='chip']:not([part~='chip-dragging']):hover {
-    --_lr-pivot-chip-fill: var(--_lr-pt-chip-hover);
+    --_lr-pivot-chip-fill: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
   }
   [part~='chip']:focus-visible {
     ${focusRing}
@@ -301,7 +303,7 @@ export const styles = css`
   }
   ${nativeSelectOption("[part='aggregation']")}
   [part='aggregation']:hover {
-    background: var(--_lr-pt-chip-hover);
+    background: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
   }
   [part='aggregation']:active {
     background: var(--_lr-pt-chip-active);

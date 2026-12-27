@@ -9,10 +9,12 @@ export const styles = css`
        without it, that query fires only if a consumer's page happens to declare container-type on
        some ancestor crossing the same threshold, leaving it dead code. */
     ${inlineSizeContainer}
-    --_lr-cal-nav-hover: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='month-select'],
+  [part~='nav'] {
     --_lr-cal-nav-active: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
-    --_lr-cal-day-selected: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
-    --_lr-cal-day-outside-bg: var(--lr-calendar-day-outside-bg, var(--lr-color-surface));
   }
   [part~='header'] { display: flex; align-items: center; justify-content: space-between; gap: var(--lr-space-s); margin-block-end: var(--lr-space-s); }
   [part='title']:only-child { margin-inline: auto; text-align: center; overflow-wrap: anywhere; }
@@ -38,7 +40,7 @@ export const styles = css`
     opacity: var(--lr-opacity-disabled);
   }
   [part='nav-glyph'] { font-size: var(--lr-size-1em); }
-  button[part~='nav']:hover { background: var(--_lr-cal-nav-hover); }
+  button[part~='nav']:hover { background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet)); }
   /* Pressed: the hovered fill carried further toward --lr-color-mix-partner, which follows the
      text colour, so the step shows in either theme instead of relying on a fixed lighten. */
   button[part~='nav']:active { background: var(--_lr-cal-nav-active); }
@@ -46,10 +48,10 @@ export const styles = css`
     ${focusRingInwardOffset}
   }
   /* Paint priority runs from month context through selection, pointer feedback and focus. */
-  [part~='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--_lr-cal-day-outside-bg); }
+  [part~='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface)); }
   [part~='day'][data-today='true'] { outline: var(--lr-border-width-medium) solid var(--lr-calendar-day-today-outline-color, var(--lr-color-brand)); outline-offset: calc(var(--lr-border-width-medium) * -1); }
   [part~='day'][data-selected='true'] {
-    background: var(--_lr-cal-day-selected);
+    background: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
     ${tintedQuietText}
   }
   /* An unselected day hovers with a neutral step off the surface, never the selected fill, so the
@@ -61,10 +63,10 @@ export const styles = css`
     background: var(--lr-calendar-day-active-bg, ${activeFill(`var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`)});
   }
   [part~='day'][data-selected='true']:hover {
-    background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--_lr-cal-day-selected)')});
+    background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
   }
   [part~='day'][data-selected='true']:active {
-    background: var(--lr-calendar-day-active-bg, ${activeFill('var(--_lr-cal-day-selected)')});
+    background: var(--lr-calendar-day-active-bg, ${activeFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
   }
   [part~='day']:focus-visible {
     ${focusRingInwardOffset}
@@ -158,7 +160,7 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='month-select']:hover:not(:disabled) {
-    background: var(--_lr-cal-nav-hover);
+    background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
   }
   [part='month-select']:active:not(:disabled) {
     background: var(--_lr-cal-nav-active);
@@ -195,7 +197,7 @@ export const styles = css`
   [part='year-blank'] {
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--_lr-cal-day-outside-bg);
+    background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface));
   }
   [part='year-month'] [part='weekday'] {
     padding: var(--lr-calendar-year-weekday-padding, var(--lr-space-2xs));

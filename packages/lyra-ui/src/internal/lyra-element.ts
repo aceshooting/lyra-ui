@@ -725,6 +725,9 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
   if (name === undefined || !(host.constructor as typeof LitElement).elementProperties.has(name)) return;
   const writes = host._preWrites;
   if (host._preWin === 'tracking') {
+    // A default never replaces a live value or checkedness that was assigned before the upgrade.
+    const { settingDefaultValue, settingDefaultChecked } = host as { settingDefaultValue?: boolean; settingDefaultChecked?: boolean };
+    if (settingDefaultValue || settingDefaultChecked) return;
     if (writes) {
       writes.set(name, undefined);
     } else if (host._preKey === undefined || host._preKey === name) {

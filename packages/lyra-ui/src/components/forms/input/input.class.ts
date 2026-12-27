@@ -298,10 +298,13 @@ export class LyraInput extends LyraInputShared {
     return this.hasFormattingHook ? undefined : super.nativeMaxLength;
   }
 
+  /** Whether the element was upgraded with server markup, which stays true if hydrating it fails. */
+  private readonly served = Boolean(this.shadowRoot);
+
   protected override get nativeInputText(): string {
-    // The server renders the unformatted value, so the hydrating render does too: any other text
-    // would count as a newer application value and replace what the visitor has typed.
-    if (!this.hasFormattingHook || !stagedKeypadModule || this.hydratingRender) return super.nativeInputText;
+    // The server renders the unformatted value, so the first render over its markup does too: any
+    // other text would count as a newer application value and replace what the visitor has typed.
+    if (!this.hasFormattingHook || !stagedKeypadModule || (this.served && !this.hasUpdated)) return super.nativeInputText;
     const base = this.mask ? stagedKeypadModule.formatMaskedValue(this.value, this.mask) : this.value;
     return typeof this.formatValue === 'function'
       ? stagedKeypadModule.invokeInputAdapter(this.formatValue, base, base)
@@ -355,7 +358,8 @@ export class LyraInput extends LyraInputShared {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hydratingRender && (this.keypad || this.hasFormattingHook)) this.seedFirstRenderState(() => this.requestUpdate());
+    if (this.hydratingRender && this.keypad) this.seedFirstRenderState(() => this.requestUpdate());
+    if (this.served && !this.hasUpdated && this.hasFormattingHook) void this.updateComplete.then(() => this.requestUpdate());
     const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
     if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }

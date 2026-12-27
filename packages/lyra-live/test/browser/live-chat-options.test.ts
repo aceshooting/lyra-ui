@@ -1,4 +1,4 @@
-import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
@@ -96,7 +96,8 @@ describe('lr-live-chat options', () => {
 
   it('an empty step empties the canvas and takes the focus, and a full step after it shows again', async () => {
     const empty = 'sales';
-    const transport = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: `Here is ${path.step}.`, title: path.step, view: path.step === empty ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
+    const deeper: LyraGenScriptedTree<string> = { ...tree, steps: { ...tree.steps, sales: { id: 'sales', choices: [{ id: 'region', next: 'region', copy: 'By region' }, { id: 'month', next: 'region', copy: 'By month' }] }, region: { id: 'region', choices: [] } } };
+    const transport = scriptedTransport({ tree: deeper, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: `Here is ${path.step}.`, title: path.step, view: path.step === empty ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
     await transport.restart();
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${transport} .catalog=${initialCatalog}></lr-live-chat>`);
     const choose = async (label: string): Promise<void> => {
@@ -118,6 +119,17 @@ describe('lr-live-chat options', () => {
     await waitUntil(() => deepActive()?.hasAttribute('data-suggestion-id') === true, 'the first choice has the focus');
     await choose('By region');
     await waitFor(element, '[data-live-view]');
+
+    shadow(element, '[data-action="restart"]')?.click();
+    await waitUntil(() => transport.conversation.snapshot.step.id === 'start' && element.shadowRoot?.querySelector('.chips')?.hasAttribute('disabled') === false);
+    const outside = document.createElement('button');
+    element.after(outside);
+    await waitUntil(() => transport.conversation.snapshot.rendered, 'the start step is on screen');
+    await focusByKeyboard(outside);
+    await choose('Show sales');
+    await aTimeout(50);
+    expect(deepActive() === outside, 'a reader who went elsewhere keeps the focus').to.equal(true);
+    outside.remove();
   });
 
   it('forwards effort picker changes, header reset clicks, composer input resets, and ignores no-op mode switches', async () => {

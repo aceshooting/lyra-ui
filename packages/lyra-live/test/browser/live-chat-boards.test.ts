@@ -68,6 +68,7 @@ describe('lr-live-chat boards', () => {
       return lines([
         { type: 'start', conversationId: 'conversation-1', turnId },
         { type: 'dashboard-candidate', turnId, callId: 'call-1', title: label, board: board(label), revision: 1 },
+        { type: 'tool', id: 'call-1', name: 'render_dashboard', state: 'done', input: {} },
         doneEvent('Q', 'A'),
       ]);
     }) as typeof fetch;

@@ -83,9 +83,9 @@ describe('lr-filter-bar control height and font tokens', () => {
         adapter: { valueFromEvent: () => '', isEmpty: () => true, clearValue: '' },
       },
     }] as unknown as LyraFilterBarFilterDefinition[];
-    const markup = (name: string) => unsafeHTML(`<lr-${name} size="s" label="${name}" without-flags></lr-${name}>`);
+    const markup = (name: string) => unsafeHTML(`<lr-${name} size="s" label="${name}"${name === 'locale-picker' ? ' without-flags' : ''}></lr-${name}>`);
     const field = (control: Element): Element | null | undefined => control.shadowRoot?.querySelector(
-      /select|picker/.test(control.localName) ? '[part~="trigger"]' : 'input:not([type="hidden"]), textarea');
+      /select|picker/.test(control.localName) ? '[part~="trigger"]' : control.localName === 'lr-known-date' ? '[part~="field-input"]' : 'input:not([type="hidden"]), textarea');
     const sizes = async (style: string): Promise<Record<string, string>> => {
       const el = await fixture<LyraFilterBar>(html`<lr-filter-bar style=${style} .filters=${definition}></lr-filter-bar>`);
       const all = (): HTMLElement[] => names.map((name) => el.shadowRoot!.querySelector<HTMLElement>(`lr-${name}`)!);

@@ -438,11 +438,20 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (!view) await this.focusChips();
   }
 
-  /** An empty scripted step reports no render for the focus link; its first choice takes the focus. */
-  private async focusChips(): Promise<void> {
-    const { generation } = this;
+  /**
+   * An empty scripted step reports no render for the focus link; its first choice, or Back without one, takes the focus. With
+   * `lost`, only a focus that was lost or was on the choices moves: the reader may be typing elsewhere.
+   */
+  private async focusChips(lost = false): Promise<void> {
+    const { generation, ownerDocument } = this;
     await this.updateComplete;
-    if (generation === this.generation) this.renderRoot.querySelector<HTMLElement>('.chips')?.focus();
+    const chips = this.renderRoot.querySelector<HTMLElement & { readonly updateComplete?: Promise<boolean> }>('.chips');
+    // The choices are disabled until their own update.
+    await chips?.updateComplete;
+    if (generation !== this.generation) return;
+    const { activeElement } = ownerDocument;
+    if (lost && activeElement && activeElement !== ownerDocument.body && this.shadowRoot?.activeElement !== chips) return;
+    (chips ?? this.renderRoot.querySelector<HTMLElement>('[data-action="back"]'))?.focus();
   }
 
   /**
@@ -967,7 +976,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         const emptied = !boards && isEmptyStep(ready.transport);
         if (emptied) this.showView(undefined, '');
         this.finishTurn(id, text, event, performance.now() - started, components);
-        if (emptied) void this.focusChips();
+        if (emptied) void this.focusChips(true);
       },
       onLate: event => {
         // The next question may already be running; only the latest answer gets the notice.
