@@ -39,16 +39,27 @@ feature the source uses is a hard floor:
 | `@container` / `container-type` | allocation-responsive component layouts | Chrome 105 · **Safari 16** · Firefox 110 |
 | `ElementInternals` form association | form-associated controls | Chrome 77 · **Safari 16.4** · Firefox 98 |
 | Popover API | native top-layer popup and focus behavior | Chrome 114 · Safari 17 · Firefox 125 |
+| `Intl.Segmenter` | text search and quotes, toast, chart and gauge labels | Chrome 87 · Safari 14.1 · **Firefox 125** |
+| Media query `change` events (`matchMedia().addEventListener`) | reduced motion and color scheme changes | Chrome 39 · Safari 14 · Firefox 55 |
 | `inert` | widely, incl. the overlay manager | Chrome 102 · Safari 15.5 · Firefox 112 |
 | `@layer` | the token cascade | Chrome 99 · Safari 15.4 · Firefox 97 |
 | ES2022 output (`tsconfig` `target`) | the whole package | Chrome 94 · Safari 15.4 · Firefox 93 |
 
-`Popover API` raises the Firefox and Safari floors; `:dir()` sets the Chromium floor.
+`Popover API` raises the Firefox and Safari floors; `Intl.Segmenter` needs the same Firefox version;
+`:dir()` sets the Chromium floor.
 Any change to the required platform features must update this support window in the same release.
 
 There is deliberately **no `browserslist` field** in any published package. A browserslist implies a build
 step that targets it; this package has none, so the field would describe nothing and drift silently.
 This table is the support window.
+
+`Intl.Segmenter` and media query `change` events have no fallback, which also affects two
+environments that are not browsers:
+
+- A custom Node build without `Intl.Segmenter` can no longer run the text code that splits
+  characters. The official Node builds include it.
+- A `matchMedia` test double that offers only `addListener` no longer reports changes. Give it
+  `addEventListener` and `removeEventListener`.
 
 ### What the CI matrix actually runs
 
