@@ -789,8 +789,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       }
       return this.emit(name as keyof LyraTreeEventMap, (detail ?? lazyItemDetail(
         this.ownerDocument.defaultView,
-        // A later read can come after the tree went to other rows for its data.
-        () => row.element ?? (this.window === window ? undefined : this[TREE_ATTACHED_ITEM](nodeId)) ?? window.elementFor(row),
+        // A later read can come after the tree went to other rows for its data. The item then in use is
+        // that of this row only if the id stayed in the data all the time.
+        () => row.element ?? (this.window === window || this.dataExpansion.stayOf(nodeId) !== row.stay
+          ? undefined : this[TREE_ATTACHED_ITEM](nodeId)) ?? window.elementFor(row),
       )) as never);
     },
     focus: (item) => {
@@ -846,6 +848,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (name === undefined && this._treeSource !== undefined) this.sourceHost.sync(true);
     super.requestUpdate(name, oldValue);
+  }
+
+  private performing = false;
+
+  protected override performUpdate(): void {
+    this.performing = true;
+    try { super.performUpdate(); } finally { this.performing = false; }
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1335,6 +1344,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get isUpdatePending() { return host.isUpdatePending; },
       get dataSyncPending() { return host.dataSyncPending; },
       get window() { return host.window; },
+      flush: () => {
+        if (!host.isUpdatePending || host.performing || host.hasAttribute('defer-hydration')) return;
+        if (host.hasUpdated || host.isConnected) host.performUpdate();
+      },
       get updateComplete() { return host.updateComplete; },
       get largeAuthoredTree() { return host.largeAuthoredTree; },
       set largeAuthoredTree(value) { host.largeAuthoredTree = value; },

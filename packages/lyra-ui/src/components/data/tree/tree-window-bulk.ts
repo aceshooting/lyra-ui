@@ -40,30 +40,46 @@ export const treeCollectionSupport: LyraCollectionSupport = /* @__PURE__ */ Obje
 /**
  * Opens or closes a row that has no item, with the events its item would send. A listener can create
  * the item and act on it, or toggle the row once more; the report then ends as the item's own does.
+ * Returns whether the row is open afterwards.
  */
-function toggleRow(window: TreeWindow, row: TreeWindowRow, expansion: TreeDataExpansion, expanded: boolean): void {
+function toggleRow(window: TreeWindow, row: TreeWindowRow, expansion: TreeDataExpansion, expanded: boolean): boolean {
   const { rowHost, syncOwner } = window.owner;
+  const emit = (name: Parameters<NonNullable<typeof rowHost>['emitRow']>[1], detail?: unknown): void => {
+    // A listener may have put another branch in the place of this one.
+    if (window.get(row.nodeId) === row) rowHost?.emitRow(row.nodeId, name, detail);
+  };
   const toggle = ++row.toggles;
   row.closing = false;
+  row.reporting = expanded;
   expansion.write(row.item, expanded);
   syncOwner?.();
   const since = (kind: 'toggles' | 'changes'): boolean =>
     row.toggles !== toggle || Boolean(row.element && row.element[TREE_ITEM_HISTORY]()[kind] !== row.created?.[kind]);
-  rowHost?.emitRow(row.nodeId, expanded ? 'lr-expand' : 'lr-collapse');
-  if (since('toggles')) return;
-  rowHost?.emitRow(row.nodeId, 'lr-node-toggle', { nodeId: row.nodeId, expanded: row.expanded });
-  if (since('changes') || row.expanded !== expanded || !rowHost?.element.ownerDocument.defaultView) return;
-  rowHost.emitRow(row.nodeId, expanded ? 'lr-after-expand' : 'lr-after-collapse');
+  // Only its item can change the state meanwhile. New data counts once the bulk call is over.
+  const open = (): boolean => row.element ? row.element.expanded : row.reporting ?? row.expanded;
+  try {
+    emit(expanded ? 'lr-expand' : 'lr-collapse');
+    if (since('toggles')) return open();
+    emit('lr-node-toggle', { nodeId: row.nodeId, expanded: open() });
+    if (!since('changes') && open() === expanded && rowHost?.element.isConnected && rowHost.element.ownerDocument.defaultView) {
+      emit(expanded ? 'lr-after-expand' : 'lr-after-collapse');
+    }
+    return open();
+  } finally {
+    row.reporting = undefined;
+  }
 }
 
 /**
  * Opens every branch, level by level. A row that has an item opens through it, and so does a lazy one,
- * whose item owns the request. Any other row opens without creating its item.
+ * whose item owns the request. Any other row opens without creating its item. `tried` holds the rows
+ * an earlier pass over older data had its turn with.
  */
 export function expandTreeWindow(
   window: TreeWindow,
   expansion: TreeDataExpansion,
   changed: Set<string>,
+  tried: Set<unknown>,
   current: () => boolean,
 ): void {
   let level: readonly TreeWindowRow[] = window.roots;
@@ -72,10 +88,11 @@ export function expandTreeWindow(
     for (const row of level) {
       if (!current()) return;
       if (row.isDisabled || !row.hasChildren) continue;
-      if (!row.expanded) {
-        if (row.element || (row.lazy && row.children.length === 0)) window.itemFor(row).expand();
-        else toggleRow(window, row, expansion, true);
-        if (row.expanded) changed.add(row.nodeId);
+      if (!row.expanded && !tried.has(row.stay)) {
+        tried.add(row.stay);
+        const item = row.element || (row.lazy && row.children.length === 0) ? window.itemFor(row) : undefined;
+        item?.expand();
+        if (item ? item.expanded : toggleRow(window, row, expansion, true)) changed.add(row.nodeId);
       }
       if (row.expanded) next.push(...row.children);
     }
@@ -90,7 +107,7 @@ export function collapseTreeWindow(
   changed: Set<string>,
   current: () => boolean,
 ): void {
-  const { rows } = window;
+  const rows = window.disclosedRows;
   const displayed = new Set<LyraTreeNodeData>();
   const open = rows.filter((row) => row.expanded || row.element?.loading);
   // Read while the stored state is still open: until its own turn, each row counts as open.
@@ -101,23 +118,25 @@ export function collapseTreeWindow(
   for (const row of rows) if (row.expanded) displayed.add(row.item);
   expansion.closeAll(changed, displayed);
   for (const row of window.allRows) {
-    if (row.index >= 0) continue;
+    if (window.isDisclosed(row)) continue;
     row.closing = false;
     if (!row.element) continue;
     if (row.element.loading) row.element.collapse();
     else row.element[TREE_ITEM_SYNC_EXPANDED](false);
   }
+  let index = open.length - 1;
   try {
-    for (let index = open.length - 1; index >= 0; index--) {
+    for (; index >= 0; index--) {
       if (!current()) return;
       const row = open[index]!;
       const item = row.element;
       const counted = item ? item.expanded && row.hasChildren && !row.isDisabled : row.closing || row.expanded;
-      if (item) item.collapse();
-      else if (counted) toggleRow(window, row, expansion, false);
-      if (counted && !(item ?? row).expanded) changed.add(row.nodeId);
+      item?.collapse();
+      if (counted && !(item ? item.expanded : toggleRow(window, row, expansion, false))) changed.add(row.nodeId);
     }
   } finally {
+    // The rows that did not get their turn close without a report, as their stored state did.
+    for (; index >= 0; index--) open[index]!.element?.[TREE_ITEM_SYNC_EXPANDED](open[index]!.expanded);
     for (const row of open) row.closing = false;
   }
 }

@@ -55,11 +55,16 @@ export class TreeWindowRow implements TreeNodeLike<TreeWindowRow> {
   created?: TreeItemHistory;
   /** Waits for its turn in a bulk collapse that already closed the stored state. */
   closing = false;
+  /** The state a bulk call is reporting. New data in a listener cannot change what is reported. */
+  reporting?: boolean;
   /** The selection the tree last applied, which tells an application's own write apart. */
   appliedSelected: boolean;
   private ownSelected: boolean;
+  /** Which presence of the id in the data this row stands for. */
+  readonly stay: number | undefined;
 
   constructor(private readonly expansion: TreeDataExpansion, public item: LyraTreeNodeData) {
+    this.stay = expansion.stayOf(item.id);
     this.ownSelected = this.appliedSelected = Boolean(item.selected);
   }
 
@@ -281,16 +286,18 @@ export class TreeWindow {
     carried?: ReadonlyMap<string, { item?: LyraTreeNodeData; selected: boolean }>,
     nested: readonly LyraTreeItem[] = [],
   ): void {
+    const { expansion } = this.deps;
     const previous = this.byId;
     const next = new Map<string, TreeWindowRow>();
     const refreshed: Array<[LyraTreeItem, LyraTreeNodeData]> = [];
     const place = (items: readonly LyraTreeNodeData[], parent: TreeWindowRow | null, setSize: number): TreeWindowRow[] =>
       items.map((item, position) => {
         let row = previous.get(item.id);
-        if (!row) {
-          row = new TreeWindowRow(this.deps.expansion, item);
+        // A row whose id left the data meanwhile belongs, with its item, to the events of the old branch.
+        if (!row || row.stay !== expansion.stayOf(item.id)) {
+          row = new TreeWindowRow(expansion, item);
           const old = carried?.get(item.id);
-          if (old && (old.item === item || item.selected === undefined)) row.setSelection(old.selected, false);
+          if (old && expansion.stayOfData(old.item) === row.stay && (old.item === item || item.selected === undefined)) row.setSelection(old.selected, false);
         } else if (row.item !== item) {
           row.item = item;
           if (row.element) refreshed.push([row.element, item]);
@@ -315,7 +322,7 @@ export class TreeWindow {
     for (const [id, row] of previous) if (next.get(id) !== row) this.drop(row);
     for (const element of nested) {
       const row = next.get(element.nodeId);
-      if (!row || row.element || (row.parent && !element.loading)) { element.remove(); continue; }
+      if (!row || row.element || expansion.stayOfData(element.item) !== row.stay || (row.parent && !element.loading)) { element.remove(); continue; }
       if (element.item !== row.item) refreshed.push([element, row.item]);
       row.appliedSelected = element.selected;
       row.indeterminate = element.indeterminate;
@@ -377,7 +384,7 @@ export class TreeWindow {
     element.item = row.item;
     row.element = element;
     // Before the context, so that restoring the state is not reported as a change of it.
-    element[TREE_ITEM_SYNC_EXPANDED](row.expanded || row.closing);
+    element[TREE_ITEM_SYNC_EXPANDED](row.reporting ?? (row.expanded || row.closing));
     this.configure(row, element);
     row.setSelection(selected, indeterminate);
     row.created = element[TREE_ITEM_HISTORY]();
@@ -601,7 +608,7 @@ export class TreeWindow {
   /** Settles the list, then follows the ancestor that scrolls it. */
   async settle(): Promise<void> {
     const { list } = this;
-    if (!list) return;
+    if (!list?.isConnected) return;
     await list.updateComplete;
     if (this.list !== list || !list.isConnected) return;
     this.followScroller();
@@ -668,12 +675,13 @@ export class TreeWindow {
     // First, so that a row leaving the document here also gives up its request.
     this.byId = new Map();
     for (const [id, row] of rows) {
-      state.set(id, { item: row.item, selected: row.selected });
+      const stays = row.stay === this.deps.expansion.stayOf(id);
+      if (stays) state.set(id, { item: row.item, selected: row.selected });
       const { element } = row;
       if (!element) continue;
-      if (!keepRoots || row.parent || (retainedRootIds && !retainedRootIds.has(id))) {
+      if (!keepRoots || !stays || row.parent || (retainedRootIds && !retainedRootIds.has(id))) {
         // The nested form renders its own item for this row, which has to ask again.
-        if (keepRoots && element.loading) this.deps.expansion.resume(id, row.item);
+        if (keepRoots && stays && element.loading) this.deps.expansion.resume(id, row.item);
         this.discard(element);
         continue;
       }

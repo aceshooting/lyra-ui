@@ -268,6 +268,9 @@ export function fromInteractiveDescendant(
 /** Awaits only this item's own Lit render without cascading through newly mounted children. @internal */
 export const TREE_ITEM_OWN_UPDATE_COMPLETE = Symbol('lr-tree-item-own-update-complete');
 
+/** Renders the item now if it has to, so that a bulk call finds the state of the latest data. @internal */
+export const TREE_ITEM_FLUSH = Symbol('lr-tree-item-flush');
+
 /** Drops the rendered content of a row the window left; its next connection renders it again. @internal */
 export const TREE_ITEM_RELEASE = Symbol('lr-tree-item-release');
 

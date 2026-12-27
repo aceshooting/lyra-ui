@@ -36,6 +36,7 @@ import {
   childTreeItemOwnerContext,
   fromInteractiveDescendant,
   TREE_ITEM_CANCEL_REQUEST,
+  TREE_ITEM_FLUSH,
   TREE_ITEM_HISTORY,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
   TREE_ITEM_RELEASE,
@@ -364,7 +365,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return this._expanded;
   }
   set expanded(value: boolean) {
-    if (!this.setExpanded(value)) return;
+    const followed = this._expanded === value && this.followData();
+    if (!this.setExpanded(value)) {
+      if (followed) this.rememberExpansion(value);
+      return;
+    }
     this.endLifecycle();
     this.rememberExpansion(value);
   }
@@ -417,7 +422,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /** Whether the row belongs to a live tree, in the document or as an unmounted row. */
   private get live(): boolean {
-    return this.isConnected || this.unmountedHost !== undefined;
+    return this.isConnected || Boolean(this.unmountedHost?.element.isConnected);
   }
 
   protected override emit<K extends keyof LyraTreeItemEventMap>(
@@ -442,6 +447,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private commitGeneration = 0;
   private lazyGeneration = 0;
   private expansionOwner?: TreeDataExpansion;
+  /** The data whose disclosure this item shows. */
+  private followedItem?: LyraTreeNodeData;
+  private performing = false;
   private readonly lifecycleTimer = new OwnedTimeout(this);
   private lifecycleAnimation?: { node: HTMLElement; listener: (event: AnimationEvent) => void };
   @state() private _collapsing = false;
@@ -791,6 +799,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return update && (this.isConnected || !this.ownerContext.childRows);
   }
 
+  protected override performUpdate(): void {
+    this.performing = true;
+    try { super.performUpdate(); } finally { this.performing = false; }
+  }
+
+  /** @internal */
+  [TREE_ITEM_FLUSH](): void {
+    if (this.isUpdatePending && !this.performing && this.isConnected && !this.hasAttribute('defer-hydration')) {
+      this.performUpdate();
+    }
+  }
+
   /** @internal */
   [TREE_ITEM_RELEASE](): void {
     if (this.hasUpdated && !this.isConnected) renderTemplate(nothing, this.renderRoot, this.renderOptions);
@@ -803,6 +823,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /** @internal */
   [TREE_ITEM_SYNC_EXPANDED](expanded: boolean): void {
+    this.followedItem = this.item;
     if (this.setExpanded(expanded)) this.endLifecycle();
   }
 
@@ -931,6 +952,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     const ownerChanged = owner !== this.expansionOwner;
     this.expansionOwner = owner;
     if (!item || !owner || (!changed.has('item') && !ownerChanged)) return;
+    this.followedItem = item;
     const state = owner.read(item);
     if (state !== undefined && this.setExpanded(state === 'open')) {
       // Author changes and remounts are state restoration, with no user action or motion event.
@@ -939,8 +961,20 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     }
   }
 
+  /** Takes over the disclosure of data that reached the tree but not this item, for an action that
+   *  would find its work done otherwise. Returns whether there was such data. */
+  private followData(): boolean {
+    const owner = this.item && treeItemDataExpansion(this);
+    const current = owner?.current(this.item!);
+    if (!current || current === this.followedItem) return false;
+    this.followedItem = current;
+    if (this.setExpanded(owner!.read(current) === 'open')) this.endLifecycle();
+    return true;
+  }
+
   /** Expand this node (no-op if already expanded, disabled, loading, or a leaf). */
   expand(): void {
+    if (this._expanded) this.followData();
     if (this.isDisabled || this._loading || this.expanded || !this.hasChildren) return;
     // Loaded children in either model satisfy a lazy branch; only an empty one requests more.
     const hasLoadedChildren = this.item ? Boolean(this.item.children?.length) : this.actualChildItems().length > 0;
@@ -1120,6 +1154,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** Collapse this branch or cancel its pending lazy expansion. */
   collapse(): void {
     this.cancelLazyLoad(true);
+    if (!this._expanded) this.followData();
     if (this.item) treeItemDataExpansion(this)?.write(this.item, false);
     if (this.isDisabled || !this.hasChildren || !this.expanded) return;
     this.commitExpanded(false);
@@ -1390,6 +1425,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       Boolean(item.children?.length) &&
       !context.ancestry.includes(item) &&
       (this.expanded || this._collapsing);
+    const expansion = context.dataExpansion;
     const childAncestry = renderChildren && context.ownsSelection ? [...context.ancestry, item] : undefined;
     const declaredCount = renderChildren && context.ownsSelection
       ? (context.dataPath !== undefined ? context.declaredChildCount?.(context.dataPath) : undefined) ??
@@ -1425,7 +1461,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
               ${childAncestry
                 ? repeat(
                     item.children!,
-                    (child) => child.id,
+                    // An id that left the data and came back stands for another branch.
+                    (child) => expansion?.stayOfData(child) ?? child.id,
                     (child, index) => html`<lr-tree-item
                       ${applyTreeItemOwnerContext(
                         childTreeItemOwnerContext(context, childAncestry, declaredCount, index, childExpansionVisible),

@@ -46,6 +46,13 @@ async function created(run: () => Promise<void>): Promise<number> {
   return seen.size;
 }
 
+const relabel = (data: readonly LyraTreeNodeData[], expanded?: boolean): LyraTreeNodeData[] => data.map((node) => ({
+  ...node, label: `Fresh ${node.label}`, ...(expanded !== undefined && node.children ? { expanded } : {}),
+  ...(node.children ? { children: relabel(node.children, expanded) } : {}),
+}));
+const without = (data: readonly LyraTreeNodeData[], id: string): LyraTreeNodeData[] => data.filter((node) => node.id !== id)
+  .map((node) => (node.children ? { ...node, children: without(node.children, id) } : node));
+
 describe('items of the unmounted rows of a windowed tree', () => {
   it('opens and closes 10,000 nodes with the items near the viewport only', async function () {
     this.timeout(30000);
@@ -132,6 +139,109 @@ describe('items of the unmounted rows of a windowed tree', () => {
     expect(last.item === last.item).to.equal(true);
   });
 
+  for (const back of ['in a small tree', 'in a windowed tree']) {
+    it(`keeps an old event on its own row when the id leaves the data and comes back ${back}`, async () => {
+      const tree = await mount(branches(300, 1));
+      const details = new Map<string, { readonly item: LyraTreeItem }>();
+      const kept: Array<{ readonly item: LyraTreeItem }> = [];
+      const order: string[] = [];
+      tree.addEventListener('lr-expand', (event) => kept.push(event.detail));
+      tree.addEventListener('lr-node-toggle', (event) => order.push(event.detail.nodeId));
+      await tree.expandAll();
+      await settled(tree);
+      order.forEach((id, index) => details.set(id, kept[index]!));
+      tree.data = back === 'in a small tree' ? [] : branches(299, 1);
+      await settled(tree);
+      const next = { id: 'b299', label: 'Another branch', expanded: true, children: [{ id: 'other', label: 'Other' }] };
+      tree.data = back === 'in a small tree' ? [next] : [next, ...branches(299, 1)];
+      await settled(tree);
+      const old = details.get('b299')!.item;
+      expect(old === details.get('b299')!.item).to.equal(true);
+      expect(old === row(tree, 'b299')).to.equal(false);
+      expect([old.nodeId, old.item!.label, old.isConnected]).to.deep.equal(['b299', 'Branch 299', false]);
+      const log: string[] = [];
+      tree.addEventListener('lr-node-toggle', (event) => log.push(event.detail.nodeId));
+      old.collapse();
+      old.expanded = false;
+      await settled(tree);
+      expect(row(tree, 'b299')!.expanded).to.equal(true);
+      expect(log).to.deep.equal([]);
+    });
+  }
+
+  for (const back of ['in a small tree', 'in a windowed tree', 'before the next event']) {
+    for (const order of ['the first event first', 'the last event first']) {
+      it(`keeps the events of one opening on the old row when a listener replaces the branch ${back} (${order})`, async () => {
+        const leaves = Array.from({ length: 550 }, (_, index) => ({ id: `n${index}`, label: `Row ${index}` }));
+        const tree = await mount([...leaves, { id: 'b', label: 'Original', children: [{ id: 'leaf', label: 'Leaf' }] }]);
+        const next = { id: 'b', label: 'Replacement', expanded: true, children: [{ id: 'other', label: 'Other' }] };
+        const details: Array<{ readonly item: LyraTreeItem }> = [];
+        const log: string[] = [];
+        const replace = (): void => {
+          tree.data = [];
+          tree.data = back === 'in a small tree' ? [next] : [next, ...leaves];
+        };
+        tree.addEventListener('lr-expand', (event) => {
+          details.push(event.detail);
+          if (back !== 'before the next event') replace();
+        }, { once: true });
+        tree.addEventListener('lr-node-toggle', () => { if (back === 'before the next event') replace(); }, { once: true });
+        tree.addEventListener('lr-after-expand', (event) => details.push(event.detail), { once: true });
+        await tree.expandAll();
+        await settled(tree);
+        expect(details.length).to.equal(2);
+        if (order === 'the last event first') details.reverse();
+        const [first, second] = details.map((detail) => detail.item);
+        expect(first === second).to.equal(true);
+        expect([first!.item!.label, first!.isConnected]).to.deep.equal(['Original', false]);
+        tree.addEventListener('lr-node-toggle', (event) => log.push(event.detail.nodeId));
+        first!.collapse();
+        await settled(tree);
+        expect([row(tree, 'b')!.expanded, row(tree, 'b')!.item!.label, log.length]).to.deep.equal([true, 'Replacement', 0]);
+      });
+    }
+  }
+
+  for (const [size, count] of [['small', 5], ['windowed', 550]] as const) {
+    for (const expanded of [false, true]) {
+      it(`keeps ${expanded ? 'an opening' : 'a closing'} written to an item after its data was refreshed in a ${size} tree`, async () => {
+        const leaves = Array.from({ length: count }, (_, index) => ({ id: `n${index}`, label: `Row ${index}` }));
+        const branch = { id: 'b', label: 'Branch', children: [{ id: 'leaf', label: 'Leaf' }] };
+        const tree = await mount([...leaves, branch]);
+        if (expanded) await tree.expandAll();
+        let item: LyraTreeItem | undefined;
+        tree.addEventListener(expanded ? 'lr-collapse' : 'lr-expand', (event) => {
+          item = event.detail.item;
+          tree.data = [...leaves, { ...branch, label: 'Fresh' }];
+          item.expanded = expanded;
+        }, { once: true });
+        await tree[expanded ? 'collapseAll' : 'expandAll']();
+        await settled(tree);
+        tree.parentElement!.scrollTop = tree.parentElement!.scrollHeight;
+        await twoFrames(); await settled(tree);
+        expect(row(tree, 'b') === item).to.equal(true);
+        expect([item!.item!.label, item!.expanded]).to.deep.equal(['Fresh', expanded]);
+      });
+    }
+  }
+
+  it('reports a branch whose label is refreshed while it opens', async () => {
+    const leaves = Array.from({ length: 550 }, (_, index) => ({ id: `n${index}`, label: `Row ${index}` }));
+    const branch = { id: 'b', label: 'Branch', children: [{ id: 'leaf', label: 'Leaf' }] };
+    const tree = await mount([...leaves, branch]);
+    tree.addEventListener('lr-expand', () => { tree.data = [...leaves, { ...branch, label: 'Fresh' }]; }, { once: true });
+    const log: string[] = [];
+    tree.addEventListener('lr-node-toggle', (event) => log.push(`${event.detail.nodeId} ${event.detail.expanded}`));
+    tree.addEventListener('lr-after-expand', (event) => log.push(`after ${event.detail.item.nodeId} ${event.detail.item.expanded}`));
+    tree.addEventListener('lr-bulk-toggle', (event) => log.push(`bulk ${event.detail.nodeIds.join()}`));
+    await tree.expandAll();
+    await settled(tree);
+    expect(log).to.deep.equal(['b true', 'after b true', 'bulk b']);
+    tree.parentElement!.scrollTop = tree.parentElement!.scrollHeight;
+    await twoFrames(); await settled(tree);
+    expect([row(tree, 'b')!.expanded, row(tree, 'b')!.item!.label]).to.deep.equal([true, 'Fresh']);
+  });
+
   type Listener = (tree: LyraTree, id: string, type: string, item: () => LyraTreeItem) => void;
   const once = (id: string, type: string, act: Listener): Listener => {
     let done = false;
@@ -159,6 +269,19 @@ describe('items of the unmounted rows of a windowed tree', () => {
     'collapseAll() while closing': () => once('t2-b30', 'lr-collapse', (tree) => { void tree.collapseAll(); }),
     'expandAll() while opening': () => once('t0', 'lr-node-toggle', (tree) => { void tree.expandAll(); }),
     'new data while closing': () => once('t2-b30', 'lr-collapse', (tree) => { tree.data = tree.data.slice(0, 2).concat(tree.data[2]!); }),
+    ...Object.fromEntries((['lr-expand', 'lr-node-toggle', 'lr-collapse', 'lr-after-expand', 'lr-after-collapse'] as const).flatMap((type) => Object.entries({
+      'refreshed labels': (data: readonly LyraTreeNodeData[]) => relabel(data),
+      'refreshed labels and an opposite state': (data: readonly LyraTreeNodeData[]) => relabel(data, type.endsWith('expand') ? false : true),
+      'a removed branch': (data: readonly LyraTreeNodeData[]) => without(data, 't2-b30'),
+      'a branch with other children': (data: readonly LyraTreeNodeData[]) => data.map((top) => ({ ...top, children: top.children!.map((node) =>
+        node.id === 't2-b30' ? { ...node, children: [{ id: 'other', label: 'Other' }] } : node) })),
+      'data below the threshold': (data: readonly LyraTreeNodeData[]) => data.slice(1),
+      'no data': () => [],
+    }).flatMap(([label, change]) => [
+      [`${label} at ${type}`, () => once('t2-b30', type, (tree) => { tree.data = change(tree.data); })],
+      [`${label} at ${type}, read afterwards`, () => once('t2-b30', type, (tree, _id, _type, item) => { tree.data = change(tree.data); item().classList.add('mine'); })],
+      [`${label} at ${type}, written afterwards`, () => once('t2-b30', type, (tree, _id, _type, item) => { tree.data = change(tree.data); item().expanded = !item().expanded; })],
+    ] as Array<[string, () => Listener]>))),
   };
   /** The events of both bulk calls. With `eager`, every row has its item before the calls. */
   async function run(name: string, eager: boolean, expanded: boolean): Promise<string[]> {

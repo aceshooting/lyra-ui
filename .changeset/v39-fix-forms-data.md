@@ -94,3 +94,8 @@
 - `lr-data-grid`: a paste, an edit, a cut or an undo no longer overwrites a row that a listener, a parser or a validator refreshed in place with `requestUpdate()` while the change was checked.
 - `lr-data-grid`: a resize key pressed before the resize code has loaded no longer scrolls the grid, and it is dropped when the grid leaves the document. A grid removed by a listener of the first `lr-column-resize` of a drag gets its old column width back.
 - `lr-data-grid`: code of the grid that cannot be loaded is no longer requested again with every change of the data. A click on the control, focus on a column header, a reconnect or switching the feature off and on asks once more. A column can be resized again as soon as its code can be loaded.
+- `lr-tree`: an `expanded` set on an item right after its data was refreshed, for example in an `lr-expand` listener, is kept. Before, the next render could undo it.
+- `lr-tree`: `expandAll()` and `collapseAll()` right after new `data` act on that data, also before the first render. `expandAll()` goes on with the data that a listener assigns, for example a lazy branch filled at once in a tree of more than 500 nodes. It does not reopen a branch that a listener closed.
+- `lr-tree`: when a listener removes the tree, `expandAll()`, `collapseAll()` and `updateComplete` end, and no more row events are sent.
+- `lr-tree`: `collapseAll()` in a tree of more than 500 nodes also sends the row events of open branches with `hidden`.
+- `lr-tree`: an item kept from before no longer changes another branch that takes over its `id` after the data was cleared in the same task.

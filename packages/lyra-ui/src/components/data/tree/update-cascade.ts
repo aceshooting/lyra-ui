@@ -9,9 +9,10 @@
  * actually settled.
  */
 export async function cascadeUpdateComplete(
-  children: Iterable<{ updateComplete: Promise<unknown> }>,
+  children: Iterable<{ updateComplete: Promise<unknown>; hasUpdated?: boolean; isConnected?: boolean }>,
 ): Promise<void> {
-  const list = Array.isArray(children) ? children : [...children];
+  // Rows created below a removed tree update at their first connection, which may never come.
+  const list = [...children].filter((child) => child.hasUpdated !== false || child.isConnected !== false);
   if (list.length === 0) return;
   await Promise.all(list.map((child) => child.updateComplete));
 }

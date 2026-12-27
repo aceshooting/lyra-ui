@@ -137,7 +137,10 @@ export function syncTreeDataNodes(host: TreeSyncHost): void {
   for (let index = 0; index < host.data.length; index++) {
     const item = host.data[index]!;
     const matches = existingById.get(item.id);
-    let node = matches?.shift();
+    // An item whose id left the data meanwhile showed another branch, and goes with it.
+    const stay = host.dataExpansion.stayOfData(item);
+    const kept = matches?.findIndex((match) => host.dataExpansion.stayOfData(match.item) === stay) ?? -1;
+    let node = kept < 0 ? undefined : matches!.splice(kept, 1)[0];
     if (!node) {
       node = createElementFor(host.element, tag('tree-item')) as LyraTreeItem;
       host.generatedNodes.add(node);

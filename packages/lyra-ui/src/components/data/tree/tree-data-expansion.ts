@@ -5,12 +5,17 @@ type Expansion = 'closed' | 'open' | 'awaiting-children';
 interface ExpansionEntry {
   readonly item: LyraTreeNodeData;
   readonly branch: boolean;
+  /** The same number for as long as the id stays in the data. */
+  readonly stay: number;
   state: Expansion;
 }
 
 /** Stores disclosure for normalized data rows, including rows with no current element. @internal */
 export class TreeDataExpansion {
   private entries = new Map<string, ExpansionEntry>();
+  private stays = 0;
+  /** The stay each data object belonged to, so that a refresh does not disown the item that shows it. */
+  private readonly stayOfItem = new WeakMap<LyraTreeNodeData, number>();
 
   constructor(private readonly isActive: () => boolean) {}
 
@@ -39,7 +44,9 @@ export class TreeDataExpansion {
           state = previous.state;
         }
       }
-      next.set(item.id, { item, branch, state });
+      const stay = previous?.stay ?? ++this.stays;
+      this.stayOfItem.set(item, stay);
+      next.set(item.id, { item, branch, stay, state });
       for (let index = children.length - 1; index >= 0; index--) {
         stack.push({ item: children[index]!, depth: depth + 1 });
       }
@@ -47,10 +54,27 @@ export class TreeDataExpansion {
     this.entries = next;
   }
 
+  /** Tells whether an id left the data since an earlier call: a new number then stands for it. */
+  stayOf(id: string): number | undefined {
+    return this.entries.get(id)?.stay;
+  }
+
+  /** The number of the presence that `item`, current or replaced since, belonged to. Data set on an
+   *  item directly counts as a refresh of the row with its id. */
+  stayOfData(item: LyraTreeNodeData | undefined): number | undefined {
+    return item && (this.stayOfItem.get(item) ?? this.stayOf(item.id));
+  }
+
+  /** The data that stands for the row of `item` now. */
+  current(item: LyraTreeNodeData): LyraTreeNodeData | undefined {
+    return this.entry(item)?.item;
+  }
+
+  /** The entry of `item`, or of the data that refreshed it before the tree rendered again. */
   private entry(item: LyraTreeNodeData): ExpansionEntry | undefined {
     if (!this.isActive()) return undefined;
     const entry = this.entries.get(item.id);
-    return entry?.item === item ? entry : undefined;
+    return entry && this.stayOfItem.get(item) === entry.stay ? entry : undefined;
   }
 
   read(item: LyraTreeNodeData): Expansion | undefined {
@@ -61,7 +85,7 @@ export class TreeDataExpansion {
     const entry = this.entry(item);
     if (!entry?.branch) return;
     if (!expanded) entry.state = 'closed';
-    else if (item.children?.length) entry.state = 'open';
+    else if (entry.item.children?.length) entry.state = 'open';
   }
 
   /** Carries on the pending request of `previous`, whose element is gone: open if its children are

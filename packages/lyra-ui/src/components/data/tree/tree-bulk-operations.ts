@@ -9,7 +9,10 @@ import {
   createTreeBulkMotionBatch,
   flushTreeBulkMotionBatch,
   TREE_BULK_INSTANT_BRANCH_THRESHOLD,
+  TREE_ITEM_FLUSH,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
+  TREE_ITEM_SYNC_EXPANDED,
+  type TreeBulkMotionBatch,
 } from './tree-owner-controller.js';
 import type { TreeNode } from './tree-selection.js';
 import { TREE_MAX_RENDER_DEPTH, type LyraTreeNodeData } from './tree-types.js';
@@ -29,6 +32,8 @@ export interface TreeBulkHost {
   readonly dataSyncPending: boolean;
   readonly window?: TreeWindow;
   readonly updateComplete: Promise<boolean>;
+  /** Renders the tree now if it has to, so that its rows are those of the latest data. */
+  flush(): void;
   largeAuthoredTree: boolean;
   bulkExpansions: number;
   bulkExpansionGeneration: number;
@@ -113,14 +118,62 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
   return target ? host.focusNode(target) : false;
 }
 
+/** Opens the branches of a tree that renders nested rows, level by level. */
+async function expandNestedTree(
+  host: TreeBulkHost,
+  motionBatch: TreeBulkMotionBatch,
+  changed: Set<string>,
+  seen: Set<LyraTreeItem>,
+  tried: Set<unknown>,
+  current: () => boolean,
+): Promise<void> {
+  const visited = new Set<LyraTreeItem>();
+  let level = host.nodeElements().map((node) => ({ node, depth: 0 }));
+  while (level.length > 0 && visited.size < host.nodeWalkLimit && current()) {
+    const branchesToAwait: Array<{ node: LyraTreeItem; depth: number }> = [];
+    for (const entry of level) {
+      const { node } = entry;
+      if (!current()) break;
+      if (!node.isConnected || visited.has(node) || visited.size >= host.nodeWalkLimit) continue;
+      visited.add(node);
+      seen.add(node);
+      node[TREE_ITEM_FLUSH]();
+      if (node.isDisabled) {
+        node.expanded = false;
+        continue;
+      }
+      if (node.hasChildren) {
+        const key = host.dataExpansion.stayOfData(node.item) ?? node;
+        if (!node.expanded && !tried.has(key)) {
+          tried.add(key);
+          withHoistedTreeMotion(node, motionBatch, () => node.expand());
+          if (node.expanded) changed.add(node.nodeId);
+        }
+        if (node.expanded) branchesToAwait.push(entry);
+      }
+    }
+    if (branchesToAwait.length > 0) {
+      await Promise.all(branchesToAwait.map(({ node }) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
+    }
+    level = [];
+    for (const { node, depth } of branchesToAwait) {
+      if (depth < TREE_MAX_RENDER_DEPTH) {
+        level.push(...host.childrenOf(node).map((child) => ({ node: child, depth: depth + 1 })));
+      }
+    }
+  }
+}
+
 /** Recursively expands every enabled branch in either nested or windowed mode. */
 export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
   if (host.treeSource !== undefined) return;
+  host.flush();
   const generation = host.bulkExpansionGeneration;
   host.bulkCollapseGeneration++;
   const changed = new Set<string>();
-  let level = host.nodeElements().map((node) => ({ node, depth: 0 }));
   const seen = new Set<LyraTreeItem>();
+  /** The rows that had their turn. New data from a listener starts over, and passes them by. */
+  const tried = new Set<unknown>();
   const systemReduced = preferenceMediaMatches(host.element.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
   const motionBatch = createTreeBulkMotionBatch(
     host.element,
@@ -130,54 +183,24 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
   );
   host.bulkExpansions += 1;
   try {
-    const window = host.window;
-    const data = host.data;
-    if (window) {
-      expandTreeWindow(
-        window,
-        host.dataExpansion,
-        changed,
-        () =>
-          generation === host.bulkExpansionGeneration &&
-          host.window === window &&
-          host.data === data &&
-          host.treeSource === undefined,
-      );
-      if (host.window === window && host.treeSource === undefined) {
-        window.invalidate();
-        host.setSelectionSyncPending(true);
-        host.syncRequested = true;
-        host.requestWindowUpdate();
-      }
-      level = [];
-    }
-    while (level.length > 0 && seen.size < host.nodeWalkLimit && generation === host.bulkExpansionGeneration) {
-      const branchesToAwait: Array<{ node: LyraTreeItem; depth: number }> = [];
-      for (const entry of level) {
-        const { node } = entry;
-        if (generation !== host.bulkExpansionGeneration) break;
-        if (!node.isConnected || seen.has(node) || seen.size >= host.nodeWalkLimit) continue;
-        seen.add(node);
-        if (node.isDisabled) {
-          node.expanded = false;
-          continue;
+    const current = (): boolean => generation === host.bulkExpansionGeneration && host.treeSource === undefined;
+    while (current() && tried.size < host.nodeWalkLimit) {
+      const { data, window } = host;
+      if (window) {
+        expandTreeWindow(window, host.dataExpansion, changed, tried, () =>
+          current() && host.window === window && host.data === data);
+        if (host.window === window && current()) {
+          window.invalidate();
+          host.setSelectionSyncPending(true);
+          host.syncRequested = true;
+          host.requestWindowUpdate();
         }
-        if (node.hasChildren) {
-          const wasExpanded = node.expanded;
-          withHoistedTreeMotion(node, motionBatch, () => node.expand());
-          if (!wasExpanded && node.expanded) changed.add(node.nodeId);
-          if (node.expanded) branchesToAwait.push(entry);
-        }
+      } else {
+        await expandNestedTree(host, motionBatch, changed, seen, tried, () =>
+          current() && host.window === window && host.data === data);
       }
-      if (branchesToAwait.length > 0) {
-        await Promise.all(branchesToAwait.map(({ node }) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
-      }
-      level = [];
-      for (const { node, depth } of branchesToAwait) {
-        if (depth < TREE_MAX_RENDER_DEPTH) {
-          level.push(...host.childrenOf(node).map((child) => ({ node: child, depth: depth + 1 })));
-        }
-      }
+      if (host.hasAuthoredItems || !current() || (host.data === data && host.window === window)) break;
+      host.flush();
     }
     if (host.hasAuthoredItems && !host.largeAuthoredTree && seen.size > 100) {
       host.largeAuthoredTree = true;
@@ -198,6 +221,7 @@ async function collapseWindowedTree(
   priorCollapse: number,
   changed: Set<string>,
   focused: LyraTreeItem | null,
+  attached: () => boolean,
 ): Promise<void> {
   host.bulkExpansions += 1;
   try {
@@ -205,7 +229,7 @@ async function collapseWindowedTree(
       window,
       host.dataExpansion,
       changed,
-      () => host.window === window && host.treeSource === undefined,
+      () => host.window === window && host.treeSource === undefined && attached(),
     );
   } finally {
     host.bulkExpansions -= 1;
@@ -230,12 +254,23 @@ async function collapseWindowedTree(
 /** Recursively collapses every branch in either nested or windowed mode. */
 export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
   if (host.treeSource !== undefined) return;
+  host.flush();
   host.bulkExpansionGeneration++;
   const priorCollapse = host.bulkCollapseGeneration;
   const changed = new Set<string>();
+  // A listener that removes the tree ends the reports.
+  const wasConnected = host.element.isConnected;
+  const attached = (): boolean => !wasConnected || host.element.isConnected;
   const focused = host.deepFocusedNode();
-  if (host.window) return collapseWindowedTree(host, host.window, priorCollapse, changed, focused);
+  if (host.window) return collapseWindowedTree(host, host.window, priorCollapse, changed, focused, attached);
   const topLevel = host.nodeElements();
+  if (!host.hasAuthoredItems) {
+    const stack = [...topLevel];
+    for (let node = stack.pop(); node; node = stack.pop()) {
+      node[TREE_ITEM_FLUSH]();
+      stack.push(...host.childrenOf(node));
+    }
+  }
   const nodes = host.allNodeElements();
   if (!host.hasAuthoredItems) {
     // Trust a mounted row's disclosure until it accepts the new lazy data.
@@ -257,6 +292,10 @@ export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
     for (let index = nodes.length - 1; index >= 0; index--) {
       if (host.treeSource !== undefined) return;
       const node = nodes[index]!;
+      if (!attached()) {
+        if (node.item) node[TREE_ITEM_SYNC_EXPANDED](false);
+        continue;
+      }
       if (node.isDisabled) node.expanded = false;
       else {
         const counted = node.expanded && node.hasChildren;
