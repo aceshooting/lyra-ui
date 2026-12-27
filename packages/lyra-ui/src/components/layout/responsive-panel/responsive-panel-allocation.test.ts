@@ -61,6 +61,9 @@ it('measures a panel that is shown again before its new size is reported', async
   el.style.width = '320px';
   await waitUntil(() => el.effectiveMode === 'overlay', 'the narrow panel is an overlay');
   const internals = el as unknown as { allocationInlineSize?: number; onBreakpointUnitChange(): void };
+  // WebKit reports no size for a panel that is hidden in the frame that reported the last one.
+  await nextFrame();
+  await nextFrame();
   wrapper.style.display = 'none';
   await waitUntil(() => internals.allocationInlineSize === 0, 'the hidden size arrives');
   el.style.width = '600px';
