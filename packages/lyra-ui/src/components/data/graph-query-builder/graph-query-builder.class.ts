@@ -752,7 +752,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
       // This reset came before an early value could become the default.
       const empty = JSON.stringify(normalizeGraphQuery(EMPTY_VALUE));
       if (JSON.stringify(this.defaultQuerySnapshot) === empty) this.defaultValueCaptured = false;
-      this.formResetCallback();
+      LyraGraphQueryBuilder.prototype.formResetCallback.call(this);
     });
   }
 

@@ -964,7 +964,7 @@ export class LyraRadioGroup extends FormAssociated(
     this.setInteracted(false);
     this.syncRadios();
     this.requestUpdate();
-    noteWrite(this, 'value', () => this.formResetCallback());
+    noteWrite(this, 'value', () => LyraRadioGroup.prototype.formResetCallback.call(this));
   }
   override formStateRestoreCallback(
     state: FormSubmissionValue,
@@ -975,7 +975,7 @@ export class LyraRadioGroup extends FormAssociated(
     this.selectionDecided = true;
     this.setInteracted(false);
     this.selectValue(typeof state === 'string' ? state : null);
-    noteWrite(this, 'value', () => this.formStateRestoreCallback(state, reason));
+    noteWrite(this, 'value', () => LyraRadioGroup.prototype.formStateRestoreCallback.call(this, state, reason));
     this.requestUpdate();
   }
   override formDisabledCallback(disabled: boolean): void {

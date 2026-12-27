@@ -1008,7 +1008,25 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     this.syncFormValue();
     this.syncValidityStates();
     this.requestUpdate();
-    for (const name of ['value', 'minValue', 'maxValue']) noteWrite(this, name, () => this.formResetCallback());
+    noteWrite(this, 'value', () => this.restoreSliderLiveValueFromDefault());
+    noteWrite(this, 'minValue', () => this.restoreHandleFromDefault('min'));
+    noteWrite(this, 'maxValue', () => this.restoreHandleFromDefault('max'));
+  }
+
+  private restoreHandleFromDefault(handle: 'min' | 'max'): void {
+    // The batch holds the raw values until the next update, and the clamp below reads them.
+    const batch = this.captureValueBatch();
+    if (handle === 'min') {
+      batch.min = this._defaultMinValue;
+      this._minValueDirty = false;
+    } else {
+      batch.max = this._defaultMaxValue;
+      this._maxValueDirty = false;
+    }
+    this.sanitizeHandles();
+    this.syncFormValue();
+    this.syncValidityStates();
+    this.requestUpdate();
   }
 
   override formStateRestoreCallback(
@@ -1140,7 +1158,8 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     this.sanitizeHandles();
     const old = this._sliderValue;
     this._sliderValue = this.clampValue(this.pendingValueBatch?.value ?? this._sliderValue);
-    if (this._sliderValue !== old) this.requestUpdate('value', old);
+    // Follows from the range, so a value from before the definition still applies.
+    if (this._sliderValue !== old) writeDefault(this, () => this.requestUpdate('value', old));
     this.syncFormValue();
   }
 

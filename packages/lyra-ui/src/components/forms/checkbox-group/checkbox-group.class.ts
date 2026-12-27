@@ -892,7 +892,7 @@ export class LyraCheckboxGroup extends FormAssociated(
     }
     this.setInteracted(false);
     this.sync();
-    noteWrite(this, 'value', () => this.formResetCallback());
+    noteWrite(this, 'value', () => LyraCheckboxGroup.prototype.formResetCallback.call(this));
   }
   override formStateRestoreCallback(
     state: FormSubmissionValue,
@@ -900,7 +900,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   ): void {
     this.pendingRestoreValues = readStringArrayFormDataState(state);
     this.applyPendingRestore();
-    noteWrite(this, 'value', () => this.formStateRestoreCallback(state));
+    noteWrite(this, 'value', () => LyraCheckboxGroup.prototype.formStateRestoreCallback.call(this, state));
   }
   override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;

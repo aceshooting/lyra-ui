@@ -76,6 +76,44 @@ it('keeps a property that the setter of another one writes', async () => {
   expect(values).to.deep.equal(['2', 'from-a']);
 });
 
+it('lr-slider keeps a sibling written after a reset, and an early value beside a new range', async () => {
+  const values = await inNewPage<unknown>(`
+    const cases = [
+      ['', { value: 40 }, (el) => { el.min = 5; }],
+      ['value="80"', { value: 40 }, (el) => { el.max = 50; }],
+      ['range min-value="10" max-value="20"', { minValue: 30 }, (el) => { el.form.reset(); el.value = 15; }],
+      ['range min-value="10" max-value="20"', { maxValue: 60 }, (el) => { el.form.reset(); el.minValue = 12; }],
+    ].map(([attributes, early, later]) => {
+      const form = document.createElement('form');
+      form.innerHTML = '<lr-slider name="s" label="L" ' + attributes + '></lr-slider>';
+      document.body.append(form);
+      return { form, el: Object.assign(form.firstElementChild, early), later };
+    });
+    await load('components/lr-slider.ts');
+    for (const { el, later } of cases) later(el);
+    for (const { el } of cases) await settle(el);
+    return cases.map(({ form, el }) => [[...new FormData(form).values()].join(), el.value]);
+  `);
+  expect(values).to.deep.equal([['40', 40], ['40', 40], ['10,20', 15], ['12,20', 0]]);
+});
+
+it('runs the formResetCallback() of a subclass once', async () => {
+  const calls = await inNewPage<unknown>(`
+    const { LyraRadioGroup } = await load('components/forms/radio/radio-group.class.ts');
+    let calls = 0;
+    class App extends LyraRadioGroup { formResetCallback() { calls += 1; super.formResetCallback(); } }
+    const form = document.createElement('form');
+    form.innerHTML = '<app-group name="g"></app-group>';
+    const el = Object.assign(form.firstElementChild, { value: 'early' });
+    document.body.append(form);
+    customElements.define('app-group', App);
+    form.reset();
+    await settle(el);
+    return [calls, el.value];
+  `);
+  expect(calls).to.deep.equal([1, '']);
+});
+
 it('copies of a waiting element get its attributes only', async () => {
   const got = await inNewPage<unknown>(`
     const src = document.createElement('lr-input'); src.setAttribute('value', 'a'); src.value = 'early';

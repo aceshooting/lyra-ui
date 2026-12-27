@@ -990,7 +990,7 @@ export class LyraRubricForm extends FormAssociated(
   override formResetCallback(): void {
     this._boundValue = undefined;
     this.setLiveValue(this._defaultValue, false);
-    noteWrite(this, 'value', () => this.formResetCallback());
+    noteWrite(this, 'value', () => LyraRubricForm.prototype.formResetCallback.call(this));
     // Pristine again, so the `user-*` states stop matching even though a rubric with required keys
     // is immediately invalid once more. Ordered after the `value` write (which runs
     // `syncFormState()`), so the republish below sees the cleared set.
