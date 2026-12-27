@@ -1258,9 +1258,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private onSlotChange = (event: Event): void => {
     const slot = event.target as HTMLSlotElement | null;
     if (!slot || slot.localName !== 'slot') return;
-    if (slot.name) {
-      this.syncAdornmentSlots();
-    } else {
+    // The name of a slot that a wrapper forwards does not tell which slot of the button it fills.
+    const forwarded = slot.getRootNode() !== this.renderRoot;
+    if (forwarded || slot.name) this.syncAdornmentSlots();
+    if (forwarded || !slot.name) {
       const previous = this.isIconButton;
       this.syncIconOnlyState(true);
       if (this.isIconButton !== previous) this.syncButtonStates();

@@ -5,8 +5,7 @@ import '../../lr-select.js';
 type Field = HTMLElement & { open: boolean; updateComplete: Promise<unknown> };
 
 for (const kind of ['select', 'combobox']) {
-  const wrapped = async (light: string, options: string) => {
-    const wrapper = await fixture<HTMLElement>(`<div>${light}</div>`);
+  const wrap = async (wrapper: Element, options: string) => {
     wrapper.attachShadow({ mode: 'open' }).innerHTML = `<lr-${kind} label="Choice">${options}</lr-${kind}>`;
     const field = wrapper.shadowRoot!.firstElementChild as Field;
     await field.updateComplete;
@@ -18,7 +17,12 @@ for (const kind of ['select', 'combobox']) {
       await field.updateComplete;
       expect(rows()).to.equal(expected);
     };
-    return { wrapper, shows };
+    return { shows };
+  };
+
+  const wrapped = async (light: string, options: string) => {
+    const wrapper = await fixture<HTMLElement>(`<div>${light}</div>`);
+    return { wrapper, ...await wrap(wrapper, options) };
   };
 
   describe(`lr-${kind} content forwarded by a wrapper`, () => {
@@ -28,6 +32,17 @@ for (const kind of ['select', 'combobox']) {
       wrapper.firstChild!.nodeValue = 'Two';
       await shows('Two,Plain');
       wrapper.replaceChildren('Three');
+      await shows('Three,Plain');
+    });
+
+    it('shows text that is replaced behind two nested wrappers', async () => {
+      const outer = await fixture<HTMLElement>('<div>One</div>');
+      outer.attachShadow({ mode: 'open' }).innerHTML = '<div><slot></slot></div>';
+      const { shows } = await wrap(outer.shadowRoot!.firstElementChild!, '<lr-option value="s"><slot></slot></lr-option><lr-option value="p">Plain</lr-option>');
+      await shows('One,Plain');
+      outer.firstChild!.nodeValue = 'Two';
+      await shows('Two,Plain');
+      outer.replaceChildren('Three');
       await shows('Three,Plain');
     });
 

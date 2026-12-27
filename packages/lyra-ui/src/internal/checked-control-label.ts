@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { hasRealContent } from './a11y.js';
-import { defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
+import { changesForwardedSlot, defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
 import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import { OwnedMutationObserver } from './owned-observer.js';
 import { parentNodeOf } from './safe-dom-read.js';
@@ -100,7 +100,7 @@ export class CheckedControlLabelController implements ReactiveController {
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
     if (target.getRootNode() === this.host.renderRoot) {
       if ((target.getAttribute('name') ?? '') !== '') return;
-    } else if (!defaultLabelForwardingSlots(this.host).includes(target as HTMLSlotElement)) {
+    } else if (!changesForwardedSlot(event, defaultLabelForwardingSlots(this.host))) {
       return;
     }
     this.refresh();

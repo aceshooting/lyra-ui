@@ -79,6 +79,10 @@
 - `lr-date-picker`, `lr-date-input`: a day follows content that a wrapper forwards into it, and has its plain name again when that content leaves.
 - `lr-button`, `lr-toggle`: a text that a wrapper forwards no longer gets the layout of a single icon.
 - `lr-select`: text and start or end content of an option that changed while the field was out of the document is shown when it is back, also while the list is closed.
+- `lr-thread-list`, `lr-widget`, `lr-button`: rows, a label or a start or end adornment that a wrapper forwards are shown, named and laid out also when they arrive or change later.
+- `lr-option`, `lr-checkbox`, `lr-switch`: the label follows text that is replaced behind two nested wrappers.
+- `lr-widget`: bare text that a wrapper forwards into the `label` slot names the widget.
+- `lr-option` and other components that read their name from content also find content that a closed shadow root forwards.
 - `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.
 - Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.

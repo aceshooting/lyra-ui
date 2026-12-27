@@ -16,3 +16,8 @@ export function defaultLabelForwardingSlots(host: Element): HTMLSlotElement[] {
     return parent === host && isDefaultLabelNode(top);
   });
 }
+
+/** Whether a `slotchange` reaches its listener through one of `slots`: from it, or from a wrapper further out. */
+export function changesForwardedSlot(event: Event, slots: readonly HTMLSlotElement[]): boolean {
+  return slots.length > 0 && event.composedPath().some((node) => slots.includes(node as HTMLSlotElement));
+}

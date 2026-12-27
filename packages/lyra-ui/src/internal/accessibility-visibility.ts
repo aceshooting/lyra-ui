@@ -591,18 +591,6 @@ type TextWork =
     }
   | {
       available: boolean;
-      candidates: ArrayLike<Node>;
-      depth: number;
-      fallback: ArrayLike<Node>;
-      foundAssigned: Node | undefined;
-      index: number;
-      inheritedTextVisible: boolean;
-      kind: 'slot';
-      referenced: boolean;
-      slot: HTMLSlotElement;
-    }
-  | {
-      available: boolean;
       depth: number;
       inheritedTextVisible: boolean;
       kind: 'node';
@@ -850,26 +838,21 @@ function scheduleRenderedChildNodes(
 ): void {
   if (localNameOf(element) === 'slot') {
     const slot = element as HTMLSlotElement;
-    const root = getRootNodeOf(slot);
-    const candidates = root.nodeType === 11 && 'host' in root
-      ? (root as ShadowRoot).host.childNodes
-      : [];
-    if (depth > context.maxDepth) {
-      if (candidates.length > 0 || childNodesOf(slot).length > 0) context.reasons.add('depth');
+    if (context.workUnits >= context.maxNodes) {
+      const root = getRootNodeOf(slot);
+      if (childNodesOf(slot).length > 0 || (isShadowRoot(root) && childNodesOf(root.host).length > 0)) context.reasons.add('nodes');
       return;
     }
-    context.stack.push({
-      available,
-      candidates,
+    // Asked of the slot: a node does not name its slot when that is in a closed root.
+    const assigned = typeof slot.assignedNodes === 'function' ? slot.assignedNodes() : [];
+    scheduleNodeList(
+      context,
+      assigned.length > 0 ? assigned : childNodesOf(slot),
       depth,
-      fallback: childNodesOf(slot),
-      foundAssigned: undefined,
-      index: 0,
       inheritedTextVisible,
-      kind: 'slot',
       referenced,
-      slot,
-    });
+      available,
+    );
     return;
   }
   if (localNameOf(element) === 'details' && !hasAttributeOf(element, 'open')) {
@@ -1070,45 +1053,6 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     const work = context.stack.pop()!;
     if (work.kind === 'text') {
       appendBoundedText(context, work.value);
-      continue;
-    }
-    if (work.kind === 'slot') {
-      if (work.index >= work.candidates.length) {
-        if (!work.foundAssigned) {
-          scheduleNodeList(
-            context,
-            work.fallback,
-            work.depth,
-            work.inheritedTextVisible,
-            work.referenced,
-            work.available,
-          );
-        }
-        continue;
-      }
-      if (!consumeNodeWork(context)) {
-        context.stack.length = 0;
-        break;
-      }
-      const node = work.candidates[work.index];
-      const assigned = Boolean(node && assignedSlotOf(node) === work.slot);
-      context.stack.push({
-        ...work,
-        foundAssigned: assigned ? node : work.foundAssigned,
-        index: work.index + 1,
-      });
-      if (node && assigned) {
-        scheduleNode(
-          context,
-          node,
-          work.depth,
-          work.inheritedTextVisible,
-          work.referenced,
-          work.available,
-          true,
-        );
-        if (work.foundAssigned && !continuesTextRun(work.foundAssigned, node)) context.stack.push({ kind: 'text', value: ' ' });
-      }
       continue;
     }
     if (work.kind === 'nodes') {

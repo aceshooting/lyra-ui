@@ -604,9 +604,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private explicitTrigger?: HTMLElement;
   private fullscreenOpener?: HTMLElement | null;
   private readonly labelTextObserver = new AccessibleTextController(this, [], () => {
-    const assigned = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]')
-      ?.assignedElements({ flatten: true }) ?? [];
-    this.syncLabelSlot(assigned);
+    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
+    if (slot) this.syncLabelSlot(slot);
   }, ['alt', 'aria-labelledby', 'role', 'slot'], false);
   private ownerRealmGeneration = 0;
   private readonly bodyId = nextId('widget-body');
@@ -876,7 +875,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       this.queueOwnerMicrotask(() => {
         const slot =
           this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
-        if (slot) this.syncLabelSlot(slot.assignedElements({ flatten: true }));
+        if (slot) this.syncLabelSlot(slot);
       });
     }
   }
@@ -901,7 +900,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     this.fullscreenOpener = undefined;
     this.explicitTrigger = undefined;
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
-    if (this.isConnected && slot) this.syncLabelSlot(slot.assignedElements({ flatten: true }));
+    if (this.isConnected && slot) this.syncLabelSlot(slot);
     this.labelTextObserver.adopted();
     this.hostDescription?.adopted();
     if (this.isConnected && this.hasUpdated) {
@@ -1077,23 +1076,23 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   };
 
   private onLabelSlotChange = (e: Event): void => {
-    const assigned = (e.target as HTMLSlotElement).assignedElements({
-      flatten: true,
-    });
-    this.syncLabelSlot(assigned);
+    this.syncLabelSlot(e.currentTarget as HTMLSlotElement);
   };
 
-  private syncLabelSlot(assigned: Element[]): void {
+  private syncLabelSlot(slot: HTMLSlotElement): void {
+    // Not flattened: a wrapper's forwarding slot can itself be hidden, and can hold bare text.
+    const assigned = slot.assignedNodes();
     this.labelSlotText = this.readLabelSlotText(assigned);
-    this.labelSlotHasHeading = assigned.some(hasHeadingSemantics);
+    this.labelSlotHasHeading = slot.assignedElements({ flatten: true }).some(hasHeadingSemantics);
     this.labelTextObserver.setEnabled(assigned.length > 0);
     this.labelTextObserver.bind();
   }
 
-  private readLabelSlotText(assigned: readonly Element[]): string | undefined {
-    return (
-      composedAccessibilityText(assigned).replace(/\s+/g, ' ').trim() || undefined
-    );
+  private readLabelSlotText(assigned: readonly Node[]): string | undefined {
+    // The label part is still hidden when its first content arrives, so nothing outside the
+    // assigned nodes counts.
+    return composedAccessibilityText(assigned, { skipRootAncestorValidation: true, requireRendered: false })
+      .replace(/\s+/g, ' ').trim() || undefined;
   }
 
   private setActiveView = (viewId: string, views: readonly LyraWidgetView[]): void => {

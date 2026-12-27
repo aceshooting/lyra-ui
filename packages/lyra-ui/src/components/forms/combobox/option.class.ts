@@ -9,7 +9,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
-import { defaultLabelForwardingSlots, isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
+import { changesForwardedSlot, defaultLabelForwardingSlots, isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -469,7 +469,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
     if (
       target.getRootNode() !== this.renderRoot &&
-      !defaultLabelForwardingSlots(this).includes(target as HTMLSlotElement)
+      !changesForwardedSlot(event, defaultLabelForwardingSlots(this))
     ) return;
     this.#cachedDefaultLabel = undefined;
     this.labelTextObserver?.bind();

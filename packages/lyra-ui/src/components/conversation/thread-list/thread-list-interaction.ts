@@ -7,6 +7,7 @@ import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
+import { isSlotElement } from '../../../internal/slot-content.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraConversationItem } from '../conversation-item/conversation-item.class.js';
 import type { ThreadListItem } from './thread-list-source.js';
@@ -61,12 +62,14 @@ export class ThreadListInteractionController implements ReactiveController {
     this.excerptObserver = new OwnedMutationObserver(host.element, (records) =>
       this.updateMutatedExcerpts(records),
     );
-    this.lightChildObserver = new OwnedMutationObserver(host.element, () => {
-      if (this.host.element.hasUpdated) {
-        this.host.setHasDefaultSlotContent(this.defaultSlottedElements().length > 0);
-      }
-    });
+    this.lightChildObserver = new OwnedMutationObserver(host.element, this.syncDefaultSlotContent);
   }
+
+  private readonly syncDefaultSlotContent = (): void => {
+    if (this.host.element.hasUpdated) {
+      this.host.setHasDefaultSlotContent(this.defaultSlottedElements().length > 0);
+    }
+  };
 
   hostConnected(): void {
     const el = this.host.element;
@@ -78,6 +81,8 @@ export class ThreadListInteractionController implements ReactiveController {
       }
       void this.observeRenderedExcerpts();
     }
+    // A slot that a wrapper forwards reports its own changes, which no mutation shows.
+    el.addEventListener('slotchange', this.syncDefaultSlotContent);
     this.lightChildObserver.observe(el, {
       childList: true,
       subtree: true,
@@ -91,6 +96,7 @@ export class ThreadListInteractionController implements ReactiveController {
     this.excerptObservationGeneration++;
     this.excerptObserver.clear();
     this.lightChildObserver.disconnect();
+    this.host.element.removeEventListener('slotchange', this.syncDefaultSlotContent);
     this.excerptRoot = undefined;
     this.focusTaskGeneration++;
     this.stopPendingFocus?.();
@@ -127,7 +133,7 @@ export class ThreadListInteractionController implements ReactiveController {
   }
 
   handleDefaultSlotChange(event: Event): void {
-    const assigned = (event.target as HTMLSlotElement).assignedElements({
+    const assigned = (event.currentTarget as HTMLSlotElement).assignedElements({
       flatten: true,
     });
     const keep = new Set(assigned);
@@ -221,7 +227,9 @@ export class ThreadListInteractionController implements ReactiveController {
   }
 
   private defaultSlottedElements(): Element[] {
-    return Array.from(this.host.element.children).filter((el) => !attributeOf(el, 'slot'));
+    return Array.from(this.host.element.children)
+      .filter((el) => !attributeOf(el, 'slot'))
+      .flatMap((el) => isSlotElement(el) ? el.assignedElements({ flatten: true }) : [el]);
   }
 
   // Slotted rows need listitem semantics here. Preserve any role the caller supplied.
