@@ -16,7 +16,7 @@ import {
   shardTestFiles,
   shouldRunNativeScrollbarVerification,
 } from './full-engine-shard.mjs';
-import { costsFromTimingReports, readCosts } from './ci-costs.mjs';
+import { MAX_FILES_PER_COVERAGE_SESSION, costsFromTimingReports, coverageSessions, readCosts, staleCosts } from './ci-costs.mjs';
 import { waitUntilPollIntervalPlugin } from './wait-until-poll-interval.mjs';
 
 test('discovers only src/**/*.test.ts files in lexical order', async () => {
@@ -307,6 +307,32 @@ test('derives cost tables from timing lines and reads them fail-closed', async (
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
+});
+
+test('a slow runner and the end of a session do not change a file cost', () => {
+  const files = Array.from({ length: MAX_FILES_PER_COVERAGE_SESSION + 20 }, (_unused, index) => `src/${String(index).padStart(3, '0')}.test.ts`);
+  const report = (names, speed) => names.map((file) => JSON.stringify({ file, deltaMs: 2000 * speed })).join('\n');
+  const slow = files.slice(0, 80);
+  const table = costsFromTimingReports('tests', [report(slow, 1.4), report(slow, 1), report(slow, 1), report(files.slice(80), 1), report(files.slice(40, 120), 1)]);
+  assert.deepEqual(new Set(Object.values(table)), new Set([2]));
+
+  const sessions = coverageSessions(files);
+  assert.deepEqual(sessions.map((session) => session.length), [80, 80]);
+  const teardown = new Set(sessions.map((session) => session.at(-1)));
+  const long = files.map((file) => JSON.stringify({ file, deltaMs: teardown.has(file) ? 12_000 : 2000 })).join('\n');
+  const measured = costsFromTimingReports('tests', [long]);
+  assert.equal(Object.keys(measured).length, files.length - 2);
+  assert.deepEqual(new Set(Object.values(measured)), new Set([2]));
+});
+
+test('names a cost that no longer fits, but not a slow runner', () => {
+  const names = ['src/a.test.ts', 'src/b.test.ts', 'src/c.test.ts', 'src/d.test.ts'];
+  const table = { costs: new Map(names.map((name) => [name, 5])), fallback: 1 };
+  const report = (...seconds) => [...names, 'src/new.test.ts'].slice(0, seconds.length).map((file, index) => JSON.stringify({ file, deltaMs: seconds[index] * 1000 })).join('\n');
+  assert.deepEqual(staleCosts('tests', [report(7, 7, 7, 7, 2)], table), []);
+  assert.deepEqual(staleCosts('tests', [report(5, 5, 5, 95, 40)], table).map(({ name, measured, listed }) => [name, measured, listed]), [
+    ['src/d.test.ts', 95, true], ['src/new.test.ts', 40, false],
+  ]);
 });
 
 test('validates environment shard coordinates', () => {

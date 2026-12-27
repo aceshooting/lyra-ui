@@ -7,7 +7,6 @@ import test from 'node:test';
 
 import {
   COVERAGE_SHARD_TOTAL,
-  MAX_FILES_PER_COVERAGE_SESSION,
   coverageShardDirectory,
   executeCoverageCommand,
   mergeCoverageReports,
@@ -16,7 +15,7 @@ import {
   runCoverageShard,
   validateCoverageShardManifests,
 } from './coverage-shard-runner.mjs';
-import { readCosts } from './ci-costs.mjs';
+import { MAX_FILES_PER_COVERAGE_SESSION, readCosts } from './ci-costs.mjs';
 import { discoverTestFiles, shardTestFiles } from './full-engine-shard.mjs';
 import { normalizeLcov } from '../../../scripts/prepare-codecov-lcov.mjs';
 

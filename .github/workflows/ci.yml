@@ -79,6 +79,8 @@ jobs:
         env:
           LINT_LANE: ${{ matrix.lane }}
           LINT_TIMING_REPORT: ${{ runner.temp }}/lint-timing.jsonl
+      - if: ${{ !cancelled() }}
+        run: node packages/lyra-ui/scripts/ci-costs.mjs check lint "$RUNNER_TEMP/lint-timing.jsonl"
       # Input for `node packages/lyra-ui/scripts/ci-costs.mjs lint <files>`.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -114,7 +116,7 @@ jobs:
   # release-qualification: required
   static-checks:
     runs-on: ubuntu-latest
-    needs: build_and_coverage_build
+    needs: [build_and_coverage_build, long_jobs_queued]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -245,10 +247,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The account runs about 20 jobs at once and starts them in the order they were queued. Everything
+  # that needs only the build used to queue at the same moment, so short jobs took runners and a
+  # coverage shard, which the whole run waits for, could start minutes late. The short jobs wait for
+  # this one, so the long ones (coverage, SSR, browsers) are in the queue first.
+  long_jobs_queued:
+    name: long jobs first
+    runs-on: ubuntu-latest
+    needs: build_and_coverage_build
+    timeout-minutes: 5
+    steps:
+      - run: 'true'
+
   build_and_coverage_quality:
     name: build-and-coverage / quality
     runs-on: ubuntu-latest
-    needs: [build_and_coverage_build, changes]
+    needs: [build_and_coverage_build, long_jobs_queued, changes]
     if: needs.changes.outputs.runtime != 'false'
     timeout-minutes: 10
     steps:
@@ -285,7 +299,7 @@ jobs:
   scale_budgets_run:
     name: scale-budgets / run
     runs-on: ubuntu-latest
-    needs: [build_and_coverage_build, changes]
+    needs: [build_and_coverage_build, long_jobs_queued, changes]
     if: needs.changes.outputs.runtime != 'false'
     timeout-minutes: 20
     container:
@@ -333,7 +347,7 @@ jobs:
   lyra-live-rust:
     name: lyra-live rust server
     runs-on: ubuntu-latest
-    needs: [build_and_coverage_build, changes]
+    needs: [build_and_coverage_build, long_jobs_queued, changes]
     if: needs.changes.outputs.packages != 'false'
     timeout-minutes: 25
     env:
@@ -739,6 +753,10 @@ jobs:
           fail_ci_if_error: false
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # The partition is only as good as its cost table: name the files whose time no longer fits.
+      - name: Compare test times with the shard costs
+        if: ${{ !cancelled() }}
+        run: node packages/lyra-ui/scripts/ci-costs.mjs check tests packages/lyra-ui/coverage/shards/*/timing.jsonl
       # Input for `node packages/lyra-ui/scripts/ci-costs.mjs tests <files>`.
       - name: Upload per-file test timings
         if: ${{ !cancelled() }}
@@ -866,7 +884,7 @@ jobs:
       options: --shm-size=2g
     env:
       HOME: /root
-    needs: [build_and_coverage_build, changes]
+    needs: [build_and_coverage_build, long_jobs_queued, changes]
     if: needs.changes.outputs.packages != 'false'
     timeout-minutes: 10
     steps:
@@ -1168,7 +1186,7 @@ jobs:
   packed_consumer_public_api:
     name: packed-consumer / public-api
     runs-on: ubuntu-latest
-    needs: [build_and_coverage_build, changes]
+    needs: [build_and_coverage_build, long_jobs_queued, changes]
     if: needs.changes.outputs.public_api != 'false'
     timeout-minutes: 10
     steps:

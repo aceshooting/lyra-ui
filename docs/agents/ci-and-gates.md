@@ -229,7 +229,7 @@ along real data dependencies, so a red check names the phase to reproduce:
    `package.json`. One runner per lane (instead of three lanes contending for one runner's cores)
    keeps the gate at its slowest lane. Occurrence ordinals keep the
    split disjoint and exhaustive, per-command costs in `scripts/fixtures/lint-command-costs.json`
-   weight it (a new command gets unit cost), and each lane keeps original policy order. The lanes use
+   weight it (a new command costs the table's median), and each lane keeps original policy order. The lanes use
    a full-history checkout because the component-metadata gate reads tags. Remeasure costs from the
    `lint-timing-<lane>` artifacts with `node packages/lyra-ui/scripts/ci-costs.mjs lint <files>`.
    Local `pnpm lint` stays complete and sequential. `pnpm lint:parallel` with `CI_JOBS` set runs CI's
@@ -251,7 +251,8 @@ along real data dependencies, so a red check names the phase to reproduce:
    "components" number.
 3. **`build-and-coverage`** shares one build and fans out: `build_and_coverage_build` (`pnpm build`)
    uploads the library, map and 3D `dist/` directories, which every later job downloads instead of
-   rebuilding (`lint_lane` runs beside it and builds its own); `_quality` (`check:component-quality:built`, `check:bundle-size`,
+   rebuilding (`lint_lane` runs beside it and builds its own). The account runs about 20 jobs at once in
+   queue order, so short jobs also need `long_jobs_queued`, which puts the long ones first; `_quality` (`check:component-quality:built`, `check:bundle-size`,
    `codecov:bundle`) and `_ssr_hydration` (`test:ssr`, `test:hydration`, then the three-engine
    `test:hydration-fixtures`) consume it;
    `_coverage_shard` is a ten-leg matrix, each worker running
@@ -424,13 +425,12 @@ shards under Node 22. The runner discovers and lexically sorts the live inventor
 exactly once without a second allowlist. Shards (these and the ten coverage shards) are packed
 longest-first onto the least-loaded shard from the committed per-file seconds in
 `scripts/fixtures/test-file-costs.json`; a file it does not list costs the table's median. Regenerate
-the table from several runs' `lyra-ui-test-timing` artifacts (median per file, so one slow runner
-never dominates): `node packages/lyra-ui/scripts/ci-costs.mjs tests <timing.jsonl>...`, and refresh
-it whenever the unlisted share grows (a tooling test fails below 85% listed). Each coverage shard runs
-its files in sessions of at most 140, and the last file of every session also absorbs about 10 s of
-session teardown; drop those observations (the last line of each consecutive session-sized slice of a
-shard's sorted `timing.jsonl`) before regenerating, or the table charges that overhead to whichever
-files happened to end a session. Full-engine shards keep a `full-engine-timing-<browser>-<shard>`
+the table from every shard's `lyra-ui-test-timing` report of several runs:
+`node packages/lyra-ui/scripts/ci-costs.mjs tests <timing.jsonl>...`. The tool divides each report by
+its runner's speed (hosted runners differ by up to 40%), takes the median per file and drops the last
+file of every coverage session, which also absorbs about 10 s of session teardown. Refresh it when the
+coverage merge job warns that a file's time no longer fits (`ci-costs.mjs check tests`, the same check
+runs per lint lane), or when a tooling test finds fewer than 85% of the files listed. Full-engine shards keep a `full-engine-timing-<browser>-<shard>`
 artifact (Firefox runs one page at a time, so its lines are exact per-file seconds) for measuring
 engine-specific costs. The assignment depends
 only on the inventory and the table, so a failing CI shard reproduces as the same-numbered local

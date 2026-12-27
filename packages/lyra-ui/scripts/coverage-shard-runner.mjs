@@ -32,6 +32,7 @@ import libReport from 'istanbul-lib-report';
 import reports from 'istanbul-reports';
 import { mergeCoverageMaps } from './coverage-map.mjs';
 import { collectSsrCoverage, readSsrCoverage } from './ssr-coverage.mjs';
+import { coverageSessions } from './ci-costs.mjs';
 import {
   discoverTestFiles,
   runNativeScrollbarVerification,
@@ -42,7 +43,6 @@ const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coverageDir = resolve(packageDir, 'coverage');
 const SHARD_MANIFEST = 'test-files.json';
 export const COVERAGE_SHARD_TOTAL = 10;
-export const MAX_FILES_PER_COVERAGE_SESSION = 140;
 
 function shardIndices() {
   return Array.from({ length: COVERAGE_SHARD_TOTAL }, (_unused, index) => index + 1);
@@ -146,18 +146,7 @@ export function runCoverageShard(
   // each half of the same files completed cleanly. A shard therefore runs its files in sessions of
   // at most MAX_FILES_PER_COVERAGE_SESSION and merges their raw reports back into the shard
   // directory, so CI's matrix, artifacts and merge job are unchanged.
-  const chunks = [];
-  for (let start = 0; start < files.length; start += MAX_FILES_PER_COVERAGE_SESSION) {
-    chunks.push(files.slice(start, start + MAX_FILES_PER_COVERAGE_SESSION));
-  }
-  // Even split, so no session is a tiny remainder.
-  const balanced = [];
-  if (chunks.length > 1) {
-    const size = Math.ceil(files.length / chunks.length);
-    for (let start = 0; start < files.length; start += size) balanced.push(files.slice(start, start + size));
-  } else {
-    balanced.push(files);
-  }
+  const balanced = coverageSessions(files);
   // Every session runs even after one fails: the files after a stop would be neither tested nor
   // counted, which hides their failures and reads as missing coverage. The shard still fails.
   const partDirectories = [];

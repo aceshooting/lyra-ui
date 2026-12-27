@@ -33,8 +33,8 @@ it('fails closed and settles a burst when the adopted owner document has no toas
     const completions = alerts.map((alert) => alert.toast());
     const settled = await Promise.race([
       Promise.all(completions).then(() => true),
-      // wait-reason: deadline for the pending lifecycle completion
-      aTimeout(120).then(() => false),
+      // wait-reason: deadline only; the first toast() loads the toast module, which is slow on a busy machine
+      aTimeout(1_500).then(() => false),
     ]);
     expect(settled, 'an unavailable owner-realm controller cannot strand toast() promises').to.equal(true);
     expect(alerts.every((alert) => !alert.isConnected), 'failed work is removed instead of growing unchecked').to
