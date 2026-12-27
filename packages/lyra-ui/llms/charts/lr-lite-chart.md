@@ -675,7 +675,7 @@ references theme tokens such as `var(--lr-chart-color-1, …)` and relies on the
 outside the component the marks paint black and the grid lines disappear.
 
 The chart loads its standalone SVG and PNG export code after its first render. Once a visible
-chart has data, await `updateComplete` and export immediately. In fit mode, the first export
+chart has data, await `updateComplete` and export immediately. The first export
 measures the plot if the browser has yet to report its size.
 
 ```js

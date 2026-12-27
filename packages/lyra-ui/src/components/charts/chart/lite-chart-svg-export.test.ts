@@ -189,6 +189,18 @@ describe('lr-lite-chart standalone SVG export', () => {
     });
   }
 
+  it('exports a scrolling plot at its rendered height right after updateComplete', async () => {
+    const holder = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+    Object.assign(el, { type: 'bar', layout: 'scroll', labels: ['Alpha'], datasets: [{ label: 'Score', data: [1] }] });
+    holder.append(el);
+    await el.updateComplete;
+    const immediate = el.exportStandaloneSvg();
+    await settle(el);
+    expect(immediate).to.include('data-mark-index');
+    expect(immediate).to.equal(el.exportStandaloneSvg());
+  });
+
   it('settles while hidden and exports the plot as soon as it is shown', async () => {
     const holder = await fixture<HTMLElement>(html`<div hidden style="inline-size: 480px"><lr-lite-chart type="bar"
       .labels=${['Alpha']} .datasets=${[{ label: 'Score', data: [1] }]}></lr-lite-chart></div>`);

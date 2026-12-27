@@ -796,9 +796,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     );
   }
 
-  /** An export can precede the first ResizeObserver callback. Draw the fit plot at its layout size in that case. */
+  /** An export can precede the first ResizeObserver callback. Draw the plot at its layout size in that case. */
   #measureForExport(): void {
-    if (!this.awaitingFitMeasurement() || this.isUpdatePending || !this.isConnected) return;
+    if (!this.fitMeasurementAvailable || (this.plotWidth > 0 && this.plotHeight > 0) || this.isUpdatePending || !this.isConnected) return;
     const svg = this.svgEl;
     const view = this.ownerDocument?.defaultView;
     if (!svg || !view) return;
