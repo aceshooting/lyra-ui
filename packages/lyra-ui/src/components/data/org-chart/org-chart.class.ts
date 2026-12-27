@@ -92,8 +92,8 @@ const DEFAULT_VIEWPORT_WIDTH = 640;
 const DEFAULT_VIEWPORT_HEIGHT = 480;
 
 /**
- * `<lr-org-chart>` — a peer-free hierarchical organization and reporting chart with vertical
- * (top-down) and horizontal (RTL-aware) tidy tree layouts, branch-shoulder assistant placement,
+ * A peer-free org chart for reporting hierarchies with vertical and horizontal tidy tree layouts.
+ * Supports RTL horizontal layout, branch-shoulder assistant placement,
  * orthogonal solid and dotted-line connectors, collapsible branches with localized descendant
  * counts, built-in search filtering, bounded pan/zoom/fit controls, an optional click-to-pan
  * overview minimap, and full WAI-ARIA tree keyboard navigation.
@@ -104,7 +104,7 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * branch disclosure, and keyboard navigation intact.
  *
  * @customElement lr-org-chart
- * @summary Peer-free hierarchical organization and reporting chart with vertical/horizontal tidy layout, assistants, dotted links, search, pan/zoom, minimap, and RTL keyboard tree navigation.
+ * @summary Peer-free org chart for reporting hierarchies with vertical and horizontal tidy layouts, assistants, dotted links, search, pan/zoom, minimap, and RTL keyboard tree navigation.
  * @slot start - Toolbar content before the search field and built-in controls.
  * @slot end - Toolbar content after the built-in controls.
  * @slot empty - Custom empty-state content shown when `nodes` has no valid entries.

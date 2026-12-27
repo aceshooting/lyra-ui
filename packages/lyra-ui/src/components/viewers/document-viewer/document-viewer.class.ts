@@ -101,7 +101,7 @@ export interface LyraDocumentViewerEventMap {
 }
 
 /**
- * A document viewer with a pluggable MIME-type renderer registry and modal or inline presentation.
+ * An embedded viewer for documents with inline or modal presentation and pluggable MIME-type renderers.
  * A registered renderer receives the current file; files without a matching
  * renderer use `<lr-document-preview>` as a safe built-in fallback. Each instance snapshots the
  * registered built-ins at construction; an explicit readonly `registry` provides deterministic

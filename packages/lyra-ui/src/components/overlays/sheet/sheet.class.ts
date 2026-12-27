@@ -115,9 +115,10 @@ function safeText(value: unknown): string {
 }
 
 /**
- * `<lr-sheet>` — an interactive multi-detent sheet overlay anchored to any logical viewport edge
- * (`bottom`, `top`, `start`, or `end`) with pointer/touch drag physics, velocity-aware detent
- * snapping, optional drag-to-dismiss, and modal or non-modal (modeless) presentation.
+ * An interactive bottom sheet with multiple snap positions (detents) that can attach to any logical
+ * viewport edge.
+ * The `bottom`, `top`, `start`, and `end` placements support pointer and touch dragging,
+ * velocity-aware snapping, optional drag-to-dismiss, and modal or non-modal (modeless) presentation.
  *
  * Uses a native `<dialog>` top-layer element (`showModal()` by default; `show()` when
  * `non-modal` is set so underlying maps or dashboards stay interactive) coordinated through Lyra's
@@ -125,7 +126,7 @@ function safeText(value: unknown): string {
  * locking.
  *
  * @customElement lr-sheet
- * @summary Multi-detent draggable sheet overlay with modal and non-modal modes.
+ * @summary Draggable bottom sheet with multiple snap positions, logical edge placement, and modal or non-modal presentation.
  * @slot - The sheet body content.
  * @slot label - Custom header title content (overrides the `label` property when populated).
  * @slot header-actions - Extra controls rendered in the header row before the close button.

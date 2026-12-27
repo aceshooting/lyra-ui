@@ -180,11 +180,11 @@ export interface LyraSpreadsheetViewerEventMap
 class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMap> {}
 
 /**
- * Fetches and renders `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and legacy `.xls` workbooks with
- * virtualized rows and sheet tabs. Parsing uses the optional `xlsx` (SheetJS) peer; only when it
- * cannot load, a built-in `.xlsx`/`.xlsm` reader on the optional `fflate` and `saxes` peers reads
- * strings, numbers, booleans, error codes and number-format dates instead, rendering other number
- * formats as plain numbers.
+ * Fetches and renders Excel workbooks (`.xlsx`, `.xlsm`, `.xlsb`, legacy `.xls`) and `.ods` files with
+ * virtualized rows and sheet tabs.
+ * Parsing uses the optional `xlsx` (SheetJS) peer. If it cannot load, a built-in `.xlsx`/`.xlsm`
+ * reader on the optional `fflate` and `saxes` peers reads strings, numbers, booleans, error codes
+ * and number-format dates, rendering other number formats as plain numbers.
  *
  * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
  * its (always-present) header row included -- matching how a spreadsheet app itself labels `A1`.
