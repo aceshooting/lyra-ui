@@ -31,6 +31,7 @@ import {
   trueDefaultSpellcheckConverter,
 } from '../../../internal/converters.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
+import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -438,6 +439,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   /** The error text last seen; unset until the first render, whose error is not announced. */
   private announcedError?: string;
   private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
+  /** Content that a wrapper forwards can change without a render of this component. */
+  private readonly errorTextObserver = new AccessibleTextController(this, ['error'], () => this.announceError(), ['slot'], false);
   private readonly countAnnounceTimer = new OwnedTimeout(this);
 
   private readonly panelId = 'message-feedback-panel';
@@ -599,6 +602,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.sink.adopted();
+    this.errorTextObserver.adopted();
     this.resetTransientState();
   }
 
@@ -684,6 +688,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       if (this.isConnected) void this.settlePanelHidden();
       else this.panelHidden = true;
     }
+    this.errorTextObserver.setEnabled(this.slots.has('error'));
     this.announceError();
     if (changed.has('disabled') || changed.has('pending')) {
       this.emit('lr-toolbar-actions-change');

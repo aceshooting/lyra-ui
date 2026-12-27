@@ -19,7 +19,7 @@ const part = (host: Element, name: string) => host.shadowRoot!.querySelector<HTM
 
 const progressName = (host: Element) => host.shadowRoot!.querySelector('[role="progressbar"]')!.getAttribute('aria-label');
 
-const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; /** Reads the text only when it renders. */ once?: true; read: (host: any) => unknown }[] = [
+const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; read: (host: any) => unknown }[] = [
   {
     open: 'lr-widget heading-level="2" expandable', slot: 'label', visible: ['Secret', 'heading'], hidden: [null, null],
     read: (host) => [host.labelSlotText ?? null, part(host, 'label').getAttribute('role')],
@@ -38,7 +38,7 @@ const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; /
   { open: 'lr-progress-ring', visible: 'Secret', hidden: 'Progress', read: progressName },
   { open: 'lr-toast-item', visible: 'Secret', hidden: '', read: (host) => host.messageText },
   { open: 'lr-empty', slot: 'heading', visible: 'Secret', hidden: '', read: (host) => host.announcementText() },
-  { open: 'lr-message-feedback', slot: 'error', visible: 'Secret', hidden: '', once: true, read: (host) => host.announcedError },
+  { open: 'lr-message-feedback', slot: 'error', visible: 'Secret', hidden: '', read: (host) => host.announcedError },
   { open: 'lr-known-date', slot: 'error', visible: 'Secret', hidden: '', read: (host) => host.visibleErrorText() },
 ];
 
@@ -57,7 +57,7 @@ const build = async (open: string, slot: string | undefined, hiding: string, mod
 };
 const settle = async (): Promise<void> => { for (let index = 0; index < 4; index += 1) await twoFrames(); };
 
-for (const { open, slot, visible, hidden, once, read } of cases) {
+for (const { open, slot, visible, hidden, read } of cases) {
   describe(open.split(' ')[0]!, () => {
     for (const [hiding, expected] of [
       ['', visible], ['aria-hidden="true"', hidden], ['hidden', hidden], ['inert', hidden], ['style="display: none"', hidden],
@@ -79,7 +79,7 @@ for (const { open, slot, visible, hidden, once, read } of cases) {
       });
     }
 
-    if (!once) it('follows a forwarding slot that is shown and hidden, and its bare text', async () => {
+    it('follows a forwarding slot that is shown and hidden, and its bare text', async () => {
       const { outer, host } = await build(open, slot, 'aria-hidden="true"', 'open', false, 'Secret');
       await settle();
       const forwarding = host.querySelector('slot')!;
