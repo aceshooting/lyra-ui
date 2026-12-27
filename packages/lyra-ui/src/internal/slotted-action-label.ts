@@ -46,7 +46,8 @@ function isLabelSourceAvailable(node: Node, cache?: Map<Element, boolean>): bool
 }
 
 /**
- * The accessible text of a host's default-slot label nodes, used to name the host's own action
+ * The accessible text of a host's default-slot label nodes, given without `flatten` because a
+ * forwarding slot can itself be hidden, used to name the host's own action
  * control (a remove or toggle button). `fencePart` is the host's shadow wrapper around the default
  * slot: its presentation state must not erase the label, while authored hidden label branches still
  * prune. `preferLightDom` samples before layout (a first render or a reconnect), when an

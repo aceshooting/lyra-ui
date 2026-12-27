@@ -84,6 +84,9 @@
 - `lr-widget`: bare text that a wrapper forwards into the `label` slot names the widget.
 - `lr-responsive-panel`: bare text that a wrapper forwards into the `header` slot names the panel, and a later change of forwarded text updates the name; content behind a hidden forwarding slot does not.
 - `lr-menu-item`, `lr-menubar-item`: content behind a hidden forwarding slot in a closed shadow root is not part of the item's name.
+- `lr-chip`, `lr-tag`, `lr-spinner`, `lr-progress-bar`, `lr-progress-ring`, `lr-empty`, `lr-toast-item`, `lr-message-feedback`, `lr-known-date`: a name or an announcement leaves out content behind a hidden forwarding slot.
+- `lr-tree-item`: a label that arrives late behind two nested wrappers names the item.
+- `lr-widget`: the fallback content of an empty forwarding slot no longer names the fullscreen dialog.
 - `lr-option` and other components that read their name from content also find content that a closed shadow root forwards.
 - `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.

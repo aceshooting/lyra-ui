@@ -717,7 +717,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
    *  button only refer to it, which is heard when one of them takes focus. */
   private announceError(): void {
     const slot = this.slots.has('error') ? this.renderRoot.querySelector<HTMLSlotElement>('slot[name="error"]') : null;
-    const text = (slot ? composedAccessibilityText(slot.assignedNodes({ flatten: true })) : normalizeLabel(this.errorText) ?? '').trim();
+    const text = (slot ? composedAccessibilityText(slot.assignedNodes()) : normalizeLabel(this.errorText) ?? '').trim();
     const previous = this.announcedError;
     this.announcedError = text;
     if (previous === undefined || !text || text === previous || !isAccessibilityVisible(this)) return;

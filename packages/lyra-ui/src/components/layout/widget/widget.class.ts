@@ -49,6 +49,7 @@ import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styl
 import { chevronIcon, closeIcon, expandIcon } from '../../../internal/icons.js';
 import { styles } from './widget.styles.js';
 import { sanitizeCssInset } from '../../../internal/safe-css.js';
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -1089,6 +1090,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   }
 
   private readLabelSlotText(assigned: readonly Node[]): string | undefined {
+    // The label part stays hidden for the mere fallback of a wrapper's empty forwarding slot.
+    if (!hasSlotContent(this, 'label')) return undefined;
     // The label part is still hidden when its first content arrives, so nothing outside the
     // assigned nodes counts.
     return composedAccessibilityText(assigned, { skipRootAncestorValidation: true, requireRendered: false })

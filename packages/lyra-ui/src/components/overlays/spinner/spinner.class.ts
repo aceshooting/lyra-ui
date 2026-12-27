@@ -97,7 +97,7 @@ export class LyraSpinner extends LyraElement {
     const renderRoot = this.renderRoot as ParentNode | undefined;
     const slot = renderRoot?.querySelector<HTMLSlotElement>('slot');
     const lightDomNodes = (this as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
-    const assigned = slot?.assignedNodes({ flatten: true }) ?? [];
+    const assigned = slot?.assignedNodes() ?? [];
     const direct = Array.from(lightDomNodes ?? []).filter(
           (node) => node.nodeType !== 1 || (attributeOf(node, 'slot') ?? '') === '',
         );

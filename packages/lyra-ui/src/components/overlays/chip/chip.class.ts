@@ -344,7 +344,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     const lightDomNodes = (
       this as unknown as { childNodes?: NodeListOf<ChildNode> }
     ).childNodes;
-    const assigned = slot?.assignedNodes({ flatten: true }) ?? [];
+    const assigned = slot?.assignedNodes() ?? [];
     const nodes = !preferLightDom && assigned.length > 0
       ? assigned
       : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);

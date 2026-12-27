@@ -208,17 +208,16 @@ export class LyraEmpty extends LyraElement {
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(selector);
     const direct = slot?.assignedNodes() ?? [];
     if (direct.length === 0) return { assigned: false, text: '' };
-    const flattened = slot!.assignedNodes({ flatten: true });
     if (allowStyleFreeFastPath) {
-      const fast = fastPlainAnnouncementText(flattened);
+      const fast = fastPlainAnnouncementText(direct);
       if (fast !== undefined) return { assigned: true, text: fast };
     }
     return {
       // Native slot fallback is suppressed by direct assignment, even when the assigned branch is
-      // empty or accessibility-hidden. Keep that fact separate from the flattened text extractor.
+      // empty or accessibility-hidden. Keep that fact separate from the text extractor.
       assigned: true,
       // The wrapper's `hidden` lags the slot assignment by a render, so it must not gate the text.
-      text: composedAccessibilityText(flattened, { skipRootAncestorValidation: true, requireRendered: false }),
+      text: composedAccessibilityText(direct, { skipRootAncestorValidation: true, requireRendered: false }),
     };
   }
 

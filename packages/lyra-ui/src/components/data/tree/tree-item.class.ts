@@ -19,6 +19,7 @@ import {
   nextId,
 } from '../../../internal/a11y.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
+import { changesForwardedSlot } from '../../../internal/default-label-forwarding.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { checkIcon, chevronIcon, minusIcon } from '../../../internal/icons.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
@@ -718,7 +719,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (this.item) return;
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
-    if (target.getRootNode() !== this.renderRoot && !this.labelForwardingSlots().includes(target as HTMLSlotElement))
+    if (target.getRootNode() !== this.renderRoot && !changesForwardedSlot(event, this.labelForwardingSlots()))
       return;
     this.syncDeclarativeLabelObservation();
     if (this.hasDeclarativeContentChild()) this.ensureLabelTextObserver().bind();

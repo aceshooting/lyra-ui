@@ -226,7 +226,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     const slot = renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
     const lightDomNodes = (this as unknown as { childNodes?: NodeListOf<ChildNode> }).childNodes;
     const nodes = slot
-      ? slot.assignedNodes({ flatten: true })
+      ? slot.assignedNodes()
       : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);
     this.labelText = slottedActionLabel(this, renderRoot, nodes, 'content', preferLightDom);
   }

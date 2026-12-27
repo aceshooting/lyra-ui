@@ -77,7 +77,7 @@ export class LyraProgressBar extends LyraProgressBase {
     const renderRoot = (this as unknown as { renderRoot?: ParentNode }).renderRoot;
     const renderedSlots = renderRoot?.querySelectorAll<HTMLSlotElement>('slot');
     const nodes = renderedSlots && renderedSlots.length > 0
-      ? [...renderedSlots].flatMap((slot) => slot.assignedNodes({ flatten: true }))
+      ? [...renderedSlots].flatMap((slot) => slot.assignedNodes())
       : progressLabelLightNodes(this);
     // The shadow label wrapper is hidden when this semantic probe is empty. Starting the bounded
     // owned traversal at the assigned roots avoids letting that derived presentation state form a

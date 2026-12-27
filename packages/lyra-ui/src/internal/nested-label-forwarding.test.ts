@@ -39,3 +39,25 @@ for (const [name, read, expected] of cases) {
     expect(seen).to.deep.equal(expected);
   });
 }
+
+for (const [name, read, expected] of cases) {
+  it(`${name} finds a label that arrives behind two empty wrappers`, async () => {
+    const outer = await fixture<HTMLElement>('<div></div>');
+    outer.attachShadow({ mode: 'open' }).innerHTML = '<div><slot></slot></div>';
+    const inner = outer.shadowRoot!.firstElementChild!;
+    inner.attachShadow({ mode: 'open' }).innerHTML = `<${name}${name === 'lr-option' ? ' value="v"' : ''}><slot></slot></${name}>`;
+    const host = inner.shadowRoot!.firstElementChild!;
+    const seen: string[] = [];
+    for (const text of ['', 'One', '', 'Two']) {
+      if (text) {
+        const label = document.createElement('span');
+        label.textContent = text;
+        outer.replaceChildren(label);
+      } else outer.replaceChildren();
+      await twoFrames();
+      await twoFrames();
+      seen.push(read(host));
+    }
+    expect(seen).to.deep.equal(['', expected[0], '', expected[1]]);
+  });
+}

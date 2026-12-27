@@ -94,9 +94,7 @@ export class LyraProgressRing extends LyraProgressBase {
     // be permanently unreachable. Only consumer-assigned content in either label slot may name
     // the control.
     const nodes = slots && slots.length > 0
-      ? [...slots].flatMap((slot) =>
-          slot.assignedNodes().length > 0 ? slot.assignedNodes({ flatten: true }) : [],
-        )
+      ? [...slots].flatMap((slot) => slot.assignedNodes())
       : progressLabelLightNodes(this);
     return joinAccessibleVisibleText(nodes);
   }

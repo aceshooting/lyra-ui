@@ -932,7 +932,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       this as unknown as { childNodes?: NodeListOf<ChildNode> }
     ).childNodes;
     const messageNodes = slot
-      ? slot.assignedNodes({ flatten: true })
+      ? slot.assignedNodes()
       : Array.from(lightDomNodes ?? []).filter(
           (node) =>
             node.nodeType !== 1 || !attributeOf(node, 'slot')

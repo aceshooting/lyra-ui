@@ -186,7 +186,7 @@ export class AccessibleTextController implements ReactiveController {
         .filter((slot) => this.slots.includes(slot.name))
       : [];
     const nodes = slots.length
-      ? slots.flatMap((slot) => [...slot.assignedNodes({ flatten: true })])
+      ? slots.flatMap((slot) => slot.assignedNodes())
       : [...this.host.childNodes].filter((node) =>
         node.nodeType === 1
           ? this.slots.includes(attributeOf(node, 'slot') ?? '')

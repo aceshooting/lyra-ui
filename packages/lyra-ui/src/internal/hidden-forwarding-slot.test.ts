@@ -1,14 +1,25 @@
 import { expect, fixture } from '@open-wc/testing';
 import { twoFrames } from '../../test/frames.js';
+import '../components/lr-chip.js';
+import '../components/lr-empty.js';
+import '../components/lr-known-date.js';
 import '../components/lr-menu-item.js';
 import '../components/lr-menubar-item.js';
+import '../components/lr-message-feedback.js';
 import '../components/lr-option.js';
+import '../components/lr-progress-bar.js';
+import '../components/lr-progress-ring.js';
 import '../components/lr-responsive-panel.js';
+import '../components/lr-spinner.js';
+import '../components/lr-tag.js';
+import '../components/lr-toast-item.js';
 import '../components/lr-widget.js';
 
 const part = (host: Element, name: string) => host.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
 
-const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; read: (host: any) => unknown }[] = [
+const progressName = (host: Element) => host.shadowRoot!.querySelector('[role="progressbar"]')!.getAttribute('aria-label');
+
+const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; /** Reads the text only when it renders. */ once?: true; read: (host: any) => unknown }[] = [
   {
     open: 'lr-widget heading-level="2" expandable', slot: 'label', visible: ['Secret', 'heading'], hidden: [null, null],
     read: (host) => [host.labelSlotText ?? null, part(host, 'label').getAttribute('role')],
@@ -20,6 +31,15 @@ const cases: { open: string; slot?: string; visible: unknown; hidden: unknown; r
     open: 'lr-responsive-panel mode="overlay"', slot: 'header', visible: 'Secret', hidden: 'Panel',
     read: (host) => part(host, 'panel').getAttribute('aria-label'),
   },
+  { open: 'lr-chip removable', visible: 'Remove Secret', hidden: 'Remove', read: (host) => part(host, 'remove-button').getAttribute('aria-label') },
+  { open: 'lr-tag with-remove', visible: 'Remove Secret', hidden: 'Remove', read: (host) => part(host, 'remove-button').getAttribute('aria-label') },
+  { open: 'lr-spinner label-placement="after"', visible: 'Secret', hidden: 'Loading…', read: progressName },
+  { open: 'lr-progress-bar', visible: 'Secret', hidden: 'Progress', read: progressName },
+  { open: 'lr-progress-ring', visible: 'Secret', hidden: 'Progress', read: progressName },
+  { open: 'lr-toast-item', visible: 'Secret', hidden: '', read: (host) => host.messageText },
+  { open: 'lr-empty', slot: 'heading', visible: 'Secret', hidden: '', read: (host) => host.announcementText() },
+  { open: 'lr-message-feedback', slot: 'error', visible: 'Secret', hidden: '', once: true, read: (host) => host.announcedError },
+  { open: 'lr-known-date', slot: 'error', visible: 'Secret', hidden: '', read: (host) => host.visibleErrorText() },
 ];
 
 const build = async (open: string, slot: string | undefined, hiding: string, mode: ShadowRootMode, nested: boolean, light: string) => {
@@ -37,7 +57,7 @@ const build = async (open: string, slot: string | undefined, hiding: string, mod
 };
 const settle = async (): Promise<void> => { for (let index = 0; index < 4; index += 1) await twoFrames(); };
 
-for (const { open, slot, visible, hidden, read } of cases) {
+for (const { open, slot, visible, hidden, once, read } of cases) {
   describe(open.split(' ')[0]!, () => {
     for (const [hiding, expected] of [
       ['', visible], ['aria-hidden="true"', hidden], ['hidden', hidden], ['inert', hidden], ['style="display: none"', hidden],
@@ -59,7 +79,7 @@ for (const { open, slot, visible, hidden, read } of cases) {
       });
     }
 
-    it('follows a forwarding slot that is shown and hidden, and its bare text', async () => {
+    if (!once) it('follows a forwarding slot that is shown and hidden, and its bare text', async () => {
       const { outer, host } = await build(open, slot, 'aria-hidden="true"', 'open', false, 'Secret');
       await settle();
       const forwarding = host.querySelector('slot')!;
@@ -107,4 +127,18 @@ describe('lr-responsive-panel heading behind forwarding slots', () => {
       expect(seen).to.deep.equal(['Second', 'First', 'Changed', 'Moved']);
     });
   }
+});
+
+it('lr-widget neither shows nor takes a name from the fallback of an empty forwarding slot', async () => {
+  const outer = await fixture<HTMLElement>('<div></div>');
+  outer.attachShadow({ mode: 'open' }).innerHTML = '<lr-widget expandable heading-level="2"><slot slot="label">Fall</slot></lr-widget>';
+  const host = outer.shadowRoot!.firstElementChild as any;
+  const seen: unknown[] = [];
+  const see = async () => { await settle(); seen.push([part(host, 'label').checkVisibility(), host.labelSlotText ?? null]); };
+  await see();
+  outer.textContent = 'Secret';
+  await see();
+  outer.replaceChildren();
+  await see();
+  expect(seen).to.deep.equal([[false, null], [true, 'Secret'], [false, null]]);
 });
