@@ -48,11 +48,13 @@ describe('a flag beside a name', () => {
       expect(errors.length, 'no error text').to.equal(0);
       expect(widths[0], 'no gap in the trigger').to.equal(0);
       const rows = widths.slice(1);
-      expect(rows.every((width) => width === rows[0] && (width > 0) === (resolver !== null)), `the names stay in line: ${rows.join()}`).to.equal(true);
+      expect(rows.every((width) => width === 0), `no empty flag column: ${rows.join()}`).to.equal(true);
       const text = flags[0]!.parentElement!.querySelector('[part="trigger-label"], [part="country-code"]')!;
       expect(text.getBoundingClientRect().width, 'the name shows').to.be.greaterThan(10);
       setFlagUrlResolver(async () => image);
       await waitUntil(() => flags[0]!.getBoundingClientRect().width > 0 && settled(flags), 'a later resolver brings the flag');
+      const restored = flags.slice(1).map((flag) => flag.getBoundingClientRect().width);
+      expect(restored.every((width) => width > 0 && width === restored[0]), 'the missing Esperanto flag keeps its alignment box').to.equal(true);
     });
   }
 

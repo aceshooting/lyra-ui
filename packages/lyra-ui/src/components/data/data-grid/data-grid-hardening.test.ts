@@ -301,6 +301,19 @@ describe('data-grid reflected closed-set attribute normalization', () => {
     }
   });
 
+  it('reflects frame without adding a deprecated appearance attribute', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="Frame" frame="plain" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    expect(element.appearance).to.equal('plain');
+    expect(element.hasAttribute('appearance')).to.equal(false);
+    element.frame = 'card';
+    await element.updateComplete;
+    expect(element.getAttribute('frame')).to.equal('card');
+    expect(element.appearance).to.equal('outlined');
+    expect(element.hasAttribute('appearance')).to.equal(false);
+  });
+
   it('maps the deprecated appearance alias onto frame and warns once', async () => {
     const warnings = await captureDeprecationWarnings(
       [{ tag: 'lr-data-grid', kind: 'property', name: 'appearance' }],
@@ -312,14 +325,25 @@ describe('data-grid reflected closed-set attribute normalization', () => {
         expect(element.appearance).to.equal('plain');
         element.appearance = 'outlined';
         await element.updateComplete;
+        expect(element.getAttribute('frame')).to.equal('card');
         expect(element.getAttribute('appearance')).to.equal('outlined');
+        element.frame = 'plain';
+        await element.updateComplete;
+        expect(element.getAttribute('appearance'), 'an attribute in use follows frame').to.equal('plain');
+        element.appearance = 'outlined';
+        await element.updateComplete;
         element.appearance = 'plain';
         await element.updateComplete;
+        expect(element.getAttribute('frame')).to.equal('plain');
         expect(element.getAttribute('appearance')).to.equal('plain');
         element.removeAttribute('appearance');
         await element.updateComplete;
         expect(element.frame).to.equal('card');
         expect(element.appearance).to.equal('outlined');
+        const written = await dataGrid(html`<lr-data-grid label="Written" .columns=${columns} .data=${rows}></lr-data-grid>`);
+        written.appearance = 'plain';
+        await written.updateComplete;
+        expect([written.getAttribute('frame'), written.getAttribute('appearance')]).to.deep.equal(['plain', 'plain']);
       },
     );
     expect(warnings.length).to.be.at.least(1);

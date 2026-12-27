@@ -377,12 +377,17 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private settings = neutralEdit;
   private explicitEditPending = false;
   /** An immutable snapshot of the full edit. Assignment restores a detached copy without emitting lr-change. */
-  @property({ attribute: false })
+  @property({ attribute: false, noAccessor: true, hasChanged: () => true })
   get editState(): LyraImageEditorEditState { return this.settings; }
   set editState(value: LyraImageEditorEditState) {
+    const previous = this.settings;
     this.explicitEditPending = true;
-    this.requestUpdate();
-    if (this.applyEdit(value, false)) this.preset = !sameEditorState(this.settings, neutralEdit) ? 'custom' : 'original';
+    if (this.applyEdit(value, false)) {
+      this.preset = !sameEditorState(this.settings, neutralEdit) ? 'custom' : 'original';
+    } else {
+      // Equal restores still override earlier writes and protect this update's source change only.
+      this.requestUpdate('editState', previous);
+    }
   }
 
   /** Compare the current edit with a normalized saved snapshot, or with the original when omitted.

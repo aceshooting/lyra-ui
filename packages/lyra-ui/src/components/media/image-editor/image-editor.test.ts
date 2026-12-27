@@ -1,7 +1,7 @@
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import type { LyraImageEditor } from './image-editor.class.js';
+import { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 
@@ -311,6 +311,30 @@ it('exports the captured edit from a different resolution without replacing the 
   expect(rejected).to.equal(true);
 });
 
+it('lets an explicit neutral edit before first render supersede a pre-upgrade edit', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const el = document.createElement('test-late-image-editor') as LyraImageEditor;
+  const neutral = (document.createElement('lr-image-editor') as LyraImageEditor).editState;
+  el.editState = { ...neutral, turns: 1 };
+  customElements.define('test-late-image-editor', class extends LyraImageEditor {});
+  customElements.upgrade(el);
+  host.append(el);
+  const requests: (PropertyKey | undefined)[] = [];
+  const original = el.requestUpdate;
+  el.requestUpdate = (...args) => {
+    requests.push(args[0]);
+    original.call(el, ...args);
+  };
+  try {
+    el.editState = neutral;
+  } finally {
+    el.requestUpdate = original;
+  }
+  await el.updateComplete;
+  expect(el.editState.turns).to.equal(0);
+  expect(requests).to.deep.equal(['editState']);
+});
+
 it('keeps supplied edits when loading the first image and when restoring image and edit together', async () => {
   const el = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
   const neutral = el.editState;
@@ -324,6 +348,14 @@ it('keeps supplied edits when loading the first image and when restoring image a
   expect(el.editState.cropScale).to.equal(75);
   el.src = photo();
   await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'));
+  el.editState = { ...el.editState };
+  el.src = '';
+  await el.updateComplete;
+  expect(el.editState.cropScale).to.equal(75);
+  el.src = photo();
+  await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'));
+  el.editState = { ...el.editState };
+  await el.updateComplete;
   el.src = '';
   await el.updateComplete;
   expect(el.editState).to.deep.equal(neutral);

@@ -367,6 +367,10 @@ export const styles: CSSResultGroup = [
     [part='option-flag'] {
       flex: 0 0 auto;
     }
+    /* Keep a column for alignment while any row has a flag or is still loading one. */
+    [part='listbox']:where(:not(:has([part='option-flag']:not([data-unresolved], [data-error])))) [part='option-flag'] {
+      display: none;
+    }
     [part='option-label'] {
       display: flex;
       flex-direction: column;

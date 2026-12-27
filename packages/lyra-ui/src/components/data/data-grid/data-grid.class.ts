@@ -459,7 +459,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Legacy container treatment alias.
    * @deprecated Use `frame` (`'card' | 'plain'`).
    * @default 'outlined' */
-  @property({ reflect: true, useDefault: true, converter: DATA_GRID_APPEARANCE })
+  @property({ reflect: true, useDefault: true, noAccessor: true, converter: DATA_GRID_APPEARANCE })
   get appearance(): DataGridAppearance {
     return this.#appearance;
   }
@@ -468,7 +468,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const next = DATA_GRID_APPEARANCE.normalize(value);
     if (previous === next) return;
     this.#appearance = next;
-    this.requestUpdate('appearance', previous);
+    // Following `frame` writes the old attribute only where the page uses the old name already.
+    const follows = (next === 'plain') === (this.#frame === 'plain') && !this.hasAttribute('appearance');
+    const options = LyraDataGrid.getPropertyOptions('appearance');
+    this.requestUpdate('appearance', previous, follows ? Object.create(options, { reflect: { value: false } }) : options);
   }
   /** Dot path or callback returning nested child rows. */
   @property({ attribute: 'child-rows' }) childRows:
