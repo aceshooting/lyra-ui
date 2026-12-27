@@ -84,18 +84,17 @@ export function readRoute(store: ConversationStore, id: string, scope?: LiveOwne
   });
 }
 
-/** With a scope, whether the caller has no such conversation; without one the store alone decides. Throws when the answer came after the time limit. */
-async function outOfScope(store: ConversationStore, id: string, scope: LiveOwnerScope | undefined, signal: AbortSignal): Promise<boolean> {
-  if (scope === undefined) return false;
+/** Whether the caller has no such conversation. Throws when the answer came after the time limit. */
+async function isUnknown(store: ConversationStore, id: string, scope: LiveOwnerScope | undefined, signal: AbortSignal): Promise<boolean> {
   const records = await store.read(id, scope);
   signal.throwIfAborted();
   return !records.length;
 }
 
-/** `GET {base}/history/:id/export`: the store's JSON export as a download; 404 outside the caller's scope. */
+/** `GET {base}/history/:id/export`: the store's JSON export as a download; 404 when the caller has no such conversation. */
 export function exportRoute(store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
   return guarded(async signal => {
-    if (await outOfScope(store, id, scope, signal)) return failure(404, 'request');
+    if (await isUnknown(store, id, scope, signal)) return failure(404, 'request');
     const body = await store.export(id, scope);
     return new Response(body, {
       status: 200,
@@ -109,10 +108,10 @@ export function exportRoute(store: ConversationStore, id: string, scope?: LiveOw
   });
 }
 
-/** `DELETE {base}/history/:id` (the router has checked the `x-lyra-live: 1` guard and authorize); 404 outside the caller's scope. */
+/** `DELETE {base}/history/:id` (the router has checked the `x-lyra-live: 1` guard and authorize); 404 outside the caller's scope. Without a scope the store alone decides. */
 export function deleteRoute(store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
   return guarded(async signal => {
-    if (await outOfScope(store, id, scope, signal)) return failure(404, 'request');
+    if (scope !== undefined && await isUnknown(store, id, scope, signal)) return failure(404, 'request');
     await store.delete(id, scope);
     return noContent();
   });

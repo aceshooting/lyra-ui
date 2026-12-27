@@ -118,6 +118,15 @@ test('the store keeps each owner\'s conversations apart and refuses to mix them'
   assert.deepEqual(await store.read('conversation-ada'), []);
 }));
 
+test('the store refuses a browser turn in a conversation with turns of the server', () => scaffold(async base => {
+  const store = await openStore(base);
+  const { LiveHistoryConflictError } = await import('../dist/history.js');
+  await store.append(record('conversation-1'));
+  await assert.rejects(store.append({ ...record('conversation-1'), mode: 'byok' }), LiveHistoryConflictError);
+  await store.append(record('conversation-1'));
+  assert.equal((await store.read('conversation-1')).length, 2);
+}));
+
 test('files written before owners existed stay readable as unowned conversations', () => scaffold(async base => {
   await mkdir(join(base, 'history'));
   await writeFile(join(base, 'history/conversation-1.json'), JSON.stringify([record('conversation-1')]));

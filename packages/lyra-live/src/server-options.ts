@@ -264,6 +264,7 @@ const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const MAX_TAGS = 8;
+const MAX_ID = 200;
 
 /** A model's tags reduced to the protocol shape: at most 8 distinct lowercase codes. */
 export function modelTags(tags: unknown): string[] {
@@ -285,6 +286,11 @@ function disclosure(entry: LiveServerProvider): boolean {
   if (entry.preset) return resolvePreset(entry.preset, entry.baseUrl).dataLeavesHost;
   // A bare base URL says nothing about self-hosting; only a loopback host keeps data local.
   return entry.baseUrl === undefined || !isLoopbackUrl(entry.baseUrl);
+}
+
+/** The protocol refuses a chat request that names any other provider or model. */
+export function isUsableId(id: unknown): id is string {
+  return typeof id === 'string' && id.length > 0 && id.length <= MAX_ID;
 }
 
 function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvider {
@@ -363,7 +369,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
 async function listModels(connector: LiveConnector, signal: AbortSignal): Promise<LiveModelInfo[]> {
   const list = await orAborted(connector.listModels!(signal), signal);
   if (!list) throw new LiveProviderError('provider-unavailable');
-  return list.filter(m => typeof m?.id === 'string' && m.id.length > 0 && m.id.length <= 200);
+  return list.filter(m => isUsableId(m?.id));
 }
 
 /**

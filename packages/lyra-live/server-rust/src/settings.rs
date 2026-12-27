@@ -28,7 +28,7 @@ const MAX_TAGS: usize = 8;
 const MAX_MESSAGES: usize = 1200;
 /// The longest whole-turn timeout [`Limits::timeout`] can be set to.
 pub(crate) const MAX_TURN_TIMEOUT: Duration = Duration::from_secs(600);
-pub(crate) const MAX_PROVIDERS: usize = 32;
+pub(crate) const MAX_PROVIDERS: usize = 200;
 pub(crate) const MAX_CONFIG_MODELS: usize = 200;
 pub(crate) const MAX_LABEL_LEN: usize = 200;
 

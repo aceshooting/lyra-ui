@@ -419,3 +419,28 @@ test('a request stopped before its stream starts ends as aborted, and a call wit
   assert.equal(events.at(-1)!['type'], 'done');
   assert.deepEqual(bare.store.records[0]!.toolCalls, [{ name: 'render_dashboard', input: null, isError: true }]);
 });
+
+test('/config lists at most 200 providers and keeps the default one', async () => {
+  const connector = fakeConnector([textRound('Hello')]);
+  const providers = Object.fromEntries(Array.from({ length: 240 }, (_, index) => [`p${index}`, { connector, models: ['m'] }]));
+  const h = harness([], { providers, defaultProvider: 'p239' });
+  const config = await (await h.handler(get('/config'))).json() as { defaultProvider: string; providers: { id: string }[] };
+  assert.deepEqual(schemaErrors('config', config), []);
+  assert.deepEqual([config.defaultProvider, config.providers.length, config.providers.at(-1)!.id], ['p239', 200, 'p239']);
+  const events = await lines(await h.handler(post('/chat', chat({ provider: 'p220', model: 'm' }))));
+  assert.equal(events.at(-1)!['type'], 'done', 'a provider left out of the list still answers');
+});
+
+test('/config leaves out a provider or model whose id no chat request could name', async () => {
+  const connector = fakeConnector([]);
+  const longest = 'x'.repeat(200);
+  const h = harness([], { providers: {
+    [`${longest}x`]: { connector, models: ['m'] },
+    [longest]: { connector, models: [`${longest}x`, '', longest] },
+    none: { connector, models: [`${longest}x`] },
+  } });
+  const config = await (await h.handler(get('/config'))).json() as { defaultProvider: string; providers: { id: string; models: { id: string }[]; modelsTruncated?: boolean }[] };
+  assert.deepEqual(schemaErrors('config', config), []);
+  assert.equal(config.defaultProvider, longest);
+  assert.deepEqual(config.providers.map(({ id, models, modelsTruncated }) => [id, models.map(model => model.id), modelsTruncated]), [[longest, [longest], undefined]]);
+});

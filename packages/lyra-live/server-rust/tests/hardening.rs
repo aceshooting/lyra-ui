@@ -325,15 +325,17 @@ async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or
         .collect();
     assert!(errors.is_empty(), "config schema violations: {errors:?}");
 
-    // Builder rejects > 32 providers.
-    let mut too_many = LiveServer::builder(OpenHost);
-    for i in 0..33 {
-        let c = Arc::new(ScriptedConnector::repeating("fake", "ok"));
-        too_many = too_many.provider(
-            ProviderConfig::new(format!("p-{i}"), c).models(vec![ModelInfo::new("m", "M")]),
-        );
+    // The builder takes 200 providers and rejects more.
+    for (count, accepted) in [(200, true), (201, false)] {
+        let mut many = LiveServer::builder(OpenHost);
+        for i in 0..count {
+            let c = Arc::new(ScriptedConnector::repeating("fake", "ok"));
+            many = many.provider(
+                ProviderConfig::new(format!("p-{i}"), c).models(vec![ModelInfo::new("m", "M")]),
+            );
+        }
+        assert_eq!(many.build().is_ok(), accepted, "{count} providers");
     }
-    assert!(too_many.build().is_err());
 
     // Builder rejects empty or > 200-unit static model IDs.
     for bad_id in [String::new(), "m".repeat(201)] {

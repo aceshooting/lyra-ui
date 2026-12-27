@@ -23,7 +23,7 @@
       "description": "The provider and model pickers. Empty for a tools-only server, which serves POST {base}/tools but no chat turn.",
       "type": "array",
       "minItems": 0,
-      "maxItems": 32,
+      "maxItems": 200,
       "items": {
         "type": "object",
         "required": ["id", "label", "models", "dataLeavesHost"],

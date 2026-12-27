@@ -143,6 +143,7 @@ for (const [method, request] of [
     t.mock.timers.enable({ apis: ['setTimeout'] });
     let held = 0;
     const h = harness(undefined, { rateLimit: () => { held += 1; return { ok: true, release: () => { held -= 1; } }; } });
+    if (method === 'export') h.store.read = async () => [record()];
     h.store[method] = unanswered;
     const answer = h.handler(request);
     assert.equal(await afterMs(t, 9999, answer), undefined);
@@ -199,4 +200,13 @@ test('a store that fails a history request after its 10 seconds changes nothing 
   fail();
   // The runner fails a test that leaves a rejection unhandled.
   await settled();
+});
+
+test('exporting an unknown conversation answers 404 like reading it, also when nobody is named', async () => {
+  const h = harness();
+  h.store.export = async () => '[]';
+  for (const path of ['/history/conversation-9', '/history/conversation-9/export']) {
+    const response = await h.handler(get(path));
+    assert.deepEqual([response.status, await errorOf(response)], [404, 'request'], path);
+  }
 });

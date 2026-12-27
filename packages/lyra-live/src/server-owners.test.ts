@@ -138,7 +138,7 @@ test('without identify no scope reaches the store and deleting an unknown conver
   assert.equal((await h.handler(get('/history/conversation-1'))).status, 200);
   assert.equal((await h.handler(get('/history/conversation-1/export'))).status, 200);
   assert.equal((await h.handler(remove('conversation-9'))).status, 204);
-  assert.deepEqual(scopes, [['list', undefined], ['read', undefined], ['export', undefined], ['delete', undefined]]);
+  assert.deepEqual(scopes, [['list', undefined], ['read', undefined], ['read', undefined], ['export', undefined], ['delete', undefined]]);
 });
 
 test('a public append is refused when the conversation holds hosted turns of any owner', async () => {

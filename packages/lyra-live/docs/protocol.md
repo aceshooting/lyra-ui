@@ -79,7 +79,9 @@ request never consumes one of the caller's turns (the reference handler does).
 
 - `providers` fills the element's provider and model pickers. Adding a server-held key is a server
   configuration change; the response never carries a key, a base URL with credentials or any other
-  secret. `providers` MAY be empty: a tools-only server serves `POST {base}/tools` (the element's
+  secret. It has at most 200 entries; the TypeScript server lists the first 200 of more and keeps the
+  default one among them, the Rust server refuses to start with more. Provider and model ids have 1 to
+  200 characters. `providers` MAY be empty: a tools-only server serves `POST {base}/tools` (the element's
   `runTool()`) but no chat turn, omits `defaultProvider` and answers `POST {base}/chat` with 400
   `request`.
 - `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
@@ -177,7 +179,8 @@ when the turn or call is unknown, finished, already answered or timed out.
 - `GET {base}/history/:id` returns the conversation's records, oldest first; an unknown id answers 404
   `request`.
 - `GET {base}/history/:id/export` answers `content-type: application/json`, `content-disposition:
-  attachment; filename="conversation-<id>.json"`, and the same record array as the read route.
+  attachment; filename="conversation-<id>.json"`, and the same record array as the read route; an unknown id
+  answers 404 `request` there too.
 - `DELETE {base}/history/:id` MUST carry the request header `x-lyra-live: 1`, otherwise 403
   `forbidden`. A cross-site form cannot send a custom header, and a cross-origin script needs a CORS
   preflight the server does not grant, so the header blocks cross-site deletion.

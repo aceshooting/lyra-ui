@@ -19,7 +19,7 @@ import { encodeNdjson, readNdjson, type ReadNdjsonOptions } from './ndjson.js';
 import { approvalDecisionRoute, dashboardResultRoute } from './server-client-dashboard.js';
 import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './server-history.js';
 import { checkAuthorized, checkOrigin, failure, identifyCaller, json, ownerScope, Refusal } from './server-http.js';
-import { LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
+import { isUsableId, LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
 import { chatRoute, toolsRoute } from './server-routes.js';
 import { cutText } from './utf8.js';
 
@@ -42,6 +42,7 @@ export type {
 export type { DashboardRenderWith } from './dashboard-tools.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
+const MAX_CONFIG_PROVIDERS = 200;
 const MAX_CONFIG_MODELS = 200;
 const MAX_LABEL_LENGTH = 200;
 const DEFAULT_LIMITS = { maxPromptChars: 4000, maxMessages: 120, maxBodyBytes: 262_144, maxTurns: 10, maxContextBytes: 4096 } as const;
@@ -53,27 +54,28 @@ interface Route {
   run(request: Request, owner: LiveOwner | undefined): Promise<Response>;
 }
 
-/** Cap `/config` models to the protocol ceiling (200), keeping `defaultModel` when present. */
-function boundedConfigModels(models: readonly LiveModelInfo[], defaultModel: string | undefined): LiveModelInfo[] {
-  if (models.length <= MAX_CONFIG_MODELS) return [...models];
-  const capped = models.slice(0, MAX_CONFIG_MODELS);
-  if (defaultModel !== undefined && !capped.some(model => model.id === defaultModel)) {
-    const match = models.find(model => model.id === defaultModel);
-    if (match) capped[MAX_CONFIG_MODELS - 1] = match;
+/** Cap a `/config` list to its protocol ceiling, keeping the default entry when present. */
+function boundedConfig<T extends { id: string }>(entries: readonly T[], max: number, defaultId: string | undefined): T[] {
+  if (entries.length <= max) return [...entries];
+  const capped = entries.slice(0, max);
+  if (defaultId !== undefined && !capped.some(entry => entry.id === defaultId)) {
+    const match = entries.find(entry => entry.id === defaultId);
+    if (match) capped[max - 1] = match;
   }
   return capped;
 }
 
-/** One `/config` provider entry; none when its models cannot be listed or the list is empty. */
+/** One `/config` provider entry; none when its models cannot be listed or no chat request could name it or one of them. */
 async function configProvider(provider: ResolvedProvider) {
+  if (!isUsableId(provider.id)) return [];
   let models: LiveModelInfo[];
   try {
-    models = await providerModels(provider);
+    models = (await providerModels(provider)).filter(model => isUsableId(model.id));
   } catch {
     return [];
   }
   if (!models.length) return [];
-  const listed = boundedConfigModels(models, provider.defaultModel);
+  const listed = boundedConfig(models, MAX_CONFIG_MODELS, provider.defaultModel);
   return [{
     id: provider.id,
     label: cutText(provider.label, MAX_LABEL_LENGTH),
@@ -97,7 +99,8 @@ async function configProvider(provider: ResolvedProvider) {
  * The model lists are fetched side by side, so one slow provider delays the answer only once.
  */
 async function configRoute(settings: HandlerSettings): Promise<Response> {
-  const providers = (await Promise.all([...settings.providers.values()].map(configProvider))).flat();
+  const offered = (await Promise.all([...settings.providers.values()].map(configProvider))).flat();
+  const providers = boundedConfig(offered, MAX_CONFIG_PROVIDERS, settings.defaultProvider);
   if (!providers.length && settings.providers.size) return failure(502, 'provider-unavailable');
   const limits = Object.fromEntries(Object.entries(DEFAULT_LIMITS).flatMap(([key, fallback]) => {
     const value = settings.limits[key as keyof typeof DEFAULT_LIMITS];
