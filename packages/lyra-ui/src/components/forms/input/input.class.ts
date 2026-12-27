@@ -16,7 +16,9 @@ import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import type { StagedKeypadController, StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
 import {
   invokeInputAdapter,
+  maskPrefixLength,
   parseMaskedValue,
+  projectCaretAfterFormat,
   type LyraInputFormatValue,
   type LyraInputParseValue,
 } from './input-mask.js';
@@ -309,10 +311,11 @@ export class LyraInput extends LyraInputShared {
   protected override get nativeInputText(): string {
     // The server renders the unformatted value, so the first render over its markup does too: any
     // other text would count as a newer application value and replace what the visitor has typed.
-    if (!this.hasFormattingHook || !stagedKeypadModule || (this.served && !this.hasUpdated)) return super.nativeInputText;
-    const base = this.mask ? stagedKeypadModule.formatMaskedValue(this.value, this.mask) : this.value;
+    if (!this.hasFormattingHook || (this.served && !this.hasUpdated)) return super.nativeInputText;
+    // Only the mask waits for the on-demand code. `parseValue` reads what `formatValue` has shown.
+    const base = this.mask && stagedKeypadModule ? stagedKeypadModule.formatMaskedValue(this.value, this.mask) : this.value;
     return typeof this.formatValue === 'function'
-      ? stagedKeypadModule.invokeInputAdapter(this.formatValue, base, base)
+      ? invokeInputAdapter(this.formatValue, base, base)
       : base;
   }
 
@@ -328,24 +331,25 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override afterNativeInput(editedText: string, editedCaret: number | null): void {
-    if (!this.hasFormattingHook || !stagedKeypadModule) return;
+    if (!this.hasFormattingHook) return;
     const input = this.input;
     if (!input) return;
     const unmasked = this.showsUnformatted;
-    this.showsUnformatted = false;
-    const formatted = this.nativeInputText;
+    if (stagedKeypadModule) this.showsUnformatted = false;
+    // Without the on-demand code, text that did not change the value stays as typed.
+    const formatted = stagedKeypadModule ? this.nativeInputText : input.value;
     if (editedText === formatted) return;
     if (input.value !== formatted) {
       input.value = formatted;
       this.recordNativeInputText(formatted);
     }
     if (editedCaret !== null) {
-      const nextCaret = stagedKeypadModule.projectCaretAfterFormat(
+      const nextCaret = projectCaretAfterFormat(
         editedText,
         editedCaret,
         formatted,
         sample => this.valueFromNativeText(sample),
-        this.mask && typeof this.formatValue !== 'function' ? stagedKeypadModule.maskPrefixLength(this.mask) : 0,
+        this.mask && typeof this.formatValue !== 'function' ? maskPrefixLength(this.mask) : 0,
         sample => this.valueFromNativeText(sample, unmasked),
       );
       try {

@@ -539,6 +539,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.editCheckpoint = undefined;
     this.nativeEdit = false;
     this.handledNativeValue = undefined;
+    this.parsedEdit = undefined;
     this.compositionPending = false;
     this.compositionCommitted = false;
   }
