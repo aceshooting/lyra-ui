@@ -1,3 +1,4 @@
+import { openedUrls } from '../../../../test/viewer-link-opens.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-openapi-viewer.js';
 import type { LyraOpenapiViewer } from '../../lr-openapi-viewer.js';
@@ -199,6 +200,11 @@ describe('OpenAPI source limits', () => {
       link.click();
     }
     expect(activated.length).to.equal(2);
+
+    const info = views[0]!.shadowRoot!.querySelector<HTMLElement>('a')!;
+    // A source assigned by a listener retires the link at once, before the next update.
+    expect(openedUrls(host, info)).to.deep.equal(['https://example.test/info']);
+    expect(openedUrls(host, info, () => { host.spec = { ...mdSpec }; })).to.deep.equal([]);
   });
 
   it('surfaces localized truncation notices when document or operation caps are hit and uses owner-window timers for streaming execution', async () => {

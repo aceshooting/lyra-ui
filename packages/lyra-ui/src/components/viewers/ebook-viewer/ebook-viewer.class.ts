@@ -1425,6 +1425,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         && mode === 'native'
         && this.links === mode
         && this.ownerDocument === ownerDoc
+        && this.currentBook() === book
         && this.isCurrentBookRendition(generation, ownerView, book, rendition)
       ) {
         ownerDoc.defaultView?.open(href, '_blank', 'noopener,noreferrer');

@@ -1,3 +1,4 @@
+import { openedUrls } from '../../../../test/viewer-link-opens.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import JSZip from 'jszip';
 import '../../lr-ebook-viewer.js';
@@ -260,6 +261,10 @@ describe('<lr-ebook-viewer> chapter sanitization, frame lifecycle, and boundary 
     harness.renditionContentHooks[0]!();
     await el.updateComplete;
     expect(harness.mount().querySelectorAll('iframe').length).to.equal(1);
+
+    // A source assigned by a listener retires the link at once, before the next update.
+    expect(openedUrls(el, ext)).to.deep.equal(['https://example.test/out']);
+    expect(openedUrls(el, ext, () => { el.src = 'https://example.test/next.epub'; })).to.deep.equal([]);
   });
 
   it('guards location display, navigation, link activation, and active highlight paint when hosted in a detached iframe without a defaultView', async () => {

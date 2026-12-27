@@ -263,10 +263,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   );
   private readonly documentLinks = new ViewerLinks(
     this,
-    () => this.reference,
+    () => (this.referenceSource === this.documentSource ? this.reference : undefined),
     (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
   );
   private sourceEpoch = 0;
+  /** The source `reference` was read from. */
+  private referenceSource?: unknown;
   private reportedEpoch = -1;
   private tooLarge = false;
   /** Set while keyboard focus sits on the execution controls, so it follows them as they change. */
@@ -495,6 +497,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.navigationGroups = new Map();
     this.source.cancel();
     this.reference = undefined;
+    this.referenceSource = this.documentSource;
     this.filter = '';
     this.showOperation('');
     this.activeTag = undefined;
@@ -508,6 +511,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.status = 'loading';
       if (this.isConnected) void this.source.begin(this.src);
     } else this.status = 'empty';
+  }
+
+  private get documentSource(): unknown {
+    return this.spec !== undefined ? this.spec : this.src;
   }
 
   private accept(input: unknown): void {

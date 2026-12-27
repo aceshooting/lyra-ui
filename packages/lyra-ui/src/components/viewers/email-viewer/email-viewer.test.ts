@@ -1,3 +1,4 @@
+import { openedUrls } from '../../../../test/viewer-link-opens.js';
 import { setEmailDeps } from './fixtures/email-deps.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
@@ -784,6 +785,9 @@ it('routes captured external links through cancelable lr-link-activate by defaul
     el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
     link.click();
     expect(activated).to.deep.equal(['https://example.org/mail']);
+    // A source assigned by a listener retires the link at once, before the next update.
+    expect(openedUrls(el, link)).to.deep.equal(['https://example.org/mail']);
+    expect(openedUrls(el, link, () => { el.src = 'https://example.test/next.eml'; })).to.deep.equal([]);
 
     const passive = await fixture<LyraEmailViewer>(html`<lr-email-viewer links="off" src="https://example.test/message-off.eml"></lr-email-viewer>`);
     await waitUntil(() => passive.shadowRoot!.querySelector('[part="body-html"]') !== null);

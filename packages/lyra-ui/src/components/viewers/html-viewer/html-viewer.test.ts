@@ -1,3 +1,4 @@
+import { openedUrls } from '../../../../test/viewer-link-opens.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { twoFrames } from '../../../../test/frames.js';
@@ -414,6 +415,9 @@ describe('lr-html-viewer source supersession and passive slots', () => {
     viewer.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
     link.click();
     expect(activated).to.deep.equal(['https://example.org/page']);
+    // A source assigned by a listener retires the link at once, before the next update.
+    expect(openedUrls(viewer, link)).to.deep.equal(['https://example.org/page']);
+    expect(openedUrls(viewer, link, () => { viewer.src = 'https://example.test/next.html'; })).to.deep.equal([]);
 
     const passive = await fixture<LyraHtmlViewer>(html`<lr-html-viewer links="off" src="https://example.test/links.html"></lr-html-viewer>`);
     await waitUntil(() => passive.shadowRoot!.querySelector('[part="html"]') !== null);

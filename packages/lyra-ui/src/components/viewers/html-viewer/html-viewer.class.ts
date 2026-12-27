@@ -141,7 +141,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
   private loadedCaptureLinks = false;
   private readonly documentLinks = new ViewerLinks(
     this,
-    () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
+    () => (this.fetchState.kind === 'loaded' && this.sourceHost.isSourceCurrent() ? this.fetchState : undefined),
     (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
   );
   private scrollRegionsTracked = false;

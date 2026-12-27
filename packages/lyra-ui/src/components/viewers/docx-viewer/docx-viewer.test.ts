@@ -1,3 +1,4 @@
+import { openedUrls } from '../../../../test/viewer-link-opens.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-docx-viewer.js';
 import type { LyraDocxViewer } from '../../lr-docx-viewer.js';
@@ -790,6 +791,9 @@ describe('lr-docx-viewer remediation', () => {
       await el.updateComplete;
       link.click();
       expect(activated).to.deep.equal(['https://example.org/doc']);
+      // A source assigned by a listener retires the link at once, before the next update.
+      expect(openedUrls(el, link)).to.deep.equal(['https://example.org/doc']);
+      expect(openedUrls(el, link, () => { el.src = 'https://example.test/next.docx'; })).to.deep.equal([]);
     } finally {
       restore();
     }
