@@ -1,3 +1,4 @@
+import { createElementFor, missingInScope, reportMissingFor, scopeOf } from '../../../internal/definition-registry.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { resolveLyraDirection, resolveLyraLocale } from '../../../internal/localization-runtime.js';
@@ -28,21 +29,29 @@ export interface DiagramFenceOptions {
  * The viewer and its renderer load when the first closed fence is shown. The source is rendered and
  * sanitized once before the viewer appears, so an unclosed, empty, unparseable or oversized fence, or
  * a missing `dompurify` peer, keeps the ordinary code block without an error banner or announcement.
+ * In a scoped registry the viewer comes from that registry. One without `lr-diagram-viewer` keeps the
+ * code block, names the missing element once with `console.error`, and loads nothing for the page.
  */
 export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): MarkdownFenceRenderer {
   return async ({ source, closed, host }) => {
     if (!closed || !source.trim()) return null;
+    const viewerTag = tag('diagram-viewer');
+    if (missingInScope(host, [viewerTag]).length > 0) {
+      reportMissingFor(host, viewerTag);
+      return null;
+    }
+    const scoped = scopeOf(host) !== undefined;
     const [diagram, { readDiagramTheme }, , sanitizer] = await Promise.all([
       import('./diagram-renderer.js'),
       import('./diagram-theme.js'),
-      import('../../lr-diagram-viewer.js'),
+      scoped ? undefined : import('../../lr-diagram-viewer.js'),
       loadDompurify(),
     ]);
     if (!sanitizer) return null;
     const format = options.format ?? 'auto';
     const { ownerDocument } = host;
     // Another window has its own element registry: there the viewer would stay an empty element.
-    if (!ownerDocument.defaultView?.customElements.get(tag('diagram-viewer'))) return null;
+    if (!scoped && !ownerDocument.defaultView?.customElements.get(viewerTag)) return null;
     try {
       const { svg } = await diagram.resolveDiagramSvg(source, format, {
         theme: readDiagramTheme(host),
@@ -53,7 +62,7 @@ export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): M
     } catch {
       return null;
     }
-    const rawViewer = ownerDocument.createElement(tag('diagram-viewer'));
+    const rawViewer = createElementFor(host, viewerTag);
     if (!isHtmlElement(rawViewer)) return null;
     const viewer = rawViewer as LyraDiagramViewer;
     viewer.code = source;

@@ -63,3 +63,4 @@
 - `lr-approval-queue` and `lr-tool-param-form` choose the plural form of an own count text by the number. Before, a text with `one` and `other` always used `other`.
 - `lr-tab-group` can move to another document before its first render. Before, that threw an error.
 - `toast()` of an `lr-alert` in a scoped registry uses the `lr-toast` of that registry. Before, it registered `lr-toast` and `lr-toast-item` for the whole page. Without `lr-toast` in the registry the alert is removed, the promise settles, and the console names the missing element once.
+- `createDiagramFenceRenderer()` in a scoped registry shows the `lr-diagram-viewer` of that registry. Before, it registered the viewer for the whole page. Without the viewer in the registry the code block stays, and the console names the missing element once.

@@ -458,7 +458,8 @@ document.querySelector("lr-markdown").fenceRenderers = fenceRenderers;
 fence appears. It checks the source before the viewer is shown, so a fence that is unclosed, empty, too
 large or not a supported diagram, or a missing `dompurify` peer, keeps the ordinary code block with no
 error banner. The viewer's toolbar copies the source. For full Mermaid syntax, register your `mermaid`
-module as described for `<lr-diagram-viewer>`.
+module as described for `<lr-diagram-viewer>`. In a scoped registry the viewer comes from that registry:
+add `lr-diagram-viewer` to it, or the code block stays and `console.error` names the missing element once.
 
 A renderer of your own is a `MarkdownFenceRenderer`:
 `(fence: MarkdownFence) => MarkdownFenceContent | PromiseLike<MarkdownFenceContent>`.
