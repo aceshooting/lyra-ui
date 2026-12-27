@@ -50,6 +50,7 @@ New names. The old ones are deprecated and keep working until 41.0.0, unless a l
 - `lr-document-library`, `lr-flame-graph` and `lr-log-viewer`: the search text is now `query`, as in `lr-table`, `lr-data-grid` and `lr-json-viewer`. `search-term` (`searchTerm`) and `search` are deprecated. The detail of `lr-filter-change` from `lr-log-viewer` has query too; search in it is a deprecated copy.
 - `lr-data-grid`: `frame` replaces appearance ('outlined' is `frame="card"`), and query replaces `searchTerm`, in the property and in the detail of `lr-search-change`. The old names are deprecated.
 - `lr-combobox`: the detail of `lr-filter` has query; value is deprecated and carries the same text.
+- `lr-search-query-input`: the detail of `lr-search` has query; value is deprecated there and carries the same text. `lr-input` and `lr-change` keep value.
 - `lr-pagination` has `without-single-page` and `lr-page` has `without-navigation-toggle`. `hide-single-page` and `disable-navigation-toggle`, the names Web Awesome uses, keep working and are not deprecated.
 - `lr-image-editor`: `size` ('s' or 'm') replaces `density`, which is deprecated.
 - `lr-tour`: new `show()`, `hide()` and `close()`, and the events `lr-show`, `lr-after-show`, `lr-close-request`, `lr-hide`, `lr-close` and `lr-after-hide`. `preventDefault()` on `lr-close-request` keeps the tour open.

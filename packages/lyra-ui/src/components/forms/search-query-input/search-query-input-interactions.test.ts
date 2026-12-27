@@ -8,6 +8,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type {
   LyraSearchFacet,
   LyraSearchQueryEventDetail,
+  LyraSearchQuerySearchDetail,
   LyraSearchQueryInput,
   LyraSearchQueryToken,
 } from './search-query-input.class.js';
@@ -194,8 +195,9 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     await el.updateComplete;
     const searchPromise = oneEvent(el, 'lr-search');
     await sendKeys({ press: 'Enter' });
-    const searchEvent = (await searchPromise) as CustomEvent<LyraSearchQueryEventDetail>;
-    expect(searchEvent.detail.value).to.equal('-level:debug timeout');
+    const searchEvent = (await searchPromise) as CustomEvent<LyraSearchQuerySearchDetail>;
+    expect(searchEvent.detail.query).to.equal('-level:debug timeout');
+    expect(searchEvent.detail.value, 'deprecated copy').to.equal('-level:debug timeout');
     expect(searchEvent.detail.tokens.length).to.equal(2);
     expect(Object.isFrozen(searchEvent.detail)).to.equal(true);
     expect(Object.isFrozen(searchEvent.detail.tokens)).to.equal(true);
@@ -204,8 +206,8 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     const submitBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
     const submitPromise = oneEvent(el, 'lr-search');
     submitBtn.click();
-    const submitEvent = (await submitPromise) as CustomEvent<LyraSearchQueryEventDetail>;
-    expect(submitEvent.detail.value).to.equal('-level:debug timeout');
+    const submitEvent = (await submitPromise) as CustomEvent<LyraSearchQuerySearchDetail>;
+    expect(submitEvent.detail.query).to.equal('-level:debug timeout');
   });
 
   it('removes last chip on Backspace with polite announcement, supports click removal, and swaps arrows in RTL', async () => {
@@ -608,7 +610,7 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     await el.updateComplete;
     const searchPromise = oneEvent(el, 'lr-search');
     await sendKeys({ press: 'Enter' });
-    const searchEv = (await searchPromise) as CustomEvent<LyraSearchQueryEventDetail>;
+    const searchEv = (await searchPromise) as CustomEvent<LyraSearchQuerySearchDetail>;
     expect(searchEv.detail.value).to.contain('status:closed');
     await waitUntil(() => submitted);
     expect(submitted).to.equal(true);

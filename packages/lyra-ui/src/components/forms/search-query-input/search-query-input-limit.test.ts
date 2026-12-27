@@ -119,7 +119,7 @@ it('submits what a changed limit shows, before the next update and after it', as
 it('keeps every term when Enter follows a raised limit or new facets in the same task', async () => {
   const { el, submitted } = await mount(2);
   const searched: string[] = [];
-  el.addEventListener('lr-search', (event) => { searched.push(event.detail.value); });
+  el.addEventListener('lr-search', (event) => { searched.push(event.detail.query); });
   const enter = () => el.shadowRoot!.querySelector('input')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
   el.value = 'one two three';

@@ -2202,6 +2202,14 @@
     "reports": []
   },
   {
+    "entry": "detailChanges lr-search-query-input lr-search",
+    "syntax": "lit",
+    "input": "html`<lr-search-query-input @lr-search=${this.onSearch}></lr-search-query-input>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-search"
+    ]
+  },
+  {
     "entry": "detailChanges lr-log-viewer lr-filter-change",
     "syntax": "lit",
     "input": "html`<lr-log-viewer @lr-filter-change=${this.onChange}></lr-log-viewer>`;",

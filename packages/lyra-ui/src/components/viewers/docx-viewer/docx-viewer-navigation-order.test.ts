@@ -42,7 +42,7 @@ const ways: Record<string, (el: LyraDocxViewer) => { place: number; done: Promis
   'a search step': (el) => ({ place: 2, done: el.searchNext() }),
   'an assigned anchor': (el) => {
     el.anchor = heading(5);
-    return { place: 5, done: el.updateComplete.then(twoFrames) };
+    return { place: 5, done: el.updateComplete.then(() => twoFrames()) };
   },
   'a highlight click': (el) => {
     highlightButtons(el)[1]!.click();

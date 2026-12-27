@@ -57,6 +57,11 @@ submit button emits `lr-search`.
   readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
+`LyraSearchQuerySearchDetail extends LyraSearchQueryEventDetail {
+  readonly query: string;
+  readonly value: string; // deprecated, repeats query
+}`
+
 **Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`. The deprecated slot
 `error-text` is shown only while `error` is empty.
 
@@ -68,7 +73,7 @@ submit button emits `lr-search`.
 - `lr-invalid` (`CustomEvent<null>`, cancelable) — Fired when constraint validation fails; `preventDefault()` cancels the native `invalid` event.
 - `lr-input` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on live edits with a frozen token snapshot.
 - `lr-change` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on committed query changes.
-- `lr-search` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on Enter (when no autocomplete suggestion is active) or clicking the submit button.
+- `lr-search` (`CustomEvent<{ query: string; tokens: readonly LyraSearchQueryToken[]; value: string }>`; `value` is a deprecated copy of `query`) — Fired on Enter (when no autocomplete suggestion is active) or clicking the submit button.
 - `lr-clear` (`CustomEvent<null>`) — Fired after the clear button empties the query.
 
 **CSS parts:** `form-control`, `form-control-label`, `input-wrapper`, `tokens`, `token`, `token-key`, `token-value`, `token-remove`, `input`, `start`, `end`, `clear-button`, `submit-button`, `listbox`, `option`, `option-label`, `option-description`, `option-meta`, `hint`, `error`.
@@ -95,7 +100,7 @@ submit button emits `lr-search`.
     },
   ];
   input.addEventListener('lr-search', (event) => {
-    console.log(event.detail.value, event.detail.tokens);
+    console.log(event.detail.query, event.detail.tokens);
   });
 </script>
 

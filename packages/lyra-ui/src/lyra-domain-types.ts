@@ -372,7 +372,7 @@ export type {
   LyraSearchQueryToken,
 } from './components/forms/search-query-input/search-query-parser.js';
 export type {
-  LyraSearchQueryEventDetail, LyraSearchQueryInputEventMap,
+  LyraSearchQueryEventDetail, LyraSearchQueryInputEventMap, LyraSearchQuerySearchDetail,
 } from './components/forms/search-query-input/search-query-input.class.js';
 export type {
   LyraTreeSelectBranchDetail, LyraTreeSelectCascade, LyraTreeSelectChildLoader,

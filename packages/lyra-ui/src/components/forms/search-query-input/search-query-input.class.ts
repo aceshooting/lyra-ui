@@ -103,10 +103,18 @@ const EMPTY_FACETS: readonly LyraSearchFacet[] = Object.freeze([]);
 const EMPTY_TOKENS: readonly LyraSearchQueryToken[] = Object.freeze([]);
 const EMPTY_CHIPS: readonly LyraSearchFacetToken[] = Object.freeze([]);
 
-/** Detail payload emitted by `<lr-search-query-input>` value and submit events. */
+/** Detail of `lr-input` and `lr-change` from `<lr-search-query-input>`. */
 export interface LyraSearchQueryEventDetail {
   readonly value: string;
   readonly tokens: readonly LyraSearchQueryToken[];
+}
+
+/** Detail of `lr-search` from `<lr-search-query-input>`. */
+export interface LyraSearchQuerySearchDetail extends LyraSearchQueryEventDetail {
+  /** The search text. */
+  readonly query: string;
+  /** @deprecated Use `query`. */
+  readonly value: string;
 }
 
 export interface LyraSearchQueryInputEventMap {
@@ -117,7 +125,7 @@ export interface LyraSearchQueryInputEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-input': CustomEvent<LyraEventDetailSnapshot<LyraSearchQueryEventDetail>>;
   'lr-change': CustomEvent<LyraEventDetailSnapshot<LyraSearchQueryEventDetail>>;
-  'lr-search': CustomEvent<LyraEventDetailSnapshot<LyraSearchQueryEventDetail>>;
+  'lr-search': CustomEvent<LyraEventDetailSnapshot<LyraSearchQuerySearchDetail>>;
   'lr-clear': CustomEvent<null>;
 }
 
@@ -156,7 +164,7 @@ class LyraSearchQueryInputBase extends LyraElement<LyraSearchQueryInputEventMap>
  * @event lr-invalid - Fired when constraint validation fails. Cancelable: calling `preventDefault()` cancels the native `invalid` event and suppresses the browser bubble.
  * @event lr-input - Fired on live query edits; detail is `{ value, tokens }` with a frozen token snapshot.
  * @event lr-change - Fired when a query change commits (chip add/remove, clear, blur, or submit); detail is `{ value, tokens }`.
- * @event lr-search - Fired on Enter (when no popup suggestion is being accepted) or when clicking the submit button; detail is `{ value, tokens }`.
+ * @event lr-search - Fired on Enter (when no popup suggestion is being accepted) or when clicking the submit button; detail is `{ query, tokens }`, and the deprecated `value` repeats `query`.
  * @event lr-clear - Fired after the clear button empties the query and its chips.
  * @csspart form-control - Outer wrapper around label, query bar, listbox, error, and hint.
  * @csspart form-control-label - The visible `<label>` element.
@@ -1074,7 +1082,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     if (this.value !== this.lastCommittedValue) {
       this.emitCommitChange();
     }
-    this.emit('lr-search', this.currentEventDetail());
+    this.emit('lr-search', { query: this.value, ...this.currentEventDetail() });
     if (keyboardEvent && !this.readonly) {
       submitOnEnter(this, keyboardEvent);
     }

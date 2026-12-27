@@ -9876,6 +9876,11 @@
           "summary": "start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one."
         },
         {
+          "tag": "lr-search-query-input",
+          "event": "lr-search",
+          "summary": "Read detail.query; detail.value is deprecated and carries the same text."
+        },
+        {
           "tag": "lr-sheet",
           "event": "lr-close-request",
           "summary": "LyraSheetRequestCloseDetail carries { reason } instead of { source }: 'escape', 'backdrop', 'close-button' or 'drag' for a user's dismissal, 'api' or the caller's own string for hide(), close(reason) and open = false. A guard that must let the application close the sheet checks the reason first."
