@@ -406,18 +406,27 @@ export class ComboboxLifecycleController {
   formReset(): void {
     this.state.touched = false;
     this.catalog.reset();
-    const discardedQuery = this.state.query !== '';
+    // Open, an empty query still needs its search. Closed, only a source's label lookup is worth keeping.
+    const discarded = this.state.query !== '' ||
+      (!this.host.open && (this.explicitInputValue || this.textEdited || this.serverRequests));
     this.state.query = '';
     this.explicitInputValue = false;
     this.textEdited = false;
-    if (!discardedQuery) return;
+    if (!discarded) return;
     // The search belongs to the discarded text: neither its rows nor its failure may still arrive.
     this.state.activeIndex = -1;
     const abort = this.sourceController.abortOnStaleClose();
     const token = this.sourceController.currentToken;
     abort?.abort();
     // An abort listener may already have started a newer search.
-    if (this.host.open && token === this.sourceController.currentToken) this.runSource('', true);
+    if (token !== this.sourceController.currentToken) return;
+    if (this.host.open) this.runSource('', true);
+    else if (this.selectionNeedsSource) this.runSource('');
+  }
+
+  /** Whether selected values still wait for the rows of `source` that label them. */
+  private get selectionNeedsSource(): boolean {
+    return Boolean(this.host.source) && this.catalog.requested.length > 0 && this.state.asyncRows.length === 0;
   }
 
   formStateRestore(state: string | File | FormData | null): void {
@@ -498,15 +507,12 @@ export class ComboboxLifecycleController {
     if (this.host.hasUpdated) {
       queueMicrotask(() => {
         // Nothing reported a change of the options while they were out of the document.
-        if (this.host.isConnected) this.catalog.refreshOptions();
-        if (this.host.open) this.reconnectOpenPopup();
-        else if (
-          this.host.source &&
-          this.catalog.requested.length &&
-          this.state.asyncRows.length === 0
-        ) {
-          this.runSource('');
+        if (this.host.isConnected) {
+          this.catalog.adornments.clear();
+          this.catalog.refreshOptions();
         }
+        if (this.host.open) this.reconnectOpenPopup();
+        else if (this.selectionNeedsSource) this.runSource('');
       });
     }
   }
@@ -545,29 +551,35 @@ export class ComboboxLifecycleController {
       this.state.listboxHidden = true;
     }
     if (changed.has('open') && !this.openVetoed) this.state.listboxPositioned = false;
+    let abort: AbortController | undefined;
     if (changed.has('open') && this.openVetoed) {
       this.closeCleanupPending = false;
     } else if (changed.has('open') && !this.host.open) {
       this.listbox.captureFocusBeforeClose();
-      let abort: AbortController | undefined;
-      if (this.hidesStaleSourceResults && changed.get('open') === true) {
+      // Every opening requests the server's options again, so none are needed for a closed list.
+      // The old value is `false` for a list that opened and closed within one update.
+      if ((this.hidesStaleSourceResults || this.serverRequests) && changed.get('open') !== undefined) {
         abort = this.sourceController.abortOnStaleClose();
       }
       this.finalizeCloseState();
-      abort?.abort();
-    }
-    if (changed.has('server') && !this.host.source && changed.get('server') !== undefined) {
-      this.sourceController.abortOnStaleClose()?.abort();
     }
     if (changed.has('source')) {
-      this.sourceController.resetForSourceChange();
+      abort = this.sourceController.resetForSourceChange() ?? abort;
       if (!this.host.multiple) {
         this.catalog.selectedRowsByValue.delete('');
         this.catalog.selectedLabelsByValue.delete('');
       }
       this.catalog.preferences = [];
       this.state.activeIndex = -1;
-      if (this.host.source && this.host.open) this.runSource();
+    } else if (changed.has('server') && !this.host.source && changed.get('server') !== undefined) {
+      abort = this.sourceController.abortOnStaleClose() ?? abort;
+    }
+    const token = this.sourceController.currentToken;
+    abort?.abort();
+    if (changed.has('source') && this.host.source) {
+      // An abort listener may already have started a search, which the label lookup must not replace.
+      if (token !== this.sourceController.currentToken) this.sourceController.warmed = true;
+      else if (this.host.open) this.runSource();
     }
     this.state.seedFirstRenderState(() => {
       if (this.state.optionsObserved) return;
@@ -670,6 +682,8 @@ export class ComboboxLifecycleController {
     this.sourceController.disconnected();
     this.listbox.detach();
     this.host.open = false;
+    // No update runs while the combobox is out of the document.
+    this.validity.syncLoadingStates();
   }
 
   readonly removeValueAt = (index: number): void => {

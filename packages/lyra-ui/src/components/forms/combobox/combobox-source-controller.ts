@@ -171,8 +171,9 @@ export class ComboboxSourceController {
     active?.abort();
   }
 
-  resetForSourceChange(): void {
-    this.detach()?.abort();
+  /** Returns the replaced request for the caller to abort, last: a listener may start a new search. */
+  resetForSourceChange(): AbortController | undefined {
+    const active = this.detach();
     this.stopLoading();
     this._failed = false;
     this._everSettled = false;
@@ -184,6 +185,7 @@ export class ComboboxSourceController {
     this._truncated = false;
     this._warmed = false;
     this.pushState();
+    return active;
   }
 
   clearOnClose(): void {
@@ -238,7 +240,13 @@ export class ComboboxSourceController {
     const active = this.detach();
     const token = this.token;
     active?.abort();
-    if (token !== this.token || source !== this.bindings.source() || !this.bindings.meetsMinimumQuery(this.bindings.queryText())) return;
+    if (token !== this.token) return;
+    if (source !== this.bindings.source() || (!source && !this.bindings.server()) || !this.bindings.meetsMinimumQuery(this.bindings.queryText())) {
+      // An abort listener changed what may be searched, so nothing replaces the cancelled request.
+      this.stopLoading();
+      this.pushState();
+      return;
+    }
     const ownerWindow = this.host.ownerDocument.defaultView;
     if (!this.host.isConnected || !ownerWindow) return;
     const request: ComboboxSourceRequest = { query, token, owner: ownerWindow, source };

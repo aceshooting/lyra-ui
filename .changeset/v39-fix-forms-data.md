@@ -90,6 +90,8 @@
 - `lr-tree-select`: the rows of a closed tree are not rendered, so a large tree is cheap until it opens.
 - `lr-option`: a text-only option that changes while it is out of the document joins the shared mutation observer of its field again. In a document without a window, `label` and `defaultLabel` follow the current text.
 - `lr-combobox`: the list shows the current text that a wrapper forwards into an option, also when it changed while the combobox was out of the document or was moved.
+- `lr-combobox`: closing the list ends a delayed or running server search and its loading state, and the next opening searches again. A form reset ends a search with an empty text, a search that an abort listener starts while `source` changes is kept, and the loading state ends when the combobox is removed.
+- `lr-combobox`: the `start` and `end` content of an option that changed while the combobox was out of the document is listed as it is now.
 - `lr-checkbox-group`, `lr-toggle-group`: a capturing listener on an ancestor gets one `lr-change` for each choice, the group's own.
 - `lr-checkbox`, `lr-switch`, `lr-toggle`, `lr-radio`: a choice is dropped when an `lr-change-request` listener changes the `value` of the control.
 - `lr-combobox`: a form reset also ends the search for the discarded text.

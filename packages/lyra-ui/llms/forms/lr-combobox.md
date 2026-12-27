@@ -378,6 +378,7 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   `source-delay`/`filter-debounce` wait; opening the listbox and `reload()` request at once.
   Scheduling a request sets `loading`; the host replaces the `<lr-option>` children for
   `detail.query`, then sets `loading = false`, and drops an answer whose `detail.signal` has aborted.
+  Closing the listbox cancels a waiting or running request and sets `loading = false`.
   Options already shown stay visible while `loading` is set, with the in-field `spinner`; the
   `loading` row appears only while no option is shown. A `source`/`dataSource` provider takes
   precedence over the flag.

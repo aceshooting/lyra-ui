@@ -15,7 +15,7 @@ async function reopened(kind: string, options: string, light: string, before: st
   wrapper.attachShadow({ mode: 'open' }).innerHTML = `<lr-${kind} label="Choice">${options}</lr-${kind}>`;
   const field = wrapper.shadowRoot!.firstElementChild as Field;
   const rows = (): string =>
-    [...field.shadowRoot!.querySelectorAll('[part~="option"]')].map((row) => row.textContent!.trim()).join();
+    [...field.shadowRoot!.querySelectorAll('[part~="option"]')].map((row) => row.textContent!.replace(/\s+/g, '')).join();
   root.append(wrapper);
   await field.updateComplete;
   let changes = 0;
@@ -56,3 +56,11 @@ for (const kind of ['select', 'combobox']) {
       }, 'Two,Plain'));
   });
 }
+
+it('lists the current start and end content of the options of lr-combobox', () =>
+  reopened('combobox', '<lr-option value="a" selected><b slot="start">S1</b>One<b slot="end">E1</b></lr-option>', '', 'S1OneE1', (wrapper) => {
+    const [start, end] = wrapper.shadowRoot!.querySelectorAll('b');
+    start!.firstChild!.nodeValue = 'S2';
+    end!.firstChild!.nodeValue = 'E2';
+    return wrapper;
+  }, 'S2OneE2'));
