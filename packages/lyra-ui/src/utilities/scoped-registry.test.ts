@@ -3,18 +3,40 @@ import { html as litHtml } from 'lit';
 import { LyraElement } from '../internal/lyra-element.js';
 import { LyraChangeReview } from '../components/agent-tools/change-review/change-review.class.js';
 import { LyraDiffView } from '../components/utility/diff-view/diff-view.class.js';
-import { createScopedRegistry, supportsScopedRegistries, type LyraScopedElementConstructor } from './scoped-registry.js';
+import { createScopedRegistry, supportsScopedRegistries, type LyraScopedAcceptedConstructor, type LyraScopedDefinitions, type LyraScopedElementConstructor, type LyraScopedRegistry } from './scoped-registry.js';
+import type { LyraLoadedScopedRegistry } from './scoped-registry-loader.js';
 import { isRegisteredLyraElement } from '../internal/prefix.js';
 import type {} from '../all.js';
 import type { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
 
 // Type contract: a scope accepts the class of every component, and no other element.
 type LyraTag = Extract<keyof HTMLElementTagNameMap, `lr-${string}`>;
-type Refused = { [Tag in LyraTag]: (new () => HTMLElementTagNameMap[Tag]) extends new () => InstanceType<LyraScopedElementConstructor> ? never : Tag }[LyraTag];
+type ClassOf<T> = { new (): T; readonly prototype: T };
+type Refused = { [Tag in LyraTag]: ClassOf<HTMLElementTagNameMap[Tag]> extends LyraScopedAcceptedConstructor ? never : Tag }[LyraTag];
 const refusedTags: [Refused] extends [never] ? true : Refused = true;
-const treeItemIsAccepted: typeof LyraTreeItem extends LyraScopedElementConstructor ? true : false = true;
-const plainElementIsAccepted: typeof HTMLElement extends LyraScopedElementConstructor ? true : false = false;
-void [refusedTags, treeItemIsAccepted, plainElementIsAccepted];
+const treeItemIsAccepted: typeof LyraTreeItem extends LyraScopedAcceptedConstructor ? true : false = true;
+const plainElementIsAccepted: typeof HTMLElement extends LyraScopedAcceptedConstructor ? true : false = false;
+
+// Every created element has its own type and is a LyraElement, from classes and from the loader.
+// `keyof` rules out `never`, which would match everything.
+type Complete<Made, Own> = [Made] extends [Own & LyraElement<any>] ? ('hasUpdated' | 'renderRoot') extends keyof Made ? [Made] extends [never] ? false : true : false : false;
+declare const direct: LyraScopedRegistry<{ [Tag in LyraTag]: ClassOf<HTMLElementTagNameMap[Tag]> }>;
+declare const loaded: LyraLoadedScopedRegistry;
+declare const untyped: LyraScopedRegistry;
+type Incomplete = { [Tag in LyraTag]:
+  Complete<ReturnType<typeof direct.createElement<Tag>>, HTMLElementTagNameMap[Tag]> extends true
+    ? Complete<ReturnType<typeof loaded.createElement<Tag>>, HTMLElementTagNameMap[Tag]> extends true ? never : Tag
+    : Tag }[LyraTag];
+const incompleteTags: [Incomplete] extends [never] ? true : Incomplete = true;
+const unnamedElement: Complete<ReturnType<typeof untyped.createElement<string>>, LyraElement<any>> = true;
+const constructed: Complete<InstanceType<LyraScopedElementConstructor>, LyraElement<any>> = true;
+const scopesStayAssignable: [typeof direct, typeof loaded] extends [LyraScopedRegistry, LyraScopedRegistry] ? true : false = true;
+// Generic callers keep both views of the element.
+export function createIn<D extends LyraScopedDefinitions, N extends keyof D & string>(scope: LyraScopedRegistry<D>, name: N): [LyraElement<any>, InstanceType<D[N]>] {
+  const element = scope.createElement(name);
+  return [element, element];
+}
+void [refusedTags, treeItemIsAccepted, plainElementIsAccepted, incompleteTags, unnamedElement, constructed, scopesStayAssignable];
 
 class ScopedChild extends LyraElement { override render() { return litHtml`<span>Scoped child</span>`; } }
 class ScopedParent extends LyraElement { override render() { return litHtml`<scope-child></scope-child>`; } }

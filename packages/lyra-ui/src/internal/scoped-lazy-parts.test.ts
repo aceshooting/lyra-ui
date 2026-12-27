@@ -1,5 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import { createScopedRegistry, supportsScopedRegistries, type LyraScopedDefinitions } from '../utilities/scoped-registry.js';
+import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
+import { createScopedRegistry, supportsScopedRegistries, type LyraScopedAcceptedConstructor } from '../utilities/scoped-registry.js';
 import { LyraMarkdown } from '../components/conversation/markdown/markdown.class.js';
 import { LyraMessageParts } from '../components/conversation/message-parts/message-parts.class.js';
 import { LyraIconButton } from '../components/forms/icon-button/icon-button.class.js';
@@ -18,10 +19,13 @@ import { LyraTree } from '../components/data/tree/tree.class.js';
 import { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
 import { LyraToast } from '../components/overlays/toast/toast.class.js';
 import { LyraToastItem } from '../components/overlays/toast/toast-item.class.js';
+import { LyraDiffView } from '../components/utility/diff-view/diff-view.class.js';
 import { LyraJsonViewer } from '../components/utility/json-viewer/json-viewer.class.js';
 
+type Definitions = Readonly<Record<string, LyraScopedAcceptedConstructor>>;
+
 /** Mounts `name` in a scope of its own, with nothing registered for the page. */
-async function inScope<T extends HTMLElement>(definitions: LyraScopedDefinitions, name: string, props: Partial<T>, check: (el: T) => Promise<void>): Promise<void> {
+async function inScope<T extends HTMLElement>(definitions: Definitions, name: string, props: Partial<T>, check: (el: T) => Promise<void>): Promise<void> {
   const el = createScopedRegistry(definitions).createElement(name) as unknown as T;
   try {
     Object.assign(el, props);
@@ -101,4 +105,73 @@ describe('parts that load on first use, in a scoped registry', () => {
   }, 'lr-country-picker', { searchable: true }, async (el) => {
     await waitUntil(() => el.shadowRoot!.querySelector('lr-combobox')?.shadowRoot, 'the filter control renders');
   }));
+
+  describe('that the scope does not define', () => {
+    const missing = (...names: string[]) => { for (const name of names) expect(customElements.get(name) === undefined, `${name} is not registered for the page`).to.equal(true); };
+    const treeSource = {
+      revision: 1,
+      project: async () => ({ state: 'one', total: 0, rows: { count: 0, keyAt: () => '', indexOfKey: () => -1, itemAt: () => undefined } }),
+    };
+
+    it('reports a hierarchy source whose list is missing, and uses the list once it is added', async () => {
+      const scope = createScopedRegistry({ 'lr-tree': LyraTree, 'lr-tree-item': LyraTreeItem, 'lr-empty': LyraEmpty });
+      const el = scope.createElement('lr-tree');
+      Object.assign(el, { label: 'Files', treeSource });
+      try {
+        const warnings = await captureConsoleWarnings(async () => {
+          document.body.append(el);
+          await waitUntil(() => el.shadowRoot!.querySelector('[part="source-error"]'), 'the failure is shown');
+        });
+        expect(warnings.flat().map(String).join(' ')).to.include('lr-virtual-list');
+        await el.updateComplete;
+        missing('lr-virtual-list');
+        scope.define('lr-virtual-list', LyraVirtualList);
+        el.shadowRoot!.querySelector<HTMLElement>('[part="source-toggle"]')!.click();
+        await waitUntil(() => !el.shadowRoot!.querySelector('[part="source-error"]'), 'the retry succeeds');
+        missing('lr-virtual-list');
+      } finally { el.remove(); }
+    });
+
+    it('renders a long JSON document and a long comparison without the list', async () => {
+      await inScope<LyraJsonViewer>({ 'lr-json-viewer': LyraJsonViewer }, 'lr-json-viewer',
+        { data: Array.from({ length: 400 }, (_, i) => i), expandDepth: 2, maxHeight: '200px' } as Partial<LyraJsonViewer>, async (el) => {
+          await el.updateComplete;
+          await el.updateComplete;
+          expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+          expect(el.shadowRoot!.textContent).to.include('399');
+        });
+      await inScope<LyraDiffView>({ 'lr-diff-view': LyraDiffView }, 'lr-diff-view',
+        { oldText: '', newText: Array.from({ length: 1500 }, (_, i) => `line ${i}`).join('\n') } as Partial<LyraDiffView>, async (el) => {
+          await el.updateComplete;
+          await el.updateComplete;
+          expect(el.shadowRoot!.textContent).to.include('line 1499');
+        });
+      missing('lr-virtual-list');
+    });
+
+    it('keeps the working attachment trigger and says that its menu is missing', () => inScope<LyraAttachmentTrigger>({
+      'lr-attachment-trigger': LyraAttachmentTrigger, 'lr-icon-button': LyraIconButton,
+    }, 'lr-attachment-trigger', { capabilities: ['files', 'camera'] }, async (el) => {
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!.click();
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]'), 'the notice is shown');
+      expect(el.shadowRoot!.querySelectorAll('[part="menu-trigger"]').length).to.equal(1);
+      missing('lr-dropdown', 'lr-menu-item');
+    }));
+
+    it('reports a message part whose renderer is missing', async () => {
+      const el = createScopedRegistry({ 'lr-message-parts': LyraMessageParts, 'lr-markdown': LyraMarkdown }).createElement('lr-message-parts');
+      const errors: string[] = [];
+      el.addEventListener('lr-render-error', (event) => errors.push(String((event as CustomEvent<{ error: unknown }>).detail.error)));
+      el.parts = [{ id: 'thought', type: 'reasoning', text: 'Checking' }, { id: 'answer', type: 'text', text: 'Answer' }];
+      document.body.append(el);
+      try {
+        await waitUntil(() => errors.length > 0, 'the failure is reported');
+        await el.updateComplete;
+        expect(errors.length).to.equal(1);
+        expect(errors[0]).to.include('lr-thinking-panel');
+        missing('lr-thinking-panel');
+      } finally { el.remove(); }
+    });
+  });
 });

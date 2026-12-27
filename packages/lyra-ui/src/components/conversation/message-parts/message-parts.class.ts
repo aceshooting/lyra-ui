@@ -51,7 +51,7 @@ import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-regis
 import type { LyraWidgetDocument, LyraWidgetNode } from '../../../internal/widget-document.js';
 import { tag } from '../../../internal/prefix.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
-import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, registerForRoot } from '../../../internal/definition-registry.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraWidgetRendererEventMap } from '../widget-renderer/widget-renderer.class.js';
 import { isNonBlankIdentity, isRecord } from '../../retrieval/retrieval-identity.js';
@@ -381,7 +381,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (typeof customElements === 'undefined' || isDefinedForRoot(this.renderRoot, tag(name))) return true;
     if (this.hydratingServerShadow && !this.hasUpdated) this.serverRenderers.add(name);
     if (!this.rendererLoads.has(name) && !this.failedRendererLoads.has(name)) {
-      const loading: Promise<void> = PART_RENDERER_LOADERS[name]()
+      const loading: Promise<void> = registerForRoot(this.renderRoot, [tag(name)], PART_RENDERER_LOADERS[name])
         .then(() => {
           if (!isDefinedForRoot(this.renderRoot, tag(name))) {
             this.failedRendererLoads.add(name);

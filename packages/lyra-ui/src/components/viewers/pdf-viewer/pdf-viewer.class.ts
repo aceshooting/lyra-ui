@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { registerForRoot, scopeOf } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import { finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
@@ -951,7 +952,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.#isLoadStale(token)) return;
     const data = await this.#sourceHost.readArrayBuffer(response);
     if (this.#isLoadStale(token)) return;
-    const virtualListReady = import('../../lr-virtual-list.js').catch(() => undefined);
+    const virtualListReady = registerForRoot(this.renderRoot, [tag('virtual-list')], () => import('../../lr-virtual-list.js')).catch((error: unknown) => {
+      // The pages of a scope cannot be shown without its own list.
+      if (scopeOf(this.renderRoot)) return { error };
+      return undefined;
+    });
     const pdfjsLib = await this.loadLibrary(this.workerSrc || null, this.#workerUrlContext());
     if (this.#isLoadStale(token)) return;
     if (!pdfjsLib) {
@@ -1005,7 +1010,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         (localize) => localize('documentPreviewResourceTooLarge'),
       );
     }
-    await virtualListReady;
+    const listFailure = await virtualListReady as { readonly error?: unknown } | undefined;
+    if (listFailure?.error && !this.#isLoadStale(token)) {
+      await doc.destroy?.();
+      throw listFailure.error;
+    }
     if (this.#isLoadStale(token)) {
       await doc.destroy?.();
       return;

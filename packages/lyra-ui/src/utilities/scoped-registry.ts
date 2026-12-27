@@ -4,29 +4,35 @@ import type { LyraElement } from '../internal/lyra-element.js';
 /** Read by `isRegisteredLyraElement()` (internal/prefix.ts), which tells library roots from application ones. */
 const SCOPED_LYRA_DEFINITION = Symbol.for('@aceshooting/lyra-ui.scoped-definition.v1');
 
-/** What a definition needs of `LyraElement`. A class that overrides a protected member, such as
- *  `emit()` with its own event names, does not match `LyraElement<any>` as a whole. */
-type ScopedElementInstance = HTMLElement & Pick<LyraElement<any>, 'locale' | 'strings' | 'requestUpdate' | 'updateComplete'>;
 /** A class-only Lyra definition. Import registration-free `.class.js` component entries. */
 export type LyraScopedElementConstructor = {
-  new (): ScopedElementInstance;
-  readonly prototype: ScopedElementInstance;
+  new (): LyraElement<any>;
+  readonly prototype: LyraElement<any>;
 };
+/** What a scope asks of a class. One that overrides a protected member, such as `emit()` with its
+ *  own event names, is accepted although it does not match `LyraElement<any>` as a whole. */
+type AcceptedInstance = HTMLElement & Pick<LyraElement<any>, 'locale' | 'strings' | 'requestUpdate' | 'updateComplete'>;
+export type LyraScopedAcceptedConstructor = {
+  new (): AcceptedInstance;
+  readonly prototype: AcceptedInstance;
+};
+/** What a scope returns: the element's own type, always usable as a `LyraElement`. */
+export type LyraScopedElement<T> = T extends LyraElement<any> ? T : T & LyraElement<any>;
 export type LyraScopedDefinitions = Readonly<Record<string, LyraScopedElementConstructor>>;
 export interface LyraScopedCreationScope {
   importNode<T extends Node>(node: T, deep?: boolean): T;
 }
-export interface LyraScopedRegistry<Definitions extends LyraScopedDefinitions = LyraScopedDefinitions> {
+export interface LyraScopedRegistry<Definitions extends Readonly<Record<string, LyraScopedAcceptedConstructor>> = Readonly<Record<string, LyraScopedAcceptedConstructor>>> {
   readonly registry: CustomElementRegistry;
   /** Lit render option for templates mounted directly into this scope. */
   readonly creationScope: LyraScopedCreationScope;
   /** Creates an upgraded instance in the factory's owning document. Unknown names throw. */
-  createElement<Name extends keyof Definitions & string>(name: Name): InstanceType<Definitions[Name]>;
+  createElement<Name extends keyof Definitions & string>(name: Name): LyraScopedElement<InstanceType<Definitions[Name]>>;
   createElement(name: string): LyraElement<any>;
   /** Attaches a fresh isolated shadow root. Existing shadow roots are never replaced. */
   attachShadow(host: HTMLElement, options?: ShadowRootInit): ShadowRoot;
   /** Add an isolated definition later. Repeating the same source class is idempotent. */
-  define(name: string, constructor: LyraScopedElementConstructor): void;
+  define(name: string, constructor: LyraScopedAcceptedConstructor): void;
 }
 interface NativeScopedRegistry extends CustomElementRegistry { initialize(root: Node): void; }
 interface ScopedShadowOptions extends ShadowRootInit { customElementRegistry: CustomElementRegistry; }
@@ -63,7 +69,7 @@ export function supportsScopedRegistries(): boolean {
  * never adopted into their own shadow roots on demand (call `adoptLyraTokens(root)` for a subclass
  * whose template holds theme scopes).
  */
-export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
+export function createScopedRegistry<Definitions extends Readonly<Record<string, LyraScopedAcceptedConstructor>>>(
   definitions: Definitions,
   options: { document?: Document | undefined } = {},
 ): LyraScopedRegistry<Definitions> {
@@ -72,7 +78,7 @@ export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
   const registry = nativeRegistry();
   const scopeDocument = owner.implementation.createHTMLDocument('');
   registry.initialize(scopeDocument);
-  const sources = new Map<string, LyraScopedElementConstructor>();
+  const sources = new Map<string, LyraScopedAcceptedConstructor>();
 
   const creationScope: LyraScopedCreationScope = Object.freeze({
     importNode<T extends Node>(node: T, deep = false): T {
@@ -88,7 +94,7 @@ export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
     },
   });
 
-  function define(name: string, Base: LyraScopedElementConstructor): void {
+  function define(name: string, Base: LyraScopedAcceptedConstructor): void {
     const existing = sources.get(name);
     if (existing === Base) return;
     if (existing || registry.get(name)) throw new Error(`A different scoped definition already exists for ${name}.`);

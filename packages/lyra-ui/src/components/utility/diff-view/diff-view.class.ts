@@ -9,7 +9,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, missingInScope, registerForRoot } from '../../../internal/definition-registry.js';
 import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -493,7 +493,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   }
 
   private get virtualListUnavailable(): boolean {
-    return this.virtualListFailedFor === this.diffOps && !this.virtualListDefined;
+    return !this.virtualListDefined &&
+      (this.virtualListFailedFor === this.diffOps || missingInScope(this.renderRoot, [tag('virtual-list')]).length > 0);
   }
 
   private ensureVirtualList(): void {
@@ -502,7 +503,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const ops = this.diffOps;
     load = (async () => {
       try {
-        await this.loadVirtualList();
+        await registerForRoot(this.renderRoot, [tag('virtual-list')], this.loadVirtualList);
         if (this.isConnected) this.requestUpdate();
       } catch {
         // A list that never upgrades would stay empty; the next comparison tries again.

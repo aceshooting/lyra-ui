@@ -9,7 +9,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { property, state } from 'lit/decorators.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { createElementFor, registryForRoot } from '../../../internal/definition-registry.js';
+import { createElementFor, ownRegistry } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './toast.styles.js';
@@ -416,7 +416,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
       throw new TypeError('Toast placement must match the region placement.');
     }
     const itemTag = tag('toast-item');
-    if (!registryForRoot(this)?.get(itemTag)) {
+    if (!ownRegistry(this)?.get(itemTag)) {
       throw new TypeError(
         `${itemTag} is not registered in the toast owner document.`
       );

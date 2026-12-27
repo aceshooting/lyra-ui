@@ -1,4 +1,4 @@
-import { isDefinedForRoot, type LyraDefinitionRoot } from './definition-registry.js';
+import { isDefinedForRoot, missingInScope, registerForRoot, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
 import {
   detectBoundedViewport,
@@ -77,6 +77,7 @@ export class LegacyVirtualListHost {
   /** Whether the list element failed to load for this content, so the host renders all of it
    *  without a list. Other content, or a list that another component loaded, is virtualized again. */
   unavailableFor(content: unknown): boolean {
+    if (missingInScope(this.host.renderRoot, [tag('virtual-list')]).length > 0) return true;
     return this.#failed !== undefined && Object.is(this.#failed.content, content) && !this.#defined;
   }
 
@@ -85,7 +86,7 @@ export class LegacyVirtualListHost {
     if (this.#defined || this.#load) return;
     let registration: Promise<unknown>;
     try {
-      registration = Promise.resolve(this.options.registerElement());
+      registration = registerForRoot(this.host.renderRoot, [tag('virtual-list')], () => Promise.resolve(this.options.registerElement()));
     } catch (error) {
       registration = Promise.reject(error);
     }

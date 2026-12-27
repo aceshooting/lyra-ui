@@ -12,12 +12,58 @@ function explicitRegistry(value: unknown): CustomElementRegistry | undefined {
   return candidate.customElementRegistry ?? candidate.customElements;
 }
 
-/** Whether `name` is defined for what `root` renders: Lit uses the global registry, unless the
- *  root belongs to a scoped one. */
+/** The registry that `root` itself was created with. A global element keeps the global one inside a
+ *  root that has a scope. Only where elements do not name their registry does the root decide. */
+export function ownRegistry(root: LyraDefinitionRoot): CustomElementRegistry | undefined {
+  try {
+    return explicitRegistry(root) ?? registryForRoot(root);
+  } catch {
+    return undefined;
+  }
+}
+
+const scopedRegistries = new WeakMap<CustomElementRegistry, boolean>();
+
+/** Whether `registry` was created by a script. The registry of another window, also of a removed
+ *  frame whose document no longer names it, refuses to take an element of a different document. The
+ *  element comes from this window, because a removed frame may not create documents. */
+function isScopedRegistry(registry: CustomElementRegistry): boolean {
+  let scoped = scopedRegistries.get(registry);
+  if (scoped === undefined) {
+    try {
+      registry.initialize(document.implementation.createHTMLDocument('').createElement('div'));
+      scoped = true;
+    } catch {
+      scoped = false;
+    }
+    scopedRegistries.set(registry, scoped);
+  }
+  return scoped;
+}
+
+/** The scoped registry that `root` belongs to, or `undefined` for a page without one. A scope can
+ *  lack a definition: that is neither "no scope" nor a reason to register it for the page. */
+export function scopeOf(root: LyraDefinitionRoot | null | undefined): CustomElementRegistry | undefined {
+  const registry = root ? ownRegistry(root) : undefined;
+  if (!root || !registry || registry === globalThis.customElements || typeof registry.initialize !== 'function') return undefined;
+  const ownerDocument = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
+  if (!ownerDocument || registry === ownerDocument.defaultView?.customElements) return undefined;
+  return isScopedRegistry(registry) ? registry : undefined;
+}
+
+/** Whether `name` is defined for what `root` renders: by its scope alone when it has one, else by
+ *  the page or by the global registry that Lit creates elements with. */
 export function isDefinedForRoot(root: LyraDefinitionRoot | null | undefined, name: string): boolean {
-  const registry = root ? registryForRoot(root) : undefined;
-  if (registry?.get(name)) return true;
-  return typeof customElements !== 'undefined' && registry !== customElements && customElements.get(name) !== undefined;
+  const scope = scopeOf(root);
+  if (scope) return scope.get(name) !== undefined;
+  if (root && ownRegistry(root)?.get(name)) return true;
+  return typeof customElements !== 'undefined' && customElements.get(name) !== undefined;
+}
+
+/** Those of `names` that the scope of `root` lacks; none for a root without a scope. */
+export function missingInScope(root: LyraDefinitionRoot | null | undefined, names: readonly string[]): string[] {
+  const scope = scopeOf(root);
+  return scope ? names.filter((name) => scope.get(name) === undefined) : [];
 }
 
 /** Whether `registry` is the global one of a removed frame. Its document keeps it, but Chromium ignores
@@ -28,7 +74,22 @@ function isAbandoned(registry: CustomElementRegistry, ownerDocument: Document | 
   return registry === (ownerDocument as RegistryBearingRoot).customElementRegistry && !(registry instanceof CustomElementRegistry);
 }
 
-/** Resolves a scoped registry first, then the root's owning-window registry. */
+/** Runs `register`, which registers `names` for the page. A scope never gets there: it has them, or
+ *  the result rejects with those it lacks. */
+export function registerForRoot(
+  root: LyraDefinitionRoot | null | undefined,
+  names: readonly string[],
+  register: () => Promise<unknown>,
+): Promise<unknown> {
+  if (!scopeOf(root)) return register();
+  const missing = missingInScope(root, names);
+  return missing.length === 0 ? Promise.resolve() : Promise.reject(new Error(
+    `Missing scoped definition for ${missing.join(', ')}. Include its class in this registry.`,
+  ));
+}
+
+/** Where discovery looks for what `root` contains: a scoped registry of its own or around it first,
+ *  then the root's owning-window registry. `ownRegistry()` answers for the element itself. */
 export function registryForRoot(root: LyraDefinitionRoot): CustomElementRegistry | undefined {
   try {
     const registry = resolveRegistry(root);
@@ -70,16 +131,9 @@ export function createScopedElement(owner: Document, registry: CustomElementRegi
   return element;
 }
 
-/** The scoped registry that `host` was created with, when it defines `name`. */
-export function scopedRegistryWith(host: Element, name: string): CustomElementRegistry | undefined {
-  const registry = registryForRoot(host);
-  const scoped = registry && registry !== globalThis.customElements && registry !== host.ownerDocument.defaultView?.customElements
-    && typeof registry.initialize === 'function' && registry.get(name) !== undefined;
-  return scoped ? registry : undefined;
-}
-
-/** `document.createElement()` with the definitions that `host` itself was created with. */
+/** `document.createElement()` with the definitions that `host` itself was created with. For a tag
+ *  that its scope lacks, the element is the page's, which registers nothing. */
 export function createElementFor(host: Element, name: string): HTMLElement {
-  const registry = scopedRegistryWith(host, name);
-  return registry ? createScopedElement(host.ownerDocument, registry, name) : host.ownerDocument.createElement(name);
+  const scope = scopeOf(host);
+  return scope?.get(name) ? createScopedElement(host.ownerDocument, scope, name) : host.ownerDocument.createElement(name);
 }

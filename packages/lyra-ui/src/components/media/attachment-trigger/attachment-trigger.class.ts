@@ -1,6 +1,6 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
-import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, missingInScope } from '../../../internal/definition-registry.js';
 import { awaitLazyChildren, ensureLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -678,6 +678,10 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     // Only missing elements: whether any is left tells an entry without loaders from a finished load.
     for (const name of ['dropdown', 'menu-item']) {
       if (!isDefinedForRoot(this.renderRoot, tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
+    }
+    if (missingInScope(this.renderRoot, [tag('dropdown'), tag('menu-item')]).length > 0) {
+      this.lazyParts.settle('menu', false, true);
+      return false;
     }
     const load = this.lazyParts.children('attachment-trigger', probe, 'menu', true);
     if (!load) {

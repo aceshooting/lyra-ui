@@ -5,7 +5,7 @@ import type * as HierarchySourceSearchModule from './hierarchy-source-search.js'
 import type * as HierarchySourceViewModule from './hierarchy-source-view.js';
 import type * as HierarchySummarySourceModule from './hierarchy-summary-source.js';
 import { requestContextUpdate } from './context-update.js';
-import { scopedRegistryWith } from './definition-registry.js';
+import { registerForRoot, scopeOf } from './definition-registry.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 import { tag } from './prefix.js';
 
@@ -130,7 +130,9 @@ export class HierarchySourceRuntimeGate {
     const owner = host.ownerDocument;
     let runtime: HierarchySourceRuntime;
     try {
-      runtime = await loadHierarchySourceRuntime(scopedRegistryWith(host as Partial<Element> as Element, tag('virtual-list')) ? undefined : this.registerElements);
+      const root = host as Partial<Element> as Element;
+      if (scopeOf(root)) await registerForRoot(root, [tag('virtual-list')], this.registerElements);
+      runtime = await loadHierarchySourceRuntime(scopeOf(root) ? undefined : this.registerElements);
     } catch (error) {
       if (DEV_DIAGNOSTICS) devWarn(`Lyra: the source runtime for <${(host as Partial<Element>).localName ?? 'host'}> could not be loaded; the next request retries it. ${String(error)}`);
       return undefined;

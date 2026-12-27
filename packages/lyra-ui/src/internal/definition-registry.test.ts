@@ -1,5 +1,6 @@
+import { createScopedRegistry, supportsScopedRegistries } from '../utilities/scoped-registry.js';
 import { expect, fixture, html } from '@open-wc/testing';
-import { registryForRoot, type LyraDefinitionRoot } from './definition-registry.js';
+import { createElementFor, missingInScope, ownRegistry, registryForRoot, scopeOf, type LyraDefinitionRoot } from './definition-registry.js';
 
 /** Overrides an element's `getRootNode()` for one test: an own, configurable property shadows
  *  the native prototype method, exactly as active-element.test.ts's `breakActiveElement` shadows
@@ -161,6 +162,7 @@ describe('registryForRoot', () => {
     const restore = stubGetRootNode(el, { customElementRegistry: scopedRegistry });
     try {
       expect(registryForRoot(el)).to.equal(scopedRegistry);
+      expect(ownRegistry(el) === window.customElements, 'the element itself stays global').to.equal(true);
     } finally {
       restore();
       delete (el as unknown as Record<string, unknown>)['customElementRegistry'];
@@ -181,5 +183,36 @@ describe('registryForRoot', () => {
     });
     expect(() => registryForRoot(el)).to.not.throw();
     expect(registryForRoot(el)).to.equal(undefined);
+  });
+});
+
+describe('scopeOf', () => {
+  before(function () { if (!supportsScopedRegistries()) this.skip(); });
+
+  it('does not take the registry of a removed frame for a scope', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const page = frame.contentDocument!;
+    const view = frame.contentWindow! as Window & typeof globalThis;
+    view.customElements.define('lr-removed-frame-item', class extends view.HTMLElement {});
+    const node = page.createElement('div');
+    const scopedHost = page.createElement('div');
+    const registry = new view.CustomElementRegistry();
+    const scopedRoot = scopedHost.attachShadow({ mode: 'open', customElementRegistry: registry } as ShadowRootInit);
+    page.body.append(node, scopedHost);
+    frame.remove();
+    expect(page.defaultView === null).to.equal(true);
+    expect(scopeOf(node) === undefined, 'an element of the frame').to.equal(true);
+    expect(missingInScope(node, ['lr-virtual-list'])).to.deep.equal([]);
+    expect(createElementFor(node, 'lr-removed-frame-item').localName).to.equal('lr-removed-frame-item');
+    expect(scopeOf(scopedRoot) === registry, 'a scope in the removed frame').to.equal(true);
+  });
+
+  it('names the scope of an element while its template is cloned', () => {
+    const scope = createScopedRegistry({});
+    const template = document.createElement('template');
+    template.innerHTML = '<div></div>';
+    const clone = scope.creationScope.importNode(template.content, true);
+    expect(scopeOf(clone.firstElementChild) === scope.registry).to.equal(true);
   });
 });

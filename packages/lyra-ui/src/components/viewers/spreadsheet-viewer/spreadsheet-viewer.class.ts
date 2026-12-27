@@ -34,7 +34,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { tag } from '../../../internal/prefix.js';
-import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, registerForRoot, scopeOf } from '../../../internal/definition-registry.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import {
@@ -658,6 +658,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const missingVirtualList = sheets.some((sheet) => sheet.rows.length > 0) && !defined('virtual-list');
     const missingTabs = sheets.length > 1 && !(defined('tab-group') && defined('tab') && defined('tab-panel'));
     if (!missingVirtualList && !missingTabs) return;
+    // A scope brings its own definitions; without them the document cannot be shown.
+    if (scopeOf(this.renderRoot)) {
+      await registerForRoot(this.renderRoot, [...(missingVirtualList ? ['virtual-list'] : []), ...(missingTabs ? ['tab-group', 'tab', 'tab-panel'] : [])].map((name) => tag(name)), () => Promise.resolve());
+      return;
+    }
     const probe = this.ownerDocument.createElement('div');
     if (missingVirtualList) probe.append(this.ownerDocument.createElement(tag('virtual-list')));
     if (missingTabs) {

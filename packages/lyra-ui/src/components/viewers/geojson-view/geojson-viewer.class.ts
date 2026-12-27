@@ -7,6 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { registerForRoot } from '../../../internal/definition-registry.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -987,9 +988,9 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       : await loadMaplibre();
     if (this.transport.isStale(token)) return;
     if (maplibre) {
-      await import('../../lr-map.js');
+      await registerForRoot(this.renderRoot, [tag('map')], () => import('../../lr-map.js'));
     } else {
-      await import('../../lr-json-viewer.js');
+      await registerForRoot(this.renderRoot, [tag('json-viewer')], () => import('../../lr-json-viewer.js'));
     }
     if (this.transport.isStale(token)) return;
     this.pendingFitBounds = maplibre ? (analysis.bounds ?? null) : null;
