@@ -59,7 +59,7 @@ test('a rule ends an expensive reference only when it certainly applies', async 
     }), propertyRuns());
 });
 
-test('CSS without a value that ends a reference never lowers the cost of a picture', () => {
+test('CSS without a value that ends a reference never lowers the cost of a picture', async () => {
   const element = (name: string, attributes: Record<string, string>, ...children: SvgNodeRecord[]): SvgNodeRecord => {
     const record = recordSvgElement(name, true, Object.entries(attributes).map(([local, value]) => ({ local, uri: '', value })));
     record.children.push(...children);
@@ -73,7 +73,13 @@ test('CSS without a value that ends a reference never lowers the cost of a pictu
   const soup = fc.array(one('path', 'rect', 'g', '.i', '.o', '*', ' ', '>', ',', ':', ';', '{', '}', '(', ')', '[', ']', '"', '\'', '/*', '*/', '\\', '\n', '@media', '@layer', '!important', '--x', 'var(--x)', 'url(#k)', 'url(#p)', 'url(',
     'fill:', 'stroke:', 'marker-mid:', 'marker:', 'mask:', 'd:', 'all:', 'inherit', 'unset', 'revert', 'x', '1', '{fill:inherit}', 'path{marker-mid:url(#k)}', 'rect{mask:url(#m)}', '\u00e9', '\u212a', '&'), { maxLength: 24 })
     .map((parts: string[]) => parts.join(''));
-  fc.assert(fc.property(soup, soup, (css: string, style: string) => {
+  // Broken text counts as unknown at once, so most inputs are complete.
+  const declaration = fc.tuple(one('fill', 'stroke', 'marker-mid', 'marker', 'mask', 'd', 'color'), one('inherit', 'unset', 'revert', 'var(--x)', 'url(#k)', 'url(#p)', 'url(#p) x', 'x', ''), one('', '', '!important'))
+    .map(([property, value, end]: string[]) => `${property}:${value}${end}`);
+  const declarations = fc.array(declaration, { minLength: 1, maxLength: 3 }).map((list: string[]) => list.join(';'));
+  const rules = fc.array(fc.tuple(one('path', 'rect', 'g', '.i', '.o', '*', 'g path', '.o>rect', 'PATH', 'path,rect', 'path:hover'), declarations), { minLength: 1, maxLength: 3 })
+    .map((list: string[][]) => list.map(([selector, block]) => `${selector}{${block}}`).join(''));
+  await fc.assert(fc.property(fc.oneof(soup, rules, rules), fc.oneof(soup, declarations, declarations), (css: string, style: string) => {
     assert.ok(evaluateSvgReferenceCost(picture(), [css]) >= plain, css);
     assert.ok(evaluateSvgReferenceCost(picture(style)) >= plain, style);
     assert.ok(evaluateSvgReferenceCost(picture(style), [css, 'g{color:red}']) >= plain, `${css} | ${style}`);
