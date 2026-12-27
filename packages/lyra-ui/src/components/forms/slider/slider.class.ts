@@ -1036,6 +1036,10 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     this._sliderValueDirty = false;
   }
 
+  protected override get validityFollowsRender(): boolean {
+    return false;
+  }
+
   protected override updateValidity(): void {
     this[SET_ANCHORED_VALIDITY]({});
   }

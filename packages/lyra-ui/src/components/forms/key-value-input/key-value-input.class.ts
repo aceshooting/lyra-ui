@@ -571,6 +571,10 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this.syncInvalidPresentation();
   }
 
+  protected override get validityFollowsRender(): boolean {
+    return false;
+  }
+
   protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});

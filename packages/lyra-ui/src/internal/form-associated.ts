@@ -2,7 +2,7 @@ import { installFormControlLabelSupport } from './form-control-labels.js';
 import { FormControlController } from './form-control-controller.js';
 import { reflectFormName } from './form-control-controller-core.js';
 import type { ComplexAttributeConverter, LitElement, PropertyValues } from 'lit';
-import { writeDefault, type LyraElement, type LyraEventMap } from './lyra-element.js';
+import { FLAG_IN_PERFORM, writeDefault, type LyraElement, type LyraEventMap } from './lyra-element.js';
 import { LYRA_DEFAULT_fieldRequired } from './default-strings/shared.generated.js';
 import { resolveLyraString } from './localization-runtime.js';
 import type { LyraLocaleStrings } from './localization-types.js';
@@ -28,7 +28,9 @@ type Constructor<T> = new (...args: any[]) => T;
 
 /** Properties that decide the validity a form reads from the control without asking it. */
 const FORM_READ_CONSTRAINTS: ReadonlySet<string> = new Set([
-  'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength', 'length', 'format', 'match', 'timeZone',
+  'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength', 'length', 'format', 'match', 'timeZone', 'validators',
+  'minTags', 'maxTags', 'maxEntries', 'keyPattern', 'allowDuplicates', 'valuePresent', 'nonRetaining',
+  'disabledDates', 'disabledDaysOfWeek', 'isDateDisabled', 'minRange', 'maxRange', 'today',
 ]);
 
 interface FormAssociatedInteractionHost extends HTMLElement {
@@ -450,6 +452,8 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   protected reportValidityWith(prepare?: () => void): boolean;
   /** Flushes pending Lit updates so native constraints are current before validity checks. */
   protected syncConstraintsToNative(): void;
+  /** Whether validity is read from native controls that only a render updates. Default `true`. */
+  protected get validityFollowsRender(): boolean;
 }
 
 /**
@@ -519,6 +523,7 @@ export declare abstract class FormAssociatedElementBase<
   protected checkValidityWith(update?: () => void): boolean;
   protected reportValidityWith(prepare?: () => void): boolean;
   protected syncConstraintsToNative(): void;
+  protected get validityFollowsRender(): boolean;
 }
 
 /**
@@ -1120,34 +1125,60 @@ export function FormAssociated<
       this.validityController.syncConstraints();
     }
 
-    private updating = false;
-
     protected override performUpdate(): void {
-      this.updating = true;
+      const element = this as unknown as LyraElement;
+      const hydrating = element.hydratingServerShadow === true && !this.hasUpdated;
       try {
         super.performUpdate();
       } finally {
-        this.updating = false;
         this.constraintsStale = false;
       }
+      // While the update hydrated server markup, a native control kept what the visitor entered.
+      // Only now does it hold this element's value, which its validity is read from.
+      if (!hydrating || !this.hasUpdated) return;
+      this.updateValidity();
+      this.syncValidityStates();
+    }
+
+    protected get validityFollowsRender(): boolean {
+      return true;
     }
 
     /** A constraint that no render has applied yet, written where no form could read it. */
     private constraintsStale = false;
+    private applyingConstraint = false;
 
-    /** A form reads the stored validity and the `readonly` attribute directly, without asking the
-     *  control, so a constraint written in the same task as a submission is applied at once. */
+    /**
+     * A form reads the stored validity and the `readonly` attribute directly, without asking the
+     * control. So a constraint applies in the task that writes it, or as soon as the control has a form. A
+     * control that computes validity from its own state keeps the other writes of the task pending.
+     */
     override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
       super.requestUpdate(...args);
-      if (!FORM_READ_CONSTRAINTS.has(args[0] as string) || this.updating || !this.hasUpdated ||
-          !this.isUpdatePending) return;
-      if (!this.isConnected || !this.getForm()) {
-        this.constraintsStale = true;
-        return;
+      const name = args[0];
+      // Before the first connect there is no render root, and in the constructor no fields either.
+      // Events replayed after a hydrating update are later than that update, so they count.
+      if (!FORM_READ_CONSTRAINTS.has(name as string) || !this.renderRoot || this.applyingConstraint ||
+          ((this as unknown as LyraElement)._lf & FLAG_IN_PERFORM) !== 0) return;
+      this.applyingConstraint = true;
+      try {
+        if (name === 'readonly' && this.hasUpdated &&
+            (this.constructor as typeof LitElement).elementProperties.get('readonly')?.reflect === true) {
+          this.toggleAttribute('readonly', Boolean((this as { readonly?: boolean }).readonly));
+        }
+        if (this.validityFollowsRender) {
+          if (!this.hasUpdated || !this.isUpdatePending) return;
+          if (!this.getForm()) {
+            this.constraintsStale = true;
+            return;
+          }
+          this.syncConstraintsToNative();
+        }
+        this.updateValidity();
+        this.syncValidityStates();
+      } finally {
+        this.applyingConstraint = false;
       }
-      this.syncConstraintsToNative();
-      this.updateValidity();
-      this.syncValidityStates();
     }
 
     checkValidity(): boolean {
@@ -1261,7 +1292,7 @@ export function FormAssociated<
 
     /** The form that now owns this control reads its validity without asking, so it has to be current. */
     formAssociatedCallback(): void {
-      if (!this.constraintsStale || !this.isConnected || !this.getForm()) return;
+      if (!this.constraintsStale || !this.getForm()) return;
       this.syncConstraintsToNative();
       this.updateValidity();
       this.syncValidityStates();

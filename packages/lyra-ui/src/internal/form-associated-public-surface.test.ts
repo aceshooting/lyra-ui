@@ -47,7 +47,8 @@ const SUBCLASS_MEMBERS = [
   'hasInteracted', 'interactionChanged', 'isBarredFromValidation', 'isDisabledByOwner',
   'isMissingValue', 'onInvalidInteraction', 'publishCustomStates', 'refreshValidityAnchor',
   'reportValidityWith', 'reportsRequired', 'requiredMessage', 'restoreLiveValueCheckpoint',
-  'restoreLiveValueFromDefault', 'setInteracted', 'syncConstraintsToNative', 'syncValidityStates',
+  'restoreLiveValueFromDefault', 'setInteracted', 'syncConstraintsToNative',
+  'validityFollowsRender', 'syncValidityStates',
   'updateValidity', 'updated', 'validationBarred',
   // Called by the browser when the form owner changes.
   'formAssociatedCallback',

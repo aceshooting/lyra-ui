@@ -768,6 +768,10 @@ export class LyraFileInput extends FormAssociated<
     return state;
   }
 
+  protected override get validityFollowsRender(): boolean {
+    return false;
+  }
+
   protected override updateValidity(): void {
     if (!this.internals || !this._files) return;
     if (this.validationBarred) {

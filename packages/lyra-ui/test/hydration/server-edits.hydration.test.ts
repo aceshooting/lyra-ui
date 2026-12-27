@@ -638,3 +638,34 @@ describe('render-and-hydrate native control preservation across standalone widge
     expect(native<HTMLTextAreaElement>(form, 'lr-message-feedback', 'textarea').value).to.equal('Initial');
   });
 });
+
+describe('validity after hydration over a field that a visitor had edited', () => {
+  for (const [tag, markup] of [
+    ['lr-input', html`<form><lr-input name="f" value="123456" required></lr-input></form>`],
+    ['lr-textarea', html`<form><lr-textarea name="f" value="123456" required></lr-textarea></form>`],
+    ['lr-number-input', html`<form><lr-number-input name="f" value="123456" required></lr-number-input></form>`],
+  ] as const) {
+    it(`${tag} reports the value the application assigned, empty or not`, async () => {
+      for (const [typed, assigned] of [['654321', ''], ['', '999999']] as const) {
+        const form = await upgradeServed(markup, (page) => { native(page, tag).value = typed; }, (page) => {
+          page.querySelector<Host>(tag)!.value = assigned;
+        });
+        expect(native(form, tag).value).to.equal(assigned);
+        expect([form.checkValidity(), form.querySelector(tag)!.matches(':state(invalid)')]).to.deep.equal([assigned !== '', assigned === '']);
+      }
+    });
+  }
+
+  it('applies a constraint that a listener of the replayed edit writes before it submits', async () => {
+    let submits = 0;
+    const form = await upgradeServed(html`<form><lr-input name="f" value="server"></lr-input></form>`, (page) => {
+      native(page, 'lr-input').value = 'typed';
+      page.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+      page.addEventListener('lr-input', () => {
+        page.querySelector<Host & { pattern: string }>('lr-input')!.pattern = '[0-9]+';
+        page.requestSubmit();
+      });
+    });
+    expect([submits, form.checkValidity()]).to.deep.equal([0, false]);
+  });
+});

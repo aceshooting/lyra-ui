@@ -860,6 +860,10 @@ export class LyraTokenInput extends FormAssociated(
     setNativeRangeText(input, replacement, start, end, selectMode);
     this.draft = input.value;
   }
+  protected override get validityFollowsRender(): boolean {
+    return false;
+  }
+
   protected override updateValidity(): void {
     // A barred control reports no violation at all, exactly like a native disabled input.
     const barred = this.validationBarred;

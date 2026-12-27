@@ -50,6 +50,9 @@
 - `typeIntoControl()` from `@aceshooting/lyra-ui/testing` stops when a listener refuses or replaces the date of an `lr-date-time-input`, instead of entering the new time beside the old date.
 - `lr-data-grid`: a column resize pressed, dragged or keyed before its code has loaded is applied when it arrives, and columns become draggable only from then on.
 - Form controls: a constraint such as `pattern`, `min` or `readonly` that changes right before the control gets a form, for example through its `form` attribute, counts for a submission in the same task.
+- Form controls: a required server-rendered field that was emptied or filled before its component arrived has the right validity at once.
+- `lr-token-input`, `lr-key-value-input`, `lr-date-input`, `lr-file-input`: their own limits (`minTags`, `maxTags`, `maxEntries`, `keyPattern`, `allowDuplicates`, `disabledDates`, `minRange` and others) also count for a form submission in the same task.
+- `lr-slider`: `value`, `max` and `step` written in one task inside a form are applied together, so `value = 0.25` with `max = 1` and `step = 0.01` stays 0.25.
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker` and `lr-unit-picker`: `with-clear` (`withClear`) shows the clear button, as on `lr-select`. `clearable` stays as a second name.
 - `lr-key-value-input`: `spellcheck`, `autocapitalize` and `autocorrect` reach the key and value inputs.
 - `lr-code-editor`: a screen reader says the severity of warnings and notes in the diagnostic list, not only of errors.

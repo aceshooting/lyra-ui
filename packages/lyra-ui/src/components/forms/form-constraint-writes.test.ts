@@ -4,6 +4,7 @@ import '../lr-code-editor.js';
 import '../lr-date-time-input.js';
 import '../lr-duration-input.js';
 import '../lr-editable.js';
+import '../lr-file-input.js';
 import '../lr-input.js';
 import '../lr-key-value-input.js';
 import '../lr-markdown-editor.js';
@@ -11,8 +12,10 @@ import '../lr-number-input.js';
 import '../lr-otp-input.js';
 import '../lr-rating.js';
 import '../lr-search-query-input.js';
+import '../lr-slider.js';
 import '../lr-textarea.js';
 import '../lr-time-input.js';
+import '../lr-token-input.js';
 import '../lr-transfer-list.js';
 import '../lr-tree-select.js';
 
@@ -144,6 +147,102 @@ for (const [way, associate] of Object.entries(ASSOCIATIONS)) {
       expect([[...form.elements].map((control) => control.localName), form.checkValidity(), submits]).to.deep.equal([[`lr-${name}`], false, 0]);
       await el.updateComplete;
       expect(form.checkValidity()).to.equal(false);
+    });
+  }
+}
+
+for (const [name, set, property, constraint] of [
+  ['token-input', { value: ['a', 'b'] }, 'maxTags', 1],
+  ['token-input', { value: ['a', 'b'] }, 'minTags', 3],
+  ['key-value-input', { entries: [{ key: 'a', value: '1' }, { key: 'b', value: '2' }] }, 'maxEntries', 1],
+  ['key-value-input', { entries: [{ key: 'a', value: '1' }] }, 'keyPattern', '[0-9]+'],
+  ['key-value-input', { allowDuplicates: true, entries: [{ key: 'a', value: '1' }, { key: 'a', value: '2' }] }, 'allowDuplicates', false],
+  ['file-input', { required: true, nonRetaining: true, valuePresent: true }, 'valuePresent', false],
+  ['file-input', { required: true, nonRetaining: true, valuePresent: true }, 'nonRetaining', false],
+  ['date-input', { value: '2026-01-05' }, 'disabledDates', ['2026-01-05']],
+] as const) {
+  it(`lr-${name}: a form submission in the same task respects a changed ${property}`, async () => {
+    const { form, el, submits } = await mount(`<lr-${name} name="x" label="X"></lr-${name}>`);
+    Object.assign(el, set);
+    await el.updateComplete;
+    expect(form.checkValidity()).to.equal(true);
+    const previous = el[property];
+    el[property] = constraint;
+    form.requestSubmit();
+    expect([form.checkValidity(), submits()]).to.deep.equal([false, 0]);
+    el[property] = previous;
+    form.requestSubmit();
+    expect([form.checkValidity(), submits()]).to.deep.equal([true, 1]);
+  });
+}
+
+for (const name of ['input', 'textarea', 'token-input', 'otp-input', 'number-input']) {
+  it(`lr-${name}: a reconnect applies constraints written while it was disconnected`, async () => {
+    const { form, el, submits } = await mount(`<lr-${name} name="x" label="X" required readonly></lr-${name}>`);
+    expect(form.checkValidity()).to.equal(true);
+    el.remove();
+    el.readonly = false;
+    form.append(el);
+    form.requestSubmit();
+    expect([form.checkValidity(), submits()]).to.deep.equal([false, 0]);
+    el.remove();
+    el.readonly = true;
+    await el.updateComplete;
+    form.append(el);
+    expect(form.checkValidity()).to.equal(true);
+  });
+}
+
+it('lr-input: a reconnect applies a pattern written while it was disconnected', async () => {
+  const { form, el } = await mount('<lr-input name="x" label="X" value="abc"></lr-input>');
+  el.remove();
+  el['pattern'] = '[0-9]+';
+  form.append(el);
+  expect(form.checkValidity()).to.equal(false);
+});
+
+it('lr-slider keeps the fraction of a value assigned before its range and step in a form', async () => {
+  const { form, el } = await mount('<lr-slider name="x" label="X"></lr-slider>');
+  el.value = 0.25;
+  el['max'] = 1;
+  el.readonly = true;
+  el['step'] = 0.01;
+  await el.updateComplete;
+  expect([el.value, new FormData(form).get('x')]).to.deep.equal([0.25, '0.25']);
+});
+
+it('lr-token-input keeps a text assigned before its delimiter and limit in a form', async () => {
+  const { el } = await mount('<lr-token-input name="x" label="X"></lr-token-input>');
+  el.value = 'a;b';
+  el['maxTags'] = 1;
+  el['delimiter'] = ';';
+  await el.updateComplete;
+  expect(el.value).to.deep.equal(['a', 'b']);
+  expect(el.checkValidity()).to.equal(false);
+});
+
+for (const [name, value, property, constraint] of [
+  ['input', 'abc', 'pattern', '[0-9]+'],
+  ['textarea', 'abc', 'minlength', 5],
+  ['number-input', '3', 'min', 5],
+  ['token-input', 'a', 'minTags', 3],
+] as const) {
+  for (const order of ['before', 'after']) {
+    it(`lr-${name}: a ${property} written ${order} the move into a form outside the document counts at once`, async () => {
+      const el = await fixture<Control>(`<lr-${name} name="x" label="X" value="${value}"></lr-${name}>`);
+      await el.updateComplete;
+      const previous = el[property];
+      const form = document.createElement('form');
+      if (order === 'before') Reflect.set(el, property, constraint);
+      form.append(el);
+      if (order === 'after') Reflect.set(el, property, constraint);
+      expect(form.checkValidity()).to.equal(false);
+      Reflect.set(el, property, previous);
+      expect(form.checkValidity()).to.equal(true);
+      Reflect.set(el, property, constraint);
+      document.body.append(form);
+      expect(form.checkValidity()).to.equal(false);
+      form.remove();
     });
   }
 }
