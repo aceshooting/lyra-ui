@@ -60,6 +60,10 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
   licensed formula engine (GPLv3 engines and writers that strip styles are excluded).
 - **Full PPTX slide editor:** out of scope absent a clean permissively licensed OOXML engine;
   revisit only as bounded template-placeholder patching if concrete consumer demand emerges.
+- **Pages that require Trusted Types:** not supported as a whole. Templates render through Lit's own
+  policy, but several components parse HTML, XML or SVG from plain strings, which such a page refuses.
+  Support needs one shared policy for all of these places, which an application can name in its
+  `trusted-types` directive, and a browser check of each component under that rule.
 - **Demand-gated additions:** a restrained Fluent-informed look, `lyra-3d` 100k-node progressive
   layout behind a real-GPU gate, broader WebXR scenes beyond unlabeled 3D points, and conditional
   deprecation of `lyra-ui`'s read-only document viewers only if `@aceshooting/lyra-docs` 1.0.0

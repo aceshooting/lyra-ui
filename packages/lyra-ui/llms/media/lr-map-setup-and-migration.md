@@ -45,8 +45,10 @@ Content-Security-Policy: script-src 'self'; worker-src 'self';
 Add `https://tiles.example.com` to `img-src` only for raster tiles loaded with
 `refresh-expired-tiles="false"`, and `blob:` to `connect-src` only for image layers with local
 `blob:`/`data:` URLs. Pages enforcing Trusted Types call `setTrustedTypesPolicy()` from
-`@aceshooting/lyra-map` before the first map is constructed. `engine="maplibre"` uses the native
-peer's own worker setup; apply that engine's CSP guidance to it.
+`@aceshooting/lyra-map` before the first map is constructed. That policy covers the engine's worker
+URL and its own HTML sanitizer only: credits with a link, marker popups with `unsafeHtml` and map
+exports can still fail on such a page. `engine="maplibre"` uses the native peer's own worker setup;
+apply that engine's CSP guidance to it.
 
 ### Migrating a raw engine map to `lr-map`
 
