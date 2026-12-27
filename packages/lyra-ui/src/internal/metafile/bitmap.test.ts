@@ -389,6 +389,9 @@ describe('bitmap and PNG hardening regressions', () => {
     expect(decode(concat(pixel, header(6), masks), 0), 'no alpha mask').to.equal(false);
     expect(decode(concat(pixel, header(6), masks, pixel), 56), 'pixels in place of the alpha mask').to.equal(false);
     expect(decode(concat(pixel, header(3), masks), 52), 'pixels in place of a colour mask').to.equal(false);
+    for (const [compression, own] of [[3, masks], [6, concat(masks, longs(0xff000000))]] as const) {
+      expect(decode(concat(pixel, header(compression), own), 4), `pixels on the header, compression ${compression}`).to.equal(false);
+    }
     expect(decode(concat(pixel, header(6), masks, longs(0xff000000)), 0), 'pixels before the header').to.equal(true);
     expect(decode(concat(pixel, header(6), masks, longs(0xff000000), pixel), 60), 'pixels after four masks').to.equal(true);
     expect(decode(concat(pixel, header(3), masks, pixel), 56), 'pixels after three masks').to.equal(true);

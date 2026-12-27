@@ -10,6 +10,7 @@ const names = (...lines: string[]): string[] =>
 const parameter = fc.constantFrom<readonly [string, string | null]>(
   ['QUOTED-PRINTABLE', 'qp'], ['quoted-printable', 'qp'], ['ENCODING=QUOTED-PRINTABLE', 'qp'], ['encoding="Quoted-Printable"', 'qp'],
   ['8BIT', 'plain'], ['ENCODING=7BIT', 'plain'], ['ENCODING=8bit', 'plain'],
+  ['ENCODING=', 'broken'], ['ENCODING=""', 'broken'], ['encoding = ,', 'broken'], ['ENCODING="QUOTED-PRINTABLE"x', 'broken'], ['"HOME"x', null],
   ['HOME', null], ['TYPE=work,voice', null], ['X-A="a;QUOTED-PRINTABLE"', null], ['X-B="ENCODING=QUOTED-PRINTABLE:b"', null], ['X-C=QUOTED-PRINTABLE', null],
 );
 

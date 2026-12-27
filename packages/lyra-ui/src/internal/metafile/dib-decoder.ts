@@ -175,8 +175,8 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
   const runs = (compression === RLE8 && depth === 8) || (compression === RLE4 && depth === 4);
   const masked = (compression === BIT_FIELDS || compression === ALPHA_BIT_FIELDS) && (depth === 16 || depth === 32);
   if (!(runs || masked || compression === 0) || ![1, 4, 8, 16, 24, 32].includes(depth)) return null;
-  // The masks have to be there, and pixels that start inside them contradict the header.
-  if (masked && (!reader.has(header + INFO_HEADER_BYTES, masksAfterHeader || 12) || (start > header && start < palette))) return null;
+  // The masks have to be there, and pixels that start on the header or inside them contradict the header.
+  if (masked && (!reader.has(header + INFO_HEADER_BYTES, masksAfterHeader || 12) || (start >= header && start < palette))) return null;
   const stride = Math.ceil(width * depth / 32) * 4;
   if (!runs && available < stride * height) return null;
   const indexed = depth <= 8;

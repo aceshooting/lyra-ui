@@ -327,7 +327,8 @@ describe('parseVCards parameter quoting and quoted-printable cost', () => {
       expect(name(`${line}\r\nFN:Bob`), line).to.equal('Alice');
     }
     // Marked in a way that is no encoding: the line ends where it is written.
-    for (const parameter of ['QUOTED-PRINTABLE""', '" QUOTED-PRINTABLE "', 'ENCODING="QUOTED-PRINTABLE"x']) {
+    for (const parameter of ['QUOTED-PRINTABLE""', '" QUOTED-PRINTABLE "', 'ENCODING="QUOTED-PRINTABLE"x',
+      'QUOTED-PRINTABLE;ENCODING=', 'ENCODING=QUOTED-PRINTABLE;ENCODING="8BIT"x']) {
       expect(name(`NOTE;${parameter}:hello=`), parameter).to.equal('Alice');
     }
     for (const parameter of ['ENCODING=QUOTED-PRINTABLE,', 'ENCODING="8BIT,QUOTED-PRINTABLE,"', 'ENCODING=" QUOTED-PRINTABLE "']) {

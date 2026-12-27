@@ -205,13 +205,16 @@ const TEXT_ENCODINGS = new Set(['quoted-printable', '8bit', '7bit']);
 /** The encodings vCard 2.1 permits without `ENCODING=`. */
 const BARE_ENCODINGS = new Set([...TEXT_ENCODINGS, 'base64']);
 
-/** The encoding that one parameter names, read as parseProperty() reads it. */
+/** The encoding that one parameter names, read as parseProperty() reads it; empty when ENCODING names none. */
 function parameterEncoding(parameter: string): string | undefined {
   const equals = parameter.indexOf('=');
   if (equals >= 0) {
-    return parameter.slice(0, equals).trim().toUpperCase() === 'ENCODING'
-      ? parameterValues(parameter.slice(equals + 1)).at(-1)?.toLowerCase()
-      : undefined;
+    if (parameter.slice(0, equals).trim().toUpperCase() !== 'ENCODING') return undefined;
+    try {
+      return parameterValues(parameter.slice(equals + 1)).at(-1)?.toLowerCase() ?? '';
+    } catch {
+      return ''; // Text after a closing quote.
+    }
   }
   const bare = unquoteParameter(parameter).toLowerCase();
   return BARE_ENCODINGS.has(bare) ? bare : undefined;
