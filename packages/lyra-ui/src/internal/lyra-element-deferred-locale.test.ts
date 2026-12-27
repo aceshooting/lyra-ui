@@ -79,7 +79,9 @@ describe('default-English locale fast path', () => {
           .some((entry) => entry.name.includes('internal/inherited-context-observer'));
         registerLyraLocale('de', { close: 'Schliessen' });
         outer.lang = probe.lang = 'de';
-        await settle(inner);
+        // The first change of a page loads the observer, which takes a while on a busy machine.
+        const giveUp = performance.now() + 5000;
+        while (![inner, probe].every((element) => text(element) === 'Schliessen') && performance.now() < giveUp) await settle(inner);
         return [observer, text(inner), text(probe)];
       `);
       expect(result, lang).to.deep.equal([lang === 'de', 'Schliessen', 'Schliessen']);

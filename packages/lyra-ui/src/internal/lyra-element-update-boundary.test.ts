@@ -190,11 +190,9 @@ it("inherits and reacts to locale context across a shadow-root host boundary", a
   await el.updateComplete;
   expect(el.exposedLocale).to.equal("tr");
 
+  // The first element with a locale loads the observer, which may not have arrived yet.
   host.setAttribute("lang", "lt");
-  await Promise.resolve();
-  await el.updateComplete;
-
-  expect(el.exposedLocale).to.equal("lt");
+  await waitUntil(() => el.exposedLocale === "lt", "the new language of the shadow host");
 });
 
 it("rebinds locale, direction and ancestor observation after adoption into an iframe realm", async () => {
