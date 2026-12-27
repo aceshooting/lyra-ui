@@ -174,7 +174,8 @@ function isContextMenuKey(event: KeyboardEvent): boolean {
  * @event lr-show - The menu is about to open. `detail: LyraContextMenuShowDetail`. Cancelable;
  *   preventing it keeps the menu closed and leaves the platform menu in place.
  * @event lr-after-show - The menu is open and its transition has finished.
- * @event lr-hide - The menu is about to close. Cancelable; preventing it keeps the menu open.
+ * @event lr-hide - The menu is about to close. Conditionally cancelable: preventing it keeps the menu
+ *   open, unless the element is disabled.
  * @event lr-after-hide - The menu is closed and its transition has finished. Not delivered for a
  *   close that a new gesture interrupts before its transition settles. A listener can call
  *   `showAt()` immediately to open another menu with its own anchor and focus-return target.

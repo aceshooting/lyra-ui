@@ -345,7 +345,7 @@ const DECISION_OVERRIDES = new Map([
     },
   ],
   ...[
-    ['sl-dropdown', 'always'],
+    ['sl-dropdown', 'conditional'],
     ['sl-tooltip', 'always'],
   ].map(([tag, hideCancelable]) => [
     tag,

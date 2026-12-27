@@ -45,8 +45,8 @@ The menu content is exactly what `lr-dropdown` takes, so every row type composes
   unset, so the menu is never left unnamed. It is an accessible-name override, not form chrome.
 - `disabled: boolean = false` (reflected) — no gesture opens the menu, native events stay
   un-prevented (so an enclosing region, or the platform menu, handles them), and a pending
-  press-and-hold is cancelled. Becoming disabled while open closes the menu through a cancelable
-  `lr-hide`.
+  press-and-hold is cancelled. Becoming disabled while open closes the menu; its `lr-hide`
+  cannot be prevented.
 - `size: LyraSize = 'm'` (reflected) — propagated to the directly owned rows.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-dropdown>`:
   shows the open menu in the browser top layer, placed `fixed` whatever
@@ -81,7 +81,7 @@ Every event below bubbles and is composed.
 |---|---|---|---|
 | `lr-show` | `LyraContextMenuShowDetail` | **yes** | synchronously inside the gesture, only when the menu is closed |
 | `lr-after-show` | `null` | no | after placement and the enter animation |
-| `lr-hide` | `null` | yes | before closing, on every dismissal path except host removal; a veto keeps the menu open |
+| `lr-hide` | `null` | unless disabled | before closing, on every dismissal path except host removal; a veto keeps the menu open |
 | `lr-after-hide` | `null` | no | after the exit animation; **not** delivered for an interrupted close |
 | `lr-select` | `{ item }` | yes | the menu's own event bubbling through; preventing it keeps the menu open |
 

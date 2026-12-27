@@ -886,6 +886,10 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
     'wa-popover',
     {
       defaultEquivalences: [reviewedDefaultEquivalence('for', null, '')],
+      // wa-popover has no `disabled`. Every close that it documents stays vetoable in Lyra.
+      cancelabilityPathAdditions: [
+        { event: 'wa-hide', upstream: 'always', target: 'conditional', addedPath: 'closing because `disabled` was set' },
+      ],
     },
   ],
   [

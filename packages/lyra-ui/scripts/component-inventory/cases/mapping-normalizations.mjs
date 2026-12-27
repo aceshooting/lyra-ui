@@ -702,7 +702,7 @@ test('Shoelace lifecycle cancelability differences require migration warnings', 
           section: 'events',
           member: 'sl-hide',
           expected: 'never',
-          actual: 'always',
+          actual: 'conditional',
         },
         {
           code: 'cancelability-mismatch',

@@ -289,9 +289,9 @@ option, then property), else to the slotted/`for` owner's real composed focus ta
 anchor or bare `.anchor` with no return target closes without moving focus. No-op when already closed.
 `getPopupRect(): DOMRect | null` returns the bounding rectangle of the visible positioned popup
 surface (`[part~="popup"]`), or `null` while closed, hidden, or before initial placement completes.
-**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), `lr-after-hide` — none
-carries a detail, and the two `lr-after-*` events are never cancelable. Neither pair fires for
-markup that renders open from the start, nor when only `placement`/`distance` change on an
+**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable unless disabled),
+`lr-after-hide` — none carries a detail, and the two `lr-after-*` events are never cancelable.
+Neither pair fires for markup that renders open from the start, nor when only `placement`/`distance` change on an
 already-open popover.
 
 Removing the sole connected direct anchor or sole interaction anchor from an open popover is
@@ -311,8 +311,8 @@ transition, as a veto does; the last request of the listener counts.
 `lr-show`/`lr-hide` fire _before_ the state changes and are cancelable —
 `preventDefault()` on `lr-show` leaves the popover closed for the trigger click, `show()` and
 `open = true` alike, and on `lr-hide` keeps it open for every dismissal path (Escape, light dismiss,
-`hide()`, `open = false`). Reading `el.open` inside such a handler therefore returns the _old_
-value. `lr-after-show`/`lr-after-hide` settle after the public `popover.show` / `popover.hide` registry animation.
+`hide()`, `open = false`) except disabling, which always closes.
+Reading `el.open` inside such a handler therefore returns the _old_ value. `lr-after-show`/`lr-after-hide` settle after the public `popover.show` / `popover.hide` registry animation.
 Per-element overrides win over page defaults; keyframes-only overrides retain the popup's
 `--show-duration` / `--hide-duration` and shared easing. Reduced motion flattens timing to zero, and
 a `null` registration skips interpolation, but neither path skips the after-event or its

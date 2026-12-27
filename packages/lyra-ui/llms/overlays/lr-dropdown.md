@@ -125,7 +125,7 @@ not retain hidden parent policy.
 `detail: { item }` carrying the activated element. Preventing it keeps the complete submenu chain
 open; `stay-open-on-select` applies the same default suppression declaratively. Nested selection is
 not translated or re-emitted at each level, so a listener on `lr-dropdown` receives exactly one
-event. `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), and `lr-after-hide` retain
+event. `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable unless disabled), and `lr-after-hide` retain
 the Popover lifecycle; none fires for initial open markup.
 
 Dropdown motion resolves `dropdown.show` / `dropdown.hide` through the public animation registry;

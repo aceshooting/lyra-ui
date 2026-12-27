@@ -655,8 +655,7 @@ Group reset removes its writes; resetting a token to its look value removes it f
 
 `lyraLookCss()` exports only look CSS (requires `theme.css`, selected sheets and axis attributes).
 Use the runtime recipe for custom accent derivation or separate style/preference files. SSR helpers
-`lyraStyleAttributes()` and `lyraPreferenceAttributes()` leave system mode unresolved. Install CSS
-in every app-owned shadow root with a local boundary.
+`lyraStyleAttributes()` and `lyraPreferenceAttributes()` leave system mode unresolved.
 
 Diagnostics measure specimens, not certify accessibility; dynamic backgrounds are unmeasured. Keep
 chart text/non-color cues. See [contrast guidance](#scoped-contrast-and-motion-preferences).

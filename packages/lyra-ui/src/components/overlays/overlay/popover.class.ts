@@ -150,9 +150,9 @@ export interface LyraPopoverEventMap {
  * interaction/ARIA ownership or automatic DOM-anchor tracking.
  *
  * Lifecycle: `show()` emits `lr-show` (cancelable) and then `lr-after-show` once the popup's
- * transition has finished; `hide()` emits `lr-hide` (cancelable) then `lr-after-hide`. Assigning
- * `open` runs the same sequence, so the property, the reflected attribute and the two methods can
- * never disagree. Markup that renders open from the start emits nothing.
+ * transition has finished; `hide()` emits `lr-hide` (cancelable unless disabled) then
+ * `lr-after-hide`. Assigning `open` runs the same sequence, so the property, the reflected
+ * attribute and the two methods can never disagree. Markup that renders open from the start emits nothing.
  * Motion resolves through `popover.show`/`popover.hide` in the public animation registry.
  *
  * Positioning resolves `showAt()` virtual anchor, `.virtualElement`, direct `.anchor`, a connected
@@ -175,7 +175,8 @@ export interface LyraPopoverEventMap {
  * @event lr-show - The popover is about to open. Cancelable — `preventDefault()` keeps it closed.
  * @event lr-after-show - The popover is open and its transition has finished.
  * @event lr-hide - The popover is about to close, for every dismissal path (Escape, light
- *   dismiss, `hide()`, `open = false`). Cancelable — `preventDefault()` keeps it open.
+ *   dismiss, `hide()`, `open = false`). Conditionally cancelable: `preventDefault()` keeps it open,
+ *   unless the popover is disabled.
  * @event lr-after-hide - The popover is closed and its transition has finished.
  * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` —
  *   programmatically open and resolve after `lr-after-show`. `options.returnFocusTo` sets where
@@ -1249,8 +1250,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (!this.anchorPositioned) this.popupHidden = true;
   }
 
-  private emitCancelableLifecycle(name: 'lr-show' | 'lr-hide', cancelable: boolean): CustomEvent<null> {
-    return (this as LyraPopover<LyraPopoverEventMap>).emit(name, null, { cancelable });
+  private emitRequest(name: 'lr-show' | 'lr-hide', cancelable: boolean): CustomEvent<null> {
+    const host = this as LyraPopover<LyraPopoverEventMap>;
+    return name === 'lr-show'
+      ? host.emit('lr-show', null, { cancelable: true })
+      : host.emit('lr-hide', null, { cancelable });
   }
 
   private emitSettledLifecycle(name: 'lr-after-show' | 'lr-after-hide'): CustomEvent<null> {
@@ -1264,7 +1268,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     setOpen: (value) => this.setOpen(value),
     emit: (name, cancelable) =>
       name === 'lr-show' || name === 'lr-hide'
-        ? this.emitCancelableLifecycle(name, cancelable).defaultPrevented
+        ? this.emitRequest(name, cancelable).defaultPrevented
         : this.emitSettledLifecycle(name).defaultPrevented,
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part~="popup"]'),
     readyToShow: async (isCurrent) => {

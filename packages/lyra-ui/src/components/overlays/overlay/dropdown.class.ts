@@ -65,7 +65,7 @@ interface ConsumerMenuSnapshot {
  * @slot - `<lr-dropdown-item>`/`<lr-menu-item>` rows, or one consumer-supplied `<lr-menu>`.
  * @event lr-show - The dropdown is about to open. Cancelable.
  * @event lr-after-show - The dropdown is open and its transition has finished.
- * @event lr-hide - The dropdown is about to close. Cancelable.
+ * @event lr-hide - The dropdown is about to close. Conditionally cancelable: not while it is disabled.
  * @event lr-after-hide - The dropdown is closed and its transition has finished.
  * @event lr-select - A menu item was activated. `detail: { item }`. Cancelable; preventing the
  *   event keeps the dropdown and any selected submenu open.
