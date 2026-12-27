@@ -55,6 +55,10 @@ describe('DeferredFocusReturn frame cancellation', () => {
     const target = frameDoc.createElement('button');
     target.id = 'target';
     frameDoc.body.append(host, target);
+    // This pass should run to completion. Focus starts on the closing surface in this frame.
+    host.tabIndex = -1;
+    await focusByKeyboard(host);
+    expect(frameDoc.hasFocus() && frameDoc.activeElement === host).to.equal(true);
 
     const originalRaf = frameWin.requestAnimationFrame.bind(frameWin);
     const originalCancelRaf = frameWin.cancelAnimationFrame.bind(frameWin);

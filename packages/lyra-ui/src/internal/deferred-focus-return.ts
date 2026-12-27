@@ -8,6 +8,13 @@ import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
 import { activeFocusFromHost } from './active-element.js';
 
+/** Focusing a control in an inactive frame takes focus back from the surrounding page.
+ *  A top-level page still needs its return when its window is in the background. */
+export function focusOutsideFrame(doc: Document): boolean {
+  const view = doc.defaultView;
+  return view !== null && view !== view.top && !doc.hasFocus();
+}
+
 type FocusReturnCandidate = HTMLElement | null | undefined;
 
 /** An explicit element or a callback that finds its current replacement during focus return. */
@@ -245,9 +252,6 @@ class DeferredFocusReturn {
     const focusNow = (): Element | null => activeFocusFromHost(origin());
     const isStranded = (active: Element): boolean => request.stranded?.(active) ?? composedContains(host, active);
     let movedOn = false;
-    // In a frame, focusing takes the focus from the page around it, where the user can have gone meanwhile.
-    // A top-level page has no focus while its window is in the background, and still needs the return.
-    const framed = view !== null && view !== view.top && doc.hasFocus();
     const onFocusIn = (): void => {
       const active = focusNow();
       movedOn ||= active !== null && active !== landed && active !== doc.body && !isStranded(active);
@@ -299,7 +303,7 @@ class DeferredFocusReturn {
       this.cancelFrame = undefined;
       stopWatching();
       if (generation === this.generation) this.survivesDisconnect = false;
-      if (!current() || movedOn || (framed && !doc.hasFocus())) return;
+      if (!current() || movedOn || focusOutsideFrame(doc)) return;
       const active = focusNow();
       const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
       const inHost = active !== null && isStranded(active);
@@ -318,7 +322,7 @@ class DeferredFocusReturn {
         // A resolver must not throw out of a deferred frame callback.
         return;
       }
-      if (!current() || focusNow() !== active) return;
+      if (!current() || focusNow() !== active || focusOutsideFrame(doc)) return;
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) =>

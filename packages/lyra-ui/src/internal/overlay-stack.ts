@@ -7,6 +7,7 @@ import { composedContains, flattenedParentElement } from './composed-tree.js';
 import {
   cancelDeferredFocusReturn,
   closedOverlayTargetsFor,
+  focusOutsideFrame,
   recordClosedOverlayTargets,
   recordOpenerSurroundings,
   registerOverlayOpenerHooks,
@@ -939,10 +940,10 @@ function restoreEntryFocus(
     return 'preserved';
   }
   const target = resolveRestoreFocusTarget(entry);
-  if (activeFocusFromHost(host) !== active) return 'preserved';
+  if (activeFocusFromHost(host) !== active || focusOutsideFrame(doc)) return 'preserved';
   if (tryFocus(target)) return 'moved';
   const fallbacks = closedOverlayTargetsFor(target);
-  if (activeFocusFromHost(host) !== active) return 'preserved';
+  if (activeFocusFromHost(host) !== active || focusOutsideFrame(doc)) return 'preserved';
   if (fallbacks.some((fallback) => tryFocus(fallback))) return 'fallback';
   if (target && !target.isConnected) {
     // When another overlay still sits beneath this one, never escape into document siblings
@@ -999,6 +1000,7 @@ function deactivateActiveEntry(
   entry.options.onDeactivate?.();
   // A tooltip that only shows text can be open above an overlay that still owns the focus.
   if (!wasTopmost && !ownedFocus) return { release: deferredResourceRelease, outcome: 'none' };
+  if (focusOutsideFrame(docBeforeCleanup)) return { release: deferredResourceRelease, outcome: 'preserved' };
   if (restoreFocus) {
     const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup);
     return { release: deferredResourceRelease, outcome };

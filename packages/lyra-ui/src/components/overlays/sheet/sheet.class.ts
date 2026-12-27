@@ -655,7 +655,16 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (!dialog) return;
     if (dialog.matches(':modal')) {
       dialog.close();
-      if (this.isConnected) dialog.show();
+      if (!this.isConnected) return;
+      // The exit surface is only here to paint. Native show() would focus its first control,
+      // even if the user has left the frame that contains this sheet.
+      const wasInert = dialog.inert;
+      dialog.inert = true;
+      try {
+        dialog.show();
+      } finally {
+        dialog.inert = wasInert;
+      }
     }
   }
 
