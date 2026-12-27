@@ -497,6 +497,8 @@ export class ComboboxLifecycleController {
     if (this.host.hasUpdated) this.validity.syncValidatorAttributeObserver();
     if (this.host.hasUpdated) {
       queueMicrotask(() => {
+        // Nothing reported a change of the options while they were out of the document.
+        if (this.host.isConnected) this.catalog.refreshOptions();
         if (this.host.open) this.reconnectOpenPopup();
         else if (
           this.host.source &&

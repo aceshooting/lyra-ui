@@ -632,13 +632,18 @@ export class ComboboxOptionCatalog {
     this.#optionRefreshPending = true;
     queueMicrotask(() => {
       this.#optionRefreshPending = false;
-      this.bindings.readOptions();
-      this.#dropSupersededCreations();
-      this.#refreshOptionDefaults();
-      this.reflectSelected();
-      this.bindings.normalizeActiveIndex();
+      this.refreshOptions();
     });
   };
+
+  /** Reads the options again after a change of their content or metadata. */
+  refreshOptions(): void {
+    this.bindings.readOptions();
+    this.#dropSupersededCreations();
+    this.#refreshOptionDefaults();
+    this.reflectSelected();
+    this.bindings.normalizeActiveIndex();
+  }
 
   reflectSelected(): void {
     const options = this.bindings.options();
