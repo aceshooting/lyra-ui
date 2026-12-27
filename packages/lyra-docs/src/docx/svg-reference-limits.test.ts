@@ -328,7 +328,9 @@ test('what a style sheet or an attribute leaves uncertain counts as the most exp
       [`path{marker-mid:none} path.a{marker-mid:${value}}`, marked.replace('<path', '<path class="a"')], ['path{marker-mid:none}', marked.replace('<path', `<path style="marker-mid:${value}"`)],
     ] as const),
     ...['PATH', '|path', 'x|path', '*|path', 'path, :::invalid', 'path, a:hover', 'path:hover', 'pa/**/th', 'path::before', '#1, path', 'path[d]', 'g > path', '&', 'path, '].map(selector => [`${selector}{marker-mid:none}`, marked] as const),
-    ['@namespace "http://example.com/";path{marker-mid:none}', marked], ['@namespace x "http://example.com/";path{marker-mid:none}', marked], ['@media print{path{marker-mid:none}}', marked],
+    ['@namespace "http://example.com/";path{marker-mid:none}', marked], ['@namespace x "http://example.com/";path{marker-mid:none}', marked], ['@media print{path{marker-mid:none}}', marked], ['@media all{path{marker-mid:none}}', marked], ['path{marker-mid:none} @media print{path{marker-mid:inherit}}', marked],
+    ['@media print{path{marker-mid:url(#mk)}}', path], ['@media print{marker-mid:url(#mk)}', path], ['@media print{g{path{marker-mid:url(#mk)}}}', `<g>${path}</g>`], ['@media print{@supports (x:y){path{marker-mid:url(#mk)}}}', path],
+    ['@media print{@namespace "x";path{marker-mid:url(#mk)}}', path], ['@media print;path{marker-mid:none}', marked],
     ['@supports (x:y){path{marker-mid:none}}', marked], ['path{mar\u212aer-mid:none}', marked], ['path{marker-mid:none', marked], ['path{marker-mid:none;}}', marked], ['x;path{marker-mid:none}', marked],
     ['path{marker-mid:none x}', marked], ['path{marker-mid:non/**/e}', marked], ['path{marker-mid:none!ie}', marked], ['path{:marker-mid:none}', marked], ['#one{marker-mid:none}', marked.replace('<path', '<path xml:id="one"')],
     ['lineargradient rect{fill:none}', painted.replaceAll('<rect/>', '<linearGradient><rect/></linearGradient>')],
@@ -349,6 +351,7 @@ test('drawings with usual style sheets stay within the limits', () => {
     '\n\t.st0{clip-path:url(#c);fill:#FFFFFF;}\n\t.st1{font-family:\'MyriadPro-Regular\';}\n\t.st2{enable-background:new    ;}\n\t.st3{opacity:0.5;filter:url(#f);}\n',
     '/* fonts */ @font-face { font-family: "Some Font"; font-weight: 400; } text { font: 12px/1.2 "Some Font", sans-serif; fill: rgb(1, 2, 3); fill: rgba(1,2,3,.5) }',
     '*{stroke-linejoin:round;stroke-linecap:butt} .axis > path { fill: none; stroke: #000; shape-rendering: crispEdges } .line { marker-end: url(#mk); mask: url(#m) }',
+    '.st0{fill:#000} @media (prefers-color-scheme: dark) { .st0, .st1 { fill: #fff; } @media print { .st0 { fill: none } } } @media print{}', '@media screen,print{.st0{clip-path:url(#c)}}',
     '<!-- .fil0 {fill:#1F1A17;fill-rule:nonzero} .str0 {stroke:url(#g);stroke-width:7.62} -->', 'a:hover{fill:red} .st0{fill:url(#p);transform:translate(1px, 2px) rotate(45deg)}',
   ]) {
     const { root, styleSheets } = parseSvg(`<style type="text/css"><![CDATA[${css}]]></style>${targets}<g class="cls-3 st0 axis"><path class="cls-1 line st3 str0" d="M0 0L9 9" style="fill:none;stroke:#000;stroke-width:1px;-inkscape-font-specification:'Sans, Normal';marker-end:url(#mk)"/><text class="cls-4 st1">a</text></g>`);

@@ -132,6 +132,8 @@ export type SvgStyleSheet = string | {
 
 /** How many comparisons of an element with a compound, and references from matching rules, one picture may cost. */
 const MATCH_STEPS = 1_000_000;
+/** Media queries inside media queries that are read. */
+const MAX_CONDITIONS = 16;
 const EVERY_ELEMENT: readonly Compound[] = [{ name: null, root: false, ids: [], classes: [] }];
 const UNKNOWN_SHEET: readonly SvgStyleRule[] = [{ compounds: EVERY_ELEMENT, exact: false, effect: UNKNOWN_EFFECT }];
 
@@ -175,9 +177,13 @@ function readSelectors(tokens: readonly string[]): ReturnType<typeof readSelecto
 function readRules(sheet: SvgStyleSheet): readonly SvgStyleRule[] {
   const css = typeof sheet === 'string' ? sheet : sheet.css, applies = typeof sheet === 'string' ? 'always' : sheet.applies;
   const tokens = applies === 'unknown' ? null : tokenize(css);
-  if (!tokens) return UNKNOWN_SHEET;
+  return tokens && readBlock(tokens, applies === 'always') || UNKNOWN_SHEET;
+}
+
+/** The rules between two braces or of a whole sheet; null when a part is not understood. */
+function readBlock(tokens: readonly string[], always: boolean, depth = 0): SvgStyleRule[] | null {
   const rules: SvgStyleRule[] = [];
-  let certain = applies === 'always';
+  let certain = always;
   for (let index = 0; index < tokens.length;) {
     const token = tokens[index]!;
     if (token === ' ' || token === COMMENT) { index++; continue; }
@@ -188,15 +194,24 @@ function readRules(sheet: SvgStyleSheet): readonly SvgStyleRule[] {
     while (index < tokens.length && tokens[index] !== '{' && tokens[index] !== ';') index++;
     const prelude = tokens.slice(start, index), at = token === '@' ? asciiLower(prelude[1] ?? '') : null;
     if (tokens[index] !== '{') {
-      if (at !== 'charset' && at !== 'namespace') return UNKNOWN_SHEET;
+      if (depth > 0 || (at !== 'charset' && at !== 'namespace')) return null;
       // A type selector may then mean elements of another namespace.
       if (at === 'namespace') certain = false;
       index++;
       continue;
     }
+    if (at === 'media') {
+      // The device decides, so these rules can apply but end nothing.
+      const start = ++index;
+      for (let open = 1; open > 0; index++) open += tokens[index] === '{' ? 1 : tokens[index] === '}' ? -1 : 0;
+      const inner = depth < MAX_CONDITIONS ? readBlock(tokens.slice(start, index - 1), false, depth + 1) : null;
+      if (!inner) return null;
+      for (const rule of inner) rules.push(rule);
+      continue;
+    }
     const end = tokens.indexOf('}', index), declarations = readDeclarations(tokens.slice(index + 1, end));
-    // Rules in rules, conditions and other blocks.
-    if (!declarations || (at !== null && at !== 'font-face')) return UNKNOWN_SHEET;
+    // Rules in rules, other conditions and other blocks.
+    if (!declarations || (at !== null && at !== 'font-face')) return null;
     index = end + 1;
     if (at !== null) continue;
     const effect = styleEffect(declarations);
