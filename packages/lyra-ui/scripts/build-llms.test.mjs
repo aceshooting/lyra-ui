@@ -398,6 +398,17 @@ for (const [heading, anchor, tags] of [
     assert.ok(page?.includes(`](../shared/forms-and-accessibility.md#${anchor})`), `${tag} must link to ${heading}`);
   }
 }
+{
+  const start = sharedForms.indexOf("The default is `'visible'` on");
+  const listed = sharedForms.slice(start, sharedForms.indexOf('```', start));
+  const manifest = JSON.parse(readFileSync(new URL('../custom-elements.json', import.meta.url), 'utf8'));
+  const omitted = manifest.modules.flatMap((module) => module.declarations ?? [])
+    .filter(({ tagName, attributes }) => tagName && attributes?.some(({ name }) => name === 'label-display'))
+    .map(({ tagName }) => tagName)
+    .filter((tag) => !listed.includes(`\`${tag}\``));
+  assert.ok(start > 0);
+  assert.deepEqual(omitted, [], 'the shared form guide must list every control with label-display');
+}
 
 assert.equal(
   relocateMarkdownLinks(

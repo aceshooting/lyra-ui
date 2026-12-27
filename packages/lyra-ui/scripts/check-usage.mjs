@@ -1097,11 +1097,26 @@ function startsAutoloader(content) {
   const starter = String.raw`(?:start|startLoader|discover)(?![$\w])`;
   const uses = (pattern) => new RegExp(pattern, 'u').test(content);
   const escaped = (name) => name.replaceAll('$', '\\$');
-  const occurrences = (name) => [...content.matchAll(new RegExp(String.raw`(?<![$\w.])${escaped(name)}(?![$\w])`, 'gu'))].length;
-  // `{ start }`, `{ start as scan }` or `{ start: scan }`, whose local name occurs again.
-  const startsNamed = (names) => names.split(',').some((name) => {
+  // A call, a reference passed on as a value, or a Vue handler. The bare word also occurs as text, as an
+  // attribute or CSS value, as an object key and as the name of another method.
+  const usesLocal = (name, code) => {
+    const word = String.raw`(?<![$\w.])${escaped(name)}`;
+    const declared = String.raw`\([^()]*\)\s*(?:(?::\s*[$\w<][^;{}=]*)?\{|:\s*[$\w<>[\]| ]+[;\n])`;
+    return [
+      String.raw`(?<!\bfunction\s+)${word}(?:\?\.)?(?=\()(?!${declared})`,
+      String.raw`\?\s*${word}(?:\(|\s*:)`,
+      String.raw`${word}\s*\.\s*(?:bind|call|apply)\b`,
+      String.raw`(?:[(,={[?]|=>|&&|\|\||\breturn|\bdefault)\s*${word}\s*(?:[,;)\]}\n?]|\|\||&&|\bas\b|$)`,
+      // `{ boot: start }` but not the CSS `{ text-align: start }`, and the last branch of a condition.
+      String.raw`[{,]\s*[$\w]+\s*:\s*${word}\s*[,}]`,
+      String.raw`\?[^:;?]{1,200}:\s*${word}\s*[,;)\]}\n]`,
+      String.raw`(?:@|\bv-on:|:)[\w:.-]+\s*=\s*(['"])\s*${word}\s*\1`,
+    ].some((pattern) => new RegExp(pattern, 'u').test(code));
+  };
+  // `{ start }`, `{ start as scan }` or `{ start: scan }`, whose local name is used outside `declaration`.
+  const startsNamed = (names, declaration) => names.split(',').some((name) => {
     const local = new RegExp(String.raw`^\s*${starter}(?:\s*(?:\bas\b|:)\s*([$\w]+))?\s*$`, 'u').exec(name);
-    return local !== null && occurrences(local[1] ?? name.trim()) > 1;
+    return local !== null && usesLocal(local[1] ?? name.trim(), content.replace(declaration, () => ''));
   });
   // The namespace, or a promise of it: `loader.start()`, `(await loader).start()`, `loader.then(({ start }) => ...)`.
   const member = String.raw`[\s)!]*(?:\?\.|\.)\s*(?:then\s*\([^;]{0,300}?(?<![$\w]))?${starter}`;
@@ -1115,12 +1130,12 @@ function startsAutoloader(content) {
       continue;
     }
     const namespace = /\*\s*as\s+([$\w]+)/u.exec(clause);
-    if (namespace ? startsNamespace(namespace[1]) : startsNamed(/\{([^}]*)\}/u.exec(clause)?.[1] ?? '')) return true;
+    if (namespace ? startsNamespace(namespace[1]) : startsNamed(/\{([^}]*)\}/u.exec(clause)?.[1] ?? '', match[0])) return true;
   }
   const loads = String.raw`\b(?:import|require)\s*\(\s*${specifier}\s*\)`;
   if (uses(loads + member)) return true;
   for (const match of content.matchAll(new RegExp(String.raw`(?:(?<![$\w.])(?<name>[$\w]+)(?:\s*:[^=;]{1,300})?|\{(?<names>[^{}]*)\})\s*=\s*(?:await\s+)?${loads}`, 'gu'))) {
-    if (match.groups.name ? startsNamespace(match.groups.name) : startsNamed(match.groups.names)) return true;
+    if (match.groups.name ? startsNamespace(match.groups.name) : startsNamed(match.groups.names, match[0])) return true;
   }
   return false;
 }

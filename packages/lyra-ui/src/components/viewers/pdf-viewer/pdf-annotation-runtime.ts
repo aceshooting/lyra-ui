@@ -609,6 +609,12 @@ function currentValue(context: PdfFormLayerContext, field: PdfFormField): LyraPd
   return Object.hasOwn(context.values, name) ? context.values[name]! : field.defaultValue;
 }
 
+/**
+ * Colours of the drop-down list, which paints outside the field: engines do not pass it the field's
+ * colours. A list box paints its rows on the field, where the engine marks the selected ones.
+ */
+const DROP_DOWN_OPTION = { background: 'var(--lr-color-surface)', color: 'var(--lr-color-text)' };
+
 function renderField(context: PdfFormLayerContext, field: PdfFormField, ordinal: number): TemplateResult {
   const box = pdfRectToViewportBox(context.geometry.transform, field.rect);
   const geometry = { ...boxStyle(box), 'font-size': `${Math.max(8, Math.min(box.height * 0.6, 24))}px` };
@@ -641,7 +647,7 @@ function renderField(context: PdfFormLayerContext, field: PdfFormField, ordinal:
         ?multiple=${field.multiple} size=${field.combo ? nothing : Math.max(2, Math.min(4, field.options.length))}
         ?disabled=${field.readOnly} ?required=${field.required}
         @change=${(event: Event) => commit(event, true)}>${field.options.map((option) =>
-          html`<option .value=${option.value} .selected=${live(selected.includes(option.value))}>${option.label}</option>`)}</select>`;
+          html`<option style=${styleMap(field.combo && !field.multiple ? DROP_DOWN_OPTION : {})} .value=${option.value} .selected=${live(selected.includes(option.value))}>${option.label}</option>`)}</select>`;
     }
     case 'text':
     default: {

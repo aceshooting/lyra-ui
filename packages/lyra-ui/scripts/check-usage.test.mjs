@@ -814,6 +814,14 @@ test('--check-imports knows what a family entry, a script URL and all.js registe
     `import(${autoloader}).then(({ start }) => start());`,
     `import(${autoloader}).then((loader) => loader.startLoader());`,
     `export { startLoader } from ${autoloader};`,
+    `import { start } from ${autoloader};\nwindow.addEventListener('load', start);`,
+    `import { start } from ${autoloader};\nqueueMicrotask(() => start?.(document));`,
+    `import { start } from ${autoloader};\nexport { start };`,
+    `import { start } from ${autoloader};\nexport const boot = start;`,
+    `import { start } from ${autoloader};\nif (ready) start.call(null, document);`,
+    `import { start } from ${autoloader};\nready ? start() : stop();`,
+    `import { start } from ${autoloader};\nexport const boot = manual ? undefined : start;`,
+    `import { start } from ${autoloader};\nexport const lifecycle = { boot: start, other };`,
   ]) assert.deepEqual(missing(started), ['lr-live-chat'], started);
   for (const idle of [
     `import ${autoloader};`,
@@ -828,7 +836,13 @@ test('--check-imports knows what a family entry, a script URL and all.js registe
     `import { stop as start } from ${autoloader};\nstart();`,
     `const { stop } = await import(${autoloader});\nstop();`,
     `type Options = import(${autoloader}).AutoloaderOptions;`,
+    `import { start } from ${autoloader};\nexport const icon = html\`<span slot="start">Press start now</span>\`;`,
+    `import { start } from ${autoloader};\nconst styles = css\`p { text-align: start; } b { text-align: start }\`;\nconst side = 'start';`,
+    `import { start } from ${autoloader};\nconst range = { start: 1 };\nplayer.start();`,
+    `import { start } from ${autoloader};\nclass Player { start(): void { this.on = true; } }\ninterface Playable { start(at: number): void; }`,
+    `const { startLoader: start } = await import(${autoloader});\nconst side = "start";`,
   ]) assert.deepEqual(missing(idle), all, idle);
+  assert.deepEqual(missing(`<script setup>import { start } from ${autoloader};</script><button @click="start">Load</button>`, 'vue'), ['lr-live-chat']);
   assert.deepEqual(missing("import '@aceshooting/lyra-cdn';"), []);
   assert.deepEqual(missing('<script type="module" src="/lyra-ui/components/lr-badge.js"></script>', 'html'), ['lr-input', 'lr-live-chat']);
   assert.deepEqual(missing('<script type="module" src="/lyra-ui/autoloader.js"></script>', 'html'), all);

@@ -67,6 +67,14 @@ it('reports a write to the removed sourcePage before and after connection, and d
   }
 });
 
+it('names the new attribute, once, for the removed source-page attribute', async () => {
+  const warnings = await captureKeyedWarnings({ captures: key => /^lyra-(?:retired|unknown-attribute):lr-thread-list:/.test(key) }, async () => {
+    for (let i = 0; i < 2; i++) await fixture(html`<lr-thread-list source-page="3"></lr-thread-list>`);
+  });
+  expect(warnings.map(({ key }) => key)).to.deep.equal(['lyra-retired:lr-thread-list:attribute:source-page']);
+  expect(String(warnings[0]!.args[0])).to.include('source-page-number, which starts at 1');
+});
+
 it('leaves the removed sourcePage out of the element, so feature detection answers as in production', async () => {
   const el = await fixture<LyraElement>(html`<lr-thread-list></lr-thread-list>`);
   await el.updateComplete;

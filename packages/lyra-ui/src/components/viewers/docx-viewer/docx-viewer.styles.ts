@@ -7,6 +7,8 @@ import { highlightToneStyles } from '../../../internal/text-highlight.styles.js'
 export const styles = css`
   :host {
     display: block;
+    /* Lets wide content scroll inside a narrower flex row or grid track instead of widening it. */
+    min-inline-size: 0;
   }
 
   [part="body"] {

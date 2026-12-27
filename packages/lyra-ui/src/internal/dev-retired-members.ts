@@ -10,10 +10,14 @@ import { tag } from './prefix.js';
 interface RetiredMembers {
   readonly events?: Readonly<Record<string, string>>;
   readonly properties?: Readonly<Record<string, string>>;
+  readonly attributes?: Readonly<Record<string, string>>;
 }
 
 const POINT_ACTIVATE: RetiredMembers = { events: { 'lr-point-activate': 'lr-datum-activate' } };
-const SOURCE_PAGE: RetiredMembers = { properties: { sourcePage: 'sourcePageNumber, which starts at 1' } };
+const SOURCE_PAGE: RetiredMembers = {
+  properties: { sourcePage: 'sourcePageNumber, which starts at 1' },
+  attributes: { 'source-page': 'source-page-number, which starts at 1' },
+};
 const REQUEST_CLOSE: RetiredMembers = { events: { 'lr-request-close': 'lr-close-request' } };
 const RADIO_SELECT: RetiredMembers = { events: { 'lr-radio-select-request': 'lr-change-request' } };
 const APPROVAL_DECIDE = { 'lr-tool-approval-decide-request': 'lr-approval-decision-request' };
@@ -55,7 +59,7 @@ function retiredMembers(host: Element): RetiredMembers | undefined {
   return name?.startsWith(prefix) ? RETIRED.get(name.slice(prefix.length)) : undefined;
 }
 
-function warnRetired(host: Element, kind: 'event' | 'property', name: string, replacement: string): void {
+function warnRetired(host: Element, kind: 'event' | 'property' | 'attribute', name: string, replacement: string): void {
   const effect = kind === 'event' ? 'is no longer fired' : 'is no longer read';
   devWarnOnce(`lyra-retired:${host.localName}:${kind}:${name}`,
     `<${host.localName}>: ${kind} '${name}' ${effect}; use ${replacement}.`);
@@ -65,6 +69,14 @@ function warnRetired(host: Element, kind: 'event' | 'property', name: string, re
 export function warnRetiredListener(host: Element, type: string): void {
   const replacement = retiredMembers(host)?.events?.[type];
   if (replacement !== undefined) warnRetired(host, 'event', type, replacement);
+}
+
+/** Reports a removed attribute with its replacement; `false` when `name` is not one. */
+export function warnRetiredAttribute(host: Element, name: string): boolean {
+  const attributes = retiredMembers(host)?.attributes;
+  if (!attributes || !Object.hasOwn(attributes, name)) return false;
+  warnRetired(host, 'attribute', name, attributes[name]!);
+  return true;
 }
 
 /**

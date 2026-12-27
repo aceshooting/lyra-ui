@@ -94,6 +94,22 @@ describe('lr-pdf-viewer forms', () => {
     await expect(el).to.be.accessible();
   });
 
+  it('paints the options of a drop-down field with the colours of its area', async () => {
+    const area = await fixture<HTMLElement>(html`<div style="--lr-color-surface: rgb(10, 11, 12); --lr-color-text: rgb(240, 241, 242)">
+      <lr-pdf-viewer forms></lr-pdf-viewer></div>`);
+    const el = area.querySelector('lr-pdf-viewer')!;
+    const list = { annotationType: 20, fieldType: 'Ch', fieldName: 'list', fieldValue: ['a'], rect: [10, 60, 110, 90],
+      options: [{ exportValue: 'a', displayValue: 'A' }, { exportValue: 'b', displayValue: 'B' }] };
+    await open(el, fakeDocument(() => Promise.resolve([...widgets(), list])));
+    const [combo, box] = (await fields(el)).filter((field) => field.localName === 'select') as HTMLSelectElement[];
+    for (const option of combo!.options) {
+      const { backgroundColor, color } = getComputedStyle(option);
+      expect([backgroundColor, color]).to.deep.equal(['rgb(10, 11, 12)', 'rgb(240, 241, 242)']);
+    }
+    // A list box shows its rows on the field itself, and the engine marks the selected one.
+    expect(getComputedStyle(box!.options[1]!).backgroundColor).to.not.equal('rgb(10, 11, 12)');
+  });
+
   it('reports edits as input and change events and reflects assigned formValues', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer forms></lr-pdf-viewer>`);
     await open(el, fakeDocument(() => Promise.resolve(widgets())));

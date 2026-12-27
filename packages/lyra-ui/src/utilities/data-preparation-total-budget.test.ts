@@ -55,3 +55,11 @@ it('fits a line chart when the budget leaves the two reserved entries free', asy
   expect(countPreparedSeriesEntries(full)).to.equal(10);
   expect(() => prepareChartModel(full, 'line', 10)).to.throw(RangeError);
 });
+
+it('drops an ordinary sample before the peak and the low when a gap marker exceeds the budget', async () => {
+  const y = [50, 100, 40, null, -100, 60, 50, 50];
+  const result = await prepareLyraSeriesData([{ id: 's', label: 'S', input: input(y.length, i => y[i]!) }], { maxTotalEntries: 6 });
+  expect(countPreparedSeriesEntries(result)).to.be.at.most(6);
+  expect(result.series[0]!.samples.map(sample => [sample.y, sample.breakBefore])).to.deep.equal(
+    [[50, true], [100, false], [-100, true], [60, false], [50, false]]);
+});

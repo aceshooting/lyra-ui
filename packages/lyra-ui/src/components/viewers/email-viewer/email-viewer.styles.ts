@@ -7,6 +7,8 @@ export const styles: CSSResultGroup = [
   css`
   :host {
     display: block;
+    /* Lets wide content scroll inside a narrower flex row or grid track instead of widening it. */
+    min-inline-size: 0;
   }
   [part="headers"] {
     display: grid;

@@ -335,12 +335,16 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
     if (high!.y === null || sample.y > high!.y) high = sample;
   }
   let extremes = new Set<number | undefined>([low?.sourceIndex, high?.sourceIndex]);
+  // The one ordinary sample to drop when every second sample is a protected one.
+  let spare = -1;
   while (current.length > 2 && seriesEntryCount(current) > targetEntries) {
     const next: LyraSeriesSample[] = [];
     let pendingBreak = false;
     for (let i = 0; i < current.length; i++) {
       const sample = current[i]!;
-      const keep = i === 0 || i === current.length - 1 || i % 2 === 0 || extremes.has(sample.sourceIndex);
+      const keep = spare < 0
+        ? i === 0 || i === current.length - 1 || i % 2 === 0 || extremes.has(sample.sourceIndex)
+        : i !== spare;
       if (keep) {
         const breakBefore = sample.breakBefore || pendingBreak;
         next.push(breakBefore === sample.breakBefore ? sample : Object.freeze({ ...sample, breakBefore }));
@@ -349,7 +353,9 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
         pendingBreak = true;
       }
     }
-    if (next.length === current.length) extremes = new Set();
+    spare = next.length < current.length ? -1
+      : next.findIndex((sample, i) => i > 0 && i < next.length - 1 && !extremes.has(sample.sourceIndex));
+    if (next.length === current.length && spare < 0) extremes = new Set();
     current = next;
   }
   return Object.freeze(current);

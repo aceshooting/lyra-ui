@@ -2,6 +2,7 @@ import { devWarnOnce, litDevWarnings } from './dev-warning.js';
 import { DOCUMENT_TOKEN_SCOPE_SELECTOR, LAYER_CONSUMED_INPUTS } from './document-tokens.generated.js';
 import { foreignLyraTokenLayer, hasLyraTokens, lyraTokenLayerArrivedLate } from './document-tokens.js';
 import { flattenedParentElement } from './composed-tree.js';
+import { warnRetiredAttribute } from './dev-retired-members.js';
 export { DEV_DIAGNOSTICS, devWarn, devWarnOnce, deprecationWarningKey, warnDeprecatedUsage, type LyraDeprecatedUsageKind } from './dev-warning.js';
 export { flushAliasWarnings, settleAliasDefault, supersedeAliasDefault, warnAliasAttribute, warnAliasWrite } from './dev-alias-warnings.js';
 export { warnRetiredListener, watchRetiredProperties } from './dev-retired-members.js';
@@ -223,6 +224,7 @@ export function warnUnknownAttributes(
   const isFormAssociated = (ctor as { formAssociated?: boolean } | undefined)?.formAssociated === true;
   for (const name of names) {
     if (observedSet.has(name) || (name === 'form' && isFormAssociated) || isExemptAttribute(name)) continue;
+    if (warnRetiredAttribute(host, name)) continue;
     const key = `lyra-unknown-attribute:${host.localName}:${name}`;
     if (warnings.has(key)) continue;
     warnings.add(key);
