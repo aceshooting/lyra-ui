@@ -31,6 +31,7 @@ Published components no longer carry the selector code of their forced-colors ru
 - `serialize()` works for a form that has a control named `ownerDocument`.
 - Scrollable areas inside components become keyboard-reachable also when their `overflow` changes through an inherited token, a media or container query or a `::part()` rule.
 - A field whose external description loads late, or not at all, has that description from its first focus on, and follows each change of `aria-describedby` at once, also while the code loads or the field is detached. A changed `ariaDescribedByElements` list is applied after a failed load.
+- While that code is missing, a field also reads its external description again at each focus, so an id that moved to another element gives the text of that element.
 - When the code that follows external labels could not be loaded, only a change that can matter for a label asks for it again, not every change of the page.
 - Server rendering: `components/lr-agent-workspace-core.js` renders its messages, composer and panels on the server, like `components/lr-agent-workspace.js`.
 - `lr-color-picker`, `lr-combobox`, `lr-locale-picker`, `lr-gantt` and `lr-heatmap` no longer carry English texts that they never show.

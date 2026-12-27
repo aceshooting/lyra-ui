@@ -13,6 +13,7 @@
 - `lr-log-viewer`: with `regex`, a pattern whose bounded repeats can still take seconds on a long line, such as `a{0,99}a{0,99}a{0,99}`, shows the invalid-pattern notice and is searched as plain text. Ordinary bounded patterns, such as one for an IP address, still work.
 - `lr-combobox`: a `hide()` promise no longer stays pending after disabling the combobox interrupted an earlier opening. When an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`.
 - `lr-number-input`, `lr-input` and the other text fields with `debounce`: when a step or edit is vetoed, `lr-input-settled` still reports the accepted value that was waiting before it.
+- `lr-input`, `lr-number-input`, `lr-native-time-input` and `lr-textarea`: setting `debounce` to `0` or removing it also drops a pending `lr-input-settled`. Before, it still fired.
 - `lr-tree-select`: in single mode `defaultValue` reports the first of `defaultValues` when they are set, the value a form reset restores.
 - `lr-table`: focus inside an end-aligned cell stays when a table with `stack="auto"` starts or stops stacking.
 - `lr-condition-builder`: the nested-group button, labels and announcements (`queryBuilderAddGroup`, `queryBuilderRemoveGroup`, `queryBuilderGroupLabel`, `queryBuilderGroupAdded`, `queryBuilderGroupRemoved`) are translated in every locale instead of always being English.

@@ -52,7 +52,7 @@ function keepsList(target: HTMLElement, list: readonly Element[]): boolean {
  * {@link pending} from `scheduleUpdate()`, so a described control does not render or open before the
  * bridge had its chance, and calls {@link sync} from `updated()` and on a reconnect. A control that
  * is rendered while the bridge is on its way, or could not be loaded, gets the elements directly, and
- * follows each change of the host's attribute at once.
+ * follows each change of the host's attribute at once, and each move of an id by the next focus.
  */
 export class HostDescription {
   private bridge?: HostDescriptionController;
@@ -74,7 +74,7 @@ export class HostDescription {
     host.addController({
       hostConnected: () => {
         this.attempted = undefined;
-        if (!this.bridge) this.stopObserving ??= observeLyraHostAttribute(host, 'aria-describedby', () => { this.follow(); });
+        if (!this.bridge) this.stopObserving ??= observeLyraHostAttribute(host, 'aria-describedby', this.follow);
       },
       hostDisconnected: () => {
         this.unobserve();
@@ -89,11 +89,11 @@ export class HostDescription {
   }
 
   /** An update can wait for the bridge, so a control that is rendered already gets the change now. */
-  private follow(): void {
+  private readonly follow = (): void => {
     if (this.bridge || !(this.host as { hasUpdated?: boolean }).hasUpdated) return;
     if (this.missing) this.assign();
     else this.withdraw();
-  }
+  };
 
   /** Whether the host has a description that is not forwarded yet. */
   get missing(): boolean {
@@ -130,6 +130,9 @@ export class HostDescription {
   /** Puts the describing elements before the control's own ones. */
   private assign(): void {
     this.withdraw();
+    // An id can move to another element without a change of the host, so a focus reads it again,
+    // before the control itself has the event. Only a host with a description listens.
+    this.host.addEventListener('focus', this.follow, true);
     const target = this.target();
     const elements = described(this.host);
     const own = target ? described(target) : undefined;
@@ -142,6 +145,7 @@ export class HostDescription {
   }
 
   private withdraw(): void {
+    this.host.removeEventListener('focus', this.follow, true);
     const { direct } = this;
     this.direct = undefined;
     // An assigned list reads as an empty attribute; anything else was set since.

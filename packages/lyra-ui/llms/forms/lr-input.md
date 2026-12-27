@@ -54,6 +54,14 @@ Attribute `input-dir` (`'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, defaul
 
 For custom formatting rules, assign `formatValue?: (value: string) => string` and `parseValue?: (formatted: string) => string` as JavaScript properties. Both are opt-in and leave default behavior unchanged when unset.
 
+`parseValue` also runs on each partly typed text, so let it remove only what `formatValue` added, and only when it is
+there. With `text.slice(1)` in place of the pattern below, typing `#42` or `42` leaves the field empty.
+
+```js
+field.formatValue = (value) => (value ? `#${value}` : "");
+field.parseValue = (text) => text.replace(/^#/, "");
+```
+
 A single-line plain-text input primitive, the `lr-*` equivalent of a plain `wa-input`,
 form-associated via the same `FormAssociated` mixin as `lr-textarea`. Ships the same opt-in
 `label`/`hint`/`errorText` form-control chrome as `lr-textarea`/`lr-select`, and the same

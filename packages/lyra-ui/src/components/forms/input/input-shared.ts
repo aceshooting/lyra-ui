@@ -1198,6 +1198,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.nativeText.rendered(this.inputEl, this.nativeInputText);
     super.updated(changed);
     if (changed.has('match') && this.match) this.ensureMatchController();
+    if (changed.has('debounce') && !this.effectiveDebounceMs) this.settledDebounce?.cancel();
     // A constraint that tightens without a value write reaches the native input only on this render,
     // so validity is recomputed after it. `match` is listed so that a new target is checked at once.
     if (changed.has('title') || changed.has('match') || hasValidityRecheckChange(changed)) {
@@ -1222,7 +1223,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       const controller = (this.settledDebounce ??= new DebounceController<string>(
         0,
         (settled) => {
-          this.emit('lr-input-settled', { value: settled });
+          // An update that switches the debounce off can still wait for other code.
+          if (this.effectiveDebounceMs) this.emit('lr-input-settled', { value: settled });
         },
         () => this.ownerDocument.defaultView,
       ));

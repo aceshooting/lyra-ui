@@ -474,7 +474,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   private inputGeneration = 0;
   // Scheduled on the owner document's realm, like the other owned timers below.
   private readonly settledDebounce = new DebounceController<string>(0, (value) => {
-    if (!this.isConnected || isLiveDisabled(this)) return;
+    if (!this.isConnected || isLiveDisabled(this) || !this.isDebounced()) return;
     this.emit('lr-input-settled', { value });
   }, () => this.ownerDocument.defaultView);
 
@@ -714,6 +714,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   protected override updated(changed: PropertyValues): void {
     this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
+    if (changed.has('debounce') && !this.isDebounced()) this.settledDebounce.cancel();
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native textarea only on this render, so validity has to be recomputed after it.
     if (

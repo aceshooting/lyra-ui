@@ -28,11 +28,14 @@ async function setup(arrives: boolean) {
   return {
     root, field, control, described, own, pending,
     settle: (): void => { for (const run of pending.splice(0)) run(); },
-    done: (): void => { root.remove(); __setHostDescriptionLoaderForTesting(undefined); },
+    // An update of the removed field can still ask for the code, which must not arrive in the next test.
+    done: (): void => { root.remove(); __setHostDescriptionLoaderForTesting(() => new Promise(() => {})); },
   };
 }
 
 (reflects ? describe : describe.skip)('the description of a rendered field follows its host', () => {
+  after(() => { __setHostDescriptionLoaderForTesting(undefined); });
+
   for (const arrives of [true, false]) for (const when of ['before', 'while', 'after']) for (const place of ['connected', 'detached']) {
     for (const [name, [act, expected]] of Object.entries(actions)) {
       it(`after ${name} ${when} the code ${arrives ? 'loads' : 'fails to load'}, ${place}`, async () => {
@@ -93,6 +96,35 @@ async function setup(arrives: boolean) {
       } finally { done(); }
     });
   }
+
+  for (const arrives of [true, false]) it(`reads an id that moved to another element at the next focus, before the code ${arrives ? 'loads' : 'fails to load'} and after`, async () => {
+    const { root, field, control, own, settle, done } = await setup(arrives);
+    const texts = (): (string | null)[] => Array.from(control.ariaDescribedByElements ?? [], (el) => el.textContent);
+    const [first, second] = root.querySelectorAll('p');
+    const atFocus: (string | null)[][] = [];
+    control.addEventListener('focus', () => { atFocus.push(texts()); });
+    const swap = (from: Element, to: Element): void => { from.id = 'old'; to.id = 'a'; };
+    try {
+      field.setAttribute('aria-describedby', 'a');
+      const hint = texts()[1];
+      swap(first!, second!);
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      control.focus();
+      control.blur();
+      settle();
+      await field.updateComplete;
+      swap(second!, first!);
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      control.focus();
+      expect(atFocus).to.deep.equal([['Second', hint], ['First', hint]]);
+      control.blur();
+      first!.removeAttribute('id');
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      control.focus();
+      expect(atFocus[2], 'no element has the id').to.deep.equal([hint]);
+      expect(own).to.have.length(1);
+    } finally { done(); }
+  });
 
   it('keeps a newer list of the control itself, also after a move', async () => {
     const { root, field, control, own, settle, done } = await setup(false);

@@ -52,6 +52,14 @@ describe('lr-input formatting adapters while typing', () => {
     }
   });
 
+  for (const text of ['#42', '42']) it(`shows and reads a prefix, as the guide does it, when ${text} is typed`, async () => {
+    const formatValue = (value: string): string => (value ? `#${value}` : '');
+    const parseValue = (shown: string): string => shown.replace(/^#/, '');
+    const el = await fixture<LyraInput>(html`<lr-input label="Tag" .formatValue=${formatValue} .parseValue=${parseValue}></lr-input>`);
+    await type(el, text);
+    expect([el.value, native(el).value, native(el).selectionStart]).to.deep.equal(['42', '#42', 3]);
+  });
+
   it('still explains an unparsable number, even when every override is blank', async () => {
     const el = await fixture<LyraInput>(html`<lr-input label="Count" type="number"></lr-input>`);
     await type(el, '1e');
