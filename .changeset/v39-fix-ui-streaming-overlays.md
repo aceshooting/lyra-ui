@@ -4,6 +4,7 @@
 
 - `lr-help` has `open` and `disabled` properties: `open` shows or hides the explanation, and `disabled` closes it and disables the trigger.
 - `lr-virtual-list`: a jump to a row ends when the reader or the page scrolls, when its row or the data goes away, and when a newer jump starts. It no longer moves the list back later.
+- `lr-virtual-list`, `lr-trace-tree`, `lr-span-waterfall`: a jump to a row whose data loads afterwards shows the whole row, not a place above it.
 - `lr-virtual-list`: replacing a focused row again and again no longer uses more memory.
 - `lr-page-rail`: when the document gets shorter during a jump to a page it no longer has, focus stays where it was.
 - `lr-virtual-list`: `scrollToIndex()` stops the smooth scroll of an earlier call also when its row is already in view, works on a list that is hidden at that moment, and takes `Infinity` as the last row. A list that is hidden and shown again keeps its place.

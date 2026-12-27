@@ -8,6 +8,7 @@ import {
   createTraceScaleProvider,
   createTraceScaleRow,
   describeTraceSourceScaleContracts,
+  settledTraceSourceRow,
   waitForTraceSourceRow,
   type TraceScaleSource,
 } from '../../../../test/contracts/trace-source-scale.js';
@@ -41,7 +42,8 @@ for (const ranged of [false, true]) it(`reaches the generated million-span ${ran
   expect(await el.revealSourceKey('span999999')).to.equal(true);
   await ready(el, 'span999999');
   expect(el.shadowRoot!.querySelector('[data-source-key="span999999"]')!.getAttribute('aria-posinset')).to.equal(String(TRACE_SCALE_COUNT));
-  const mounted = el.shadowRoot!.querySelectorAll('[data-source-key]').length;
+  const { below, mounted } = await settledTraceSourceRow(el, 'span999999');
+  expect(below, 'the last row is visible').to.be.at.most(1);
   expect(mounted).to.be.at.most(301);
   expect(counters.reads).to.be.lessThan(1000);
   expect(counters.rangeReads).to.be.lessThan(20);

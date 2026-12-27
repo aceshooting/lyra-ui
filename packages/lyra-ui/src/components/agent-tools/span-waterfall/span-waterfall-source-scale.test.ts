@@ -7,6 +7,7 @@ import {
   createTraceScaleProvider,
   createTraceScaleRow,
   describeTraceSourceScaleContracts,
+  settledTraceSourceRow,
   waitForTraceSourceRow,
   type TraceScaleSource,
 } from '../../../../test/contracts/trace-source-scale.js';
@@ -39,7 +40,8 @@ for (const ranged of [false, true]) it(`reaches final million-span ${ranged ? 'r
   expect(await el.revealSourceKey('span500000')).to.equal(true); await ready(el, 'span500000');
   expect(await el.revealSourceKey('span999999')).to.equal(true); await ready(el, 'span999999');
   expect(el.shadowRoot!.querySelector('[part="axis"]')!.textContent).to.equal(axis);
-  const mounted = el.shadowRoot!.querySelectorAll('[data-source-key]').length;
+  const { below, mounted } = await settledTraceSourceRow(el, 'span999999');
+  expect(below, 'the last row is visible').to.be.at.most(1);
   expect(mounted).to.be.at.most(301); expect(p.counters.reads).to.be.lessThan(1000);
   expect(p.counters.largest).to.be.at.most(100); expect(p.counters.peak).to.be.at.most(2);
   recordScaleMeasurement('lr-span-waterfall', `million generated ${ranged ? 'ranged' : 'indexed'} spans`, {

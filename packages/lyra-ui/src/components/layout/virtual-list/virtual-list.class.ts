@@ -513,6 +513,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #loadMoreItemCount = 0;
   protected pendingScrollCorrection?: {
     identity: string;
+    /** The row is a placeholder, so neither its key nor its height is final. */
+    loading: boolean;
     index: number;
     align: 'start' | 'end' | 'auto';
     source: LyraVirtualListSource<T>;
@@ -708,7 +710,23 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         : isIndexedSource(this.#effectiveSource) || this.#measurements.uniformUnkeyed
           ? pending.index
           : (this.#measurements.identityIndices.get(pending.identity) ?? -1);
-    return index >= 0 && index < this.#itemCount && this.identityAt(index) === pending.identity ? index : -1;
+    if (index < 0 || index >= this.#itemCount) return -1;
+    const identity = this.identityAt(index);
+    if (identity !== pending.identity) {
+      // A row that was still loading gets its own key with its data.
+      if (!pending.loading) return -1;
+      pending.identity = identity;
+    }
+    pending.loading = this.#rowLoading(index);
+    return index;
+  }
+
+  /** An indexed source that has not loaded a row yet answers with the row's index as its key, and
+   *  does not find that key. Without `indexOfKey` the index can be the row's real key. */
+  #rowLoading(index: number): boolean {
+    const source = this.#effectiveSource;
+    if (this.keyFunction || !isIndexedSource(source) || !source.keyAt || !source.indexOfKey) return false;
+    return source.keyAt(index) === index && source.indexOfKey(index) !== index;
   }
 
   /** Ends a jump after which somebody else has scrolled, before the render that would hide that. */
@@ -1506,6 +1524,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
     this.pendingScrollCorrection = {
       identity: this.identityAt(index),
+      loading: this.#rowLoading(index),
       index,
       align,
       source: this.#effectiveSource,
@@ -1616,7 +1635,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (
       !holdsActiveItem(this) &&
       (this.#measurements.fixedRowHeight != null ||
-        this.#measurements.measuredHeights.has(pending.identity)) &&
+        (!pending.loading && this.#measurements.measuredHeights.has(pending.identity))) &&
       !this.#groups.hasUnmeasuredGroupThrough(index)
     ) {
       this.#endJump();

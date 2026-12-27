@@ -105,6 +105,26 @@ export function createTraceScaleProvider(ranged = false): {
   return { source, counters };
 }
 
+/** Waits until the list neither scrolls nor changes its rows any more, then returns the distance of the row's end
+ * below the visible area (0 or less when it is visible) and the number of mounted rows. */
+export async function settledTraceSourceRow(el: TraceSourceScaleHost, key: string): Promise<{ below: number; mounted: number }> {
+  const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  const rows = () => el.shadowRoot!.querySelectorAll('[data-source-key]').length;
+  let last = '';
+  let same = 0;
+  await waitUntil(async () => {
+    await new Promise(requestAnimationFrame);
+    const scroller = list.scrollContainer!;
+    const now = `${scroller.scrollTop}/${scroller.scrollHeight}/${rows()}`;
+    same = now === last ? same + 1 : 0;
+    last = now;
+    return same >= 10;
+  }, 'the source list settles', { timeout: 5000 });
+  const row = el.shadowRoot!.querySelector(`[data-source-key="${key}"]`);
+  const below = row ? row.getBoundingClientRect().bottom - list.scrollContainer!.getBoundingClientRect().bottom : Infinity;
+  return { below, mounted: rows() };
+}
+
 export async function waitForTraceSourceRow(el: HTMLElement, key = 'span0'): Promise<void> {
   await waitUntil(
     () => Boolean(el.shadowRoot!.querySelector(`[data-source-key="${key}"]`)),
