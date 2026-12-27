@@ -102,9 +102,10 @@ export interface LyraModelSelectEventMap {
  * @event lr-show - The listbox is about to open, however `open` became true after the first render.
  *   Cancelable: `preventDefault()` keeps it closed.
  * @event lr-hide - The listbox is about to close, however `open` became false. Cancelable, except
- *   when disabling the picker forces the close.
+ *   when disabling or removing the picker forces the close.
  * @event lr-after-show - The opened listbox finished its transition.
- * @event lr-after-hide - The closed listbox finished its transition and left layout.
+ * @event lr-after-hide - The closed listbox finished its transition and left layout. Not fired after
+ *   removal.
  * @event lr-invalid - The picker failed a validity check. Cancelable: calling `preventDefault()`
  *   also cancels the native `invalid` event behind it, suppressing the browser's own validation
  *   bubble so an app can present the failure its own way.

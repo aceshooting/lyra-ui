@@ -699,8 +699,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
-    const previousAnchor = this.virtualAnchor;
-    const previousReturnFocusTo = this.callReturnFocusTo;
+    const restore = this.keepOpenTarget();
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.syncInteractionTrigger();
@@ -711,10 +710,21 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       return;
     }
     void this.show();
-    if (this.open) return;
-    this.virtualAnchor = previousAnchor;
-    this.callReturnFocusTo = previousReturnFocusTo;
-    this.syncInteractionTrigger();
+    restore();
+  }
+
+  /** Remembers where the tooltip opens and returns focus. The result puts that back unless it opened;
+   *  inside a running request it does nothing, because the request that is running decides. */
+  private keepOpenTarget(): () => void {
+    if (this.disclosure.requesting) return () => {};
+    const { virtualAnchor, callReturnFocusTo } = this;
+    return () => {
+      if (this.open) return;
+      this.callReturnFocusTo = callReturnFocusTo;
+      if (this.virtualAnchor === virtualAnchor) return;
+      this.virtualAnchor = virtualAnchor;
+      this.syncInteractionTrigger();
+    };
   }
 
   /** Open immediately, bypassing `show-delay` and whatever `trigger` allows. */
@@ -729,11 +739,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       }
       return this.disclosure.show();
     }
-    if (!returnFocusTo) return this.disclosure.show();
-    const previous = this.callReturnFocusTo;
-    this.callReturnFocusTo = returnFocusTo;
-    const opening = this.disclosure.show();
-    if (!this.open) this.callReturnFocusTo = previous;
+    const restore = this.keepOpenTarget();
+    if (returnFocusTo) this.callReturnFocusTo = returnFocusTo;
+    const opening = this.disclosure.show(() => this.triggerExpanded());
+    restore();
     return opening;
   }
 
@@ -764,10 +773,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private readonly disclosure = new AnchoredDisclosureController({
     host: this,
     isOpen: () => this._open,
+    mustClose: () => this.disabled,
     setOpen: (value) => this.applyOpenState(value),
-    emit: (name) =>
+    emit: (name, cancelable) =>
       name === 'lr-show' || name === 'lr-hide'
-        ? this.emit(name, null, { cancelable: true }).defaultPrevented
+        ? this.emit(name, null, { cancelable }).defaultPrevented
         : this.emit(name).defaultPrevented,
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part~="popup"]'),
     readyToShow: async (isCurrent) => {
@@ -916,16 +926,16 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.triggerAria = undefined;
   }
 
-  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask for a reversal. */
+  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask to open. */
   private followInteraction(next: boolean): void {
-    if (this.disclosure.requesting) return;
+    if (next && this.disclosure.requesting) return;
     if (next) void this.show();
     else void this.hide();
   }
 
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
-    if (this.disabled || (next && this.triggerExpanded())) return;
+    if (this.disabled || (next && (this.triggerExpanded() || this.disclosure.requesting))) return;
     const delay = this.interactionDelay(next);
     if (delay <= 0) {
       this.followInteraction(next);

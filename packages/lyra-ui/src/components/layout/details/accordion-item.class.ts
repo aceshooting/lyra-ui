@@ -307,6 +307,7 @@ export class LyraAccordionItem extends LyraElement {
     ownerPreflight?: () => boolean,
     announceOwner = true
   ): Promise<void> {
+    this.preflight.coalesce(expanded);
     return this.transitionGate.request(expanded, async () => {
       if (expanded === this._expanded) return;
       const parent = this.parentNode;
@@ -334,13 +335,11 @@ export class LyraAccordionItem extends LyraElement {
 
   /** Expands the accordion item with animation. Disabled or expanded items are unchanged. */
   expand(): Promise<void> {
-    this.preflight.coalesce(true);
     return this.transitionTo(true, 'programmatic');
   }
 
   /** Collapses the accordion item with animation. Disabled or collapsed items are unchanged. */
   collapse(): Promise<void> {
-    this.preflight.coalesce(false);
     return this.transitionTo(false, 'programmatic');
   }
 

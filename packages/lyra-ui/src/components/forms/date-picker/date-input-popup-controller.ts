@@ -50,7 +50,9 @@ export class DateInputPopupManager {
   private placedTopLayer?: boolean;
   private placedDirection?: 'ltr' | 'rtl';
   private notifyPopupSettlement = false;
-  private readonly preflight = new ModalOpenRequest();
+  private preflight = new ModalOpenRequest();
+  /** Whether the current opening was announced with `lr-show`, so that its end is reported too. */
+  private announcedOpen = false;
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private forcingClose = false;
   private restorePopupFocusOnClose = false;
@@ -84,8 +86,11 @@ export class DateInputPopupManager {
     ) {
       return this.transitionCompletion.promise;
     }
+    // An `open` write commits at once, also from a listener of the running request.
     if (opening === old || (notify && requesting)) {
       if (next !== old) this.host.toggleAttribute('open', old);
+      // Restoring the attribute writes `open` again; this request came last.
+      this.preflight.coalesce(opening);
       return Promise.resolve();
     }
     const live = this.host.hasUpdated && this.host.isConnected;
@@ -94,30 +99,30 @@ export class DateInputPopupManager {
     const settled = new Promise<void>((resolve) => { finish = resolve; });
     this.transitionCompletion = { opening, promise: settled };
     if (live && notify) {
-      this.preflight.begin(opening);
-      try {
-        const request = opening
-          ? this.hooks.emitShowHide('lr-show', true)
-          : this.hooks.emitShowHide('lr-hide', !this.forcingClose);
-        const blocked = this.host.readonly || this.hooks.isDisabled();
-        if (
-          !this.host.isConnected ||
-          this.hooks.getOpen() !== old ||
-          this.preflight.superseded(opening) ||
-          (opening ? blocked || request.defaultPrevented : !blocked && request.defaultPrevented)
-        ) {
-          this.host.toggleAttribute('open', this.hooks.getOpen());
-          if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
-          finish();
-          return settled;
-        }
-      } finally {
-        this.preflight.finish();
+      const preflight = this.preflight;
+      preflight.begin(opening);
+      const request = opening
+        ? this.hooks.emitShowHide('lr-show', true)
+        : this.hooks.emitShowHide('lr-hide', !this.forcingClose);
+      const blocked = this.host.readonly || this.hooks.isDisabled();
+      const superseded = preflight.superseded(opening);
+      const commits = preflight.commits(opening, request.defaultPrevented, blocked);
+      preflight.finish();
+      const left = !this.host.isConnected || preflight !== this.preflight;
+      if (left || !commits) {
+        // A listener wrote `open` and then asked for the state it had before.
+        if (!left && superseded && this.hooks.getOpen() !== old) void this.changeOpen(old, false);
+        this.host.toggleAttribute('open', this.hooks.getOpen());
+        if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
+        finish();
+        return settled;
       }
+      this.transitionCompletion = { opening, promise: settled };
     }
     // Only an accepted reversal supersedes the earlier direction's waiters.
     finish(live ? this.popupController.wait(opening) : undefined);
     this.notifyPopupSettlement = notify;
+    this.announcedOpen = opening && live && notify;
     this.restorePopupFocusOnClose ||= restoreFocus;
     this.hooks.setOpen(opening);
     this.host.requestUpdate('open', old);
@@ -197,6 +202,13 @@ export class DateInputPopupManager {
    * `super.disconnectedCallback()`, avoiding synchronous adoption reentrancy.
    */
   prepareDisconnect(): () => void {
+    // Removal ends an opening that `lr-show` announced, unless its `lr-hide` is running already.
+    if (this.announcedOpen && this.hooks.getOpen() && !this.preflight.requests(false)) {
+      this.hooks.emitShowHide('lr-hide', false);
+    }
+    this.announcedOpen = false;
+    // Removal ends the running request, so a later one starts a new transition.
+    if (this.preflight.active) this.preflight = new ModalOpenRequest();
     this.hooks.setPopupHidden(true);
     this.popupController.cancel();
     const cleanup = this.cleanupFn;
@@ -256,7 +268,8 @@ export class DateInputPopupManager {
       this.hooks.setPopupPositioned(positioned);
       if (!positioned) {
         this.popupController.release('lr-after-show');
-        this.forceClose();
+        if (this.announcedOpen) this.forceClose();
+        else void this.changeOpen(false, false);
         this.hooks.setPopupHidden(true);
       }
     });

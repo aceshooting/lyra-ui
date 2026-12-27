@@ -15,6 +15,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate } from '../../../internal/separator-drag.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -231,6 +232,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   /** Renders the built-in collapse/expand toggle button in the panel. */
   @property({ type: Boolean, reflect: true }) collapsible = false;
   private readonly toggleWriteGuard = new VetoWriteGuard();
+  private readonly toggleRequest = new ModalOpenRequest();
   private _collapsed = false;
   /** Whether the panel is collapsed to its rail size, hiding the content. Setting it directly does not fire the collapse events. */
   @property({ type: Boolean, reflect: true })
@@ -239,6 +241,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     const old = this._collapsed;
     this._collapsed = next;
     markVetoGuardWrite(this.toggleWriteGuard);
+    this.toggleRequest.coalesce(next);
     this.requestUpdate('collapsed', old);
   }
   /** When set, no drag handle renders at all and the panel is a fixed size. */
@@ -767,45 +770,60 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   /** Expands the panel through the cancelable `lr-toggle-request`/`lr-toggle` pair, exactly as the
    *  built-in toggle does. Returns whether the panel is expanded afterwards. */
   expand(): boolean {
-    if (this.collapsed) this.toggleCollapsed();
+    this.requestCollapsed(false);
     return !this.collapsed;
   }
 
   /** Collapses the panel through the cancelable `lr-toggle-request`/`lr-toggle` pair, exactly as the
    *  built-in toggle does. Returns whether the panel is collapsed afterwards. */
   collapse(): boolean {
-    if (!this.collapsed) this.toggleCollapsed();
+    this.requestCollapsed(true);
     return this.collapsed;
   }
 
   /** Flips the fold through the cancelable `lr-toggle-request`/`lr-toggle` pair, exactly as the
    *  built-in toggle does. Returns whether the panel is expanded afterwards. */
   toggle(): boolean {
-    this.toggleCollapsed();
+    this.requestCollapsed(!this.collapsed);
     return !this.collapsed;
   }
 
-  private dispatchingToggle = false;
+  /** A call from an `lr-toggle-request` listener answers that request instead of starting another. */
+  private requestCollapsed(next: boolean): void {
+    if (!this.toggleRequest.coalesce(next) && this.collapsed !== next) this.toggleCollapsed();
+  }
+
   private toggleCollapsed = (): void => {
-    if (this.dispatchingToggle) return;
+    if (this.toggleRequest.active) return;
     const previous = this.collapsed;
     const detail = () => Object.freeze({ expanded: previous });
-    this.dispatchingToggle = true;
+    const commit = (): void => {
+      if (this.collapsed !== previous) return;
+      this.collapsed = !previous;
+      this.emit('lr-toggle', detail());
+    };
+    let accepted = false;
+    let superseded: boolean;
+    let kept: boolean;
+    let request: Event;
+    this.toggleRequest.begin(!previous);
     try {
-      requestThenCommit({
+      request = requestThenCommit({
         requestDetail: detail(),
         emitRequest: (proposal, init: { cancelable: true }) =>
           this.emit('lr-toggle-request', proposal, init),
         guard: this.toggleWriteGuard,
-        commit: () => {
-          if (this.collapsed !== previous) return;
-          this.collapsed = !previous;
-          this.emit('lr-toggle', detail());
-        },
+        commit: () => { accepted = true; },
       });
+      superseded = this.toggleRequest.superseded(!previous);
+      kept = this.toggleRequest.superseded(previous);
     } finally {
-      this.dispatchingToggle = false;
+      this.toggleRequest.finish();
     }
+    // A listener's write commits at once and its method calls do not; the last of them decides.
+    if (superseded) {
+      if (this.collapsed !== previous) this.collapsed = previous;
+    } else if (accepted || (kept && !request.defaultPrevented)) commit();
   };
 
   /** Rotation (deg) for the collapse-toggle's chevron on the `top`/`bottom` edges: it points

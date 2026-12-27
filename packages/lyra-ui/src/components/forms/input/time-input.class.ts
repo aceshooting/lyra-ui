@@ -228,8 +228,9 @@ function containsElement(container: Element | null, value: unknown): value is El
  * @event lr-clear - The clear action removed the value.
  * @event lr-show - Cancelable event fired before the picker opens.
  * @event lr-after-show - The opening transition finished.
- * @event lr-hide - Fired before the picker closes. Cancelable, except while the picker is disabled.
- * @event lr-after-hide - The closing transition finished.
+ * @event lr-hide - Fired before the picker closes. Cancelable, except when disabling, `readonly`, removal
+ *   or a picker that could not be placed forces the close.
+ * @event lr-after-hide - The closing transition finished. Not fired after removal.
  * @event lr-invalid - The control failed a validity check; cancelable. Calling `preventDefault()`
  *   also cancels the native `invalid` event it aliases, suppressing the browser's own validation
  *   bubble and `reportValidity()`'s focus/scroll.
@@ -1130,12 +1131,14 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private joinVisibilityRequest?: () => Promise<void>;
-  private readonly preflight = new ModalOpenRequest();
+  private preflight = new ModalOpenRequest();
+  /** Whether the current opening was announced with `lr-show`, so that its end is reported too. */
+  private announcedOpen = false;
 
   private requestVisibility(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     const refused = next && (isLiveDisabled(this) || this.readonly || this.withoutPicker);
     const requesting = this.preflight.coalesce(next && !refused);
-    if (requesting && this.joinVisibilityRequest) return this.joinVisibilityRequest();
+    if (requesting) return this.joinVisibilityRequest?.() ?? this.visibilityPromise;
     if (this._open === next) return this.visibilityPromise;
     if (this.joinVisibilityRequest) return this.joinVisibilityRequest();
     if (refused) {
@@ -1159,13 +1162,16 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private applyVisibilityRequest(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (announce) {
       // A disabled picker must close, so its `lr-hide` cannot be vetoed.
-      this.preflight.begin(next);
+      const preflight = this.preflight;
+      preflight.begin(next);
       const prevented = (next
         ? this.emit('lr-show', null, { cancelable: true })
         : this.emit('lr-hide', null, { cancelable: !isLiveDisabled(this) })).defaultPrevented;
-      const superseded = this.preflight.superseded(next);
-      this.preflight.finish();
-      if (prevented || superseded) {
+      const commits = preflight.commits(next, prevented, isLiveDisabled(this) || this.readonly);
+      preflight.finish();
+      // Removal closed the picker, or ends its opening.
+      const removed = preflight !== this.preflight;
+      if (!commits || removed) {
         this.syncOpenAttribute();
         return Promise.resolve();
       }
@@ -1177,6 +1183,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       }
     }
     this.restoreFocusOnClose = restoreFocus;
+    this.announcedOpen = next && announce;
     this.setOpen(next);
     this.visibilityPromise = announce
       ? this.settleTransition(next ? 'lr-after-show' : 'lr-after-hide')
@@ -1194,8 +1201,19 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return this.requestVisibility(false, true, true);
   }
 
+  /** Closes without a veto. An opening that `lr-show` announced still reports its end. */
   private forceClose(restoreFocus: boolean): void {
     if (!this._open) return;
+    const announced = this.announcedOpen;
+    this.announcedOpen = false;
+    if (announced && !this.preflight.active) {
+      const preflight = this.preflight;
+      preflight.begin(false);
+      this.emit('lr-hide', null);
+      preflight.finish();
+      // A listener that removed the picker closed it.
+      if (!this._open || preflight !== this.preflight) return;
+    }
     this.popupController.cancel();
     this.popupHidden = true;
     this.popupPositioned = false;
@@ -1203,6 +1221,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.setOpen(false);
     // Release the old overlay before a same-task reopening can install its replacement.
     this.teardownPopup();
+    if (announced && this.isConnected) this.visibilityPromise = this.settleTransition('lr-after-hide');
   }
 
   private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
@@ -1521,7 +1540,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   override disconnectedCallback(): void {
     this.popupHidden = true;
     this.popupController.cancel();
+    const requesting = this.preflight.active;
     this.forceClose(false);
+    if (requesting) {
+      // Removal ends the running request, so a later one starts a new transition.
+      this.preflight = new ModalOpenRequest();
+      this.joinVisibilityRequest = undefined;
+    }
     this.teardownPopup();
     this.syncOpenAttribute();
     if (this.digitBuffer !== '' || this.digitSegment !== undefined) {

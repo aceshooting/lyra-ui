@@ -21,6 +21,7 @@ import {
 } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, query, state } from 'lit/decorators.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
@@ -549,6 +550,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     return this.renderedProjection.items;
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'collapsed') markVetoGuardWrite(this.collapsedWrites);
     if (this._treeSource !== undefined && args[0] === undefined) { this.sourceHost.invalidate(); this.sourceHost.sync(true); }
     if (this._treeSource === undefined && args[0] === 'items' && this.taskProjection?.source !== this.items) {
       this.taskProjection = undefined;
@@ -573,6 +575,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   @property({ attribute: 'heading-level', reflect: true, converter: TASK_LIST_HEADING_LEVEL })
   headingLevel: LyraHeadingLevel = 'none';
 
+  private readonly collapsedWrites = new VetoWriteGuard();
   /** Hides the body (item list). The list starts shown -- this is a progress surface, not a
    *  details disclosure a reader opts into. */
   @property({ type: Boolean, reflect: true }) collapsed = false;
@@ -825,7 +828,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const expanded = this.collapsed;
     const version = this.sourceHost.version;
     const owner = this.ownerDocument;
+    const mark = this.collapsedWrites.open();
     if (this.emit('lr-toggle-request', { expanded }, { cancelable: true }).defaultPrevented) return;
+    // A listener that wrote `collapsed`, also with its current value, has answered the request.
+    if (this.collapsedWrites.touchedSince(mark)) return;
     if (!this.isConnected || this.ownerDocument !== owner || this.sourceHost.version !== version || this.withoutCollapse || this.collapsed !== expanded) return;
     this.collapsed = !expanded;
     this.emit('lr-toggle', { expanded });

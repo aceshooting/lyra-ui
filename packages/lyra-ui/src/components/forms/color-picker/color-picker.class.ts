@@ -190,12 +190,13 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   included). Re-picking the current colour, programmatic writes, and the continuous pointer and
  *   keyboard gestures (which preview through `input` as they move) emit no request.
  * @event lr-show - The colour panel is about to open, however `open` became true. Cancelable —
- *   `preventDefault()` leaves it closed. Initial markup, disconnect cleanup, and a close forced
- *   by disablement apply without emitting this request event.
+ *   `preventDefault()` leaves it closed. Initial markup and disconnect cleanup apply without
+ *   emitting this request event.
  * @event {CustomEvent<null>} lr-after-show - The colour panel finished opening. There is no animated
  *   delay: it follows `lr-show` once the popup panel is placed, or in the same update when `inline`.
  * @event lr-hide - The colour panel is about to close. Conditionally cancelable: on the same terms
- *   as `lr-show`, except that a panel that could not be placed closes in any case.
+ *   as `lr-show`, except that a panel that could not be placed, or a disabled or readonly picker,
+ *   closes in any case.
  * @event {CustomEvent<null>} lr-after-hide - The colour panel finished closing; follows `lr-hide` in the
  *   same update.
  * @event {FocusEvent} focus - Native-constructor relay when focus enters an internal control;
@@ -552,7 +553,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   placement: Placement = 'bottom-start';
 
   private _open = false;
-  private readonly openRequest = new ModalOpenRequest();
+  private openRequest = new ModalOpenRequest();
   private openingFocus?: () => boolean;
   /** Whether the popup is open. Its editor is mounted while open or inline. */
   @property({ type: Boolean, reflect: true })
@@ -572,16 +573,30 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       this.applyOpenState(normalized);
       return;
     }
-    this.openRequest.begin(normalized);
+    const openRequest = this.openRequest;
+    openRequest.begin(normalized);
     const request = this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true });
-    const superseded = this.openRequest.superseded(normalized);
-    this.openRequest.finish();
-    if (!this.isConnected || superseded || request.defaultPrevented || (normalized && (isLiveDisabled(this) || this.readonly))) {
+    const commits = openRequest.commits(normalized, request.defaultPrevented, isLiveDisabled(this) || this.readonly);
+    openRequest.finish();
+    if (!this.isConnected || openRequest !== this.openRequest || !commits) {
       // Restore the reflected attribute after a veto to keep it consistent with the property.
       this.toggleAttribute('open', this._open);
       return;
     }
     this.applyOpenState(normalized);
+  }
+
+  /** Closes a panel that cannot stay open; the event that ends its opening cannot be vetoed. */
+  private closeWithoutVeto(): void {
+    if (this.hasRenderedOnce && this.isConnected) {
+      const openRequest = this.openRequest;
+      openRequest.begin(false);
+      this.emit('lr-hide', null);
+      openRequest.finish();
+      // A listener that removed the picker closed it.
+      if (openRequest !== this.openRequest) return;
+    }
+    if (this.open) this.applyOpenState(false);
   }
 
   private applyOpenState(next: boolean): void {
@@ -683,7 +698,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // Clear the reflected open state and tear down
     // positioning immediately so reconnection starts closed.
     this.suppressDisconnectedClose = this.open;
-    this.open = false;
+    // Removal ends a running request, so a later one starts a new transition.
+    if (this.openRequest.active) this.openRequest = new ModalOpenRequest();
+    if (this.open) this.applyOpenState(false);
     this.teardownOverlay(false);
     this.cancelEyeDropper();
     this.interactionGeneration += 1;
@@ -796,7 +813,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // Close an existing panel if disabled or readonly
     // changes, including inherited fieldset disablement.
     if (isLiveDisabled(this) || this.readonly) {
-      if (this.open) this.applyOpenState(false);
+      if (this.open) this.closeWithoutVeto();
       this.clearDraftInput();
       this.keyboardStartValue = undefined;
       this.dragController.cancel();
@@ -1091,11 +1108,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       if (this.cleanupPositioner !== handle || !this.open || this.inline || !this.isConnected) return;
       if (!positioned) {
         this.pendingPlacementEffects = 0;
-        // lr-show has fired, so the close is reported too. It cannot be vetoed.
-        this.openRequest.begin(false);
-        this.emit('lr-hide', null);
-        this.openRequest.finish();
-        if (this.cleanupPositioner === handle && this.open) this.applyOpenState(false);
+        this.closeWithoutVeto();
         return;
       }
       const effects = this.pendingPlacementEffects;

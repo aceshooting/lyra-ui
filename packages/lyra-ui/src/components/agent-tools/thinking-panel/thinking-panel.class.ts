@@ -3,6 +3,7 @@ import { labelWithVisibleText, normalizeLabel, resolveAccessibleName } from '../
 import { nextId } from '../../../internal/a11y.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
@@ -201,6 +202,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   @property({ reflect: true, converter: frameConverter })
   frame: LyraFrame = 'card';
 
+  private readonly expandedWrites = new VetoWriteGuard();
   /** Whether the reasoning transcript is currently shown. Starts collapsed,
    *  matching `<lr-source-list>`'s default -- a consumer running `'live'`
    *  reasoning sets this `true` itself to stream it in view as it arrives. */
@@ -340,11 +342,19 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
     this.tail.scheduleScrollToTail();
   };
 
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'expanded') markVetoGuardWrite(this.expandedWrites);
+    super.requestUpdate(...args);
+  }
+
   private toggle = (): void => {
     if (!this.isConnected) return;
     const expanded = !this.expanded;
     const generation = this.realmGeneration;
+    const mark = this.expandedWrites.open();
     if (this.emit('lr-toggle-request', { expanded }, { cancelable: true }).defaultPrevented) return;
+    // A listener that wrote `expanded`, also with its current value, has answered the request.
+    if (this.expandedWrites.touchedSince(mark)) return;
     if (this.realmGeneration !== generation || this.expanded === expanded) return;
     this.expanded = expanded;
     this.emit('lr-toggle', { expanded: this.expanded });

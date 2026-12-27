@@ -416,13 +416,13 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Expand the panel. The promise resolves after `lr-after-show`; vetoed or disabled requests
    *  resolve without changing state. */
   show(): Promise<void> {
-    this.preflight.coalesce(true);
     return this.showWithSource('programmatic');
   }
 
   protected showWithSource(
     source: LyraDetailsToggleSource
   ): Promise<void> {
+    this.preflight.coalesce(true);
     return this.transitionGate.request(true, () => {
       return this.beginShow() ? this.settleTransition('lr-after-show', source) : undefined;
     });
@@ -470,13 +470,13 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Collapse the panel. The promise resolves after `lr-after-hide`; vetoed requests resolve
    *  without changing state. */
   hide(): Promise<void> {
-    this.preflight.coalesce(false);
     return this.hideWithSource('programmatic');
   }
 
   protected hideWithSource(
     source: LyraDetailsToggleSource
   ): Promise<void> {
+    this.preflight.coalesce(false);
     return this.transitionGate.request(false, () => {
       return this.beginHide() ? this.settleTransition('lr-after-hide', source) : undefined;
     });

@@ -495,6 +495,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * the toggle when the collapsed list hides. A router's own later focus call still wins.
    */
   close(): void {
+    markVetoGuardWrite(this.expansionWriteGuard);
     this.cancelShow();
     this.cancelHide();
     const listHides = this.collapsedLayout && this._expanded;
@@ -507,6 +508,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   /** Expands the collapsed-layout list. In the bar layout this preserves the controlled expanded state. */
   show(): void {
+    markVetoGuardWrite(this.expansionWriteGuard);
     this.setExpanded(true, 'programmatic');
   }
 

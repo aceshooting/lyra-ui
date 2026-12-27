@@ -13,6 +13,11 @@ export class ModalOpenRequest {
     return this.target !== undefined;
   }
 
+  /** Whether the running preflight is a transition towards `next`. */
+  requests(next: boolean): boolean {
+    return this.target === next;
+  }
+
   /** Captures a request made during a running preflight; `true` means the caller must return. */
   coalesce(next: boolean): boolean {
     if (this.target === undefined) return false;
@@ -29,6 +34,16 @@ export class ModalOpenRequest {
   /** Whether the latest request captured during the preflight points the other way. */
   superseded(next: boolean): boolean {
     return this.duringPreflight !== undefined && this.duringPreflight !== next;
+  }
+
+  /**
+   * Decides the preflight towards `next` once its events returned: `true` commits. A host that must
+   * be closed (disabled, readonly) closes whatever its listeners asked for and never opens; after
+   * that `preventDefault()` counts, and then the last request.
+   */
+  commits(next: boolean, prevented: boolean, mustClose: boolean): boolean {
+    if (mustClose) return !next;
+    return !prevented && !this.superseded(next);
   }
 
   /** Ends the preflight; call on every exit path before committing or bailing out. */

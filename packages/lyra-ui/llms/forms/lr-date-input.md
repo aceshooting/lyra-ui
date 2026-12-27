@@ -174,7 +174,8 @@ bubbling, composed, and non-cancelable. `show()` and `hide()` emit cancelable `l
 `lr-after-show`/`lr-after-hide` are non-cancelable and fire after rendering and popup animations
 settle. A close forced by disabling `lr-date-input` (directly or through a `<fieldset>`) or making
 it `readonly` still emits `lr-hide`, but non-cancelable, so a listener cannot hold the calendar open
-over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-invalid` **is**
+over a control that can no longer be used. An opening that `lr-show` announced also reports a
+non-cancelable `lr-hide` when the field is removed, without `lr-after-hide`. `lr-clear` is non-cancelable. `lr-invalid` **is**
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
 `reportValidity()`'s focus/scroll of this control, without making the control valid — see [The
 validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).

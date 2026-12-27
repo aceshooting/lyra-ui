@@ -41,8 +41,10 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`; `value` has the shape of the property, `values` is always an array.
 - `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
 - `lr-clear` — fired when the clear button empties the selection.
-- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup.
-- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles.
+- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup. `lr-hide` is
+  not cancelable when disabling, `readonly`, removal or a failed placement forces the close.
+- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles;
+  `lr-after-hide` does not follow a removal.
 - `lr-expand`, `lr-collapse` — fired when a branch expands or collapses with `{ id, node }`.
 - `lr-invalid` — cancelable event fired when constraint validation fails.
 - `focus`, `blur` — re-dispatched from the trigger button.

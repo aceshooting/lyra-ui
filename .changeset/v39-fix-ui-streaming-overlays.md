@@ -40,3 +40,13 @@
 - `lr-calendar`, `lr-flame-graph`, `lr-log-viewer` and `lr-org-chart`: when a listener of a change event changes the date, zoom, selection, branch, row or following state again, screen readers hear one message, about the state that shows at the end. A change that the listener undoes in the log viewer, or for a branch of the org chart, is not announced.
 - `lr-sheet`: two `detents` that are 0.0001 apart are both kept, and a fast drag can move from one to the other.
 - `lr-sheet`: when a listener of `lr-snap-change` moves the sheet again or replaces `detents`, screen readers hear one size, the one that shows at the end.
+- `lr-context-menu`, `lr-color-picker` and `lr-time-input`: a listener of `lr-show` or `lr-hide` that removes the element closes it, whatever was asked before. Before, it could be open again after it was put back.
+- `lr-accordion-item`: `toggle()` in a listener of `lr-expand` or `lr-collapse` reverses what the listener asked for before it, as `expand()` and `collapse()` do.
+- `lr-date-input`: when a listener of `lr-show` or `lr-hide` writes `open` and then calls the opposite method, the last request decides. When it writes the state that is being requested, `lr-after-show` and `lr-after-hide` still follow.
+- `lr-tooltip` and `lr-popover`: when a listener of `lr-show` or `lr-hide` moves focus to the trigger or clicks it, they no longer open after `show-delay`.
+- `lr-dock-panel` and `lr-responsive-panel`: a method called in a listener of `lr-toggle-request`, `lr-toggle`, `lr-close-request` or `lr-close` is no longer ignored; the last request decides.
+- `lr-activity-feed`, `lr-thinking-panel`, `lr-task-list` and `lr-multi-split`: a listener of `lr-toggle-request` that writes the current state keeps it.
+- `lr-time-input`, `lr-tree-select`, `lr-color-picker`, `lr-date-input`, `lr-model-select` and `lr-voice-picker`: every opening that `lr-show` announced now reports `lr-hide`, also when the picker is disabled, readonly or removed or its popup cannot be placed. A removed `lr-color-picker` still closes without events.
+- `lr-popover`, `lr-dropdown`, `lr-tooltip` and `lr-context-menu`: setting `disabled` in a listener of `lr-show` keeps them closed, and in a listener of `lr-hide` they close even when the event is cancelled. `lr-hide` is not cancelable while they are disabled.
+- `lr-popover` and `lr-tooltip`: `showAt()` and `show({ returnFocusTo })` in a listener of `lr-show` set where the opening appears and where focus returns.
+- `lr-time-input` and `lr-date-input`: a listener of `lr-show` that moves the field to another document ends the opening.

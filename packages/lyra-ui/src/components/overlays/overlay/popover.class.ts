@@ -521,8 +521,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     isInsideLightDismissBoundary: (path) => this.isInsideLightDismissBoundary(path),
     syncTriggerA11y: () => this.syncTriggerA11y(),
     onExternalTriggerKeyDown: (event) => this.onTriggerKeyDown(event),
-    show: () => (this.disclosure.requesting ? Promise.resolve() : this.show()),
-    hide: (options) => (this.disclosure.requesting ? Promise.resolve() : this.hide(options)),
+    requesting: () => this.disclosure.requesting,
+    show: () => this.show(),
+    hide: (options) => this.hide(options),
   });
 
   override attributeChangedCallback(
@@ -943,9 +944,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
-    const previousAnchor = this.virtualAnchor;
-    const previousReturnFocusTo = this.callReturnFocusTo;
-    const previousInteractionBoundary = this.virtualInteractionBoundary;
+    const restore = this.keepOpenTarget();
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.virtualInteractionBoundary = options?.interactionBoundary;
@@ -958,12 +957,23 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       return;
     }
     void this.show();
-    if (this.open) return;
-    this.virtualAnchor = previousAnchor;
-    this.callReturnFocusTo = previousReturnFocusTo;
-    this.virtualInteractionBoundary = previousInteractionBoundary;
-    this.peers.syncMembership();
-    this.syncInteractionTrigger();
+    restore();
+  }
+
+  /** Remembers where the popover opens and returns focus. The result puts that back unless it opened;
+   *  inside a running request it does nothing, because the request that is running decides. */
+  private keepOpenTarget(): () => void {
+    if (this.disclosure.requesting) return () => {};
+    const { virtualAnchor, callReturnFocusTo, virtualInteractionBoundary } = this;
+    return () => {
+      if (this.open) return;
+      this.callReturnFocusTo = callReturnFocusTo;
+      if (this.virtualAnchor === virtualAnchor && this.virtualInteractionBoundary === virtualInteractionBoundary) return;
+      this.virtualAnchor = virtualAnchor;
+      this.virtualInteractionBoundary = virtualInteractionBoundary;
+      this.peers.syncMembership();
+      this.syncInteractionTrigger();
+    };
   }
 
   private resolveAnchor(
@@ -1193,11 +1203,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       }
       return this.disclosure.show();
     }
-    if (!returnFocusTo) return this.disclosure.show(() => !this.peers.closePeers());
-    const previous = this.callReturnFocusTo;
-    this.callReturnFocusTo = returnFocusTo;
+    const restore = this.keepOpenTarget();
+    if (returnFocusTo) this.callReturnFocusTo = returnFocusTo;
     const opening = this.disclosure.show(() => !this.peers.closePeers());
-    if (!this.open) this.callReturnFocusTo = previous;
+    restore();
     return opening;
   }
 
@@ -1240,8 +1249,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (!this.anchorPositioned) this.popupHidden = true;
   }
 
-  private emitCancelableLifecycle(name: 'lr-show' | 'lr-hide'): CustomEvent<null> {
-    return (this as LyraPopover<LyraPopoverEventMap>).emit(name, null, { cancelable: true });
+  private emitCancelableLifecycle(name: 'lr-show' | 'lr-hide', cancelable: boolean): CustomEvent<null> {
+    return (this as LyraPopover<LyraPopoverEventMap>).emit(name, null, { cancelable });
   }
 
   private emitSettledLifecycle(name: 'lr-after-show' | 'lr-after-hide'): CustomEvent<null> {
@@ -1251,10 +1260,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private readonly disclosure = new AnchoredDisclosureController({
     host: this,
     isOpen: () => this._open,
+    mustClose: () => !this.canOpen,
     setOpen: (value) => this.setOpen(value),
-    emit: (name) =>
+    emit: (name, cancelable) =>
       name === 'lr-show' || name === 'lr-hide'
-        ? this.emitCancelableLifecycle(name).defaultPrevented
+        ? this.emitCancelableLifecycle(name, cancelable).defaultPrevented
         : this.emitSettledLifecycle(name).defaultPrevented,
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part~="popup"]'),
     readyToShow: async (isCurrent) => {

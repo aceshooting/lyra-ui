@@ -68,6 +68,8 @@ export function normalizeTriggerList(next: unknown): string {
 export interface PopoverInteractionHooks {
   readonly open: () => boolean;
   readonly canOpen: () => boolean;
+  /** Whether `lr-show` or `lr-hide` is being dispatched. */
+  readonly requesting: () => boolean;
   readonly showDelay: () => number;
   readonly hideDelay: () => number;
   readonly hasVirtualAnchor: () => boolean;
@@ -184,6 +186,8 @@ export class PopoverInteractionController {
    * inline, avoiding a Lit change-in-update warning when invoked from `updated()`.
    */
   requestDelayedTransition(next: boolean, deferImmediate = false): void {
+    // Decided here and not when the delay ends: the event that moved the focus is over by then.
+    if (next && this.hooks.requesting()) return;
     this.cancelPendingTransition();
     if (next && (this.hooks.open() || !this.hooks.canOpen())) return;
     const commit = (): void => {
@@ -212,7 +216,7 @@ export class PopoverInteractionController {
   onTriggerClick = (): void => {
     if (this.hooks.hasVirtualAnchor()) return;
     this.hooks.syncTriggerA11y();
-    if (this.hooks.isManualTrigger()) return;
+    if (this.hooks.isManualTrigger() || this.hooks.requesting()) return;
     this.cancelPendingTransition();
     if (this.hooks.isHoverCard()) {
       // Preview clicks dismiss the popup without pinning

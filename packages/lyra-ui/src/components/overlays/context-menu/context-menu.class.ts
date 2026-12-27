@@ -292,7 +292,11 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     if (this.disabled || !this.isConnected) return;
     const contextElement = point.contextElement;
     if (this.open) {
-      this.preflight.coalesce(true);
+      if (this.preflight.coalesce(true)) {
+        // The menu may have been removed and put back earlier in the same `lr-hide`.
+        this.silentClose = false;
+        setCustomState(this.contextMenuInternals, 'open', true);
+      }
       if (options?.returnFocusTo) this.returnFocusTo = options.returnFocusTo;
       this.shell?.showAt(
         { x: point.x, y: point.y, contextElement },
@@ -335,6 +339,8 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
       // Deliberately not cleared on reconnect: after a same-task reparent the inner after-hide
       // still arrives, and it must stay silent. The inner after-hide or the next open clears it.
       this.silentClose = true;
+      // Removal closes the menu whatever an `lr-hide` listener asked for before it.
+      this.preflight.coalesce(false);
       void shell.hide({ focusTrigger: false });
     }
     setCustomState(this.contextMenuInternals, 'open', false);
@@ -712,10 +718,12 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     event.stopPropagation();
     if (this.silentClose) return;
     this.preflight.begin(false);
-    const hide = this.emit('lr-hide', null, { cancelable: true });
+    const hide = this.emit('lr-hide', null, { cancelable: !this.disabled });
     const superseded = this.preflight.superseded(false);
+    // `silentClose` is set by a removal during the event, which no veto can undo.
+    const closes = this.preflight.commits(false, hide.defaultPrevented && !this.silentClose, this.disabled);
     this.preflight.finish();
-    if (hide.defaultPrevented || superseded) {
+    if (!closes) {
       event.preventDefault();
       if (this.closingForMove && !superseded) this.stopWatching();
       return;

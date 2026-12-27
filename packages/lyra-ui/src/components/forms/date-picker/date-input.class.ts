@@ -189,9 +189,9 @@ class LyraDateInputBase extends LyraElement<LyraDateInputEventMap> {}
  *   non-cancelable native event.
  * @event lr-show - Fired before the calendar popover opens; cancelable.
  * @event lr-after-show - The calendar popover finished opening.
- * @event lr-hide - Fired before the calendar popover closes; cancelable unless disabling or
- *   `readonly` forces the close.
- * @event lr-after-hide - The calendar popover finished closing.
+ * @event lr-hide - Fired before the calendar popover closes; cancelable unless disabling,
+ *   `readonly`, removal or a popover that could not be placed forces the close.
+ * @event lr-after-hide - The calendar popover finished closing. Not fired after removal.
  * @event lr-clear - The clear button or `clear()` emptied the value; follows `input` and `change`.
  * @event {FocusEvent} blur - Re-dispatched from the internal `<input>`'s own `blur` as a bubbling,
  *   composed, non-cancelable event, unlike the native event.

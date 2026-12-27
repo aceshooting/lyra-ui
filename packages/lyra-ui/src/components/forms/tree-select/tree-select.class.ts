@@ -152,9 +152,10 @@ const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
  * @event lr-change - Fired after `lr-input` on user selection changes with `{ value, values }`.
  * @event lr-clear - Fired after the clear button empties the selection.
  * @event lr-show - Cancelable event fired before the popup opens.
- * @event lr-hide - Cancelable event fired before the popup closes.
+ * @event lr-hide - Fired before the popup closes. Cancelable, except when disabling, `readonly`, removal
+ *   or a popup that could not be placed forces the close.
  * @event lr-after-show - Fired once the popup has opened and positioned.
- * @event lr-after-hide - Fired once the popup has closed.
+ * @event lr-after-hide - Fired once the popup has closed. Not fired after removal.
  * @event lr-expand - Fired when a branch node expands with `{ id, node }`.
  * @event lr-collapse - Fired when a branch node collapses with `{ id, node }`.
  * @event lr-invalid - Cancelable event fired when constraint validation fails.
@@ -334,6 +335,8 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   private openStateGeneration = 0;
   private pendingOpenTransitionStart?: boolean;
   private suppressedOpenLifecycleGeneration?: number;
+  /** Whether listeners last heard `lr-show` rather than `lr-hide`. */
+  private openAnnounced = false;
 
   private readonly popupController = new PopupController({
     host: this,
@@ -646,7 +649,9 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     if (this._open) {
       this._open = false;
       this.removeAttribute('open');
+      if (this.openAnnounced) emitPopupEvent(this, 'lr-hide', false);
     }
+    this.openAnnounced = false;
     super.disconnectedCallback();
   }
 
@@ -843,7 +848,15 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       return;
     }
     this.applyOpenState(false);
-    this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
+    const generation = this.openStateGeneration;
+    this.suppressedOpenLifecycleGeneration = generation;
+    if (!this.openAnnounced) return;
+    // `lr-show` announced this opening, so its end is reported too. It cannot be vetoed.
+    this.openAnnounced = false;
+    emitPopupEvent(this, 'lr-hide', false);
+    void this.updateComplete.then(() => {
+      if (!this._open && this.isConnected && this.openStateGeneration === generation) emitPopupEvent(this, 'lr-after-hide', false);
+    });
   }
 
   private announceOpenTransition(changed: PropertyValues): void {
@@ -864,6 +877,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     }
     const opening = this._open;
     if (!this.isConnected) {
+      this.openAnnounced = false;
       if (!opening) emitPopupEvent(this, 'lr-hide', false);
       else this.openVetoed = true;
       return;
@@ -895,6 +909,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     if (this.openVetoed && this.isInteractionBlocked() && !this._open) {
       this.openVetoed = false;
     }
+    if (!this.openVetoed) this.openAnnounced = opening;
   }
 
   private activatePopup(): void {
@@ -937,12 +952,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       void operation.ready.then((positioned) => {
         if (positioned || this.stopPlacement !== operation || !this._open || !this.isConnected) return;
         // The popup stays concealed without a position, so it closes instead of staying open unseen.
-        const generation = this.openStateGeneration + 1;
         this.forceCloseOpenState();
-        emitPopupEvent(this, 'lr-hide', false);
-        void this.updateComplete.then(() => {
-          if (!this._open && this.openStateGeneration === generation) emitPopupEvent(this, 'lr-after-hide', false);
-        });
       });
     }
   }

@@ -1,4 +1,5 @@
 import { requestThenCommit } from '../../../internal/request-commit.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { AllocationObserverController, OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -204,7 +205,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   private readonly openGuard = new VetoWriteGuard();
   private _open = false;
-  private requestingOpen = false;
+  private readonly closeRequest = new ModalOpenRequest();
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
@@ -218,6 +219,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   set open(value: boolean) {
     markVetoGuardWrite(this.openGuard);
     this._open = Boolean(value);
+    this.closeRequest.coalesce(this._open);
   }
 
   /** `'auto'` (default) tracks `overlay-breakpoint` against this element's allocation;
@@ -662,25 +664,29 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    * closes, and leaves focus alone everywhere else.
    */
   close(reason: LyraResponsivePanelCloseReason = 'api'): void {
-    if (this.requestingOpen || !this.open) return;
+    if (this.closeRequest.coalesce(false) || !this.open) return;
     const parent = this.parentNode;
     const document = this.ownerDocument;
     const connected = this.isConnected;
-    this.requestingOpen = true;
+    let accepted = false;
+    let request: Event;
+    this.closeRequest.begin(false);
     try {
-      requestThenCommit({
+      request = requestThenCommit({
         requestDetail: { reason },
         emitRequest: (proposal, init: { cancelable: true }) => this.emit('lr-close-request', proposal, init),
         guard: this.openGuard,
-        commit: () => {
-          if (this.isConnected !== connected || this.parentNode !== parent || this.ownerDocument !== document) return;
-          this.open = false;
-          this.emit('lr-close', { reason });
-        },
+        commit: () => { accepted = true; },
       });
+      // A listener that opened the panel again and then called `close()` asks for this close.
+      if (this.closeRequest.superseded(true)) accepted = !request.defaultPrevented;
     } finally {
-      this.requestingOpen = false;
+      this.closeRequest.finish();
     }
+    if (!accepted || !this.open) return;
+    if (this.isConnected !== connected || this.parentNode !== parent || this.ownerDocument !== document) return;
+    this.open = false;
+    this.emit('lr-close', { reason });
   }
 
   /** Opens either presentation through the same `open` property as a controlled host write. */

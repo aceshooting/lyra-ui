@@ -223,6 +223,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private requestingChange = false;
   /** Set while a listbox that could not be positioned closes, which no listener can veto. */
   private closingUnplaced = false;
+  /** Whether listeners last heard `lr-show` rather than `lr-hide`. */
+  private openAnnounced = false;
+  private announcingHide = false;
   /** Set while an Escape dismissal closes the popup, so the overlay returns focus. */
   private closeRestoresFocus = false;
   /** Set while `handleInput()` opens the popup so the user's live draft is preserved. */
@@ -490,7 +493,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const announced = Boolean(this.options.emitPopup) && this.host.isConnected && this.host.hasUpdated !== false;
     if (announced) {
       const forced = !resolved && (liveDisabled || this.closingUnplaced);
+      this.announcingHide = !resolved;
       const vetoed = this.options.emitPopup!(resolved ? 'lr-show' : 'lr-hide', !forced);
+      this.announcingHide = false;
       // A listener may have moved the state itself, detached the host or disabled it.
       if (vetoed && !forced) {
         this.restoreVetoedOpenAttribute();
@@ -517,6 +522,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       this.deactivateOverlay(restoreFocus);
     }
     this._open = resolved;
+    this.openAnnounced = resolved && announced;
     if (resolved) {
       this.setListboxHidden(false);
       if (this.closedMode) {
@@ -953,6 +959,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   disconnected(): void {
+    // Removal ends an opening that `lr-show` announced. Nothing can veto it.
+    if (this.openAnnounced && !this.announcingHide) this.options.emitPopup?.('lr-hide', false);
+    this.openAnnounced = false;
     this.afterHidePending = false;
     this.popupController.cancel();
     this.typeBuffer.clear();

@@ -359,7 +359,7 @@ export class MultiSplitCollapseController {
   noteRequestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (
       this.toggleProposalDepth > 0 &&
-      ((name === 'open' && oldValue !== this.host.open) ||
+      (name === 'open' ||
         (name === 'collapse' && oldValue !== this.host.collapse) ||
         (name === 'collapseState' && oldValue !== this.collapseState))
     ) {

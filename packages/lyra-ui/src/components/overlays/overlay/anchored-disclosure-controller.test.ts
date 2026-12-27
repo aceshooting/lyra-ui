@@ -19,6 +19,7 @@ class DisclosureProbe extends LyraElement {
   readonly disclosure = new AnchoredDisclosureController({
     host: this,
     isOpen: () => this.open,
+    mustClose: () => false,
     setOpen: (next) => { this.open = next; if (next) this.popupHidden = false; },
     emit: (name, cancelable) => {
       this.log.push(name);

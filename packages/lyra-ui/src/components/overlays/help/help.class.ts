@@ -175,6 +175,8 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     }
   }
 
+  /** The latest request. One that waits for the first render runs only while it is still the latest. */
+  private latestRequest?: boolean;
   private _open = false;
   /** Whether the explanation popover is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
    * @default false */
@@ -185,6 +187,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && !this._disabled;
+    this.latestRequest = normalized;
     if (normalized === this.open) {
       // A refused attribute write leaves no property change for Lit to reflect.
       if (next && !normalized) this.toggleAttribute('open', false);
@@ -219,6 +222,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   override disconnectedCallback(): void {
     this.stopLibrarySubscription?.();
     this.stopLibrarySubscription = undefined;
+    this.latestRequest = undefined;
     super.disconnectedCallback();
   }
 
@@ -233,6 +237,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   /** Programmatically open the explanation popover and resolve after `lr-after-show`. */
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     if (this._disabled) return Promise.resolve();
+    this.latestRequest = true;
     const popover = this.popoverEl;
     if (popover?.hasUpdated) {
       const pending = popover.show(options);
@@ -250,7 +255,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     const popover = this.popoverEl;
     if (!this.isConnected || this._disabled || !popover) return;
     await popover.updateComplete;
-    if (!this.isConnected || this._disabled) return;
+    if (!this.isConnected || this._disabled || this.latestRequest === false) return;
     const pending = popover.show(options);
     this.syncOpenFromPopover();
     await pending;
@@ -259,6 +264,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
 
   /** Programmatically close the explanation popover and resolve after `lr-after-hide`. */
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
+    this.latestRequest = false;
     const popover = this.popoverEl;
     if (popover?.hasUpdated) {
       const pending = popover.hide(options);
@@ -284,6 +290,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     const popover = this.popoverEl;
     if (!popover) return;
     await popover.updateComplete;
+    if (this.latestRequest) return;
     const pending = popover.hide(options);
     this.syncOpenFromPopover();
     await pending;

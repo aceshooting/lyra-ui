@@ -10,6 +10,8 @@ export interface AnchoredDisclosureOptions {
   host: HTMLElement & ReactiveControllerHost;
   /** The host's committed open state. */
   isOpen: () => boolean;
+  /** Whether the host may not be open, for example while disabled. No listener can keep it open. */
+  mustClose: () => boolean;
   /** Writes the host's open state (and whatever else rides on it). */
   setOpen: (next: boolean) => void;
   /** Dispatches a lifecycle event; returns whether a listener cancelled it. */
@@ -54,7 +56,7 @@ export class AnchoredDisclosureController implements ReactiveController {
   }
 
   /** Whether `lr-show` or `lr-hide` is being dispatched. A pointer or focus interaction that a
-   *  listener causes meanwhile is not a request to reverse the transition. */
+   *  listener causes meanwhile, such as focus returning to the trigger, does not ask to open. */
   get requesting(): boolean {
     return this.preflight.active;
   }
@@ -77,10 +79,11 @@ export class AnchoredDisclosureController implements ReactiveController {
     return this.gate.request(true, () => {
       const wasConnected = host.isConnected;
       const ownerDocument = host.ownerDocument;
-      const abandoned = (): boolean =>
-        this.preflight.superseded(true) || this.leftOriginDocument(wasConnected, ownerDocument);
       this.preflight.begin(true);
-      const refused = this.options.emit('lr-show', true) || abandoned() || refuse?.() === true || abandoned();
+      const allowed = (prevented: boolean): boolean =>
+        this.preflight.commits(true, prevented, this.options.mustClose()) &&
+        !this.leftOriginDocument(wasConnected, ownerDocument);
+      const refused = !allowed(this.options.emit('lr-show', true)) || refuse?.() === true || !allowed(false);
       this.preflight.finish();
       if (refused) {
         this.syncOpenAttribute();
@@ -103,7 +106,8 @@ export class AnchoredDisclosureController implements ReactiveController {
       const wasConnected = host.isConnected;
       const ownerDocument = host.ownerDocument;
       this.preflight.begin(false);
-      const refused = this.options.emit('lr-hide', true) || this.preflight.superseded(false);
+      const prevented = this.options.emit('lr-hide', !this.options.mustClose());
+      const refused = !this.preflight.commits(false, prevented, this.options.mustClose());
       this.preflight.finish();
       if (refused) {
         this.syncOpenAttribute();

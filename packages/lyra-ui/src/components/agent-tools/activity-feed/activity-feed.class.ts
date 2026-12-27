@@ -9,6 +9,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraVariant, type LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
@@ -258,6 +259,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   })
   follow = true;
 
+  private readonly expandedWrites = new VetoWriteGuard();
   /** Body visibility. Never self-mutated on `mode` changes — a host wanting the finished feed
    *  collapsed sets `mode="post-hoc"` and `expanded=false` together. */
   @property({ type: Boolean, reflect: true }) expanded = false;
@@ -506,6 +508,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   private explicitRowRefresh = false;
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'expanded') markVetoGuardWrite(this.expandedWrites);
     if (args[0] === undefined) this.explicitRowRefresh = true;
     super.requestUpdate(...args);
   }
@@ -785,7 +788,10 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     if (!this.isConnected) return;
     const expanded = !this.expanded;
     const generation = this.ownerRealmGeneration;
+    const mark = this.expandedWrites.open();
     if (this.emit('lr-toggle-request', { expanded }, { cancelable: true }).defaultPrevented) return;
+    // A listener that wrote `expanded`, also with its current value, has answered the request.
+    if (this.expandedWrites.touchedSince(mark)) return;
     if (this.ownerRealmGeneration !== generation || this.expanded === expanded) return;
     this.expanded = expanded;
     this.emit('lr-toggle', { expanded });
