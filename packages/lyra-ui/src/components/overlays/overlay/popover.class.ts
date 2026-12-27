@@ -39,7 +39,7 @@ import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-fra
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { virtualAnchorFromRect } from '../../../internal/positioner-geometry.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { captureOpeningFocus } from '../../../internal/active-element.js';
 import {
   declaredDefaultConverter,
   omittedEmptyStringConverter,
@@ -1180,7 +1180,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private setOpen(next: boolean): void {
     if (this._open === next) return;
     const old = this._open;
-    this.openingFocus = next ? captureFocusContinuity(this) : undefined;
+    this.openingFocus = next ? captureOpeningFocus(this) : undefined;
     this._open = next;
     this.peers.syncMembership();
     setCustomState(this.popoverInternals, 'open', next);

@@ -150,6 +150,26 @@ export function captureFocusContinuity(host: Element): () => boolean {
   };
 }
 
+/** When the overlay stack last moved the focus to an element, counted in moves. */
+const overlayFocusMoves = /* @__PURE__ */ new WeakMap<Element, number>();
+let overlayFocusMove = 0;
+
+export function recordOverlayFocus(target: Element): void {
+  overlayFocusMoves.set(target, ++overlayFocusMove);
+}
+
+/** {@link captureFocusContinuity} for a popup that is opening. A focus move that another overlay makes
+ *  meanwhile, for its own autofocus or its return, is no choice of the user and does not count. */
+export function captureOpeningFocus(host: Element): () => boolean {
+  const unchanged = captureFocusContinuity(host);
+  const start = overlayFocusMove;
+  return () => {
+    if (unchanged()) return true;
+    const active = host.isConnected ? activeFocusFromHost(host) : null;
+    return active !== null && (overlayFocusMoves.get(active) ?? 0) > start;
+  };
+}
+
 /**
  * True when some prototype between `host`'s own class and `HTMLElement.prototype` already declares
  * its own `autofocus` accessor -- i.e. the component already manages the attribute itself (a

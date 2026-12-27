@@ -6,7 +6,7 @@ import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureOpeningFocus, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -535,7 +535,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     this.draftGranularity = this.resolveDraftGranularity(current?.granularity);
     const bounds = this.reportedBounds;
     this.customDraft = bounds ? `${bounds.start}/${bounds.end}` : '';
-    this.openingFocus = captureFocusContinuity(this);
+    this.openingFocus = captureOpeningFocus(this);
     this.open = true;
   }
 

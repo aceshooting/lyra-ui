@@ -37,7 +37,7 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureOpeningFocus, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { eyeIcon } from '../../../internal/icons.js';
@@ -607,7 +607,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       this.hadFocusInPanel = false;
       this.escapeClosing = false;
     }
-    this.openingFocus = next ? captureFocusContinuity(this) : undefined;
+    this.openingFocus = next ? captureOpeningFocus(this) : undefined;
     this._open = next;
     this.requestUpdate('open', old);
   }

@@ -2,7 +2,7 @@ import { scheduleFrameOrHidden } from './owner-animation-frame.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal } from './native-modal-context.js';
 import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
-import { activeFocusFromHost, deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost, deepActiveElementIn, recordOverlayFocus } from './active-element.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -186,7 +186,9 @@ function tryFocus(target: HTMLElement | null, available = false): boolean {
   if (!target || !(available || isComposedFocusAvailable(target))) return false;
   target.focus();
   const active = activeFocusFromHost(target);
-  return active === target || composedContains(target, active);
+  if (!active || !composedContains(target, active)) return false;
+  recordOverlayFocus(active);
+  return true;
 }
 
 /** Focuses the first of `targets`, just collected as available, that takes focus. A failed attempt
@@ -1090,7 +1092,12 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
     },
     focusAutofocus: () => {
       const panel = entry.options.panel();
-      if (!panel || !mayTakeFocus(entry) || entryContainsFocus(entry, panel) || focusOwnedAbove(entry, panel)) return false;
+      if (!panel || !mayTakeFocus(entry) || focusOwnedAbove(entry, panel)) return false;
+      if (entryContainsFocus(entry, panel)) {
+        // A native dialog has already moved the focus to its autofocus control.
+        recordOverlayFocus(activeFocusFromHost(panel)!);
+        return false;
+      }
       const candidates = collectAutofocusElements(panel);
       if (focusAutofocusTarget(panel, candidates)) return true;
       retryPendingAutofocus(entry, panel, candidates, false);

@@ -244,8 +244,11 @@ class DeferredFocusReturn {
       const active = activeFocusFromHost(host);
       movedOn ||= active !== null && active !== landed && active !== doc.body && !isStranded(active);
     };
-    doc.addEventListener('focusin', onFocusIn, true);
-    const stopWatching = (): void => { doc.removeEventListener('focusin', onFocusIn, true); };
+    // A move between two controls of one shadow root is not reported outside that root.
+    const roots: Node[] = [];
+    for (let node: Element | undefined = host; node; node = (roots.at(-1) as Partial<ShadowRoot>).host) roots.push(node.getRootNode());
+    for (const root of roots) root.addEventListener('focusin', onFocusIn, true);
+    const stopWatching = (): void => { for (const root of roots) root.removeEventListener('focusin', onFocusIn, true); };
     this.stopWatching = stopWatching;
     const claimed = focusClaims(doc);
     const surviveDisconnect = request.surviveDisconnect === true;

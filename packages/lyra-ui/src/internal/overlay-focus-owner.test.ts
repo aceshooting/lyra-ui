@@ -256,6 +256,22 @@ describe('which overlay owns the focus', () => {
     expect(focused()).to.equal('body');
   });
 
+  for (const mode of ['open', 'closed'] as const) {
+    it(`a control in the same ${mode} shadow root that had the focus since stops the return`, async () => {
+      const app = await fixture<HTMLDivElement>(html`<div></div>`);
+      const root = app.attachShadow({ mode });
+      root.innerHTML = '<button id="opener">A</button><button id="fallback">B</button><button id="other">C</button><section id="closed"></section>';
+      const get = (id: string): HTMLElement => root.getElementById(id)!;
+      get('fallback').focus();
+      const host = Object.assign(get('closed'), { updateComplete: Promise.resolve(true) });
+      scheduleDeferredFocusReturn({ host, candidates: () => [get('opener')], landedIsFallback: true });
+      get('other').focus();
+      get('other').remove();
+      await twoFrames();
+      expect(root.activeElement === null).to.equal(true);
+    });
+  }
+
   it('a return that survives the removal of its host reaches the control beside a removed opener', async () => {
     const host = await deferred();
     byId('opener').focus();
