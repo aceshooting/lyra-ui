@@ -7,7 +7,7 @@ import { strFromU8 } from 'fflate';
 import { chromium, firefox, webkit } from 'playwright';
 import { buildFixture, serveFixture } from './lib/browser-fixture.mjs';
 import { prepareBrowserOutputPaths } from './lib/browser-output.mjs';
-import { addCoverage, assertNoAxeViolations, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
+import { addCoverage, assertNoAxeViolations, collectPageErrors, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
 import { contractSuites } from './xlsx-contracts-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -915,8 +915,7 @@ async function runBrowser(name, url) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', bypassCSP: false });
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+    collectPageErrors(page, errors);
     // Before the page's own policy applies to it.
     await context.addInitScript({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
     const measured = process.env.DOCX_COVERAGE === '1' && name === 'chromium';

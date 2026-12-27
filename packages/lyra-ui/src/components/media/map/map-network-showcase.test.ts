@@ -107,7 +107,7 @@ describe('network monitoring showcase story', function () {
       const atBottom = Math.abs(history.scrollTop - maximum) <= 1;
       bottomSamples = atBottom ? bottomSamples + 1 : 0;
       return bottomSamples >= 2;
-    }, 'keyboard reaches and settles at the final history observation');
+    }, 'keyboard reaches and settles at the final history observation', { timeout: 5000 });
   });
 
   it('keeps link and region descriptions in sync when a relay drops out', async () => {

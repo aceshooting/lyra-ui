@@ -6,7 +6,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { chromium, firefox, webkit } from 'playwright';
 import { buildFixture, serveFixture } from '../scripts/lib/browser-fixture.mjs';
 import { prepareBrowserOutputPaths } from '../scripts/lib/browser-output.mjs';
-import { addCoverage, paints } from '../scripts/lib/harness.mjs';
+import { addCoverage, collectPageErrors, paints } from '../scripts/lib/harness.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
@@ -559,8 +559,7 @@ async function runBrowser(name, url) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', bypassCSP: false });
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+    collectPageErrors(page, errors);
     const measured = process.env.DOCX_COVERAGE === '1' && name === 'chromium';
     if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await page.goto(url, { waitUntil: 'domcontentloaded' });

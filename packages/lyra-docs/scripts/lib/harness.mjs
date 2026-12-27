@@ -98,3 +98,14 @@ export async function addCoverage(root, folder, entries) {
   });
   await writeFile(file, `${JSON.stringify([...JSON.parse(await readFile(file, 'utf8')), ...moved])}\n`);
 }
+
+/** Collects what a page throws and logs as an error or a warning. Firefox's performance hint about
+ *  effects that follow a scroll is no fault: the fixed headers of a grid do that, and whether the hint
+ *  appears depends on timing. */
+export function collectPageErrors(page, errors) {
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (!['error', 'warning'].includes(message.type()) || message.text().includes('scroll-linked positioning effect')) return;
+    errors.push(message.text());
+  });
+}
