@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit';
-import { isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
+import { closestOf, matchesOf } from '../../../internal/safe-dom-read.js';
+import { isElementNode, isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -126,12 +127,11 @@ export class TableNavigation<T> {
 
   /** Capture focus before keyed DOM moves. Nested controls and persistent editors own their focus
    * recovery. */
-  #captureRovingFocus(changed: PropertyValues): void {
+  #captureRovingFocus(changed: PropertyValues, active: Element | null): void {
     this.#rovingFocusSnapshot = null;
-    const active = shadowFocusTarget(this.host);
     if (!isHtmlElement(active)) return;
 
-    if (changed.has('columns') && active.matches(HEADER_CELL_SELECTOR)) {
+    if (changed.has('columns') && matchesOf(active, HEADER_CELL_SELECTOR)) {
       const headers = this.visibleHeaders();
       const key = active.dataset['colKey'];
       const index = headers.indexOf(active);
@@ -142,9 +142,9 @@ export class TableNavigation<T> {
     }
 
     if (!this.view.rowsChanged(changed)) return;
-    const cell = active.matches(BODY_CELL_SELECTOR) ? active : null;
+    const cell = matchesOf(active, BODY_CELL_SELECTOR) ? active : null;
     const row = cell ? (cell.parentNode as Element | null) : active;
-    if (!row?.matches?.('tbody tr[data-row-key]')) return;
+    if (!row || !matchesOf(row, 'tbody tr[data-row-key]')) return;
     const renderedRows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
     const key = (row as HTMLElement).dataset['rowKey'];
     const index = renderedRows.indexOf(row as HTMLElement);
@@ -371,18 +371,20 @@ export class TableNavigation<T> {
   }
 
   onClick = (e: MouseEvent): void => {
-    const target = e.target as HTMLElement;
+    const target = e.target;
+    if (!isElementNode(target)) return;
     const table = e.currentTarget as HTMLElement;
     // Nested controls own clicks. Passive cell content still activates its row.
     if (eventInteractiveTarget(e, table)) return;
-    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
+    const th = closestOf(target, HEADER_CELL_SELECTOR) as HTMLElement | null;
     if (th) return this.actions.activateColumn(th.dataset['colKey']!);
-    const tr = target.closest('[data-row-key]') as HTMLElement | null;
+    const tr = closestOf(target, '[data-row-key]') as HTMLElement | null;
     if (tr) this.actions.activateRow(tr.dataset['rowKey']!);
   };
 
   onKeyDown = (e: KeyboardEvent): void => {
-    const target = e.target as HTMLElement;
+    const target = e.target;
+    if (!isElementNode(target)) return;
     const table = e.currentTarget as HTMLElement;
     // Let nested controls handle Enter and Space.
     if (eventInteractiveTarget(e, table)) return;
@@ -390,9 +392,9 @@ export class TableNavigation<T> {
     if (shouldIgnoreNavigationKey(e)) return;
     // A held Enter/Space/F2 activates once; held arrows and paging keys keep moving focus.
     if (isRepeatedActivationKey(e) && (e.key === 'Enter' || e.key === ' ' || e.key === 'F2')) return;
-    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
+    const th = closestOf(target, HEADER_CELL_SELECTOR) as HTMLElement | null;
     if (th) return this.#onHeaderKeyDown(e, th);
-    const tr = target.closest('[data-row-key]') as HTMLElement | null;
+    const tr = closestOf(target, '[data-row-key]') as HTMLElement | null;
     if (tr) this.#onRowKeyDown(e, tr);
   };
 
@@ -449,8 +451,9 @@ export class TableNavigation<T> {
 
   /** Only a focusable double-click cell itself can own an edit key, never its descendants. */
   #editableCellFor(target: HTMLElement): { element: HTMLElement; columnKey: string } | null {
+    if (!matchesOf(target, BODY_CELL_SELECTOR)) return null;
     const columnKey = target.dataset['colKey'];
-    if (!target.matches(BODY_CELL_SELECTOR) || columnKey === undefined) return null;
+    if (columnKey === undefined) return null;
     return normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'double-click'
       ? { element: target, columnKey }
       : null;
@@ -547,8 +550,9 @@ export class TableNavigation<T> {
 
   beforeUpdate(changed: PropertyValues): void {
     if (!this.host.renderRoot) return;
+    let gridFocus = shadowFocusTarget(this.host);
     if ((changed.has('loading') || changed.has('loadingAppearance')) && this.actions.retainsRowsDuringLoad() &&
-        shadowFocusTarget(this.host)?.closest('tbody')) {
+        gridFocus && closestOf(gridFocus, 'tbody')) {
       const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
       // Focusing a priority-hidden header would drop focus to the document.
       const headers = this.visibleHeaders();
@@ -557,12 +561,12 @@ export class TableNavigation<T> {
       if (target === grid && grid) grid.tabIndex = -1;
       else if (target?.dataset['colKey']) this.activeColKey = target.dataset['colKey'];
       target?.focus({ preventScroll: true });
+      gridFocus = shadowFocusTarget(this.host);
     }
-    const gridFocus = shadowFocusTarget(this.host);
     const moreButton = this.host.renderRoot.querySelector<HTMLElement>('[part="more-button"]');
     const moreButtonFocused = moreButton !== null && gridFocus === moreButton;
     this.#gridFocusBeforeUpdate =
-      this.view.rowsChanged(changed) && (gridFocus?.closest('[role="grid"]') || moreButtonFocused)
+      this.view.rowsChanged(changed) && ((gridFocus && closestOf(gridFocus, '[role="grid"]')) || moreButtonFocused)
         ? gridFocus : null;
     if (moreButtonFocused && this.view.rowsChanged(changed) && this.host.hasMore) {
       this.#morePreAppendTokens ??= new Set(this.view.rowsByKey.keys());
@@ -579,6 +583,6 @@ export class TableNavigation<T> {
       this.#moreButtonFocusSnapshot = null;
       if (!this.host.hasMore) this.#morePreAppendTokens = null;
     }
-    this.#captureRovingFocus(changed);
+    this.#captureRovingFocus(changed, gridFocus);
   }
 }

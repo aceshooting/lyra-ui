@@ -10,7 +10,7 @@ import { sinkTexts } from '../../test/announcements.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 
 interface SourceHost { gate: { registerElements: () => Promise<unknown> } }
-type Host = HTMLElement & { treeSource: unknown; updateComplete: Promise<boolean>; sourceHost: SourceHost; treeSourceHost?: SourceHost };
+type Host = HTMLElement & { requestUpdate(): void; treeSource: unknown; updateComplete: Promise<boolean>; sourceHost: SourceHost; treeSourceHost?: SourceHost };
 const source = () => ({ revision: 1, async project() {
   return { state: '1', total: 0, summary: {}, rows: { count: 0, itemAt: () => undefined, keyAt: () => undefined, indexOfKey: () => -1 } };
 } });
@@ -41,6 +41,13 @@ describe('a hierarchy source whose code cannot be loaded', () => {
         parent.append(host);
         await waitUntil(() => attempts === 3, 'a reconnection asks again');
         await waitUntil(() => error() !== null, 'the notice is back');
+        host.requestUpdate();
+        await waitUntil(() => attempts === 4, 'an explicit reload asks again');
+        await host.updateComplete;
+        host.treeSource = source();
+        await waitUntil(() => attempts === 5, 'a new source asks again');
+        await host.updateComplete;
+        await waitUntil(() => error() !== null, 'the new failure is visible');
       });
       gate.registerElements = register;
       error()!.querySelector('button')!.click();

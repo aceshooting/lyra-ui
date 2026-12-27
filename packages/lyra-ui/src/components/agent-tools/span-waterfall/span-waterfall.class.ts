@@ -391,8 +391,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.renderRoot?.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.sortedCacheTruncated;
-    // Disconnect invalidates the listeners captured by the previous legacy render.
-    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion', null);
+    // Rebind legacy listeners or retry source code that never loaded before disconnect.
+    if (this.hasUpdated && (this.treeSource === undefined || !this.sourceHost.runtime)) this.requestUpdate('sourceVersion', null);
     if (this.hasUpdated) {
       this.observeAxis();
       this.fitAxisLabelsWhenStale();

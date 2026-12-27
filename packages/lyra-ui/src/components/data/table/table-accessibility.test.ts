@@ -509,6 +509,30 @@ it('leaves a non-blank header label without an aria-label when ariaLabel is unse
   expect(th.textContent?.trim()).to.equal('Name');
 });
 
+it('handles forms with controls named after DOM members in cells and expanded content', async () => {
+  const content = (row: Row) => html`<form tabindex="-1">
+    <input name="matches"><input name="closest"><input name="getAttribute"><span>${row.name}</span>
+  </form>`;
+  const withForm: TableColumn<Row>[] = [{ key: 'name', label: 'Name', cell: content }];
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${withForm} .rows=${rows}
+    .rowKey=${(row: Row) => row.id} .expandedContent=${content} .expandedRowKeys=${['a']}></lr-table>`);
+  let activated = 0;
+  el.addEventListener('lr-row-activate', () => activated++);
+  for (const part of ['cell', 'expanded-cell']) {
+    const form = el.shadowRoot!.querySelector<HTMLFormElement>(`[part~="${part}"] form`)!;
+    await focusByKeyboard(form);
+    const label = form.querySelector('span')!;
+    for (const target of [label, form]) {
+      target.click();
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    }
+    form.querySelector('input')!.click();
+    // Only the two passive targets in the ordinary cell activate a row by click or key.
+    expect(activated, part).to.equal(4);
+  }
+});
+
 it('keeps passive custom-element content inside the row activation surface', async () => {
   const passiveColumns: TableColumn<Row>[] = [
     {

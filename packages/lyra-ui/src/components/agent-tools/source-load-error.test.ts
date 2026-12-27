@@ -7,7 +7,7 @@ import { __resetHierarchySourceRuntimeForTesting } from '../../internal/lazy-hie
 import { sinkTexts } from '../../../test/announcements.js';
 import { captureConsoleWarnings } from '../../../test/expected-dev-warnings.js';
 
-type Host = HTMLElement & { treeSource: unknown; updateComplete: Promise<boolean> };
+type Host = HTMLElement & { requestUpdate(): void; treeSource: unknown; updateComplete: Promise<boolean> };
 const source = { revision: 1, async project() {
   return { state: '1', total: 0, summary: {}, rows: { count: 0, itemAt: () => undefined, keyAt: () => undefined, indexOfKey: () => -1 } };
 } };
@@ -34,6 +34,19 @@ describe('a tree source whose code cannot be loaded', () => {
         await waitUntil(() => attempts === 2, 'a second attempt');
         await host.updateComplete;
         expect(retry().isConnected, 'the button stays while it fails').to.equal(true);
+        host.requestUpdate();
+        await waitUntil(() => attempts === 3, 'an explicit reload asks again');
+        await host.updateComplete;
+        host.treeSource = { ...source, revision: 2 };
+        await waitUntil(() => attempts === 4, 'a new source asks again');
+        await host.updateComplete;
+        await waitUntil(() => error() !== null, 'the new failure is visible');
+        const parent = host.parentNode!;
+        host.remove();
+        parent.append(host);
+        await waitUntil(() => attempts === 5, 'a reconnection asks again');
+        await host.updateComplete;
+        await waitUntil(() => error() !== null, 'the failure is visible again');
       });
       gate.registerElements = register;
       retry().click();

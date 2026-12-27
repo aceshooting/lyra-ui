@@ -296,7 +296,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   /** `focusDay` is the visible day index of the segment keyboard focus follows while picked up. */
   @state() private preview?: SchedulerPreview;
   @state() private pending: readonly SchedulerProposal[] = [];
-  @state() private cursor?: SchedulerCursor;
+  /** Remembering the tab stop already on screen needs no render, even when it was clamped. */
+  private cursor?: SchedulerCursor;
   /** The all-day row shows every lane instead of collapsing extra lanes behind "+N more". */
   @state() private allDayExpanded = false;
   /** The allocation is below the collapse threshold, so the day headers act as toggles. */
@@ -739,7 +740,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (this.cursor) {
       const [rangeStart, rangeEnd] = this.range;
       const slot = this.nearestOpenRow(day, this.cursor.slot, Math.ceil((rangeEnd - rangeStart) / this.gridMinutes));
-      this.cursor = slot === this.cursor.slot ? { ...this.cursor, day } : { day, slot, anchor: slot };
+      this.moveCursor(slot === this.cursor.slot ? { ...this.cursor, day } : { day, slot, anchor: slot });
     }
     this.emit('lr-date-select', { date: dayToIso(day) });
   }
@@ -976,6 +977,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     else if (event.type === 'keyup') this.onEventKeyUp(event as KeyboardEvent);
   };
 
+  private moveCursor(next: SchedulerCursor): void {
+    const previous = this.cursor;
+    this.cursor = next;
+    this.requestUpdate('cursor', previous);
+  }
+
   private readonly onDelegatedSlotFocusIn = (event: FocusEvent): void => {
     const target = event.target;
     if (!isElementNode(target) || target.getAttribute('role') !== 'gridcell' || target.getAttribute('aria-disabled') === 'true') return;
@@ -983,9 +990,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const slot = Number((target as HTMLElement).dataset['slot']);
     if (!Number.isInteger(day) || !Number.isInteger(slot)) return;
     const cursor = this.shownCursor();
-    if (cursor.day !== day || cursor.slot !== slot) this.cursor = { day, slot, anchor: slot };
-    // Focus on the tab stop chooses it. A stored cursor that already is it stays the same object, so
-    // focus repair after a render asks for no update.
+    if (cursor.day !== day || cursor.slot !== slot) this.moveCursor({ day, slot, anchor: slot });
     else if (this.cursor) this.cursor = cursor;
   };
 
@@ -1080,7 +1085,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
     event.preventDefault();
     const keepFocus = captureFocusContinuity(this);
-    this.cursor = { day, slot, anchor };
+    this.moveCursor({ day, slot, anchor });
     this.activeDay = day;
     this.scheduleAfterUpdate(() => {
       if (keepFocus()) this.renderRoot.querySelector<HTMLElement>(`[part~="slot"][data-day="${day}"][data-slot="${slot}"]`)?.focus();

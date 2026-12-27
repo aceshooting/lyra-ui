@@ -535,7 +535,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.renderRoot?.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.renderedProjectionTruncated;
-    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion', null);
+    if (this.hasUpdated && (this.treeSource === undefined || !this.sourceHost.runtime)) this.requestUpdate('sourceVersion', null);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {

@@ -1,3 +1,5 @@
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { attributeOf, closestOf } from '../../../internal/safe-dom-read.js';
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { tag } from '../../../internal/prefix.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -277,13 +279,16 @@ export class TableEditing<T> {
 
   /** Track only persistent editors. Their nodes can move between renders. */
   onFocusIn = (event: FocusEvent): void => {
-    const target = event.target as HTMLElement | null;
-    const cell = target?.closest?.(BODY_CELL_SELECTOR) as HTMLElement | null;
-    const row = target?.closest?.('[data-row-key]') as HTMLElement | null;
+    const target = event.target;
+    if (!isElementNode(target) || attributeOf(target, 'part') !== 'cell-editor') {
+      this.#focusedEditorCell = null;
+      return;
+    }
+    const cell = closestOf(target, BODY_CELL_SELECTOR) as HTMLElement | null;
+    const row = closestOf(target, '[data-row-key]') as HTMLElement | null;
     const columnKey = cell?.dataset['colKey'];
     const rowKey = row?.dataset['rowKey'];
     this.#focusedEditorCell =
-      target?.getAttribute('part') === 'cell-editor' &&
       columnKey !== undefined &&
       rowKey !== undefined &&
       normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always'
@@ -323,11 +328,12 @@ export class TableEditing<T> {
   };
 
   onTableDoubleClick = (event: MouseEvent): void => {
-    const target = event.target as HTMLElement;
+    const target = event.target;
+    if (!isElementNode(target)) return;
     const table = event.currentTarget as HTMLElement;
     if (eventInteractiveTarget(event, table)) return;
-    const cell = target.closest('[part="cell"][data-col-key]') as HTMLElement | null;
-    const row = target.closest('[data-row-key]') as HTMLElement | null;
+    const cell = closestOf(target, '[part="cell"][data-col-key]') as HTMLElement | null;
+    const row = closestOf(target, '[data-row-key]') as HTMLElement | null;
     if (cell && row?.dataset['rowKey'] && cell.dataset['colKey']) {
       this.startEditing(row.dataset['rowKey'], cell.dataset['colKey']);
     }

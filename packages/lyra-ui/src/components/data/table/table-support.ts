@@ -1,3 +1,5 @@
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { getRootNodeOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
@@ -1034,15 +1036,6 @@ export function createRowFilterMatcher(
   };
 }
 
-/** Returns an Element across owner-document realms without relying on the current global's
- * `Element` constructor. */
-function asElement(value: EventTarget): Element | null {
-  if (typeof value !== 'object' || !('nodeType' in value) || value.nodeType !== 1 || !('matches' in value)) {
-    return null;
-  }
-  return value as Element;
-}
-
 /** The first genuinely interactive entry in a delegated event's composed path. Open-shadow
  * custom controls expose their native/role/tabindex owner through this path, while a passive
  * custom element remains part of the row's activation surface. An opaque closed-shadow control
@@ -1053,15 +1046,14 @@ function asElement(value: EventTarget): Element | null {
  * `NESTED_INTERACTIVE_SELECTOR`'s `[tabindex]:not([tabindex="-1"])` clause for free, so it never needs an
  * exclusion entry here the way `[data-row-key]`/`th[data-col-key]` do. */
 export function eventInteractiveTarget(event: Event, boundary: HTMLElement): Element | null {
-  for (const value of event.composedPath()) {
-    if (value === boundary) break;
-    const element = asElement(value);
-    if (element === null) continue;
-    if (element.matches('[data-table-interactive]')) return element;
+  for (const element of event.composedPath()) {
+    if (element === boundary) break;
+    if (!isElementNode(element)) continue;
+    if (matchesOf(element, '[data-table-interactive]')) return element;
     // A nested grid (another table's or grid's own rows, cells and keys) handles its own events.
-    if (element.matches('[role="grid"], [role="treegrid"]')) return element;
-    if (element.matches(NESTED_INTERACTIVE_SELECTOR) &&
-      !(element.matches('[data-row-key], th[data-col-key]') && element.getRootNode() === boundary.getRootNode())) {
+    if (matchesOf(element, '[role="grid"], [role="treegrid"]')) return element;
+    if (matchesOf(element, NESTED_INTERACTIVE_SELECTOR) &&
+      !(matchesOf(element, '[data-row-key], th[data-col-key]') && getRootNodeOf(element) === getRootNodeOf(boundary))) {
       return element;
     }
   }

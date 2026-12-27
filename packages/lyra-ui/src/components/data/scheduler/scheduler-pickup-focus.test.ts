@@ -23,6 +23,26 @@ const eventButton = (el: LyraScheduler, id: string) => el.shadowRoot!.querySelec
 const activeKey = (el: LyraScheduler) => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['eventKey'];
 
 describe('<lr-scheduler> keyboard pick-up focus', () => {
+  for (const change of ['a shorter day', 'a new week']) it(`repairs focus in one update when a picked-up event disappears with ${change}`, async () => {
+    const el = await mount();
+    const slot = () => el.shadowRoot!.querySelector<HTMLElement>('[part~="slot"][tabindex="0"]')!;
+    const late = el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="slot"]');
+    await focusByKeyboard(late[late.length - 1]!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === slot()).to.equal(true);
+    const previous = Number(slot().dataset['slot']);
+    await focusByKeyboard(eventButton(el, 'standup'));
+    await sendKeys({ press: 'Space' });
+    await waitUntil(() => eventButton(el, 'standup').dataset['preview'] === 'true');
+    if (change === 'a shorter day') el.dayEndHour = 12;
+    else el.viewDate = '2026-03-18';
+    el.events = [];
+    const settled = await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === slot()).to.equal(true);
+    expect(Number(slot().dataset['slot'])).to.be.lessThan(previous);
+    expect(settled, 'focus repair requested another update').to.equal(true);
+  });
+
   for (const [key, dayIndex, start] of [
     ['ArrowRight', '2', '2026-03-11T09:00:00.000Z'],
     ['ArrowLeft', '0', '2026-03-09T09:00:00.000Z'],
