@@ -420,37 +420,37 @@ test('merge fails closed when any raw coverage, junit, or shard manifest is abse
     await unlink(join(coverageShardDirectory(fixture, 2), 'coverage-final.json'));
     assert.throws(
       () => mergeCoverageReports(inventory, { coverageDirectory: fixture }),
-      /shard 2\/8.*coverage-final\.json/iu,
+      /shard 2\/10.*coverage-final\.json/iu,
     );
 
     await writeShardFixture(fixture, 2);
     await unlink(join(coverageShardDirectory(fixture, COVERAGE_SHARD_TOTAL), 'junit.xml'));
     assert.throws(
       () => mergeCoverageReports(inventory, { coverageDirectory: fixture }),
-      /shard 8\/8.*junit\.xml/iu,
+      /shard 10\/10.*junit\.xml/iu,
     );
 
     await writeShardFixture(fixture, COVERAGE_SHARD_TOTAL);
     await unlink(join(coverageShardDirectory(fixture, 3), 'test-files.json'));
     assert.throws(
       () => mergeCoverageReports(inventory, { coverageDirectory: fixture }),
-      /shard 3\/8.*test-files\.json/iu,
+      /shard 3\/10.*test-files\.json/iu,
     );
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
 });
 
-test('rejects an old five-shard run rather than publishing a partial eight-shard report', async () => {
+test('rejects an old eight-shard run rather than publishing a partial ten-shard report', async () => {
   const fixture = await mkdtemp(join(tmpdir(), 'lyra-coverage-old-shards-'));
   try {
     await writeCompleteFixture(fixture);
-    for (let index = 6; index <= COVERAGE_SHARD_TOTAL; index += 1) {
+    for (let index = 9; index <= COVERAGE_SHARD_TOTAL; index += 1) {
       await rm(coverageShardDirectory(fixture, index), { recursive: true });
     }
     assert.throws(
       () => mergeCoverageReports(inventory, { coverageDirectory: fixture }),
-      /shard 6\/8.*coverage-final\.json/iu,
+      /shard 9\/10.*coverage-final\.json/iu,
     );
     assert.equal(existsSync(join(fixture, 'lcov.info')), false);
     assert.equal(existsSync(join(fixture, 'coverage-summary.json')), false);
@@ -458,7 +458,7 @@ test('rejects an old five-shard run rather than publishing a partial eight-shard
     await writeCompleteFixture(fixture);
     const manifestPath = join(coverageShardDirectory(fixture, 1), 'test-files.json');
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    manifest.shardTotal = 5;
+    manifest.shardTotal = 8;
     await writeFile(manifestPath, `${JSON.stringify(manifest)}\n`);
     assert.throws(
       () => mergeCoverageReports(inventory, { coverageDirectory: fixture }),

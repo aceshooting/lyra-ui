@@ -44,7 +44,7 @@ echo 'DejaVuSans.ttf: "DejaVu Sans" "Book"'
   };
 }
 
-// Ten pages leave three coverage workers for eight shards, so some finish while others still queue.
+// Ten pages leave three coverage workers for ten shards, so some finish while others still queue.
 const SHARD_DELAY = `if [[ "$*" == *'--shard '* ]]; then sleep "0.$(( \${*: -1} % 3 + 1 ))"; fi`;
 
 test('coverage shards that finish while others still queue keep their own results', (t) => {
@@ -53,7 +53,7 @@ test('coverage shards that finish while others still queue keep their own result
   assert.match(passing.output, /3 concurrent coverage shard\(s\)/u);
   assert.match(passing.calls, /test:coverage --merge\n[\s\S]*check:coverage-floors/u);
 
-  for (const shard of [1, 5, 8]) {
+  for (const shard of [1, 5, 10]) {
     const failing = sweepFixture(t, `${SHARD_DELAY}\nif [[ "$*" == *'test:coverage --shard ${shard}' ]]; then exit 9; fi`, { pages: 10 }).run('test.sh');
     assert.equal(failing.status, 1, `shard ${shard}`);
     assert.match(failing.output, /FAIL\s+chromium/u);

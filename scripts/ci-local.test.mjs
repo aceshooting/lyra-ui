@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   blockedJobs, ciJobs, criticalPathRanks, hostCores, jobMatcher, parseCpuMax, pickReady, selectJobs, settleJobProcess, treePids, validateJobs,
 } from './ci-local.mjs';
+import { COVERAGE_SHARD_TOTAL } from '../packages/lyra-ui/scripts/coverage-shard-runner.mjs';
 import { buildLintInventory, readPackageScripts } from '../packages/lyra-ui/scripts/lint-ci-shard.mjs';
 
 const job = (id, extra = {}) => ({ id, cost: 10, cores: 1, needs: [], mutex: [], order: 0, ...extra });
@@ -86,7 +87,7 @@ test('the catalogue is a valid graph that schedules every lint inventory command
   for (const item of buildLintInventory(readPackageScripts())) {
     assert.ok([...commands].some((command) => command.endsWith(` && ${item.command}`)), item.command);
   }
-  for (const shard of [1, 2, 3, 4, 5, 6, 7, 8]) assert.ok(jobs.some(({ id }) => id === `coverage:${shard}`));
+  for (let shard = 1; shard <= COVERAGE_SHARD_TOTAL; shard += 1) assert.ok(jobs.some(({ id }) => id === `coverage:${shard}`));
   assert.equal(jobs.filter(({ id }) => id.startsWith('platform:firefox:')).length, 6);
   assert.ok(jobs.every((entry) => entry.workspace === 'main' || entry.workspace === 'host' || entry.needs.length > 0));
 });

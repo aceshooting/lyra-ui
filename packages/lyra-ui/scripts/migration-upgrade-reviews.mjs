@@ -107,7 +107,7 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
   const mentions = (pattern) => [...text.matchAll(pattern)].some((match) => !inComment(match.index));
   if (mentioned.has('lr-gen-view') || mentions(/@aceshooting\/lyra-gen\b/g)) {
     check(/\bexportSnapshot(?=\s*\()/g, 'lr-gen-view', 'Use exportDisplayedView() for the visible result or createSnapshot() for a restorable snapshot.');
-    check(/lr-gen-error\b/g, 'lr-gen-view', 'Remove the detail.rejected test. Failures emit lr-gen-error and warnings emit lr-gen-warning.');
+    check(/lr-gen-error\b/g, 'lr-gen-view', 'This event now reports failures only, and warnings emit lr-gen-warning. If the listener reads detail.rejected, remove that test.');
     check(/\b(?:assertComponentContentPolicy|validateContentProperties|isContentUrlProperty|snapshotFieldPolicy|validateFieldPurpose|copyDashboardJson)\b/g, null,
       'This export was removed from lyra-gen. Use createCatalog(), validateView() or validateDashboardDefinition().');
   }

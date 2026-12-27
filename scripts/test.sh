@@ -206,7 +206,7 @@ PAGE_BUDGET="$(node packages/lyra-ui/scripts/local-parallelism.mjs --cores-per-w
 PER_SHARD_PAGES="$(( WTR_LANE_CONCURRENCY[firefox] + WTR_LANE_CONCURRENCY[webkit] ))"
 # Coverage runs its fixed shards (one page each) concurrently out of the same budget; this is
 # coverage-shard-runner.mjs's COVERAGE_SHARD_TOTAL (a tooling test keeps them equal).
-COVERAGE_SHARDS=8
+COVERAGE_SHARDS=10
 
 HYDRATION_FIXTURE_PAGES=3
 AUXILIARY_PAGES=2 # One page each for the visual lane and the workspace CDN smoke test.

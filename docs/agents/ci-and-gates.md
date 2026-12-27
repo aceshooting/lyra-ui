@@ -254,12 +254,12 @@ along real data dependencies, so a red check names the phase to reproduce:
    rebuilding (`lint_lane` runs beside it and builds its own); `_quality` (`check:component-quality:built`, `check:bundle-size`,
    `codecov:bundle`) and `_ssr_hydration` (`test:ssr`, `test:hydration`, then the three-engine
    `test:hydration-fixtures`) consume it;
-   `_coverage_shard` is an eight-leg matrix, each worker running
+   `_coverage_shard` is a ten-leg matrix, each worker running
    `node scripts/coverage-shard-runner.mjs --shard N` in the pinned Playwright image and uploading one
    `coverage/shards/coverage-shard-N` artifact (`if-no-files-found: error`); `_coverage` runs
    when the shards finished, passing or failing, merges (`--merge`), enforces `check:coverage-floors` on the merged report, and does the
    non-fatal Codecov uploads. The runner refuses a missing `coverage-final.json`, `junit.xml` or
-   `test-files.json` and proves the eight test manifests are disjoint, exhaustive and the
+   `test-files.json` and proves the ten test manifests are disjoint, exhaustive and the
    deterministic partition of the inventory; the job separately rejects any non-success shard.
    The partition is cost-balanced from `scripts/fixtures/test-file-costs.json`, which is measured
    from these coverage shards (the merge job's `lyra-ui-test-timing` artifact), so it needs no
@@ -269,7 +269,7 @@ along real data dependencies, so a red check names the phase to reproduce:
    takes minutes instead of 20 s.
    Each worker runs one browser file at a time (determinism); only workers run concurrently. Each
    shard also bounds its browser sessions to 140 files and merges their raw reports. Local
-   `pnpm --filter @aceshooting/lyra-ui test:coverage` stays complete and sequential (all eight shards,
+   `pnpm --filter @aceshooting/lyra-ui test:coverage` stays complete and sequential (all ten shards,
    merge, cleanup); `scripts/ci.sh` and `scripts/test.sh` use that default. This is the one run of
    lyra-ui's own Chromium suite in push CI. Browser lanes use the Playwright image pinned in the
    workflow.
@@ -372,7 +372,7 @@ endpoints. It preserves the native count and child ranges; it does not create mo
 from a snapshot. `scripts/coverage-realms.test.mjs` verifies these rules with precise V8 execution,
 real TypeScript transformation, both merge orders and unexecuted callback branches.
 
-The complete UI report combines all eight browser shards with `test:coverage:ssr`. This additional
+The complete UI report combines all ten browser shards with `test:coverage:ssr`. This additional
 capture runs the document-less SSR import/render matrix in default and development conditions,
 including its isolated child processes. A Node loader compiles the corresponding TypeScript with
 the browser runner's installed compiler and configuration; published-artifact SSR and hydration
@@ -421,7 +421,7 @@ offline unit test, `test:upstream-drift`, is a `contract-policy` member. Details
 `.github/workflows/full-engine.yml` runs the complete non-coverage `src/**/*.test.ts` suite in
 Firefox and WebKit weekly and on `workflow_dispatch`, Firefox in ten and WebKit in six cost-balanced
 shards under Node 22. The runner discovers and lexically sorts the live inventory, so every file runs
-exactly once without a second allowlist. Shards (these and the eight coverage shards) are packed
+exactly once without a second allowlist. Shards (these and the ten coverage shards) are packed
 longest-first onto the least-loaded shard from the committed per-file seconds in
 `scripts/fixtures/test-file-costs.json`; a file it does not list costs the table's median. Regenerate
 the table from several runs' `lyra-ui-test-timing` artifacts (median per file, so one slow runner
@@ -615,7 +615,7 @@ core but two at two cores and 1 GiB of available memory per browser page. It res
 for visual and workspace checks. Hydration fixtures use one page per engine and share the Chromium
 lane's capacity with coverage because the phases run in sequence. A two-page host runs the fixture
 engines one at a time. By default the sweep uses the remaining budget for Firefox and WebKit
-shards and runs up to eight coverage shards concurrently. `TEST_SH_ENGINE_SHARDS=<n>` sets the
+shards and runs up to ten coverage shards concurrently. `TEST_SH_ENGINE_SHARDS=<n>` sets the
 engine shard count and clamps oversized requests to the page budget. Match the count for the
 relevant CI engine to reproduce its shard numbering.
 

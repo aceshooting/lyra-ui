@@ -27,6 +27,7 @@ import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync,
 import { availableParallelism } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COVERAGE_SHARD_TOTAL } from '../packages/lyra-ui/scripts/coverage-shard-runner.mjs';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -354,7 +355,7 @@ export async function ciJobs({
   add({ id: 'hydration', cost: 120, cores: 12, needs: built, env: { WTR_STRICT_CONSOLE: '1' },
     command: `${UI} test:hydration && ${UI} test:hydration-fixtures` });
   const shards = [];
-  for (let shard = 1; shard <= 8; shard += 1) {
+  for (let shard = 1; shard <= COVERAGE_SHARD_TOTAL; shard += 1) {
     shards.push(`coverage:${shard}`);
     add({ id: `coverage:${shard}`, cost: Math.ceil(1100 / coveragePages), cores: coveragePages * CORES_PER_PAGE, needs: built,
       env: { WTR_COVERAGE_CONCURRENCY: String(coveragePages) },

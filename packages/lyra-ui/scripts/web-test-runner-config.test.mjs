@@ -714,9 +714,9 @@ test('sizes engine and coverage shards from the host page budget', () => {
   // [page budget, TEST_SH_ENGINE_SHARDS, serial, engine shards, coverage workers, serial result]
   for (const [budget, requested, serial, shards, coverage, serialResult] of [
     [1, '', 0, 1, 1, 1], [7, '', 0, 1, 1, 1], [10, '', 0, 1, 3, 0],
-    [29, '', 0, 3, 8, 0], [31, '', 0, 4, 8, 0], [29, '', 1, 1, 1, 1],
+    [29, '', 0, 3, 10, 0], [31, '', 0, 3, 10, 0], [32, '', 0, 4, 10, 0], [29, '', 1, 1, 1, 1],
     [7, '8', 0, 1, 1, 1], [29, '8', 0, 4, 7, 0], [39, '8', 0, 6, 7, 0],
-    [39, '2', 0, 2, 8, 0], [4, '1', 0, 1, 1, 1], [29, '2', 1, 2, 1, 1],
+    [39, '2', 0, 2, 10, 0], [4, '1', 0, 1, 1, 1], [29, '2', 1, 2, 1, 1],
   ]) {
     const result = spawnSync('bash', ['-c', `
       PAGE_BUDGET=${budget} PER_SHARD_PAGES=5 COVERAGE_SHARDS=${COVERAGE_SHARD_TOTAL} SERIAL=${serial}
