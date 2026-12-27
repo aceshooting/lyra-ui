@@ -234,18 +234,18 @@ export class LyraInput extends LyraInputShared {
     const old = this._keypadCommit;
     if (old === normalized) return;
     this._keypadCommit = normalized;
-    if (normalized !== 'staged' && this.stagedKeypadDraft) this.clearStagedKeypad();
+    if (normalized !== 'staged' && this.#stagedKeypadDraft) this.#clearStagedKeypad();
     this.requestUpdate('keypadCommit', old);
   }
 
-  private stagedKeypadDraft?: { text: string; caret: number };
-  private stagedApplying = false;
-  private stagedRuntime?: StagedKeypadRuntime;
-  private readonly onStagedKeydown = (event: KeyboardEvent): void => {
-    if (!this.stagedKeypadDraft || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
+  #stagedKeypadDraft?: { text: string; caret: number };
+  #stagedApplying = false;
+  #stagedRuntime?: StagedKeypadRuntime;
+  readonly #onStagedKeydown = (event: KeyboardEvent): void => {
+    if (!this.#stagedKeypadDraft || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
-    this.cancelStagedKeypad(true);
+    this.#cancelStagedKeypad(true);
   };
 
   override get value(): string {
@@ -253,7 +253,7 @@ export class LyraInput extends LyraInputShared {
   }
 
   override set value(next: string | null) {
-    if (this.stagedKeypadDraft && !this.stagedApplying) this.clearStagedKeypad();
+    if (this.#stagedKeypadDraft && !this.#stagedApplying) this.#clearStagedKeypad();
     super.value = next;
   }
 
@@ -289,7 +289,7 @@ export class LyraInput extends LyraInputShared {
     return this.withoutSpinButtons || this.noSpinButtons;
   }
 
-  private get hasFormattingHook(): boolean {
+  get #hasFormattingHook(): boolean {
     return TEXT_KEYPAD_TYPES.has(this.type) && (
       Boolean(this.mask)
       || typeof this.formatValue === 'function'
@@ -298,20 +298,20 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override get nativeMaxLength(): number | undefined {
-    return this.hasFormattingHook ? undefined : super.nativeMaxLength;
+    return this.#hasFormattingHook ? undefined : super.nativeMaxLength;
   }
 
   /** Whether the element was upgraded with server markup, which stays true if hydrating it fails. */
-  private readonly served = Boolean(this.shadowRoot);
+  readonly #served = Boolean(this.shadowRoot);
 
   /** Whether the field shows the unformatted value: until the formatting code and, over server
    *  markup, the second render arrive. Text typed there repeats no mask literals. */
-  private showsUnformatted = true;
+  #showsUnformatted = true;
 
   protected override get nativeInputText(): string {
     // The server renders the unformatted value, so the first render over its markup does too: any
     // other text would count as a newer application value and replace what the visitor has typed.
-    if (!this.hasFormattingHook || (this.served && !this.hasUpdated)) return super.nativeInputText;
+    if (!this.#hasFormattingHook || (this.#served && !this.hasUpdated)) return super.nativeInputText;
     // Only the mask waits for the on-demand code. `parseValue` reads what `formatValue` has shown.
     const base = this.mask && stagedKeypadModule ? stagedKeypadModule.formatMaskedValue(this.value, this.mask) : this.value;
     return typeof this.formatValue === 'function'
@@ -319,23 +319,23 @@ export class LyraInput extends LyraInputShared {
       : base;
   }
 
-  protected override valueFromNativeText(text: string, unmasked = this.showsUnformatted): string {
-    if (!this.hasFormattingHook) return super.valueFromNativeText(text);
+  protected override valueFromNativeText(text: string, unmasked = this.#showsUnformatted): string {
+    if (!this.#hasFormattingHook) return super.valueFromNativeText(text);
     // Parsing never waits for the on-demand code: the submitted value has to be right without it.
     const parsed = invokeInputAdapter(this.parseValue, text, text);
     return this.mask ? parseMaskedValue(parsed, this.mask, unmasked) : parsed;
   }
 
   protected override get rewritesNativeText(): boolean {
-    return this.hasFormattingHook;
+    return this.#hasFormattingHook;
   }
 
   protected override afterNativeInput(editedText: string, editedCaret: number | null): void {
-    if (!this.hasFormattingHook) return;
+    if (!this.#hasFormattingHook) return;
     const input = this.input;
     if (!input) return;
-    const unmasked = this.showsUnformatted;
-    if (stagedKeypadModule) this.showsUnformatted = false;
+    const unmasked = this.#showsUnformatted;
+    if (stagedKeypadModule) this.#showsUnformatted = false;
     // Without the on-demand code, text that did not change the value stays as typed.
     const formatted = stagedKeypadModule ? this.nativeInputText : input.value;
     if (editedText === formatted) return;
@@ -364,20 +364,20 @@ export class LyraInput extends LyraInputShared {
     return createInputValidators<LyraInput>();
   }
 
-  private get isStagedTextKeypad(): boolean {
+  get #isStagedTextKeypad(): boolean {
     return this.keypad && this._keypadCommit === 'staged' && TEXT_KEYPAD_TYPES.has(this.type);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.hydratingRender && this.keypad) this.seedFirstRenderState(() => this.requestUpdate());
-    if (this.served && !this.hasUpdated && this.hasFormattingHook) void this.updateComplete.then(() => this.requestUpdate());
-    this.showsUnformatted = !this.hasFormattingHook || !stagedKeypadModule || (this.served && !this.hasUpdated);
-    const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
-    if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
+    if (this.#served && !this.hasUpdated && this.#hasFormattingHook) void this.updateComplete.then(() => this.requestUpdate());
+    this.#showsUnformatted = !this.#hasFormattingHook || !stagedKeypadModule || (this.#served && !this.hasUpdated);
+    const stagedReady = this.#isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
+    if (!stagedReady && this.#stagedKeypadDraft) this.#clearStagedKeypad(false);
   }
 
-  private ensureKeypadStyles(): void {
+  #ensureKeypadStyles(): void {
     if (this.keypad && this.shadowRoot && stagedKeypadModule) {
       stagedKeypadModule.adoptInputKeypadStyles(this.shadowRoot, focusRing.cssText);
     }
@@ -385,34 +385,34 @@ export class LyraInput extends LyraInputShared {
 
   /** A failed load is not repeated by every render: the field stays usable without the keypad and
    *  formatting until it takes focus or connects again. */
-  private stagedKeypadFailed?: 'keypad' | 'formatting' | undefined;
-  private get wantsKeypad(): boolean {
+  #stagedKeypadFailed?: 'keypad' | 'formatting' | undefined;
+  get #wantsKeypad(): boolean {
     return this.keypad && TEXT_KEYPAD_TYPES.has(this.type);
   }
   private loadStagedKeypad = loadStagedKeypadModule;
   /** Formatting that is missing changes no control, so only the keypad has a notice. */
-  private get keypadMissing(): boolean {
-    return this.stagedKeypadFailed === 'keypad' && !stagedKeypadModule && this.wantsKeypad && !this.hydratingRender;
+  get #keypadMissing(): boolean {
+    return this.#stagedKeypadFailed === 'keypad' && !stagedKeypadModule && this.#wantsKeypad && !this.hydratingRender;
   }
-  private readonly retryStagedKeypad = (): void => {
-    this.removeEventListener('focus', this.retryStagedKeypadOnFocus);
-    if (!this.stagedKeypadFailed) return;
-    this.stagedKeypadFailed = undefined;
+  readonly #retryStagedKeypad = (): void => {
+    this.removeEventListener('focus', this.#retryStagedKeypadOnFocus);
+    if (!this.#stagedKeypadFailed) return;
+    this.#stagedKeypadFailed = undefined;
     this.requestUpdate();
   };
   /** The retry button asks with its click. */
-  private readonly retryStagedKeypadOnFocus = (): void => {
-    if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'load-retry') this.retryStagedKeypad();
+  readonly #retryStagedKeypadOnFocus = (): void => {
+    if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'load-retry') this.#retryStagedKeypad();
   };
 
   protected override scheduleUpdate(): void | Promise<unknown> {
     // A keypad that is switched on after only the formatting failed asks for the code itself.
-    if (!stagedKeypadModule && (this.wantsKeypad ? this.stagedKeypadFailed !== 'keypad' : this.hasFormattingHook && !this.stagedKeypadFailed)) {
+    if (!stagedKeypadModule && (this.#wantsKeypad ? this.#stagedKeypadFailed !== 'keypad' : this.#hasFormattingHook && !this.#stagedKeypadFailed)) {
       return this.loadStagedKeypad().then((mod) => {
         if (!mod) {
-          this.stagedKeypadFailed = this.wantsKeypad ? 'keypad' : 'formatting';
-          this.addEventListener('focus', this.retryStagedKeypadOnFocus);
-          void announceLoadNotice(this, () => this.localize('agentQuestionFormLoadFailed'), () => this.isConnected && this.keypadMissing);
+          this.#stagedKeypadFailed = this.#wantsKeypad ? 'keypad' : 'formatting';
+          this.addEventListener('focus', this.#retryStagedKeypadOnFocus);
+          void announceLoadNotice(this, () => this.localize('agentQuestionFormLoadFailed'), () => this.isConnected && this.#keypadMissing);
         }
         return super.scheduleUpdate();
       });
@@ -422,50 +422,50 @@ export class LyraInput extends LyraInputShared {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.ensureKeypadStyles();
-    if (this.isStagedTextKeypad) {
-      this.ensureStagedRuntime();
-      this.stagedRuntime?.setExclusiveChannel(true);
+    this.#ensureKeypadStyles();
+    if (this.#isStagedTextKeypad) {
+      this.#ensureStagedRuntime();
+      this.#stagedRuntime?.setExclusiveChannel(true);
     } else {
-      this.stagedRuntime?.setExclusiveChannel(false);
+      this.#stagedRuntime?.setExclusiveChannel(false);
     }
   }
 
-  private createStagedRuntime(mod: StagedKeypadModule): StagedKeypadController {
-    return new mod.StagedKeypadController(this, () => this.cancelStagedKeypad(false));
+  #createStagedRuntime(mod: StagedKeypadModule): StagedKeypadController {
+    return new mod.StagedKeypadController(this, () => this.#cancelStagedKeypad(false));
   }
 
-  private ensureStagedRuntime(): void {
-    if (this.stagedRuntime || !stagedKeypadModule) return;
-    this.stagedRuntime = this.createStagedRuntime(stagedKeypadModule);
+  #ensureStagedRuntime(): void {
+    if (this.#stagedRuntime || !stagedKeypadModule) return;
+    this.#stagedRuntime = this.#createStagedRuntime(stagedKeypadModule);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.retryStagedKeypad();
-    if (this.stagedKeypadDraft) this.addEventListener('keydown', this.onStagedKeydown);
+    this.#retryStagedKeypad();
+    if (this.#stagedKeypadDraft) this.addEventListener('keydown', this.#onStagedKeydown);
   }
 
   override adoptedCallback(): void {
-    this.clearStagedKeypad();
-    this.stagedRuntime?.adopted();
+    this.#clearStagedKeypad();
+    this.#stagedRuntime?.adopted();
     super.adoptedCallback();
-    this.ensureKeypadStyles();
+    this.#ensureKeypadStyles();
   }
 
   override disconnectedCallback(): void {
-    this.removeEventListener('keydown', this.onStagedKeydown);
-    this.clearStagedKeypad();
+    this.removeEventListener('keydown', this.#onStagedKeydown);
+    this.#clearStagedKeypad();
     super.disconnectedCallback();
   }
 
   override formResetCallback(): void {
-    this.clearStagedKeypad();
+    this.#clearStagedKeypad();
     super.formResetCallback();
   }
 
   override formDisabledCallback(disabled: boolean): void {
-    if (disabled) this.clearStagedKeypad();
+    if (disabled) this.#clearStagedKeypad();
     super.formDisabledCallback(disabled);
   }
 
@@ -473,7 +473,7 @@ export class LyraInput extends LyraInputShared {
     return this.keypad && this._keypadCommit === 'staged';
   }
 
-  private onTogglePasswordVisible = (): void => {
+  #onTogglePasswordVisible = (): void => {
     if (isLiveDisabled(this)) return;
     this.passwordVisible = !this.passwordVisible;
   };
@@ -487,7 +487,7 @@ export class LyraInput extends LyraInputShared {
                 aria-label=${this.localize(
                   this.passwordVisible ? 'hidePassword' : 'showPassword'
                 )}
-                @click=${this.onTogglePasswordVisible}
+                @click=${this.#onTogglePasswordVisible}
                 ><span part="password-toggle-button" aria-hidden="true" inert
                   >${this.passwordVisible
                     ? html`<slot name="hide-password-icon"
@@ -501,16 +501,16 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override renderAfterControl(): unknown {
-    if (this.keypadMissing) return renderLoadNotice((key) => this.localize(key), this.retryStagedKeypad, () => this.input, () => isLiveDisabled(this));
-    return this.keypad ? this.renderKeypad() : nothing;
+    if (this.#keypadMissing) return renderLoadNotice((key) => this.localize(key), this.#retryStagedKeypad, () => this.input, () => isLiveDisabled(this));
+    return this.keypad ? this.#renderKeypad() : nothing;
   }
 
   /** @internal The on-screen keypad shown while `keypad` is set. */
-  private renderKeypad(): TemplateResult | typeof nothing {
+  #renderKeypad(): TemplateResult | typeof nothing {
     // The server renders without the on-demand keypad, so the hydrating render does too.
     if (!stagedKeypadModule || this.hydratingRender || !TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
     const staged = this._keypadCommit === 'staged';
-    const draft = staged ? this.stagedKeypadDraft : undefined;
+    const draft = staged ? this.#stagedKeypadDraft : undefined;
     return stagedKeypadModule.renderInputKeypad(
       {
         label: this.keypadLabel,
@@ -521,45 +521,45 @@ export class LyraInput extends LyraInputShared {
         backspaceName: this.localize('kbdBackspaceWord'),
         cancelLabel: this.localize('cancel'),
         applyLabel: this.localize('periodPickerApply'),
-        onKey: this.onTextKeypadKey,
+        onKey: this.#onTextKeypadKey,
       },
       html,
       nothing,
     );
   }
 
-  private armStagedDismiss(): void {
+  #armStagedDismiss(): void {
     if (!this.isConnected) return;
-    this.addEventListener('keydown', this.onStagedKeydown);
-    this.ensureStagedRuntime();
-    this.stagedRuntime?.armDismiss();
+    this.addEventListener('keydown', this.#onStagedKeydown);
+    this.#ensureStagedRuntime();
+    this.#stagedRuntime?.armDismiss();
   }
 
-  private clearStagedKeypad(scheduleUpdate = true): void {
-    const hadDraft = this.stagedKeypadDraft !== undefined;
-    this.stagedKeypadDraft = undefined;
-    this.removeEventListener('keydown', this.onStagedKeydown);
-    this.stagedRuntime?.disarmDismiss();
+  #clearStagedKeypad(scheduleUpdate = true): void {
+    const hadDraft = this.#stagedKeypadDraft !== undefined;
+    this.#stagedKeypadDraft = undefined;
+    this.removeEventListener('keydown', this.#onStagedKeydown);
+    this.#stagedRuntime?.disarmDismiss();
     if (hadDraft && scheduleUpdate) this.requestUpdate();
   }
 
-  private cancelStagedKeypad(restoreFocus: boolean): void {
-    if (!this.stagedKeypadDraft) return;
+  #cancelStagedKeypad(restoreFocus: boolean): void {
+    if (!this.#stagedKeypadDraft) return;
     const retainsFocus = restoreFocus ? captureFocusContinuity(this) : undefined;
-    this.clearStagedKeypad();
-    this.ensureStagedRuntime();
-    this.stagedRuntime?.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
+    this.#clearStagedKeypad();
+    this.#ensureStagedRuntime();
+    this.#stagedRuntime?.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
     if (retainsFocus?.() && !isLiveDisabled(this)) this.input?.focus();
   }
 
-  private applyStagedKeypad(): void {
-    const draft = this.stagedKeypadDraft;
+  #applyStagedKeypad(): void {
+    const draft = this.#stagedKeypadDraft;
     const input = this.input;
     if (!draft || !input || isLiveDisabled(this) || this.readonly) return;
     const retainsFocus = captureFocusContinuity(this);
-    this.clearStagedKeypad();
+    this.#clearStagedKeypad();
     if (draft.text !== input.value) {
-      this.stagedApplying = true;
+      this.#stagedApplying = true;
       try {
         this.applyUserTextEdit(
           draft.text,
@@ -568,24 +568,24 @@ export class LyraInput extends LyraInputShared {
           draft.text === '' ? 'deleteContentBackward' : 'insertReplacementText',
         );
       } finally {
-        this.stagedApplying = false;
+        this.#stagedApplying = false;
       }
-      if (!this.hasFormattingHook && this.value === draft.text && typeof input.selectionStart === 'number') {
+      if (!this.#hasFormattingHook && this.value === draft.text && typeof input.selectionStart === 'number') {
         input.setSelectionRange(draft.caret, draft.caret);
       }
     }
     if (retainsFocus() && !isLiveDisabled(this)) input.focus();
   }
 
-  private onTextKeypadKey = (key: string): void => {
+  #onTextKeypadKey = (key: string): void => {
     const input = this.input;
     if (!input || !TEXT_KEYPAD_TYPES.has(this.type) || isLiveDisabled(this) || this.readonly) return;
     const staged = this._keypadCommit === 'staged';
     if (staged) {
-      if (key === 'apply') { this.applyStagedKeypad(); return; }
-      if (key === 'cancel') { this.cancelStagedKeypad(true); return; }
+      if (key === 'apply') { this.#applyStagedKeypad(); return; }
+      if (key === 'cancel') { this.#cancelStagedKeypad(true); return; }
     }
-    const existing = staged ? this.stagedKeypadDraft : undefined;
+    const existing = staged ? this.#stagedKeypadDraft : undefined;
     const text = existing ? existing.text : input.value;
     const start = existing ? existing.caret : Math.min(input.selectionStart ?? text.length, text.length);
     const end = existing ? existing.caret : Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
@@ -607,11 +607,11 @@ export class LyraInput extends LyraInputShared {
     }
     if (staged) {
       const nextText = text.slice(0, replaceStart) + replacement + text.slice(end);
-      this.stagedKeypadDraft = { text: nextText, caret: replaceStart + replacement.length };
-      this.armStagedDismiss();
+      this.#stagedKeypadDraft = { text: nextText, caret: replaceStart + replacement.length };
+      this.#armStagedDismiss();
       this.requestUpdate();
-      this.ensureStagedRuntime();
-      this.stagedRuntime?.announcePolite(nextText || this.localize('timeInputEmptySegment'));
+      this.#ensureStagedRuntime();
+      this.#stagedRuntime?.announcePolite(nextText || this.localize('timeInputEmptySegment'));
       return;
     }
     this.applyUserTextEdit(replacement, replaceStart, end, key === 'backspace' ? 'deleteContentBackward' : 'insertText');
