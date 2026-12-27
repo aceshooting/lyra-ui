@@ -112,7 +112,7 @@ export function referenceMeaning(property: InheritedReference, raw: string): Ref
 }
 
 /** The ids that the value of another property refers to; null when it can name its target elsewhere. */
-export function valueTargets(property: string, value: string): readonly string[] | null {
+function valueTargets(property: string, value: string): readonly string[] | null {
   const ids: string[] = [];
   const rest = value.replace(LOCAL_URL_OR_STRING, token => {
     if (/^[\x27\x22]/.test(token)) return ' ';

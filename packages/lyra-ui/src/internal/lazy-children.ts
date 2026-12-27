@@ -192,7 +192,7 @@ function missingLazyChildren(host: object, owner: string | LazyChildLoaders, roo
 }
 
 /** The first of the missing children, see {@link missingLazyChildren}. */
-export function missingLazyChild(host: object, owner: string | LazyChildLoaders, root: ParentNode | null | undefined): Element | null {
+function missingLazyChild(host: object, owner: string | LazyChildLoaders, root: ParentNode | null | undefined): Element | null {
   return missingLazyChildren(host, owner, root)[0] ?? null;
 }
 
@@ -205,7 +205,7 @@ function onlyFailedChildren(owner: string | LazyChildLoaders, root: ParentNode):
 
 /** Calls `run` once anyone defines `child`. The registry keeps its promise for the life of the page,
  *  so it holds neither `target` nor `root`. */
-export function whenLazyChildDefined<T extends object>(
+function whenLazyChildDefined<T extends object>(
   child: Element,
   root: ParentNode,
   target: T,
