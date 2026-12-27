@@ -34,7 +34,7 @@ const cases: Case[] = [
   { name: 'avatar-group', open: 'lr-avatar-group max="1"', child: 'lr-avatar', state: (h) => part(h, 'overflow-badge')?.textContent.trim() },
   { name: 'icon-button', open: 'lr-icon-button', child: 'span', other: 'path', state: (h) => [part(h, 'base')!.getAttribute('aria-label'), !!h.shadowRoot.querySelector('svg')] },
   { name: 'dropdown', open: 'lr-dropdown', child: 'div', late: 'lr-menu', state: (h, a) => [h.shadowRoot.querySelectorAll('lr-menu').length, a.length] },
-  { name: 'popover', open: 'lr-popover', slot: 'trigger', child: 'button', state: (h, a) => a.map((item) => item.getAttribute('aria-expanded')) },
+  { name: 'popover', open: 'lr-popover', slot: 'trigger', child: 'button', state: (_h, a) => a.map((item) => item.getAttribute('aria-expanded')) },
   { name: 'tooltip', open: 'lr-tooltip content="Tip"', slot: 'trigger', child: 'button', state: (h, a) => a.indexOf(h.slottedTriggerElement) },
   { name: 'tooltip default', open: 'lr-tooltip content="Tip"', child: 'button', state: (h, a) => a.indexOf(h.slottedTriggerElement) },
   { name: 'chip-group', open: 'lr-chip-group max-visible="1"', child: 'lr-chip', state: (h, a) => [h.shadowRoot.textContent.replace(/\s+/g, ' ').trim(), a.map((chip) => (chip as HTMLElement).checkVisibility())] },
