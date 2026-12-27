@@ -128,7 +128,8 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
     'lr-file-input',
     {
       disabled: { default: 'false', attribute: 'disabled' },
-      dragging: { default: 'false' },
+      // Its setter only ignores assignments, so that a spread binding cannot throw.
+      dragging: { default: 'false', readonly: true },
       files: { default: '[]' },
       name: { default: 'null', attribute: 'name' },
       required: { default: 'false', attribute: 'required' },

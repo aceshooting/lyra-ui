@@ -42,6 +42,13 @@ const WA_FILE_INPUT_V9_DRIFT = [
   {
     code: 'readonly-mismatch',
     section: 'properties',
+    member: 'dragging',
+    expected: false,
+    actual: true,
+  },
+  {
+    code: 'readonly-mismatch',
+    section: 'properties',
     member: 'fileCount',
     expected: false,
     actual: true,

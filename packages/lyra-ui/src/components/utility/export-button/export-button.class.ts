@@ -277,7 +277,7 @@ export interface LyraExportButtonEventMap {
  * @cssprop --lr-export-button-menu-item-hover-color - Hover text color of the menu-item control.
  * @cssprop --lr-export-button-menu-item-active-bg - Active fill of the menu-item control.
  * @cssprop --lr-export-button-menu-item-active-color - Active text color of the menu-item control.
- * @attr aria-labelledby - Host IDREFs that name the trigger button. They win over `aria-label` and `label`.
+ * @attr {string | null} aria-labelledby - Host IDREFs that name the trigger button. They win over `aria-label` and `label`.
  * @csspart trigger - The button that triggers the export (or opens the format menu).
  * @csspart trigger-error - Present alongside `trigger` after a built-in CSV/JSON export fails,
  *   until the next export attempt. Style with `::part(trigger-error)`.
