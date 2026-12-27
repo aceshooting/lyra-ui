@@ -17,3 +17,4 @@
 - TileJSON tile addresses are checked with any text in braces that is not a plain placeholder such as `{z}` left in, so a user name or another host cannot hide there.
 - A style that a `setStyle()` call inside its own `transformStyle` replaces no longer reports a validation error, also with `diff: false` and for the first style.
 - When a `setStyle()` call made from the `style.load` event of another style fails, the map keeps the address of the style that it shows.
+- When a style change is stopped halfway, the map keeps the address of the style that it shows.

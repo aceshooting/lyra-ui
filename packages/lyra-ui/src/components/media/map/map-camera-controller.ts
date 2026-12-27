@@ -476,9 +476,10 @@ export class MapCameraController {
       if (epoch === this.deferredEpoch && revision === this.authoredRevision) result = run();
     };
     if (!this.updatePending) {
-      // A listener of an older command called this one: the commands queued before it go first.
+      // A listener of an older command called this one: the commands queued before it go first, also
+      // those that waited for an update which the listener has completed itself.
       if (this.#running) {
-        this.#running.push(task);
+        this.#running.push(...this.deferredWork.splice(0), task);
         return true;
       }
       if (this.deferredWork.length === 0) return run();

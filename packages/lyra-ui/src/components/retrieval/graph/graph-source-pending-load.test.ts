@@ -208,6 +208,25 @@ for (const view of ['list', '3d'] as const) {
       });
     }
 
+    for (const [when, away, page] of [
+      ['keeps its page after a move', () => undefined, 2],
+      ['starts at the first page when the search changed during a move', (explorer: LyraKnowledgeGraphExplorer) => { explorer.query = 'Node'; }, 1],
+    ] as const) {
+      it(when, async () => {
+        const { explorer, release, child } = await mount(2);
+        release();
+        await waitUntil(() => child.shadowRoot!.querySelector('[data-source-key="node:1"]'), 'page 2 is shown');
+        const parent = explorer.parentElement!;
+        explorer.remove();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        away(explorer);
+        parent.append(explorer);
+        await new Promise(resolve => setTimeout(resolve, 60));
+        await waitUntil(() => child.shadowRoot!.querySelector(`[data-source-key="node:${page - 1}"]`), `page ${page} is shown`);
+        expect([explorer.sourcePageNumber, child.sourcePageNumber]).to.deep.equal([page, page]);
+      });
+    }
+
     it('reveals a record', async () => {
       const { explorer, release, child } = await mount();
       const revealed = explorer.revealSourceKey('node:2');

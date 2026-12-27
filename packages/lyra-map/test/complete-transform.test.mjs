@@ -219,9 +219,9 @@ test('transformed style replacement defers metadata updates until commit and avo
   assert.match(mapCode, /this\._modularPendingMeta=\{url:this\._styleUrl,font:this\._localIdeographFontFamily\};/u);
   assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=prevMeta\.url;this\._localIdeographFontFamily=prevMeta\.font;\}/u);
   assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=nextUrl;this\._localIdeographFontFamily=nextFont;\}\s*this\._commitStyle\(state,\{\.\.\.options,transformStyle:undefined,modularPrepared:true\}\);/u);
-  assert.match(mapCode, /if\(diffMeta&&this\.style===targetStyle\)\{this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
+  assert.match(mapCode, /if\(diffMeta&&this\.style===targetStyle\)\{admitted=true;this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
   // Style._load skips redundant cloning when prepareReplacement already produced a fresh snapshot.
-  assert.match(styleCode, /options\.modularPrepared \? json : snapshotStyle\(/u);
+  assert.match(styleCode, /if\(!options\.modularPrepared\)nextState=snapshotStyle\(nextState\);/u);
   const setStateStart = styleCode.indexOf('async setState(');
   const setStateSnippet = styleCode.slice(setStateStart, setStateStart + 600);
   assert.doesNotMatch(setStateSnippet, /nextState = clone\(nextState\);/u);
@@ -301,6 +301,30 @@ test('a style assigned in the load event of another one returns to the address o
   assert.equal(style.stylesheet.name, 'A.json');
 });
 
+test('a style change that stops halfway keeps the address of the style before it', async () => {
+  const rewritten = await drive();
+  const method = (file, head) => { const { code } = rewritten.get(file), start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
+  const Style = new Function('snapshotStyle', 'validateStyleAndEmit', 'beginPreparation', 'prepareTransaction', 'derefLayers', 'diffStyles', 'MapStyleLoadEvent', `return ${strip(`(class {${method('style/style.ts', 'async setState(')}})`)}`)(
+    (value) => structuredClone(value), () => false, () => new AbortController(), async () => {}, (layers) => layers, () => [], class {});
+  const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: '];
+  const Target = new Function('getJSON', 'isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', `return ${strip(`(class {${heads.map((head) => method('ui/map.ts', head)).join('\n')}})`)}`)(
+    async ({ url }) => { if (url === 'B.json') throw new Error('offline'); return { data: { name: url, layers: [] } }; },
+    (error) => error.name === 'AbortError', () => {}, class { constructor(error) { this.error = error; } }, (error) => error);
+  for (const how of ['aborted', 'another style']) {
+    const style = Object.assign(new Style(), { stylesheet: { name: 'start.json' }, _checkLoaded() {}, serialize: () => ({}), fire() {}, _getOperationsToPerform: () => ({ unimplemented: [], operations: [() => {
+      if (how === 'aborted') throw new DOMException('aborted', 'AbortError');
+      map.setStyle('B.json');
+      throw new Error('failed');
+    }] }) });
+    const map = Object.assign(new Target(), { style, _styleUrl: 'start.json', _localIdeographFontFamily: 'serif', _update() {}, fire() {},
+      _updateStyle: () => assert.fail('rebuilt'), _requestManager: { transformRequest: async (url) => ({ url }) } });
+    style.map = map;
+    map.setStyle('A.json');
+    for (let turn = 0; turn < 8; turn++) await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([style.stylesheet.name, map._styleUrl], ['start.json', 'start.json'], how);
+  }
+});
+
 test('a first style that its own transform supersedes is neither validated nor loaded', async () => {
   const { code } = (await drive()).get('style/style.ts');
   const start = code.indexOf('async _load(json: ');
@@ -308,18 +332,23 @@ test('a first style that its own transform supersedes is neither validated nor l
   const prepared = code.indexOf('\n', code.indexOf('if(!options.modularPrepared)', start));
   const head = code.slice(start, code.indexOf('\n', prepared + 1));
   const validated = [];
+  let later = false;
   const Style = new Function('snapshotStyle', 'validateStyleAndEmit', 'beginPreparation', 'prepareTransaction', `return ${strip(`(class {${head} this.loaded = nextState.name; }})`)}`)(
-    (value) => structuredClone(value), (_style, next) => { validated.push(next.name); return false; }, () => ({}), async () => {});
-  for (const change of ['none', 'style', 'generation']) {
+    (value) => structuredClone(value), (_style, next) => { validated.push(next.name); return false; }, () => ({}),
+    // Another setStyle() from outside can still fail, so the first style goes on loading.
+    async (style) => { if (later) style.map._modularStyleIntent = 1; });
+  for (const change of ['none', 'style', 'generation', 'setStyle() with a URL', 'setStyle() later']) {
     const style = new Style(), map = { style };
     style.map = map;
+    later = change === 'setStyle() later';
     validated.length = 0;
     await style._load({ name: 'A' }, { validate: true, transformStyle: (_previous, next) => {
       if (change === 'style') map.style = {};
       if (change === 'generation') style._modularGeneration++;
+      if (change === 'setStyle() with a URL') map._modularStyleIntent = 1;
       return next;
     } });
-    assert.deepEqual([validated, style.loaded], change === 'none' ? [['A'], 'A'] : [[], undefined], change);
+    assert.deepEqual([validated, style.loaded], change === 'none' || change === 'setStyle() later' ? [['A'], 'A'] : [[], undefined], change);
   }
 });
 

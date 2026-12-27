@@ -260,6 +260,28 @@ describe('lr-map core hardening', () => {
       expect(ready()).to.equal(true);
     });
 
+    it('keeps the order of the commands when a listener completes an update itself', async () => {
+      const { element, peer } = await mount();
+      const seen: unknown[] = [];
+      const { jumpTo } = peer;
+      peer.jumpTo = function (this: typeof peer, ...args: Parameters<typeof jumpTo>) {
+        seen.push(args[0].center);
+        if (seen.length === 1) {
+          element.center = [30, 30];
+          expect(element.jumpTo({ center: [3, 3] })).to.equal(true);
+          (element as unknown as { performUpdate(): void }).performUpdate();
+          expect(element.jumpTo({ center: [4, 4] })).to.equal(true);
+        }
+        return jumpTo.apply(this, args);
+      };
+      element.center = [20, 20];
+      element.jumpTo({ center: [1, 1] });
+      element.jumpTo({ center: [2, 2] });
+      await element.updateComplete;
+      await new Promise(resolve => setTimeout(resolve));
+      expect(seen).to.deep.equal([[1, 1], [3, 3], [4, 4]]);
+    });
+
     it('is not ready for a camera session while a later command waits', async () => {
       const { element, peer } = await mount();
       const ready: boolean[] = [];

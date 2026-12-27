@@ -41,3 +41,4 @@
 - `lr-knowledge-graph-explorer`: `revealSourceKey()` works when it is called before the source code has loaded, and yields to a search or type filter that changes meanwhile.
 - `lr-graph`: a `graphSource` assigned together with its own `sourcePageNumber` and `sourcePageSize` after the last source was cleared starts at that page, also before the source code has loaded.
 - `lr-knowledge-graph-explorer` and `lr-graph`: a `sourcePageNumber` assigned before the source code has loaded is kept, also in the markup of the explorer. A new search or type filter starts at page 1.
+- `lr-knowledge-graph-explorer`: moving the element in the page keeps its `sourcePageNumber`. A source, page size, search or type filter that changed meanwhile still starts at page 1.

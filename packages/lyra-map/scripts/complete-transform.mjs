@@ -533,17 +533,17 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         '_updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): void {',
-        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style,intent=this._modularStyleIntent,diffMeta=this._modularDiffMeta;this._modularDiffMeta=undefined;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
+        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style,intent=this._modularStyleIntent,diffMeta=this._modularDiffMeta;let admitted=false;this._modularDiffMeta=undefined;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
       );
       code = replace(
         code,
         'if (this.style.setState(style, options)) {',
-        'const admission={current:()=>this._modularStyleIntent===intent,admit:()=>{if(diffMeta&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}}};\n            if (await targetStyle.setState(style, {...options,modularAdmission:admission})) {'
+        'const admission={current:()=>this._modularStyleIntent===intent,admit:()=>{if(diffMeta&&this.style===targetStyle){admitted=true;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}}};\n            if (await targetStyle.setState(style, {...options,modularAdmission:admission})) {'
       );
       code = replace(
         code,
         '        } catch (e) {\n            warnOnce(\n                `Unable to perform style diff:',
-        '        } catch (e) {\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            // Rebuilding would abort the request of a newer setStyle().\n            if(this._modularStyleIntent!==intent)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
+        '        } catch (e) {\n            // The change was not completed, so the address of the style before it applies again.\n            if(admitted&&this.style===targetStyle){this._styleUrl=diffMeta.prevMeta.url;this._localIdeographFontFamily=diffMeta.prevMeta.font;}\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            // Rebuilding would abort the request of a newer setStyle().\n            if(this._modularStyleIntent!==intent)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
       );
     }
     if (rel === 'tile/tile.ts') {
@@ -594,7 +594,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'let nextState = options.transformStyle ? options.transformStyle(previousStyle, json) : json;',
-        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        const superseded=()=>generation!==this._modularGeneration||this.map.style!==this;\n        let nextState = options.modularPrepared ? json : snapshotStyle(options.transformStyle ? options.transformStyle(previousStyle, json) : json);\n        if(superseded())return;\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(superseded())return;'
+        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        const superseded=()=>generation!==this._modularGeneration||this.map.style!==this;\n        const intent=this.map._modularStyleIntent;\n        let nextState = options.transformStyle && !options.modularPrepared ? options.transformStyle(previousStyle, json) : json;\n        // A setStyle() call made by the transform replaces this style, also while its own URL still loads.\n        if(superseded()||this.map._modularStyleIntent!==intent)return;\n        if(!options.modularPrepared)nextState=snapshotStyle(nextState);\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(superseded())return;'
       );
       code = replace(
         code,

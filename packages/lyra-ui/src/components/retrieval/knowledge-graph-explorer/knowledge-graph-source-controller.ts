@@ -233,6 +233,10 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     if (snapshot.current()) this.inspectSourceSelection();
   };
 
+  /** Source, page size, search and types that the graph shows. */
+  #shown?: readonly unknown[];
+  #shownAtDisconnect?: readonly unknown[];
+
   readonly bindSourceChild = (element?: Element): void => {
     const graph = element as LyraGraph | undefined;
     if (!graph) {
@@ -255,12 +259,20 @@ export class KnowledgeGraphSourceController implements ReactiveController {
       return;
     }
     const filter = this.sourceFilter;
+    const search = this.hooks.queryText().slice(0, 65_536);
+    const shown = [this.host.graphSource, size, search, filter.empty, ...filter.nodeTypes];
+    const before = this.#shownAtDisconnect;
+    this.#shownAtDisconnect = undefined;
     this.hooks.composition.set(graph, {
-      search: this.hooks.queryText().slice(0, 65_536),
+      search,
       nodeTypes: filter.nodeTypes,
       empty: filter.empty,
       accepted: this.hooks.sourceAccepted,
     });
+    this.#shown = shown;
+    // The same records are shown again after a reconnect, so the page stays too.
+    if (before?.length === shown.length && before.every((value, index) => value === shown[index]) &&
+      graph.sourcePageNumber !== page) graph.sourcePageNumber = page;
     const binding = [graph, this.host.graphSource, this.sourceEpoch];
     if (!this.#sourceChildBinding || binding.some((value, index) => value !== this.#sourceChildBinding![index])) {
       this.#sourceChildBinding = binding;
@@ -411,6 +423,7 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     this.#sourceDetailsOpen = false;
     this.#sourceSearchIntent = undefined;
     if (this.sourceChild) this.hooks.composition.set(this.sourceChild, undefined);
+    this.#shownAtDisconnect = this.#shown;
     this.#sourceChildBinding = undefined;
   }
 
