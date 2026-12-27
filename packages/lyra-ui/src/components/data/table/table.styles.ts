@@ -6,6 +6,16 @@ import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styl
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/data-state-renderer.styles.js';
 
+// Resolved where they are used and not once on the host, so a token set through ::part() counts there.
+const surface = css`var(--lr-table-surface, var(--lr-color-surface))`;
+const headerSurface = css`var(--lr-table-header-bg, ${surface})`;
+const lineColor = css`var(--lr-table-cell-border-color, var(--lr-color-border-subtle))`;
+const line = css`var(--lr-border-width-thin) solid ${lineColor}`;
+const resizeHoverOpacity = css`var(
+      --lr-table-resize-handle-hover-opacity,
+      var(--lr-table-resize-handle-opacity, var(--_lr-table-resize-handle-opacity-default))
+    )`;
+
 export const styles: CSSResultGroup = [css`
   :where([part='row']:not(:has([data-sticky])), [part='header-cell'][data-sortable]) { transition: var(--lr-transition-interactive); }
   /* Body rows paint no resting fill under their text, so only the hover fill animates: animated
@@ -29,14 +39,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-table-heat-tint-hi-default: var(--lr-color-brand);
     --_lr-table-resize-min-width-default: var(--lr-size-3rem);
     --_lr-table-resize-handle-opacity-default: 0.12;
-    --_lr-tbl-surface: var(--lr-table-surface, var(--lr-color-surface));
-    --_lr-tbl-header-bg-default: var(--lr-table-header-bg, var(--_lr-tbl-surface));
-    --_lr-tbl-border-color: var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
-    --_lr-tbl-border: var(--lr-border-width-thin) solid var(--_lr-tbl-border-color);
-    --_lr-tbl-resize-hover-op: var(
-      --lr-table-resize-handle-hover-opacity,
-      var(--lr-table-resize-handle-opacity, var(--_lr-table-resize-handle-opacity-default))
-    );
   }
   tbody:where([inert]) {
     opacity: var(--lr-opacity-disabled);
@@ -49,7 +51,7 @@ export const styles: CSSResultGroup = [css`
     /* Page flow below drops both; auto restores them only while inline content really overflows. */
     border: var(--lr-table-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-table-radius, var(--lr-radius-container));
-    background: var(--_lr-tbl-surface);
+    background: ${surface};
     /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
        scrollport's own previous literal ('auto') as the fallback, so a consumer who never sets the
        --lr-theme-* input on an ancestor sees no change. */
@@ -178,7 +180,7 @@ export const styles: CSSResultGroup = [css`
        --_lr-table-row-bg/[part='row'] pattern for body rows) -- reading it here, instead of a plain
        background: var(--lr-color-surface), lets the sorted fill still reach a header cell even when
        the sticky-header rule further below is the one that wins the cascade for 'background'. */
-    background: var(--_lr-table-header-bg, var(--_lr-tbl-header-bg-default));
+    background: var(--_lr-table-header-bg, ${headerSurface});
     text-align: start;
     font-size: var(--lr-table-header-font-size, inherit);
     font-weight: var(--lr-table-header-font-weight, var(--lr-font-weight-semibold));
@@ -186,7 +188,7 @@ export const styles: CSSResultGroup = [css`
     letter-spacing: var(--lr-table-header-letter-spacing, inherit);
     color: var(--lr-table-header-color, inherit);
     padding: var(--lr-table-header-cell-padding, var(--lr-table-cell-padding, var(--lr-space-s)));
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-table-header-border-color, var(--_lr-tbl-border-color));
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-table-header-border-color, ${lineColor});
     cursor: default;
     white-space: var(--lr-table-header-white-space, nowrap);
   }
@@ -207,7 +209,7 @@ export const styles: CSSResultGroup = [css`
   [part='resize-handle']:hover,
   [part='resize-handle']:focus-visible {
     background: var(--lr-table-resize-handle-hover-bg, var(--lr-color-brand));
-    opacity: var(--_lr-tbl-resize-hover-op);
+    opacity: ${resizeHoverOpacity};
   }
   /* The handle is a drag grip, so its pressed state is its dragging state and stays applied for the
      whole gesture. The default doubles the hover opacity; the scoped active hook can decouple it.
@@ -220,7 +222,7 @@ export const styles: CSSResultGroup = [css`
     );
     opacity: var(
       --lr-table-resize-handle-active-opacity,
-      calc(var(--_lr-tbl-resize-hover-op) * 2)
+      calc(${resizeHoverOpacity} * 2)
     );
   }
   [part='resize-handle']:focus-visible {
@@ -254,7 +256,7 @@ export const styles: CSSResultGroup = [css`
     /* Surface fill, not transparent: the cell is position: sticky, so a transparent default lets
        body rows scroll visibly through the sorted column's header in a height-capped table. The
        sticky-column rules below keep it for the same reason. */
-    --_lr-table-header-bg: var(--lr-table-header-sorted-bg, var(--_lr-tbl-header-bg-default));
+    --_lr-table-header-bg: var(--lr-table-header-sorted-bg, ${headerSurface});
     background: var(--_lr-table-header-bg);
     color: var(--lr-table-header-sorted-color, var(--lr-table-header-color, inherit));
   }
@@ -316,11 +318,9 @@ export const styles: CSSResultGroup = [css`
      is unaffected and keeps its existing plain-surface default. */
   [part='row'][data-stripe] {
     background: var(--lr-table-row-stripe-bg, transparent);
-    /* Deliberately a different fallback than the background above: an unstriped row's own fill
-       stays transparent by default, but its sticky cell must stay opaque (--lr-color-surface) to
-       keep hiding content scrolled underneath -- so this reads the same public token with an
-       opaque fallback instead of transparent. */
-    --_lr-table-row-bg: var(--lr-table-row-stripe-bg, var(--_lr-tbl-surface));
+    /* No fallback here: without the token this stays unset, and the sticky cell paints its own opaque
+       surface, the same one as in a row without a stripe. */
+    --_lr-table-row-bg: var(--lr-table-row-stripe-bg);
   }
   /* Inline var() fallback, not a :host declaration, which is re-declared per instance and shadows
      any ancestor value. Needed because Shadow Parts forbids an attribute selector after ::part():
@@ -374,7 +374,7 @@ export const styles: CSSResultGroup = [css`
        shorthand's two-value (block/inline) shape today, and a single flattened hook would either
        lose that distinction or force every ordinary cell to adopt the tighter block spacing. */
     padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
     background: var(--lr-table-group-bg, var(--lr-color-surface-raised));
     color: var(--lr-color-text-quiet);
     font-weight: var(--lr-font-weight-semibold);
@@ -385,7 +385,7 @@ export const styles: CSSResultGroup = [css`
   }
   [part='cell'] {
     padding: var(--lr-table-cell-padding, var(--lr-space-s));
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
     color: var(--lr-table-cell-color, inherit);
     line-height: var(--lr-table-cell-line-height, inherit);
     overflow: var(--lr-table-cell-overflow, visible);
@@ -463,7 +463,7 @@ export const styles: CSSResultGroup = [css`
   }
   [part='row-total-cell'] {
     padding: var(--lr-table-cell-padding, var(--lr-space-s));
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
     font-weight: var(--lr-font-weight-semibold);
     text-align: end;
     font-family: var(--lr-table-numeric-font-family, inherit);
@@ -530,14 +530,14 @@ export const styles: CSSResultGroup = [css`
        to 0 for the first sticky column, and before the first measurement pass. */
     inset-inline-start: var(--lr-table-sticky-offset, 0);
     z-index: var(--lr-layer-content);
-    box-shadow: var(--lr-size-1px) 0 0 0 var(--_lr-tbl-border-color);
+    box-shadow: var(--lr-size-1px) 0 0 0 ${lineColor};
   }
   /* Reads --_lr-table-row-bg, written by the [part='row'] stripe/selected/hover/active rules above,
      so a sticky body cell shows the same fill as the rest of its row instead of painting a flat
      surface over the state; a cell-level hover, press or heat fill (--_lr-table-cell-bg) wins
      over the row fill. */
   [part='cell'][data-sticky] {
-    background: var(--_lr-table-cell-bg, var(--_lr-table-row-bg, var(--_lr-tbl-surface)));
+    background: var(--_lr-table-cell-bg, var(--_lr-table-row-bg, ${surface}));
   }
   /* Reads --_lr-table-header-bg, written only by the sorted-header rule above -- a sticky AND
      sorted column's <th> carries both [data-sticky] and [aria-sort] at once, so without this split
@@ -548,7 +548,7 @@ export const styles: CSSResultGroup = [css`
      rest of the header row. */
   [part='header-cell'][data-sticky] {
     z-index: calc(var(--lr-layer-content) + 3);
-    background: var(--_lr-table-header-bg, var(--_lr-tbl-header-bg-default));
+    background: var(--_lr-table-header-bg, ${headerSurface});
   }
   [part='header-cell'][data-sticky='end'],
   [part='cell'][data-sticky='end'],
@@ -558,7 +558,7 @@ export const styles: CSSResultGroup = [css`
        opposite physical side since content now scrolls underneath from the other direction. */
     inset-inline-start: auto;
     inset-inline-end: var(--lr-table-sticky-offset, 0);
-    box-shadow: calc(-1 * var(--lr-size-1px)) 0 0 0 var(--_lr-tbl-border-color);
+    box-shadow: calc(-1 * var(--lr-size-1px)) 0 0 0 ${lineColor};
   }
   /* box-shadow's X offset is physical, not logical, so it must flip explicitly under RTL: a
      'start'-pinned column sits on the right edge with content scrolling under from the left, so its
@@ -567,13 +567,13 @@ export const styles: CSSResultGroup = [css`
   :host(:dir(rtl)) [part='cell'][data-sticky],
   :host(:dir(rtl)) [part='footer-cell'][data-sticky],
   :host(:dir(rtl)) [part='group-footer-cell'][data-sticky] {
-    box-shadow: calc(-1 * var(--lr-size-1px)) 0 0 0 var(--_lr-tbl-border-color);
+    box-shadow: calc(-1 * var(--lr-size-1px)) 0 0 0 ${lineColor};
   }
   :host(:dir(rtl)) [part='header-cell'][data-sticky='end'],
   :host(:dir(rtl)) [part='cell'][data-sticky='end'],
   :host(:dir(rtl)) [part='footer-cell'][data-sticky='end'],
   :host(:dir(rtl)) [part='group-footer-cell'][data-sticky='end'] {
-    box-shadow: var(--lr-size-1px) 0 0 0 var(--_lr-tbl-border-color);
+    box-shadow: var(--lr-size-1px) 0 0 0 ${lineColor};
   }
   /* Every sticky cell is its own stacking context (position + z-index), so an anchored overlay in
      one -- a per-row actions menu -- is confined to it, and the next row's sticky cell, painted
@@ -586,12 +586,12 @@ export const styles: CSSResultGroup = [css`
     position: sticky;
     inset-block-end: 0;
     z-index: calc(var(--lr-layer-content) + 2);
-    background: var(--_lr-tbl-surface);
+    background: ${surface};
   }
   [part='footer-cell'] {
     /* Same tighter hook as [part='group-cell'] -- see the comment there. */
     padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
-    border-block-start: var(--_lr-tbl-border);
+    border-block-start: ${line};
     font-weight: var(--lr-font-weight-semibold);
     text-align: start;
   }
@@ -602,7 +602,7 @@ export const styles: CSSResultGroup = [css`
   }
   /* A pinned footer cell paints the footer's own surface, so body cells scrolled under it stay hidden. */
   [part='footer-cell'][data-sticky] {
-    background: var(--_lr-tbl-surface);
+    background: ${surface};
   }
   /* Keep the layout-specific defaults in a lower layer so an authored padding shorthand can
      override all four sides, including the tighter block padding in stacked mode. */
@@ -617,7 +617,7 @@ export const styles: CSSResultGroup = [css`
   [part='group-footer-cell'] {
     background: var(--lr-table-group-footer-bg, transparent);
     padding: var(--lr-table-group-footer-padding, revert-layer);
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
     font-weight: var(--lr-font-weight-semibold);
     text-align: start;
   }
@@ -628,7 +628,7 @@ export const styles: CSSResultGroup = [css`
   }
   /* The transparent default would show cells scrolled under a pinned subtotal cell. */
   [part='group-footer-cell'][data-sticky] {
-    background: var(--lr-table-group-footer-bg, var(--_lr-tbl-surface));
+    background: var(--lr-table-group-footer-bg, ${surface});
   }
   /* stack: resolves --lr-table-stack-breakpoint live (em/rem/px) for table.class.ts to compare
      against [part='base']'s allocation; never painted. */
@@ -674,12 +674,12 @@ export const styles: CSSResultGroup = [css`
     white-space: var(--lr-table-header-white-space, normal);
   }
   [part='base'][data-stacked] [part='head'] > tr {
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
   }
   [part='base'][data-stacked] [part='row'],
   [part='base'][data-stacked] [part='group-footer'] {
     padding-block: var(--lr-space-xs);
-    border-block-end: var(--_lr-tbl-border);
+    border-block-end: ${line};
   }
   [part='base'][data-stacked] [part='cell'],
   [part='base'][data-stacked] [part='row-total-cell'],

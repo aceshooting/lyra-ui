@@ -8,6 +8,10 @@ export const styles = css`
     padding: 0;
     /* Not inherited from a floating drawer around this one. */
     --_lr-drawer-radius: initial;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="close-button"] {
     --_lr-dialog-close-background-hover: var(
       --lr-drawer-close-hover-bg,
       var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))

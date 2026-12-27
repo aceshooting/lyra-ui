@@ -1,9 +1,20 @@
 import { forcedColorsDivider, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeTint, disabledControl, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResult } from 'lit';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+
+// Rows and cells are many, so they resolve these values where they use them: a token set through
+// ::part() counts there without a private value declared on each of them.
+const lineWidth = css`var(--border-width, var(--_lr-data-grid-border-width))`;
+const line = css`${lineWidth} solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)))`;
+const height = (value: CSSResult): CSSResult => css`max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), ${value})`;
+const rowHeight = height(css`var(--row-height, var(--_lr-data-grid-row-height))`);
+const accent = 'var(--accent-color, var(--_lr-data-grid-accent-color))';
+const sortableHover = css`var(--lr-data-grid-sortable-header-hover-bg, ${hoverTint(accent)})`;
+const sortableActive = css`var(--lr-data-grid-sortable-header-active-bg, ${activeTint(accent)})`;
+const headerHeight = height(css`var(--header-row-height, var(--_lr-data-grid-header-row-height))`);
 
 export const styles = css`
   :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: var(--_lr-motion-animation, var(--lr-transition-interactive)); }
@@ -31,11 +42,13 @@ export const styles = css`
       var(--_lr-density-target-min, 0px),
       calc(max(var(--lr-table-row-min-height), var(--_lr-data-grid-row-size)) * var(--_lr-density-control, 1))
     );
-    --_lr-data-grid-row-hover-background: ${hoverTint('var(--_lr-dg-accent)')};
     --_lr-data-grid-selected-background: var(--lr-color-brand-quiet);
     --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
     --_lr-data-grid-text-color: var(--lr-color-text);
     --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
+    /* The viewport computes the position of every virtual row from the height on the host, so these
+       rows take it from here and never from a value set on one part. */
+    --_lr-dg-virtual-row-h: ${rowHeight};
     display: block;
     min-inline-size: 0;
     color: var(--_lr-dg-text);
@@ -64,17 +77,13 @@ export const styles = css`
     --_lr-dg-text: var(--text-color, var(--_lr-data-grid-text-color));
     --_lr-dg-row-h: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
     --_lr-dg-header-h: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
-    --_lr-dg-sortable-hover: var(--lr-data-grid-sortable-header-hover-bg, ${hoverTint('var(--_lr-dg-accent)')});
-    --_lr-dg-sortable-active: var(--lr-data-grid-sortable-header-active-bg, ${activeTint('var(--_lr-dg-accent)')});
-    /* Shared hover/press fills of the toolbar, filter, pager and resize controls. */
-    --_lr-data-grid-control-hover-fill: var(
-      --lr-data-grid-control-hover-bg,
-      ${hoverTint('var(--_lr-dg-accent)')}
-    );
-    --_lr-data-grid-control-active-fill: var(
-      --lr-data-grid-control-active-bg,
-      ${activeTint('var(--_lr-dg-accent)')}
-    );
+  }
+  /* Shared hover/press fills of the toolbar, filter, pager, editor and resize controls, on the
+     controls too, so a token set through ::part() counts there. */
+  :host,
+  :where(button, input, select, textarea, [part="resize-handle"]) {
+    --_lr-data-grid-control-hover-fill: var(--lr-data-grid-control-hover-bg, ${hoverTint(accent)});
+    --_lr-data-grid-control-active-fill: var(--lr-data-grid-control-active-bg, ${activeTint(accent)});
   }
 
   /* Wires the size density ladder into the values above; "m" is the :host block's own default and
@@ -201,7 +210,7 @@ export const styles = css`
     align-items: center;
     min-inline-size: 0;
     padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
-    border-inline-end: var(--_lr-dg-border);
+    border-inline-end: ${line};
     overflow: hidden;
     text-align: start;
   }
@@ -213,7 +222,7 @@ export const styles = css`
   [part~="header-cell"] {
     position: relative;
     gap: var(--lr-space-xs);
-    min-block-size: var(--_lr-dg-header-h);
+    min-block-size: ${headerHeight};
     font-weight: var(--lr-font-weight-semibold);
     cursor: default;
     user-select: none;
@@ -235,24 +244,24 @@ export const styles = css`
   }
 
   [part~="header-cell"][data-sortable]:hover {
-    background: var(--_lr-dg-sortable-hover);
+    background: ${sortableHover};
   }
 
   [part~="header-cell"][data-sortable]:active {
-    background: var(--_lr-dg-sortable-active);
+    background: ${sortableActive};
   }
 
   /* A pinned header cell must stay opaque so scrolled columns do not show through: the hover and
      press tints layer over the opaque header fill instead of replacing it. */
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:hover {
     background:
-      linear-gradient(var(--_lr-dg-sortable-hover), var(--_lr-dg-sortable-hover)),
+      linear-gradient(${sortableHover}, ${sortableHover}),
       var(--_lr-dg-header-bg);
   }
 
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:active {
     background:
-      linear-gradient(var(--_lr-dg-sortable-active), var(--_lr-dg-sortable-active)),
+      linear-gradient(${sortableActive}, ${sortableActive}),
       var(--_lr-dg-header-bg);
   }
 
@@ -308,9 +317,9 @@ export const styles = css`
     display: grid;
     grid-template-columns: var(--data-grid-columns);
     min-inline-size: var(--data-grid-min-inline-size);
-    min-block-size: var(--_lr-dg-row-h);
-    border-block-end: var(--_lr-dg-border);
-    background: var(--_lr-dg-bg);
+    min-block-size: ${rowHeight};
+    border-block-end: ${line};
+    background: var(--background-color, var(--_lr-data-grid-background-color));
     transition: var(
       --_lr-motion-animation,
       background-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
@@ -322,11 +331,15 @@ export const styles = css`
     contain: layout style paint;
   }
 
+  :is([part~="row"], [part="group-row"])[data-virtual-pooled] {
+    min-block-size: var(--_lr-dg-virtual-row-h);
+  }
+
   /* Fixed-height virtualized rows without expanded detail isolate size as well so single-cell or
      scroll updates cannot invalidate sibling rows. */
   [part~="row"][data-fixed-height] {
     inline-size: max(100%, var(--data-grid-min-inline-size));
-    block-size: var(--_lr-dg-row-h);
+    block-size: var(--_lr-dg-virtual-row-h);
     contain: strict;
   }
 
@@ -352,7 +365,7 @@ export const styles = css`
 
   /* Horizontally recycled fast-pool cells preserve the true trailing column divider regardless of DOM order. */
   [part~="row"][data-pool-fast] > [part~="cell"]:last-child:not([data-last-col]) {
-    border-inline-end-width: var(--_lr-dg-border-w);
+    border-inline-end-width: ${lineWidth};
   }
 
   [part~="row"][data-pool-fast] > [part~="cell"][data-last-col] {
@@ -385,7 +398,7 @@ export const styles = css`
   [part~="row"]:hover {
     --_lr-data-grid-row-fill: var(
       --row-hover-background,
-      var(--_lr-data-grid-row-hover-background)
+      ${hoverTint(accent)}
     );
     background: var(--_lr-data-grid-row-fill);
   }
@@ -396,13 +409,13 @@ export const styles = css`
   [part~="row"]:active {
     --_lr-data-grid-row-fill: var(
       --lr-data-grid-row-active-bg,
-      ${activeTint('var(--_lr-dg-accent)')}
+      ${activeTint(accent)}
     );
     background: var(--_lr-data-grid-row-fill);
   }
 
   [part~="cell"] {
-    min-block-size: var(--_lr-dg-row-h);
+    min-block-size: var(--_lr-dg-virtual-row-h);
     color: var(--lr-data-grid-cell-color, inherit);
     contain: layout style paint;
   }
@@ -549,11 +562,11 @@ export const styles = css`
      the popover layer, and one with focus inside rises a step. After the pin z-index on purpose. */
   ${raiseWhileOverlayOpen('[data-pin]', 'var(--lr-layer-popover)', 'calc(var(--lr-layer-content) + 1)')}
 
-  /* Body-row pins: the row's own fill over the opaque grid background (see the row-state rules). */
+  /* Body-row pins: the row's own fill over the opaque background of the row (see the row-state rules). */
   [part~="row"] > [data-pin] {
     background:
       linear-gradient(var(--_lr-data-grid-row-fill, transparent), var(--_lr-data-grid-row-fill, transparent)),
-      var(--_lr-dg-bg);
+      var(--background-color, var(--_lr-data-grid-background-color));
   }
 
   /* The body is the only scrollport. A vertical scrollbar reduces its logical inline-end edge,
@@ -686,7 +699,7 @@ export const styles = css`
   }
 
   [part="footer-row"] {
-    border-block-start: var(--_lr-dg-border);
+    border-block-start: ${line};
     border-block-end: 0;
     font-weight: var(--lr-font-weight-semibold);
   }

@@ -6,25 +6,15 @@ export const styles = css`
   :host {
     display: block;
     min-inline-size: 0;
-    /* Namespaced sizing surface fed by the bare Shoelace-compat names: an unprefixed property
-       inherits, so one --handle-size up the tree would silently retune every component reading
-       that generic name. Consumers override the --lr-image-comparer-* names on an ancestor or the
-       host; the compat names stay the private defaults' fallback source. */
-    --_lr-image-comparer-divider-width: var(
-      --divider-width,
-      var(--lr-size-1px)
-    );
-    --_lr-image-comparer-handle-size: var(
-      --handle-size,
-      var(--lr-icon-button-size)
-    );
   }
-  /* On the parts too, so a token set through ::part() counts there. */
+  /* The --lr-image-comparer-* names come first: the bare names of the mirrored API are generic, so
+     one set further up the tree reaches every component that reads it.
+     On the parts too, so a token set through ::part() counts there. */
   :host,
   [part~="divider"],
   [part~="handle"] {
-    --_lr-image-comparer-divider-w: var(--lr-image-comparer-divider-width, var(--_lr-image-comparer-divider-width));
-    --_lr-image-comparer-handle-s: var(--lr-image-comparer-handle-size, var(--_lr-image-comparer-handle-size));
+    --_lr-image-comparer-divider-w: var(--lr-image-comparer-divider-width, var(--divider-width, var(--lr-size-1px)));
+    --_lr-image-comparer-handle-s: var(--lr-image-comparer-handle-size, var(--handle-size, var(--lr-icon-button-size)));
   }
   [part~="base"] {
     position: relative;

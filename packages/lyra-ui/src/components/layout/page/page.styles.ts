@@ -4,12 +4,6 @@ import { css } from 'lit';
 
 export const styles = css`
   :host {
-    --_lr-page-aside-width: var(--aside-width, auto);
-    --_lr-page-banner-height: var(--banner-height, calc(0 * var(--lr-size-1px)));
-    --_lr-page-header-height: var(--header-height, calc(0 * var(--lr-size-1px)));
-    --_lr-page-main-width: var(--main-width, 1fr);
-    --_lr-page-menu-width: var(--menu-width, auto);
-    --_lr-page-subheader-height: var(--subheader-height, calc(0 * var(--lr-size-1px)));
     display: block;
     min-inline-size: 0;
     color: var(--lr-color-text);
@@ -24,6 +18,12 @@ export const styles = css`
   [part~="menu"],
   [part~="main"],
   [part~="aside"] {
+    --_lr-page-aside-width: var(--aside-width, auto);
+    --_lr-page-banner-height: var(--banner-height, calc(0 * var(--lr-size-1px)));
+    --_lr-page-header-height: var(--header-height, calc(0 * var(--lr-size-1px)));
+    --_lr-page-main-width: var(--main-width, 1fr);
+    --_lr-page-menu-width: var(--menu-width, auto);
+    --_lr-page-subheader-height: var(--subheader-height, calc(0 * var(--lr-size-1px)));
     --_lr-page-aside-w: var(--lr-page-aside-width, var(--_lr-page-aside-width));
     --_lr-page-banner-h: var(--lr-page-banner-height, var(--_lr-page-banner-height));
     --_lr-page-header-h: var(--lr-page-header-height, var(--_lr-page-header-height));

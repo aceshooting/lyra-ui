@@ -1,6 +1,6 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css, type CSSResultGroup } from 'lit';
+import { css, unsafeCSS, type CSSResultGroup } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
@@ -12,6 +12,9 @@ import {
   overlaySurfaceControlEdge,
 } from '../../../internal/overlay-surface.styles.js';
 
+// Resolved where it is used, so a value set through ::part() counts there.
+const hoverBorderValue = 'var(--lr-color-picker-hover-border-color, var(--lr-color-brand))';
+const hoverBorder = unsafeCSS(hoverBorderValue);
 const checkerboard = css`conic-gradient(
       var(--_lr-color-picker-checker-color) 0deg 90deg,
       transparent 90deg 180deg,
@@ -26,12 +29,6 @@ export const styles: CSSResultGroup = [css`
        (internal/sizes.styles.ts), which matches both spellings per tier -- size="small" and
        size="s" resolve identically, no alias rules. The fallback arm is only reached without the
        ladder sheet. */
-    --_lr-color-picker-gap: var(--lr-color-picker-gap, var(--lr-space-xs));
-    --_lr-color-picker-radius: var(--lr-color-picker-radius, var(--lr-radius));
-    --_lr-color-picker-hover-border: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
     --_lr-color-picker-checker-color: var(
       --lr-color-picker-checker-color,
       var(--lr-color-border)
@@ -59,6 +56,13 @@ export const styles: CSSResultGroup = [css`
        ancestor still reaches the trigger, while the halo itself is painted in one place for every
        field-shaped control in the library. */
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='color-picker'],
+  [part~='trigger'] {
+    --_lr-color-picker-gap: var(--lr-color-picker-gap, var(--lr-space-xs));
+    --_lr-color-picker-radius: var(--lr-color-picker-radius, var(--lr-radius));
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
@@ -219,13 +223,13 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:hover)::before {
-    border-color: var(--_lr-color-picker-hover-border);
+    border-color: ${hoverBorder};
   }
   /* Pressed deepens the same edge rather than tinting the box: its pseudo-element paints the
      selected colour, so mixing the fill would misreport the value the swatch exists to show. */
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:active)::before {
-    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
+    border-color: ${activeFill(hoverBorderValue)};
   }
   [part~="trigger"]:where(:focus-visible) {
     ${focusRing}
@@ -374,16 +378,16 @@ export const styles: CSSResultGroup = [css`
     transition: box-shadow var(--lr-transition-fast);
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:hover)::before {
-    box-shadow: 0 0 0 var(--lr-border-width-thin) var(--_lr-color-picker-hover-border);
+    box-shadow: 0 0 0 var(--lr-border-width-thin) ${hoverBorder};
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:hover) {
-    outline: var(--lr-border-width-thin) solid var(--_lr-color-picker-hover-border);
+    outline: var(--lr-border-width-thin) solid ${hoverBorder};
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:active)::before {
-    box-shadow: 0 0 0 var(--lr-border-width-medium) ${activeFill('var(--_lr-color-picker-hover-border)')};
+    box-shadow: 0 0 0 var(--lr-border-width-medium) ${activeFill(hoverBorderValue)};
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:active) {
-    outline: var(--lr-border-width-medium) solid ${activeFill('var(--_lr-color-picker-hover-border)')};
+    outline: var(--lr-border-width-medium) solid ${activeFill(hoverBorderValue)};
   }
   [part~="hue-slider"]::before {
     background-image: linear-gradient(to right, var(--_lr-color-picker-hue-stops));
@@ -425,14 +429,14 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="grid-handle"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="slider-handle"]:where(:hover) {
-    border-color: var(--_lr-color-picker-hover-border);
+    border-color: ${hoverBorder};
   }
   /* A knob's pressed state is the grab: the ring deepens and the cursor closes, the whole
      feedback before the value moves. Its fill is the live colour, so it stays untouched, as with
      the trigger. */
   :host(:not(:disabled):not([readonly])) [part~="grid-handle"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="slider-handle"]:where(:active) {
-    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
+    border-color: ${activeFill(hoverBorderValue)};
     cursor: grabbing;
   }
   [part~="grid-handle"]:where(:focus-visible),
@@ -467,7 +471,7 @@ export const styles: CSSResultGroup = [css`
      the engaged state is already drawn by :focus-visible below. Native text inputs have no
      pressed treatment either. */
   :host(:not(:disabled):not([readonly])) [part~="input"]:where(:hover) {
-    border-color: var(--_lr-color-picker-hover-border);
+    border-color: ${hoverBorder};
   }
   /* A rejected (unparseable) entry stays in the field and keeps this edge, hovered or not, until
      the next valid commit, an edit or Escape. */
@@ -506,14 +510,14 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="format-button"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="eyedropper-button"]:where(:hover) {
-    border-color: var(--_lr-color-picker-hover-border);
+    border-color: ${hoverBorder};
   }
   /* These two carry their own surface fill, unlike the swatches, so pressed is the shared
      background mix: the button sinks toward the text colour over the deeper edge, the same
      direction in light and dark. */
   :host(:not(:disabled):not([readonly])) [part~="format-button"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="eyedropper-button"]:where(:active) {
-    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
+    border-color: ${activeFill(hoverBorderValue)};
     background: ${activeFill('var(--lr-color-surface)')};
   }
   [part~="format-button"]:where(:focus-visible),
@@ -540,11 +544,11 @@ export const styles: CSSResultGroup = [css`
     transition: border-color var(--lr-transition-fast);
   }
   :host(:not([readonly])) [part~="swatch"]:not([part~="swatch-selected"]):where(:not(:disabled)):where(:hover) {
-    border-color: var(--_lr-color-picker-hover-border);
+    border-color: ${hoverBorder};
   }
   /* Edge only, again: ::after paints the palette entry's own colour over this box. */
   :host(:not([readonly])) [part~="swatch"]:not([part~="swatch-selected"]):where(:not(:disabled)):where(:active) {
-    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
+    border-color: ${activeFill(hoverBorderValue)};
   }
   [part~="swatch"]:where(:focus-visible) {
     ${focusRing}

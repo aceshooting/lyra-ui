@@ -28,6 +28,11 @@ export const styles = css`
   [part~="toolbar"] {
     --_lr-gantt-gridline: var(--lr-gantt-gridline-color, var(--lr-color-border-subtle));
     --_lr-gantt-row-selected: var(--lr-gantt-row-selected-bg, var(--lr-color-brand-quiet));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part='toolbar'] button,
+  [part='toggle'] {
     --_lr-gantt-btn-active: ${activeFill('var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet))')};
   }
   :host([scale='hour']) { --_lr-gantt-unit-default: var(--lr-size-3rem); }

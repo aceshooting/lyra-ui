@@ -72,7 +72,6 @@ export const styles = css`
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: flex-start;
     max-inline-size: 100%;
-    --_lr-callout-item-gap: var(--lr-callout-gap, var(--_lr-callout-gap));
     row-gap: var(--_lr-callout-item-gap);
     padding: 0;
     border: 0;
@@ -80,6 +79,12 @@ export const styles = css`
     background: transparent;
     color: inherit;
     font-size: inherit;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  [part~='base'],
+  [part~='icon'],
+  [part~='close-button'] {
+    --_lr-callout-item-gap: var(--lr-callout-gap, var(--_lr-callout-gap));
   }
 
   /* The neutral row's loud tier follows the brand in the default look (it is the primary-action
@@ -160,7 +165,7 @@ export const styles = css`
   :host([inline][appearance='accent']) {
     --_lr-callout-color: var(--_lr-callout-ink);
   }
-  :host(:where([inline])) [part='base'] { --_lr-callout-item-gap: var(--lr-space-xs); }
+  :host(:where([inline])) :is([part='base'], [part='icon'], [part='close-button']) { --_lr-callout-item-gap: var(--lr-space-xs); }
   :host(:where([inline])) [part='icon'] { font-size: var(--lr-font-size-m); }
   :host(:where([inline])) [part='heading'] { margin-block-end: 0; }
   [part='close-icon'] { display: inline-flex; align-items: center; justify-content: center; }

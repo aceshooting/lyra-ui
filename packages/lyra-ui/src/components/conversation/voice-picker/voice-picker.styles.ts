@@ -10,6 +10,11 @@ export const styles: CSSResultGroup = [
   :host {
     --_lr-voice-picker-gap-default: var(--lr-space-xs);
     --_lr-voice-picker-radius-default: var(--lr-form-control-radius);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='preview-button'],
+  [part~='option-preview'] {
     --_lr-vp-radius: var(--lr-voice-picker-radius, var(--_lr-voice-picker-radius-default));
     --_lr-vp-preview-hover-bg: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));
     --_lr-vp-preview-active-bg: ${activeFill('var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet))')};

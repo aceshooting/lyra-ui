@@ -59,8 +59,8 @@ export const styles = css`
   th,
   td {
     padding: var(--lr-pivot-table-cell-padding, var(--lr-space-xs) var(--lr-space-s));
-    border-block-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
-    border-inline-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
+    border-inline-end: var(--lr-border-width-thin) solid var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
     white-space: nowrap;
     background: var(--lr-pivot-table-surface, var(--lr-color-surface));
   }

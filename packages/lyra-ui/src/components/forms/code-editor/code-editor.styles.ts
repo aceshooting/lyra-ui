@@ -16,12 +16,17 @@ export const styles: CSSResultGroup = [
   css`  :host {
     ${blockHost}
     --_lr-code-editor-min-block-size: var(--lr-size-8rem);
+    --_lr-code-editor-tab-size: 2;
+    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+  }
+  /* On the frame too, so a token set through ::part(editor) counts there. Not on the gutter or the
+     textarea: these and the measured copy of the text must share one font and line height. */
+  :host,
+  [part~='editor'] {
     --_lr-code-editor-resolved-min-block: var(--lr-code-editor-min-block-size, var(--_lr-code-editor-min-block-size));
     --_lr-code-editor-line-height: var(--lr-code-editor-line-height, 1.5);
-    --_lr-code-editor-tab-size: 2;
     --_lr-code-editor-font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
     --_lr-code-editor-font-size: var(--lr-code-editor-font-size, var(--lr-form-control-font-size));
-    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
   }
   :host,
   :host([size='medium']) {

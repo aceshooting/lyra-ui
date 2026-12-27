@@ -34,6 +34,10 @@ export const styles: CSSResultGroup = [
       --_lr-markdown-editor-padding: var(--lr-form-control-padding-inline, var(--lr-space-m));
       --_lr-markdown-editor-font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
       /* The resting mode-button fill; hover and press mix from it. */
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="mode-button"] {
       --_lr-markdown-editor-mode-fill: var(--lr-markdown-editor-mode-fill, transparent);
     }
     /* On the parts too, so a token set through ::part() counts there. */

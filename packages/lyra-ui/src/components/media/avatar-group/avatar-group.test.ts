@@ -1257,3 +1257,20 @@ it('paints a distinct pressed cue on the overflow badge under forced colors', as
     await setForcedColors('none');
   }
 });
+
+it('gives the avatars and the overflow badge the same ring, size and overlap from a token on the base part', async () => {
+  const el = await fixture<LyraAvatarGroup>(html`<lr-avatar-group max="2">
+    <lr-avatar initials="AB"></lr-avatar><lr-avatar initials="CD"></lr-avatar><lr-avatar initials="EF"></lr-avatar>
+  </lr-avatar-group>`);
+  await el.updateComplete;
+  const visual = el.shadowRoot!.querySelector('[part="overflow-badge-visual"]')!;
+  const paint = (element: Element): string[] => [getComputedStyle(element).boxShadow, getComputedStyle(element).marginInlineStart];
+  const second = el.querySelectorAll('lr-avatar')[1]!;
+  const resting = paint(second);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  base.style.setProperty('--lr-avatar-group-ring-width', '5px');
+  base.style.setProperty('--lr-avatar-group-overlap', '-9px');
+  await waitUntil(() => paint(second).join() === paint(visual).join(), 'the badge ends its transition with the ring of the avatars');
+  expect(paint(second)[1]).to.equal('-9px');
+  expect(paint(second)[0]).to.contain('5px').and.not.equal(resting[0]);
+});

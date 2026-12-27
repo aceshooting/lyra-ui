@@ -163,7 +163,7 @@ function diagnosticGlyph(severity: CodeEditorDiagnosticSeverity): SVGTemplateRes
 
 /** Unwrapped block offset of a zero-based logical line in the gutter. */
 const gutterLineOffset = (index: number): string =>
-  `calc(var(--lr-code-editor-line-height, var(--_lr-code-editor-line-height)) * ${index}em)`;
+  `calc(var(--_lr-code-editor-line-height) * ${index}em)`;
 
 /** `<lr-code-editor>` — dependency-free multiline code editing surface with optional line numbers.
  *
@@ -1398,7 +1398,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       ><span
         class="gutter-window"
         style=${styleMap({
-          blockSize: `calc(var(--lr-code-editor-line-height, var(--_lr-code-editor-line-height)) * ${lineCount}em)`,
+          blockSize: `calc(var(--_lr-code-editor-line-height) * ${lineCount}em)`,
         })}
         >${rows}</span
       >`;

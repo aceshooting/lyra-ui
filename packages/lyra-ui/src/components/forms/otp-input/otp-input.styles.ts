@@ -12,13 +12,19 @@ export const styles: CSSResultGroup = [
     --_lr-otp-input-mask-char-default: '•';
     --_lr-otp-input-segment-fill-default: var(--_lr-form-control-fill);
     --_lr-otp-input-segment-border-color-default: var(--_lr-form-control-border-color);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='segments'],
+  [part~='segment'] {
     --_lr-otp-input-segment-border: var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
     --_lr-otp-input-invalid-border: var(--lr-otp-input-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
     --_lr-otp-input-segment-size: var(--segment-size, var(--lr-otp-input-segment-size));
     --_lr-otp-input-radius-base: var(--segment-border-radius, var(--lr-form-control-radius, var(--lr-radius)));
     --_lr-otp-input-segment-radius-default: var(--_lr-otp-input-radius-base);
   }
-  :host([appearance='contained']) {
+  :host([appearance='contained']),
+  :host([appearance='contained']) [part~='segment'] {
     --_lr-otp-input-segment-fill-default: transparent;
     --_lr-otp-input-segment-border-color-default: transparent;
     --_lr-otp-input-segment-radius-default: 0;

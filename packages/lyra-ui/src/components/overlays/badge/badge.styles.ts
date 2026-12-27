@@ -38,9 +38,6 @@ export const styles = css`
        *undeclared* and still inherit from a consumer's ancestor rule; [part~='base'] below consumes
        them as the first var() arm. These are the 'filled-outlined' default, restated per appearance
        further down. */
-    --_lr-badge-fill: var(--lr-badge-tint, var(--_lr-badge-tint));
-    --_lr-badge-stroke: var(--lr-badge-edge, var(--_lr-badge-edge));
-    --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
 
     /* --- Attention: the opt-in attention-seeking animation. ---------------------------------- */
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
@@ -50,6 +47,13 @@ export const styles = css`
        loud fill below, and appearance="accent" re-points --_lr-badge-dot-color to on-solid. */
     --_lr-badge-dot-ink: var(--lr-color-text-quiet);
     --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='base'] {
+    --_lr-badge-fill: var(--lr-badge-tint, var(--_lr-badge-tint));
+    --_lr-badge-stroke: var(--lr-badge-edge, var(--_lr-badge-edge));
+    --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
@@ -164,28 +168,33 @@ export const styles = css`
   /* --- appearance: palette to surface ------------------------------------------------------
      'transparent' rather than 'none' for the border-less appearances, so switching appearance
      never changes the badge's own layout box. */
-  :host([appearance='filled-outlined']) {
+  :host([appearance='filled-outlined']),
+  :host([appearance='filled-outlined']) [part~='base'] {
     --_lr-badge-fill: var(--lr-badge-tint, var(--_lr-badge-tint));
     --_lr-badge-stroke: var(--lr-badge-edge, var(--_lr-badge-edge));
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
   }
-  :host([appearance='filled']) {
+  :host([appearance='filled']),
+  :host([appearance='filled']) [part~='base'] {
     --_lr-badge-fill: var(--lr-badge-tint, var(--_lr-badge-tint));
     --_lr-badge-stroke: transparent;
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
   }
-  :host([appearance='outlined']) {
+  :host([appearance='outlined']),
+  :host([appearance='outlined']) [part~='base'] {
     --_lr-badge-fill: transparent;
     --_lr-badge-stroke: var(--lr-badge-edge, var(--_lr-badge-edge));
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
   }
-  :host([appearance='accent']) {
+  :host([appearance='accent']),
+  :host([appearance='accent']) [part~='base'] {
     --_lr-badge-dot-color: var(--lr-badge-on-solid, var(--_lr-badge-on-solid));
     --_lr-badge-fill: var(--lr-badge-solid, var(--_lr-badge-solid));
     --_lr-badge-stroke: var(--lr-badge-solid, var(--_lr-badge-solid));
     --_lr-badge-text: var(--lr-badge-on-solid, var(--_lr-badge-on-solid));
   }
-  :host([appearance='plain']) {
+  :host([appearance='plain']),
+  :host([appearance='plain']) [part~='base'] {
     --_lr-badge-fill: transparent;
     --_lr-badge-stroke: transparent;
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));

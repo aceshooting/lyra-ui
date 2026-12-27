@@ -21,12 +21,16 @@ export const styles: CSSResultGroup = [
     position: relative;
     display: flex;
     min-inline-size: 0;
+    --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  [part~='search-field'],
+  [part~='search'] {
     --_search-height: max(var(--lr-icon-button-size), var(--lr-node-palette-search-min-height, var(--lr-input-control-height, var(--lr-input-control-min-height, var(--lr-form-control-height, var(--lr-icon-button-size))))));
     --_search-padding-block: var(--lr-node-palette-search-padding-block, var(--lr-input-padding-block, var(--lr-form-control-padding-block, var(--lr-space-xs))));
     --_search-padding-inline: var(--lr-node-palette-search-padding-inline, var(--lr-input-padding-inline, var(--lr-form-control-padding-inline, var(--lr-space-s))));
     --_search-radius: var(--lr-node-palette-search-radius, var(--lr-input-radius, var(--lr-form-control-radius, var(--lr-radius))));
     --_search-font-size: var(--lr-node-palette-search-font-size, var(--lr-input-font-size, var(--lr-form-control-font-size, inherit)));
-    --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs));
   }
 `,
   nativeSearchStyles,

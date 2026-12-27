@@ -16,7 +16,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-export-button-hover-background: var(--lr-color-surface);
     --_lr-export-button-hover-color: var(--lr-color-text);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-surface))')};
     --_lr-export-button-active-color: var(--lr-color-text);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -27,7 +26,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-color: var(--lr-color-brand);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-color: var(--lr-color-brand);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -38,7 +36,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-color: var(--lr-color-text-quiet);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-color: var(--lr-color-text-quiet);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -47,7 +44,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-export-button-border: transparent;
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-border: transparent;
-    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-border: transparent;
   }
   [part~='trigger'] {
@@ -103,7 +99,7 @@ export const styles: CSSResultGroup = [css`
   :where([part~='trigger']):active:where(:not(:disabled)) {
     background: var(
       --lr-export-button-active-bg,
-      var(--_lr-export-button-active-background)
+      ${activeFill('var(--lr-export-button-hover-bg, var(--_lr-export-button-hover-background))')}
     );
     color: var(--lr-export-button-active-color, var(--_lr-export-button-active-color));
     border-color: var(--lr-export-button-active-border-color, var(--_lr-export-button-active-border));

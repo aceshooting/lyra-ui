@@ -18,6 +18,16 @@ export const styles = css`
     /* Single source for the Shoelace-compatible radius hook -- every rule below reads THIS
        instead of repeating var(--border-radius, var(--lr-radius-container)) inline, so there is exactly one
        fallback chain to change instead of several textually-identical copies that can drift. */
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='base'],
+  [part~='header'],
+  [part~='actions'],
+  [part~='body'],
+  [part~='footer'],
+  [part~='media'],
+  [part~='activation-button'] {
     --_lr-card-radius: var(--border-radius, var(--lr-radius-container));
     --_lr-card-spacing: var(--spacing, var(--padding, var(--lr-space-m)));
   }
@@ -91,6 +101,8 @@ export const styles = css`
     position: absolute;
     inset: 0;
     z-index: var(--lr-layer-base);
+    /* The host's value, which .linked-content reads too, never one set on this part alone. */
+    --_lr-card-radius: inherit;
     border-radius: var(--_lr-card-radius) !important;
   }
   .linked-content {

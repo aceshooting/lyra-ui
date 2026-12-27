@@ -9,6 +9,11 @@ export const styles = css`
     inline-size: 100%;
     block-size: 100%;
     min-block-size: 0;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='base'],
+  [part~='divider'] {
     --_lr-split-panel-effective-divider-width: var(
       --lr-split-panel-divider-width,
       var(--divider-width, var(--lr-size-4px))

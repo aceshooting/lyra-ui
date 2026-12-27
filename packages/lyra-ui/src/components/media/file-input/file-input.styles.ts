@@ -28,6 +28,7 @@ export const styles: CSSResultGroup = [
   :host,
   [part~="form-control-label"],
   [part~="file-input"],
+  [part~="dropzone"],
   [part~="file-name"],
   [part~="file-size"],
   [part~="file-thumbnail"],

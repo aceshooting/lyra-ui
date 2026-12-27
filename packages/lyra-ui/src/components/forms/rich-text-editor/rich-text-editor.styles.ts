@@ -35,12 +35,21 @@ export const styles: CSSResultGroup = [
   }),
   css`
     :host {
+      /* The pressed toggle paints from its own private fill and colour; hover and press preserve them. */
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="toolbar-button"] {
+      --_lr-rich-text-editor-pressed-bg: var(--lr-rich-text-editor-button-pressed-bg, var(--lr-color-brand-quiet));
+      --_lr-rich-text-editor-pressed-color: var(--lr-rich-text-editor-button-pressed-color, var(--lr-color-brand));
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="content"],
+    [part~="fallback"] {
       --_lr-rich-text-editor-padding: var(--lr-rich-text-editor-padding, var(--lr-form-control-padding-inline, var(--lr-space-m)));
       --_lr-rich-text-editor-font-size: var(--lr-rich-text-editor-font-size, var(--lr-form-control-font-size, var(--lr-font-size-m)));
       --_lr-rich-text-editor-line-height: var(--lr-rich-text-editor-line-height, var(--lr-line-height-normal));
-      /* The pressed toggle paints from its own private fill and colour; hover and press preserve them. */
-      --_lr-rich-text-editor-pressed-bg: var(--lr-rich-text-editor-button-pressed-bg, var(--lr-color-brand-quiet));
-      --_lr-rich-text-editor-pressed-color: var(--lr-rich-text-editor-button-pressed-color, var(--lr-color-brand));
     }
     /* On the parts too, so a token set through ::part() counts there. */
     :host,

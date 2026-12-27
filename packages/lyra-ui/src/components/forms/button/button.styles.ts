@@ -10,17 +10,21 @@ export const styles = css`
     max-inline-size: 100%;
     /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
        --lr-button-size-* override points stay live while defaulting to --lr-form-control-height. */
-    --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
     --_lr-button-radius: var(--lr-radius-button);
     /* Neutral (default) uses body text for chrome-less appearances so plain/outlined/link stay
        legible; chromatic variants override --_lr-button-accent to their loud fill below. */
     --_lr-button-accent: var(--lr-color-text);
+    /* Private resolved paint slots default to the default "accent" appearance, so [part~="base"]
+       and pointer states read one unified set of vars without duplicating appearance matrices. */
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='base'] {
+    --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
     --_lr-button-resolved-accent: var(--lr-button-accent, var(--_lr-button-accent));
     --_lr-button-quiet-fill: var(--lr-button-fill, var(--lr-color-fill-quiet));
     --_lr-button-quiet-on-fill: var(--lr-button-on-fill, var(--lr-color-on-quiet));
     --_lr-button-outlined-border: var(--lr-button-outlined-border, var(--lr-color-border-strong));
-    /* Private resolved paint slots default to the default "accent" appearance, so [part~="base"]
-       and pointer states read one unified set of vars without duplicating appearance matrices. */
     --_lr-button-accent-fill: var(--lr-button-accent-fill, var(--lr-color-fill-loud));
     --_lr-button-bg: var(--_lr-button-accent-fill);
     --_lr-button-resolved-color: var(--lr-button-accent-on-fill, var(--lr-color-on-loud));
@@ -36,7 +40,8 @@ export const styles = css`
     --_lr-button-glass-accent: color-mix(in srgb, var(--lr-color-fill-loud), var(--lr-color-text) var(--_lr-glass-foreground-weight));
     --_lr-button-accent: var(--_lr-button-glass-chromatic, var(--_lr-button-glass-accent, var(--lr-color-fill-loud)));
   }
-  :host([appearance='filled']) {
+  :host([appearance='filled']),
+  :host([appearance='filled']) [part~='base'] {
     --_lr-button-bg: var(--_lr-button-quiet-fill);
     --_lr-button-resolved-color: var(--_lr-button-quiet-on-fill);
     --_lr-button-resolved-border: var(--lr-button-border, var(--lr-color-border-normal));
@@ -44,25 +49,30 @@ export const styles = css`
   /* Shoelace's boolean outline surface is an additive alias ordered before filled-outlined,
      plain, and quiet so tie-breaking matches appearance precedence without rewriting appearance. */
   :host([appearance='outlined']),
-  :host([outline]) {
+  :host([outline]),
+  :host([appearance='outlined']) [part~='base'],
+  :host([outline]) [part~='base'] {
     --_lr-button-bg: var(--lr-button-outlined-fill, transparent);
     --_lr-button-resolved-color: var(--_lr-button-resolved-accent);
     --_lr-button-resolved-border: var(--_lr-button-outlined-border);
     --_lr-button-hover-base: var(--lr-color-surface);
   }
-  :host([appearance='filled-outlined']) {
+  :host([appearance='filled-outlined']),
+  :host([appearance='filled-outlined']) [part~='base'] {
     --_lr-button-bg: var(--_lr-button-quiet-fill);
     --_lr-button-resolved-color: var(--_lr-button-quiet-on-fill);
     --_lr-button-resolved-border: var(--_lr-button-outlined-border);
     --_lr-button-hover-base: var(--_lr-button-quiet-fill);
   }
-  :host([appearance='plain']) {
+  :host([appearance='plain']),
+  :host([appearance='plain']) [part~='base'] {
     --_lr-button-bg: var(--lr-button-plain-bg, transparent);
     --_lr-button-resolved-color: var(--_lr-button-resolved-accent);
     --_lr-button-resolved-border: transparent;
     --_lr-button-hover-base: var(--lr-color-surface);
   }
-  :host([appearance='quiet']) {
+  :host([appearance='quiet']),
+  :host([appearance='quiet']) [part~='base'] {
     --_lr-button-bg: transparent;
     --_lr-button-resolved-color: var(--lr-button-quiet-color, var(--lr-color-text-quiet));
     --_lr-button-resolved-border: var(--lr-button-quiet-border, var(--lr-color-border));
@@ -71,7 +81,9 @@ export const styles = css`
   /* Quiet and chromatic plain text move toward body text faster than their pointer fill,
      preserving contrast. Neutral plain already uses body text. */
   :host([appearance='quiet']),
-  :host([appearance='plain']:where([variant='brand'], [variant='primary'], [variant='success'], [variant='warning'], [variant='danger'])) {
+  :host([appearance='plain']:where([variant='brand'], [variant='primary'], [variant='success'], [variant='warning'], [variant='danger'])),
+  :host([appearance='quiet']) [part~='base'],
+  :host([appearance='plain']:where([variant='brand'], [variant='primary'], [variant='success'], [variant='warning'], [variant='danger'])) [part~='base'] {
     --_lr-button-hover-color: ${hoverFillDoubled('var(--_lr-button-resolved-color)')};
     --_lr-button-active-color: ${activeFillDoubled('var(--_lr-button-resolved-color)')};
   }
@@ -192,21 +204,28 @@ export const styles = css`
   [part='caret'] svg {
     transform: rotate(90deg);
   }
-  :host([size='2xs']) {
+  :host([size='2xs']),
+  :host([size='2xs']) [part~='base'] {
     --_lr-button-min-height: var(--lr-button-size-2xs, var(--lr-form-control-height));
   }
-  :host([size='xs']) {
+  :host([size='xs']),
+  :host([size='xs']) [part~='base'] {
     --_lr-button-min-height: var(--lr-button-size-xs, var(--lr-form-control-height));
   }
   :host([size='s']),
-  :host([size='small']) {
+  :host([size='small']),
+  :host([size='s']) [part~='base'],
+  :host([size='small']) [part~='base'] {
     --_lr-button-min-height: var(--lr-button-size-s, var(--lr-form-control-height));
   }
   :host([size='l']),
-  :host([size='large']) {
+  :host([size='large']),
+  :host([size='l']) [part~='base'],
+  :host([size='large']) [part~='base'] {
     --_lr-button-min-height: var(--lr-button-size-l, var(--lr-form-control-height));
   }
-  :host([size='xl']) {
+  :host([size='xl']),
+  :host([size='xl']) [part~='base'] {
     --_lr-button-min-height: var(--lr-button-size-xl, var(--lr-form-control-height));
   }
   :host([appearance='link']) [part~='base'] {

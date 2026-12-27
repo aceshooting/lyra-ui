@@ -24,11 +24,15 @@ export const styles = css`
   }
   [part~='item'] {
     --_lr-tree-selected-fill: initial;
-    --_lr-tree-row-min: max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
     border-radius: var(--lr-radius);
     ${interactiveTransition}
     content-visibility: var(--_lr-tree-item-cv, visible);
     contain-intrinsic-block-size: auto var(--_lr-tree-row-min);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  [part~='item'],
+  [part='row'] {
+    --_lr-tree-row-min: max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
   }
   :host(:focus-visible) [part='row'] {
     ${focusRingInsetOffset}

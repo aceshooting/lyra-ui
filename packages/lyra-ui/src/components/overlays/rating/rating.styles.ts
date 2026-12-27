@@ -13,12 +13,12 @@ export const styles = css`
        authoritative. A type ramp, not the shared --lr-form-control-* ladder: a rating has no
        control box for text, only glyphs whose size IS the control. */
     --_lr-rating-size-tier: var(--lr-font-size-xl);
-    --_lr-rating-size: var(--symbol-size, var(--_lr-rating-size-tier));
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
   [part~="base"],
   [part~="star"] {
+    --_lr-rating-size: var(--symbol-size, var(--_lr-rating-size-tier));
     --_lr-rating-symbol-size: var(--lr-rating-size, var(--_lr-rating-size));
   }
   :host([data-effective-size="2xs"]) {

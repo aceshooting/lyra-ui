@@ -8,7 +8,6 @@ import { iconCentring } from '../../../internal/icon-centring.styles.js';
 export const styles: CSSResultGroup = [css`
   :host {
     display: block;
-    --_lr-toast-accent-width: var(--accent-width, var(--lr-size-4px));
     --_lr-toast-show-duration: var(
       --show-duration,
       var(--lr-transition-base)
@@ -17,7 +16,7 @@ export const styles: CSSResultGroup = [css`
       --hide-duration,
       var(--lr-transition-base)
     );
-    --_lr-toast-padding: var(--padding, var(--lr-space-m));
+    --_lr-toast-padding: var(--lr-space-m);
     --_lr-toast-font-size: var(--lr-font-size-m);
     --_lr-toast-accent-color: var(--lr-color-border);
     /* The neutral accent border is a deliberately faint stripe, below the 3:1 non-text contrast a
@@ -30,9 +29,9 @@ export const styles: CSSResultGroup = [css`
   [part~="accent"],
   [part~="progress-ring__indicator"] {
     --_lr-toast-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    --_lr-toast-accent-w: var(--lr-toast-accent-width, var(--_lr-toast-accent-width));
+    --_lr-toast-accent-w: var(--lr-toast-accent-width, var(--accent-width, var(--lr-size-4px)));
     --_lr-toast-accent-c: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
-    --_lr-toast-pad: var(--lr-toast-padding, var(--_lr-toast-padding));
+    --_lr-toast-pad: var(--lr-toast-padding, var(--padding, var(--_lr-toast-padding)));
     --_lr-toast-show: var(--_lr-motion-transition, var(--lr-toast-show-duration, var(--_lr-toast-show-duration)));
     --_lr-toast-hide: var(--_lr-motion-transition, var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration)));
   }
@@ -46,27 +45,27 @@ export const styles: CSSResultGroup = [css`
     --_lr-toast-icon-color: var(--lr-color-fill-loud);
   }
   :host([data-effective-size="2xs"]) {
-    --_lr-toast-padding: var(--padding, var(--lr-space-2xs));
+    --_lr-toast-padding: var(--lr-space-2xs);
     --_lr-toast-font-size: var(--lr-font-size-2xs);
   }
   :host([data-effective-size="xs"]) {
-    --_lr-toast-padding: var(--padding, var(--lr-space-xs));
+    --_lr-toast-padding: var(--lr-space-xs);
     --_lr-toast-font-size: var(--lr-font-size-xs);
   }
   :host([data-effective-size="s"]) {
-    --_lr-toast-padding: var(--padding, var(--lr-space-s));
+    --_lr-toast-padding: var(--lr-space-s);
     --_lr-toast-font-size: var(--lr-font-size-md-sm);
   }
   :host([data-effective-size="m"]) {
-    --_lr-toast-padding: var(--padding, var(--lr-space-m));
+    --_lr-toast-padding: var(--lr-space-m);
     --_lr-toast-font-size: var(--lr-font-size-m);
   }
   :host([data-effective-size="l"]) {
-    --_lr-toast-padding: var(--padding, var(--lr-space-l));
+    --_lr-toast-padding: var(--lr-space-l);
     --_lr-toast-font-size: var(--lr-font-size-lg);
   }
   :host([data-effective-size="xl"]) {
-    --_lr-toast-padding: var(--padding, calc(var(--lr-space-l) * 1.5));
+    --_lr-toast-padding: calc(var(--lr-space-l) * 1.5);
     --_lr-toast-font-size: var(--lr-font-size-xl);
   }
 

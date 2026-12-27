@@ -29,7 +29,6 @@ export const styles: CSSResultGroup = [css`
        are overflow safety, not a style choice, so no value of the hook can make a menu wider than
        its container or the viewport. Take 100% or none to uncap to the container. */
     --_lr-menu-max-inline-size: var(--lr-menu-max-inline-size, var(--lr-size-20rem));
-    --_lr-menu-max-b: var(--lr-menu-max-block-size, var(--lr-size-20rem));
     min-inline-size: min(
       var(--lr-menu-min-inline-size, var(--lr-size-10rem)),
       var(--lr-popover-viewport-clamp),
@@ -44,6 +43,11 @@ export const styles: CSSResultGroup = [css`
        a floating surface, and it now retints with every other popup instead of with the page. */
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part='list'] {
+    --_lr-menu-max-b: var(--lr-menu-max-block-size, var(--lr-size-20rem));
   }
   /* A dropdown supplies the visible surface; a submenu supplies the private surface below. */
   :host([data-contained]),

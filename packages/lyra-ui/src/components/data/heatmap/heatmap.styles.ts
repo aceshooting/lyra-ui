@@ -53,7 +53,6 @@ export const styles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: var(--lr-heatmap-grid-justify, normal);
-    --_lr-hm-scroll-margin: var(--lr-heatmap-scroll-margin-block-start, 0);
     scroll-margin-block-start: var(--_lr-hm-scroll-margin);
     /* Sequential ramp endpoints for the data-driven cell colors. Canvas can't consume var(), so
        heatmap.class.ts resolves these through getComputedStyle and interpolates between them; tokens,
@@ -74,8 +73,6 @@ export const styles = css`
        token, defaulting to --lr-focus-ring-color, so it retunes apart from every other
        :focus-visible outline; [part="canvas"]:focus-visible below reuses it. */
     --_lr-heatmap-focus-ring-color: var(--lr-focus-ring-color);
-    --_lr-hm-focus-ring: var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color));
-    --_lr-hm-hover-ring: var(--lr-heatmap-hover-ring-color, var(--_lr-hm-focus-ring));
     /* Canvas-drawn ring around annotated cells, resolved like the ramp above. --lr-color-danger is
        loud and distinct from the sequential data ramp, so it reads against any point on it. */
     --_lr-heatmap-annotation-color: var(--lr-color-danger);
@@ -87,6 +84,18 @@ export const styles = css`
        the same labels the scrolling cell canvas painted underneath it, so it has to be an opaque
        surface color rather than a transparent one. */
     --_lr-heatmap-sticky-label-bg: var(--lr-color-surface);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='base'],
+  canvas,
+  [part="scroll-area"],
+  [part~="row-label"],
+  [part~="col-label"],
+  [part="cell"] {
+    --_lr-hm-scroll-margin: var(--lr-heatmap-scroll-margin-block-start, 0);
+    --_lr-hm-focus-ring: var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color));
+    --_lr-hm-hover-ring: var(--lr-heatmap-hover-ring-color, var(--_lr-hm-focus-ring));
   }
   [part="base"] {
     position: relative;

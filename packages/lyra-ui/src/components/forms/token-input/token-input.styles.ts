@@ -21,12 +21,9 @@ export const styles: CSSResultGroup = [
     --_lr-token-input-font-size: var(--lr-theme-form-control-font-size, var(--lr-font-size-md-sm));
     --_lr-token-input-token-padding: var(--lr-space-2xs) var(--lr-space-xs);
     --_lr-token-input-gap: var(--lr-space-xs);
-    --_lr-token-input-resolved-gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
     --_lr-token-input-token-gap: var(--lr-space-2xs);
     --_lr-token-input-radius: var(--lr-form-control-radius);
-    --_lr-token-input-resolved-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
     --_lr-token-input-token-radius: var(--lr-radius);
-    --_lr-token-input-placeholder: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));
     /* The row's height floor is the one shared form-control ladder (internal/sizes.styles.ts), so
        --lr-theme-form-control-height-* retunes this control and every sibling field together; it
        matches both tier spellings, so size="small" needs no alias rule. */
@@ -40,6 +37,16 @@ export const styles: CSSResultGroup = [
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     /* The shared opt-in field transition, resolved the same way as lr-input's. */
     --_lr-form-control-transition: var(--lr-form-control-transition, none);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='form-control'],
+  [part~='input-wrapper'],
+  [part~='input'],
+  [part~='suggestions'] {
+    --_lr-token-input-resolved-gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
+    --_lr-token-input-resolved-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
+    --_lr-token-input-placeholder: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));
   }
   :host([pill]) {
     --_lr-token-input-radius: var(--lr-radius-pill);

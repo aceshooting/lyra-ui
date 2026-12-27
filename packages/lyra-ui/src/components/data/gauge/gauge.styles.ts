@@ -17,19 +17,24 @@ export const styles = css`
   :host(:where([size])) {
     font-size: var(--lr-form-control-font-size);
   }
-  :host([data-effective-variant='neutral']) {
+  :host([data-effective-variant='neutral']),
+  :host([data-effective-variant='neutral']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-neutral-fill, var(--lr-color-neutral));
   }
-  :host([data-effective-variant='brand']) {
+  :host([data-effective-variant='brand']),
+  :host([data-effective-variant='brand']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-brand-fill, var(--lr-color-brand));
   }
-  :host([data-effective-variant='success']) {
+  :host([data-effective-variant='success']),
+  :host([data-effective-variant='success']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-success-fill, var(--lr-color-success));
   }
-  :host([data-effective-variant='warning']) {
+  :host([data-effective-variant='warning']),
+  :host([data-effective-variant='warning']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-warning-fill, var(--lr-color-warning));
   }
-  :host([data-effective-variant='danger']) {
+  :host([data-effective-variant='danger']),
+  :host([data-effective-variant='danger']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-danger-fill, var(--lr-color-danger));
   }
   svg {
@@ -42,7 +47,8 @@ export const styles = css`
     fill: none;
     stroke: var(--lr-gauge-track-color, var(--lr-color-border));
   }
-  [part='base'] {
+  [part='base'],
+  [part='fill'] {
     --_lr-gauge-fill: var(--lr-gauge-fill, var(--_lr-gauge-variant-fill, var(--lr-color-brand)));
   }
   [part='fill'] {

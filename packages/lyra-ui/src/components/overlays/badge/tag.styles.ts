@@ -24,7 +24,8 @@ export const styles = css`
 
   /* Shoelace's variant="text" is a surface treatment rather than a semantic palette. The public
      token remains verbatim while the badge base derives neutral as its private tone. */
-  :host([variant='text']) {
+  :host([variant='text']),
+  :host([variant='text']) [part~='base'] {
     --_lr-badge-fill: transparent;
     --_lr-badge-stroke: transparent;
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));

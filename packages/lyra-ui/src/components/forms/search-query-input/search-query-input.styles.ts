@@ -44,15 +44,22 @@ export const styles: CSSResultGroup = [formControlTextDirection,
     --_lr-search-query-input-gap: var(--lr-space-xs);
     --_lr-search-query-input-token-gap: var(--lr-space-2xs);
     --_lr-search-query-input-radius: var(--lr-form-control-radius);
-    --_lr-search-query-input-resolved-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
     --_lr-search-query-input-token-radius: var(--lr-radius);
-    --_lr-search-query-input-resolved-token-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
     --_lr-search-query-input-control-min-height: var(--lr-form-control-height);
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     --_lr-form-control-transition: var(
       --_lr-motion-animation,
       var(--lr-form-control-transition, none)
     );
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~='input-wrapper'],
+  [part~='submit-button'],
+  [part~='token'],
+  [part~='token-remove-button'] {
+    --_lr-search-query-input-resolved-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
+    --_lr-search-query-input-resolved-token-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
   }
   :host([pill]) {
     --_lr-search-query-input-radius: var(--lr-radius-pill);

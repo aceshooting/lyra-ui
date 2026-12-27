@@ -27,7 +27,6 @@ export const styles = composeStyleGroup(
       position: relative;
       inline-size: 100%;
       min-inline-size: 0;
-      --_lr-chart-resolved-height: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
       min-block-size: var(--_lr-chart-resolved-height);
       block-size: var(--_lr-fill-block-size, auto);
       ${inlineSizeContainer}
@@ -37,6 +36,12 @@ export const styles = composeStyleGroup(
       --_lr-chart-legend-color: var(--lr-color-text);
       --_lr-chart-tooltip-bg: var(--lr-color-surface);
       --_lr-chart-tooltip-color: var(--lr-color-text);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~='base'],
+    [part='loading'] {
+      --_lr-chart-resolved-height: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
     }
     [part='loading'] {
       inline-size: 100%;

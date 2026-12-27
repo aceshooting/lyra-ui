@@ -17,6 +17,7 @@ export const styles = css`
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
+  [part~="base"],
   [part~="overflow-badge-visual"] {
     --_lr-ag-size: var(--lr-avatar-group-avatar-size, var(--_lr-avatar-group-avatar-size));
     --_lr-ag-overlap: var(--lr-avatar-group-overlap, var(--_lr-avatar-group-overlap));
