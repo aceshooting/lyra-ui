@@ -194,13 +194,15 @@ export class ComboboxSourceController {
 
   clearOnClose(queryChanged: boolean): void {
     const query = this.bindings.queryText();
-    if (this.debounce.pendingValue && this.debounce.pendingValue.query !== query) {
+    // A replacement search can inherit loading from the request it aborted before its delay began.
+    const requested = this.debounce.pendingValue?.query ?? this.activeQuery;
+    const dismissed = requested !== undefined && requested !== query;
+    if (dismissed) {
       this.debounce.cancel();
+      this._loading = false;
     }
-    const staleActive = this.activeQuery !== undefined && this.activeQuery !== query;
-    if (staleActive) this._loading = false;
     if (!queryChanged && this.resultsMatchQuery) {
-      if (staleActive) this.pushState();
+      if (dismissed) this.pushState();
       return;
     }
     this.resultMeta = undefined;

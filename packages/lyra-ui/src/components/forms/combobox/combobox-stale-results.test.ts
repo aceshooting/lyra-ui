@@ -266,6 +266,36 @@ it('never keeps or flashes a late answer when an empty query had not resolved be
   expect(calls).to.deep.equal(['', 'rare', '']);
 });
 
+it('ends loading when closing cancels the queued replacement for an in-flight search', async () => {
+  const calls: string[] = [];
+  let finish!: (rows: readonly ComboboxSourceRow[]) => void;
+  let active: AbortSignal | undefined;
+  const source = (query: string, { signal }: { signal: AbortSignal }) => {
+    calls.push(query);
+    if (query === 'a') {
+      active = signal;
+      return new Promise<readonly ComboboxSourceRow[]>(resolve => { finish = resolve; });
+    }
+    return Promise.resolve([{ value: 'all', label: 'All' }]);
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open source-delay="0" .source=${source}></lr-combobox>
+  `);
+  await waitUntil(() => optionValues(el).join(',') === 'all');
+  typeQuery(el, 'a');
+  await waitUntil(() => active !== undefined && el.matches(':state(loading)'));
+  el.sourceDelay = 10_000;
+  typeQuery(el, 'ab');
+  expect(active!.aborted).to.equal(true);
+  await el.hide();
+  finish([{ value: 'late', label: 'Late result' }]);
+  await aTimeout(0);
+  await el.updateComplete;
+  expect(el.matches(':state(loading)')).to.equal(false);
+  expect(calls).to.deep.equal(['', 'a']);
+  expect(el.sourceTotal).to.equal(0);
+});
+
 it('drops a late answer resolving in the same turn as reopen and cancels an abandoned debounce on close', async () => {
   const calls: string[] = [];
   let resolveRare!: (rows: readonly ComboboxSourceRow[]) => void;
