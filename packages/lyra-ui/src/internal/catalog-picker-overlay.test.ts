@@ -1,10 +1,11 @@
 import { expect } from '@open-wc/testing';
+import type { ReactiveControllerHost } from 'lit';
 import {
   CatalogPickerController,
   type LyraCatalogEntry,
 } from './catalog-picker.js';
 
-interface PickerHost extends HTMLElement {
+interface PickerHost extends HTMLElement, ReactiveControllerHost {
   readonly renderRoot: ShadowRoot;
   readonly effectiveDisabled: boolean;
   readonly updateComplete: Promise<boolean>;

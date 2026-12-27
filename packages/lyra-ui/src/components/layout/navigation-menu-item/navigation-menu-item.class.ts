@@ -222,6 +222,8 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   private overlayHandle?: OverlayHandle;
   private pendingShow = false;
   private pendingMorph?: NavigationMenuMorph;
+  /** The motion of the panel or its content as it opens. */
+  private openAnimation?: Animation;
   private hideAnimation?: Animation;
   private hideAnimationStarted = false;
   private transitionToken = 0;
@@ -343,6 +345,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
       this.placedTopLayer = false;
     }
     this.releaseOverlay(false);
+    this.openAnimation?.cancel();
     this.cancelHideAnimation();
     this.closing = false;
     this.focusInPanel = false;
@@ -459,6 +462,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     this.releaseOverlay(options.restoreFocus === true);
     const animate =
       !options.instant && wasFloating && this.liveOpen && this.isConnected && this.floatingLayout;
+    this.openAnimation?.cancel();
     this.cancelHideAnimation();
     this.closing = animate;
     this.pendingMorph = undefined;
@@ -667,7 +671,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   private runShowAnimation(): void {
     const panel = this.panelElement;
     if (!panel) return;
-    animateRegistered(this.registryHost, panel, 'navigation-menu.show', this.effectiveDirection, {
+    this.openAnimation = animateRegistered(this.registryHost, panel, 'navigation-menu.show', this.effectiveDirection, {
       keyframes: [
         { opacity: 0, transform: SHOW_OFFSET },
         { opacity: 1, transform: 'translateY(0)' },
@@ -722,7 +726,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     const reversed = `calc(-1 * ${travel})`;
     const from = morph.direction === 'end' ? travel : reversed;
     const mirrored = morph.direction === 'end' ? reversed : travel;
-    animateRegistered(
+    this.openAnimation = animateRegistered(
       this.registryHost,
       content,
       `navigation-menu.enter-from-${morph.direction}`,

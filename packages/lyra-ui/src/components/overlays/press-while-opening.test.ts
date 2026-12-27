@@ -4,6 +4,8 @@ import { setReducedMotion } from '../../../test/wtr-media.js';
 import { resetMouse, sendMouse } from '../../../test/wtr-mouse.js';
 import '../lr-dialog.js';
 import '../lr-drawer.js';
+import '../lr-navigation-menu.js';
+import '../lr-navigation-menu-item.js';
 import '../lr-popover.js';
 import '../lr-sheet.js';
 
@@ -71,11 +73,11 @@ describe('a press while an overlay slides in', () => {
   }
 
   it('does not hold the slide of lr-sheet for a drag of its handle', async () => {
-    const sheet = await fixture<Surface>(html`<lr-sheet label="Edit" style="--lr-sheet-duration: 60s">Text</lr-sheet>`);
+    const sheet = await fixture<Surface>(html`<lr-sheet label="Edit" style="--lr-sheet-duration: 600s">Text</lr-sheet>`);
     void sheet.show();
     await waitUntil(() => running(sheet), 'the slide runs');
     const half = slides(sheet)[0]!;
-    half.currentTime = 59_000;
+    half.currentTime = 590_000;
     await nextFrame();
     const handle = sheet.shadowRoot!.querySelector<HTMLElement>('[part~="handle"]')!.getBoundingClientRect();
     await sendMouse({ type: 'move', position: [Math.round(handle.x + handle.width / 2), Math.round(handle.y + handle.height / 2)] });
@@ -96,6 +98,84 @@ describe('a press while an overlay slides in', () => {
     await waitUntil(() => running(dialog), 'the slide goes on', { timeout: 4000 });
     await sendMouse({ type: 'up' });
   });
+
+  /** Opens a dialog and presses on the start side of `selector` in it. */
+  async function pressIn(dialog: Surface, selector: string): Promise<void> {
+    void dialog.show();
+    await waitUntil(() => running(dialog), 'the slide runs');
+    const box = dialog.querySelector(selector)!.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(box.x + 10), Math.round(box.y + 10)] });
+    await sendMouse({ type: 'down' });
+  }
+
+  it('stops the slide where the press found it', async () => {
+    const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>${button}</lr-dialog>`);
+    let pressedAt: unknown;
+    dialog.querySelector('button')!.addEventListener('pointerdown', () => { pressedAt = slides(dialog)[0]!.currentTime; });
+    await pressIn(dialog, 'button');
+    for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+    expect(slides(dialog)[0]!.currentTime).to.equal(pressedAt);
+    await sendMouse({ type: 'up' });
+  });
+
+  it('stays held for a second press that comes before the slide goes on', async () => {
+    const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>${button}</lr-dialog>`);
+    const { setTimeout: original } = window;
+    // A busy page: what waits for the next task comes only after the second press.
+    window.setTimeout = ((run: () => void, delay?: number) => original(run, delay ?? 400)) as typeof window.setTimeout;
+    try {
+      await pressIn(dialog, 'button');
+      await sendMouse({ type: 'up' });
+      await sendMouse({ type: 'down' });
+      // wait-reason: the slide would go on with the timer of the first release.
+      await new Promise((resolve) => { original(resolve, 500); });
+      expect(slides(dialog)[0]!.playState).to.equal('paused');
+    } finally { window.setTimeout = original; }
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => running(dialog), 'the slide goes on');
+  });
+
+  for (const [name, start, to] of [
+    ['in an embedded page', 'button', 'iframe'],
+    ['after a link was dragged', 'a', 'button'],
+    ['outside the window', 'button', undefined],
+  ] as const) {
+    it(`goes on soon after a release ${name}`, async () => {
+      const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>
+        ${button}<a href="#there" style="display:block;height:40px">A link to drag</a>
+        <iframe title="Page" srcdoc="<p>Page</p>" style="width:200px;height:100px"></iframe>
+      </lr-dialog>`);
+      await pressIn(dialog, start);
+      const box = to && dialog.querySelector(to)!.getBoundingClientRect();
+      const [x, y] = box ? [Math.round(box.x + 50), Math.round(box.y + 20)] : [-50, -50];
+      await sendMouse({ type: 'move', position: [x, y] });
+      await sendMouse({ type: 'up' });
+      await waitUntil(() => running(dialog), 'the slide goes on', { timeout: 1000 });
+    });
+  }
+
+  for (const end of ['closed', 'removed']) {
+    it(`leaves nothing paused in a navigation menu that is ${end} under the pointer`, async () => {
+      const menu = await fixture(html`<lr-navigation-menu>
+        <lr-navigation-menu-item style="--lr-navigation-menu-show-duration: 60s; --lr-navigation-menu-hide-duration: 20ms"
+          >Products<div slot="panel">${button}</div></lr-navigation-menu-item>
+      </lr-navigation-menu>`);
+      const item = menu.querySelector('lr-navigation-menu-item')!;
+      item.open = true;
+      const states = (): string[] =>
+        item.shadowRoot!.querySelector('[part~="panel"]')!.getAnimations().map((animation) => animation.playState);
+      await waitUntil(() => states().includes('running'), 'the slide runs');
+      const [slide] = item.shadowRoot!.querySelector('[part~="panel"]')!.getAnimations();
+      const box = item.querySelector('button')!.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(box.x + 20), Math.round(box.y + 20)] });
+      await sendMouse({ type: 'down' });
+      expect(slide!.playState).to.equal('paused');
+      if (end === 'closed') item.open = false;
+      else item.remove();
+      await waitUntil(() => slide!.playState === 'idle', 'the slide is cancelled', { timeout: 1000 });
+      await sendMouse({ type: 'up' });
+    });
+  }
 
   it('closes while the pointer is still down', async () => {
     const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>${button}</lr-dialog>`);
