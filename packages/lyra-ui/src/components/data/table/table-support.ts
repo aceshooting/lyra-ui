@@ -899,7 +899,7 @@ export function createFilterStringifier(): (row: unknown) => string {
   };
 }
 
-const JSON_PUNCTUATION = /[\x22':,{}[\]\\]/;
+const JSON_PUNCTUATION = /[\x22\x27:,{}[\]\\]/;
 const NUMBER_OR_NULL_NEEDLE = /^[0-9e.+nlu-]*$/;
 const BIGINT_NEEDLE = /^[0-9-]*$/;
 
