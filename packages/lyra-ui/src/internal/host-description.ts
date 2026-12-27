@@ -1,5 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import type { HostDescriptionController } from './aria-controls.js';
+import { observeLyraHostAttribute } from './lyra-element.js';
 
 let Bridge: typeof HostDescriptionController | undefined;
 let loading: Promise<void> | undefined;
@@ -13,17 +14,56 @@ const loadBridge = (): Promise<void> => (loading ??= importer().then(
   () => { loading = undefined; },
 ));
 
+/** The described-by elements of `element`; nothing where the property is missing or cannot be read. */
+function described(element: HTMLElement): readonly Element[] | undefined {
+  try {
+    return 'ariaDescribedByElements' in element ? [...(element.ariaDescribedByElements ?? [])] : undefined;
+  } catch { return undefined; }
+}
+
+function describe(element: HTMLElement, elements: readonly Element[]): boolean {
+  try {
+    element.ariaDescribedByElements = [...elements];
+    return true;
+  } catch { return false; }
+}
+
+const sameElements = (a: readonly Element[] | undefined, b: readonly Element[]): boolean =>
+  a?.length === b.length && b.every((element, index) => element === a[index]);
+
+/** Whether `target` can refer to `element`: it is in the tree of `target` or of a host around it. */
+function reaches(target: Element, element: Element): boolean {
+  const wanted = element.getRootNode();
+  let root: Node | undefined = target.getRootNode();
+  while (root && root !== wanted) root = (root as Partial<ShadowRoot>).host?.getRootNode();
+  return root !== undefined;
+}
+
+/** Whether `target` still has the assigned `list`. An element that `target` cannot reach any more,
+ *  because one of them was moved or removed, is missing from what it reads as. */
+function keepsList(target: HTMLElement, list: readonly Element[]): boolean {
+  const current = described(target);
+  return current !== undefined && sameElements(current, list.filter((element) => current.includes(element) || reaches(target, element)));
+}
+
 /**
  * Forwards a host's `aria-describedby` to its internal control with the bridge of
  * `aria-controls.ts`, fetched by the first described host on the page. The owner returns
- * {@link pending} from `scheduleUpdate()`, so a described control never renders, opens or takes focus
- * without its description, and calls {@link sync} from `updated()` and on a reconnect.
+ * {@link pending} from `scheduleUpdate()`, so a described control does not render or open before the
+ * bridge had its chance, and calls {@link sync} from `updated()` and on a reconnect. A control that
+ * is rendered while the bridge is on its way, or could not be loaded, gets the elements directly, and
+ * follows each change of the host's attribute at once.
  */
 export class HostDescription {
   private bridge?: HostDescriptionController;
   /** The description an update already waited for. A failed load is not repeated for it, so typing
    *  into a described control does not start and await one request per keystroke. */
-  private attempted?: string;
+  private attempted?: readonly unknown[];
+
+  /** The control that has the elements directly, with the list it reads as and its own state from before. */
+  private direct?: { target: HTMLElement; list: readonly Element[]; attribute: string | null; own: readonly Element[] };
+
+  private stopObserving?: (() => void) | undefined;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & {
@@ -31,7 +71,28 @@ export class HostDescription {
     },
     private readonly target: () => HTMLElement | null,
   ) {
-    host.addController({ hostConnected: () => { this.attempted = undefined; } });
+    host.addController({
+      hostConnected: () => {
+        this.attempted = undefined;
+        if (!this.bridge) this.stopObserving ??= observeLyraHostAttribute(host, 'aria-describedby', () => { this.follow(); });
+      },
+      hostDisconnected: () => {
+        this.unobserve();
+        this.withdraw();
+      },
+    });
+  }
+
+  private unobserve(): void {
+    this.stopObserving?.();
+    this.stopObserving = undefined;
+  }
+
+  /** An update can wait for the bridge, so a control that is rendered already gets the change now. */
+  private follow(): void {
+    if (this.bridge || !(this.host as { hasUpdated?: boolean }).hasUpdated) return;
+    if (this.missing) this.assign();
+    else this.withdraw();
   }
 
   /** Whether the host has a description that is not forwarded yet. */
@@ -41,19 +102,54 @@ export class HostDescription {
 
   /** The load an update has to wait for, if any: one per description and per connection. */
   pending(): Promise<void> | undefined {
+    if (!this.missing) this.withdraw();
     if (Bridge || !this.missing) return undefined;
-    const description = this.host.getAttribute('aria-describedby') ?? '';
-    if (!loading && this.attempted === description) return undefined;
+    if ((this.host as { hasUpdated?: boolean }).hasUpdated) this.assign();
+    const description = [this.host.getAttribute('aria-describedby'), ...(this.host.ariaDescribedByElements ?? [])];
+    const { attempted } = this;
+    if (!loading && attempted?.length === description.length && description.every((part, index) => part === attempted[index])) return undefined;
     this.attempted = description;
     return loadBridge();
   }
 
   sync(): void {
+    if (!this.missing) this.withdraw();
     if (!this.host.isConnected || !this.missing) return;
-    // Registering with a connected, rendered host forwards the description at once.
-    if (Bridge) this.bridge = new Bridge(this.host, this.target);
+    if (Bridge) {
+      this.withdraw();
+      // Registering with a connected, rendered host forwards the description at once.
+      this.bridge = new Bridge(this.host, this.target);
+      this.unobserve();
+      return;
+    }
+    this.assign();
     // The description arrived while the update already waited for something else.
-    else void this.pending()?.then(() => { if (Bridge) this.sync(); });
+    void this.pending()?.then(() => { if (Bridge) this.sync(); });
+  }
+
+  /** Puts the describing elements before the control's own ones. */
+  private assign(): void {
+    this.withdraw();
+    const target = this.target();
+    const elements = described(this.host);
+    const own = target ? described(target) : undefined;
+    if (!target || !own || !elements?.length) return;
+    const attribute = target.getAttribute('aria-describedby');
+    if (!describe(target, [...new Set([...elements, ...own])])) return;
+    const list = described(target) ?? own;
+    // A control that kept its own list did not accept the other one.
+    if (!sameElements(list, own)) this.direct = { target, list, attribute, own };
+  }
+
+  private withdraw(): void {
+    const { direct } = this;
+    this.direct = undefined;
+    // An assigned list reads as an empty attribute; anything else was set since.
+    if (direct?.target.getAttribute('aria-describedby') !== '' || !keepsList(direct.target, direct.list)) return;
+    const { target, attribute, own } = direct;
+    if (attribute === null) target.removeAttribute('aria-describedby');
+    // An own list of elements reads as an empty attribute as well, and only the property restores it.
+    else if (attribute !== '' || !describe(target, own)) target.setAttribute('aria-describedby', attribute);
   }
 
   adopted(): void {
