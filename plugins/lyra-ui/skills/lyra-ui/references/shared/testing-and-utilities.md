@@ -145,7 +145,7 @@ Use browser tests for CSS validation, computed colors, inline styles, and theme-
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
-`createLyraEvent(tag, name, detail?): CustomEvent`, for a downstream suite that wants to dispatch
+`createLyraEvent(tag, name, detail?)`, which returns the event type the component documents, for a downstream suite that wants to dispatch
 one specific `lr-*` component's documented event — at a listener under test, without rendering the
 real component — instead of hand-rolling a `CustomEvent` and guessing its shape and flags:
 

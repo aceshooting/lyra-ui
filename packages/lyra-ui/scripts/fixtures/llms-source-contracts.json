@@ -1149,6 +1149,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-activity-feed.ts",
         "src/lyra.ts",
+        "src/ssr/activity-feed.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1170,6 +1171,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-activity-feed.ts",
         "src/lyra.ts",
+        "src/ssr/activity-feed.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1191,6 +1193,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-activity-feed.ts",
         "src/lyra.ts",
+        "src/ssr/activity-feed.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1212,6 +1215,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-agent-eval-dashboard.ts",
         "src/lyra.ts",
+        "src/ssr/agent-eval-dashboard.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1233,6 +1237,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-agent-eval-dashboard.ts",
         "src/lyra.ts",
+        "src/ssr/agent-eval-dashboard.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1257,6 +1262,9 @@
         "src/components/lr-agent-workspace-core.ts",
         "src/components/lr-agent-workspace.ts",
         "src/lyra.ts",
+        "src/ssr/agent-run.ts",
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1283,6 +1291,9 @@
         "src/components/lr-agent-workspace-core.ts",
         "src/components/lr-agent-workspace.ts",
         "src/lyra.ts",
+        "src/ssr/agent-run.ts",
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1304,6 +1315,7 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-agent-run.ts",
         "src/lyra.ts",
+        "src/ssr/agent-run.ts",
         "src/ssr/all.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -1382,7 +1394,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1460,7 +1473,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-approval-queue.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/approval-queue.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1603,7 +1617,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-change-review.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/change-review.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -1624,7 +1639,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-change-review.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/change-review.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -1690,7 +1706,10 @@
         "src/components/lr-agent-workspace.ts",
         "src/components/lr-context-inspector.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
+        "src/ssr/all.ts",
+        "src/ssr/context-inspector.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1716,7 +1735,10 @@
         "src/components/lr-agent-workspace.ts",
         "src/components/lr-context-inspector.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
+        "src/ssr/all.ts",
+        "src/ssr/context-inspector.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1737,7 +1759,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-dataset.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-dataset.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1758,7 +1781,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-dataset.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-dataset.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1780,7 +1804,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-result.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-result.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1802,7 +1827,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-result.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-result.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1823,7 +1849,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1844,7 +1871,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1865,7 +1893,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1886,7 +1915,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1907,7 +1937,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1928,7 +1959,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1949,7 +1981,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -1970,7 +2003,8 @@
         "src/components/agent-tools/index.ts",
         "src/components/lr-eval-run.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2117,7 +2151,8 @@
         "src/components/agent-tools/policy-summary/policy-summary.class.ts",
         "src/components/lr-policy-summary.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/policy-summary.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2244,7 +2279,9 @@
         "src/components/lr-eval-result.ts",
         "src/components/lr-subagent-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-eval-dashboard.ts",
+        "src/ssr/all.ts",
+        "src/ssr/eval-result.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2517,7 +2554,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2538,7 +2576,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2559,7 +2598,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2580,7 +2620,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2601,7 +2642,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2622,7 +2664,8 @@
         "src/components/agent-tools/test-results/test-results.class.ts",
         "src/components/lr-test-results.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/test-results.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2645,7 +2688,8 @@
         "src/components/lr-message-parts.ts",
         "src/components/lr-thinking-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-parts.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2666,7 +2710,8 @@
         "src/components/agent-tools/tool-approval-dialog/tool-approval-dialog.class.ts",
         "src/components/lr-tool-approval-dialog.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-approval-dialog.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -2690,6 +2735,7 @@
         "src/components/lr-tool-call-block.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/message-parts.ts",
         "src/ssr/tool-call-block.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -2714,6 +2760,7 @@
         "src/components/lr-tool-call-block.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/message-parts.ts",
         "src/ssr/tool-call-block.ts"
       ],
       "document": "llms/agent-tools.md",
@@ -2757,7 +2804,9 @@
         "src/components/lr-agent-question.ts",
         "src/components/lr-tool-param-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-question.ts",
+        "src/ssr/all.ts",
+        "src/ssr/tool-param-form.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2778,7 +2827,8 @@
         "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
         "src/components/lr-tool-param-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-param-form.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -2799,7 +2849,8 @@
         "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
         "src/components/lr-tool-param-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-param-form.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -2820,7 +2871,8 @@
         "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
         "src/components/lr-tool-param-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-param-form.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3075,7 +3127,9 @@
         "src/components/lr-eval-run.ts",
         "src/components/lr-tool-timeline.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts",
+        "src/ssr/tool-timeline.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3100,7 +3154,11 @@
         "src/components/lr-eval-run.ts",
         "src/components/lr-tool-timeline.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts",
+        "src/ssr/tool-timeline.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3127,7 +3185,11 @@
         "src/components/lr-eval-run.ts",
         "src/components/lr-tool-timeline.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts",
+        "src/ssr/tool-timeline.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3149,7 +3211,9 @@
         "src/components/lr-eval-run.ts",
         "src/components/lr-tool-timeline.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/eval-run.ts",
+        "src/ssr/tool-timeline.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3272,7 +3336,8 @@
       "routes": [
         "src/components/charts/chart/box-plot.class.ts",
         "src/components/charts/index.ts",
-        "src/components/lr-box-plot.ts"
+        "src/components/lr-box-plot.ts",
+        "src/ssr/box-plot.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3293,7 +3358,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-box-plot.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3314,7 +3380,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-box-plot.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3335,7 +3402,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-box-plot.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3356,7 +3424,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3391,7 +3460,8 @@
         "src/components/charts/chart/chart-colors.ts",
         "src/components/charts/chart/chart.class.ts",
         "src/components/charts/index.ts",
-        "src/components/lr-chart.ts"
+        "src/components/lr-chart.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3413,7 +3483,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3435,7 +3506,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3454,7 +3526,8 @@
         "src/components/charts/chart/chart-colors.ts",
         "src/components/charts/chart/chart.class.ts",
         "src/components/charts/index.ts",
-        "src/components/lr-chart.ts"
+        "src/components/lr-chart.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3491,7 +3564,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-box-plot.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3514,7 +3588,10 @@
         "src/components/lr-chart.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3535,7 +3612,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3556,7 +3634,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3578,7 +3657,9 @@
         "src/components/lr-box-plot.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3674,7 +3755,17 @@
         "src/components/lr-radar-chart.ts",
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/bar-chart.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/doughnut-chart.ts",
+        "src/ssr/line-chart.ts",
+        "src/ssr/lite-chart.ts",
+        "src/ssr/pie-chart.ts",
+        "src/ssr/polar-area-chart.ts",
+        "src/ssr/radar-chart.ts",
+        "src/ssr/scatter-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3713,7 +3804,17 @@
         "src/components/lr-radar-chart.ts",
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/bar-chart.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/doughnut-chart.ts",
+        "src/ssr/line-chart.ts",
+        "src/ssr/lite-chart.ts",
+        "src/ssr/pie-chart.ts",
+        "src/ssr/polar-area-chart.ts",
+        "src/ssr/radar-chart.ts",
+        "src/ssr/scatter-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3752,7 +3853,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3773,7 +3875,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3794,7 +3897,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3815,7 +3919,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3836,7 +3941,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3857,7 +3963,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3878,7 +3985,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3899,7 +4007,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3920,7 +4029,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3941,7 +4051,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3962,7 +4073,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3982,7 +4094,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4061,6 +4174,7 @@
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/histogram-core.ts",
         "src/ssr/histogram.ts"
       ],
       "document": "llms/charts.md",
@@ -4085,6 +4199,7 @@
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/histogram-core.ts",
         "src/ssr/histogram.ts"
       ],
       "document": "llms/charts.md",
@@ -4106,7 +4221,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4127,7 +4243,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4148,7 +4265,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4169,7 +4287,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4190,7 +4309,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4211,7 +4331,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4232,7 +4353,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4253,7 +4375,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4274,7 +4397,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4295,7 +4419,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -4912,7 +5037,8 @@
         "src/components/conversation/message-feedback/message-feedback.class.ts",
         "src/components/lr-message-feedback.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -4933,7 +5059,8 @@
         "src/components/conversation/message-feedback/message-feedback.class.ts",
         "src/components/lr-message-feedback.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -4954,7 +5081,8 @@
         "src/components/conversation/message-feedback/message-feedback.class.ts",
         "src/components/lr-message-feedback.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -4976,7 +5104,9 @@
         "src/components/lr-message-actions.ts",
         "src/components/lr-message-feedback.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-actions.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -4997,7 +5127,8 @@
         "src/components/conversation/message-feedback/message-feedback.class.ts",
         "src/components/lr-message-feedback.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5020,7 +5151,8 @@
         "src/components/lr-model-settings-panel.ts",
         "src/components/lr-prompt-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5063,7 +5195,8 @@
         "src/components/conversation/prompt-input/prompt-input.class.ts",
         "src/components/lr-prompt-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5085,7 +5218,8 @@
         "src/components/conversation/prompt-input/prompt-input.class.ts",
         "src/components/lr-prompt-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5107,7 +5241,8 @@
         "src/components/lr-prompt-input.ts",
         "src/components/lr-prompt-queue.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5131,7 +5266,8 @@
         "src/components/lr-prompt-input.ts",
         "src/components/lr-prompt-queue.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5175,7 +5311,9 @@
         "src/components/lr-streaming-text-core.ts",
         "src/components/lr-streaming-text.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/streaming-text-core.ts",
+        "src/ssr/streaming-text.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5196,7 +5334,8 @@
         "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
         "src/components/lr-suggestion-chips.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/suggestion-chips.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5217,7 +5356,8 @@
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5238,7 +5378,8 @@
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5259,7 +5400,8 @@
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5280,7 +5422,8 @@
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5294,14 +5437,15 @@
       "module": "src/components/conversation/thread-list/thread-list.class.ts",
       "exportName": "ThreadListSourcePageChangeDetail",
       "kind": "interface",
-      "fingerprint": "818154ed737a1fb8d6f7",
+      "fingerprint": "77e0b4f0aa5546760589",
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5322,7 +5466,8 @@
         "src/components/conversation/thread-list/thread-list.class.ts",
         "src/components/lr-thread-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/thread-list.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5368,7 +5513,8 @@
         "src/components/lr-prompt-input.ts",
         "src/components/lr-voice-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5558,7 +5704,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5580,7 +5727,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5602,7 +5750,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5624,7 +5773,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5646,7 +5796,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5668,7 +5819,8 @@
         "src/components/data/index.ts",
         "src/components/lr-condition-builder.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/condition-builder.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5752,7 +5904,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5773,7 +5926,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5794,7 +5948,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5815,7 +5970,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5836,7 +5992,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5857,7 +6014,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5878,7 +6036,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5899,7 +6058,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5920,7 +6080,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5941,7 +6102,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5962,7 +6124,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -5983,7 +6146,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6004,7 +6168,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6025,7 +6190,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6046,7 +6212,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6067,7 +6234,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6088,7 +6256,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6109,7 +6278,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6130,7 +6300,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6151,7 +6322,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6172,7 +6344,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6193,7 +6366,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6214,7 +6388,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6235,7 +6410,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6256,7 +6432,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6277,7 +6454,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6298,7 +6476,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6319,7 +6498,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6340,7 +6520,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6361,7 +6542,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6382,7 +6564,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6403,7 +6586,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6424,7 +6608,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6445,7 +6630,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6466,7 +6652,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-view.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-view.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6487,7 +6674,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-view.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-view.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6508,7 +6696,8 @@
         "src/components/data/index.ts",
         "src/components/lr-data-view.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-view.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6529,7 +6718,8 @@
         "src/components/data/index.ts",
         "src/components/lr-description-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/description-list.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6550,7 +6740,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6571,7 +6762,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6592,7 +6784,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6613,7 +6806,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6634,7 +6828,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6655,7 +6850,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6676,7 +6872,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6697,7 +6894,8 @@
         "src/components/data/index.ts",
         "src/components/lr-document-library.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-library.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6718,7 +6916,8 @@
         "src/components/data/index.ts",
         "src/components/lr-env-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/env-list.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -6739,7 +6938,8 @@
         "src/components/data/index.ts",
         "src/components/lr-file-tree.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/file-tree.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -7681,7 +7881,7 @@
       "module": "src/components/data/log-viewer/log-viewer-model.ts",
       "exportName": "LyraLogCopyDetail",
       "kind": "interface",
-      "fingerprint": "089c1f0f770895b977f9",
+      "fingerprint": "a6add7a2990a56252982",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -7744,7 +7944,7 @@
       "module": "src/components/data/log-viewer/log-viewer-model.ts",
       "exportName": "LyraLogFilterChangeDetail",
       "kind": "interface",
-      "fingerprint": "15111a167b5d04d06fe7",
+      "fingerprint": "f997b01c306409510f42",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -7961,7 +8161,8 @@
         "src/components/data/pagination/pagination.class.ts",
         "src/components/lr-pagination.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pagination.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8341,7 +8542,8 @@
         "src/components/lr-stat.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-dossier.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8362,7 +8564,8 @@
         "src/components/data/table/table.class.ts",
         "src/components/lr-table.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/table.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8383,7 +8586,8 @@
         "src/components/data/table/table.class.ts",
         "src/components/lr-table.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/table.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8404,7 +8608,8 @@
         "src/components/data/table/table.class.ts",
         "src/components/lr-table.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/table.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8425,7 +8630,8 @@
         "src/components/data/table/table.class.ts",
         "src/components/lr-table.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/table.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8446,7 +8652,8 @@
         "src/components/data/table/table.class.ts",
         "src/components/lr-table.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/table.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8656,7 +8863,8 @@
         "src/components/data/todo-list/todo-list.class.ts",
         "src/components/lr-todo-list.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/todo-list.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -8967,7 +9175,7 @@
       "module": "src/components/forms/combobox/combobox-types.ts",
       "exportName": "ComboboxFilterDetail",
       "kind": "interface",
-      "fingerprint": "b68ed3c60e57061d83be",
+      "fingerprint": "198fe52ccd7995d8fce5",
       "routes": [
         "src/all.ts",
         "src/components/forms/combobox/combobox.class.ts",
@@ -9163,7 +9371,8 @@
         "src/components/forms/index.ts",
         "src/components/lr-date-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9184,7 +9393,8 @@
         "src/components/forms/index.ts",
         "src/components/lr-date-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9202,7 +9412,8 @@
       "routes": [
         "src/components/forms/date-picker/date-picker.class.ts",
         "src/components/forms/index.ts",
-        "src/components/lr-date-picker.ts"
+        "src/components/lr-date-picker.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9220,7 +9431,8 @@
       "routes": [
         "src/components/forms/date-picker/date-picker.class.ts",
         "src/components/forms/index.ts",
-        "src/components/lr-date-picker.ts"
+        "src/components/lr-date-picker.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9238,7 +9450,8 @@
       "routes": [
         "src/components/forms/date-picker/date-picker.class.ts",
         "src/components/forms/index.ts",
-        "src/components/lr-date-picker.ts"
+        "src/components/lr-date-picker.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9260,7 +9473,9 @@
         "src/components/lr-date-input.ts",
         "src/components/lr-date-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-input.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9281,7 +9496,8 @@
         "src/components/forms/index.ts",
         "src/components/lr-date-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9302,7 +9518,8 @@
         "src/components/forms/index.ts",
         "src/components/lr-date-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9325,7 +9542,10 @@
         "src/components/lr-date-picker.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/date-input.ts",
+        "src/ssr/date-picker.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9592,7 +9812,8 @@
         "src/components/forms/markdown-editor/markdown-editor.class.ts",
         "src/components/lr-markdown-editor.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/markdown-editor.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9610,7 +9831,8 @@
       "routes": [
         "src/components/forms/index.ts",
         "src/components/forms/period-picker/period-picker.class.ts",
-        "src/components/lr-period-picker.ts"
+        "src/components/lr-period-picker.ts",
+        "src/ssr/period-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9631,7 +9853,8 @@
         "src/components/forms/period-picker/period-picker.class.ts",
         "src/components/lr-period-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/period-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9649,7 +9872,8 @@
       "routes": [
         "src/components/forms/index.ts",
         "src/components/forms/period-picker/period-picker.class.ts",
-        "src/components/lr-period-picker.ts"
+        "src/components/lr-period-picker.ts",
+        "src/ssr/period-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9667,7 +9891,8 @@
       "routes": [
         "src/components/forms/index.ts",
         "src/components/forms/period-picker/period-picker.class.ts",
-        "src/components/lr-period-picker.ts"
+        "src/components/lr-period-picker.ts",
+        "src/ssr/period-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9688,7 +9913,8 @@
         "src/components/forms/period-picker/period-picker.class.ts",
         "src/components/lr-period-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/period-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9709,7 +9935,8 @@
         "src/components/forms/phone-input/phone-input.class.ts",
         "src/components/lr-phone-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/phone-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9730,7 +9957,8 @@
         "src/components/forms/phone-input/phone-input.class.ts",
         "src/components/lr-phone-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/phone-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9751,7 +9979,8 @@
         "src/components/forms/phone-input/phone-input.class.ts",
         "src/components/lr-phone-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/phone-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9772,7 +10001,8 @@
         "src/components/forms/phone-input/phone-input.class.ts",
         "src/components/lr-phone-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/phone-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9793,7 +10023,8 @@
         "src/components/forms/phone-input/phone-input.class.ts",
         "src/components/lr-phone-input.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/phone-input.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9874,7 +10105,8 @@
         "src/components/forms/rubric-form/rubric-form.class.ts",
         "src/components/lr-rubric-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rubric-form.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9895,7 +10127,8 @@
         "src/components/forms/rubric-form/rubric-form.class.ts",
         "src/components/lr-rubric-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rubric-form.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9916,7 +10149,8 @@
         "src/components/forms/rubric-form/rubric-form.class.ts",
         "src/components/lr-rubric-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rubric-form.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -9937,7 +10171,8 @@
         "src/components/forms/rubric-form/rubric-form.class.ts",
         "src/components/lr-rubric-form.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rubric-form.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -10304,7 +10539,7 @@
       "module": "src/components/forms/tree-select/tree-select-model.ts",
       "exportName": "LyraTreeSelectValueDetail",
       "kind": "interface",
-      "fingerprint": "635aa3cd5f50b6093d1c",
+      "fingerprint": "bbcf5fcd581a33393f04",
       "routes": [
         "src/all.ts",
         "src/components/forms/index.ts",
@@ -10522,7 +10757,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10544,7 +10780,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10566,7 +10803,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10588,7 +10826,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10609,7 +10848,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10630,7 +10870,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10651,7 +10892,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-dashboard-grid.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10756,7 +10998,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10777,7 +11020,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10798,7 +11042,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10819,7 +11064,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10840,7 +11086,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10861,7 +11108,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10882,7 +11130,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10903,7 +11152,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10924,7 +11174,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10945,7 +11196,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10966,7 +11218,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -10987,7 +11240,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-drilldown-panel.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11009,7 +11263,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11031,7 +11286,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11053,7 +11309,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11075,7 +11332,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11097,7 +11355,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11119,7 +11378,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11141,7 +11401,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11163,7 +11424,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11185,7 +11447,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11207,7 +11470,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11229,7 +11493,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11251,7 +11516,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11273,7 +11539,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11295,7 +11562,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -11317,7 +11585,8 @@
         "src/components/layout/index.ts",
         "src/components/lr-filter-bar.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/filter-bar.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -12062,7 +12331,8 @@
         "src/components/layout/tab-group/tab-group.class.ts",
         "src/components/lr-tab-group.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tab-group.ts"
       ],
       "document": "llms/layout.md",
       "family": "layout",
@@ -12211,7 +12481,8 @@
         "src/components/media/attachment-chip/attachment-chip.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12234,7 +12505,8 @@
         "src/components/media/attachment-chip/attachment-chip.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12257,7 +12529,9 @@
         "src/components/media/attachment-trigger/attachment-trigger.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/attachment-trigger.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12271,7 +12545,7 @@
       "module": "src/components/media/audio-player/audio-player-model.ts",
       "exportName": "LyraAudioPlayerErrorDetail",
       "kind": "interface",
-      "fingerprint": "7edfdd929d4f74f2365e",
+      "fingerprint": "b8804f090b4aaadfc8b2",
       "routes": [
         "src/all.ts",
         "src/components/lr-audio-player.ts",
@@ -12313,7 +12587,7 @@
       "module": "src/components/media/audio-player/audio-player-model.ts",
       "exportName": "LyraAudioPlayerRateChangeDetail",
       "kind": "interface",
-      "fingerprint": "e24ae3b4c94cfc8d3922",
+      "fingerprint": "483bb4965f10e86c0dd2",
       "routes": [
         "src/all.ts",
         "src/components/lr-audio-player.ts",
@@ -12349,27 +12623,6 @@
         "kind": "component",
         "tag": "lr-audio-player",
         "declaration": "LyraAudioPlayerSeekDetail"
-      }
-    },
-    {
-      "module": "src/components/media/audio-player/audio-player-model.ts",
-      "exportName": "LyraAudioPlayerTimeUpdateDetail",
-      "kind": "interface",
-      "fingerprint": "b38891bf31ce3f6a8ba2",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-audio-player.ts",
-        "src/components/media/audio-player/audio-player.class.ts",
-        "src/components/media/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-audio-player",
-        "declaration": "LyraAudioPlayerTimeUpdateDetail"
       }
     },
     {
@@ -12497,7 +12750,8 @@
         "src/components/media/av-player/av-player.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12518,7 +12772,8 @@
         "src/components/media/av-player/av-player.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12539,7 +12794,8 @@
         "src/components/media/av-player/av-player.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -12560,7 +12816,8 @@
         "src/components/media/av-player/av-player.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13269,7 +13526,8 @@
         "src/components/media/file-input/file-input.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/attachment-trigger.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13446,7 +13704,8 @@
         "src/components/media/image-editor/image-editor.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/image-editor.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13467,7 +13726,8 @@
         "src/components/media/image-editor/image-editor.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/image-editor.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13488,7 +13748,8 @@
         "src/components/media/image-editor/image-editor.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/image-editor.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13509,7 +13770,8 @@
         "src/components/media/image-editor/image-editor.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/image-editor.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13530,7 +13792,8 @@
         "src/components/media/image-editor/image-editor.class.ts",
         "src/components/media/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/image-editor.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13677,7 +13940,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13699,7 +13963,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13721,7 +13986,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13743,7 +14009,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13764,7 +14031,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13785,7 +14053,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13806,7 +14075,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13827,7 +14097,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13848,7 +14119,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13869,7 +14141,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13890,7 +14163,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13911,7 +14185,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13932,7 +14207,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13953,7 +14229,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13974,7 +14251,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -13995,7 +14273,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14016,7 +14295,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14037,7 +14317,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14058,7 +14339,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14079,7 +14361,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14100,7 +14383,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14121,7 +14405,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14142,7 +14427,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14164,7 +14450,8 @@
         "src/components/media/map/map-empty-style.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14185,7 +14472,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14206,7 +14494,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14224,7 +14513,8 @@
       "routes": [
         "src/components/lr-map.ts",
         "src/components/media/index.ts",
-        "src/components/media/map/map.class.ts"
+        "src/components/media/map/map.class.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14245,7 +14535,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14266,7 +14557,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14287,7 +14579,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14308,7 +14601,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14329,7 +14623,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14350,7 +14645,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14371,7 +14667,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14392,7 +14689,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14413,7 +14711,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14434,7 +14733,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14455,7 +14755,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14476,7 +14777,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14497,7 +14799,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14518,7 +14821,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14539,7 +14843,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14560,7 +14865,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14581,7 +14887,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14602,7 +14909,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14623,7 +14931,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14644,7 +14953,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14665,7 +14975,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14686,7 +14997,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14707,7 +15019,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14728,7 +15041,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14749,7 +15063,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14770,7 +15085,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14791,7 +15107,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14812,7 +15129,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14833,7 +15151,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14854,7 +15173,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14875,7 +15195,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14896,7 +15217,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14917,7 +15239,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14938,7 +15261,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14959,7 +15283,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14980,7 +15305,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15001,7 +15327,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15022,7 +15349,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15043,7 +15371,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15064,7 +15393,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15085,7 +15415,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15106,7 +15437,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15127,7 +15459,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15148,7 +15481,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15169,7 +15503,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15190,7 +15525,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15211,7 +15547,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15232,7 +15569,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15253,7 +15591,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15274,7 +15613,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15295,7 +15635,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15316,7 +15657,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15337,7 +15679,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15358,7 +15701,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15379,7 +15723,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15400,7 +15745,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15421,7 +15767,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15442,7 +15789,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15463,7 +15811,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15484,7 +15833,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15505,7 +15855,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15526,7 +15877,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15547,7 +15899,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15568,7 +15921,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15589,7 +15943,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15610,7 +15965,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15631,7 +15987,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15652,7 +16009,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15673,7 +16031,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15694,7 +16053,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15715,7 +16075,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15736,7 +16097,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15757,7 +16119,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15778,7 +16141,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -15799,7 +16163,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -16331,27 +16696,6 @@
       }
     },
     {
-      "module": "src/components/overlays/dialog/dialog.class.ts",
-      "exportName": "LyraDialogRequestCloseDetail",
-      "kind": "interface",
-      "fingerprint": "7665ab2bb00de11b7436",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-dialog.ts",
-        "src/components/overlays/dialog/dialog.class.ts",
-        "src/components/overlays/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/overlays.md",
-      "family": "overlays",
-      "locator": {
-        "kind": "utility",
-        "name": "components-overlays-dialog-dialog-contracts",
-        "declaration": "LyraDialogRequestCloseDetail"
-      }
-    },
-    {
       "module": "src/components/overlays/dialog/prompt.ts",
       "exportName": "prompt",
       "kind": "function",
@@ -16457,7 +16801,8 @@
         "src/components/overlays/index.ts",
         "src/components/overlays/notification-list/notification-list.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/notification-list.ts"
       ],
       "document": "llms/overlays.md",
       "family": "overlays",
@@ -16478,7 +16823,8 @@
         "src/components/overlays/index.ts",
         "src/components/overlays/notification-list/notification-list.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/notification-list.ts"
       ],
       "document": "llms/overlays.md",
       "family": "overlays",
@@ -16499,7 +16845,8 @@
         "src/components/overlays/index.ts",
         "src/components/overlays/notification-list/notification-list.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/notification-list.ts"
       ],
       "document": "llms/overlays.md",
       "family": "overlays",
@@ -16692,7 +17039,12 @@
         "src/components/retrieval/entity-dossier/entity-dossier.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chunk-inspector.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/memory-panel.ts",
+        "src/ssr/provenance-panel.ts",
+        "src/ssr/retrieval-trace.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16757,7 +17109,9 @@
         "src/components/retrieval/community-card/community-card.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/provenance-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16807,7 +17161,12 @@
         "src/components/retrieval/entity-dossier/entity-dossier.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-card.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/knowledge-graph-explorer.ts",
+        "src/ssr/neighbor-list.ts",
+        "src/ssr/provenance-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16828,7 +17187,8 @@
         "src/components/retrieval/entity-dossier/entity-dossier.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-dossier.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16870,7 +17230,8 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16891,7 +17252,8 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16913,7 +17275,9 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16934,7 +17298,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16956,7 +17321,9 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts",
+        "src/ssr/knowledge-base-admin.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -16977,7 +17344,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17000,7 +17368,9 @@
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/components/retrieval/knowledge-base-admin/knowledge-base-admin.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts",
+        "src/ssr/knowledge-base-admin.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17021,7 +17391,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17041,7 +17412,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/ingestion-queue.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17062,7 +17434,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/knowledge-base/knowledge-base.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/knowledge-base.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17083,7 +17456,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/knowledge-base/knowledge-base.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/knowledge-base.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17106,7 +17480,9 @@
         "src/components/retrieval/knowledge-base-admin/knowledge-base-admin.class.ts",
         "src/components/retrieval/knowledge-base/knowledge-base.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/knowledge-base-admin.ts",
+        "src/ssr/knowledge-base.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17127,7 +17503,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/memory-panel/memory-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/memory-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17148,7 +17525,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/memory-panel/memory-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/memory-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17169,7 +17547,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/memory-panel/memory-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/memory-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17190,7 +17569,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/memory-panel/memory-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/memory-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17211,7 +17591,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/mind-map/mind-map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/mind-map.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17234,7 +17615,9 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/neighbor-list/neighbor-list.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/neighbor-list.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17279,7 +17662,10 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/provenance-panel/provenance-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/memory-panel.ts",
+        "src/ssr/provenance-panel.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17300,7 +17686,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/rag-answer/rag-answer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rag-answer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17321,7 +17708,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rag-eval-dashboard.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17342,7 +17730,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rag-eval-dashboard.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17408,7 +17797,10 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/agent-workspace-core.ts",
+        "src/ssr/agent-workspace.ts",
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-results.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17429,7 +17821,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-results.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17450,7 +17843,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-search.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17471,7 +17865,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/retrieval-trace/retrieval-trace.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-trace.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17492,7 +17887,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/retrieval-trace/retrieval-trace.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-trace.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17535,7 +17931,8 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/source-card/source-card.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/rag-answer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17581,7 +17978,9 @@
         "src/components/retrieval/index.ts",
         "src/components/retrieval/source-picker/source-picker.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts",
+        "src/ssr/source-picker.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -17969,7 +18368,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/mention-popover/mention-popover.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18071,7 +18471,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/style-panel/style-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/style-panel.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18092,7 +18493,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/style-panel/style-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/style-panel.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18134,7 +18536,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/transfer-manager/transfer-manager.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/transfer-manager.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18155,7 +18558,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/transfer-manager/transfer-manager.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/transfer-manager.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18176,7 +18580,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/transfer-manager/transfer-manager.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/transfer-manager.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18197,7 +18602,8 @@
         "src/components/utility/index.ts",
         "src/components/utility/transfer-manager/transfer-manager.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/transfer-manager.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -18230,26 +18636,6 @@
     },
     {
       "module": "src/components/viewers/calendar-viewer/calendar-loader.ts",
-      "exportName": "clearIcalCache",
-      "kind": "function",
-      "fingerprint": "45c97f877eefaf3d0f61",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-calendar-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-calendar-viewer-calendar-loader-contracts",
-        "declaration": "clearIcalCache"
-      }
-    },
-    {
-      "module": "src/components/viewers/calendar-viewer/calendar-loader.ts",
       "exportName": "IcalTimeApi",
       "kind": "interface",
       "fingerprint": "f75fe9bb46f3ffe1576e",
@@ -18266,46 +18652,6 @@
         "kind": "utility",
         "name": "components-viewers-calendar-viewer-calendar-loader-contracts",
         "declaration": "IcalTimeApi"
-      }
-    },
-    {
-      "module": "src/components/viewers/calendar-viewer/calendar-loader.ts",
-      "exportName": "loadIcalDeps",
-      "kind": "function",
-      "fingerprint": "bad45b5c1a1ac1a0fbc3",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-calendar-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-calendar-viewer-calendar-loader-contracts",
-        "declaration": "loadIcalDeps"
-      }
-    },
-    {
-      "module": "src/components/viewers/calendar-viewer/calendar-loader.ts",
-      "exportName": "loadIcal",
-      "kind": "function",
-      "fingerprint": "fec7d5102f8b93347fa1",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-calendar-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-calendar-viewer-calendar-loader-contracts",
-        "declaration": "loadIcal"
       }
     },
     {
@@ -18663,7 +19009,8 @@
         "src/components/viewers/document-compare/document-compare.class.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-compare.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -18684,7 +19031,8 @@
         "src/components/viewers/document-viewer/document-viewer.class.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -18692,26 +19040,6 @@
         "kind": "utility",
         "name": "components-viewers-document-viewer-document-viewer-contracts",
         "declaration": "LyraDocumentViewerCloseDetail"
-      }
-    },
-    {
-      "module": "src/components/viewers/docx-viewer/docx-loader.ts",
-      "exportName": "clearDocxDepsCache",
-      "kind": "function",
-      "fingerprint": "45c97f877eefaf3d0f61",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-docx-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-docx-viewer-docx-loader-contracts",
-        "declaration": "clearDocxDepsCache"
       }
     },
     {
@@ -18732,66 +19060,6 @@
         "kind": "utility",
         "name": "components-viewers-docx-viewer-docx-loader-contracts",
         "declaration": "DocxDeps"
-      }
-    },
-    {
-      "module": "src/components/viewers/docx-viewer/docx-loader.ts",
-      "exportName": "getDocxDepsIfLoaded",
-      "kind": "function",
-      "fingerprint": "9b21ef8b11db5ed1f248",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-docx-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-docx-viewer-docx-loader-contracts",
-        "declaration": "getDocxDepsIfLoaded"
-      }
-    },
-    {
-      "module": "src/components/viewers/docx-viewer/docx-loader.ts",
-      "exportName": "loadDocxDeps",
-      "kind": "function",
-      "fingerprint": "abb42b0ef831c5ad89ba",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-docx-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-docx-viewer-docx-loader-contracts",
-        "declaration": "loadDocxDeps"
-      }
-    },
-    {
-      "module": "src/components/viewers/docx-viewer/docx-loader.ts",
-      "exportName": "loadMammothAndSanitizer",
-      "kind": "function",
-      "fingerprint": "4cfd962665f48a4c31b4",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-docx-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-docx-viewer-docx-loader-contracts",
-        "declaration": "loadMammothAndSanitizer"
       }
     },
     {
@@ -18858,26 +19126,6 @@
     },
     {
       "module": "src/components/viewers/email-viewer/email-loader.ts",
-      "exportName": "clearEmailDepsCache",
-      "kind": "function",
-      "fingerprint": "45c97f877eefaf3d0f61",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-email-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-email-viewer-email-loader-contracts",
-        "declaration": "clearEmailDepsCache"
-      }
-    },
-    {
-      "module": "src/components/viewers/email-viewer/email-loader.ts",
       "exportName": "EmailDeps",
       "kind": "interface",
       "fingerprint": "a335a34d028244ea0bce",
@@ -18894,66 +19142,6 @@
         "kind": "utility",
         "name": "components-viewers-email-viewer-email-loader-contracts",
         "declaration": "EmailDeps"
-      }
-    },
-    {
-      "module": "src/components/viewers/email-viewer/email-loader.ts",
-      "exportName": "getEmailDepsIfLoaded",
-      "kind": "function",
-      "fingerprint": "0cdbb73792727f6ffcf2",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-email-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-email-viewer-email-loader-contracts",
-        "declaration": "getEmailDepsIfLoaded"
-      }
-    },
-    {
-      "module": "src/components/viewers/email-viewer/email-loader.ts",
-      "exportName": "loadEmailAndSanitizer",
-      "kind": "function",
-      "fingerprint": "e9debe44b4cea99c0efa",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-email-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-email-viewer-email-loader-contracts",
-        "declaration": "loadEmailAndSanitizer"
-      }
-    },
-    {
-      "module": "src/components/viewers/email-viewer/email-loader.ts",
-      "exportName": "loadEmailDeps",
-      "kind": "function",
-      "fingerprint": "276da829f0dc109954a5",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-email-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-email-viewer-email-loader-contracts",
-        "declaration": "loadEmailDeps"
       }
     },
     {
@@ -19100,27 +19288,6 @@
       }
     },
     {
-      "module": "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-      "exportName": "HighlightLayerItem",
-      "kind": "interface",
-      "fingerprint": "8ab6ace73ee365659030",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-highlight-layer.ts",
-        "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-highlight-layer-highlight-layer-contracts",
-        "declaration": "HighlightLayerItem"
-      }
-    },
-    {
       "module": "src/components/viewers/include/include.class.ts",
       "exportName": "LyraIncludeErrorDetail",
       "kind": "interface",
@@ -19152,7 +19319,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/openapi-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19173,7 +19341,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/openapi-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19196,7 +19365,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/page-rail/page-rail.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19260,7 +19430,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19281,7 +19452,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19302,7 +19474,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19341,7 +19514,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19362,7 +19536,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19370,66 +19545,6 @@
         "kind": "utility",
         "name": "components-viewers-pdf-viewer-pdf-viewer-contracts",
         "declaration": "PdfOutlineItem"
-      }
-    },
-    {
-      "module": "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.ts",
-      "exportName": "clearSheetJsCache",
-      "kind": "function",
-      "fingerprint": "45c97f877eefaf3d0f61",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-spreadsheet-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-spreadsheet-viewer-spreadsheet-loader-contracts",
-        "declaration": "clearSheetJsCache"
-      }
-    },
-    {
-      "module": "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.ts",
-      "exportName": "loadSheetJsCached",
-      "kind": "function",
-      "fingerprint": "b0ac8d46d988016651b6",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-spreadsheet-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-spreadsheet-viewer-spreadsheet-loader-contracts",
-        "declaration": "loadSheetJsCached"
-      }
-    },
-    {
-      "module": "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.ts",
-      "exportName": "loadSheetJs",
-      "kind": "function",
-      "fingerprint": "013dbf5ffe3d2c25e21f",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-spreadsheet-viewer.ts",
-        "src/components/viewers/index.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-spreadsheet-viewer-spreadsheet-loader-contracts",
-        "declaration": "loadSheetJs"
       }
     },
     {
@@ -19442,7 +19557,8 @@
         "src/components/lr-spreadsheet-viewer.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19463,7 +19579,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19493,7 +19610,10 @@
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/geojson-viewer.ts",
+        "src/ssr/notebook-viewer.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19522,7 +19642,8 @@
         "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
         "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -19692,7 +19813,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "e161bbe8a7a81f9f29e8",
+      "fingerprint": "02921be1edf45c5d64e5",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19861,7 +19982,7 @@
       "module": "src/data-sources.ts",
       "exportName": "LyraGraphSource",
       "kind": "interface",
-      "fingerprint": "72c11fe0cf983f7c2822",
+      "fingerprint": "d23da973cc4eda9e3265",
       "routes": [
         "src/all.ts",
         "src/data-sources.ts",
@@ -20013,7 +20134,7 @@
       "module": "src/data-sources.ts",
       "exportName": "LyraPageRequest",
       "kind": "interface",
-      "fingerprint": "86915cdf0030c9e5a9af",
+      "fingerprint": "a947a69fedfc2132ba25",
       "routes": [
         "src/all.ts",
         "src/data-sources.ts",
@@ -20032,7 +20153,7 @@
       "module": "src/data-sources.ts",
       "exportName": "LyraPageSource",
       "kind": "interface",
-      "fingerprint": "77bd24fc3f06bedd4d74",
+      "fingerprint": "25239959046a6f87a8df",
       "routes": [
         "src/all.ts",
         "src/data-sources.ts",
@@ -20196,7 +20317,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20222,7 +20344,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20248,7 +20371,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20274,7 +20398,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20300,7 +20425,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20401,7 +20527,8 @@
         "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
         "src/data-sources.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/spreadsheet-viewer.ts"
       ],
       "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
@@ -20434,7 +20561,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "48cfd6f06d311235daec",
+      "fingerprint": "5c79c97c9f63d0773641",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -20679,7 +20806,9 @@
         "src/components/media/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -20702,7 +20831,9 @@
         "src/components/media/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -20778,6 +20909,7 @@
         "src/components/lr-voice-picker.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/prompt-input.ts",
         "src/utilities/catalog.ts",
         "src/utilities/index.ts"
       ],
@@ -20838,7 +20970,16 @@
         "src/components/utility/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts",
+        "src/ssr/diff-view.ts",
+        "src/ssr/document-compare.ts",
+        "src/ssr/env-list.ts",
+        "src/ssr/json-viewer.ts",
+        "src/ssr/message-actions.ts",
+        "src/ssr/streaming-text-core.ts",
+        "src/ssr/streaming-text.ts",
+        "src/ssr/xml-viewer.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -20879,7 +21020,16 @@
         "src/components/utility/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/data-grid.ts",
+        "src/ssr/diff-view.ts",
+        "src/ssr/document-compare.ts",
+        "src/ssr/env-list.ts",
+        "src/ssr/json-viewer.ts",
+        "src/ssr/message-actions.ts",
+        "src/ssr/streaming-text-core.ts",
+        "src/ssr/streaming-text.ts",
+        "src/ssr/xml-viewer.ts"
       ],
       "document": "llms/utility.md",
       "family": "utility",
@@ -21015,7 +21165,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -21065,7 +21216,12 @@
         "src/components/utility/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
+        "src/ssr/diff-view.ts",
+        "src/ssr/document-viewer.ts",
+        "src/ssr/geojson-viewer.ts",
+        "src/ssr/xml-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21085,7 +21241,8 @@
         "src/components/lr-document-viewer.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21117,7 +21274,13 @@
         "src/components/utility/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
+        "src/ssr/diff-view.ts",
+        "src/ssr/document-compare.ts",
+        "src/ssr/document-preview.ts",
+        "src/ssr/document-viewer.ts",
+        "src/ssr/xml-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21146,7 +21309,10 @@
         "src/components/lr-terminal.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-compare.ts",
+        "src/ssr/document-preview.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21176,7 +21342,9 @@
         "src/components/lr-terminal.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts",
+        "src/ssr/geojson-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21198,7 +21366,8 @@
         "src/components/lr-terminal.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21219,7 +21388,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21237,7 +21407,8 @@
       "routes": [
         "src/components/lr-document-viewer.ts",
         "src/components/viewers/document-viewer/registry.ts",
-        "src/components/viewers/index.ts"
+        "src/components/viewers/index.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21258,7 +21429,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21279,7 +21451,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21300,7 +21473,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21321,7 +21495,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21342,7 +21517,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21363,7 +21539,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21384,7 +21561,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21405,7 +21583,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21426,7 +21605,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21447,7 +21627,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21468,7 +21649,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21489,7 +21671,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21510,7 +21693,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21531,7 +21715,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21552,7 +21737,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21573,7 +21759,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21594,7 +21781,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21615,7 +21803,8 @@
         "src/components/viewers/document-viewer/registry.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -21801,7 +21990,9 @@
         "src/components/retrieval/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -21859,7 +22050,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21882,7 +22074,8 @@
         "src/components/lr-flow-canvas.ts",
         "src/components/lr-flow-node.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21904,7 +22097,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21923,7 +22117,8 @@
         "src/components/data/flow-canvas/flow-canvas.class.ts",
         "src/components/data/flow-canvas/flow-types.ts",
         "src/components/data/index.ts",
-        "src/components/lr-flow-canvas.ts"
+        "src/components/lr-flow-canvas.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21945,7 +22140,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21967,7 +22163,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -21989,7 +22186,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -22011,7 +22209,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -22033,7 +22232,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -22055,7 +22255,8 @@
         "src/components/data/index.ts",
         "src/components/lr-flow-canvas.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/flow-canvas.ts"
       ],
       "document": "llms/data.md",
       "family": "data",
@@ -22104,7 +22305,7 @@
       "module": "src/internal/form-associated.ts",
       "exportName": "FormAssociated",
       "kind": "function",
-      "fingerprint": "96d51e1871ce06577878",
+      "fingerprint": "120640030b1ab9309204",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22124,7 +22325,7 @@
       "module": "src/internal/form-associated.ts",
       "exportName": "FormAssociatedInterface",
       "kind": "interface",
-      "fingerprint": "33b8f08a2939fe3a2298",
+      "fingerprint": "be681ca125193d14a13b",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22206,7 +22407,9 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -22228,7 +22431,9 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -22250,7 +22455,9 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -22272,7 +22479,9 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -22293,7 +22502,8 @@
         "src/components/retrieval/graph/graph.class.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -22739,25 +22949,6 @@
       }
     },
     {
-      "module": "src/internal/intl-cache.ts",
-      "exportName": "localeNativeName",
-      "kind": "function",
-      "fingerprint": "a33bbaa24df28fbe9fa8",
-      "routes": [
-        "src/all.ts",
-        "src/components/media/flag/language-map.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-flag-language-map-contracts",
-        "declaration": "localeNativeName"
-      }
-    },
-    {
       "module": "src/internal/layered-layout.ts",
       "exportName": "LayeredLayoutEdge",
       "kind": "interface",
@@ -23036,7 +23227,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "bc1e196ada67cc12fe79",
+      "fingerprint": "d14ace2edaee570775c5",
       "routes": [
         "src/localization.ts"
       ],
@@ -23052,7 +23243,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "04ed796c48c8536e75c6",
+      "fingerprint": "2941443f26541137082c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23109,7 +23300,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "2423adb13983bf95b420",
+      "fingerprint": "ed1e388e7ba44f7d3023",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23122,26 +23313,6 @@
         "kind": "utility",
         "name": "internal-localization-contracts",
         "declaration": "resolveLyraString"
-      }
-    },
-    {
-      "module": "src/internal/lyra-element.ts",
-      "exportName": "LyraEmitOptions",
-      "kind": "interface",
-      "fingerprint": "4f32c1a2cb84cf534b77",
-      "routes": [
-        "src/all.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts",
-        "src/utilities/index.ts",
-        "src/utilities/lyra-element.ts"
-      ],
-      "document": "llms/shared.md",
-      "family": "shared",
-      "locator": {
-        "kind": "utility",
-        "name": "LyraElement",
-        "declaration": "LyraEmitOptions"
       }
     },
     {
@@ -23512,7 +23683,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23533,7 +23705,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23551,7 +23724,8 @@
       "routes": [
         "src/components/lr-map.ts",
         "src/components/media/index.ts",
-        "src/components/media/map/map.class.ts"
+        "src/components/media/map/map.class.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23572,7 +23746,8 @@
         "src/components/media/index.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/map.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23599,7 +23774,10 @@
         "src/components/lr-streaming-text.ts",
         "src/components/viewers/diagram-viewer/diagram-fence.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-parts.ts",
+        "src/ssr/streaming-text-core.ts",
+        "src/ssr/streaming-text.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -23695,7 +23873,8 @@
         "src/components/media/video-playlist/video-playlist.class.ts",
         "src/components/media/video/video.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23722,7 +23901,8 @@
         "src/components/media/video-playlist/video-playlist.class.ts",
         "src/components/media/video/video.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -23744,7 +23924,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/model-viewer/model-viewer.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/document-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -23784,7 +23965,15 @@
         "src/components/retrieval/memory-panel/memory-panel.class.ts",
         "src/components/retrieval/provenance-panel/provenance-panel.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/drilldown-panel.ts",
+        "src/ssr/entity-card.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/knowledge-graph-explorer.ts",
+        "src/ssr/memory-panel.ts",
+        "src/ssr/neighbor-list.ts",
+        "src/ssr/provenance-panel.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -23798,7 +23987,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "activateOverlay",
       "kind": "function",
-      "fingerprint": "022d09abfaf1c7011b89",
+      "fingerprint": "908d22b0fd3edfde184d",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/overlay-manager.ts"
@@ -23815,7 +24004,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "OverlayActivationOptions",
       "kind": "interface",
-      "fingerprint": "6c605628f9abcbcc9fa3",
+      "fingerprint": "ad362ec7124c7082e4e5",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/overlay-manager.ts"
@@ -23895,7 +24084,8 @@
         "src/components/viewers/index.ts",
         "src/components/viewers/page-rail/page-rail.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/pdf-viewer.ts"
       ],
       "document": "llms/viewers.md",
       "family": "viewers",
@@ -23920,7 +24110,10 @@
         "src/components/lr-chart.ts",
         "src/components/lr-lite-chart.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/box-plot.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/lite-chart.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -24082,7 +24275,7 @@
       "module": "src/internal/registered-animation.ts",
       "exportName": "RegisteredAnimationSpec",
       "kind": "interface",
-      "fingerprint": "0a6489ccdd85445cc559",
+      "fingerprint": "77a39aad21abf808f952",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24118,7 +24311,14 @@
         "src/components/retrieval/provenance-panel/provenance-panel.class.ts",
         "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/chunk-inspector.ts",
+        "src/ssr/entity-dossier.ts",
+        "src/ssr/graph.ts",
+        "src/ssr/grounding-summary.ts",
+        "src/ssr/memory-panel.ts",
+        "src/ssr/provenance-panel.ts",
+        "src/ssr/retrieval-results.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -24361,7 +24561,18 @@
         "src/components/utility/index.ts",
         "src/components/viewers/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
+        "src/ssr/diff-view.ts",
+        "src/ssr/document-compare.ts",
+        "src/ssr/document-viewer.ts",
+        "src/ssr/geojson-viewer.ts",
+        "src/ssr/json-viewer.ts",
+        "src/ssr/knowledge-graph-explorer.ts",
+        "src/ssr/notebook-viewer.ts",
+        "src/ssr/pdf-viewer.ts",
+        "src/ssr/spreadsheet-viewer.ts",
+        "src/ssr/xml-viewer.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -24436,7 +24647,8 @@
         "src/components/conversation/message-actions/toolbar-actions.ts",
         "src/components/lr-message-actions.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-actions.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24464,7 +24676,9 @@
         "src/components/lr-toggle.ts",
         "src/components/utility/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-actions.ts",
+        "src/ssr/message-feedback.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24485,7 +24699,8 @@
         "src/components/conversation/message-actions/toolbar-actions.ts",
         "src/components/lr-message-actions.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-actions.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24513,7 +24728,8 @@
         "src/components/lr-trace-tree.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/retrieval-trace.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -24617,7 +24833,8 @@
         "src/components/lr-graph.ts",
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/graph.ts"
       ],
       "document": "llms/retrieval.md",
       "family": "retrieval",
@@ -24659,7 +24876,8 @@
         "src/components/conversation/widget-renderer/resolve.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24680,7 +24898,8 @@
         "src/components/conversation/widget-renderer/resolve.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24701,7 +24920,8 @@
         "src/components/conversation/widget-renderer/resolve.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24724,7 +24944,9 @@
         "src/components/lr-dashboard-grid.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/dashboard-grid.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24809,7 +25031,8 @@
         "src/components/conversation/widget-renderer/registry.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24830,7 +25053,8 @@
         "src/components/conversation/widget-renderer/registry.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24851,7 +25075,8 @@
         "src/components/conversation/widget-renderer/registry.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -24873,7 +25098,9 @@
         "src/components/lr-message-parts.ts",
         "src/components/lr-widget-renderer.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/message-parts.ts",
+        "src/ssr/widget-renderer.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -25009,7 +25236,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "0f125c3086f8d2817677",
+      "fingerprint": "e116bf2d45f7914f607f",
       "routes": [
         "src/localization.ts"
       ],
@@ -25045,7 +25272,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "216515e0e1aec941ac1d",
+      "fingerprint": "d392ec0be2e874269ed9",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -25419,7 +25646,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "ad802f407b9fbaa144c1",
+      "fingerprint": "57b23c674b677748f9f4",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25436,7 +25663,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "27142e04e46d2a9ab047",
+      "fingerprint": "fa6bfc9b7f6cb5bce698",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25453,7 +25680,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "35f55d70a7486f6fd35b",
+      "fingerprint": "263f35db63e55948eb4b",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -26420,7 +26647,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "50d8fe0ea00adc77a855",
+      "fingerprint": "2722c0956a74ce2a185b",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26691,7 +26918,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraLook",
       "kind": "function",
-      "fingerprint": "77d0b5d3c2e185e86894",
+      "fingerprint": "f2444a8bd890a4b311ad",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -27059,6 +27286,7 @@
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/histogram-core.ts",
         "src/ssr/histogram.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
@@ -27181,6 +27409,16 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bar-chart.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/doughnut-chart.ts",
+        "src/ssr/line-chart.ts",
+        "src/ssr/lite-chart.ts",
+        "src/ssr/pie-chart.ts",
+        "src/ssr/polar-area-chart.ts",
+        "src/ssr/radar-chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27225,6 +27463,16 @@
         "src/components/lr-sparkline.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bar-chart.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/doughnut-chart.ts",
+        "src/ssr/line-chart.ts",
+        "src/ssr/lite-chart.ts",
+        "src/ssr/pie-chart.ts",
+        "src/ssr/polar-area-chart.ts",
+        "src/ssr/radar-chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27248,6 +27496,7 @@
         "src/components/lr-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27271,6 +27520,7 @@
         "src/components/media/index.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/av-player.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27317,6 +27567,7 @@
         "src/components/lr-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27358,6 +27609,16 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bar-chart.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/doughnut-chart.ts",
+        "src/ssr/line-chart.ts",
+        "src/ssr/lite-chart.ts",
+        "src/ssr/pie-chart.ts",
+        "src/ssr/polar-area-chart.ts",
+        "src/ssr/radar-chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27381,6 +27642,7 @@
         "src/components/lr-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27404,6 +27666,7 @@
         "src/components/lr-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/chart.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -27574,6 +27837,9 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -27599,6 +27865,7 @@
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -27628,6 +27895,9 @@
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/retrieval.md",
@@ -27657,6 +27927,9 @@
         "src/components/retrieval/index.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -27683,6 +27956,9 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -27709,6 +27985,9 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -27735,6 +28014,9 @@
         "src/components/lr-scatter-chart.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/bubble-chart.ts",
+        "src/ssr/chart.ts",
+        "src/ssr/scatter-chart.ts",
         "src/utilities/data-spatial.ts"
       ],
       "document": "llms/charts.md",
@@ -28223,7 +28505,7 @@
       "module": "src/utilities/scoped-registry-loader.ts",
       "exportName": "loadScopedRegistry",
       "kind": "function",
-      "fingerprint": "fe0df41fc43b09225ba3",
+      "fingerprint": "72d3919e1a3a566ec69a",
       "routes": [
         "src/utilities/scoped-registry-loader.ts"
       ],
@@ -28239,7 +28521,7 @@
       "module": "src/utilities/scoped-registry.ts",
       "exportName": "createScopedRegistry",
       "kind": "function",
-      "fingerprint": "67bc2076b9732805dcc0",
+      "fingerprint": "474af312f785a222962f",
       "routes": [
         "src/utilities/scoped-registry.ts"
       ],
@@ -28271,7 +28553,7 @@
       "module": "src/utilities/scoped-registry.ts",
       "exportName": "LyraScopedRegistry",
       "kind": "interface",
-      "fingerprint": "a71fc77d9cc331ef6e80",
+      "fingerprint": "d3d1025f7c25d1202b08",
       "routes": [
         "src/utilities/scoped-registry.ts"
       ],
@@ -28303,7 +28585,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "4f665b2b7ae3c8e369b9",
+      "fingerprint": "123a4fcfd7d4b1ca8752",
       "routes": [
         "src/vue.ts"
       ],
@@ -28314,6 +28596,238 @@
         "name": "vue-contracts",
         "declaration": "LyraVueGlobalComponents",
         "specifier": "@aceshooting/lyra-ui/vue"
+      }
+    },
+    {
+      "module": "src/components/data/log-viewer/log-viewer-model.ts",
+      "exportName": "LyraLogCopyErrorDetail",
+      "kind": "interface",
+      "fingerprint": "88edef76645987c2d462",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/log-viewer/log-viewer.class.ts",
+        "src/components/lr-log-viewer.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-log-viewer",
+        "declaration": "LyraLogCopyErrorDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/editable/editable.class.ts",
+      "exportName": "LyraEditableCancelDetail",
+      "kind": "interface",
+      "fingerprint": "4c84c9733045ebc3bfeb",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/editable/editable.class.ts",
+        "src/components/forms/index.ts",
+        "src/components/lr-editable.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-editable",
+        "declaration": "LyraEditableCancelDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/search-query-input/search-query-input.class.ts",
+      "exportName": "LyraSearchQuerySearchDetail",
+      "kind": "interface",
+      "fingerprint": "2e70dd0ca0892a5cf962",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/search-query-input/search-query-input.class.ts",
+        "src/components/lr-search-query-input.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-search-query-input",
+        "declaration": "LyraSearchQuerySearchDetail"
+      }
+    },
+    {
+      "module": "src/components/media/audio-player/audio-player-model.ts",
+      "exportName": "LyraAudioPlayerTimeChangeDetail",
+      "kind": "interface",
+      "fingerprint": "b38891bf31ce3f6a8ba2",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-audio-player.ts",
+        "src/components/media/audio-player/audio-player.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-audio-player",
+        "declaration": "LyraAudioPlayerTimeChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/viewers/highlight-layer/highlight-layer-items.ts",
+      "exportName": "HighlightLayerItem",
+      "kind": "interface",
+      "fingerprint": "b5f140ff30d619fb9547",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-highlight-layer.ts",
+        "src/components/viewers/highlight-layer/highlight-layer.class.ts",
+        "src/components/viewers/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "components-viewers-highlight-layer-highlight-layer-contracts",
+        "declaration": "HighlightLayerItem"
+      }
+    },
+    {
+      "module": "src/internal/form-associated.ts",
+      "exportName": "FormAssociatedCoreInterface",
+      "kind": "interface",
+      "fingerprint": "906e2b901021ec7d32be",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-associated",
+        "declaration": "FormAssociatedCoreInterface"
+      }
+    },
+    {
+      "module": "src/internal/form-associated.ts",
+      "exportName": "FormAssociatedDefaultValueMember",
+      "kind": "interface",
+      "fingerprint": "80c951aaf5d8b3a80c2b",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-associated",
+        "declaration": "FormAssociatedDefaultValueMember"
+      }
+    },
+    {
+      "module": "src/internal/form-associated.ts",
+      "exportName": "FormAssociatedRequiredMember",
+      "kind": "interface",
+      "fingerprint": "9f957d71533ab33e381a",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-associated",
+        "declaration": "FormAssociatedRequiredMember"
+      }
+    },
+    {
+      "module": "src/internal/form-associated.ts",
+      "exportName": "FormAssociatedValueMember",
+      "kind": "interface",
+      "fingerprint": "96c772ab079bfd483bf8",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-associated",
+        "declaration": "FormAssociatedValueMember"
+      }
+    },
+    {
+      "module": "src/internal/intl-cache.ts",
+      "exportName": "languageNativeName",
+      "kind": "function",
+      "fingerprint": "a33bbaa24df28fbe9fa8",
+      "routes": [
+        "src/all.ts",
+        "src/components/media/flag/language-map.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-flag-language-map-contracts",
+        "declaration": "languageNativeName"
+      }
+    },
+    {
+      "module": "src/internal/lyra-element-event-types.ts",
+      "exportName": "LyraEmitOptions",
+      "kind": "interface",
+      "fingerprint": "4f32c1a2cb84cf534b77",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/utilities/index.ts",
+        "src/utilities/lyra-element.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "LyraElement",
+        "declaration": "LyraEmitOptions"
+      }
+    },
+    {
+      "module": "src/utilities/scoped-registry-loader.ts",
+      "exportName": "LyraLoadedScopedRegistry",
+      "kind": "interface",
+      "fingerprint": "3ff37bbf1859d3c9a98e",
+      "routes": [
+        "src/utilities/scoped-registry-loader.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "utilities-scoped-registry-loader-contracts",
+        "declaration": "LyraLoadedScopedRegistry"
       }
     }
   ],

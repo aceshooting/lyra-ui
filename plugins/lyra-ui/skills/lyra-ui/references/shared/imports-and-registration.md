@@ -65,10 +65,9 @@ In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
 `lr-link-activate` by default without opening external links. Review `event.detail.href`
 before opening a destination. Reserve `links="native"` for trusted files.
 
-For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>` and review
-[Migrating from Lyra 38 to Lyra 39](../migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38)
-and `CHANGELOG.md` for unified request events, table row reuse, large-tree windowing, progressive
-Markdown streaming, closed peer loader subpaths, and renamed options.
+For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
+[v38-to-v39 guide](./v38-to-v39-migration.md). It covers what the tool cannot do, above all inner
+elements that you must now import yourself.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
@@ -102,14 +101,6 @@ correctly, one request later.
 
 Family barrels register their family. Registration-free `.class.js` entries retain the owning
 family/component path, exposing source organization.
-
-New application code can import any component through its stable tag-shaped path:
-
-```js
-import "@aceshooting/lyra-ui/components/lr-context-menu.js";
-import "@aceshooting/lyra-ui/components/lr-menubar.js";
-import "@aceshooting/lyra-ui/components/lr-tool-call-block.js";
-```
 
 `llms/index.md` lists tags and implementation modules; stable aliases and family barrels resolve
 through component exports.
@@ -186,6 +177,20 @@ The entry points, then:
   interaction drivers that go through a component's own real activation path, and
   `waitForLyraElement()`/`waitForToast()` for awaiting a lazily registered mount),
   `@aceshooting/lyra-ui/utilities/*` (the curated shared helpers, all documented below).
+
+### Properties set before an element is defined
+
+You can set properties on an element before its code has loaded. They apply when the element is
+defined, and a later write or form reset replaces them as usual, provided the element is in the
+document by then.
+
+This does not hold for an element that is still outside the document and that you upgrade there with
+`customElements.upgrade()`. If you write a property again, call a method such as `click()` or
+`stepUp()`, or reset the form before you insert the element, the value from before the definition
+can come back when you insert it. This applies to every component. To avoid it, do one of these:
+
+- insert the element into the document before you write to it again;
+- load the component's code before you set any property on the element.
 
 ### One runtime per document
 
@@ -436,9 +441,7 @@ each package's own dependencies, so map only the entries you import:
 ```
 
 Pin an exact version for production, and import `components/lr-<tag>.js` instead of the autoloader
-when the page uses only a few tags. Add `data-lyra-autoloader` to the autoloader `<script>` if the
-CDN serves the entry behind a wrapper URL. Without an import map, use the full CDN URL in each
-`import`. `startLoader`/`stopLoader` are accepted aliases of the autoloader's `start`/`stop`.
+when the page uses only a few tags. Without an import map, use the full CDN URL in each `import`. `startLoader`/`stopLoader` are accepted aliases of the autoloader's `start`/`stop`.
 
 ## Optional native scoped registries
 
@@ -467,7 +470,11 @@ root.append(review);
 Each handle owns `registry`, a Lit-compatible `creationScope`, `createElement(name)`,
 `attachShadow(host, options = { mode:'open' })`, and `define(name, class)` for late definitions.
 Per-scope subclasses retain `instanceof` the imported class. Nested Lit templates and shadow roots
-use that scope. Missing template definitions throw; they never consult the global registry.
+use that scope and never consult the global registry. Your own templates rendered with `creationScope`,
+the templates of your own components, and `createElement()` throw for a missing definition. A library
+component whose template needs an `lr-*` element that the scope lacks renders without it, shows its
+load error where it has one, and names the element once per scope with `console.error`. `define()`
+adds the element to components that are already rendered.
 `define` is idempotent for the same source class and rejects a conflicting class. It upgrades
 parser-created elements in the scope. Use it instead of calling `registry.define` directly.
 

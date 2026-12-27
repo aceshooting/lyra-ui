@@ -267,6 +267,8 @@ new webpack.IgnorePlugin({ resourceRegExp: /^(dompurify|maplibre-gl|@aceshooting
 A bundler that resolves a peer you did install still places it in its own lazy chunk, so installing
 one does not grow the initial bundle.
 
+<a id="experimental-docx-editing-companion"></a>
+
 ### Experimental DOCX and XLSX editing companion
 
 Use `@aceshooting/lyra-docs` for editing; `lr-docx-viewer` and `lr-spreadsheet-viewer` remain

@@ -24,8 +24,8 @@ import {
 } from './input-mask.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_retry, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputEmptySegment, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_retry, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraInputDirection, LyraInputType, LyraInputEventMap } from './input-shared.js';
@@ -168,13 +168,21 @@ export class LyraInput extends LyraInputShared {
     cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     hidePassword: LYRA_DEFAULT_hidePassword,
+    inputEmailMismatch: LYRA_DEFAULT_inputEmailMismatch,
+    inputMaximum: LYRA_DEFAULT_inputMaximum,
+    inputMinimum: LYRA_DEFAULT_inputMinimum,
+    inputPatternHint: LYRA_DEFAULT_inputPatternHint,
+    inputPatternMismatch: LYRA_DEFAULT_inputPatternMismatch,
+    inputStepMismatch: LYRA_DEFAULT_inputStepMismatch,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    inputUrlMismatch: LYRA_DEFAULT_inputUrlMismatch,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
     periodPickerApply: LYRA_DEFAULT_periodPickerApply,
     retry: LYRA_DEFAULT_retry,
     showPassword: LYRA_DEFAULT_showPassword,
     timeInputEmptySegment: LYRA_DEFAULT_timeInputEmptySegment,
+    timeInputRangeMessage: LYRA_DEFAULT_timeInputRangeMessage,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END

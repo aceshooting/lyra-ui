@@ -239,7 +239,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 612,
+              "line": 610,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -452,7 +452,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 612,
+              "line": 610,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -663,7 +663,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/action-bar/action-bar.class.ts",
-              "line": 364,
+              "line": 365,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -886,7 +886,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 643,
+              "line": 650,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -2052,6 +2052,7 @@
           "src/components/overlays/alert/alert-auto-hide.test.ts",
           "src/components/overlays/alert/alert-coverage.test.ts",
           "src/components/overlays/alert/alert-palette-alignment.test.ts",
+          "src/components/overlays/alert/alert-scoped-toast.test.ts",
           "src/components/overlays/alert/alert-toast-activation-lifecycle.test.ts",
           "src/components/overlays/alert/alert-toast-stack.test.ts",
           "src/components/overlays/alert/alert.test.ts",
@@ -2222,7 +2223,7 @@
           "evidence": [
             {
               "file": "src/components/media/animated-image/animated-image.class.ts",
-              "line": 308,
+              "line": 310,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4126,7 +4127,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 603,
+              "line": 602,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4167,6 +4168,8 @@
           "src/components/media/attachment-trigger/attachment-trigger-immediate-disabled.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-menu-failure.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-menu-focus.test.ts",
+          "src/components/media/attachment-trigger/attachment-trigger-menu-not-registered.test.ts",
+          "src/components/media/attachment-trigger/attachment-trigger-other-document.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-partition-cost.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-registration.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-remediation.test.ts",
@@ -4323,7 +4326,7 @@
           "evidence": [
             {
               "file": "src/components/media/audio-player/audio-player.class.ts",
-              "line": 1019,
+              "line": 1021,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4949,7 +4952,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 432,
+              "line": 431,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5934,7 +5937,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6740,7 +6743,7 @@
           "evidence": [
             {
               "file": "src/components/media/barcode-scanner/barcode-scanner.class.ts",
-              "line": 582,
+              "line": 590,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7150,7 +7153,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -8310,7 +8313,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -11185,7 +11188,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12256,7 +12259,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1254,
+              "line": 1247,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12851,7 +12854,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/checkpoint/checkpoint.class.ts",
-              "line": 156,
+              "line": 158,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13933,7 +13936,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/chunk-inspector/chunk-inspector.class.ts",
-              "line": 614,
+              "line": 616,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13972,6 +13975,7 @@
           "src/components/retrieval/chunk-inspector/chunk-inspector-coverage.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-hardening.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-keyed-rows.test.ts",
+          "src/components/retrieval/chunk-inspector/chunk-inspector-list-not-loaded.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-membership-cost.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-registration.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-remediation.test.ts",
@@ -15203,7 +15207,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1223,
+              "line": 1224,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15541,6 +15545,7 @@
           "src/components/forms/combobox/choice-catalog-availability.test.ts",
           "src/components/forms/combobox/choice-catalog-interaction.test.ts",
           "src/components/forms/combobox/combobox-async-options-parity.test.ts",
+          "src/components/forms/combobox/combobox-cancelled-loading.test.ts",
           "src/components/forms/combobox/combobox-catalog.test.ts",
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
@@ -15574,6 +15579,7 @@
           "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox-touch-and-forced-colors.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
+          "src/components/forms/combobox/option-changed-while-detached.test.ts",
           "src/components/forms/combobox/option-cold-markup.test.ts",
           "src/components/forms/combobox/option-forwarded-content.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
@@ -15762,7 +15768,7 @@
           "evidence": [
             {
               "file": "src/components/layout/command-palette/command-palette.class.ts",
-              "line": 800,
+              "line": 801,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18320,7 +18326,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 482,
+              "line": 483,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18532,7 +18538,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 341,
+              "line": 342,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19788,7 +19794,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 242,
+              "line": 254,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20062,7 +20068,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 659,
+              "line": 660,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20544,6 +20550,7 @@
           "src/components/forms/date-picker/date-input.test.ts",
           "src/components/forms/date-picker/date-picker-caption.test.ts",
           "src/components/forms/date-picker/date-picker-forced-colors-actions.test.ts",
+          "src/components/forms/date-picker/date-picker-forwarded-days.test.ts",
           "src/components/forms/date-picker/date-picker-frame.test.ts",
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-hardening.test.ts",
@@ -20834,6 +20841,7 @@
           "src/components/forms/date-picker/date-input.test.ts",
           "src/components/forms/date-picker/date-picker-caption.test.ts",
           "src/components/forms/date-picker/date-picker-forced-colors-actions.test.ts",
+          "src/components/forms/date-picker/date-picker-forwarded-days.test.ts",
           "src/components/forms/date-picker/date-picker-frame.test.ts",
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-hardening.test.ts",
@@ -21425,7 +21433,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 612,
+              "line": 610,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21695,6 +21703,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/diagram-viewer/diagram-fence-scoped.test.ts",
           "src/components/viewers/diagram-viewer/diagram-fence.test.ts",
           "src/components/viewers/diagram-viewer/diagram-renderer-fallbacks.test.ts",
           "src/components/viewers/diagram-viewer/diagram-theme.test.ts",
@@ -21935,7 +21944,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 828,
+              "line": 836,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21983,6 +21992,7 @@
           "src/components/overlays/dialog/dialog-heading-color.test.ts",
           "src/components/overlays/dialog/dialog-heading-focus-return.test.ts",
           "src/components/overlays/dialog/dialog-heading-letter-spacing.test.ts",
+          "src/components/overlays/dialog/dialog-late-first-render.test.ts",
           "src/components/overlays/dialog/dialog-layout-reads.test.ts",
           "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
           "src/components/overlays/dialog/dialog-remediation.test.ts",
@@ -22709,7 +22719,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 561,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23578,6 +23588,7 @@
           "src/components/viewers/docx-viewer/docx-viewer-hardening.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-load-lifecycle.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-many-highlights.test.ts",
+          "src/components/viewers/docx-viewer/docx-viewer-navigation-order.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-register.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-remediation.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-scroll-anchor-highlights.test.ts",
@@ -23750,7 +23761,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24772,7 +24783,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1042,
+              "line": 1043,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24814,6 +24825,7 @@
           "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
+          "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
@@ -25250,7 +25262,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25285,6 +25297,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -25305,6 +25318,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -25313,6 +25327,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -25490,7 +25505,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 449,
+              "line": 460,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25535,6 +25550,7 @@
           "src/components/viewers/ebook-viewer/ebook-viewer-chapter-frames.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-epubjs.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-hardening.test.ts",
+          "src/components/viewers/ebook-viewer/ebook-viewer-navigation-order.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-edges.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-public-peer-data.test.ts",
@@ -26723,7 +26739,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/empty/empty.class.ts",
-              "line": 150,
+              "line": 151,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27444,7 +27460,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 300,
+              "line": 302,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28082,6 +28098,12 @@
               "test": "is accessible with a multi-format menu open, including its accessible name",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/utility/export-button/export-button-column-menu.test.ts",
+              "test": "names the native trigger from the host aria-labelledby, and falls back to its own name",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -28183,7 +28205,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1060,
+              "line": 1069,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28805,7 +28827,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 821,
+              "line": 822,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29249,6 +29271,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/flag/flag-beside-name.test.ts",
           "src/components/media/flag/flag-core-startup.test.ts",
           "src/components/media/flag/flag-offscreen-busy.test.ts",
           "src/components/media/flag/flag-rejected-resolver-catch.test.ts",
@@ -30043,7 +30066,7 @@
           "evidence": [
             {
               "file": "src/components/data/flow-minimap/flow-minimap.class.ts",
-              "line": 372,
+              "line": 373,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32134,7 +32157,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/geojson-view/geojson-viewer.class.ts",
-              "line": 19,
+              "line": 21,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32179,7 +32202,8 @@
           "src/components/viewers/geojson-view/geojson-viewer-data.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-hardening.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-nesting-and-description.test.ts",
-          "src/components/viewers/geojson-view/geojson-viewer-proto-key.test.ts"
+          "src/components/viewers/geojson-view/geojson-viewer-proto-key.test.ts",
+          "src/components/viewers/geojson-view/geojson-viewer-scope.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -32483,7 +32507,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/graph/graph-2d-actions.ts",
-              "line": 101,
+              "line": 99,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32918,7 +32942,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 966,
+              "line": 972,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33122,7 +33146,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/grounding-summary/grounding-summary.class.ts",
-              "line": 602,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34272,7 +34296,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34661,7 +34685,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36272,7 +36296,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/include/include-resource.ts",
-              "line": 3,
+              "line": 4,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36485,7 +36509,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
-              "line": 855,
+              "line": 857,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36724,7 +36748,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36759,6 +36783,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -36779,6 +36804,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -36787,6 +36813,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -37377,7 +37404,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 805,
+              "line": 809,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38194,6 +38221,7 @@
           "src/components/retrieval/knowledge-base/knowledge-base-error-slot-lifecycle.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-first-action.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-menu-boundaries.test.ts",
+          "src/components/retrieval/knowledge-base/knowledge-base-newer-menu.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-registration.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-remediation.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-source-scale.test.ts",
@@ -38433,6 +38461,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-details-failure.test.ts",
+              "test": "says that the details cannot open, says it again after the next try, and opens them once the code arrives",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-entities.test.ts",
               "test": "is accessible with detail-body and detail-actions slot content in the open details popover",
               "target": "el",
@@ -38550,7 +38584,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-detail-controller.ts",
-              "line": 128,
+              "line": 130,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38592,11 +38626,13 @@
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-change-request.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-coverage.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-custom-nodes-glow.test.ts",
+          "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-details-failure.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-entities.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-fit-container.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-hardening.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-lazy.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
+          "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-notice-lifetime.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-rebinding.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-remediation.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-scale.test.ts",
@@ -38745,7 +38781,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 440,
+              "line": 435,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38962,7 +38998,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox-motion.ts",
-              "line": 241,
+              "line": 242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39166,7 +39202,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox-motion.ts",
-              "line": 241,
+              "line": 242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39380,7 +39416,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39917,7 +39953,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40561,7 +40597,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 806,
+              "line": 808,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40818,7 +40854,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1231,
+              "line": 1233,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40860,6 +40896,7 @@
           "src/components/data/log-viewer/log-viewer-options.test.ts",
           "src/components/data/log-viewer/log-viewer-qualification.test.ts",
           "src/components/data/log-viewer/log-viewer-rows.test.ts",
+          "src/components/data/log-viewer/log-viewer-scroll-resilience.test.ts",
           "src/components/data/log-viewer/log-viewer-scroll.test.ts",
           "src/components/data/log-viewer/log-viewer.test.ts"
         ],
@@ -42555,7 +42592,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 690,
+              "line": 695,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43336,7 +43373,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/memory-panel/memory-panel.class.ts",
-              "line": 536,
+              "line": 539,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43535,7 +43572,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1068,
+              "line": 1069,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44636,13 +44673,13 @@
               "file": "src/components/layout/menubar/menubar-item.test.ts",
               "test": "is accessible as an open menu title and a plain action in the owning menubar",
               "target": "file",
-              "state": "open"
+              "state": "populated"
             },
             {
               "file": "src/components/layout/menubar/menubar-item.test.ts",
               "test": "is accessible as an open menu title and a plain action in the owning menubar",
               "target": "help",
-              "state": "open"
+              "state": "populated"
             },
             {
               "file": "src/components/layout/menubar/menubar.test.ts",
@@ -45303,6 +45340,12 @@
             {
               "file": "src/components/conversation/message-parts/message-parts-tool-display.test.ts",
               "test": "keeps built-in text and reasoning code left-to-right under RTL",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/message-parts/message-parts.test.ts",
+              "test": "gives the buttons of equal failures and interruptions different names",
               "target": "el",
               "state": "populated"
             },
@@ -46900,7 +46943,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46935,6 +46978,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -46955,6 +46999,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -46963,6 +47008,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -47184,7 +47230,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1053,
+              "line": 1052,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47393,7 +47439,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu-item/navigation-menu-item.class.ts",
-              "line": 608,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48427,7 +48473,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48462,6 +48508,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -48482,6 +48529,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -48490,6 +48538,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -49144,6 +49193,7 @@
           "src/components/forms/combobox/choice-catalog-availability.test.ts",
           "src/components/forms/combobox/choice-catalog-interaction.test.ts",
           "src/components/forms/combobox/combobox-async-options-parity.test.ts",
+          "src/components/forms/combobox/combobox-cancelled-loading.test.ts",
           "src/components/forms/combobox/combobox-catalog.test.ts",
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
@@ -49177,6 +49227,7 @@
           "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox-touch-and-forced-colors.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
+          "src/components/forms/combobox/option-changed-while-detached.test.ts",
           "src/components/forms/combobox/option-cold-markup.test.ts",
           "src/components/forms/combobox/option-forwarded-content.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
@@ -49374,6 +49425,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/org-chart/org-chart-contrast.test.ts",
           "src/components/data/org-chart/org-chart-focus.test.ts",
           "src/components/data/org-chart/org-chart-search-collapse.test.ts",
           "src/components/data/org-chart/org-chart-view.test.ts",
@@ -49547,7 +49599,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 470,
+              "line": 471,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49703,8 +49755,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/page/page-allocation-lifecycle.test.ts",
-              "test": "${name} measures its initial allocation once and reconnects with the current width",
+              "file": "src/components/layout/page/page-allocation-invalidation.test.ts",
+              "test": "measures a page that is shown again before its new size is reported",
               "kind": "320px allocation test signal"
             }
           ]
@@ -49970,7 +50022,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 539,
+              "line": 540,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50826,7 +50878,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
-              "line": 571,
+              "line": 573,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50891,6 +50943,8 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-hardening.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-interaction-edges.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-link-inputs.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-list-not-loaded.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-navigation-order.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-newer-page.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-page-jump.test.ts",
@@ -51817,7 +51871,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52462,7 +52516,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53320,7 +53374,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1042,
+              "line": 1043,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53362,6 +53416,7 @@
           "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
+          "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
@@ -53762,7 +53817,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 370,
+              "line": 374,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53810,6 +53865,7 @@
           "src/components/viewers/pptx-viewer/pptx-viewer-data-view.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-hardening.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-navigation-order.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-newer-slide.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-ppt.test.ts",
@@ -54313,7 +54369,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 852,
+              "line": 831,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55075,7 +55131,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/push-to-talk/push-to-talk.class.ts",
-              "line": 401,
+              "line": 402,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55484,7 +55540,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56669,7 +56725,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/rag-answer/rag-answer.class.ts",
-              "line": 246,
+              "line": 247,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57108,6 +57164,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/overlays/rating/rating-label-layout.test.ts",
+              "test": "hides the label and keeps it as the accessible name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/overlays/rating/rating-label-layout.test.ts",
+              "test": "places the label in the same column as an input, in both directions",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/overlays/rating/rating.test.ts",
               "test": "exposes a keyboard-accessible rating slider",
               "target": "el",
@@ -57278,6 +57346,7 @@
           "src/components/overlays/rating/rating-default-coercion.test.ts",
           "src/components/overlays/rating/rating-form.test.ts",
           "src/components/overlays/rating/rating-interaction.test.ts",
+          "src/components/overlays/rating/rating-label-layout.test.ts",
           "src/components/overlays/rating/rating-remediation.test.ts",
           "src/components/overlays/rating/rating-touch-target.test.ts",
           "src/components/overlays/rating/rating-unrendered-symbols.test.ts",
@@ -57609,7 +57678,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57644,6 +57713,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -57664,6 +57734,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -57672,6 +57743,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -59865,7 +59937,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
-              "line": 290,
+              "line": 292,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60264,7 +60336,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
-              "line": 170,
+              "line": 172,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60467,7 +60539,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1084,
+              "line": 1090,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60875,7 +60947,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 519,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61566,8 +61638,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
-              "test": "navigates contextual facet -> operator -> option suggestions via keyboard and stays accessible while open",
+              "file": "src/components/forms/search-query-input/search-query-input-boundaries.test.ts",
+              "test": "commits and closes once when focus leaves through the ${slot} slot",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -61692,7 +61764,9 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/search-query-input/search-query-input-boundaries.test.ts",
           "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
+          "src/components/forms/search-query-input/search-query-input-limit.test.ts",
           "src/components/forms/search-query-input/search-query-input-qualification.test.ts",
           "src/components/forms/search-query-input/search-query-input.test.ts",
           "src/components/forms/search-query-input/search-query-parser.property.test.ts"
@@ -62575,7 +62649,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/selection-toolbar/selection-toolbar.class.ts",
-              "line": 410,
+              "line": 411,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62795,7 +62869,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 402,
+              "line": 401,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63242,7 +63316,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/sheet/sheet.class.ts",
-              "line": 464,
+              "line": 465,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63844,7 +63918,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 885,
+              "line": 890,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64429,7 +64503,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 677,
+              "line": 679,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65474,6 +65548,7 @@
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-native-reader.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-public-admission.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-registered-tab.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-registration.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-remediation.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-scale.test.ts",
@@ -66189,6 +66264,12 @@
               "file": "src/components/layout/stepper/stepper-read-only-mode.test.ts",
               "test": "is accessible with the state-styling props themed",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/stepper/stepper-read-only-mode.test.ts",
+              "test": "names the list, follows later changes and a reconnect",
+              "target": "stepper",
               "state": "populated"
             },
             {
@@ -67718,7 +67799,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/svg-viewer/svg-viewer.class.ts",
-              "line": 49,
+              "line": 50,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67929,7 +68010,7 @@
           "evidence": [
             {
               "file": "src/components/forms/swatch-picker/swatch-picker.class.ts",
-              "line": 211,
+              "line": 212,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70519,7 +70600,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 805,
+              "line": 812,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71000,7 +71081,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list-interaction.ts",
-              "line": 146,
+              "line": 152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71052,6 +71133,7 @@
           "src/components/conversation/thread-list/thread-list-keyboard-boundaries.test.ts",
           "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
           "src/components/conversation/thread-list/thread-list-metadata-rename.test.ts",
+          "src/components/conversation/thread-list/thread-list-motion-scroll.test.ts",
           "src/components/conversation/thread-list/thread-list-registration.test.ts",
           "src/components/conversation/thread-list/thread-list-remediation.test.ts",
           "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
@@ -71415,7 +71497,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1301,
+              "line": 1249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71450,6 +71532,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/debounce-switched-off.test.ts",
           "src/components/forms/input/duration-input.test.ts",
           "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
@@ -71470,6 +71553,7 @@
           "src/components/forms/input/input-fixed-type-surface.test.ts",
           "src/components/forms/input/input-keypad-failed-load.test.ts",
           "src/components/forms/input/input-keypad-first-load.test.ts",
+          "src/components/forms/input/input-keypad-retry.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
@@ -71478,6 +71562,7 @@
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-reset-settling.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
           "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
@@ -71664,7 +71749,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 779,
+              "line": 780,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72666,7 +72751,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
-              "line": 612,
+              "line": 628,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -72762,7 +72847,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 599,
+              "line": 596,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72811,6 +72896,7 @@
           "src/components/overlays/toast/toast-region-hostile-entries.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
           "src/components/overlays/toast/toast-remediation.test.ts",
+          "src/components/overlays/toast/toast-scoped-root.test.ts",
           "src/components/overlays/toast/toast.test.ts",
           "src/components/overlays/toast/toaster-retry.test.ts",
           "src/components/overlays/toast/toaster.test.ts"
@@ -72874,7 +72960,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
-              "line": 612,
+              "line": 628,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -72959,7 +73045,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 599,
+              "line": 596,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73008,6 +73094,7 @@
           "src/components/overlays/toast/toast-region-hostile-entries.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
           "src/components/overlays/toast/toast-remediation.test.ts",
+          "src/components/overlays/toast/toast-scoped-root.test.ts",
           "src/components/overlays/toast/toast.test.ts",
           "src/components/overlays/toast/toaster-retry.test.ts",
           "src/components/overlays/toast/toaster.test.ts"
@@ -73571,7 +73658,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 578,
+              "line": 579,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73767,7 +73854,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1250,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74576,7 +74663,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 673,
+              "line": 672,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75589,7 +75676,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1042,
+              "line": 1043,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75631,6 +75718,7 @@
           "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
+          "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
@@ -76941,7 +77029,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 186,
+              "line": 203,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77211,7 +77299,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 186,
+              "line": 203,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78451,7 +78539,7 @@
           "evidence": [
             {
               "file": "src/components/media/video/video.class.ts",
-              "line": 58,
+              "line": 55,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78664,7 +78752,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 579,
+              "line": 580,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78923,6 +79011,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/virtual-list/row-slot-pool.test.ts",
           "src/components/layout/virtual-list/virtual-list-border-scroll.test.ts",
           "src/components/layout/virtual-list/virtual-list-composition-demand.test.ts",
           "src/components/layout/virtual-list/virtual-list-composition-scale.test.ts",
@@ -78931,13 +79020,17 @@
           "src/components/layout/virtual-list/virtual-list-geometry-edges.test.ts",
           "src/components/layout/virtual-list/virtual-list-grid.test.ts",
           "src/components/layout/virtual-list/virtual-list-hardening.test.ts",
+          "src/components/layout/virtual-list/virtual-list-hidden-in-scroller.test.ts",
           "src/components/layout/virtual-list/virtual-list-hostile-input.test.ts",
           "src/components/layout/virtual-list/virtual-list-hostile-source.test.ts",
           "src/components/layout/virtual-list/virtual-list-indexed-groups.test.ts",
           "src/components/layout/virtual-list/virtual-list-indexed-measurement.test.ts",
+          "src/components/layout/virtual-list/virtual-list-jump-end.test.ts",
+          "src/components/layout/virtual-list/virtual-list-late-rows.test.ts",
           "src/components/layout/virtual-list/virtual-list-layout-fallback.test.ts",
           "src/components/layout/virtual-list/virtual-list-light-dom-projection.test.ts",
           "src/components/layout/virtual-list/virtual-list-measured-offsets.test.ts",
+          "src/components/layout/virtual-list/virtual-list-motion-follow.test.ts",
           "src/components/layout/virtual-list/virtual-list-notification-disconnect.test.ts",
           "src/components/layout/virtual-list/virtual-list-observer-delivery.test.ts",
           "src/components/layout/virtual-list/virtual-list-panel-fixes.test.ts",
@@ -78947,6 +79040,7 @@
           "src/components/layout/virtual-list/virtual-list-scaled-scroll.test.ts",
           "src/components/layout/virtual-list/virtual-list-scroll-range.test.ts",
           "src/components/layout/virtual-list/virtual-list-scroll-supersession.test.ts",
+          "src/components/layout/virtual-list/virtual-list-shadow-root-focus.test.ts",
           "src/components/layout/virtual-list/virtual-list-smooth-measurement.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-auto-demand-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-refresh-scale.test.ts",
@@ -80590,7 +80684,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 511,
+              "line": 513,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

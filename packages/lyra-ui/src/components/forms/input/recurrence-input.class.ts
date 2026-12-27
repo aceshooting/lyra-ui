@@ -12,7 +12,8 @@ import { describeRecurrence, MAX_PREVIEW_COUNT, nextRecurrences, parseRecurrence
 import { styles } from './recurrence-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_next, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_next, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -41,10 +42,18 @@ export class LyraRecurrenceInput extends LyraInputShared {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    inputEmailMismatch: LYRA_DEFAULT_inputEmailMismatch,
+    inputMaximum: LYRA_DEFAULT_inputMaximum,
+    inputMinimum: LYRA_DEFAULT_inputMinimum,
+    inputPatternHint: LYRA_DEFAULT_inputPatternHint,
+    inputPatternMismatch: LYRA_DEFAULT_inputPatternMismatch,
+    inputStepMismatch: LYRA_DEFAULT_inputStepMismatch,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    inputUrlMismatch: LYRA_DEFAULT_inputUrlMismatch,
     next: LYRA_DEFAULT_next,
     select: LYRA_DEFAULT_select,
+    timeInputRangeMessage: LYRA_DEFAULT_timeInputRangeMessage,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END

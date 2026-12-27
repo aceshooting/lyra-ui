@@ -30,7 +30,7 @@ Never infer attributes, slots, events, parts or CSS custom properties from memor
 | Integration, testing and helpers | `node_modules/@aceshooting/lyra-ui/llms/shared/frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`, `utilities.md` |
 | Design tokens / optional peers | `node_modules/@aceshooting/lyra-ui/llms/tokens.md` / `node_modules/@aceshooting/lyra-ui/llms/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `node_modules/@aceshooting/lyra-ui/llms/migration.md` |
-| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `node_modules/@aceshooting/lyra-ui/llms/migration.md` (`--origin=<profile>` on target CLI, e.g. `--origin=lyra-v38` on v39; `--help` lists profiles); `node_modules/@aceshooting/lyra-ui/llms/shared/v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
+| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `node_modules/@aceshooting/lyra-ui/llms/migration.md` (`--origin=<profile>` on target CLI, e.g. `--origin=lyra-v38` on v39; `--help` lists profiles); `node_modules/@aceshooting/lyra-ui/llms/shared/v38-to-v39-migration.md`, `v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
 
 Without local references, use the public HTTP and MCP surfaces in [online-api.md](online-api.md)
 instead of guessing.

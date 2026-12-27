@@ -192,13 +192,9 @@ judging by looks:
 
 ## Browser support
 
-`@aceshooting/lyra-ui` targets evergreen browsers implementing Custom Elements v1, Shadow DOM v1,
-ElementInternals, Constructed Stylesheets, CSS Layers, and CSS Container Queries — no polyfills
-are required or shipped:
-
-- **Supported engines & channels:** Blink (Chrome, Edge), Gecko (Firefox), and WebKit (Safari).
-  Internet Explorer is not supported.
-- **Continuous verification:** Every pull request and push runs cross-engine platform contracts
-  across Chromium, Chrome, Edge, Firefox, and Playwright WebKit with console warnings treated as
-  failures; full Gecko and WebKit suites run weekly and before every release.
-- **Node.js requirement:** Package tooling and SSR helpers require Node.js `>= 22`.
+The minimum versions of browsers and Node.js are in
+[The support window](./imports-and-registration.md#the-support-window). The browser must implement
+Custom Elements v1, Shadow DOM v1, ElementInternals, Constructed Stylesheets, CSS Layers and CSS
+Container Queries. Internet Explorer is not supported. Every pull request and push runs platform
+contracts in Chromium, Chrome, Edge, Firefox and Playwright WebKit, with console warnings treated as
+failures; the full Gecko and WebKit suites run weekly and before every release.

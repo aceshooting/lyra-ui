@@ -736,7 +736,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## chart.js 4.6.3
+## chart.js 4.6.4
 
 License: MIT
 
@@ -2993,7 +2993,7 @@ copy of the Program in return for a fee.
                      END OF TERMS AND CONDITIONS
 ```
 
-## katex 0.19.1
+## katex 0.19.4
 
 License: MIT
 
@@ -3928,7 +3928,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-## postal-mime 4.3.0
+## postal-mime 4.3.1
 
 License: MIT-0
 
