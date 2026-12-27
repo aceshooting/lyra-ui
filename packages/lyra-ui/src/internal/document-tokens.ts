@@ -76,7 +76,7 @@ const store: TokenSharedStore = {
 function loadFallback(task?: (rt: DocumentTokenRuntime) => void): Promise<DocumentTokenRuntime | undefined> {
   if (task) pendingTasks.push(task);
   return (runtimeLoad ??= import('./document-tokens-fallback.js').then((module) => {
-    runtime = module.createDocumentTokenRuntime(store);
+    runtime = module.createDocumentTokenRuntime(store, tokenReaders);
     for (const queued of pendingTasks.splice(0)) queued(runtime);
     return runtime;
   }, () => {
@@ -112,46 +112,59 @@ function documentOf(root: Document | ShadowRoot): Document {
   return root.nodeType === 9 ? (root as Document) : (root as ShadowRoot).ownerDocument;
 }
 
-function styleHasSentinel(rule: CSSRule | undefined): boolean {
-  const style = (rule as CSSStyleRule | undefined)?.style;
-  return !!style && style.getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() === DOCUMENT_TOKEN_LAYER_ID;
+/** Whether `rule` is the rule with the sentinel as the generators write it. Any other selector may match less than the root. */
+function isSentinelRule(rule: CSSRule | undefined): boolean {
+  const { selectorText, style } = (rule ?? {}) as CSSStyleRule;
+  return (selectorText === ':root' || selectorText === ':where(:root)') &&
+    style.getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() === DOCUMENT_TOKEN_LAYER_ID;
 }
 
-function mediaAppliesFast(mediaText: string, view: Window): boolean {
+/**
+ * The quick look at a sheet: whether one of its last three rules, or the first rule of a named cascade
+ * layer among them, carries the sentinel, which is where the generator puts it. The runtime judges
+ * every other place.
+ */
+function tailDeclaresSentinel(rules: CSSRuleList): boolean {
+  for (let index = rules.length - 1; index >= Math.max(0, rules.length - 3); index--) {
+    const rule = rules[index] as CSSLayerBlockRule;
+    if (isSentinelRule(rule) || (!rule.type && rule.name && isSentinelRule(rule.cssRules?.[0]))) return true;
+  }
+  return false;
+}
+
+function mediaApplies(
+  mediaText: string,
+  view: Window | null | undefined,
+  matches = (target: Window, media: string): boolean => target.matchMedia(media).matches,
+): boolean {
   const media = mediaText.trim();
-  return media === '' || media === 'all' || (typeof view.matchMedia === 'function' ? view.matchMedia(media).matches : /\bscreen\b/.test(media));
+  if (media === '' || media === 'all') return true;
+  return view && typeof view.matchMedia === 'function' ? matches(view, media) : /\bscreen\b/.test(media);
 }
 
-function fastProviderApplies(doc: Document, sheet: CSSStyleSheet): boolean {
-  const view = doc.defaultView;
-  if (!view || sheet.disabled) return false;
+/** Whether a top-level sheet applies in `scope`, as the sheet of a connected element or as an adopted one. */
+function sheetApplies(scope: Document | ShadowRoot, sheet: CSSStyleSheet, matches?: Parameters<typeof mediaApplies>[2]): boolean {
+  if (sheet.disabled) return false;
   const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
-  if (owner ? !owner.isConnected || ('sheet' in owner && owner.sheet !== sheet) : !doc.adoptedStyleSheets.includes(sheet)) return false;
-  return mediaAppliesFast(sheet.media.mediaText, view);
+  if (owner ? !owner.isConnected || ('sheet' in owner && owner.sheet !== sheet) : !scope.adoptedStyleSheets.includes(sheet)) return false;
+  return mediaApplies(sheet.media.mediaText, (owner?.ownerDocument ?? documentOf(scope)).defaultView, matches);
+}
+
+function fastProvides(doc: Document, sheet: CSSStyleSheet): boolean {
+  try {
+    return sheetApplies(doc, sheet) && tailDeclaresSentinel(sheet.cssRules);
+  } catch {
+    // The rules of a cross-origin sheet cannot be read.
+    return false;
+  }
 }
 
 function fastFindProvider(doc: Document): CSSStyleSheet | undefined {
-  const scan = (sheet: CSSStyleSheet): boolean => {
-    if (!fastProviderApplies(doc, sheet)) return false;
-    let rules: CSSRuleList;
-    try {
-      rules = sheet.cssRules;
-    } catch {
-      return false;
+  for (const sheets of [doc.styleSheets, doc.adoptedStyleSheets]) {
+    for (let index = sheets.length - 1; index >= 0; index--) {
+      const sheet = sheets[index] as CSSStyleSheet;
+      if (fastProvides(doc, sheet)) return sheet;
     }
-    for (let index = rules.length - 1; index >= Math.max(0, rules.length - 3); index--) {
-      const rule = rules[index] as CSSGroupingRule;
-      if (rule.cssRules ? styleHasSentinel(rule.cssRules[0]) : styleHasSentinel(rule)) return true;
-    }
-    return false;
-  };
-  for (let index = doc.styleSheets.length - 1; index >= 0; index--) {
-    const sheet = doc.styleSheets[index] as CSSStyleSheet;
-    if (scan(sheet)) return sheet;
-  }
-  for (let index = doc.adoptedStyleSheets.length - 1; index >= 0; index--) {
-    const sheet = doc.adoptedStyleSheets[index]!;
-    if (scan(sheet)) return sheet;
   }
   return undefined;
 }
@@ -164,9 +177,16 @@ function resolvedSentinel(doc: Document): string {
   }
 }
 
-const ROOT_KEY_INPUTS = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr-(?:dark-on|light-on|subtle-mix|preference-[\w-]+|motion-[\w-]+))/g;
+/**
+ * `var()` references to the live theme inputs and mode/preference/motion switches the document
+ * layer reads (see {@link rootKeyCss}). Excludes static `--lr-theme-size-*`, specialist
+ * `--lr-theme-terminal-*`/`--lr-theme-graph-*`, and private theme-resolver intermediates so
+ * `--_lr-root-inputs` stays compact and avoids hashing hundreds of private slots per toggle.
+ */
+const INPUT_REFERENCE = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr-(?:dark-on|light-on|subtle-mix|preference-[\w-]+|motion-[\w-]+))/g;
 
-function fastProviderText(sheet: CSSStyleSheet): string | undefined {
+/** The rule text of a provider without its base and preset layers. Imports go to `importText`, or leave the result undefined. */
+function sheetText(sheet: CSSStyleSheet, importText?: (sheet: CSSStyleSheet) => string): string | undefined {
   let rules: CSSRuleList;
   try {
     rules = sheet.cssRules;
@@ -176,7 +196,12 @@ function fastProviderText(sheet: CSSStyleSheet): string | undefined {
   let text = '';
   for (let index = 0; index < rules.length; index++) {
     const rule = rules[index]!;
-    if ((rule as CSSImportRule).styleSheet) return undefined;
+    const imported = (rule as CSSImportRule).styleSheet;
+    if (imported) {
+      if (!importText) return undefined;
+      text += importText(imported);
+      continue;
+    }
     const layerName = (rule as { name?: string }).name;
     if (typeof layerName === 'string' && (layerName === 'lr-base' || layerName.startsWith('lr-theme-preset'))) continue;
     text += rule.cssText;
@@ -184,14 +209,14 @@ function fastProviderText(sheet: CSSStyleSheet): string | undefined {
   return text;
 }
 
-function buildRootKeyCss(text: string): string {
-  const names = new Set(Array.from(text.matchAll(ROOT_KEY_INPUTS), (match) => match[1]));
+function rootKeyCss(text: string): string {
+  const names = new Set(Array.from(text.matchAll(INPUT_REFERENCE), (match) => match[1]));
   return `:root{--_lr-root-inputs:${Array.from(names, (name) => `var(${name},0)`).join('')}}`;
 }
 
 function activateRootKeyFast(doc: Document, state: DocumentLayerState): void {
   if (!doc.defaultView || state.rootKeyLive) return;
-  const text = state.provider && fastProviderText(state.provider);
+  const text = state.provider && sheetText(state.provider);
   if (!text) {
     void loadFallback((rt) => {
       state.rootKeyLive = true;
@@ -200,15 +225,62 @@ function activateRootKeyFast(doc: Document, state: DocumentLayerState): void {
     return;
   }
   const key = (state.rootKey ??= new doc.defaultView.CSSStyleSheet());
-  key.replaceSync(buildRootKeyCss(text));
+  key.replaceSync(rootKeyCss(text));
   state.rootKeyLive = true;
-  if (!doc.adoptedStyleSheets.includes(key)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, key];
+  adopt(doc, key);
 }
 
 function isChromiumView(view: Window): boolean {
   const brands = (view.navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } }).userAgentData?.brands;
   return !!brands?.some((entry) => entry.brand === 'Chromium');
 }
+
+/**
+ * Calls `onChange` once, at the first root attribute change that can alter a token, or at once when
+ * the root cannot be observed. A style change without custom properties before or after is ignored.
+ */
+function onRootChange(doc: Document, onChange: () => void): void {
+  const view = doc.defaultView!;
+  const root = doc.documentElement;
+  if (!root || typeof view.MutationObserver !== 'function') {
+    onChange();
+    return;
+  }
+  const hasVar = () => (root.getAttribute('style') ?? '').includes('--');
+  const hadCustomProp = hasVar();
+  const observer = new view.MutationObserver((records) => {
+    if (!hadCustomProp && records.every((record) => record.attributeName === 'style') && !hasVar()) return;
+    observer.disconnect();
+    onChange();
+  });
+  observer.observe(root, { attributes: true });
+}
+
+/** Adds the sheets that `root` does not have yet. */
+function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
+  const sheets = root.adoptedStyleSheets;
+  const missing = add.filter((sheet) => !sheets.includes(sheet));
+  if (missing.length) root.adoptedStyleSheets = [...sheets, ...missing];
+}
+
+/**
+ * The functions that the runtime shares, in the order in which it names them. A module of their own
+ * would enlarge every first load, and so would their names as properties.
+ *
+ * @internal
+ */
+export const tokenReaders = [
+  documentOf,
+  isSentinelRule,
+  mediaApplies,
+  sheetApplies,
+  resolvedSentinel,
+  sheetText,
+  rootKeyCss,
+  isChromiumView,
+  onRootChange,
+  adopt,
+] as const;
 
 function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void {
   if (rootKeyWatched.has(doc)) return;
@@ -218,19 +290,7 @@ function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void
     return;
   }
   rootKeyWatched.add(doc);
-  const root = doc.documentElement;
-  if (!root || typeof view.MutationObserver !== 'function') {
-    activateRootKeyFast(doc, state);
-    return;
-  }
-  const hasVar = () => (root.getAttribute('style') ?? '').includes('--');
-  const hadCustomProp = hasVar();
-  const observer = new view.MutationObserver((records) => {
-    if (!hadCustomProp && records.every((record) => record.attributeName === 'style') && !hasVar()) return;
-    observer.disconnect();
-    activateRootKeyFast(doc, state);
-  });
-  observer.observe(root, { attributes: true });
+  onRootChange(doc, () => activateRootKeyFast(doc, state));
 }
 
 function adoptFastFallbackSheet(doc: Document, state: DocumentLayerState): void {
@@ -243,17 +303,16 @@ function adoptFastFallbackSheet(doc: Document, state: DocumentLayerState): void 
   if (state.rootKey === undefined) {
     if (isChromiumView(view)) {
       const key = new view.CSSStyleSheet();
-      unfilled.push([key, buildRootKeyCss]);
+      unfilled.push([key, rootKeyCss]);
       state.rootKey = key;
       state.rootKeyLive = true;
     } else {
       state.rootKey = null;
     }
   }
-  const add = state.rootKey ? [state.sheet, state.rootKey] : [state.sheet];
-  const missing = add.filter((sheet) => !doc.adoptedStyleSheets.includes(sheet));
-  if (missing.length) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, ...missing];
-  schedulePending(true, (rt) => rt.verifyDocument(doc, state, 'connect'));
+  adopt(doc, state.sheet, ...(state.rootKey ? [state.rootKey] : []));
+  // The search also finds a sheet whose media query does not match yet, and watches that query.
+  schedulePending(true, (rt) => rt.verifyDocument(doc, state, 'load'));
 }
 
 function probeStatic(doc: Document, state: DocumentLayerState, initial: boolean): void {
@@ -261,6 +320,8 @@ function probeStatic(doc: Document, state: DocumentLayerState, initial: boolean)
   if (sheet) {
     state.provider = sheet;
     state.unreadableProvider = false;
+    // The runtime watches the media query, which can stop to match.
+    if (!/^(?:all)?$/.test(sheet.media.mediaText)) void loadFallback((rt) => rt.verifyDocument(doc, state, 'load'));
     return;
   }
   const found = resolvedSentinel(doc);
@@ -281,7 +342,6 @@ function fastVerifyDocument(doc: Document, explicit = false): DocumentLayerState
     probeStatic(doc, state, true);
     documentStates.set(doc, state);
     if (doc.readyState !== 'complete') {
-      state.loadWatched = true;
       view.addEventListener('load', () => {
         if (!doc.defaultView) return;
         if (runtime) runtime.verifyDocument(doc, state!, 'load');
@@ -290,7 +350,7 @@ function fastVerifyDocument(doc: Document, explicit = false): DocumentLayerState
     }
   }
   if (!explicit && !onceSinceCheckpoint(doc)) return state;
-  if (state.provider && !fastProviderApplies(doc, state.provider)) state.provider = undefined;
+  if (state.provider && !fastProvides(doc, state.provider)) state.provider = undefined;
   if (explicit && !state.provider) probeStatic(doc, state, false);
   if (state.provider || state.unreadableProvider) {
     watchChromiumRootChange(doc, state);
@@ -369,7 +429,7 @@ export function hasLyraTokens(root: Document | ShadowRoot): boolean {
   const state = documentStates.get(doc);
   if (!state) return false;
   if (root === doc) {
-    if (state.provider && fastProviderApplies(doc, state.provider)) return true;
+    if (state.provider && fastProvides(doc, state.provider)) return true;
     if (state.unreadableProvider) return true;
     return !!state.sheet && doc.adoptedStyleSheets.includes(state.sheet);
   }
@@ -397,7 +457,7 @@ export function adoptLyraTokens(root: Document | ShadowRoot): void {
   }
   if (!isShadowRootNode(root)) return;
   const sheet = (state.rootSheet ??= new doc.defaultView!.CSSStyleSheet());
-  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  adopt(root, sheet);
   schedulePending(true, (rt) => rt.adoptLyraTokens(root));
 }
 

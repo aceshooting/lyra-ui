@@ -559,6 +559,62 @@ describe('document token layer: provider identity', () => {
     }
   });
 
+  it('does not take a token layer inside a print rule for one of the screen', async () => {
+    const { frame, doc } = await frameWith((target) => {
+      styleWith(target, `@media print { :root { ${DOCUMENT_TOKEN_SENTINEL}: ${DOCUMENT_TOKEN_LAYER_ID}; } }`);
+    });
+    try {
+      const probe = await connectProbe(doc);
+      expect(constructedCopies(doc)).to.equal(1);
+      expect(frame.contentWindow!.getComputedStyle(probe).getPropertyValue('--lr-space-m').trim()).to.equal('0.75rem');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('recognises an unlayered copy in an application root instead of adding a second one', async () => {
+    const first = (await shell('<section class="lr-dark"></section>')).root;
+    adoptLyraTokens(first);
+    await waitUntil(() => constructedCopies(first) === 1);
+    const text = Array.from(layerSheet(first)!.cssRules, (rule) => rule.cssText).join('\n');
+    const { root } = await shell(`<style>${text}</style><section class="lr-dark"></section>`);
+    adoptLyraTokens(root);
+    expect(constructedCopies(root)).to.equal(0);
+  });
+
+  const wide = '(min-width: 900px)';
+  const customLayer = `${DOCUMENT_TOKEN_CSS}\n@layer lr-theme { :root { --lr-space-m: 7px; } }`;
+  const responsive: Record<string, (doc: Document) => void> = {
+    'an adopted sheet': (doc) => {
+      const sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet({ media: wide });
+      sheet.replaceSync(customLayer);
+      doc.adoptedStyleSheets = [sheet];
+    },
+    'a style element': (doc) => { styleWith(doc, customLayer, wide); },
+    'a media rule': (doc) => {
+      styleWith(doc, `@media ${wide} { :root { ${DOCUMENT_TOKEN_SENTINEL}: ${DOCUMENT_TOKEN_LAYER_ID}; --lr-space-m: 7px; } }`);
+    },
+  };
+  for (const [name, provide] of Object.entries(responsive)) {
+    it(`gives way to ${name} when its media query starts to match, and returns when it stops`, async () => {
+      const { frame, doc } = await frameWith((target) => {
+        (target.defaultView!.frameElement as HTMLElement).style.width = '600px';
+        provide(target);
+      });
+      try {
+        const probe = await connectProbe(doc);
+        const space = () => frame.contentWindow!.getComputedStyle(probe).getPropertyValue('--lr-space-m').trim();
+        expect(space()).to.equal('0.75rem');
+        frame.style.width = '1000px';
+        await waitUntil(() => space() === '7px', 'the page\'s own sheet applies');
+        frame.style.width = '600px';
+        await waitUntil(() => space() === '0.75rem', 'the constructed copy is back');
+      } finally {
+        frame.remove();
+      }
+    });
+  }
+
   for (const disabledInitially of [false, true]) {
     it(`keeps tokens available for an import disabled ${disabledInitially ? 'before' : 'after'} connection and reuses it after recovery`, async () => {
       const { frame, doc } = await frameWith();

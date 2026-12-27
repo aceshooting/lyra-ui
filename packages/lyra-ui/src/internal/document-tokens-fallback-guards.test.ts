@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { createDocumentTokenRuntime, type TokenSharedStore } from './document-tokens-fallback.js';
+import { tokenReaders } from './document-tokens.js';
 import { DOCUMENT_TOKEN_CSS } from './document-token-css.generated.js';
 import { DOCUMENT_TOKEN_LAYER_ID, DOCUMENT_TOKEN_SENTINEL } from './document-tokens.generated.js';
 
@@ -35,7 +36,7 @@ describe('document token fallback runtime edge guards', () => {
 
   it('handles throwing replaceSync, null roots, viewless ensureAlongTrees, non-Chromium UA, and pending re-requests', () => {
     const store = mkStore();
-    const rt = createDocumentTokenRuntime(store);
+    const rt = createDocumentTokenRuntime(store, tokenReaders);
     expect(() => rt.adoptLyraTokens(null as unknown as Document)).not.to.throw();
     expect(() => rt.ensureAlongTrees(document.createElement('div'), { nodeType: 9, defaultView: null } as unknown as Document, { unreadableProvider: false, arrivedLate: false })).not.to.throw();
     const badDoc = mkDoc({ cr: false, fail: true });
@@ -45,7 +46,7 @@ describe('document token fallback runtime edge guards', () => {
     let reqs = 0;
     const pStore = mkStore(DOCUMENT_TOKEN_CSS, () => { reqs += 1; });
     pStore.layerCss = undefined;
-    const pRt = createDocumentTokenRuntime(pStore);
+    const pRt = createDocumentTokenRuntime(pStore, tokenReaders);
     const pHost = hostIn(mkDoc({ cr: false }));
     pRt.ensureLyraTokens(pHost);
     pRt.ensureLyraTokens(pHost);
@@ -53,14 +54,14 @@ describe('document token fallback runtime edge guards', () => {
   });
 
   it('evaluates static-sheet ownership, media fallback without matchMedia, carrier cache, and deep/unreadable imports', () => {
-    const sent = { style: { getPropertyValue: (n: string) => (n === DOCUMENT_TOKEN_SENTINEL ? DOCUMENT_TOKEN_LAYER_ID : '') }, cssText: ':root{--lr-x:var(--lr-theme-x,1)}' };
+    const sent = { type: 1, selectorText: ':root', style: { getPropertyValue: (n: string) => (n === DOCUMENT_TOKEN_SENTINEL ? DOCUMENT_TOKEN_LAYER_ID : '') }, cssText: ':root{--lr-x:var(--lr-theme-x,1)}' };
     const badImp = { get cssRules(): never { throw new Error('xo'); } };
     const imp = { cssRules: [{ styleSheet: { cssRules: [{ styleSheet: { cssRules: [{ styleSheet: { cssRules: [{ cssText: ':root{--lr-y:var(--lr-theme-y,1)}' }] } }] } }] } }, { styleSheet: badImp }] };
     const oDoc = { defaultView: { matchMedia: undefined } };
-    const miss = { disabled: false, ownerNode: { isConnected: true, ownerDocument: oDoc }, media: { mediaText: 'screen' }, cssRules: [{ style: { getPropertyValue: () => '' }, cssText: '' }] };
+    const miss = { disabled: false, ownerNode: { isConnected: true, ownerDocument: oDoc }, media: { mediaText: 'screen' }, cssRules: [{ type: 1, selectorText: ':root', style: { getPropertyValue: () => '' }, cssText: '' }] };
     const prov = { disabled: false, ownerNode: { isConnected: true, ownerDocument: oDoc }, media: { mediaText: 'screen' }, cssRules: [{ styleSheet: imp }, sent] };
     const store = mkStore();
-    const rt = createDocumentTokenRuntime(store);
+    const rt = createDocumentTokenRuntime(store, tokenReaders);
     const d1 = mkDoc({ mm: false, ss: [
       { disabled: false, ownerNode: null, media: { mediaText: '' }, cssRules: [] },
       { disabled: false, ownerNode: { isConnected: false }, media: { mediaText: '' }, cssRules: [] },
