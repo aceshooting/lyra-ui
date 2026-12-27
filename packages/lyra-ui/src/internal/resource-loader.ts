@@ -113,12 +113,25 @@ export function assertTableSize(rows: readonly unknown[][], maxRows = DEFAULT_MA
   if (rows.some((row) => row.length > maxColumns)) throw new LyraResourceLimitError('The table contains too many columns.');
 }
 
+/** Cancels an unread body so the connection is released; a consumed or absent body is a no-op. */
+export function discardBody(response: Response | undefined): void {
+  if (!response?.body || response.bodyUsed) return;
+  try {
+    void response.body.cancel().catch(() => undefined);
+  } catch {
+    // A locked stream is already owned by a reader.
+  }
+}
+
 /** Rejects a declared length over the cap; returns the declared length when it is a usable size, else 0. */
 function checkContentLength(response: Response, limit: number): number {
   const headers = (response as Response & { headers?: Headers }).headers;
   const raw = headers?.get('content-length');
   const contentLength = raw === null || raw === undefined || raw.trim() === '' ? NaN : Number(raw);
-  if (Number.isFinite(contentLength) && contentLength > limit) throw new LyraResourceLimitError();
+  if (Number.isFinite(contentLength) && contentLength > limit) {
+    discardBody(response);
+    throw new LyraResourceLimitError();
+  }
   return Number.isInteger(contentLength) && contentLength > 0 ? contentLength : 0;
 }
 

@@ -1,4 +1,5 @@
 import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { nativeSearchStyles } from '../../../internal/native-search.styles.js';
 import { graphSourceCountText } from '../../../internal/graph-source-messages.js';
 import { revealWithinScrollParent } from '../../../internal/scroll-region.js';
@@ -55,7 +56,7 @@ export class GraphSourceRuntime {
   }
 
   #ensureSearchStyles(): void {
-    adoptStyles(this.host.renderRoot as ShadowRoot, nativeSearchStyles.cssText);
+    adoptStyles(this.host.renderRoot as ShadowRoot, `${nativeSearchStyles.cssText}\n${missingNoticeStyles.cssText}`);
   }
 
   #sourceSyncing = false;
@@ -540,7 +541,7 @@ export class GraphSourceRuntime {
                 this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: 'edges', centerKey: record.key });
               }
             }}>${this.messages.localize('graphSourceIncidentEdges', undefined, { label })}</button>` : nothing}</li>`;
-      }) : html`<li>${this.messages.localize('noData')}</li>`}</ul>` : nothing}<lr-pagination format="compact" with-edges .page=${normalizeSourcePageNumber(this.host.sourcePageNumber, this.host.sourcePageSize)}
+      }) : html`<li>${this.messages.localize('noData')}</li>`}</ul>` : nothing}${renderMissingNotice(this.host)}<lr-pagination format="compact" with-edges .page=${normalizeSourcePageNumber(this.host.sourcePageNumber, this.host.sourcePageSize)}
         .pageSize=${this.options.pageSize()} .total=${this.host.sourceTotal ?? -1} .disabled=${failed || state.pending || this.host.sourceTotal === null}
         .strings=${this.host.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); this.host.sourcePageNumber = event.detail.page; }}
         @lr-before-page-change=${stop} @lr-activate=${stop} @focus=${stop} @blur=${stop}></lr-pagination></section>`;

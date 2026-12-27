@@ -297,8 +297,7 @@ describe('lr-include', () => {
     const fixtureRoot = await fixture<HTMLDivElement>(html`
       <div>
         <div id="url-rewrite-source">
-          <div id="grad-target"></div>
-          <div data-fill="URL( '#grad-target' )"></div>
+          <svg><linearGradient id="grad-target"></linearGradient><rect fill="URL( '#grad-target' )"></rect></svg>
         </div>
         <lr-include></lr-include>
       </div>
@@ -307,18 +306,20 @@ describe('lr-include', () => {
     const loaded = oneEvent(el, 'lr-load');
     el.src = '#url-rewrite-source';
     await loaded;
-    const gradDiv = el.querySelector('div[id]')!;
-    expect(gradDiv.id).to.not.equal('grad-target');
-    expect(el.querySelector('[data-fill]')!.getAttribute('data-fill')).to.equal(`url(#${gradDiv.id})`);
+    const gradient = el.querySelector('linearGradient')!;
+    expect(gradient.id).to.not.equal('grad-target');
+    expect(el.querySelector('rect')!.getAttribute('fill')).to.equal(`url(#${gradient.id})`);
   });
 
   it('rejects dangling, external, escaped and compound URL references', async () => {
     const fixtureRoot = await fixture<HTMLDivElement>(html`
       <div>
         <div id="url-dangling-source">
-          <div class="dangling-url" data-fill="url(#not-a-real-id)"></div>
-          <div class="external-url" data-external="url(https://example.test/a.svg#x)"></div>
-          <div class="compound-url" data-compound="url(#not-a-real-id) url(#also-missing)"></div>
+          <svg>
+            <rect class="dangling-url" fill="url(#not-a-real-id)"></rect>
+            <rect class="external-url" fill="url(https://example.test/a.svg#x)"></rect>
+            <rect class="compound-url" fill="url(#not-a-real-id) url(#also-missing)"></rect>
+          </svg>
           <svg><rect data-escaped-marker fill="u\\72l(#not-a-real-id)"></rect></svg>
         </div>
         <lr-include></lr-include>
@@ -328,9 +329,7 @@ describe('lr-include', () => {
     const loaded = oneEvent(el, 'lr-load');
     el.src = '#url-dangling-source';
     await loaded;
-    expect(el.querySelector('.dangling-url')!.hasAttribute('data-fill')).to.equal(false);
-    expect(el.querySelector('.external-url')!.hasAttribute('data-external')).to.equal(false);
-    expect(el.querySelector('.compound-url')!.hasAttribute('data-compound')).to.equal(false);
+    for (const kind of ['dangling', 'external', 'compound']) expect(el.querySelector(`.${kind}-url`)!.hasAttribute('fill'), kind).to.equal(false);
     expect(el.querySelector('[data-escaped-marker]')!.hasAttribute('fill')).to.equal(false);
   });
 
@@ -463,6 +462,7 @@ it('strips non-hash href and xlink:href attributes in fragmentFromSanitized defe
 it('keeps ordinary text that mentions url( and still rebases SVG references', async () => {
   const original = window.fetch;
   window.fetch = (async () => response(`<p title="Uses CSS url(icon.svg)" data-tip="libcurl(3)"><a href="#paint" aria-label="Read curl(1) examples">curl</a></p>
+    <p title="url(icon.svg) in CSS" aria-label="url() function" data-tip="url(#paint)"><img alt="URL (address)"></p>
     <svg aria-label="curl(1)"><linearGradient id="paint"></linearGradient><rect fill="url(#paint)" stroke="url(#gone)"></rect></svg>`)) as typeof window.fetch;
   try {
     const el = await fixture<LyraInclude>(html`<lr-include src="https://example.test/curl.html"></lr-include>`);
@@ -471,6 +471,9 @@ it('keeps ordinary text that mentions url( and still rebases SVG references', as
     expect(el.querySelector('p')!.dataset['tip']).to.equal('libcurl(3)');
     expect(el.querySelector('a')!.getAttribute('aria-label')).to.equal('Read curl(1) examples');
     expect(el.querySelector('svg')!.getAttribute('aria-label')).to.equal('curl(1)');
+    const second = el.querySelectorAll('p')[1]!;
+    expect([second.title, second.getAttribute('aria-label'), second.dataset['tip'], second.querySelector('img')!.alt])
+      .to.deep.equal(['url(icon.svg) in CSS', 'url() function', 'url(#paint)', 'URL (address)']);
     expect(el.querySelector('rect')!.getAttribute('fill')).to.equal(`url(#${el.querySelector('linearGradient')!.id})`);
     expect(el.querySelector('rect')!.hasAttribute('stroke')).to.equal(false);
   } finally {

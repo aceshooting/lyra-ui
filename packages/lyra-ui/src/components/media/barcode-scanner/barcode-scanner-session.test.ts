@@ -232,6 +232,31 @@ describe('lr-barcode-scanner camera sessions', () => {
     }
   });
 
+  it('makes a new detector in the window it moved to after a scan', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other window"></iframe>`);
+    const used: string[] = [];
+    const undo = ([[window, 'old'], [frame.contentWindow!, 'new']] as const).map(([view, name]) => {
+      const own = Object.getOwnPropertyDescriptor(view, 'BarcodeDetector');
+      class Detector {
+        static getSupportedFormats = async (): Promise<string[]> => ['qr_code'];
+        async detect(): Promise<unknown[]> { used.push(name); return []; }
+      }
+      Object.defineProperty(view, 'BarcodeDetector', { configurable: true, value: Detector });
+      return () => { if (own) Object.defineProperty(view, 'BarcodeDetector', own); else Reflect.deleteProperty(view, 'BarcodeDetector'); };
+    });
+    const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+    try {
+      el.formats = ['qr_code'];
+      await el.scanImage(document.createElement('canvas'));
+      frame.contentDocument!.body.append(el);
+      await el.scanImage(document.createElement('canvas'));
+      expect(used).to.deep.equal(['old', 'new']);
+    } finally {
+      el.remove();
+      for (const restoreDetector of undo) restoreDetector();
+    }
+  });
+
   it('starts once it has a window when it was started without one', async () => {
     const cameras = installCameras();
     const el = await mount();

@@ -75,8 +75,9 @@ function fakeBook(options: FakeOptions = {}) {
  *  original serialization and may replace `section.output`. */
 function renderSection(markup: string, hooks: { content: Hook[]; serialize: Hook[] }): string {
   const chapter = new DOMParser().parseFromString(markup, 'application/xhtml+xml');
-  for (const hook of hooks.content) hook(chapter, {} as { output: string });
-  const section = { output: new XMLSerializer().serializeToString(chapter.documentElement) };
+  const section = { output: '' };
+  for (const hook of hooks.content) hook(chapter, section);
+  section.output = new XMLSerializer().serializeToString(chapter.documentElement);
   const original = section.output;
   for (const hook of hooks.serialize) hook(original, section);
   return section.output;
@@ -285,6 +286,23 @@ describe('lr-ebook-viewer hardening', () => {
       .to.deep.equal([['late', 'https://late.example/'], ['own', 'https://example.test/x'], ['formula', 'https://example.test/m']]);
   });
 
+  it('keeps the link destinations of a chapter out of the other chapters', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const show = (body: string): Array<string | null> => {
+      const markup = renderSection(`<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>${body}</body></html>`, fake.hooks);
+      return [...new DOMParser().parseFromString(markup, 'text/html').querySelectorAll('[data-viewer-href]')].map((link) => link.getAttribute('data-viewer-href'));
+    };
+    const url = 'https://example.test/x';
+    expect(show(`<a href="${url}">a link</a>`), 'the first chapter').to.deep.equal([url]);
+    for (const text of [`<a data-viewer-href="${url}">a</a>`, `<math><mi data-viewer-href="${url}">m</mi></math>`]) {
+      expect(show(`<style><![CDATA[</style>${text}<style>]]></style>`), text).to.deep.equal([]);
+    }
+    expect(show(`<a href="${url}">a link</a>`), 'the first chapter again').to.deep.equal([url]);
+  });
+
   it('leaves the markup of an ordinary chapter as epub.js wrote it', async () => {
     const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
     __setEpubJsForTesting(fake.factory);
@@ -293,9 +311,10 @@ describe('lr-ebook-viewer hardening', () => {
     const chapter = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><meta name="author" content="A"/></head><body>'
       + '<pre>\n\nfirst</pre><p>One<br/>two</p><a href="https://example.test/x" title="t">x</a><a href="chapter2.xhtml#n">y</a>'
       + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle r="5"><animate attributeName="r" to="9"/></circle></svg></body></html>', 'application/xhtml+xml');
-    for (const hook of fake.hooks.content) hook(chapter, {} as { output: string });
+    const section = { output: '' };
+    for (const hook of fake.hooks.content) hook(chapter, section);
     const written = new XMLSerializer().serializeToString(chapter.documentElement);
-    const section = { output: written };
+    section.output = written;
     for (const hook of fake.hooks.serialize) hook(written, section);
     expect(section.output.endsWith(written)).to.equal(true);
     expect(section.output.length - written.length).to.be.lessThan(400);

@@ -16,7 +16,7 @@ import { readPdfFormFields } from '../components/viewers/pdf-viewer/pdf-annotati
 import { waitForTransitionSettle } from './css-motion-time.js';
 import { warnDeprecatedUsage } from './dev-warning.development.js';
 import { fileRelativePath, isFileValue } from './drop-session-controller.js';
-import { discardBody } from './viewer-source-controller.js';
+import { discardBody } from './resource-loader.js';
 
 const refuse = (): never => { throw new Error('unreadable'); };
 /** An array in name only: every own property, its length included, refuses to be read. */

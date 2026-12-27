@@ -177,6 +177,7 @@ export interface LyraGraphEventMap {
  * @csspart source-row - A mounted global record activation button.
  * @csspart source-row-active - The record holding the navigator's roving tab stop.
  * @csspart source-status - Source loading, unavailable-record, and error text.
+ * @csspart load-error - Notice that the page controls of the source navigator could not be loaded; the next update tries again.
  * @csspart source-coverage - Full-source totals and current diagram coverage.
  * @csspart custom-node-notice - Localized custom mesh availability or refusal notice.
  * @csspart glow-notice - Localized optional halo availability notice.

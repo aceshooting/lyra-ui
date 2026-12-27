@@ -1,5 +1,5 @@
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
-import { discardBody } from '../../../internal/viewer-source-controller.js';
+import { discardBody } from '../../../internal/resource-loader.js';
 import type { OpenapiOperationFetcher, OpenapiOperationRequest } from './openapi-request.js';
 import { readAnswer, type OperationAnswer } from './openapi-response.js';
 

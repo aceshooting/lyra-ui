@@ -449,9 +449,8 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       }
       for (const attribute of element.getAttributeNames()) {
         const value = element.getAttribute(attribute)!; // only an earlier name is ever removed
-        // Outside SVG paint, only a value that begins with url( is a reference; "curl(1)" in a label is text.
-        const paint = isSvgElement(element) && SVG_URL_PRESENTATION_ATTRIBUTES.has(attribute.toLowerCase());
-        if (!(paint ? /url\s*\(/i : /^\s*url\s*\(/i).test(value)) continue;
+        // Only SVG paint refers to a resource this way; in a label, a title or data it is text.
+        if (!isSvgElement(element) || !SVG_URL_PRESENTATION_ATTRIBUTES.has(attribute.toLowerCase()) || !/url\s*\(/i.test(value)) continue;
         const match = /^\s*url\(\s*(['"]?)#([A-Za-z_][\w:.-]*)\1\s*\)\s*$/i.exec(value);
         const replacement = match ? idMap.get(match[2]!) : undefined;
         if (replacement) element.setAttribute(attribute, `url(#${replacement})`);

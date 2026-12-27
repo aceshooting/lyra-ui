@@ -45,6 +45,18 @@ describe('icon resource loading', () => {
     lease.release();
   });
 
+  it('drops the answer of a request that nobody waits for any more', async () => {
+    let answer!: (response: Response) => void;
+    let dropped = false;
+    const lease = acquireSanitizedIconResource(target('/late.svg', () => new Promise((resolve) => { answer = resolve; })));
+    const settled = lease.promise.catch(() => undefined);
+    await Promise.resolve();
+    lease.release();
+    answer(new Response(new ReadableStream({ cancel() { dropped = true; } }, { highWaterMark: 0 })));
+    await settled;
+    expect(dropped).to.equal(true);
+  });
+
   it('fails an oversized body as too-large', async () => {
     const big = 'x'.repeat(1024 * 1024 + 10);
     const lease = acquireSanitizedIconResource(target('/d.svg', () => Promise.resolve(new Response(big, { status: 200 }))));

@@ -13,7 +13,7 @@
 - `lr-spreadsheet-viewer`: a date before 1900 shows as a date; before, only its time was shown.
 - `lr-pptx-viewer`: a binary PowerPoint file opens without the optional renderer also when neither its address nor its type announces the format.
 - `lr-dataset-viewer`, `lr-image-viewer` and `lr-spreadsheet-viewer`: small Parquet, TIFF and spreadsheet files made to use very much memory are refused.
-- `lr-include`: `aria-label`, `title`, `alt` and `data-*` attributes that contain `url(`, for example "curl(1)", are kept.
+- `lr-include`: `aria-label`, `title`, `alt` and `data-*` attributes that contain or begin with `url(`, for example "curl(1)", are kept.
 - `lr-icon` and `lr-icon-button`: the limits on `<use>` references in slotted SVG also cover percent-encoded references.
 - `lr-markdown`, `lr-markdown-core` and the components that use them: `without-images` also stops audio, video and MathML images from loading, and `link-schemes` also applies to MathML links.
 - `lr-image-viewer`: with `annotatable`, a click on an existing highlight activates it again instead of starting a new region.
@@ -31,7 +31,7 @@
 - `lr-map`: a `mapStyle` that arrives after the stylesheets of the map have loaded builds the map. When the stylesheet of the map engine cannot load, the map shows its error and `whenControlsReady()` rejects; a new style tries again.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
 - `lr-map`: a camera command that a listener calls while an older command runs no longer lands before a newer command.
-- `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML.
+- `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML. Each chapter opens only the addresses of its own links.
 - `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter. The rules that keep a chapter from loading or opening outside pages now apply to the chapter as the browser reads it, whatever the spelling of its markup. SVG drawings in a chapter are built only from the chapter itself; pictures from the book still show.
 - `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
 - `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.
@@ -45,7 +45,7 @@
 - `lr-csv-viewer`: a cleared, empty or failed document releases the rows of the previous one.
 - `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
 - `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.
-- `lr-icon` and `lr-image-viewer`: the error page of a failed request is no longer downloaded.
+- `lr-icon`, `lr-image-viewer` and `lr-video`: the error page of a failed request, an answer that is no longer needed and a file that announces more than the size limit are no longer downloaded.
 - `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
 - `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
 - `lr-pptx-viewer`: when slide changes, anchor jumps and searches overlap, the one started last decides the slide, however long each takes. Scrolling by the reader counts too, and so does a slide chosen in an `lr-search-change` listener. A late failure of an older request no longer closes the presentation, and a search highlight that arrives late is dropped.
@@ -58,3 +58,5 @@
 - `lr-pdf-viewer`: a viewer that is moved in the document keeps its page, its form fields and the highlights of scanned pages, closes an open signature dialog and draws each page only once.
 - `lr-pdf-viewer`: when page changes, anchor jumps and searches overlap, the one started last decides the page, however long each takes. Scrolling by the reader counts too, also with the scrollbar or assistive technology, and so does a page chosen in an `lr-search-change` listener. A search that is still running when another document replaces its own resolves with 0, not with the matches of the new document.
 - `lr-pdf-viewer`: a jump to a quote also finds it when the text of its page arrives after the jump has started, and a jump to a quote or region stays there while the pages above it take their real height.
+- `lr-pdf-viewer`: `strings`, `lang`, `annotations`, `forms` and `links` can change while the code of the page list is missing; before, the update failed.
+- `lr-graph` and `lr-pdf-viewer`: when the page controls of a graph source or the signature dialog cannot be loaded, they show and announce a message. The next update, or asking for the signature again, tries again. `lr-graph` has a new part `load-error` for it.

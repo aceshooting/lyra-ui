@@ -1,4 +1,5 @@
 import {
+  discardBody,
   isAbortError,
   isResourceLimitError,
   readResponseText,
@@ -92,9 +93,10 @@ export function acquireSanitizedIconResource(target: OwnerFetchTarget): Resource
       if (isAbortError(error)) throw error;
       throw new IconResourceError('load', error);
     }
-    if (!response.ok) {
-      // The error page is never read: let the browser drop it.
-      void response.body?.cancel().catch(() => undefined);
+    if (signal?.aborted || !response.ok) {
+      // Nobody reads this answer: let the browser drop it.
+      discardBody(response);
+      if (signal?.aborted) throw new DOMException('The icon is no longer needed.', 'AbortError');
       throw new IconResourceError('load', new Error(`${response.status} ${response.statusText}`));
     }
 

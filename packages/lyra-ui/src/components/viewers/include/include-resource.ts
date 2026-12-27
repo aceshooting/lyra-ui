@@ -1,9 +1,9 @@
 import {
+  discardBody,
   isResourceLimitError,
   readResponseText,
   type OwnerFetchTarget,
 } from '../../../internal/resource-loader.js';
-import { discardBody } from '../../../internal/viewer-source-controller.js';
 import {
   BoundedResourceCache,
   type ResourceCacheLease,

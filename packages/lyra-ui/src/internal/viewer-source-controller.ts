@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { readDocumentObjectUrl } from './document-object-url.js';
 import {
   DEFAULT_MAX_RESOURCE_BYTES,
+  discardBody,
   LyraResourceLimitError,
   resolveMaxResourceBytes,
   readResponseArrayBuffer,
@@ -239,15 +240,5 @@ export class ViewerSourceController implements ReactiveController {
     } finally {
       discardBody(response);
     }
-  }
-}
-
-/** Cancels an unread body so the connection is released; a consumed or absent body is a no-op. */
-export function discardBody(response: Response | undefined): void {
-  if (!response?.body || response.bodyUsed) return;
-  try {
-    void response.body.cancel().catch(() => undefined);
-  } catch {
-    // A locked stream is already owned by a reader.
   }
 }

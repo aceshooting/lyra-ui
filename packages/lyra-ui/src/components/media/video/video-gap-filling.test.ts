@@ -120,6 +120,25 @@ describe('lr-video coverage gap-filling', () => {
     }
   });
 
+  it('drops the unread answer of a thumbnail request that a newer one replaced', async () => {
+    const originalFetch = window.fetch;
+    let answer: ((response: Response) => void) | undefined;
+    let dropped = false;
+    window.fetch = ((input: RequestInfo | URL) => (String(input).endsWith('stale.vtt')
+      ? new Promise<Response>((resolve) => { answer = resolve; })
+      : Promise.resolve(new Response('WEBVTT')))) as typeof fetch;
+    try {
+      const el = await fixture<LyraVideo>(html`<lr-video thumbnails="https://example.test/stale.vtt"></lr-video>`);
+      await waitUntil(() => answer !== undefined, 'the first request');
+      el.thumbnails = 'https://example.test/fresh.vtt';
+      await el.updateComplete;
+      answer!(new Response(new ReadableStream({ cancel() { dropped = true; } }, { highWaterMark: 0 })));
+      await waitUntil(() => dropped, 'the old answer is dropped');
+    } finally {
+      window.fetch = originalFetch;
+    }
+  });
+
   it('discards a thumbnail response that finishes reading after a newer generation has started', async () => {
     const originalFetch = window.fetch;
     let controller!: ReadableStreamDefaultController<Uint8Array>;

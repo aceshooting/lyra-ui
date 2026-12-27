@@ -664,15 +664,16 @@ describe('<lr-audio-player> core controls & states', () => {
     // RTL keeps progress axis physically LTR while host flows RTL.
     const rtlHost = await fixture<HTMLDivElement>(html`
       <div dir="rtl" style="inline-size: 400px;">
-        <lr-audio-player src=${src} heading="الفصل الأول"></lr-audio-player>
+        <lr-audio-player .items=${[{ src, title: 'الفصل الأول' }, { src, title: 'الفصل الثاني' }]}></lr-audio-player>
       </div>
     `);
     const rtlPlayer = rtlHost.querySelector('lr-audio-player') as LyraAudioPlayer;
     await rtlPlayer.updateComplete;
     expect(getComputedStyle(part(rtlPlayer, 'progress')!).direction).to.equal('ltr');
     expect(getComputedStyle(part(rtlPlayer, 'base')!).direction).to.equal('rtl');
-    const glyphs = [...rtlPlayer.shadowRoot!.querySelectorAll('[part="skip-backward-button"] svg, [part="previous-button"] svg')];
-    expect(new Set(glyphs.map((glyph) => getComputedStyle(glyph).transform))).to.deep.equal(new Set(['matrix(-1, 0, 0, 1, 0, 0)']));
+    for (const name of ['previous-button', 'next-button', 'skip-backward-button']) {
+      expect(getComputedStyle(rtlPlayer.shadowRoot!.querySelector(`[part="${name}"] svg`)!).transform, name).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+    }
     await expect(rtlPlayer).to.be.accessible();
   });
 

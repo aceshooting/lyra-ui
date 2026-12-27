@@ -304,14 +304,9 @@ function isLocalStylesheetLink(element: Element, bookTargets: () => BookTargetIn
 const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
   'default-src \'none\'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src blob: \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'';
 
-/** The link destinations the rules themselves recorded in the chapters of a book. */
+/** The link destinations the rules themselves recorded in a chapter, by its spine section, since it was last
+ *  parsed. One chapter never vouches for a destination in another. */
 const recordedDestinations = new WeakMap<object, Set<string>>();
-
-function destinationsOf(book: object): Set<string> {
-  let destinations = recordedDestinations.get(book);
-  if (!destinations) recordedDestinations.set(book, destinations = new Set());
-  return destinations;
-}
 
 /** Prepends a CSP `<meta>` to a parsed chapter and strips navigation/form/dialog/hint escape hatches. */
 function silenceChapterNetwork(
@@ -410,7 +405,9 @@ export function registerNetworkSilentChapters(book: SafeEpubBook, bookTargets: (
   const contentHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'content');
   savedCallable(contentHooks, 'register')?.((chapter: unknown, section?: unknown) => {
     if (chapter && typeof chapter === 'object' && 'documentElement' in chapter) {
-      silenceChapterNetwork(chapter as Document, bookTargets, destinationsOf(book), section);
+      const destinations = new Set<string>();
+      if (isObjectValue(section)) recordedDestinations.set(section, destinations);
+      silenceChapterNetwork(chapter as Document, bookTargets, destinations, section);
     }
   });
 }
@@ -434,7 +431,7 @@ export function registerPolicyPrefixedChapters(book: SafeEpubBook, bookTargets: 
     if (!isObjectValue(section)) return;
     const output = inheritedDataValue(section, 'output');
     if (typeof output !== 'string') return;
-    (section as { output: string }).output = silenceChapterMarkup(EPUB_CHAPTER_POLICY_PREFIX + output, bookTargets, destinationsOf(book), view, section);
+    (section as { output: string }).output = silenceChapterMarkup(EPUB_CHAPTER_POLICY_PREFIX + output, bookTargets, recordedDestinations.get(section) ?? new Set(), view, section);
   });
 }
 

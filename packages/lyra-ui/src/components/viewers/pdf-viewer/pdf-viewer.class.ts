@@ -1278,7 +1278,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #refreshPageRows(): void {
-    this.#virtualList()?.requestUpdate('renderItem');
+    const list = this.#virtualList();
+    // Without its code the list is a plain element; it renders the present rows once it is defined.
+    if (typeof list?.requestUpdate === 'function') list.requestUpdate('renderItem');
   }
 
   #pageFailedText(pageNumber: number): string {

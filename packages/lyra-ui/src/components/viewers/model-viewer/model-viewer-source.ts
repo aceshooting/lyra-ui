@@ -1,6 +1,5 @@
 import { readDocumentObjectUrl } from '../../../internal/document-object-url.js';
-import { readResponseArrayBuffer, resolveOwnerFetchTarget, LyraResourceLimitError } from '../../../internal/resource-loader.js';
-import { discardBody } from '../../../internal/viewer-source-controller.js';
+import { discardBody, readResponseArrayBuffer, resolveOwnerFetchTarget, LyraResourceLimitError } from '../../../internal/resource-loader.js';
 
 import { MODEL_SOURCE_MAX_BYTES } from '../../../internal/model-viewer-contract.js';
 

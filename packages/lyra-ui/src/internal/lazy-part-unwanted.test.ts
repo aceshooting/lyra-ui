@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../components/lr-agent-eval-dashboard.js';
 import '../components/lr-eval-dataset.js';
 import '../components/lr-docx-viewer.js';
@@ -51,6 +51,30 @@ describe('the notice of an inner element that is not wanted any more', () => {
         await waitUntil(() => notice(el, 'error') !== null, 'the notice');
         el.src = '';
         await waitUntil(() => notice(el, 'error') === null, 'the notice goes');
+      } finally {
+        window.fetch = fetch;
+        el.remove();
+      }
+    });
+  }
+
+  for (const name of ['lr-docx-viewer', 'lr-pdf-viewer']) for (const [kind, src] of [['refused', 'javascript:void 0'], ['broken', 'https://example.test/gone']] as const) {
+    it(`gives way in ${name} to the error of a ${kind} address`, async () => {
+      const el = document.createElement(name) as HTMLElement & { src: string; updateComplete: Promise<unknown> };
+      const { fetch } = window;
+      window.fetch = (input) => (String(input).endsWith('/gone') ? Promise.resolve(new Response('', { status: 404 })) : new Promise(() => {}));
+      try {
+        el.src = 'https://example.test/file';
+        document.body.append(el);
+        await el.updateComplete;
+        (el as unknown as { lazyParts: LazyPartFailures }).lazyParts.settle('text', false);
+        await waitUntil(() => notice(el, 'error') !== null, 'the notice');
+        const missing = notice(el, 'error')!.textContent;
+        const failed = oneEvent(el, 'lr-render-error');
+        el.src = src;
+        await failed;
+        const errors = (): Array<string | null> => [...el.shadowRoot!.querySelectorAll('[part="error"]')].map((node) => node.textContent);
+        await waitUntil(() => errors().length === 1 && errors()[0] !== missing, 'only the error of the document');
       } finally {
         window.fetch = fetch;
         el.remove();

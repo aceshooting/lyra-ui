@@ -430,8 +430,9 @@ The source toolbar exposes `source-kind`, `source-search`, `search-clear`, `sour
 
 Source-mode parts: `source-navigator` (global query, record list and pagination), `source-row`
 (a mounted record activation button), `source-row-active` (the navigator's roving tab stop),
-`source-status` (loading, unavailable-record or error text), and `source-coverage` (full-source
-totals and current diagram coverage).
+`source-status` (loading, unavailable-record or error text), `load-error` (shown while the code of
+the page controls cannot be loaded), and `source-coverage` (full-source totals and current diagram
+coverage).
 
 **Themeable custom properties:** `--lr-canvas-reserved-height` (default
 `var(--lr-size-24rem)`) sets the host block size and is shared with the optional pre-upgrade

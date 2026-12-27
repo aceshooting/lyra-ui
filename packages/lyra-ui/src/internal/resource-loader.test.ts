@@ -35,8 +35,10 @@ it('caps streamed response data even without a Content-Length header', async () 
   expect(error).to.be.instanceOf(LyraResourceLimitError);
 });
 
-it('rejects a response whose declared length exceeds the cap', async () => {
-  const response = new Response(null, { headers: { 'content-length': '10' } });
+it('rejects a response whose declared length exceeds the cap and drops its body', async () => {
+  let dropped = false;
+  const body = new ReadableStream({ cancel() { dropped = true; } }, { highWaterMark: 0 });
+  const response = new Response(body, { headers: { 'content-length': '10' } });
   let error: unknown;
   try {
     await readResponseText(response, 4);
@@ -44,6 +46,7 @@ it('rejects a response whose declared length exceeds the cap', async () => {
     error = caught;
   }
   expect(error).to.be.instanceOf(LyraResourceLimitError);
+  expect(dropped).to.equal(true);
 });
 
 for (const limit of [64, 128]) {

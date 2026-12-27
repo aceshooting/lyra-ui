@@ -9,7 +9,12 @@ it('localizes a missing dataset parser and releases the unread response', async 
   const peer = (await import('papaparse')).default;
   const parse = Object.getOwnPropertyDescriptor(peer, 'parse')!;
   const original = window.fetch;
-  const response = new Response('Name\nAda');
+  let pulls = 0;
+  let dropped = false;
+  const response = new Response(new ReadableStream({
+    pull(controller) { pulls += 1; controller.enqueue(new TextEncoder().encode('Name\nAda')); controller.close(); },
+    cancel() { dropped = true; },
+  }, { highWaterMark: 0 }));
   const viewer = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer></lr-dataset-viewer>`);
   window.fetch = async () => response;
   expectDevWarning('lyra-papaparse-unavailable');
@@ -18,7 +23,8 @@ it('localizes a missing dataset parser and releases the unread response', async 
     const failed = oneEvent(viewer, 'lr-render-error');
     viewer.src = '/people.tsv';
     await failed;
-    await waitUntil(() => response.bodyUsed);
+    await waitUntil(() => dropped, 'the unread body is dropped');
+    expect(pulls).to.equal(0);
     viewer.strings = { datasetViewerMissingParser: 'Tabellendaten nicht verfügbar' };
     await viewer.updateComplete;
     expect(viewer.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('Tabellendaten nicht verfügbar');

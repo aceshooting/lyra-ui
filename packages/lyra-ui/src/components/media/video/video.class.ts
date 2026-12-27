@@ -54,8 +54,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { discardBody } from '../../../internal/viewer-source-controller.js';
-import { readResponseText, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
+import { discardBody, readResponseText, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { styles } from './video.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
@@ -1355,8 +1354,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       && this.thumbnails === source && this.ownerDocument.defaultView === fetchTarget.view;
     try {
       const response = await fetchTarget.view.fetch(fetchTarget.url, { signal: controller.signal });
-      if (!isCurrent()) return;
-      if (!response.ok) {
+      if (!isCurrent() || !response.ok) {
         discardBody(response);
         return;
       }

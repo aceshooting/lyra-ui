@@ -8,7 +8,7 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { historyShortcut } from '../../../internal/history-shortcut.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -338,7 +338,7 @@ export class PdfAnnotationsController implements ReactiveController {
       }));
     }
     if (changed.has('annotations')) this.#annotationsDropped = 0;
-    if (this.#signatureRequest) ensureLazyChildren(this.host, PDF_SIGNATURE_CHILDREN);
+    if (this.#signatureRequest) ensureLazyChildren(this.host, PDF_SIGNATURE_CHILDREN, true);
     this.#annotationsMounted = true;
   }
 
@@ -628,7 +628,9 @@ export class PdfAnnotationsController implements ReactiveController {
     opener?: HTMLElement | null,
   ): void {
     const mode = opener ? 'forms' : 'annotate';
-    if (this.#signatureRequest?.open || !this.host[mode] || !this.hooks.currentDocument()) return;
+    // A dialog without its code never opened: asking again starts over and loads it again.
+    const shown = this.#signatureRequest?.open && !this.host.shadowRoot?.querySelector(`${tag('dialog')}:not(:defined)`);
+    if (shown || !this.host[mode] || !this.hooks.currentDocument()) return;
     const active = opener ?? activeFocusFromHost(this.host);
     cancelDeferredFocusReturn(this.host);
     this.#signatureSession++;
@@ -806,6 +808,9 @@ export class PdfAnnotationsController implements ReactiveController {
       .strings=${this.host.strings}
       @lr-close=${(event: Event) => this.#onSignatureDialogClose(event, session)}
       @lr-after-hide=${(event: Event) => this.#onSignatureDialogAfterHide(event, session)}>
+      ${hasMissingLazyChildren(this.host)
+        ? html`<p part="annotation-error">${this.hooks.localize('agentQuestionFormLoadFailed')}</p>`
+        : nothing}
       <lr-signature-pad label=${this.hooks.localize('pdfViewerAnnotationSignature')} .strings=${this.host.strings} @lr-change=${this.#onSignatureChange}></lr-signature-pad>
       <div slot="footer" class="signature-actions">
         <button type="button" @click=${this.cancelSignature}>${this.hooks.localize('cancel')}</button>
