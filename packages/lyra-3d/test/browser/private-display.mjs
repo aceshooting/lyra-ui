@@ -6,10 +6,12 @@ export async function privateDisplay() {
   const display = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'], {
     stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
   });
-  process.on('exit', () => display.kill('SIGTERM'));
+  const stop = () => display.kill('SIGTERM');
+  process.on('exit', stop);
+  for (const event of ['error', 'exit']) display.once(event, () => process.off('exit', stop));
   const name = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      display.kill('SIGTERM');
+      stop();
       reject(new Error('Test display startup timeout'));
     }, 5000);
     display.once('error', (error) => {

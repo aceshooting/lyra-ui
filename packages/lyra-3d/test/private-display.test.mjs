@@ -16,7 +16,8 @@ test('a test display that ends at once is reported at once, with its exit code',
   await writeFile(join(directory, 'Xvfb'), '#!/bin/sh\nexit 3\n', { mode: 0o755 });
   process.env.PATH = `${directory}${delimiter}${PATH}`;
   delete process.env.DISPLAY;
-  const start = performance.now();
+  const start = performance.now(), listeners = process.listenerCount('exit');
   await assert.rejects(privateDisplay(), /Xvfb ended before it named a display \(exit code 3\)/);
   assert.ok(performance.now() - start < 4000, 'the startup limit of 5 seconds is not waited for');
+  assert.equal(process.listenerCount('exit'), listeners, 'nothing waits to stop a display that has ended');
 });

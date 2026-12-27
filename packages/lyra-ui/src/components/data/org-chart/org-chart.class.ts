@@ -318,12 +318,16 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
     this.collapsedControlled = true;
     const previous = this.collapsedKeys;
+    this.setCollapsed(next);
+    this.requestUpdate('collapsedKeys', previous);
+  }
+
+  /** A branch closed during a search stays closed while the set still lists it, so a host can write
+   *  back the keys it read. One that left the set is open, and closing it later shows its matches. */
+  private setCollapsed(next: Set<string>): void {
     this.collapsedSet = next;
-    // A branch closed during a search stays closed while the keys still list it, so a host can
-    // write back the keys it read. One that left the list is open, and a later search reveals it.
     const closed = [...this.searchClosed].filter((key) => next.has(key));
     if (closed.length < this.searchClosed.size) this.searchClosed = new Set(closed);
-    this.requestUpdate('collapsedKeys', previous);
   }
 
   @state() private activeKey: string | null = null;
@@ -507,7 +511,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (changed.has('nodes') || changed.has('defaultExpandedDepth') || changed.has('maxNodes') || changed.has('maxDepth')) {
       if (!this.collapsedControlled) {
         if (changed.has('defaultExpandedDepth') || this.knownNodeIds.size === 0) {
-          this.collapsedSet = deriveInitialCollapsedKeys(model, this.safeDefaultExpandedDepth);
+          this.setCollapsed(deriveInitialCollapsedKeys(model, this.safeDefaultExpandedDepth));
         } else {
           const next = new Set<string>();
           for (const key of this.collapsedSet) {
@@ -520,7 +524,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
               next.add(entry.id);
             }
           }
-          this.collapsedSet = next;
+          this.setCollapsed(next);
         }
       }
       this.knownNodeIds = new Set(model.byId.keys());
@@ -625,7 +629,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   /** Expands every parent branch in the chart. */
   expandAll(): void {
     if (this.collapsedSet.size === 0) return;
-    this.collapsedSet = new Set();
+    this.setCollapsed(new Set());
     this.requestUpdate('collapsedKeys');
   }
 
@@ -651,7 +655,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       if (next.delete(ancestorId)) changed = true;
     }
     if (changed) {
-      this.collapsedSet = next;
+      this.setCollapsed(next);
       this.requestUpdate('collapsedKeys');
     }
     return true;
@@ -1076,7 +1080,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
           const entry = this.model.byId.get(id);
           if (entry) this.emit('lr-toggle', { key: entry.id, expanded: true, node: entry.node });
         }
-        this.collapsedSet = next;
+        this.setCollapsed(next);
         this.requestUpdate('collapsedKeys');
         break;
       }
