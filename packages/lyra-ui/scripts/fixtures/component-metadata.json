@@ -944,6 +944,19 @@
       "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
+      "tag": "lr-key-value-input",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
+    },
+    {
       "tag": "lr-lite-chart",
       "kind": "property",
       "name": "scale",
@@ -1078,6 +1091,19 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-search-query-input",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
     },
     {
       "tag": "lr-section-nav",
@@ -1297,6 +1323,32 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
+    },
+    {
+      "tag": "lr-tree-select",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
     },
     {
       "tag": "lr-waterfall-chart",
@@ -50344,7 +50396,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "0590cb2e7cfe562969d883fce68d82af8b27cc8239bb833720eae64edfea6631",
+      "manifestSha256": "7429652d2fc92d13a93e7d42cfc1f7ec71f97a18ef3946f86178b55b23eb831b",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

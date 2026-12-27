@@ -119,7 +119,7 @@ function entryLabel(origin, list, entry) {
 
 function sortKey(list, entry) {
   if (list === 'moduleReviews') return moduleReviewKey(entry);
-  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (['export', 'retired-export', 'changed-export', 'retired-member'].includes(entry.kind) ? entry.module : '')].join('\u0000');
+  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (['export', 'retired-export', 'changed-export', 'retired-member', 'deprecated-member'].includes(entry.kind) ? entry.module : '')].join('\u0000');
   if (list === 'renames') return [entry.tag, entry.kind, entry.from].join('\u0000');
   if (list === 'defaults') return [entry.tag, entry.attribute].join('\u0000');
   if (list === 'detailChanges' || list === 'retiredEvents') return [entry.tag, entry.event].join('\u0000');
@@ -618,6 +618,7 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
       // A detail change keeps the event name, so it may record a mirrored event whose payload changed.
       if (!component) findings.push(`${label}: component is not in the inventory`);
       else if (!surfaceEntry(component, 'event', entry.event)) findings.push(`${label}: the event is not dispatched by ${entry.tag}`);
+      else if (entry.mirror && !surfaceEntry(component, 'event', entry.mirror)) findings.push(`${label}: the mirror event is not dispatched by ${entry.tag}`);
     }
 
     for (const entry of profile.retiredEvents ?? []) {

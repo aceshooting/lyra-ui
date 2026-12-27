@@ -17,7 +17,8 @@ vec4 fetchTexel(sampler2D tex, int index, int sub) {
 }
 #ifndef PICKING_MODE
 vec3 unpackRgb24(float packed) {
-  int v = int(packed + 0.5);
+  // An exact integer: adding 0.5 would round white up to 2^24, which is black.
+  int v = int(packed);
   return vec3(float((v >> 16) & 255), float((v >> 8) & 255), float(v & 255)) / 255.0;
 }
 #else

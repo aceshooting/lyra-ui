@@ -3500,6 +3500,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "status-dot",
             "deprecated": null
           },
@@ -3918,6 +3922,10 @@
           },
           {
             "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -4579,6 +4587,10 @@
           },
           {
             "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -10192,6 +10204,10 @@
           },
           {
             "name": "list",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -30591,6 +30607,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterKeyHint",
             "attribute": "enterkeyhint",
             "type": "string",
@@ -33654,6 +33679,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -39301,6 +39335,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -39769,6 +39812,10 @@
           },
           {
             "name": "diagnostics",
+            "deprecated": null
+          },
+          {
+            "name": "diagnostics-limit",
             "deprecated": null
           },
           {
@@ -40687,6 +40734,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -42558,6 +42614,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "emptyText",
@@ -48360,6 +48425,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "meter",
             "deprecated": null
           },
@@ -51230,6 +51299,16 @@
             "default": ""
           },
           {
+            "name": "with-clear",
+            "property": "withClear",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-flags",
             "property": "withoutFlags",
             "type": "boolean",
@@ -51329,6 +51408,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -51565,6 +51653,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withClear",
+            "attribute": "with-clear",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "withoutFlags",
@@ -52826,6 +52924,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "with-clear",
+            "property": "withClear",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -52917,6 +53025,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -53130,6 +53247,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withClear",
+            "attribute": "with-clear",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -55610,6 +55737,10 @@
           },
           {
             "name": "pager-button",
+            "deprecated": null
+          },
+          {
+            "name": "paste-limit",
             "deprecated": null
           },
           {
@@ -58204,6 +58335,15 @@
             "default": 0
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -58976,6 +59116,14 @@
             "deprecated": null
           },
           {
+            "name": "date-picker__load-error",
+            "deprecated": null
+          },
+          {
+            "name": "date-picker__load-retry",
+            "deprecated": null
+          },
+          {
             "name": "date-picker__month",
             "deprecated": null
           },
@@ -59085,6 +59233,14 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
+            "name": "load-retry",
             "deprecated": null
           },
           {
@@ -60707,6 +60863,14 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
+            "name": "load-retry",
+            "deprecated": null
+          },
+          {
             "name": "month",
             "deprecated": null
           },
@@ -61528,6 +61692,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -73613,6 +73786,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterKeyHint",
             "attribute": "enterkeyhint",
             "type": "string",
@@ -75228,6 +75410,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -77435,6 +77626,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -80383,6 +80583,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "remove-button",
             "deprecated": null
           },
@@ -80773,6 +80977,10 @@
           },
           {
             "name": "grid",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -82211,7 +82419,7 @@
           {
             "name": "hint",
             "property": "hint",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -82221,7 +82429,7 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -82488,6 +82696,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -82559,7 +82776,7 @@
           {
             "name": "hint",
             "attribute": "hint",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -82569,7 +82786,7 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -92285,6 +92502,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errors",
             "attribute": null,
             "type": "Readonly<Record<string, string>>",
@@ -94478,6 +94704,10 @@
             "deprecated": null
           },
           {
+            "name": "source-retry",
+            "deprecated": null
+          },
+          {
             "name": "source-status",
             "deprecated": null
           },
@@ -94720,6 +94950,15 @@
               {
                 "parameters": [],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "renderSourceError",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "TemplateResult"
               }
             ]
           },
@@ -102744,6 +102983,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -103396,6 +103644,14 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
+            "name": "load-retry",
             "deprecated": null
           },
           {
@@ -105669,6 +105925,19 @@
             },
             "removalNotBefore": "41.0.0",
             "rationale": "Components that support item reordering share the reorderable boolean property."
+          },
+          {
+            "tag": "lr-key-value-input",
+            "kind": "slot",
+            "name": "error-text",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "slot",
+              "name": "error",
+              "usage": "slot=\"error\""
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Every form control takes custom error content in the error slot."
           }
         ]
       },
@@ -105761,6 +106030,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "autocapitalize",
+            "property": "autocapitalize",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "autocorrect",
+            "property": "autocorrect",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
           },
           {
             "name": "custom-error",
@@ -105931,6 +106220,16 @@
             "default": "m"
           },
           {
+            "name": "spellcheck",
+            "property": "spellcheck",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
             "name": "value",
             "property": "defaultValue",
             "type": "string",
@@ -106055,6 +106354,26 @@
             "default": "outlined"
           },
           {
+            "name": "autocapitalize",
+            "attribute": "autocapitalize",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "autocorrect",
+            "attribute": "autocorrect",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
             "name": "customError",
             "attribute": "custom-error",
             "type": "string | null",
@@ -106083,6 +106402,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "entries",
@@ -106251,6 +106579,16 @@
             "default": "m"
           },
           {
+            "name": "spellcheck",
+            "attribute": "spellcheck",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
             "name": "validationMessage",
             "attribute": null,
             "type": "string",
@@ -106330,6 +106668,22 @@
           {
             "name": "error",
             "deprecated": null
+          },
+          {
+            "name": "error-text",
+            "deprecated": {
+              "tag": "lr-key-value-input",
+              "kind": "slot",
+              "name": "error-text",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "slot",
+                "name": "error",
+                "usage": "slot=\"error\""
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Every form control takes custom error content in the error slot."
+            }
           },
           {
             "name": "hint",
@@ -109008,6 +109362,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -114695,6 +115058,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -123375,6 +123747,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -130527,6 +130908,15 @@
             "default": true
           },
           {
+            "name": "catalog",
+            "attribute": null,
+            "type": "LyraCatalog<LyraModelCatalogEntry> | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "catalogRetainedCount",
             "attribute": null,
             "type": "number",
@@ -133853,6 +134243,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterkeyhint",
@@ -138241,6 +138640,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -142095,6 +142503,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "effectiveLength",
@@ -147158,6 +147575,14 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
+            "name": "load-retry",
+            "deprecated": null
+          },
+          {
             "name": "next",
             "deprecated": null
           },
@@ -148592,6 +149017,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterkeyhint",
@@ -162898,6 +163332,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -164876,6 +165319,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "form",
             "attribute": "form",
             "type": "HTMLFormElement | string | null",
@@ -166410,6 +166862,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterkeyhint",
@@ -171668,6 +172129,15 @@
             "hasDefault": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -173077,6 +173547,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errors",
             "attribute": null,
             "type": "Readonly<Record<string, string>>",
@@ -173406,6 +173885,14 @@
           },
           {
             "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
+            "name": "load-retry",
             "deprecated": null
           },
           {
@@ -176603,7 +177090,21 @@
         "profile": "published-experimental",
         "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
         "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-search-query-input",
+            "kind": "slot",
+            "name": "error-text",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "slot",
+              "name": "error",
+              "usage": "slot=\"error\""
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Every form control takes custom error content in the error slot."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -176984,6 +177485,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -177283,6 +177793,22 @@
           {
             "name": "error",
             "deprecated": null
+          },
+          {
+            "name": "error-text",
+            "deprecated": {
+              "tag": "lr-search-query-input",
+              "kind": "slot",
+              "name": "error-text",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "slot",
+                "name": "error",
+                "usage": "slot=\"error\""
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Every form control takes custom error content in the error slot."
+            }
           },
           {
             "name": "hint",
@@ -179578,6 +180104,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -183116,6 +183651,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -184417,6 +184961,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "errorText",
@@ -191857,7 +192410,8 @@
             "name": "lr-content-settled",
             "type": "CustomEvent<null>",
             "cancelable": "never",
-            "constructor": "CustomEvent"
+            "constructor": "CustomEvent",
+            "composed": true
           },
           {
             "name": "lr-copy",
@@ -192458,7 +193012,8 @@
             "name": "lr-content-settled",
             "type": "CustomEvent<null>",
             "cancelable": "never",
-            "constructor": "CustomEvent"
+            "constructor": "CustomEvent",
+            "composed": true
           },
           {
             "name": "lr-copy",
@@ -201487,6 +202042,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "source-pagination",
             "deprecated": null
           },
@@ -202165,6 +202724,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterkeyhint",
@@ -205340,6 +205908,15 @@
             "default": 0
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -208028,6 +208605,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "with-clear",
+            "property": "withClear",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -208120,6 +208707,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -208362,6 +208958,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withClear",
+            "attribute": "with-clear",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -211922,6 +212528,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "enterkeyhint",
             "attribute": null,
             "type": "string",
@@ -213990,6 +214605,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "result",
             "deprecated": null
           },
@@ -214654,6 +215273,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "effectiveValue",
             "attribute": null,
             "type": "ToolParamFormValue",
@@ -214865,6 +215493,10 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           },
           {
@@ -215797,6 +216429,10 @@
           },
           {
             "name": "fallback-text",
+            "deprecated": null
+          },
+          {
+            "name": "load-error",
             "deprecated": null
           }
         ],
@@ -219160,6 +219796,19 @@
             },
             "removalNotBefore": "41.0.0",
             "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+          },
+          {
+            "tag": "lr-transfer-list",
+            "kind": "slot",
+            "name": "error-text",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "slot",
+              "name": "error",
+              "usage": "slot=\"error\""
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Every form control takes custom error content in the error slot."
           }
         ]
       },
@@ -219492,6 +220141,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -219713,6 +220371,22 @@
           {
             "name": "error",
             "deprecated": null
+          },
+          {
+            "name": "error-text",
+            "deprecated": {
+              "tag": "lr-transfer-list",
+              "kind": "slot",
+              "name": "error-text",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "slot",
+                "name": "error",
+                "usage": "slot=\"error\""
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Every form control takes custom error content in the error slot."
+            }
           },
           {
             "name": "hint",
@@ -222045,7 +222719,21 @@
         "profile": "published-experimental",
         "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
         "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-tree-select",
+            "kind": "slot",
+            "name": "error-text",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "slot",
+              "name": "error",
+              "usage": "slot=\"error\""
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Every form control takes custom error content in the error slot."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -222406,6 +223094,15 @@
             "default": false
           },
           {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "errorText",
             "attribute": "error-text",
             "type": "string",
@@ -222678,6 +223375,22 @@
             "deprecated": null
           },
           {
+            "name": "error-text",
+            "deprecated": {
+              "tag": "lr-tree-select",
+              "kind": "slot",
+              "name": "error-text",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "slot",
+                "name": "error",
+                "usage": "slot=\"error\""
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Every form control takes custom error content in the error slot."
+            }
+          },
+          {
             "name": "hint",
             "deprecated": null
           },
@@ -222693,73 +223406,87 @@
         "events": [
           {
             "name": "blur",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "FocusEvent",
+            "cancelable": "never",
+            "constructor": "FocusEvent"
           },
           {
             "name": "change",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event"
           },
           {
             "name": "focus",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "FocusEvent",
+            "cancelable": "never",
+            "constructor": "FocusEvent"
           },
           {
             "name": "input",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "InputEvent",
+            "cancelable": "never",
+            "constructor": "InputEvent"
           },
           {
             "name": "lr-after-hide",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-after-show",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-change",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<LyraTreeSelectValueDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-clear",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-collapse",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<LyraTreeSelectBranchDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-expand",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<LyraTreeSelectBranchDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-hide",
-            "type": "unknown",
-            "cancelable": "always"
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-input",
-            "type": "unknown",
-            "cancelable": "never"
+            "type": "CustomEvent<LyraTreeSelectValueDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-invalid",
-            "type": "unknown",
-            "cancelable": "always"
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-show",
-            "type": "unknown",
-            "cancelable": "always"
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
           }
         ],
         "parts": [
@@ -224202,6 +224929,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "with-clear",
+            "property": "withClear",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -224284,6 +225021,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -224506,6 +225252,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withClear",
+            "attribute": "with-clear",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -227685,6 +228441,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "catalog",
+            "attribute": null,
+            "type": "LyraCatalog<LyraVoiceCatalogEntry> | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "customError",

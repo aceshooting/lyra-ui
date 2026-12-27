@@ -1,11 +1,9 @@
 // Versioned Lyra rename and semantic-review transformations.
 
 import {
-  VOID_HTML_TAGS,
   camelCase,
   commentRanges,
   finalizeEdits,
-  findTagEnd,
   kebabCase,
   lineStarts,
   localMigrationKey,
@@ -25,6 +23,18 @@ import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
 import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
 import { ALL_ENTRY, applyGlobals } from './migration-profile-globals.mjs';
+import {
+  attributeEnd,
+  bindingForms,
+  boundMemberNames,
+  compoundTypeBefore,
+  directChildTokens,
+  elementPairs,
+  markupEventName,
+  markupMemberBinding,
+  mentionedTags,
+  quotedStringRanges,
+} from './migration-rename-scan.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 
 // Lyra-to-Lyra rename and module-review profiles.
@@ -86,7 +96,6 @@ const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
 // a same-named property, where "false" is truthy.
 const ATTRIBUTE_SEMANTICS_FILE = /\.(?:html?|xhtml|md|markdown)$/i;
 const LIT_TEMPLATE_FILE = /\.(?:[cm]?[jt]s)$/i;
-const SELECTOR_LOOKBEHIND = 256;
 
 const ackName = (member) => (member === '' ? DEFAULT_SLOT_LABEL : String(member));
 
@@ -209,32 +218,6 @@ function scanReviewAcknowledgements(text, ignoredRanges, starts, openingTokens) 
   };
 }
 
-/** Single- and double-quoted string literals outside comments; template literals stay opaque. */
-function quotedStringRanges(text, inComment) {
-  const ranges = [];
-  let index = 0;
-  while (index < text.length) {
-    const quote = text[index];
-    if (inComment(index) || (quote !== '"' && quote !== "'" && quote !== '`')) {
-      index += 1;
-      continue;
-    }
-    const start = index;
-    if (quote === '`') {
-      index = quotedEnd(text, start);
-      continue;
-    }
-    index += 1;
-    while (index < text.length && text[index] !== quote && text[index] !== '\n') {
-      if (text[index] === '\\') index += 1;
-      index += 1;
-    }
-    index += 1;
-    ranges.push([start, index]);
-  }
-  return ranges;
-}
-
 function stylesheetRanges(text, file, inComment) {
   if (STYLESHEET_FILE.test(file)) return [[0, text.length]];
   const ranges = [];
@@ -242,143 +225,6 @@ function stylesheetRanges(text, file, inComment) {
     ranges.push([match.index, match.index + match[0].length]);
   }
   return mergeRanges([...ranges, ...taggedTemplateRanges(text, ['css'], inComment)]);
-}
-
-/** The type selector of the compound selector that ends at `index`, lowercased, or null. */
-function compoundTypeBefore(text, index) {
-  let start = index;
-  let brackets = 0;
-  let parens = 0;
-  const limit = Math.max(0, index - SELECTOR_LOOKBEHIND);
-  while (start > limit) {
-    const character = text[start - 1];
-    if (character === ']') brackets += 1;
-    else if (character === '[') {
-      if (brackets === 0) break;
-      brackets -= 1;
-    } else if (character === ')') parens += 1;
-    else if (character === '(') {
-      if (parens === 0) break;
-      parens -= 1;
-    } else if (brackets === 0 && parens === 0 && /[\s,>+~{};'"`]/.test(character)) break;
-    start -= 1;
-  }
-  if (start === limit && limit > 0) return null;
-  const compound = text.slice(start, index);
-  // Svelte scopes a component selector as `:global(lr-x)::part(y)`.
-  return (/^:global\(\s*([A-Za-z][\w-]*)\s*\)$/.exec(compound) ?? /^([A-Za-z][\w-]*)/.exec(compound))?.[1].toLowerCase() ?? null;
-}
-
-function mentionedTags(text, tags, inComment) {
-  const found = new Set();
-  for (const tag of tags) {
-    for (const match of text.matchAll(new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'g'))) {
-      if (!inComment(match.index)) {
-        found.add(tag);
-        break;
-      }
-    }
-  }
-  return found;
-}
-
-function elementPairs(text, tag, inComment) {
-  const pairs = [];
-  const stack = [];
-  for (const match of text.matchAll(new RegExp(`<(/)?${tag}(?=[\\s/>])`, 'g'))) {
-    if (inComment(match.index)) continue;
-    const end = findTagEnd(text, match.index + match[0].length);
-    if (end < 0) continue;
-    if (match[1]) {
-      const opening = stack.pop();
-      if (opening) pairs.push({ opening, closingStart: match.index });
-    } else if (!/\/\s*>$/.test(text.slice(match.index, end + 1))) {
-      stack.push({ start: match.index, end });
-    }
-  }
-  return pairs;
-}
-
-function directChildTokens(text, start, end, inComment) {
-  const children = [];
-  const stack = [];
-  const pattern = /<(\/)?([A-Za-z][\w.:-]*)(?=[\s/>])/g;
-  pattern.lastIndex = start;
-  for (let match = pattern.exec(text); match && match.index < end; match = pattern.exec(text)) {
-    if (inComment(match.index)) continue;
-    const tokenEnd = findTagEnd(text, match.index + match[0].length);
-    if (tokenEnd < 0 || tokenEnd >= end) break;
-    const name = match[2].toLowerCase();
-    if (match[1]) {
-      const index = stack.lastIndexOf(name);
-      if (index >= 0) stack.length = index;
-    } else {
-      const nameStart = match.index + 1;
-      if (stack.length === 0) children.push({ tag: name, start: match.index, nameStart, nameEnd: nameStart + match[2].length, end: tokenEnd });
-      const selfClosing = /\/\s*>$/.test(text.slice(match.index, tokenEnd + 1));
-      if (!selfClosing && !VOID_HTML_TAGS.has(name)) stack.push(name);
-    }
-    pattern.lastIndex = tokenEnd + 1;
-  }
-  return children;
-}
-
-/** An event listener binding in any supported template syntax, or null. */
-function markupEventName(rawName) {
-  if (/^\(lr-[a-z0-9-]+\)$/.test(rawName)) return { name: rawName.slice(1, -1), offset: 1 };
-  if (rawName.startsWith('onlr-')) return { name: rawName.slice(2).replace(/Capture$/, ''), offset: 2 };
-  for (const [prefix, separator] of [['@', '.'], ['v-on:', '.'], ['on:', '|']]) {
-    if (rawName.startsWith(prefix)) return { name: rawName.slice(prefix.length).split(separator)[0], offset: prefix.length };
-  }
-  return null;
-}
-
-/**
- * An attribute or property binding: `form` is `attribute`, `property`, or `member` (Vue's `:x`,
- * which binds a property when the element has one and an attribute otherwise).
- */
-function markupMemberBinding(attribute) {
-  const raw = attribute.rawName;
-  let match;
-  if (raw.startsWith('?')) return { form: 'attribute', offset: 1, name: raw.slice(1), dynamic: true };
-  if ((match = /^\[attr\.([^\]]+)\]$/.exec(raw))) return { form: 'attribute', offset: 6, name: match[1], dynamic: true };
-  if ((match = /^\[([A-Za-z_$][\w$]*)\]$/.exec(raw))) return { form: 'property', offset: 1, name: match[1], dynamic: true };
-  if (raw.startsWith('.')) return { form: 'property', offset: 1, name: raw.slice(1), dynamic: true };
-  if (raw.startsWith('bind:')) return { form: 'property', offset: 5, name: raw.slice(5).split('|')[0], dynamic: true };
-  for (const prefix of ['v-bind:', ':']) {
-    if (raw.startsWith(prefix)) return { form: 'member', offset: prefix.length, name: raw.slice(prefix.length).split('.')[0], dynamic: true };
-  }
-  if (!/^[A-Za-z][\w-]*$/.test(raw) || raw.startsWith('onlr-')) return null;
-  const dynamic = attribute.valueKind === 'expression' || /\$\{|\{\{/.test(attribute.value ?? '');
-  return { form: /[A-Z]/.test(raw) ? 'property' : 'attribute', offset: 0, name: raw, dynamic };
-}
-
-/**
- * The surface members a binding can reach, as [kind, name] pairs. JSX (and Svelte) `name={value}` sets
- * the property when the element has one and the attribute otherwise, like Vue's `:name`; in HTML and
- * in a Lit template the same spelling only ever sets the attribute.
- */
-function bindingForms(binding, attribute, assignsProperties) {
-  if (binding.form === 'member') return [['property', camelCase(binding.name)], ['attribute', kebabCase(binding.name)]];
-  const own = [binding.form, binding.name];
-  return assignsProperties && binding.form === 'attribute' && binding.offset === 0 && attribute.value?.startsWith('{')
-    ? [own, ['property', binding.name]]
-    : [own];
-}
-
-function attributeEnd(text, attribute) {
-  if (attribute.valueEnd === null) return attribute.nameEnd;
-  const quote = text[attribute.valueStart - 1];
-  return (quote === '"' || quote === "'") && text[attribute.valueEnd] === quote ? attribute.valueEnd + 1 : attribute.valueEnd;
-}
-
-function boundMemberNames(attributes) {
-  const names = new Set();
-  for (const attribute of attributes) {
-    const binding = markupMemberBinding(attribute);
-    if (binding) names.add(kebabCase(binding.name));
-  }
-  return names;
 }
 
 function sortReportEntries(entries, codeKey) {
@@ -729,7 +575,12 @@ export function migrateRenameText(original, contract, options) {
         `call, and its add or remove counterpart, together by hand.`
       : `${subject} already listens to ${to}; merge the two handlers by hand.`;
 
-  const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false }) => {
+  /** A Lyra element with text content only: no nested component can send an event through it. */
+  const holdsOnlyText = (token) =>
+    /^lr-/i.test(token.tag) &&
+    (token.selfClosing || new RegExp(`^[^<{]*</${regexEscape(token.tag)}\\s*>`, 'i').test(original.slice(token.end + 1)));
+
+  const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false, ownOnly = false }) => {
     const retired = owner ? profile.retiredEventFor(owner, name) : null;
     const retiredCandidates = retired ? [retired] : profile.exposes('event', name, owner) ? [] : profile.retiredEventsNamed(name);
     if (retiredCandidates.length) {
@@ -807,7 +658,7 @@ export function migrateRenameText(original, contract, options) {
     }
     const details = profile.detailsNamed(current);
     const ownDetail = owner ? profile.detailFor(owner, current) : null;
-    if (ownDetail || (details.length && !profile.exposes('event', current, owner))) {
+    if (ownDetail || (details.length && !ownOnly && !profile.exposes('event', current, owner))) {
       const affected = ownDetail ? [ownDetail] : details;
       warn(start, {
         tag: ownDetail ? owner : soleTag(affected),
@@ -821,7 +672,7 @@ export function migrateRenameText(original, contract, options) {
       });
     }
     const gained = current === name ? profile.gainedOwners('event', name) : [];
-    if (gained.length && !profile.exposes('event', name, owner)) {
+    if (gained.length && !ownOnly && !profile.exposes('event', name, owner)) {
       warn(start, {
         tag: soleTag(gained.map((tag) => ({ tag }))),
         member: name,
@@ -834,6 +685,14 @@ export function migrateRenameText(original, contract, options) {
     }
     unownedReviews('event', name, start, owner);
   };
+
+  const reportMirroredDetail = (entry, start) => warn(start, {
+    tag: entry.tag,
+    member: entry.mirror,
+    code: DETAIL_SHAPE_REVIEW,
+    target: entry.mirror,
+    message: `If this listens to an ${entry.tag}, its ${entry.mirror} event detail changed in ${release} and cannot be aliased: ${entry.summary}`,
+  });
 
   const reportedDetailFieldOffsets = new Set();
   const detailFieldAccess = /\b([A-Za-z_$][\w$]*)\s*(?:\?\.|\.)\s*detail\s*(?:\?\.|\.)\s*(open|collapsed)\b/g;
@@ -998,7 +857,11 @@ export function migrateRenameText(original, contract, options) {
             owner,
             context: 'listener',
             conflict: renamed && finalNames.get(key) > 1,
+            ownOnly: holdsOnlyText(token),
           });
+        } else {
+          const mirrored = profile.detailFor(owner, `lr-${event.name}`);
+          if (mirrored?.mirror === event.name) reportMirroredDetail(mirrored, attribute.nameStart + event.offset);
         }
         continue;
       }
@@ -1440,6 +1303,15 @@ export function migrateRenameText(original, contract, options) {
 
   // Member access on an unproven receiver, only in files that use a component renaming it.
   const mentioned = mentionedTags(original, profile.tags, inComment);
+  // An event without the prefix is a common word, so only a listener in a file that uses its component counts.
+  for (const entry of profile.data.detailChanges) {
+    if (!entry.mirror || !mentioned.has(entry.tag)) continue;
+    for (const match of original.matchAll(new RegExp(`(['"\`])${entry.mirror}\\1`, 'g'))) {
+      if (!inComment(match.index) && LISTENER_CALL_BEFORE.test(original.slice(Math.max(0, match.index - 120), match.index))) {
+        reportMirroredDetail(entry, match.index + 1);
+      }
+    }
+  }
   const accessRules = new Map();
   const addAccess = (name, candidate) => accessRules.set(name, [...(accessRules.get(name) ?? []), candidate]);
   for (const entry of profile.data.renames) {

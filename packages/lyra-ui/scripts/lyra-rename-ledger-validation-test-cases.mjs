@@ -77,6 +77,7 @@ test('the ledger schema fails closed on malformed entries', () => {
     [(profile) => { rename(profile, 'slot', 'title').to = ''; }, /the default slot can be reviewed but not renamed/],
     [(profile) => { profile.renames.reverse(); }, /renames must be sorted/],
     [(profile) => { profile.renames.push(structuredClone(profile.renames.at(-1))); }, /duplicate entry/],
+    [(profile) => { profile.detailChanges[0].mirror = 'other'; }, /mirror must be the event name without its lr- prefix/],
     [(profile) => { profile.detailChanges[0].summary = 'short'; }, /summary must be a single-line description/],
     [(profile) => { profile.detailFields = sampleDetailFields(); profile.detailFields[1].role = 'settled'; }, /role must match whether the event is a request event/],
     [(profile) => { profile.detailFields = sampleDetailFields(); profile.detailFields[0].relation = 'universal'; }, /relation must be equal or inverse/],

@@ -62,7 +62,9 @@ const MODULE_PATH_PATTERN = /^\.\/[A-Za-z0-9_./-]+\.(?:js|css)$/;
  * no longer has; the last four never edit. `keptBy` on an `export` entry lists the modules whose own
  * export of the old name stays.
  */
-const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'slot', 'retired-export', 'changed-export', 'retired-member']);
+/** Protected members of the base class: gone, or kept as deprecated forwarders. */
+const isMemberKind = (kind) => kind === 'retired-member' || kind === 'deprecated-member';
+const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'slot', 'retired-export', 'changed-export', 'retired-member', 'deprecated-member']);
 
 /** A package entry without a file name, such as `./events`. */
 const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
@@ -177,14 +179,14 @@ export function validateGlobalEntry(findings, label, entry) {
   if (Object.hasOwn(entry, 'keptBy') && (entry.kind !== 'export' || !Array.isArray(entry.keptBy) || !entry.keptBy.length || !entry.keptBy.every(isModulePath))) {
     findings.push(`${label}: keptBy is a list of package subpaths, on an export entry`);
   }
-  if (entry.kind === 'retired-export' || entry.kind === 'changed-export' || entry.kind === 'retired-member') {
+  if (entry.kind === 'retired-export' || entry.kind === 'changed-export' || isMemberKind(entry.kind)) {
     if (['to', 'prefix', 'except', 'tag'].some((field) => Object.hasOwn(entry, field))) {
       findings.push(`${label}: ${entry.kind} entries take only module, from, summary and since; put the guidance in summary`);
     }
     if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
     const entryPoint = entry.module === '.' || isModulePath(entry.module);
-    if (entry.kind === 'retired-member' ? entry.module !== '.' : !entryPoint) {
-      findings.push(`${label}: module must be ${entry.kind === 'retired-member' ? '"."' : '"." or an exact JavaScript package subpath'}`);
+    if (isMemberKind(entry.kind) ? entry.module !== '.' : !entryPoint) {
+      findings.push(`${label}: module must be ${isMemberKind(entry.kind) ? '"."' : '"." or an exact JavaScript package subpath'}`);
     }
     return;
   }
@@ -307,9 +309,12 @@ function validateSummary(findings, label, summary) {
 }
 
 export function validateDetailEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'event', 'summary', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'event', 'mirror', 'summary', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   validateName(findings, label, 'event', 'event', entry.event);
+  if (Object.hasOwn(entry, 'mirror') && (typeof entry.mirror !== 'string' || `lr-${entry.mirror}` !== entry.event)) {
+    findings.push(`${label}: mirror must be the event name without its lr- prefix`);
+  }
   validateSummary(findings, label, entry.summary);
   validateProjectedSince(findings, label, entry, projected);
 }

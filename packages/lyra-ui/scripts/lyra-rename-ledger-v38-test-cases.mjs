@@ -175,6 +175,9 @@ test('retired names and subpaths must be gone from the package exports', () => {
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'absent' }), /DemoCloseDetail is not exported by \./);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'invalid' }), /cannot be inspected/);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, baseElementSource: 'class LyraElement { beginDemoLoad() {} }' }), /beginDemoLoad is still present on LyraElement/);
+  const kept = engineLedger((profile) => { profile.globals.find((entry) => entry.kind === 'retired-member').kind = 'deprecated-member'; profile.globals.sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0)); });
+  assertFinding(analyzeGlobalsSurface(kept, surface), /beginDemoLoad is no longer present on LyraElement/);
+  assert.deepEqual(analyzeGlobalsSurface(kept, { ...surface, baseElementSource: 'class LyraElement { beginDemoLoad() {} }' }), []);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exports: { './components/demo/demo-loader.js': './x.js' } }), /is still exported by @aceshooting\/lyra-ui/);
 });
 
@@ -229,7 +232,7 @@ test('kept names, re-export lists, removed slots and reported defaults are valid
   const reference = buildLyraRenameReference(readRenameLedger(), checkedInventory, {
     exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
   }).join('\n');
-  assert.match(reference, /\| slot \| `<lr-tree-select> slot="error-text"` \| Use slot="error"\. \| Reported only\./);
+  assert.match(reference, /\| slot \| `<lr-number-input> slot="hide-password-icon"` \| Use lr-input for a password field[^|]*\| Reported only\./);
   assert.match(reference, /Default changed in Lyra 39 \(reported where the attribute is absent, never inserted\)[\s\S]*`without-images`/);
   assert.match(reference, /gantt\.class\.js#GanttColumn`, `\.\/components\/data`, `\.\/components\/lr-gantt\.js`/);
 });

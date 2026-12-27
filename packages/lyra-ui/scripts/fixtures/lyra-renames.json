@@ -9282,6 +9282,12 @@
           "to": "reorderable"
         },
         {
+          "tag": "lr-key-value-input",
+          "kind": "slot",
+          "from": "error-text",
+          "to": "error"
+        },
+        {
           "tag": "lr-lite-chart",
           "kind": "attribute",
           "from": "scale",
@@ -9378,6 +9384,12 @@
           "from": "inputRules",
           "to": "withoutInputRules",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-search-query-input",
+          "kind": "slot",
+          "from": "error-text",
+          "to": "error"
         },
         {
           "tag": "lr-section-nav",
@@ -9546,6 +9558,18 @@
           "from": "showCounts",
           "to": "withoutCounts",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-transfer-list",
+          "kind": "slot",
+          "from": "error-text",
+          "to": "error"
+        },
+        {
+          "tag": "lr-tree-select",
+          "kind": "slot",
+          "from": "error-text",
+          "to": "error"
         },
         {
           "tag": "lr-waterfall-chart",
@@ -9727,6 +9751,7 @@
         {
           "tag": "lr-data-grid",
           "event": "lr-request",
+          "mirror": "request",
           "summary": "detail.page is now 1-based instead of 0-based, also in the mirrored request event. detail.offset is unchanged: the number of rows before the page."
         },
         {
@@ -11694,6 +11719,34 @@
           "since": "39.0.0"
         },
         {
+          "kind": "deprecated-member",
+          "module": ".",
+          "from": "beginAbortableLoad",
+          "summary": "Deprecated and removed no earlier than 41.0.0; manage an AbortController of your own in the subclass.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "deprecated-member",
+          "module": ".",
+          "from": "effectiveIntlLocale",
+          "summary": "Deprecated and removed no earlier than 41.0.0; use this.effectiveLocale with Intl.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "deprecated-member",
+          "module": ".",
+          "from": "endAbortableLoad",
+          "summary": "Deprecated and removed no earlier than 41.0.0; manage an AbortController of your own in the subclass.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "deprecated-member",
+          "module": ".",
+          "from": "resumeInterruptedLoad",
+          "summary": "Deprecated and removed no earlier than 41.0.0; restart the load in connectedCallback() of the subclass.",
+          "since": "39.0.0"
+        },
+        {
           "kind": "export",
           "module": ".",
           "from": "localeNativeName",
@@ -12647,66 +12700,6 @@
           "module": "./components/viewers",
           "from": "loadSheetJsCached",
           "summary": "The loader is internal; import xlsx in your own code instead.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "retired-member",
-          "module": ".",
-          "from": "beginAbortableLoad",
-          "summary": "Removed from LyraElement; manage an AbortController directly in custom subclasses.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "retired-member",
-          "module": ".",
-          "from": "effectiveIntlLocale",
-          "summary": "Removed from LyraElement; use this.effectiveLocale directly with Intl APIs.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "retired-member",
-          "module": ".",
-          "from": "endAbortableLoad",
-          "summary": "Removed from LyraElement; manage an AbortController directly in custom subclasses.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "retired-member",
-          "module": ".",
-          "from": "resumeInterruptedLoad",
-          "summary": "Removed from LyraElement; manage load retries directly in custom subclasses.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "slot",
-          "tag": "lr-key-value-input",
-          "from": "error-text",
-          "to": "Use slot=\"error\".",
-          "summary": "The slot was a second name for error, and content in it is not shown any more.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "slot",
-          "tag": "lr-search-query-input",
-          "from": "error-text",
-          "to": "Use slot=\"error\".",
-          "summary": "The slot was a second name for error, and content in it is not shown any more.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "slot",
-          "tag": "lr-transfer-list",
-          "from": "error-text",
-          "to": "Use slot=\"error\".",
-          "summary": "The slot was a second name for error, and content in it is not shown any more.",
-          "since": "39.0.0"
-        },
-        {
-          "kind": "slot",
-          "tag": "lr-tree-select",
-          "from": "error-text",
-          "to": "Use slot=\"error\".",
-          "summary": "The slot was a second name for error, and content in it is not shown any more.",
           "since": "39.0.0"
         },
         {

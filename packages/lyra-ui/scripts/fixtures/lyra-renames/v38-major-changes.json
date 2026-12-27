@@ -2302,9 +2302,69 @@
     ]
   },
   {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.addEventListener('lr-request', servePage);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @request=${this.onRequest}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.addEventListener('request', servePage);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.addEventListener('request', ({ detail: { page } }) => load(page));",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-data-grid').addEventListener('request', servePage);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\nserver.on('request', () => grid.focus());",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "ts",
+    "input": "server.addEventListener('request', servePage);",
+    "reports": []
+  },
+  {
     "entry": "detailChanges lr-data-grid lr-row-expand-request",
     "syntax": "lit",
     "input": "html`<lr-data-grid @lr-row-expand-request=${this.onExpand}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-row-expand-request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-row-expand-request",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.addEventListener('lr-row-expand-request', (event) => { if (event.detail.key === locked) event.preventDefault(); });",
     "reports": [
       "DETAIL_SHAPE_REVIEW:lr-row-expand-request"
     ]
@@ -2409,6 +2469,22 @@
     "entry": "propertyChanges lr-data-grid dataSource",
     "syntax": "lit",
     "input": "html`<lr-data-grid .dataSource=${this.source}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid dataSource",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.dataSource = servePage;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid dataSource",
+    "syntax": "ts",
+    "input": "const grid = document.querySelector('lr-data-grid');\ngrid.dataSource = async ({ page, pageSize }) => load(page, pageSize);",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:dataSource"
     ]
@@ -2770,7 +2846,7 @@
     ]
   },
   {
-    "entry": "globals retired-member beginAbortableLoad .",
+    "entry": "globals deprecated-member beginAbortableLoad .",
     "syntax": "ts",
     "input": "class CustomEl extends LyraElement { load() { return this.beginAbortableLoad(); } }",
     "reports": [
@@ -2778,7 +2854,7 @@
     ]
   },
   {
-    "entry": "globals retired-member effectiveIntlLocale .",
+    "entry": "globals deprecated-member effectiveIntlLocale .",
     "syntax": "ts",
     "input": "class CustomEl extends LyraElement { fmt() { return this.effectiveIntlLocale; } }",
     "reports": [
@@ -2786,7 +2862,7 @@
     ]
   },
   {
-    "entry": "globals retired-member endAbortableLoad .",
+    "entry": "globals deprecated-member endAbortableLoad .",
     "syntax": "ts",
     "input": "class CustomEl extends LyraElement { done(g: number) { this.endAbortableLoad(g); } }",
     "reports": [
@@ -2794,7 +2870,7 @@
     ]
   },
   {
-    "entry": "globals retired-member resumeInterruptedLoad .",
+    "entry": "globals deprecated-member resumeInterruptedLoad .",
     "syntax": "ts",
     "input": "class CustomEl extends LyraElement { retry() { this.resumeInterruptedLoad(); } }",
     "reports": [
@@ -2802,7 +2878,7 @@
     ]
   },
   {
-    "entry": "globals retired-member beginAbortableLoad .",
+    "entry": "globals deprecated-member beginAbortableLoad .",
     "syntax": "ts",
     "input": "class Plain { beginAbortableLoad() { return 1; } }",
     "reports": []
@@ -4924,153 +5000,137 @@
     ]
   },
   {
-    "entry": "globals lr-key-value-input slot error-text",
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "html",
     "input": "<lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<lr-key-value-input><span slot=\"error\">Text</span></lr-key-value-input>",
+    "reports": []
   },
   {
-    "entry": "globals lr-key-value-input slot error-text",
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "lit",
     "input": "html`<lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>`;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "html`<lr-key-value-input><span slot=\"error\">Text</span></lr-key-value-input>`;",
+    "reports": []
   },
   {
-    "entry": "globals lr-key-value-input slot error-text",
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "react",
     "input": "const el = <lr-key-value-input><span slot=\"error-text\">Text</span></lr-key-value-input>;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "const el = <lr-key-value-input><span slot=\"error\">Text</span></lr-key-value-input>;",
+    "reports": []
   },
   {
-    "entry": "globals lr-key-value-input slot error-text",
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "vue",
     "input": "<template><lr-key-value-input><template #error-text>Text</template></lr-key-value-input></template>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<template><lr-key-value-input><template #error>Text</template></lr-key-value-input></template>",
+    "reports": []
   },
   {
-    "entry": "globals lr-key-value-input slot error-text",
+    "entry": "renames lr-key-value-input slot error-text",
     "syntax": "html",
     "input": "<lr-key-value-input error-text=\"Text\"><span slot=\"error\">Text</span></lr-key-value-input>",
     "reports": []
   },
   {
-    "entry": "globals lr-search-query-input slot error-text",
+    "entry": "renames lr-search-query-input slot error-text",
     "syntax": "html",
     "input": "<lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<lr-search-query-input><span slot=\"error\">Text</span></lr-search-query-input>",
+    "reports": []
   },
   {
-    "entry": "globals lr-search-query-input slot error-text",
+    "entry": "renames lr-search-query-input slot error-text",
     "syntax": "lit",
     "input": "html`<lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>`;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "html`<lr-search-query-input><span slot=\"error\">Text</span></lr-search-query-input>`;",
+    "reports": []
   },
   {
-    "entry": "globals lr-search-query-input slot error-text",
+    "entry": "renames lr-search-query-input slot error-text",
     "syntax": "react",
     "input": "const el = <lr-search-query-input><span slot=\"error-text\">Text</span></lr-search-query-input>;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "const el = <lr-search-query-input><span slot=\"error\">Text</span></lr-search-query-input>;",
+    "reports": []
   },
   {
-    "entry": "globals lr-search-query-input slot error-text",
+    "entry": "renames lr-search-query-input slot error-text",
     "syntax": "vue",
     "input": "<template><lr-search-query-input><template #error-text>Text</template></lr-search-query-input></template>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<template><lr-search-query-input><template #error>Text</template></lr-search-query-input></template>",
+    "reports": []
   },
   {
-    "entry": "globals lr-search-query-input slot error-text",
+    "entry": "renames lr-search-query-input slot error-text",
     "syntax": "html",
     "input": "<lr-search-query-input error-text=\"Text\"><span slot=\"error\">Text</span></lr-search-query-input>",
     "reports": []
   },
   {
-    "entry": "globals lr-transfer-list slot error-text",
+    "entry": "renames lr-transfer-list slot error-text",
     "syntax": "html",
     "input": "<lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<lr-transfer-list><span slot=\"error\">Text</span></lr-transfer-list>",
+    "reports": []
   },
   {
-    "entry": "globals lr-transfer-list slot error-text",
+    "entry": "renames lr-transfer-list slot error-text",
     "syntax": "lit",
     "input": "html`<lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>`;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "html`<lr-transfer-list><span slot=\"error\">Text</span></lr-transfer-list>`;",
+    "reports": []
   },
   {
-    "entry": "globals lr-transfer-list slot error-text",
+    "entry": "renames lr-transfer-list slot error-text",
     "syntax": "react",
     "input": "const el = <lr-transfer-list><span slot=\"error-text\">Text</span></lr-transfer-list>;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "const el = <lr-transfer-list><span slot=\"error\">Text</span></lr-transfer-list>;",
+    "reports": []
   },
   {
-    "entry": "globals lr-transfer-list slot error-text",
+    "entry": "renames lr-transfer-list slot error-text",
     "syntax": "vue",
     "input": "<template><lr-transfer-list><template #error-text>Text</template></lr-transfer-list></template>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<template><lr-transfer-list><template #error>Text</template></lr-transfer-list></template>",
+    "reports": []
   },
   {
-    "entry": "globals lr-transfer-list slot error-text",
+    "entry": "renames lr-transfer-list slot error-text",
     "syntax": "html",
     "input": "<lr-transfer-list error-text=\"Text\"><span slot=\"error\">Text</span></lr-transfer-list>",
     "reports": []
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "html",
     "input": "<lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<lr-tree-select><span slot=\"error\">Text</span></lr-tree-select>",
+    "reports": []
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "lit",
     "input": "html`<lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>`;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "html`<lr-tree-select><span slot=\"error\">Text</span></lr-tree-select>`;",
+    "reports": []
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "react",
     "input": "const el = <lr-tree-select><span slot=\"error-text\">Text</span></lr-tree-select>;",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "const el = <lr-tree-select><span slot=\"error\">Text</span></lr-tree-select>;",
+    "reports": []
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "vue",
     "input": "<template><lr-tree-select><template #error-text>Text</template></lr-tree-select></template>",
-    "reports": [
-      "GLOBAL_REVIEW:error-text"
-    ]
+    "expected": "<template><lr-tree-select><template #error>Text</template></lr-tree-select></template>",
+    "reports": []
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "html",
     "input": "<lr-tree-select error-text=\"Text\"><span slot=\"error\">Text</span></lr-tree-select>",
     "reports": []
@@ -5268,7 +5328,7 @@
     ]
   },
   {
-    "entry": "globals lr-tree-select slot error-text",
+    "entry": "renames lr-tree-select slot error-text",
     "syntax": "html",
     "input": "<lr-select><span slot=\"error-text\">Text</span></lr-select>",
     "reports": []
@@ -6290,6 +6350,20 @@
     "entry": "detailChanges lr-tour lr-show",
     "syntax": "lit",
     "input": "html`<lr-tour @lr-show=${guard}></lr-tour>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-button @lr-show=${guard}>Open</lr-button>`;",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-card @lr-show=${guard}>${content}</lr-card>`;",
     "reports": [
       "DETAIL_SHAPE_REVIEW:lr-show"
     ]
