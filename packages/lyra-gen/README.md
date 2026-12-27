@@ -423,7 +423,8 @@ registers `<lr-gen-devtools>`, a read-only development inspector (`inspector.tar
 production bundles leave out when it is only imported in development builds. It reads the target's
 document, state and event details as bounded JSON, so rejected or cyclic inputs show as unreadable
 rather than throwing, masks string and number copies of sensitive values (submit payloads included),
-and forgets a cleared target's records.
+and forgets a cleared target's records. The inspector uses English unless you supply translated
+labels and messages through `inspector.strings`.
 
 `@aceshooting/lyra-gen/scripted-conversation.js` drives a branching, no-model conversation on one
 generated surface: `createScriptedConversation()` takes a validated choice tree and a `buildStep()`
