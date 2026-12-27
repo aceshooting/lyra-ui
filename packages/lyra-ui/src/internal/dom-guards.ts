@@ -1,34 +1,25 @@
-import { hasAttributeOf, localNameOf, nodeTypeOf } from './safe-dom-read.js';
+import {
+  childrenOf,
+  firstElementChildOf,
+  hasAttributeOf,
+  localNameOf,
+  nodeTypeOf,
+  ownerDocumentOf,
+  parentElementOf,
+  querySelectorOf,
+} from './safe-dom-read.js';
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Node ceiling for one image-map association lookup (the scan for the `<img usemap>`). */
 export const DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES = 10_000;
 
-const lazyGetter = <T>(proto: () => object, name: string): ((node: Node) => T) => {
-  let get: (() => unknown) | undefined;
-  return (node) => (get ??= Object.getOwnPropertyDescriptor(proto(), name)!.get!).call(node) as T;
-};
-let querySelectorFn: ((selector: string) => Element | null) | undefined;
-const ownerDocumentOf = lazyGetter<Document | null>(() => Node.prototype, 'ownerDocument');
-const parentElementOf = lazyGetter<HTMLElement | null>(() => Node.prototype, 'parentElement');
-const firstElementChildOf = lazyGetter<Element | null>(() => Element.prototype, 'firstElementChild');
-const childrenOf = lazyGetter<HTMLCollection>(() => Element.prototype, 'children');
-const querySelectorOf = (element: Element, selector: string): Element | null =>
-  (querySelectorFn ??= Object.getOwnPropertyDescriptor(Element.prototype, 'querySelector')!.value as (
-    selector: string,
-  ) => Element | null).call(element, selector);
-
-function safeOwnerDocument(node: Node): Document | null {
-  return typeof Node === 'undefined' ? node.ownerDocument : ownerDocumentOf(node);
-}
-
 /**
  * The `Element` interface object for a brand probe: the candidate's own realm, else this one. Web-IDL
  * members brand-check their receiver's internal slots across realms, so either works.
  */
 function elementInterfaceFor(candidate: Element): typeof Element | undefined {
-  return safeOwnerDocument(candidate)?.defaultView?.Element ??
+  return ownerDocumentOf(candidate)?.defaultView?.Element ??
     (typeof Element === 'undefined' ? undefined : Element);
 }
 
@@ -149,8 +140,7 @@ export function isElementNode(value: unknown): value is Element {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
   try {
     const candidate = value as Element;
-    const type = typeof Node === 'undefined' ? candidate.nodeType : nodeTypeOf(candidate);
-    if (type !== 1) return false;
+    if (nodeTypeOf(candidate) !== 1) return false;
     const ElementConstructor = elementInterfaceFor(candidate);
     if (!ElementConstructor) return false;
     // Unlike an `instanceof ownerDocument.defaultView.Element` check, this remains true after
@@ -168,9 +158,8 @@ export function isShadowRoot(value: unknown): value is ShadowRoot {
   if (typeof value !== 'object' || value === null) return false;
   try {
     const candidate = value as ShadowRoot;
-    const type = typeof Node === 'undefined' ? candidate.nodeType : nodeTypeOf(candidate);
-    if (type !== 11) return false;
-    const ShadowRootConstructor = safeOwnerDocument(candidate)?.defaultView?.ShadowRoot ??
+    if (nodeTypeOf(candidate) !== 11) return false;
+    const ShadowRootConstructor = ownerDocumentOf(candidate)?.defaultView?.ShadowRoot ??
       (typeof ShadowRoot === 'undefined' ? undefined : ShadowRoot);
     const host = ShadowRootConstructor &&
       Object.getOwnPropertyDescriptor(ShadowRootConstructor.prototype, 'host')?.get;

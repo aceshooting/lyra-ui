@@ -48,35 +48,37 @@ const shadowRootProto = () => (typeof ShadowRoot === 'undefined' ? undefined : S
 const slotProto = () => (typeof HTMLSlotElement === 'undefined' ? undefined : HTMLSlotElement.prototype);
 const formProto = () => (typeof HTMLFormElement === 'undefined' ? undefined : HTMLFormElement.prototype);
 
-export const nodeTypeOf = getter<number>(nodeProto, 'nodeType');
-export const parentNodeOf = getter<ParentNode | null>(nodeProto, 'parentNode');
-export const parentElementOf = getter<HTMLElement | null>(nodeProto, 'parentElement');
-export const isConnectedOf = getter<boolean>(nodeProto, 'isConnected');
-export const ownerDocumentOf = getter<Document | null>(nodeProto, 'ownerDocument');
-export const childNodesOf = getter(nodeProto, 'childNodes', NONE as NodeListOf<ChildNode>);
-export const firstChildOf = getter<ChildNode | null>(nodeProto, 'firstChild');
-export const nextSiblingOf = getter<ChildNode | null>(nodeProto, 'nextSibling');
-export const textContentOf = getter<string | null>(nodeProto, 'textContent');
-export const getRootNodeOf = method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
-export const childrenOf = getter(elementProto, 'children', NONE as HTMLCollection);
-export const localNameOf = getter<string>(elementProto, 'localName');
-export const namespaceOf = getter<string | null>(elementProto, 'namespaceURI');
-export const shadowRootOf = getter<ShadowRoot | null>(elementProto, 'shadowRoot');
-export const attributeOf = method<[string], string | null>(elementProto, 'getAttribute');
-export const hasAttributeOf = method<[string], boolean>(elementProto, 'hasAttribute');
-export const closestOf = method<[string], Element | null>(elementProto, 'closest');
-export const matchesOf = method<[string], boolean>(elementProto, 'matches');
-export const querySelectorOf = method<[string], Element | null>(elementProto, 'querySelector');
-export const querySelectorAllOf = method<[string], NodeListOf<Element>>(elementProto, 'querySelectorAll');
-export const toggleAttributeOf = method<[string, boolean?], boolean>(elementProto, 'toggleAttribute');
-export const appendOf = method<Array<Node | string>, void>(elementProto, 'append');
-const elementAssignedSlotOf = getter<HTMLSlotElement | null>(elementProto, 'assignedSlot');
-const textAssignedSlotOf = getter<HTMLSlotElement | null>(textProto, 'assignedSlot');
-const rawShadowRootHostOf = getter<Element>(shadowRootProto, 'host');
-const assignedNodesOf = method<[AssignedNodesOptions], Node[]>(slotProto, 'assignedNodes');
-export const formElementsOf = getter<HTMLFormControlsCollection>(formProto, 'elements');
-const nativeRequestSubmit = method<[HTMLElement?], void>(formProto, 'requestSubmit');
-export const resetForm = method<[], void>(formProto, 'reset');
+// Marked pure, so that a bundle keeps only the reads it uses.
+export const nodeTypeOf = /* @__PURE__ */ getter<number>(nodeProto, 'nodeType');
+export const parentNodeOf = /* @__PURE__ */ getter<ParentNode | null>(nodeProto, 'parentNode');
+export const parentElementOf = /* @__PURE__ */ getter<HTMLElement | null>(nodeProto, 'parentElement');
+export const isConnectedOf = /* @__PURE__ */ getter<boolean>(nodeProto, 'isConnected');
+export const ownerDocumentOf = /* @__PURE__ */ getter<Document | null>(nodeProto, 'ownerDocument');
+export const childNodesOf = /* @__PURE__ */ getter(nodeProto, 'childNodes', NONE as NodeListOf<ChildNode>);
+export const firstChildOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 'firstChild');
+export const nextSiblingOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 'nextSibling');
+export const textContentOf = /* @__PURE__ */ getter<string | null>(nodeProto, 'textContent');
+export const getRootNodeOf = /* @__PURE__ */ method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
+export const childrenOf = /* @__PURE__ */ getter(elementProto, 'children', NONE as HTMLCollection);
+export const firstElementChildOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'firstElementChild');
+export const localNameOf = /* @__PURE__ */ getter<string>(elementProto, 'localName');
+export const namespaceOf = /* @__PURE__ */ getter<string | null>(elementProto, 'namespaceURI');
+export const shadowRootOf = /* @__PURE__ */ getter<ShadowRoot | null>(elementProto, 'shadowRoot');
+export const attributeOf = /* @__PURE__ */ method<[string], string | null>(elementProto, 'getAttribute');
+export const hasAttributeOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'hasAttribute');
+export const closestOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'closest');
+export const matchesOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'matches');
+export const querySelectorOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'querySelector');
+export const querySelectorAllOf = /* @__PURE__ */ method<[string], NodeListOf<Element>>(elementProto, 'querySelectorAll');
+export const toggleAttributeOf = /* @__PURE__ */ method<[string, boolean?], boolean>(elementProto, 'toggleAttribute');
+export const appendOf = /* @__PURE__ */ method<Array<Node | string>, void>(elementProto, 'append');
+const elementAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(elementProto, 'assignedSlot');
+const textAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(textProto, 'assignedSlot');
+const rawShadowRootHostOf = /* @__PURE__ */ getter<Element>(shadowRootProto, 'host');
+const assignedNodesOf = /* @__PURE__ */ method<[AssignedNodesOptions], Node[]>(slotProto, 'assignedNodes');
+export const formElementsOf = /* @__PURE__ */ getter<HTMLFormControlsCollection>(formProto, 'elements');
+const nativeRequestSubmit = /* @__PURE__ */ method<[HTMLElement?], void>(formProto, 'requestSubmit');
+export const resetForm = /* @__PURE__ */ method<[], void>(formProto, 'reset');
 
 /** `Node.prototype.nodeType` for a real DOM node, or `undefined` for non-nodes. */
 export const safeNodeType = (value: unknown): number | undefined => {
