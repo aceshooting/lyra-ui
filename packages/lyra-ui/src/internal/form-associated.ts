@@ -1208,6 +1208,8 @@ export function FormAssociated<
       // matching. The custom error deliberately survives (native `setCustomValidity()` semantics).
       this.setInteracted(false);
       this.syncValidityStates();
+      // Controls write this mark with their render; a reset field shows no error from now on.
+      this.removeAttribute('data-invalid');
     }
 
     private restoreLiveValueFromDefault(): void {

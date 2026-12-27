@@ -488,6 +488,8 @@ export abstract class LyraCatalogPickerElement<
     // `resetValue()` short-circuits when the live value already equals the default, so republish
     // custom states and presentation unconditionally to drop stale `:state(user-invalid)` / `aria-invalid`.
     this.publishValidityStates();
+    // At once, not with the next render: code that reads the field after the reset sees no error.
+    this.removeAttribute('data-invalid');
     this.requestUpdate();
   }
   formStateRestoreCallback(

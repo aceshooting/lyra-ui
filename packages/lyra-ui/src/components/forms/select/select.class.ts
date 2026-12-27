@@ -1035,6 +1035,8 @@ export class LyraSelect<
 
   override formResetCallback(): void {
     this.sel.formReset();
+    // At once, not with the next render: code that reads the field after the reset sees no error.
+    this.removeAttribute('data-invalid');
   }
   override formStateRestoreCallback(
     state: FormSubmissionValue,

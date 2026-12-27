@@ -1,18 +1,23 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../lr-checkbox.js';
 import '../lr-checkbox-group.js';
+import '../lr-code-editor.js';
 import '../lr-combobox.js';
+import '../lr-date-input.js';
 import '../lr-input.js';
 import '../lr-known-date.js';
 import '../lr-markdown-editor.js';
+import '../lr-model-select.js';
 import '../lr-otp-input.js';
 import '../lr-phone-input.js';
 import '../lr-radio.js';
 import '../lr-radio-group.js';
 import '../lr-rich-text-editor.js';
+import '../lr-select.js';
 import '../lr-textarea.js';
 import '../lr-time-input.js';
 import '../lr-time-range.js';
+import '../lr-voice-picker.js';
 
 type Control = HTMLElement & { value: string; required: boolean; updateComplete: Promise<unknown>; reportValidity(): boolean };
 
@@ -27,7 +32,8 @@ for (const name of ['lr-textarea', 'lr-markdown-editor', 'lr-rich-text-editor', 
   });
 }
 
-for (const name of ['lr-textarea', 'lr-rich-text-editor', 'lr-input', 'lr-known-date']) {
+for (const name of ['lr-textarea', 'lr-code-editor', 'lr-markdown-editor', 'lr-rich-text-editor', 'lr-input', 'lr-known-date', 'lr-date-input', 'lr-time-input',
+  'lr-otp-input', 'lr-phone-input', 'lr-select', 'lr-model-select', 'lr-voice-picker']) {
   it(`${name} drops its invalid look in the same task as a form reset`, async () => {
     const form = await fixture<HTMLFormElement>(`<form><${name} label="Notes" required></${name}></form>`);
     const el = form.firstElementChild as Control;
