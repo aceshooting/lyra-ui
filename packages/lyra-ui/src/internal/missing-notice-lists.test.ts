@@ -69,6 +69,8 @@ describe('lists and controls with a missing control or content element', () => {
         page.insertBefore(element, next);
         await waitUntil(() => notice(element) !== undefined, `${name} keeps the message after a move`);
       }
+      // wait-reason: the last failed load and its announcement, 100 ms later, still belong to this part.
+      await new Promise((resolve) => { setTimeout(resolve, 250); });
     });
     online = true;
     for (const name of Object.keys(VIEWS)) {

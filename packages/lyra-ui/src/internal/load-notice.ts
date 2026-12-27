@@ -33,7 +33,8 @@ export async function announceLoadNotice(host: HTMLElement, message: () => strin
   if (!current()) return;
   const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source: host });
   setTimeout(() => {
-    if (current()) sink.announce(message());
-    setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+    // The message stays readable for its own lifetime; an empty region goes at once.
+    if (current() && sink.announce(message())) setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+    else sink.release();
   }, LIVE_REGION_SETTLE_MS);
 }

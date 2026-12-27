@@ -37,7 +37,8 @@ async function expectNoticeThenRecovery<T extends Host>(mount: () => Promise<T>,
   const retry = part(host, 'load-retry')!;
   retry.focus();
   retry.click();
-  await waitUntil(() => part(host, 'load-error') === null, 'the notice goes when the code arrives');
+  // The import can take longer than a second while many test files run.
+  await waitUntil(() => part(host, 'load-error') === null, 'the notice goes when the code arrives', { timeout: 5000 });
   await waitUntil(() => host.matches(':focus-within'), 'focus stays in the control');
   return host;
 }

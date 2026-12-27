@@ -54,3 +54,6 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - `lr-agent-question`: Accept works again for a question without fields when the form of an earlier question could not load. `updateComplete` of such a question no longer waits for the earlier form.
 - A component in a scoped registry that lacks one of its inner elements says that the part could not be loaded, also when the page itself has or loads that element. Nothing is imported for the page.
 - `lr-json-viewer`, `lr-calendar-viewer`, `lr-contact-viewer` and `lr-tab-group` no longer throw when they move to another document, such as a same-origin frame, before their first render.
+- `lr-input` with `keypad`: a mouse click on the retry button asks for the keypad once instead of twice, and a keypad that is switched on after the formatting code could not load asks for it and announces a failure.
+- A message about an element that could not load is announced also when details open just before it.
+- A part that could not load is requested once instead of twice when it fails, for example in `lr-document-viewer` and `lr-agent-run`.

@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { AnnouncementSinkController } from './announcer.js';
-import { belongsTo, FailedParts, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
+import { belongsTo, FailedParts, loadLazyChildren, onlyFailedChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
 
 /** Time a live region is given between mounting and its first text; without it, readers can miss the text. */
 const LIVE_REGION_SETTLE_MS = 100;
@@ -85,6 +85,8 @@ export class LazyPartFailures {
     requested = false,
     needed: () => boolean = () => true,
   ): Promise<boolean> | undefined {
+    // The update that shows the failure must not ask for the same code again.
+    if (root && this.#failed.takeRepeat(part, root) && !requested && onlyFailedChildren(owner, root)) return Promise.resolve(false);
     // Asked now: a root that is replaced while the code loads misses nothing, a detached one can.
     const inside = root ? belongsTo(root, this.host) : false;
     const work = loadLazyChildren(owner, root)?.then((loaded) => {

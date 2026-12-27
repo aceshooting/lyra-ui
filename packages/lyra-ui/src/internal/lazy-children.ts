@@ -190,6 +190,9 @@ type LazyChildHost = Element & { readonly renderRoot?: ParentNode | null };
 const announcedFailures = new Set<string>();
 /** A live region needs this long between mounting and its first text, or a reader can miss it. */
 const LIVE_REGION_SETTLE_MS = 100;
+/** The roots that one announcement of a host and owner waits for. A child that is replaced again and
+ *  again fails each time, and must not start an announcement each time. */
+const waitingAnnouncements = new WeakMap<object, Map<string | LazyChildLoaders, Set<ParentNode>>>();
 
 /** Whether `child` shows inside `host` once it is defined. The fallback of a filled slot, closed
  *  details and hidden content do not; whether the host itself shows is not asked. */
@@ -225,7 +228,7 @@ function missingLazyChild(host: object, owner: string | LazyChildLoaders, root: 
 }
 
 /** Whether every undefined child of `owner` in `root` failed already, so that none asks for its first load. */
-function onlyFailedChildren(owner: string | LazyChildLoaders, root: ParentNode): boolean {
+export function onlyFailedChildren(owner: string | LazyChildLoaders, root: ParentNode): boolean {
   const failed = failedChildren.get(root);
   return undefinedChildren(owner, root).every((child) => failed?.has(child.localName));
 }
@@ -258,22 +261,43 @@ async function announceMissingChild(
   root: ParentNode | null | undefined,
   notice: boolean,
 ): Promise<void> {
-  const missing = (): Element[] => (host.isConnected ? missingLazyChildren(host, owner, root) : []);
+  if (!root) return;
+  let waiting = waitingAnnouncements.get(host);
+  if (!waiting) waitingAnnouncements.set(host, waiting = new Map());
+  const joined = waiting.get(owner);
+  if (joined) {
+    joined.add(root);
+    return;
+  }
+  const roots = new Set([root]);
+  waiting.set(owner, roots);
+  const missing = (): Element[] => (host.isConnected ? [...roots].flatMap((each) => missingLazyChildren(host, owner, each)) : []);
   const unsaid = (): Element | undefined => missing().find((child) => !announcedFailures.has(child.localName));
-  // On demand: most hosts carry the announcer already, and the others keep their size.
-  const { acquireAnnouncementSink } = await import('./announcer.js');
-  const source = unsaid();
-  if (!source) return;
-  const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source: notice ? host : source });
-  setTimeout(() => {
-    const text = (host as unknown as { localize?(key: string): string }).localize?.('agentQuestionFormLoadFailed') ?? '';
-    const said = unsaid() === source && sink.announce(text);
-    // One message covers every child that is missing at this moment.
-    if (said) for (const child of missing()) announcedFailures.add(child.localName);
-    // The message stays readable for its own lifetime; an empty region goes at once.
-    if (said) setTimeout(() => { sink.release(); }, sink.messageTtlMs);
-    else sink.release();
-  }, LIVE_REGION_SETTLE_MS);
+  let settling = false;
+  try {
+    // On demand: most hosts carry the announcer already, and the others keep their size.
+    const { acquireAnnouncementSink } = await import('./announcer.js');
+    const source = unsaid();
+    if (!source) return;
+    const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source: notice ? host : source });
+    settling = true;
+    setTimeout(() => {
+      waiting.delete(owner);
+      const text = (host as unknown as { localize?(key: string): string }).localize?.('agentQuestionFormLoadFailed') ?? '';
+      const current = unsaid();
+      // Another child can come first meanwhile, for example in details that opened.
+      const moved = current !== undefined && current !== source && !notice;
+      const said = current !== undefined && !moved && sink.announce(text);
+      // One message covers every child that is missing at this moment.
+      if (said) for (const child of missing()) announcedFailures.add(child.localName);
+      // The message stays readable for its own lifetime; an empty region goes at once.
+      if (said) setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+      else sink.release();
+      if (moved) for (const each of roots) void announceMissingChild(host, owner, each, notice).catch(() => { /* The announcer is missing as well. */ });
+    }, LIVE_REGION_SETTLE_MS);
+  } finally {
+    if (!settling) waiting.delete(owner);
+  }
 }
 
 /** One part of a host whose code failed to load. The failure is a fact; whether it matters is asked. */

@@ -10,7 +10,7 @@ let attempts = 0;
 const loaders = {
   [childName]: () => {
     attempts += 1;
-    if (attempts <= 2) return Promise.reject(new Error('chunk failed'));
+    if (attempts <= 1) return Promise.reject(new Error('chunk failed'));
     customElements.define(tag(childName), class extends HTMLElement {});
     return Promise.resolve();
   },
@@ -36,17 +36,17 @@ describe('LazyPartFailures', () => {
     let host!: LazyPartHost;
     await captureConsoleWarnings(async () => {
       host = await fixture<LazyPartHost>(html`<lazy-part-failures-host></lazy-part-failures-host>`);
-      await waitUntil(() => attempts === 2 && error(host) !== undefined, 'the failure is shown');
+      await waitUntil(() => attempts > 0 && error(host) !== undefined, 'the failure is shown');
     });
     expect(error(host)).to.equal('Part missing');
     expect(region()!.textContent, 'the region exists before its text').to.equal('');
     await waitUntil(() => region()!.textContent !== '', 'the failure is announced');
     expect(region()!.textContent).to.equal('Part missing');
-    expect(attempts, 'a failure does not schedule attempts of its own').to.equal(2);
+    expect(attempts, 'a failure does not schedule attempts of its own').to.equal(1);
 
     host.requestUpdate();
     await waitUntil(() => error(host) === undefined, 'the next update loads the part');
-    expect(attempts).to.equal(3);
+    expect(attempts).to.equal(2);
   });
 
   it('announces a repeated failure only for a requested attempt, and nothing once it is resolved', async () => {

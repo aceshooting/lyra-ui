@@ -7,7 +7,7 @@ import type { LyraPagination } from '../components/lr-pagination.js';
 import type { LyraFlowCanvas } from '../components/lr-flow-canvas.js';
 import type { LyraKnowledgeGraphExplorer } from '../components/lr-knowledge-graph-explorer.js';
 import { sharedBrowserRegistry } from './browser-registry.js';
-import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
+import { captureConsoleWarnings, expectDevWarning } from '../../test/expected-dev-warnings.js';
 
 type Host = HTMLElement & { readonly updateComplete: Promise<unknown>; requestUpdate(): void };
 
@@ -35,6 +35,8 @@ describe('canvas, explorer and pagination with a missing element', () => {
   const host = (name: string): Host => page.querySelector<Host>(`lr-${name}`)!;
 
   before(() => {
+    // The Arabic field has no catalog here.
+    for (const key of ['agentQuestionFormLoadFailed', 'paginationLabel', 'previous', 'paginationPage', 'next', 'fieldRequired']) expectDevWarning(`lyra-locale-fallback:ar-EG:${key}`);
     for (const loaders of owners.values()) block(loaders);
     // A component that keeps its own loaders registers them at first use.
     classOwned.set = (owner, loaders) => {
@@ -70,6 +72,8 @@ describe('canvas, explorer and pagination with a missing element', () => {
         page.insertBefore(element, next);
         await waitUntil(() => notice(element) !== undefined, `${name} keeps the message after a move`);
       }
+      // wait-reason: the last failed load and its announcement, 100 ms later, still belong to this part.
+      await new Promise((resolve) => { setTimeout(resolve, 250); });
     });
     online = true;
     for (const name of Object.keys(VIEWS)) {

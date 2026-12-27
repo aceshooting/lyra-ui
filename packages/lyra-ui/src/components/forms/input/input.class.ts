@@ -385,26 +385,33 @@ export class LyraInput extends LyraInputShared {
 
   /** A failed load is not repeated by every render: the field stays usable without the keypad and
    *  formatting until it takes focus or connects again. */
-  private stagedKeypadFailed = false;
+  private stagedKeypadFailed?: 'keypad' | 'formatting' | undefined;
+  private get wantsKeypad(): boolean {
+    return this.keypad && TEXT_KEYPAD_TYPES.has(this.type);
+  }
   private loadStagedKeypad = loadStagedKeypadModule;
   /** Formatting that is missing changes no control, so only the keypad has a notice. */
   private get keypadMissing(): boolean {
-    return this.stagedKeypadFailed && !stagedKeypadModule && this.keypad && TEXT_KEYPAD_TYPES.has(this.type) && !this.hydratingRender;
+    return this.stagedKeypadFailed === 'keypad' && !stagedKeypadModule && this.wantsKeypad && !this.hydratingRender;
   }
   private readonly retryStagedKeypad = (): void => {
-    this.removeEventListener('focus', this.retryStagedKeypad);
+    this.removeEventListener('focus', this.retryStagedKeypadOnFocus);
     if (!this.stagedKeypadFailed) return;
-    this.stagedKeypadFailed = false;
+    this.stagedKeypadFailed = undefined;
     this.requestUpdate();
+  };
+  /** The retry button asks with its click. */
+  private readonly retryStagedKeypadOnFocus = (): void => {
+    if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'load-retry') this.retryStagedKeypad();
   };
 
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (!stagedKeypadModule && !this.stagedKeypadFailed &&
-        ((this.keypad && TEXT_KEYPAD_TYPES.has(this.type)) || this.hasFormattingHook)) {
+    // A keypad that is switched on after only the formatting failed asks for the code itself.
+    if (!stagedKeypadModule && (this.wantsKeypad ? this.stagedKeypadFailed !== 'keypad' : this.hasFormattingHook && !this.stagedKeypadFailed)) {
       return this.loadStagedKeypad().then((mod) => {
         if (!mod) {
-          this.stagedKeypadFailed = true;
-          this.addEventListener('focus', this.retryStagedKeypad);
+          this.stagedKeypadFailed = this.wantsKeypad ? 'keypad' : 'formatting';
+          this.addEventListener('focus', this.retryStagedKeypadOnFocus);
           void announceLoadNotice(this, () => this.localize('agentQuestionFormLoadFailed'), () => this.isConnected && this.keypadMissing);
         }
         return super.scheduleUpdate();
