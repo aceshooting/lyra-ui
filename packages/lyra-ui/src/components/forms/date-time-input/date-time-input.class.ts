@@ -32,11 +32,11 @@ import type { LyraDateInput } from '../date-picker/date-input.class.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import { styles } from './date-time-input.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dateTimeInputInvalid, LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

@@ -20,11 +20,11 @@ import { labelPlacementConverter, requiredSizeConverter, type LyraAppearance, ty
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { durationMatchesStep, durationWholeSeconds, formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_durationInputInvalid, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_durationInputStep } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_duration, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

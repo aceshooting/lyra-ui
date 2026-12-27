@@ -43,10 +43,10 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { styles } from './app-rail-item.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailItemToggle } from '../../../internal/default-strings/layout.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraAppRailItemToggleDetail {

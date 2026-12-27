@@ -61,11 +61,11 @@ import {
 import {
   autocorrectConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_countryPickerLabel, LYRA_DEFAULT_phoneInputIncomplete, LYRA_DEFAULT_phoneInputInvalid, LYRA_DEFAULT_phoneInputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraPhoneInputSelectionDirection = LyraSelectionDirection;

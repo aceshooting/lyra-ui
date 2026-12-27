@@ -87,11 +87,11 @@ import {
   type LyraAudioPlayerTrackChangeDetail,
 } from './audio-player-model.js';
 import { styles } from './audio-player.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_audioPlayerControls, LYRA_DEFAULT_audioPlayerEmpty, LYRA_DEFAULT_audioPlayerErrorLoad, LYRA_DEFAULT_audioPlayerErrorPlayback, LYRA_DEFAULT_audioPlayerLabel, LYRA_DEFAULT_audioPlayerMute, LYRA_DEFAULT_audioPlayerNextTrack, LYRA_DEFAULT_audioPlayerNowPlaying, LYRA_DEFAULT_audioPlayerPlaybackRate, LYRA_DEFAULT_audioPlayerPlaylist, LYRA_DEFAULT_audioPlayerPreviousTrack, LYRA_DEFAULT_audioPlayerRateOption, LYRA_DEFAULT_audioPlayerSeek, LYRA_DEFAULT_audioPlayerSkipBackward, LYRA_DEFAULT_audioPlayerSkipForward, LYRA_DEFAULT_audioPlayerTimePosition, LYRA_DEFAULT_audioPlayerUnmute, LYRA_DEFAULT_audioPlayerUntitledTrack, LYRA_DEFAULT_audioPlayerVolume, LYRA_DEFAULT_play } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_close, LYRA_DEFAULT_download, LYRA_DEFAULT_pause } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {

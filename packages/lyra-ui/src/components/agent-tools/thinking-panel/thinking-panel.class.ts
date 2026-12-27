@@ -14,11 +14,11 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { styles } from './thinking-panel.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_thoughtFor } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_thinking, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Whether the panel is streaming a run live or replaying a finished one -- the library's shared

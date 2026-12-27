@@ -62,11 +62,11 @@ import {
   type RichTextToolbarStop,
 } from './rich-text-toolbar.js';
 import { styles } from './rich-text-editor.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_markdownEditorBold, LYRA_DEFAULT_markdownEditorBulletedList, LYRA_DEFAULT_markdownEditorCode, LYRA_DEFAULT_markdownEditorFormatting, LYRA_DEFAULT_markdownEditorHeading, LYRA_DEFAULT_markdownEditorItalic, LYRA_DEFAULT_markdownEditorLink, LYRA_DEFAULT_markdownEditorNumberedList, LYRA_DEFAULT_markdownEditorQuote, LYRA_DEFAULT_richTextEditorClearFormatting, LYRA_DEFAULT_richTextEditorCodeBlock, LYRA_DEFAULT_richTextEditorContentFiltered, LYRA_DEFAULT_richTextEditorFormatOff, LYRA_DEFAULT_richTextEditorFormatOn, LYRA_DEFAULT_richTextEditorHorizontalRule, LYRA_DEFAULT_richTextEditorLabel, LYRA_DEFAULT_richTextEditorLinkApply, LYRA_DEFAULT_richTextEditorLinkInvalid, LYRA_DEFAULT_richTextEditorLinkRemove, LYRA_DEFAULT_richTextEditorLinkUrl, LYRA_DEFAULT_richTextEditorRedo, LYRA_DEFAULT_richTextEditorStrikethrough, LYRA_DEFAULT_richTextEditorToolbar, LYRA_DEFAULT_richTextEditorUnavailable, LYRA_DEFAULT_richTextEditorUnderline, LYRA_DEFAULT_richTextEditorUndo } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdAltWord, LYRA_DEFAULT_kbdControlVisual, LYRA_DEFAULT_kbdShiftWord, LYRA_DEFAULT_markdownTableRegion, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraRichTextTableOperation };

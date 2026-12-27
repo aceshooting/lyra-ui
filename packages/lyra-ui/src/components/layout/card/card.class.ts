@@ -15,10 +15,10 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { verticalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
 import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import { styles } from './card.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCardEventMap {

@@ -78,11 +78,11 @@ import {
   type LyraSearchQueryToken,
   type LyraSearchSuggestion,
 } from './search-query-parser.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_searchQueryLabel, LYRA_DEFAULT_searchQuerySuggestions, LYRA_DEFAULT_searchQueryTokenRemoved, LYRA_DEFAULT_searchQueryTokensLimit } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {

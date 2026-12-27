@@ -52,11 +52,11 @@ import { resolveListMove } from '../../../internal/list-navigation.js';
 import { AdjacentRunScheduler, measureAdjacentRuns, type AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { attributeOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The selection a user activation proposes, while `value` still holds the current one. */

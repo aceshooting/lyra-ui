@@ -20,10 +20,10 @@ import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-
 import { horizontalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './image-comparer.styles.js';
 import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel } from '../../../internal/default-strings/media.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraImageComparerOrientation = LyraOrientation;

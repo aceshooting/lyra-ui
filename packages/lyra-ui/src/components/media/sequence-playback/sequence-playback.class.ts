@@ -25,11 +25,11 @@ import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { styles } from './sequence-playback.styles.js';
 import { registerSequencePlayback, type SequencePlaybackCommands, type SequencePlaybackOwner, type SequencePlaybackProjection } from '../../../internal/sequence-playback-binding.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_play, LYRA_DEFAULT_playbackFirst, LYRA_DEFAULT_playbackLast, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_playbackStepPosition } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_next, LYRA_DEFAULT_pause, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 type TransportAction = 'first' | 'previous' | 'next' | 'last';

@@ -76,11 +76,11 @@ import {
   type FormSubmissionValue,
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_tokenInputEditWithContext, LYRA_DEFAULT_tokenInputLabel, LYRA_DEFAULT_tokenInputRequired, LYRA_DEFAULT_tokenInputTooFew, LYRA_DEFAULT_tokenInputTooMany } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

@@ -15,10 +15,10 @@ import { styles } from './push-to-talk.styles.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedFrame, OwnedInterval, OwnedTimeout } from '../../../internal/owned-timer.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_pushToTalkCancelled, LYRA_DEFAULT_pushToTalkDenied, LYRA_DEFAULT_pushToTalkError, LYRA_DEFAULT_pushToTalkHold, LYRA_DEFAULT_pushToTalkRequesting, LYRA_DEFAULT_pushToTalkStart, LYRA_DEFAULT_pushToTalkStarted, LYRA_DEFAULT_pushToTalkStop, LYRA_DEFAULT_pushToTalkStopped, LYRA_DEFAULT_pushToTalkUnsupported } from '../../../internal/default-strings/conversation.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type PushToTalkMode = 'hold' | 'toggle';

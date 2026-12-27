@@ -53,11 +53,11 @@ import {
   currentValidityValidator,
   type LyraFormValidator,
 } from '../../forms/form-validator.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_knownDateDay } from '../../../internal/default-strings/utility.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** An explicit empty label is a caller opt-out; a whitespace-only one falls back to the default. */

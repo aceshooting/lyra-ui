@@ -44,10 +44,10 @@ import {
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { appendOf, attributeOf, formElementsOf, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
 import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 let internalsCaptureInstalled = false;

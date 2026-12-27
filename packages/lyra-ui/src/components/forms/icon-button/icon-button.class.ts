@@ -21,10 +21,10 @@ import { finiteCount, finiteNumber, positiveInteger } from '../../../internal/nu
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconButtonBadgeOverflow, LYRA_DEFAULT_iconButtonLabel } from '../../../internal/default-strings/forms.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraIconButtonEventMap {

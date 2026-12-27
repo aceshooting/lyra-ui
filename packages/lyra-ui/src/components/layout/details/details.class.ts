@@ -20,10 +20,10 @@ import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { styles } from './details.styles.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The library's one size ladder, in either spelling. */

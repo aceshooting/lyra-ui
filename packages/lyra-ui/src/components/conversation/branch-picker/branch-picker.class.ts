@@ -16,10 +16,10 @@ import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_branchNext, LYRA_DEFAULT_branchPickerLabel, LYRA_DEFAULT_branchPosition, LYRA_DEFAULT_branchPrevious } from '../../../internal/default-strings/conversation.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

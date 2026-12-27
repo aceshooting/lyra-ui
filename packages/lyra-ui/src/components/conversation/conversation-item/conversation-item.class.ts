@@ -24,10 +24,10 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rename, LYRA_DEFAULT_untitledConversation } from '../../../internal/default-strings/conversation.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface ConversationItemRenameDetail {

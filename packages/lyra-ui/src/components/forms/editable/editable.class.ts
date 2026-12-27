@@ -54,11 +54,11 @@ import {
   type LyraFormValidator,
 } from '../form-validator.js';
 import { styles } from './editable.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_editableCancelled, LYRA_DEFAULT_editableSubmitted, LYRA_DEFAULT_inputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm, LYRA_DEFAULT_edit, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** How pointer or focus interaction enters edit mode (`activation-mode`). */

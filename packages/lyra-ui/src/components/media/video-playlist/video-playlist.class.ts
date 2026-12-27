@@ -34,10 +34,10 @@ import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESC
 import { literalSetConverter } from '../../../internal/converters.js';
 import type { LyraVideo, LyraVideoControls } from '../../lr-video.js';
 import { styles } from './video-playlist.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_videoPlaylistLabel, LYRA_DEFAULT_videoPlaylistUntitled } from '../../../internal/default-strings/media.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraVideoPlaylistRepeat = 'none' | 'one' | 'all';

@@ -18,10 +18,10 @@ import { variants } from '../../../internal/variants.styles.js';
 import { LyraBadge, type BadgeVariant } from './badge.class.js';
 import { styles as badgeStyles } from './badge.styles.js';
 import { styles as tagStyles } from './tag.styles.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext } from '../../../internal/default-strings/shared.generated.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraTagEventMap {
