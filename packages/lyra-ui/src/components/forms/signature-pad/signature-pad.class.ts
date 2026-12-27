@@ -35,7 +35,6 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { dispatchNativeEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { styles } from './signature-pad.styles.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_signaturePad, LYRA_DEFAULT_signaturePadDrawingLimit, LYRA_DEFAULT_signaturePadEmpty, LYRA_DEFAULT_signaturePadInstructions, LYRA_DEFAULT_signaturePadLabel, LYRA_DEFAULT_signaturePadPenDown, LYRA_DEFAULT_signaturePadPenUp, LYRA_DEFAULT_signaturePadSigned } from '../../../internal/default-strings/forms.generated.js';
@@ -389,8 +388,7 @@ export class LyraSignaturePad extends FormAssociated(
 
   /** Focuses the drawing surface, the one tab stop a click on the host would land on. */
   override click(): void {
-    if (deferClick(this)) return;
-    this.focus();
+    if (!isLiveDisabled(this)) this.focus();
   }
 
   override disconnectedCallback(): void {

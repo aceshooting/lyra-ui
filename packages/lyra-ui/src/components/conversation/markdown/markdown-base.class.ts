@@ -656,7 +656,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     this.fencesLoadFailed = false;
     this.progressiveLoadFailed = false;
     // willUpdate() finds no difference any more, so carry the change to it.
-    if (this.syncFenceRenderers()) this.fenceLanguagesPending = true;
+    if (this.syncFenceRenderers()) {
+      this.fenceLanguagesPending = true;
+      // A move keeps the rendered content, so nothing else asks for an update.
+      if (moved) this.requestUpdate();
+    }
     if (this.codeBlockHeader) this.ensureCodeHeader();
     if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
       this.ensureProgressiveRuntime();
@@ -760,13 +764,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   private fenceLanguagesPending = false;
 
+  /** Whether the content must be parsed again: for other languages, or for the fence code that another
+   *  view has loaded since it failed here. */
   private syncFenceRenderers(): boolean {
+    const { fences } = this;
     const next = markdownFenceLanguages(this.fenceRenderers);
     const changed = next !== this.fenceLanguages;
     this.fenceLanguages = next;
     this.fences?.setRenderers(this.fenceRenderers);
     if (next) this.ensureFences();
-    return changed;
+    return changed || this.fences !== fences;
   }
 
   /** A parser or sanitizer that could not be loaded at first is adopted once another view has it,

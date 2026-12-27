@@ -51,6 +51,28 @@ describe('click() before the first render', () => {
     });
   }
 
+  // Their click() only moves the focus.
+  for (const tag of ['lr-chat-composer', 'lr-graph-query-builder', 'lr-rubric-form', 'lr-signature-pad', 'lr-time-input',
+    'lr-token-input', 'lr-tool-param-form', 'lr-transfer-list']) {
+    it(`focuses ${tag} once it renders, unless the focus moved meanwhile`, async () => {
+      for (const moved of [false, true]) {
+        const box = await fixture<HTMLElement>(html`<div style="inline-size:600px"><button>Other</button></div>`);
+        const el = create(tag);
+        // These two render a control only for a field.
+        if (tag === 'lr-rubric-form') Object.assign(el, { keys: [{ key: 'note', type: 'comment', label: 'Note' }] });
+        if (tag === 'lr-tool-param-form') Object.assign(el, { schema: { type: 'object', properties: { size: { type: 'integer' } } } });
+        box.append(el);
+        el.click();
+        // In the same task, before the first render.
+        if (moved) box.querySelector('button')!.focus();
+        await settled(el);
+        await nextFrame();
+        expect(document.activeElement?.localName, `moved: ${moved}`).to.equal(moved ? 'button' : tag);
+        el.remove();
+      }
+    });
+  }
+
   for (const tag of ['lr-button', 'lr-icon-button']) {
     it(`reaches ${tag} listeners once for each call`, async () => {
       const box = await fixture<HTMLElement>(html`<div></div>`);

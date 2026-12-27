@@ -15,11 +15,13 @@ defineLazyChildren('tool-param-form', {
   select: () => selectGate.then(() => import('../../lr-select.js')),
 });
 
-async function formWith(property: object): Promise<{ form: LyraToolParamForm; opener: HTMLButtonElement; other: HTMLButtonElement }> {
+async function formWith(property: object, beforeRender?: 'click' | 'focus'): Promise<{ form: LyraToolParamForm; opener: HTMLButtonElement; other: HTMLButtonElement }> {
   const root = await fixture<HTMLDivElement>(html`<div><button id="opener">Edit</button><button id="other">Other</button></div>`);
   const form = document.createElement('lr-tool-param-form');
   form.schema = { type: 'object', properties: { field: property } } as LyraToolParamForm['schema'];
+  if (beforeRender) await focusByKeyboard(root.querySelector<HTMLButtonElement>('#opener')!);
   root.append(form);
+  if (beforeRender) form[beforeRender]();
   await twoFrames();
   return { form, opener: root.querySelector('#opener')!, other: root.querySelector('#other')! };
 }
@@ -39,14 +41,17 @@ it('moves focus into a number field that registers after click() asked for it', 
 });
 
 it('leaves focus where the user moved it while the field was loading', async () => {
-  const { form, opener, other } = await formWith({ type: 'string', enum: ['a', 'b'] });
+  const property = { type: 'string', enum: ['a', 'b'] };
+  const clicked = await formWith(property, 'click');
+  const focused = await formWith(property, 'focus');
+  const { form, opener, other } = await formWith(property);
   const field = form.shadowRoot!.querySelector('lr-select')!;
   expect(field.matches(':defined')).to.equal(false);
   await focusByKeyboard(opener);
   form.click();
   await focusByKeyboard(other);
   releaseSelect();
-  await form.updateComplete;
+  await Promise.all([form.updateComplete, clicked.form.updateComplete, focused.form.updateComplete]);
   await twoFrames();
   expect(field.matches(':defined')).to.equal(true);
   expect(document.activeElement === other).to.equal(true);

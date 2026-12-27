@@ -14,7 +14,7 @@
 - `lr-agent-workspace`: a message with only `text` renders as it streams while its `status` is `'streaming'`; with the core entry, streaming text parts do too.
 - `lr-comment-thread`: focus and an open edit stay on their comment when another comment or reaction arrives before it.
 - `lr-chat-viewport`: a scroll up with the keyboard stops following also while an answer is streaming.
-- `lr-markdown`: changing options during streaming no longer shows old blocks above the new ones. Fence renderers whose module did not load report `lr-render-error` and are tried again with new content or renderers.
+- `lr-markdown`: changing options during streaming no longer shows old blocks above the new ones. Fence renderers whose module did not load report `lr-render-error` and are tried again with new content, with new renderers and when the element is inserted again, also when another view has loaded the module in the meantime.
 - `lr-message-parts`: a part renderer that did not load is tried again when a new part arrives, and server-rendered parts stay in place during hydration.
 - `lr-virtual-list`: a row with its own key no longer takes over the content elements of a row that scrolled away, so an open `<details>` or a typed value cannot appear in another row.
 - `lr-virtual-list`: a `ref()` or async directive in a row with its own key is told when the row scrolls away. `lr-page-rail` releases the thumbnail of such a page again.

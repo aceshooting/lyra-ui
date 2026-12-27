@@ -54,7 +54,6 @@ import {
 import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
 import { renderLoadNotice } from '../../../internal/load-notice.js';
 import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rubricKeysLimit, LYRA_DEFAULT_rubricSkip, LYRA_DEFAULT_rubricSubmit, LYRA_DEFAULT_rubricSubmitAndNext } from '../../../internal/default-strings/forms.generated.js';
@@ -1114,8 +1113,7 @@ export class LyraRubricForm extends FormAssociated(
   /** Forwards host clicks to the first field with a focusable control, so programmatic and `<label>`-driven
    *  interactions target the active rubric field. */
   override click(): void {
-    if (isLiveDisabled(this) || deferClick(this)) return;
-    this.focusFirstControl();
+    if (!isLiveDisabled(this)) this.focus();
   }
 
   private readonly description = new HostDescriptionController(this,

@@ -202,11 +202,21 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
       setMarkdownRuntimeLoadersForTest({ fenceController: () => Promise.resolve(real) });
       return { el, errors };
     };
-    for (const recover of [
-      (el: LyraMarkdownCore) => { el.fenceRenderers = { demo: () => html`<b>drawn</b>` }; },
-      (el: LyraMarkdownCore) => { el.content = '```demo\ntwo\n```'; },
-    ]) {
+    const assign = (el: LyraMarkdownCore): void => { el.fenceRenderers = { demo: () => html`<b>drawn</b>` }; };
+    const move = (el: LyraMarkdownCore): void => { const parent = el.parentElement!; el.remove(); parent.append(el); };
+    // `warm`: another view has loaded the module since.
+    for (const [warm, recover] of [
+      [false, assign],
+      [false, (el: LyraMarkdownCore) => { el.content = '```demo\ntwo\n```'; }],
+      [false, move],
+      [true, assign],
+      [true, move],
+    ] as const) {
       const { el, errors } = await mount();
+      if (warm) {
+        const other = await mountCore({ content: el.content, fenceRenderers: el.fenceRenderers });
+        await waitUntil(() => rootOf(other).querySelector('[data-lr-fence-output]') !== null, 'the other view renders its fence');
+      }
       expect(errors.length).to.equal(1);
       recover(el);
       await waitUntil(() => rootOf(el).querySelector('[data-lr-fence-output]') !== null, 'the fence renders after the recovery');

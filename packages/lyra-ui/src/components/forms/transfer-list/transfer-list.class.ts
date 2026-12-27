@@ -78,7 +78,6 @@ import {
 } from './transfer-list-model.js';
 import { renderTransferActions, renderTransferPane } from './transfer-list-render.js';
 import { styles } from './transfer-list.styles.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxGroupRequired, LYRA_DEFAULT_transferListActions, LYRA_DEFAULT_transferListAvailable, LYRA_DEFAULT_transferListCountSelected, LYRA_DEFAULT_transferListLabel, LYRA_DEFAULT_transferListMoveAll, LYRA_DEFAULT_transferListMoveSelected, LYRA_DEFAULT_transferListMoved, LYRA_DEFAULT_transferListReorderActions, LYRA_DEFAULT_transferListReordered, LYRA_DEFAULT_transferListSearchAvailable, LYRA_DEFAULT_transferListSearchPlaceholder, LYRA_DEFAULT_transferListSearchSelected, LYRA_DEFAULT_transferListSelectAllAvailable, LYRA_DEFAULT_transferListSelectAllSelected, LYRA_DEFAULT_transferListSelected } from '../../../internal/default-strings/forms.generated.js';
@@ -462,8 +461,7 @@ export class LyraTransferList extends FormAssociated(
 
   /** Forwards host clicks to the primary interactive element unless disabled. */
   override click(): void {
-    if (isLiveDisabled(this) || deferClick(this)) return;
-    this.primaryFocusTarget()?.focus();
+    if (!isLiveDisabled(this)) this.focus();
   }
 
   override connectedCallback(): void {

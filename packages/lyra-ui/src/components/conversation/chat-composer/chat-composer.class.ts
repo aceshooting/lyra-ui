@@ -50,7 +50,6 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { HostDescription } from '../../../internal/host-description.js';
-import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
@@ -515,7 +514,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   /** Focuses the primary textarea, matching activation of the wrapped native control. */
   override click(): void {
-    if (!isLiveDisabled(this) && !deferClick(this)) this.textareaEl?.focus();
+    if (!isLiveDisabled(this)) this.focus();
   }
 
   /** Selects all text in the native textarea. */
