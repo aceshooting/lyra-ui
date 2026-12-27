@@ -433,3 +433,41 @@ it('reflects without-legend and omits marker-legend while keeping marker ticks a
   expect(el.hasAttribute('without-legend')).to.equal(false);
   expect(part(el, 'marker-legend') !== null).to.equal(true);
 });
+
+it('shows the values of both scale ends in a wide bar when their range is a sliver', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    for (const values of [[1, 999], [999, 1], [1, 500, 499], [499, 500, 1], [1, 400, 400, 199], [1, 998, 1]]) {
+      const el = await fixture<LyraCategoryBar>(html`<lr-category-bar dir=${dir} style="inline-size:600px" with-labels
+        .values=${values}></lr-category-bar>`);
+      const message = `${dir} ${values.join(',')}`;
+      const labels = parts(el, 'range-label');
+      const row = part(el, 'labels')!.getBoundingClientRect();
+      const span = (node: Element) => {
+        const rect = node.getBoundingClientRect();
+        return dir === 'ltr' ? [rect.left - row.left, rect.right - row.left] : [row.right - rect.right, row.right - rect.left];
+      };
+      expect(labels.map(text), message).to.deep.equal([...values.map((_, index) =>
+        String(values.slice(0, index).reduce((sum, value) => sum + value, 0))), '1,000']);
+      for (const end of [labels[0]!, labels[labels.length - 1]!]) {
+        const content = document.createRange();
+        content.selectNodeContents(end);
+        const [start, stop] = span(end);
+        expect(content.getBoundingClientRect().width, message).to.be.greaterThan(4);
+        expect(stop! - start! + 0.5, message).to.be.at.least(content.getBoundingClientRect().width);
+      }
+      for (let index = 1; index < labels.length; index += 1) {
+        expect(span(labels[index]!)[0], `${message}: label ${index}`).to.be.at.least(span(labels[index - 1]!)[1]! - 0.5);
+      }
+      expect(span(labels[labels.length - 1]!)[1], message).to.be.at.most(600.5);
+    }
+  }
+});
+
+it('keeps the later boundary values in place beside a widened first value', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar style="inline-size:600px" with-labels
+    .values=${[1, 399, 300, 300]}></lr-category-bar>`);
+  const left = part(el, 'labels')!.getBoundingClientRect().left;
+  const labels = parts(el, 'range-label');
+  expect(labels[2]!.getBoundingClientRect().left - left).to.be.closeTo(240, 1);
+  expect(labels[3]!.getBoundingClientRect().left - left).to.be.closeTo(420, 1);
+});

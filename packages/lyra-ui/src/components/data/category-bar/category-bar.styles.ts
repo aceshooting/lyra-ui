@@ -94,25 +94,51 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
   }
 
-  [part='range-label'] {
-    flex: none;
+  [part='range-label'],
+  .last-range {
+    flex: 0 var(--_lr-category-bar-label-shrink, 1) auto;
     inline-size: var(--_lr-category-bar-label-inline-size, auto);
     min-inline-size: 0;
+  }
+
+  .last-range {
+    display: flex;
+  }
+
+  [part='range-label'] {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     text-align: start;
   }
 
-  /* The end value follows the last range's start value in flow and is never wider than that
-     range, so only that start value gives way: it truncates before the end value instead of under
-     it, and earlier boundary values keep their positions. */
-  [part='range-label']:nth-last-child(2) {
-    flex: 0 1 var(--_lr-category-bar-label-inline-size, auto);
+  /* The last start value gives way to the end value behind it. */
+  .last-range > [part='range-label'] {
+    flex: 1 1 0;
+    inline-size: 0;
   }
 
-  [part='range-label'][data-end] {
-    max-inline-size: var(--_lr-category-bar-end-label-max-size, none);
+  /* The two ends of the scale keep their whole value, up to just under half of the bar each. */
+  [part='range-label'][data-start],
+  .last-range > [part='range-label'][data-end],
+  .last-range {
+    min-inline-size: min-content;
+  }
+
+  .last-range > [part='range-label'][data-end] {
+    flex: none;
+    inline-size: auto;
+  }
+
+  [part='range-label'][data-start] {
+    padding-inline-end: var(--lr-space-2xs);
+  }
+
+  .value {
+    display: block;
+    max-inline-size: 45cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   [part='empty'] {
@@ -130,18 +156,22 @@ export const styles = css`
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: var(--lr-space-xs);
     }
-    [part='range-label']:not(:first-child):not([data-end]) {
+    .last-range {
+      display: contents;
+    }
+    [part='range-label']:not([data-start], [data-end]) {
       position: absolute;
       visibility: hidden;
     }
-    [part='range-label']:first-child,
-    [part='range-label'][data-end] {
-      position: static;
+    [part='labels'] [part='range-label']:is([data-start], [data-end]) {
       inline-size: auto;
-      text-overflow: ellipsis;
+      min-inline-size: 0;
+      padding: 0;
+    }
+    .value {
+      max-inline-size: none;
     }
     [part='range-label'][data-end] {
-      max-inline-size: none;
       text-align: end;
     }
   }

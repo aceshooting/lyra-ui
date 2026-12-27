@@ -2,6 +2,8 @@ import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-gauge.js';
 import type { LyraGauge, LyraGaugeThreshold } from '../../lr-gauge.js';
 import type { LyraProgressVariant } from '../../lr-progress-bar.js';
+import { contrastRatio } from '../../../../test/color-contrast.js';
+import { resolvedColorIn } from '../../../../test/shadow-style.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 
 async function fillStroke(el: LyraGauge): Promise<string> {
@@ -94,7 +96,8 @@ it('keeps a distinct two-tone hatch in forced colors', async () => {
  *  with this reference by both sides defaulting to the same unwired color. */
 async function toneStroke(variant: LyraProgressVariant): Promise<string> {
   const reference = (await fixture(html`<lr-gauge></lr-gauge>`)) as LyraGauge;
-  reference.style.setProperty('--lr-gauge-fill', `var(--lr-color-${variant})`);
+  // The shared neutral color is the loud fill, which is the brand color in the default look.
+  reference.style.setProperty('--lr-gauge-fill', `var(--lr-color-${variant === 'neutral' ? 'neutral-on-normal' : variant})`);
   return fillStroke(reference);
 }
 
@@ -1194,5 +1197,41 @@ describe('reflected variant and shape normalization', () => {
     expect(el.getAttribute('data-effective-variant')).to.equal('brand');
     expect(el.shape).to.equal('radial');
     expect(el.getAttribute('shape')).to.equal('radial');
+  });
+});
+
+describe('neutral fill', () => {
+  for (const mode of ['light', 'dark'] as const) {
+    it(`differs from the brand and has contrast to the track and the surface in ${mode} mode`, async () => {
+      for (const shape of ['radial', 'ring', 'linear'] as const) {
+        const root = await fixture<HTMLElement>(html`<div>
+          <lr-gauge data-lr-mode=${mode} shape=${shape} variant="neutral" value="50"></lr-gauge>
+          <lr-gauge data-lr-mode=${mode} shape=${shape} variant="brand" value="50"></lr-gauge>
+        </div>`);
+        const [neutral, brand] = [...root.querySelectorAll<LyraGauge>('lr-gauge')];
+        const fill = await fillStroke(neutral!);
+        expect(fill).to.not.equal(await fillStroke(brand!));
+        const track = getComputedStyle(neutral!.shadowRoot!.querySelector('[part="track"]')!).stroke;
+        expect(contrastRatio(fill, track), 'track').to.be.at.least(3);
+        expect(contrastRatio(fill, resolvedColorIn(neutral!.shadowRoot!, 'var(--lr-color-surface)')), 'surface').to.be.at.least(3);
+      }
+    });
+  }
+
+  it('takes back the brand-like fill through its own property', async () => {
+    const el = await fixture<LyraGauge>(html`<lr-gauge variant="neutral" value="50"
+      style="--lr-gauge-neutral-fill: var(--lr-color-neutral)"></lr-gauge>`);
+    expect(await fillStroke(el)).to.equal(resolvedColorIn(el.shadowRoot!, 'var(--lr-color-neutral)'));
+  });
+
+  it('uses the system highlight color in forced colors', async () => {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const el = await fixture<LyraGauge>(html`<lr-gauge variant="neutral" value="50"></lr-gauge>`);
+      expect(await fillStroke(el)).to.equal(resolvedColorIn(el.shadowRoot!, 'Highlight'));
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

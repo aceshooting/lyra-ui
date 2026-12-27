@@ -52,3 +52,7 @@
 - `lr-dashboard-grid`: a cell press or resize that does not hold the pointer ends when the window loses focus.
 - Rows with a `NaN` key keep their elements when the list around them renders again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` also sizes `lr-time-input`, `lr-date-time-input`, `lr-period-picker`, `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select`, `lr-voice-picker` and `lr-otp-input` in a custom filter.
+- `lr-stepper`: `aria-labelledby` on the element names the step list, or the group or navigation landmark around `lr-step` children.
+- `lr-activity-feed`: when a new `renderText`, a new `virtualizeAt` or `requestUpdate()` removes the focused link or button of an entry, focus moves to the header instead of leaving the feed.
+- `lr-message-parts`: Retry and Resume buttons that would have the same accessible name also get their position, such as "(1 of 2)".
+- `lr-number-ticker`: a ticker that starts with `value` equal to `start-value` announces the next change. A `value` that changes together with `restart()` is announced too.

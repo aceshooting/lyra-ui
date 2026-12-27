@@ -79,9 +79,9 @@ function orderedMax(min: number | undefined, max: number | undefined): number | 
  * never changes the rounded text, so `lr-finish` arrives when the number visibly stops. An
  * overshooting easing settles the first time its text reaches the final value. A `value` change
  * during a count is not a settle: the count continues from the number shown to the new value. Assistive technology never hears the animation: the counting text is `aria-hidden` and the
- * final value is present in visually hidden text from the start. A later `value` change after the
- * first count is announced once, politely, through the shared light-DOM live region. It renders its
- * start value during SSR and counts after hydration, once it is on screen.
+ * final value is present in visually hidden text from the start. The first count to the initial
+ * value is silent; every `value` change after it is announced once, politely, through the shared
+ * light-DOM live region, also when the ticker started on its value and had nothing to count. It renders its start value during SSR and counts after hydration, once it is on screen.
  *
  * @customElement lr-number-ticker
  * @csspart base - The container around the displayed number.
@@ -156,7 +156,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   private animation?: Animation;
   private readonly frame = new OwnedFrame(this);
   private readonly delayTimer = new OwnedTimeout(this);
-  private hasCounted = false;
+  /** The value of the last settled run; a run that settles on another one is announced. */
+  private settledValue?: number;
   private run = 0;
   private numberFormatCache?: NumberFormatCacheEntry;
   private tickFormatCache?: TickFormatCache;
@@ -246,7 +247,6 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     this.run++;
     this.stop();
     this.tickFormatCache = undefined;
-    this.hasCounted = false;
     this.displayValue = null;
     this.pending = true;
     if (this.canStart) this.start();
@@ -366,8 +366,9 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     // A newer run started while rendering, or the element left the page.
     if (run !== this.run || !this.isConnected || this.animation || this.pending) return;
     // Announce before the event so a listener that changes the value cannot change what is spoken.
-    if (this.hasCounted) this.announcer.announcePolite(this.format(this.displayValue ?? 0));
-    if (this.value !== this.startValue) this.hasCounted = true;
+    const settled = this.displayValue ?? 0;
+    if (this.settledValue !== undefined && settled !== this.settledValue) this.announcer.announcePolite(this.format(settled));
+    this.settledValue = settled;
     this.emit('lr-finish', null);
   }
 

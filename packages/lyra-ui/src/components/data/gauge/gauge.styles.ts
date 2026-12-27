@@ -109,6 +109,13 @@ export const styles = css`
   :host([shape='linear']) [part='label'] {
     text-anchor: start;
   }
+  /* --lr-color-neutral is the loud fill, which is the brand colour in the default look. The
+     neutral foreground is grey-scale and keeps 3:1 against both the track and the surface; the
+     neutral border grey is too close to the track. */
+  :host([data-effective-variant='neutral']),
+  :host([data-effective-variant='neutral']) [part='fill'] {
+    --_lr-gauge-variant-fill: var(--lr-gauge-neutral-fill, var(--lr-color-neutral-on-normal));
+  }
   @media (forced-colors: active) {
     [part='track'] {
       stroke: GrayText;

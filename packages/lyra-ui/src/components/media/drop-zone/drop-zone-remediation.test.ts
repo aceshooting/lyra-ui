@@ -257,3 +257,52 @@ it('renders no template whitespace under white-space: pre, including the rejecti
   expect(el.shadowRoot!.querySelector('[part="rejection"]')).to.not.equal(null);
   expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
 });
+
+it('covers a region in a higher stacking context only from inside that context', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <lr-drop-zone for="stacked-region" style="--lr-drop-zone-overlay-z-index: 2147483647"></lr-drop-zone>
+    <div class="layer" style="position: fixed; inset: 0 auto auto 0; z-index: 5; inline-size: 200px; block-size: 120px">
+      <section id="stacked-region" style="block-size: 120px; background: white">Region</section>
+    </div>
+    <dialog style="inline-size: 200px; padding: 0"><section id="modal-region" style="block-size: 120px">Region</section></dialog>
+  </div>`);
+  const zone = root.querySelector<LyraDropZone>('lr-drop-zone')!;
+  const layer = root.querySelector<HTMLElement>('.layer')!;
+  const dialog = root.querySelector('dialog')!;
+  const overlay = () => zone.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
+  const covers = async (region: HTMLElement): Promise<boolean> => {
+    zone.setAttribute('for', region.id);
+    await zone.updateComplete;
+    dragFiles(region, 'dragenter', [new File(['x'], 'x.txt', { type: 'text/plain' })]);
+    await zone.updateComplete;
+    expect(overlay().hidden, region.id).to.equal(false);
+    // Hit testing follows paint order once the overlay takes part in it.
+    overlay().style.pointerEvents = 'auto';
+    const rect = region.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + 40, rect.top + 40);
+    overlay().style.pointerEvents = '';
+    dragFiles(region, 'drop', []);
+    await zone.updateComplete;
+    return hit === zone;
+  };
+  const stacked = root.querySelector<HTMLElement>('#stacked-region')!;
+  const modal = root.querySelector<HTMLElement>('#modal-region')!;
+  root.style.isolation = 'isolate';
+  zone.style.setProperty('--lr-drop-zone-overlay-z-index', '1');
+  expect(await covers(stacked), 'below a higher layer').to.equal(false);
+  layer.append(zone);
+  await zone.updateComplete;
+  expect(await covers(stacked), 'inside that layer').to.equal(true);
+
+  root.append(zone);
+  zone.style.setProperty('--lr-drop-zone-overlay-z-index', '2147483647');
+  dialog.showModal();
+  try {
+    expect(await covers(modal), 'behind a modal dialog at any z-index').to.equal(false);
+    dialog.append(zone);
+    await zone.updateComplete;
+    expect(await covers(modal), 'inside the dialog').to.equal(true);
+  } finally {
+    dialog.close();
+  }
+});

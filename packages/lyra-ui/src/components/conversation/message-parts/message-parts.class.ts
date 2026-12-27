@@ -59,7 +59,7 @@ import { styles } from './message-parts.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_messagePartError, LYRA_DEFAULT_messagePartRetry, LYRA_DEFAULT_messagePartsLabel, LYRA_DEFAULT_messagePartsWindowNotice, LYRA_DEFAULT_streamInterrupted, LYRA_DEFAULT_streamResume } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /**
@@ -280,6 +280,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     conversationActionWithTitle: LYRA_DEFAULT_conversationActionWithTitle,
     envListValueHidden: LYRA_DEFAULT_envListValueHidden,
     fileTypeAudio: LYRA_DEFAULT_fileTypeAudio,
+    flowItemAnnouncement: LYRA_DEFAULT_flowItemAnnouncement,
     loading: LYRA_DEFAULT_loading,
     messagePartError: LYRA_DEFAULT_messagePartError,
     messagePartRetry: LYRA_DEFAULT_messagePartRetry,
@@ -819,17 +820,14 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           : nothing}${part.transcript ? html`<p part="audio-transcript" id=${transcriptId}>${part.transcript}</p>` : nothing}`;
       }
       case 'error': {
-        const message = normalizeLabel(part.message) ?? this.localize('messagePartError');
+        const message = this.errorMessage(part);
         if (part.retryable && !this.rendererReady('button')) return html`<span>${message}</span> ${this.rendererFallback('button')}`;
         return html`<span>${message}</span> ${part.retryable
             ? html`<lr-button
                 part="retry"
                 size="s"
                 variant="neutral"
-                aria-label=${this.localize('conversationActionWithTitle', undefined, {
-                  action: this.localize('messagePartRetry'),
-                  title: message,
-                })}
+                aria-label=${this.actionNames.get(`retry ${part.id}`) ?? nothing}
                 .strings=${this.strings}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestRetry(part)}
@@ -838,6 +836,52 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
             : nothing}`;
       }
     }
+  }
+
+  private errorMessage(part: Extract<MessagePart, { type: 'error' }>): string {
+    return normalizeLabel(part.message) ?? this.localize('messagePartError');
+  }
+
+  /** Accessible names of the built-in retry and resume buttons, by action and part id. A resume
+   *  button without an entry is named by its own text. */
+  private actionNames: ReadonlyMap<string, string> = new Map();
+
+  /** Names each button after its action and message; equal names also get their position among
+   *  the buttons that share them. */
+  private resolveActionNames(
+    parts: readonly MessagePart[],
+    custom: ReadonlyMap<string, unknown>,
+    pairing?: ToolPairing,
+  ): ReadonlyMap<string, string> {
+    const names = new Map<string, string>();
+    const sharing = new Map<string, string[]>();
+    const add = (key: string, action: string, title: string | undefined): void => {
+      const name = title === undefined
+        ? action
+        : this.localize('conversationActionWithTitle', undefined, { action, title });
+      if (title !== undefined) names.set(key, name);
+      // Accessible names ignore repeated white space, so names that differ only in it are equal.
+      const spoken = name.replace(/\s+/g, ' ');
+      const keys = sharing.get(spoken);
+      if (keys) keys.push(key);
+      else sharing.set(spoken, [key]);
+    };
+    for (const part of parts) {
+      if (custom.has(part.id) || pairing?.folded.has(part.id)) continue;
+      if (part.type === 'reasoning' && this.withoutReasoning) continue;
+      if (part.type === 'error' && part.retryable)
+        add(`retry ${part.id}`, this.localize('messagePartRetry'), this.errorMessage(part));
+      if (part.state === 'interrupted' && part.interruption?.resumable === true)
+        add(`resume ${part.id}`, this.localize('streamResume'), normalizeLabel(part.interruption.reason));
+    }
+    const number = getNumberFormat(this.effectiveLocale);
+    for (const [item, keys] of sharing) {
+      if (keys.length < 2) continue;
+      keys.forEach((key, index) => names.set(key, this.localize('flowItemAnnouncement', undefined, {
+        item, index: number.format(index + 1), total: number.format(keys.length),
+      })));
+    }
+    return names;
   }
 
   private requestRetry(part: MessagePart): void {
@@ -865,9 +909,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (part.interruption?.resumable === true) {
       resume = this.rendererReady('button')
         ? html`<lr-button class="resume" exportparts="base:resume" size="s" variant="neutral" type="button"
-            wrap aria-label=${reason
-              ? this.localize('conversationActionWithTitle', undefined, { action: this.localize('streamResume'), title: reason })
-              : nothing}
+            wrap aria-label=${this.actionNames.get(`resume ${part.id}`) ?? nothing}
             .strings=${this.strings}
             ?disabled=${this.disabled} @click=${() => this.requestResume(part)}>${this.localize('streamResume')}</lr-button>`
         : this.rendererFallback('button');
@@ -909,6 +951,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       });
     }
     const pairing = this.toolDisplay === 'block' ? this.pairTools(parts, custom) : undefined;
+    this.actionNames = this.resolveActionNames(parts, custom, pairing);
     return html`<div part="base" role="group" aria-label=${label}>
       ${omitted ? html`<p part="window-notice" data-omitted=${omitted}>${this.windowNotice}</p>` : nothing}
       ${repeat(

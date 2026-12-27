@@ -501,7 +501,12 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     if (changed.has('expanded') && changed.get('expanded') === true && !this.expanded) {
       this.repairFocusOnCollapse();
     }
-    if (changed.has('entries')) {
+    if (
+      changed.has('entries') ||
+      changed.has('renderText') ||
+      changed.has('virtualizeAt') ||
+      this.explicitRowRefresh
+    ) {
       this.captureEntryFocusRepair();
     }
   }
@@ -571,7 +576,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       this.scrollToLatest();
     }
 
-    if (changed.has('entries') && this.pendingEntryFocusRepair) {
+    if (this.pendingEntryFocusRepair) {
       this.settleEntryFocusRepair();
     }
   }
@@ -610,7 +615,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   }
 
   /**
-   * Captures a possible focus repair before an `entries` change re-renders. Unlike collapsing,
+   * Captures a possible focus repair before an update that can replace row content. Unlike collapsing,
    * whether repair is actually needed depends on whether the *specific* row that held focus
    * survives the render -- appending a new live entry must never steal focus from an unrelated,
    * still-present control. `settleEntryFocusRepair()` (`updated()`) resolves that once the render

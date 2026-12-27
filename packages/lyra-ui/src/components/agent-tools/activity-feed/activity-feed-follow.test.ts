@@ -512,6 +512,53 @@ describe('focus repair', () => {
     expect(el.shadowRoot!.activeElement === header).to.be.true;
   });
 
+  for (const virtualizeAt of [1000, 0]) {
+    const mode = virtualizeAt === 0 ? 'virtualized' : 'plain';
+    const mount = async (renderText: LyraActivityFeed['renderText']) => {
+      const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed expanded virtualize-at=${virtualizeAt}
+        .entries=${makeEntries(3)} .renderText=${renderText}></lr-activity-feed>`);
+      await settle(el);
+      const target = entryRoot(el).querySelectorAll<HTMLButtonElement>('[part="entry"] button')[1]!;
+      target.focus();
+      expect(entryRoot(el).activeElement === target).to.be.true;
+      return { el, target };
+    };
+    const headerFocused = (el: LyraActivityFeed) =>
+      el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="header"]');
+
+    it(`moves focus to the header when a new renderText drops the focused control (${mode})`, async () => {
+      const { el } = await mount(buttonPerEntry);
+      el.renderText = (entry) => html`<span>${entry.text}</span>`;
+      await settle(el);
+      expect(headerFocused(el)).to.be.true;
+    });
+
+    it(`moves focus to the header when a requested update drops the focused control (${mode})`, async () => {
+      let actions = true;
+      const { el } = await mount((entry) => (actions ? buttonPerEntry(entry) : html`<span>${entry.text}</span>`));
+      actions = false;
+      el.requestUpdate();
+      await settle(el);
+      expect(headerFocused(el)).to.be.true;
+    });
+
+    it(`keeps focus on a control that a new renderText still renders (${mode})`, async () => {
+      const { el, target } = await mount(buttonPerEntry);
+      el.renderText = (entry) => buttonPerEntry(entry);
+      await settle(el);
+      expect(entryRoot(el).activeElement === target).to.be.true;
+    });
+  }
+
+  it('moves focus to the header when virtualize-at rebuilds the rows around the focused control', async () => {
+    const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed expanded
+      .entries=${makeEntries(3)} .renderText=${buttonPerEntry}></lr-activity-feed>`);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="entry"] button')!.focus();
+    el.virtualizeAt = 0;
+    await settle(el);
+    expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="header"]')).to.be.true;
+  });
+
   it('does not move focus away from an unaffected focused entry when a new entry is appended', async () => {
     const entries = makeEntries(2);
     const el = (await fixture(

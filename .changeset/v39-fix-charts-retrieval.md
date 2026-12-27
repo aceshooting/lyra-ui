@@ -42,3 +42,5 @@
 - `lr-graph`: a `graphSource` assigned together with its own `sourcePageNumber` and `sourcePageSize` after the last source was cleared starts at that page, also before the source code has loaded.
 - `lr-knowledge-graph-explorer` and `lr-graph`: a `sourcePageNumber` assigned before the source code has loaded is kept, also in the markup of the explorer. A new search or type filter starts at page 1.
 - `lr-knowledge-graph-explorer`: moving the element in the page keeps its `sourcePageNumber`. A source, page size, search or type filter that changed meanwhile still starts at page 1.
+- `lr-category-bar`: the first and last value of the scale stay readable in a wide bar when their range is very narrow.
+- Nested metadata in Hebrew or Arabic, for example in `lr-entity-card`, keeps the signs of a value such as C++ on the right side.

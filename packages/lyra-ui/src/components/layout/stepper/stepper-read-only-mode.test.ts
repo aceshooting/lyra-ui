@@ -852,3 +852,56 @@ describe("lr-stepper read-only mode", () => {
     }
   });
 });
+
+describe("lr-stepper host aria-labelledby reflection", () => {
+  type Named = HTMLElement & { ariaLabelledByElements?: Element[] | null };
+  const names = (owner: Named, id: string): boolean =>
+    Reflect.has(owner, "ariaLabelledByElements")
+      ? (owner.ariaLabelledByElements ?? []).some((element) => element.id === id)
+      : (owner.getAttribute("aria-labelledby") ?? "").includes(id);
+
+  it("names the list, follows later changes and a reconnect", async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <h2 id="checkout-heading">Checkout</h2>
+      <h2 id="other-heading">Returns</h2>
+      <lr-stepper aria-labelledby="checkout-heading" .steps=${steps()}></lr-stepper>
+    </div>`);
+    const stepper = root.querySelector("lr-stepper") as LyraStepper;
+    await stepper.updateComplete;
+    const list = () => stepper.shadowRoot!.querySelector<Named>('[role="list"]')!;
+    expect(names(list(), "checkout-heading")).to.equal(true);
+    await expect(stepper).to.be.accessible();
+
+    stepper.setAttribute("aria-labelledby", "other-heading");
+    await stepper.updateComplete;
+    expect(names(list(), "other-heading")).to.equal(true);
+    expect(names(list(), "checkout-heading")).to.equal(false);
+
+    stepper.remove();
+    expect(names(list(), "other-heading")).to.equal(false);
+    root.append(stepper);
+    await stepper.updateComplete;
+    expect(names(list(), "other-heading")).to.equal(true);
+
+    stepper.removeAttribute("aria-labelledby");
+    await stepper.updateComplete;
+    expect(names(list(), "other-heading")).to.equal(false);
+  });
+
+  it("names the group or navigation landmark around lr-step children", async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <h2 id="child-heading">Checkout</h2>
+      <lr-stepper aria-labelledby="child-heading"><lr-step label="A"></lr-step><lr-step label="B"></lr-step></lr-stepper>
+    </div>`);
+    const stepper = root.querySelector("lr-stepper") as LyraStepper;
+    await stepper.updateComplete;
+    const owner = () => stepper.shadowRoot!.querySelector<Named>('[part="stepper"]')!;
+    expect(owner().localName).to.equal("div");
+    expect(names(owner(), "child-heading")).to.equal(true);
+    expect(names(stepper.shadowRoot!.querySelector<Named>('[role="list"]')!, "child-heading")).to.equal(false);
+    stepper.clickable = true;
+    await stepper.updateComplete;
+    expect(owner().localName).to.equal("nav");
+    expect(names(owner(), "child-heading")).to.equal(true);
+  });
+});

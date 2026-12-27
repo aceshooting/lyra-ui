@@ -1,6 +1,6 @@
 ## `lr-message-parts`
 
-Set `label` to name the message-part group. A non-empty host `aria-label` takes precedence (whitespace-only values fall through to `label`; an explicit empty value suppresses the default name). `.strings` forwards to built-in composed children. When `max-rendered-parts` hides earlier parts, `::part(window-notice)` displays a localized count and exposes the number in `data-omitted`. The Resume control accepts the shared `--lr-button-*` tokens and exposes the operable button through `::part(resume)`.
+Set `label` to name the message-part group. A non-empty host `aria-label` takes precedence (whitespace-only values fall through to `label`; an explicit empty value suppresses the default name). Retry and Resume buttons whose names would be equal also get their position, such as "(1 of 2)". `.strings` forwards to built-in composed children. When `max-rendered-parts` hides earlier parts, `::part(window-notice)` displays a localized count and exposes the number in `data-omitted`. The Resume control accepts the shared `--lr-button-*` tokens and exposes the operable button through `::part(resume)`.
 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.

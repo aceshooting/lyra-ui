@@ -1,6 +1,11 @@
+import { autoIsolate } from '../../internal/bidi.js';
 import { getListFormat, getNumberFormat } from '../../internal/intl-cache.js';
 import { finiteNumber } from '../../internal/numbers.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../internal/data-descriptors.js';
+
+// Letters of the right-to-left scripts, their presentation forms, and the right-to-left marks.
+const ANY_RIGHT_TO_LEFT =
+  /[\u061c\u200f\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
 
 export interface BoundedRetrievalValueFormatOptions {
   readonly locale: string;
@@ -18,10 +23,25 @@ export interface BoundedRetrievalValueFormatOptions {
  * The localized sentinels are supplied by the component so this utility stays independent from a
  * particular element's string slice. The path-local seen set rejects cycles while still allowing
  * the same acyclic object to appear in two sibling positions.
+ *
+ * Nested keys and values are isolated from each other when right-to-left text occurs, so that the
+ * signs of a value such as `C++` stay on its own side. Other text gets no invisible characters, and
+ * neither do numbers, which `Intl` already marks where a locale needs it.
  */
 export function formatBoundedRetrievalValue(
   value: unknown,
   options: BoundedRetrievalValueFormatOptions
+): string {
+  const plain = formatValue(value, options, (text) => text);
+  return ANY_RIGHT_TO_LEFT.test(plain)
+    ? formatValue(value, options, (text) => (text ? autoIsolate(text) : text))
+    : plain;
+}
+
+function formatValue(
+  value: unknown,
+  options: BoundedRetrievalValueFormatOptions,
+  isolate: (text: string) => string,
 ): string {
   const maxDepth = options.maxDepth ?? 6;
   const maxEntries = options.maxEntries ?? 32;
@@ -36,6 +56,11 @@ export function formatBoundedRetrievalValue(
     value.length > maxStringLength
       ? `${value.slice(0, maxStringLength)}${options.truncated}`
       : value;
+
+  const isolated = (current: unknown, depth: number): string => {
+    const text = format(current, depth);
+    return typeof current === 'number' || typeof current === 'bigint' ? text : isolate(text);
+  };
 
   const format = (current: unknown, depth: number): string => {
     if (remaining-- <= 0 || depth > maxDepth) return options.truncated;
@@ -61,7 +86,7 @@ export function formatBoundedRetrievalValue(
         for (let index = 0; index < count; index++) {
           const descriptor = getOwnDataDescriptor(current, String(index));
           items.push(descriptor === MISSING_OWN_DATA_DESCRIPTOR ? '' :
-            descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? options.invalid : format(descriptor.value, depth + 1));
+            descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? options.invalid : isolated(descriptor.value, depth + 1));
         }
         if (length > count) items.push(options.truncated);
         return listFormat.format(items);
@@ -85,7 +110,7 @@ export function formatBoundedRetrievalValue(
           : [boundedText(key), descriptor.value, false]);
       }
       const parts = entries.map(
-        ([key, item, unsafe]) => `${key}: ${unsafe ? options.invalid : format(item, depth + 1)}`
+        ([key, item, unsafe]) => `${isolate(key)}: ${unsafe ? options.invalid : isolated(item, depth + 1)}`
       );
       if (truncated) parts.push(options.truncated);
       return `{${parts.join(', ')}}`;

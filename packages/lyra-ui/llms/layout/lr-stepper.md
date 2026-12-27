@@ -2,7 +2,7 @@
 
 Read `omittedSteps` after assigning `steps` for the number of input positions beyond the 256-position limit.
 
-The host `aria-label`, the `accessibleLabel` property, and the `label` fallback name the inner role in that order.
+The host `aria-labelledby`, the host `aria-label`, the `accessibleLabel` property, and the `label` fallback name the inner role in that order.
 
 Ordered multi-step wizard/form navigation: an index/label per step, independent
 `pending`/`current`/`completed`/`error` progress plus disabled availability, and click-to-jump.

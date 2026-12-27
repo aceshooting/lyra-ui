@@ -229,6 +229,25 @@ export class LyraCategoryBar extends LyraElement {
     return `${Math.min(1, Math.max(0, value / total)) * 100}%`;
   }
 
+  /** The boundary values. The last range shares its width with the end value. The first value and
+   *  the end value stay whole on a range narrower than their text; the label next to the narrower one
+   *  gives up the missing width, so the other boundary values keep their places. */
+  private renderLabels(drawn: readonly ResolvedRange[], min: number, total: number): TemplateResult {
+    const last = drawn.length - 1;
+    const yielding = drawn[0]!.width <= drawn[last]!.width ? 1 : last - 1;
+    const size = (index: number) => ({
+      '--_lr-category-bar-label-inline-size': this.percent(drawn[index]!.width, total),
+      '--_lr-category-bar-label-shrink': index === yielding ? '1000' : '1',
+    });
+    const text = (index: number) => this.formatValue(drawn[index]!.start, 'tick');
+    const first = html`<span class="value">${text(0)}</span>`;
+    return html`<div part="labels" aria-hidden="true">${drawn.slice(0, -1).map((_, index) => html`<span
+      part="range-label" ?data-start=${index === 0} style=${styleMap(size(index))}>${index === 0 ? first : text(index)}</span>`)}<span
+      class="last-range" style=${styleMap(size(last))}><span part="range-label" ?data-start=${last === 0}
+      >${last === 0 ? first : text(last)}</span><span part="range-label" data-end
+      ><span class="value">${this.formatValue(min + total, 'tick')}</span></span></span></div>`;
+  }
+
   override render(): TemplateResult {
     const min = finiteNumber(this.min, 0);
     const ranges = this.resolveRanges(min);
@@ -271,16 +290,7 @@ export class LyraCategoryBar extends LyraElement {
         })}></span>`)}
       </div>
       ${this.withLabels
-        ? html`<div part="labels" aria-hidden="true">
-            ${drawn.map(
-              (range) => html`<span part="range-label" style=${styleMap({ '--_lr-category-bar-label-inline-size': this.percent(range.width, total) })}
-                >${this.formatValue(range.start, 'tick')}</span
-              >`,
-            )}
-            <span part="range-label" data-end style=${styleMap({
-              '--_lr-category-bar-end-label-max-size': this.percent(drawn[drawn.length - 1]!.width, total),
-            })}>${this.formatValue(min + total, 'tick')}</span>
-          </div>`
+        ? this.renderLabels(drawn, min, total)
         : nothing}
       ${!this.withoutLegend && comparisons.length ? html`<div part="marker-legend" aria-hidden="true">
         ${comparisons.map(point => html`<span class="legend-item"><i aria-hidden="true" style=${styleMap({

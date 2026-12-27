@@ -57,3 +57,37 @@ it('renders an accessor-backed entry as the invalid sentinel itself', async () =
   const el = await fixture<HTMLElement>(html`<div>${renderRetrievalMetadata(metadata, 'en', 'I'.repeat(300), 'More values')}</div>`);
   expect(el.querySelector('dd')?.textContent).to.equal('I'.repeat(300));
 });
+
+it('keeps the signs of nested values and keys beside them in right-to-left metadata', async () => {
+  const left = (root: HTMLElement, needle: string, offset: number): number => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf(needle);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at + offset);
+      range.setEnd(node, at + offset + 1);
+      return range.getBoundingClientRect().left;
+    }
+    throw new Error(`${needle} is not rendered`);
+  };
+  for (const [locale, value] of [
+    ['he', { 'שפה': 'C++' }],
+    ['ar', { 'لغات': ['C++', 'Rust'] }],
+    ['ar', ['C++', 'Rust']],
+    ['he', { 'C++': 'שפה' }],
+    ['en', { 'שפה': { name: 'C++' } }],
+  ] as const) {
+    const el = await fixture<HTMLElement>(html`<div dir="rtl" style="font: 16px sans-serif">${
+      renderRetrievalMetadata({ details: value }, locale, 'Invalid', 'More')}</div>`);
+    const cell = el.querySelector('dd')!;
+    expect(left(cell, 'C++', 1), JSON.stringify(value)).to.be.greaterThan(left(cell, 'C++', 0));
+    expect(left(cell, 'C++', 2), JSON.stringify(value)).to.be.greaterThan(left(cell, 'C++', 1));
+  }
+});
+
+it('adds no invisible characters to nested metadata without right-to-left text', async () => {
+  const el = await fixture<HTMLElement>(html`<div>${
+    renderRetrievalMetadata({ details: { language: 'C++', years: [1, 2] } }, 'en', 'Invalid', 'More')}</div>`);
+  expect(el.querySelector('dd')!.textContent).to.equal('{language: C++, years: 1 and 2}');
+});

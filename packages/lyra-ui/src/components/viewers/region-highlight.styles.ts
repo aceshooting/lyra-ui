@@ -64,8 +64,9 @@ export function regionHighlightStyles(
     [part="region-highlight"]:where([data-tone="danger"]) {
       ${colorVar}: var(${dangerToken}, var(--lr-color-danger));
     }
+    /* --lr-color-neutral is the loud fill, which is the brand colour in the default look. */
     [part="region-highlight"]:where([data-tone="neutral"]) {
-      ${colorVar}: var(${neutralToken}, var(--lr-color-neutral));
+      ${colorVar}: var(${neutralToken}, var(--lr-color-neutral-border-normal));
     }
     /* A border colour alone matched a warning-toned region and collapsed under forced colours, so
        the active region also gets a thick offset outline. */

@@ -1,6 +1,8 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { LyraNumberTicker } from './number-ticker.class.js';
 import '../../lr-number-ticker.js';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { twoFrames } from '../../../../test/frames.js';
 
 const shownText = (el: LyraNumberTicker): string => el.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim();
 const srText = (el: LyraNumberTicker): string | undefined =>
@@ -645,4 +647,38 @@ it('isolates formatted values in <bdi dir="auto"> with unicode-bidi: isolate und
   expect(getComputedStyle(liveValue).unicodeBidi).to.equal('isolate');
   expect(liveValue.querySelector('bdi')?.getAttribute('dir')).to.equal('auto');
   el.remove();
+});
+
+it('announces the first change when nothing counted on load, and stays silent for a count on load', async () => {
+  for (const duration of [0, 60]) {
+    const idle = await fixture<LyraNumberTicker>(
+      html`<lr-number-ticker eager start-value="70" value="70" duration=${duration}></lr-number-ticker>`);
+    await twoFrames();
+    expect(sinkTexts().includes('70')).to.equal(false);
+    const next = 7100 + duration;
+    idle.value = next;
+    await oneEvent(idle, 'lr-finish');
+    await waitUntil(() => sinkTexts().includes(new Intl.NumberFormat('en').format(next)), `change announced, duration ${duration}`);
+
+    const counted = 8200 + duration;
+    const loading = document.createElement('lr-number-ticker') as LyraNumberTicker;
+    Object.assign(loading, { eager: true, value: counted, duration });
+    idle.after(loading);
+    await oneEvent(loading, 'lr-finish');
+    await twoFrames();
+    expect(sinkTexts().includes(new Intl.NumberFormat('en').format(counted))).to.equal(false);
+  }
+});
+
+it('announces a value that changes with restart(), but not a plain replay', async () => {
+  const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="9301" duration="60"></lr-number-ticker>`);
+  await oneEvent(el, 'lr-finish');
+  el.restart();
+  await oneEvent(el, 'lr-finish');
+  await twoFrames();
+  expect(sinkTexts().includes('9,301')).to.equal(false);
+  el.value = 9302;
+  el.restart();
+  await oneEvent(el, 'lr-finish');
+  await waitUntil(() => sinkTexts().includes('9,302'), 'changed value announced');
 });

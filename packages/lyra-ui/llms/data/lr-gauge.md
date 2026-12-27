@@ -74,7 +74,7 @@ set), `label` (rendered only while `label` is non-empty), `threshold` (each thre
 entirely and falls back to the effective variant's shared semantic token —
 `--lr-color-brand` by default). Each variant also has its own scoped fill, read as the innermost
 fallback before the shared token so a consumer can retint one variant without `--lr-gauge-fill`'s
-uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-neutral)`),
+uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-neutral-on-normal)`),
 `--lr-gauge-brand-fill` (default `var(--lr-color-brand)`), `--lr-gauge-success-fill` (default
 `var(--lr-color-success)`), `--lr-gauge-warning-fill` (default `var(--lr-color-warning)`), and
 `--lr-gauge-danger-fill` (default `var(--lr-color-danger)`). `--lr-gauge-track-color` (default

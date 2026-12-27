@@ -38,7 +38,7 @@ import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js'
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { collectComposedFocusTargets, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
@@ -581,6 +581,20 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot?.querySelector<HTMLElement>('[part~="base"]') ?? null,
   );
+  /** The same for `aria-labelledby`, on the element that carries the name: the group or landmark
+   *  around `<lr-step>` children, otherwise the list. */
+  private hostLabel?: ResolvedAriaRelationshipLease;
+
+  private syncHostLabel(): void {
+    const target = this.renderRoot.querySelector<HTMLElement>('[part="stepper"], [part="base"]');
+    if (this.hostLabel) this.hostLabel.update(target);
+    else this.hostLabel = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
+  }
+
+  private releaseHostLabel(): void {
+    this.hostLabel?.release();
+    this.hostLabel = undefined;
+  }
 
   /** True while child mode is in effect: `<lr-step>` children and an empty `steps` array. */
   private get childMode(): boolean {
@@ -700,6 +714,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     // The server renders no light DOM, so a hydrating first render must reproduce that markup;
     // the child steps are read and projected right after it instead of before it.
     if (this.hasUpdated) {
+      this.syncHostLabel();
       this.syncChildStepsObserver();
       this.syncChildSteps();
       if (this.orientation === 'auto') this.scheduleAutoOrientationPass(false);
@@ -745,6 +760,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.releaseHostLabel();
     this.focusedChildStep = undefined;
     this.autoFontSize = undefined;
     this.autoGap = undefined;
@@ -761,7 +777,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     this.resetResizeObserver();
     this.unregisterInvokers();
     this.hostDescription.adopted();
-    if (this.isConnected && this.hasUpdated) this.syncChildStepsObserver();
+    this.releaseHostLabel();
+    if (this.isConnected && this.hasUpdated) {
+      this.syncHostLabel();
+      this.syncChildStepsObserver();
+    }
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -847,6 +867,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.isConnected) this.syncHostLabel();
     this.syncChildStepsObserver();
     if (this.childMode && this.isConnected) this.announcements.current('polite');
     else this.announcements.releaseChannel('polite');

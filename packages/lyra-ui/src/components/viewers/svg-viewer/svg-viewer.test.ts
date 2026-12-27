@@ -1,5 +1,7 @@
 import { twoFrames } from '../../../../test/frames.js';
-import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resolvedColorIn, resolvedInShadow } from '../../../../test/shadow-style.js';
+import { contrastRatio } from '../../../../test/color-contrast.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { PropertyValues } from 'lit';
 import '../../lr-svg-viewer.js';
@@ -896,7 +898,7 @@ describe('region highlights', () => {
         success: '--lr-color-success',
         warning: '--lr-color-warning',
         danger: '--lr-color-danger',
-        neutral: '--lr-color-neutral',
+        neutral: '--lr-color-neutral-border-normal',
       };
       for (const tone of tones) {
         const region = el.shadowRoot!.querySelector(`[data-id="${tone}"]`) as HTMLElement;
@@ -1108,4 +1110,44 @@ it('exposes a keyboard stop while the drawing overflows its capped body', async 
     await el.updateComplete;
     await waitUntil(() => !body.hasAttribute('tabindex'));
   } finally { window.fetch = original; }
+});
+
+for (const mode of ['light', 'dark'] as const) {
+  it(`paints a neutral highlight apart from an accent one, with contrast to the surface, in ${mode} mode`, async () => {
+    const el = await fixture<LyraSvgViewer>(html`<lr-svg-viewer data-lr-mode=${mode}></lr-svg-viewer>`);
+    const restore = fetchSvg('<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>');
+    try {
+      el.src = 'https://example.test/neutral.svg';
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="svg"]') !== null);
+      el.highlights = (['accent', 'neutral'] as const).map((tone, index) => ({
+        id: tone, tone, anchor: { kind: 'region', rect: { x: index * 40, y: 0, width: 20, height: 20 } },
+      }));
+      await el.updateComplete;
+      const color = (tone: string) =>
+        getComputedStyle(el.shadowRoot!.querySelector(`[part="region-highlight"][data-id="${tone}"]`)!).borderTopColor;
+      expect(color('neutral')).to.not.equal(color('accent'));
+      expect(contrastRatio(color('neutral'), resolvedColorIn(el.shadowRoot!, 'var(--lr-color-surface)'))).to.be.at.least(3);
+      el.style.setProperty('--lr-svg-viewer-highlight-neutral-color', 'var(--lr-color-neutral)');
+      await waitUntil(() => color('neutral') === resolvedColorIn(el.shadowRoot!, 'var(--lr-color-neutral)'), 'old color restored');
+    } finally {
+      restore();
+    }
+  });
+}
+
+it('keeps a neutral highlight visible in forced colors', async () => {
+  const restore = fetchSvg('<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>');
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraSvgViewer>(html`<lr-svg-viewer src="https://example.test/forced.svg"></lr-svg-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="svg"]') !== null);
+    el.highlights = [{ id: 'n', tone: 'neutral', anchor: { kind: 'region', rect: { x: 0, y: 0, width: 20, height: 20 } } }];
+    await el.updateComplete;
+    const border = getComputedStyle(el.shadowRoot!.querySelector('[part="region-highlight"]')!).borderTopColor;
+    expect(contrastRatio(border, resolvedColorIn(el.shadowRoot!, 'Canvas'))).to.be.at.least(3);
+  } finally {
+    await setForcedColors('none');
+    restore();
+  }
 });

@@ -1418,3 +1418,35 @@ it('keeps an image widget from loading its image with without-images', async () 
   el.withoutImages = false;
   await waitUntil(() => Boolean(card()?.querySelector('img')), 'image back');
 });
+
+it('gives the buttons of equal failures and interruptions different names', async () => {
+  const names = (el: LyraMessageParts, selector: string) =>
+    [...el.shadowRoot!.querySelectorAll(selector)].map((node) => node.getAttribute('aria-label'));
+  const failed = (id: string, message: string): MessagePart => ({ id, type: 'error', message, retryable: true });
+  const cut = (id: string, reason?: string): MessagePart =>
+    ({ id, type: 'text', text: id, state: 'interrupted', interruption: { resumable: true, reason } });
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain" .parts=${[
+    failed('e1', 'Timed out'), failed('e2', 'Quota used'), failed('e3', ' Timed  out '),
+    cut('i1'), cut('i2'), cut('i3', 'Offline'), cut('i4', 'Offline'), cut('i5', 'Closed'),
+    { id: 'e4', type: 'error', message: 'Timed out' },
+  ]}></lr-message-parts>`);
+  const [first, other, second] = names(el, '[part="retry"]');
+  expect(other).to.match(/: Quota used$/);
+  expect(first).to.match(/: Timed out \(1 of 2\)$/);
+  expect(second).to.match(/ \(2 of 2\)$/);
+  expect(names(el, '.resume')).to.deep.equal(['Resume (1 of 2)', 'Resume (2 of 2)',
+    'Resume: Offline (1 of 2)', 'Resume: Offline (2 of 2)', 'Resume: Closed']);
+  await expect(el).to.be.accessible();
+
+  el.parts = [failed('e1', 'Timed out'), cut('i1')];
+  await el.updateComplete;
+  expect(names(el, '[part="retry"]')[0]).to.match(/: Timed out$/);
+  expect(names(el, '.resume')).to.deep.equal([null]);
+});
+
+it('numbers only the buttons that it renders itself', async () => {
+  const failed = (id: string): MessagePart => ({ id, type: 'error', message: 'Timed out', retryable: true });
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts .parts=${[failed('a'), failed('b')]}
+    .renderPart=${(part: MessagePart) => (part.id === 'a' ? html`<p>Own</p>` : undefined)}></lr-message-parts>`);
+  expect(el.shadowRoot!.querySelector('[part="retry"]')!.getAttribute('aria-label')).to.match(/: Timed out$/);
+});
