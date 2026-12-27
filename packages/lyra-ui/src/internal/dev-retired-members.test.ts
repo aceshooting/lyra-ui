@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { captureKeyedWarnings } from '../../test/expected-dev-warnings.js';
 import { warnRetiredListener } from './dev-retired-members.js';
+import type { LyraElement } from './lyra-element.js';
 import '../components/lr-chip.js';
 import '../components/lr-chip-group.js';
 import '../components/lr-eval-dataset.js';
@@ -48,17 +49,29 @@ it('knows every event the migration ledger lists as removed in this major', asyn
 
 it('reports a write to the removed sourcePage before and after connection, and does not apply it', async () => {
   for (const [tag, connected] of [['lr-eval-dataset', false], ['lr-thread-list', true]] as const) {
-    const el = document.createElement(tag) as HTMLElement & { sourcePage?: number; sourcePageNumber: number };
-    const warnings = await retired(() => {
-      if (connected) document.body.append(el);
+    const el = document.createElement(tag) as LyraElement & { sourcePage?: number; sourcePageNumber: number };
+    const warnings = await retired(async () => {
+      if (connected) {
+        document.body.append(el);
+        await el.updateComplete;
+      }
       el.sourcePage = 3;
       if (!connected) document.body.append(el);
+      el.requestUpdate();
+      await el.updateComplete;
     });
     expect(warnings.map(({ key }) => key)).to.deep.equal([`lyra-retired:${tag}:property:sourcePage`]);
     expect(String(warnings[0]!.args[0])).to.include('sourcePageNumber, which starts at 1');
-    expect([el.sourcePage, el.sourcePageNumber]).to.deep.equal([undefined, 1]);
+    expect([el.sourcePage, el.sourcePageNumber]).to.deep.equal([3, 1]);
     el.remove();
   }
+});
+
+it('leaves the removed sourcePage out of the element, so feature detection answers as in production', async () => {
+  const el = await fixture<LyraElement>(html`<lr-thread-list></lr-thread-list>`);
+  await el.updateComplete;
+  expect('sourcePage' in el).to.equal(false);
+  expect('sourcePageNumber' in el).to.equal(true);
 });
 
 it('lets one lr-change leave a chip group: its own for managed chips, the chip event otherwise', async () => {

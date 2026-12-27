@@ -29,8 +29,7 @@ Pagination exposes the same page-local ARIA row model in client and server modes
 one; current-page display rows and expanded detail rows begin at two; a footer row, when any
 column declares `footer`, is the last row; and `aria-rowcount` covers only that page plus the
 header and footer. In server mode, `total` still drives `pageCount` and the pager, but
-does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page. Treat these
-ARIA values as page-local positions rather than as the dataset-wide total.
+does not inflate `aria-rowcount` while `aria-rowindex` restarts for each loaded page.
 
 Row details remain virtualized as part of their owning row's measured block. `--max-height: none`
 still opts out of row virtualization. Wide grids mount columns intersecting the inline viewport
@@ -66,8 +65,8 @@ changing borrowed row content or callback-dependent external state in place.
 - `maxRows: number = 10000` (`max-rows`) — client-row and tree-descendant admission limit,
   normalized to 1–100,000. Set it before assigning `data`; after raising it, reassign the source
   array to restore excluded rows. Admission reads at most `maxRows` source positions through own
-  data descriptors while preserving row object identities. Tree depth remains bounded to 64
-  descendant levels, and column definitions retain at most 10,000 entries. Controlled selected
+  data descriptors while preserving row object identities. Column definitions
+  retain at most 10,000 entries. Controlled selected
   and expanded keys remain independent of this row-admission cap.
 - `dataSource: ((request) => Promise<{ rows, total }>) | null = null` (JS-only) — providing it
   enables server behavior.

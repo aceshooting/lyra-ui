@@ -30,7 +30,6 @@ import {
   OPTION_CONTENT_CHANGED,
   OPTION_CONTENT_STALE,
   OptionContentObserver,
-  type ObservedOption,
 } from './option-content-observer.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
@@ -209,7 +208,7 @@ function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabi
  * @status stable
  * @since 4.0.0
  */
-export class LyraOption extends LyraElement<LyraOptionEventMap> implements ObservedOption {
+export class LyraOption extends LyraElement<LyraOptionEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   #slotPresence?: SlotPresenceController;

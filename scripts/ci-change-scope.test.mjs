@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { FULL_SCOPE, changeScope, changedPaths } from './ci-change-scope.mjs';
 
@@ -17,6 +18,14 @@ test('lyra-docs sources skip the lyra-ui runtime lanes, and the docs site unless
   ]) {
     assert.deepEqual(changeScope([path, '.changeset/x.md']), { runtime: false, packages: true, docsSite: true, publicApi: true }, path);
   }
+});
+
+test('a lyra-docs source alone needs no public API lane, which compares only lyra-ui and lyra-flags', () => {
+  assert.deepEqual(changeScope(['packages/lyra-docs/src/xlsx/editor.ts']), { runtime: false, packages: true, docsSite: true, publicApi: false });
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const compared = [...workflow.matchAll(/--filter (\S+) check:public-api/gu)].map((match) => match[1]);
+  assert.deepEqual([...new Set(compared)].sort(), ['@aceshooting/lyra-flags', '@aceshooting/lyra-ui'],
+    'a package that joins the comparison must also set publicApi when its sources change');
 });
 
 test('contributor text skips the runtime and packed lanes but keeps the docs site', () => {

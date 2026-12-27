@@ -152,7 +152,8 @@ inside the synchronous handler.
   these aliases have no runtime constructor for `new` or `instanceof`.
 - **`instanceof` narrowing.** `@aceshooting/lyra-ui/event-classes` exports a class per Lyra event,
   such as `LyraStepChangeEvent` for `lr-step-change`. Each extends `LyraEvent`, a bubbling,
-  composed `CustomEvent`. Use `instanceof` to match the event name and narrow `detail`.
+  composed `CustomEvent`; the `window` style events do not bubble and are not composed. Use
+  `instanceof` to match the event name and narrow `detail`.
 
   ```ts
   import { LyraChangeEvent } from "@aceshooting/lyra-ui/event-classes";

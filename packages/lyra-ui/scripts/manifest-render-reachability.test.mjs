@@ -521,12 +521,34 @@ test("render reachability follows a lazy host controller whose loader is in a si
   assert.doesNotMatch(surface, /unrelated-module-lazy/);
 });
 
+const footerLoader = `
+  export function loadFooter() { return loaders.footer(); }
+`;
+const withFooter = siblingLoaders
+  .replace("const loaders = {", "const loaders = { footer: () => import('./footer.js'),") + footerLoader;
+
+for (const [name, loaders, extra] of [
+  ["a type query over two lines", siblingLoaders.replace("typeof import(", "typeof\n    import(")],
+  ["a separate type export", siblingLoaders.replace("export type HeaderModule", "type HeaderModule") + "export type { HeaderModule };"],
+  ["a barrel module", "export { cached, loadHeader, type HeaderModule } from './loaders-inner.js';", siblingLoaders],
+  ["a star export", "export * from './loaders-inner.js';", siblingLoaders],
+  ["more loaders in one table", withFooter],
+]) {
+  test(`render reachability follows a sibling loader through ${name}`, () => {
+    const sources = moduleLazySources(siblingLoaderComponent).set("src/loaders.ts", loaders);
+    if (extra) sources.set("src/loaders-inner.ts", extra);
+    assert.match(renderSurfaceFor("src/example.ts", sources), /'module-lazy-owned'/);
+  });
+}
+
 for (const [name, component, loaders] of [
   ["missing annotation", siblingLoaderComponent.replace("// @renderController HeaderController", ""), siblingLoaders],
   ["uncalled loader", siblingLoaderComponent.replace("loadHeader().then", "later().then"), siblingLoaders],
   ["another module type", siblingLoaderComponent, siblingLoaders.replace("typeof import('./header.js')", "typeof import('./other.js')")],
   ["another dynamic import", siblingLoaderComponent, siblingLoaders.replace("=> import('./header.js')", "=> import('./other.js')")],
   ["uncalled factory", siblingLoaderComponent.replaceAll("this.createHeader(", "noop("), siblingLoaders],
+  ["only another loader called", siblingLoaderComponent.replaceAll("loadHeader", "loadFooter"), withFooter],
+  ["a syntax error", siblingLoaderComponent, `${siblingLoaders} const broken = ;`],
 ]) {
   test(`render reachability rejects a sibling loader with ${name}`, () => {
     assert.doesNotMatch(siblingLoaderSurface(component, loaders), /'module-lazy-owned'/);

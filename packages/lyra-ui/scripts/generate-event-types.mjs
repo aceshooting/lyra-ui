@@ -80,6 +80,16 @@ function moduleSpecifier(file) {
   return `./${relative.replace(/\.ts$/, '.js')}`;
 }
 
+/** Maps a module adds to the global `WindowEventMap`: their events are dispatched on `window` and do not bubble. */
+export function windowEventMapNames(program) {
+  return new Set(program.body
+    .filter((statement) => statement.type === 'TSGlobalDeclaration' ||
+      (statement.type === 'TSModuleDeclaration' && (statement.kind === 'global' || statement.id?.name === 'global')))
+    .flatMap((statement) => statement.body?.body ?? [])
+    .filter((member) => member.type === 'TSInterfaceDeclaration' && member.id.name === 'WindowEventMap')
+    .flatMap((member) => (member.extends ?? []).map((heritage) => propertyKey(heritage.expression))));
+}
+
 /**
  * Every exported public event-map interface in the shipped source, with the event names it declares
  * *directly*. Inherited members are deliberately not resolved: an inherited name is declared
@@ -99,6 +109,7 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
     if (!EVENT_MAP_DECLARATION_RE.test(source)) continue;
 
     const program = parseProgram(path.relative(packageDir, file), source);
+    const windowMaps = windowEventMapNames(program);
 
     for (const statement of program.body) {
       if (statement.type !== 'ExportNamedDeclaration') continue;
@@ -126,7 +137,7 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
           extendsNames.push(baseName);
         }
       }
-      maps.push({ name, specifier: moduleSpecifier(file), events, ...(extendsNames.length ? { extends: extendsNames } : {}) });
+      maps.push({ name, specifier: moduleSpecifier(file), events, ...(extendsNames.length ? { extends: extendsNames } : {}), ...(windowMaps.has(name) ? { window: true } : {}) });
     }
   }
 
@@ -465,6 +476,7 @@ export function generateEventClassSource({ prefix, maps }) {
   const names = [
     ...new Set(maps.flatMap((map) => map.events).filter((event) => event.startsWith(eventPrefix))),
   ].sort(compareCodeUnits);
+  const bubbling = new Set(maps.filter((map) => !map.window).flatMap((map) => map.events));
   const lines = [
     '// GENERATED FILE — do not edit by hand. Per-event classes for `instanceof` narrowing.',
     '// Regenerate with `pnpm --filter @aceshooting/lyra-ui run events`',
@@ -485,14 +497,16 @@ export function generateEventClassSource({ prefix, maps }) {
     lines.push(
       ...docComment([
         `Class of every \`${event}\` event; \`event instanceof ${className}\` is true for the events ` +
-          'components dispatch and narrows `detail`.',
+          (bubbling.has(event)
+            ? 'components dispatch and narrows `detail`.'
+            : 'dispatched on `window` and narrows `detail`. It does not bubble.'),
       ]),
       `export class ${className} extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['${event}']>> {`,
       // A getter, not a field: a compiled static field is an assignment that stops a bundler from
       // dropping the class, so one imported event class would retain every other one.
       `  static override get eventName(): '${event}' { return '${event}'; }`,
       `  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['${event}']>, options?: LyraEventOptions) {`,
-      `    super('${event}', detail, options);`,
+      `    super('${event}', detail, options${bubbling.has(event) ? '' : ', false'});`,
       '  }',
       '}',
       '',

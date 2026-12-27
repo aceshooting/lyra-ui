@@ -1351,7 +1351,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       flushBufferedHydrationState(this, hydrationMod);
       hydratingCtx = hydrationMod.beginHydratingUpdate(this as unknown as HydrationHost, this.hydratingRender);
     }
-    if (DEV_DIAGNOSTICS) this._lf |= FLAG_IN_UPDATE;
+    if (DEV_DIAGNOSTICS) {
+      this._lf |= FLAG_IN_UPDATE;
+      watchRetiredProperties(this);
+    }
     try {
       super.update(changedProperties);
     } catch (error) {

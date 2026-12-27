@@ -7,7 +7,7 @@
 
 import { brandLyraEvent, LYRA_EVENT_BRAND as BRAND } from './lyra-event-brand.js';
 
-/** Options a Lyra event constructor accepts; events always bubble and are composed. */
+/** Options a Lyra event constructor accepts. The event decides whether it bubbles and is composed. */
 export interface LyraEventOptions {
   /** Set only for events whose listener may veto an operation before it runs. */
   cancelable?: boolean | undefined;
@@ -40,11 +40,12 @@ export class LyraEvent<Detail = unknown> extends BaseEvent<Detail> {
       : isBranded(value) && (value as Event).type === name;
   }
 
-  constructor(type: string, detail: Detail, options?: LyraEventOptions) {
+  /** `propagates` is false for the events the library dispatches on `window` itself. */
+  constructor(type: string, detail: Detail, options?: LyraEventOptions, propagates = true) {
     super(type, {
       detail,
-      bubbles: true,
-      composed: true,
+      bubbles: propagates,
+      composed: propagates,
       cancelable: options?.cancelable ?? false,
     });
   }

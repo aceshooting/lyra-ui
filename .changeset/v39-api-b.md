@@ -14,4 +14,4 @@ Several events and properties have one name and one meaning in 39.0.0.
 - **`lr-tour` asks once before it ends.** `lr-tour-end-request` is removed; call `preventDefault()` on `lr-close-request`, which carries the same `{ reason }`.
 - **`lr-poll-due` of `lr-poll-status` always has a detail.** An automatic poll carries `{ manual: false }` instead of `null`. Before: `event.detail?.manual === true`. After: `event.detail.manual`. A check for `detail === null` no longer matches.
 
-Development builds log a warning for a listener on a removed event, for a write to `sourcePage`, and for a provider that returns the same rows for two different pages. Code that supports both majors must test for the new name, `'sourcePageNumber' in element`: development builds define `sourcePage` to report it.
+Development builds log a warning for a listener on a removed event, for a write to `sourcePage`, and for a provider that returns the same rows for two different pages. Code that supports both majors can test for the new name, `'sourcePageNumber' in element`.

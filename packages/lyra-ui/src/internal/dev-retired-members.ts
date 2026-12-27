@@ -67,21 +67,15 @@ export function warnRetiredListener(host: Element, type: string): void {
   if (replacement !== undefined) warnRetired(host, 'event', type, replacement);
 }
 
-/** Reports a write to a removed property, made before (own data property) or after this call. */
+/**
+ * Reports a removed property that a page has set on `host`, on connection and with each update. It
+ * only looks: an accessor here would make `'sourcePage' in element`, the usual way to support two
+ * majors, true in development and false in production.
+ */
 export function watchRetiredProperties(host: Element): void {
   const properties = retiredMembers(host)?.properties;
   if (!properties) return;
   for (const [name, replacement] of Object.entries(properties)) {
-    if (Object.hasOwn(host, name)) {
-      delete (host as unknown as Record<string, unknown>)[name];
-      warnRetired(host, 'property', name, replacement);
-    }
-    const prototype = Object.getPrototypeOf(host) as object;
-    if (name in prototype) continue;
-    Object.defineProperty(prototype, name, {
-      configurable: true,
-      get: () => undefined,
-      set(this: Element) { warnRetired(this, 'property', name, replacement); },
-    });
+    if (Object.hasOwn(host, name)) warnRetired(host, 'property', name, replacement);
   }
 }

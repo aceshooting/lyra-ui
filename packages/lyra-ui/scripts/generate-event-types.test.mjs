@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-import { collectEventMaps, generateEventClassSource, generateEventTypeSource } from "./generate-event-types.mjs";
+import { parseProgram } from "./lib/ast.mjs";
+import { collectEventMaps, generateEventClassSource, generateEventTypeSource, windowEventMapNames } from "./generate-event-types.mjs";
 
 /** Collapses `docComment()`'s `\n * ` line-continuations so an assertion doesn't depend on the
  *  greedy-width-wrap point. */
@@ -222,4 +223,19 @@ test("a consumer that imports one event class does not retain the others", async
   const { LyraOpenEvent } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
   assert.equal(LyraOpenEvent.eventName, "lr-open");
   assert.equal(new LyraOpenEvent().type, "lr-open");
+});
+
+test("event classes of window maps neither bubble nor are composed", () => {
+  const program = parseProgram("theme.ts", `export interface LyraStyleEventMap { 'lr-look': CustomEvent<null> }
+    declare global { interface WindowEventMap extends LyraStyleEventMap {} interface HTMLElementTagNameMap extends Other {} }`, { lang: "ts" });
+  assert.deepEqual([...windowEventMapNames(program)], ["LyraStyleEventMap"]);
+  assert.deepEqual(collectEventMaps().filter((map) => map.window).map((map) => map.name), ["LyraStyleEventMap"]);
+  const source = flattenDocComments(generateEventClassSource({ prefix: "lr", maps: [
+    { name: "LyraStyleEventMap", specifier: "./theme.js", events: ["lr-look", "lr-shared"], window: true },
+    { name: "LyraBaseEventMap", specifier: "./base.js", events: ["lr-open", "lr-shared"] },
+  ] }));
+  assert.match(source, /super\('lr-look', detail, options, false\)/);
+  assert.match(source, /super\('lr-open', detail, options\)/);
+  assert.match(source, /super\('lr-shared', detail, options\)/, "a component dispatches it as well");
+  assert.match(source, /dispatched on `window` and narrows `detail`. It does not bubble\./);
 });

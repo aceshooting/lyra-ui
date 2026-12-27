@@ -129,7 +129,8 @@ it('a focus yields when its composition is removed during the load', async () =>
   const result = focusGraphSourceComposition(graph, 'node:2');
   setGraphSourceComposition(graph, undefined);
   release();
-  expect(await result).to.equal(undefined);
+  // Compared here: the test runner cannot report a failure that holds a function.
+  expect((await result) === undefined).to.equal(true);
 });
 
 it('a composition that changes after the load still ends an earlier focus and reveal', async () => {

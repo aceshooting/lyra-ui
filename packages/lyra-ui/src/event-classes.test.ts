@@ -6,6 +6,10 @@ import type { LyraSwitch } from './components/lr-switch.js';
 import * as eventClasses from './event-classes.js';
 import { LyraCloseRequestEvent, LyraChangeEvent, LyraEvent, LyraSortEvent } from './event-classes.js';
 import { LyraElement } from './internal/lyra-element.js';
+import { getLyraStyle, setLyraStyle } from './theme/theme.js';
+
+/** Dispatched on `window` itself, so they neither bubble nor cross shadow roots. */
+const WINDOW_EVENTS = new Set(['lr-style-change', 'lr-style-fallback']);
 
 class Emitter extends LyraElement<{ 'lr-sort': CustomEvent<{ step: number }> }> {
   fire(): Event {
@@ -80,7 +84,8 @@ describe('per-event classes', () => {
       if (event.type !== name) failures.push(`${exportName}: type ${event.type}`);
       if (!(event instanceof EventClass) || !(event instanceof LyraEvent)) failures.push(`${exportName}: instanceof`);
       if (event instanceof other) failures.push(`${exportName}: matched ${other.eventName}`);
-      if (!event.bubbles || !event.composed || event.cancelable !== (index % 2 === 0)) {
+      const propagates = !WINDOW_EVENTS.has(name);
+      if (event.bubbles !== propagates || event.composed !== propagates || event.cancelable !== (index % 2 === 0)) {
         failures.push(`${exportName}: flags`);
       }
       if (event.detail !== detail) failures.push(`${exportName}: detail`);
@@ -88,6 +93,21 @@ describe('per-event classes', () => {
     });
     expect(failures).to.deep.equal([]);
     expect(names.size).to.equal(classes.length);
+  });
+
+  it('construct a window style event with the flags of the dispatched one', () => {
+    const { mode } = getLyraStyle();
+    let dispatched: Event | undefined;
+    window.addEventListener('lr-style-change', (event) => { dispatched = event; }, { once: true });
+    try {
+      setLyraStyle({ mode: mode === 'dark' ? 'light' : 'dark' });
+      const made = new eventClasses.LyraStyleChangeEvent({ style: getLyraStyle(), changed: ['mode'] });
+      expect(dispatched instanceof eventClasses.LyraStyleChangeEvent).to.equal(true);
+      expect([made.bubbles, made.composed, made.cancelable]).to.deep.equal(
+        [dispatched?.bubbles, dispatched?.composed, dispatched?.cancelable]);
+    } finally {
+      setLyraStyle({ mode });
+    }
   });
 
   it('still match events created for an element adopted into another window', async () => {

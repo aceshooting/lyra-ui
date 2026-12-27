@@ -1,6 +1,7 @@
 // Architecture rules for packages/lyra-ui, checked by `pnpm run check:architecture` (a lint-lane gate).
 // Errors fail the gate; grandfathered edges recorded in .dependency-cruiser-known-violations.json
-// are ignored by `--ignore-known` while any brand-new violation fails CI immediately. When you
+// are ignored by `--ignore-known` while any brand-new error fails CI immediately. A `warn` rule only reports, new
+// violations included, until its remaining edges are gone and it can become an error. When you
 // remove a grandfathered edge, delete its entry (or regenerate with `pnpm run architecture:baseline`);
 // never add one by hand to silence a new import -- move the shared code to src/internal instead.
 //
@@ -58,6 +59,16 @@ module.exports = {
         pathNot: [NOT_SHIPPED, '^src/internal/(component|locale)-loaders\\.generated\\.ts$'],
       },
       to: { path: '^src/components/', dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'internal-types-not-to-components',
+      comment: 'A type that src/internal needs belongs in src/internal, and the component imports it from there.',
+      severity: 'warn',
+      from: {
+        path: '^src/internal/',
+        pathNot: [NOT_SHIPPED, '^src/internal/(component|locale)-loaders\\.generated\\.ts$'],
+      },
+      to: { path: '^src/components/', dependencyTypes: ['type-only'] },
     },
     {
       name: 'no-cross-component-private-imports',
