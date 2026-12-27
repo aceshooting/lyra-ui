@@ -1,7 +1,5 @@
 ---
 '@aceshooting/lyra-ui': major
-'@aceshooting/lyra-gen': patch
-'@aceshooting/lyra-docs': patch
 ---
 
 Several events and properties have one name and one meaning in 39.0.0.

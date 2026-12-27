@@ -2,7 +2,6 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-- `lr-file-input`: removing `multiple` or `directory` while several files are held still keeps only the first file, but no longer fires an event, like every change the application makes. Read `files` after such a change.
 - `lr-video`: a volume, caption or speed chosen before hydration is kept.
 - `lr-flag`: a load failure is announced reliably by screen readers, also for the first failure on a page.
 - `lr-highlight-layer`: a highlight with 10,000 or more rectangles keeps its first 1,000 instead of vanishing together with the highlights after it. `itemsTruncated` stays false for an ignored item with a repeated or blank ID and for a value that is no list.
@@ -30,7 +29,6 @@
 - `lr-attachment-trigger`: its menu opens in a scoped element registry.
 - `lr-audio-player`: at the first or last track, keyboard focus moves from the disabled Previous or Next button to another button of the player.
 - `lr-map`: a `mapStyle` that arrives after the stylesheets of the map have loaded builds the map. When the stylesheet of the map engine cannot load, the map shows its error and `whenControlsReady()` rejects; a new style tries again.
-- `lr-map`: the message about a part that could not load goes away when that part is no longer used.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
 - `lr-map`: a camera command that a listener calls while an older command runs no longer lands before a newer command.
 - `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML.
@@ -50,7 +48,6 @@
 - `lr-icon` and `lr-image-viewer`: the error page of a failed request is no longer downloaded.
 - `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
 - `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
-- `lr-pdf-viewer` and `lr-pptx-viewer`: a page or slide change by the reader or the application is no longer undone by an older anchor jump or search that finishes later.
 - `lr-pptx-viewer`: when slide changes, anchor jumps and searches overlap, the one started last decides the slide, however long each takes. Scrolling by the reader counts too, and so does a slide chosen in an `lr-search-change` listener. A late failure of an older request no longer closes the presentation, and a search highlight that arrives late is dropped.
 - `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.
 - `lr-map`: a camera session is not opened or continued while an accepted camera command still waits for its turn.

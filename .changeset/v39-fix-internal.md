@@ -6,7 +6,7 @@ A page no longer freezes when a component works inside a `<form>` that has a con
 
 Such a control hides the form's own property. Opening a modal overlay, an anchored popup or a context menu, selecting text, scrolling a row into view, and radio groups, toggle groups, options, trees, tabs and details with such a form in their content could loop for ever.
 
-Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes` or `querySelector` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard.
+Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes` or `querySelector` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard. Before, no Lyra component worked directly inside a form with a control named `shadowRoot`.
 
 - `lr-flow-canvas` and `lr-knowledge-graph-explorer` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded.
 - Server rendering: importing one component entry in Node also registers the elements it loads later in a browser. Before, for example `lr-agent-run` or `lr-table` alone rendered their inner elements empty, unless `ssr/all.js` was imported.
@@ -47,13 +47,11 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 
 - `lr-spreadsheet-viewer` shows a workbook with several sheets when the page registered only `lr-tab` before, instead of loading for ever. For the same reason, the menu of `lr-attachment-trigger` opens in another document, such as a same-origin frame.
 - `lr-input`, `lr-date-input`, `lr-date-picker` and `lr-rubric-form`: the retry button of a part that could not load is disabled together with the control.
-- A message about a part that could not load goes when the part is not needed any more: `lr-rubric-form` without a category, `lr-map` without playback controls, `lr-agent-eval-dashboard` without its chart, `lr-eval-dataset` without search and tags, `lr-docx-viewer` and `lr-pdf-viewer` without a document, `lr-document-library` with another table, `lr-agent-run` with tasks of its own. `lr-agent-question` enables Accept again for a question without fields.
+- A message about a part that could not load goes when the part is not needed any more: `lr-rubric-form` without a category, `lr-map` without playback controls, `lr-agent-eval-dashboard` without its chart, `lr-eval-dataset` without search and tags, `lr-docx-viewer` and `lr-pdf-viewer` without a document, `lr-document-library` with another table, `lr-agent-run` with tasks of its own.
 - `lr-knowledge-base`: a row menu that was clicked before its code arrived no longer opens over a menu that was clicked later, and no longer waits for the status badge.
-- `lr-knowledge-graph-explorer` shows and announces that the details cannot open when their code cannot load. The next activation tries again. The message goes with the activation it belongs to. The new part is `load-error`.
 - The message about an element that could not load shows only while that element is really missing. It goes when the page registers the element itself, when a slot replaces it (`lr-prompt-input` with its own `controls`) and when its view is left (`lr-data-view`). `lr-document-library` without tags now shows it for missing row checkboxes.
 - A message about an element that could not load is announced also when a hidden one is missing too, and again for another element of the same component. The code is requested once per update, and no empty announcement region stays behind.
 - `lr-prompt-input` with its own `controls` no longer requests the code of the built-in ones.
-- `lr-markdown` no longer reports a selection of text that was replaced while its quote code failed to load.
 - `lr-code-editor` asks again for highlighting code that could not be loaded when the text changes, at most every two seconds. Before, only a new focus did.
 - `lr-agent-question`: Accept works again for a question without fields when the form of an earlier question could not load. `updateComplete` of such a question no longer waits for the earlier form.
 - A component in a scoped registry that lacks one of its inner elements says that the part could not be loaded, also when the page itself has or loads that element. Nothing is imported for the page.

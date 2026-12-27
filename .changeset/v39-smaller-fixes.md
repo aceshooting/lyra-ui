@@ -8,7 +8,6 @@ Changes that can need an edit in your application:
 
 - `lr-json-schema-viewer`: `JsonSchemaNode` now has the type of what the viewer already accepts. Every sub-schema (`properties`, `patternProperties`, `$defs`, `definitions`, `items`, `oneOf`, `anyOf`, `allOf`, `not`, `if`, `then`, `else`) can be a boolean, and `schema` can be set to `true` or `false`. TypeScript code that reads a sub-schema must handle a boolean.
 - `lr-chat-viewport`: with a slotted `lr-virtual-list`, a transcript with `unreadStartIndex` opens at its first unread row, as it already did without a virtual list. Leave `unreadStartIndex` unset to open at the end.
-- `lr-data-grid`: a row whose column has a `formatter` is now exactly as high as `--row-height`; it was one pixel higher. Content that needs more room still makes the row higher.
 - `lr-time-strip`: `--lr-time-strip-segment-separator` is drawn only between two segments that touch, no longer after the last one or before a gap.
 
 Fixes and additions:

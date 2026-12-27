@@ -22,7 +22,7 @@
 - `lr-flame-graph`: moving or reattaching the element repaints it with the current theme, and the search summary counts only the frames in the zoomed branch.
 - `lr-heatmap` and `lr-sequence-strip`: a failure to load the code for `matrixSource` or `source` is announced.
 - `lr-choropleth`: a map whose coordinates pass ±180° or ±90° by a rounding error is drawn instead of refused.
-- `lr-knowledge-graph-explorer`: when the code of the path or of the node details cannot load, it shows and announces a localized message, and the next path or node tries again.
+- `lr-knowledge-graph-explorer`: when the code of the path or of the node details cannot load, it shows and announces a localized message (part `load-error`) that clears with the activation it belongs to, and the next path or node tries again.
 - `lr-heatmap` and `lr-sequence-strip`: when the code for a source cannot load, other updates no longer wait for another download. A new source, a reveal, a reconnection or Retry asks again.
 - `lr-chart` and its typed charts: from the assignment of `preparedData` on, `exportData()` no longer returns the preceding `labels` and `datasets`, also while the code for prepared data loads or after it failed to load. `snapshotPng()` rejects in that failure instead of returning the preceding picture.
 - `lr-heatmap`: when a `matrixSource` or its code cannot load, the message has a Retry button (`part="source-retry"`).

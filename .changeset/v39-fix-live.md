@@ -59,4 +59,3 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - `GET /history/:id/export` answers 404 for an unknown conversation also without `identify`, as `GET /history/:id` does. Before, it answered 200 with an empty list.
 - The protocol and the Rust server allow 200 providers instead of 32. `GET /config` of the TypeScript server lists at most 200 and keeps the default one.
 - `GET /config` leaves out a provider or model whose id is empty or longer than 200 characters. Before, it was offered, and every chat request that named it was refused.
-- The JSON file store of the server starter refuses a browser turn in a conversation that has turns of the server.

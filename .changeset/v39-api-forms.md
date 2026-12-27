@@ -25,7 +25,7 @@ Clearer values and events in the form controls.
 
 - **`lr-transfer-list` fires each native event before its `lr-` event**, as the other form controls do. The order was `lr-transfer`, `lr-input`, `input`, `lr-change`, `change`; it is now `lr-transfer`, `input`, `lr-input`, `change`, `lr-change`. Only code that listens to both events of a pair can notice.
 
-- **`lr-file-input`: `label` and `hint` are strings with the default `''`**, as on the other form controls. An unset `label` was `undefined`, and both accepted `null`.
+- **`lr-file-input`: `label` defaults to `''` instead of `undefined`**, as on the other form controls. Both `label` and `hint` still accept `null` (`string | null`).
 
   ```ts
   // before

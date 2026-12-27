@@ -1,6 +1,5 @@
 ---
 "@aceshooting/lyra-gen": major
-"@aceshooting/lyra-live": minor
 "@aceshooting/lyra-docs": minor
 ---
 
