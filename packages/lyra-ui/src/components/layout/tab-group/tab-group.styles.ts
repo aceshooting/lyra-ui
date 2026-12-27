@@ -95,7 +95,6 @@ export const styles = css`
     flex-wrap: var(--lr-tab-group-tablist-wrap, wrap);
     overflow-x: visible;
     overflow-y: visible;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   [part~="tablist"][data-menu-mode] {
@@ -569,7 +568,6 @@ export const styles = css`
      dim the wrong ends. */
   :host([placement="start"]) [part~="tablist"][data-scroll-overflow],
   :host([placement="end"]) [part~="tablist"][data-scroll-overflow] {
-    -webkit-mask-image: none;
     mask-image: none;
   }
   /* The selected-tab indicator runs along whichever edge the panels are on. */

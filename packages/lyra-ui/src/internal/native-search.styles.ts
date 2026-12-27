@@ -19,7 +19,6 @@ export const nativeSearchStyles = css`
     font: inherit;
     font-size: var(--_search-font-size);
     appearance: none;
-    -webkit-appearance: none;
     transition: border-color var(--lr-transition-fast);
   }
   /* no-pressed-state: text-field presses position the caret. */
@@ -34,7 +33,6 @@ export const nativeSearchStyles = css`
   .native-search-input::-webkit-search-cancel-button,
   .native-search-input::-webkit-search-decoration {
     appearance: none;
-    -webkit-appearance: none;
     display: none;
   }
   [part='search-clear'] {

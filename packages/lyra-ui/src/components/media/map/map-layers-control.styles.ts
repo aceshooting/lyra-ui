@@ -31,7 +31,6 @@ export const mapLayersControlStyles = css`
     border-radius: inherit;
     list-style: none;
     appearance: none;
-    -webkit-appearance: none;
   }
   [part='layers-trigger']::-webkit-details-marker {
     display: none;

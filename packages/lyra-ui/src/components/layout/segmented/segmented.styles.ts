@@ -232,7 +232,6 @@ export const styles: CSSResultGroup = [css`
   :host([layout='grid']) [part="base"] {
     overflow: visible;
     block-size: auto;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   :host([layout='wrap']) [part="base"] {

@@ -219,7 +219,6 @@ export const styles = css`
   }
   /* The shared edge fade is for the horizontal strip only; a vertical base never scrolls sideways. */
   :host(:not([orientation='horizontal'], [data-effective-orientation='horizontal'])) [part~='base'] {
-    -webkit-mask-image: none;
     mask-image: none;
   }
 

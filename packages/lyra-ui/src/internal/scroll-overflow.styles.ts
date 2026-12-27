@@ -16,13 +16,6 @@ export function scrollOverflowFade(selector = '[data-scroll-overflow]', rtlSelec
   const rtlTrack = unsafeCSS(rtlSelector);
   return css`
   ${track}:where([data-scroll-start][data-scroll-end]) {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      var(--lr-mask-opaque) var(--lr-scroll-fade-size),
-      var(--lr-mask-opaque) calc(100% - var(--lr-scroll-fade-size)),
-      transparent
-    );
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -33,12 +26,6 @@ export function scrollOverflowFade(selector = '[data-scroll-overflow]', rtlSelec
   }
   ${track}:where([data-scroll-end]:not([data-scroll-start])),
   ${rtlTrack}:where([data-scroll-start]:not([data-scroll-end])) {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      var(--lr-mask-opaque),
-      var(--lr-mask-opaque) calc(100% - var(--lr-scroll-fade-size)),
-      transparent
-    );
     mask-image: linear-gradient(
       to right,
       var(--lr-mask-opaque),
@@ -48,12 +35,6 @@ export function scrollOverflowFade(selector = '[data-scroll-overflow]', rtlSelec
   }
   ${track}:where([data-scroll-start]:not([data-scroll-end])),
   ${rtlTrack}:where([data-scroll-end]:not([data-scroll-start])) {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      var(--lr-mask-opaque) var(--lr-scroll-fade-size),
-      var(--lr-mask-opaque)
-    );
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -64,7 +45,6 @@ export function scrollOverflowFade(selector = '[data-scroll-overflow]', rtlSelec
   @media (forced-colors: active) {
     ${track},
     ${rtlTrack} {
-      -webkit-mask-image: none;
       mask-image: none;
     }
   }

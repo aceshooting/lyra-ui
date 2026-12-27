@@ -41,7 +41,6 @@ export const styles = css`
     flex-direction: column;
     overflow-x: visible;
     overflow-y: visible;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   /* orientationBreakpoint's live axis, present only while that feature is opted into (stepper.class.ts's
@@ -51,14 +50,12 @@ export const styles = css`
     flex-direction: column;
     overflow-x: visible;
     overflow-y: visible;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   :host([data-effective-orientation="horizontal"]) [part~="base"] {
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   ${scrollOverflowFade(
@@ -215,7 +212,6 @@ export const styles = css`
     padding-inline: 0;
     overflow-x: visible;
     overflow-y: visible;
-    -webkit-mask-image: none;
     mask-image: none;
   }
   :host([orientation="vertical"]) ::slotted(*),

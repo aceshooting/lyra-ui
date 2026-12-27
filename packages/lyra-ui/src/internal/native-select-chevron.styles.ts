@@ -3,7 +3,6 @@ import { css } from 'lit';
 /** Resets native `<select>` appearance so a themed chevron overlay owns the disclosure glyph. */
 export const nativeSelectReset = css`
   appearance: none;
-  -webkit-appearance: none;
   cursor: pointer;
 `;
 
@@ -50,7 +49,6 @@ export const nativeSelectChevronStyles = css`
     [data-native-select-wrapper]
   ) > select {
     appearance: none;
-    -webkit-appearance: none;
   }
   :is(
     .message-role-chevron,

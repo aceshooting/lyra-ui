@@ -19,7 +19,6 @@ export function webkitSearchInputReset(selectorList: string): CSSResult {
   return css`
     ${unsafeCSS(expanded)} {
       appearance: none;
-      -webkit-appearance: none;
       display: none;
     }
   `;

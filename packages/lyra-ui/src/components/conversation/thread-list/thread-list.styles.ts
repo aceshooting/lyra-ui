@@ -101,7 +101,6 @@ export const styles: CSSResultGroup = [css`
   }
   [part='search-input']::-webkit-search-cancel-button,
   [part='search-input']::-webkit-search-decoration {
-    -webkit-appearance: none;
     appearance: none;
     display: none;
   }

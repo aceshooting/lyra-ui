@@ -426,7 +426,6 @@ export const mapEngineChromeStyles = css`
   .maplibregl-ctrl-attrib summary {
     list-style: none;
     appearance: none;
-    -webkit-appearance: none;
   }
   .maplibregl-ctrl-attrib summary::-webkit-details-marker {
     display: none;

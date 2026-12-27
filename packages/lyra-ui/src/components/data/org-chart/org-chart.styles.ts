@@ -97,7 +97,6 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-sm);
     appearance: none;
-    -webkit-appearance: none;
     ${interactiveTransition}
   }
 
@@ -118,7 +117,6 @@ export const styles = css`
   [part='search-input']::-webkit-search-cancel-button,
   [part='search-input']::-webkit-search-decoration {
     appearance: none;
-    -webkit-appearance: none;
     display: none;
   }
 
