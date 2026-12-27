@@ -362,15 +362,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     svg: () => this.svgEl,
     // The size can arrive while hydration still waits for a plot part. The hydrating render must
     // match the server markup, so the size applies after it.
-    onPlotSize: (width, height) => this.updateBrowserDerivedState(() => {
-      this.labelsFit.setObservedLayout(width > 0 && height > 0);
-      if (!this.#keepHydratedFitGeometry || (width > 0 && height > 0)) {
-        this.#keepHydratedFitGeometry = false;
-        this.plotWidth = width;
-        this.plotHeight = height;
-      }
-    }),
+    onPlotSize: (width, height) => this.updateBrowserDerivedState(() => this.#setPlotSize(width, height)),
   });
+
+  #setPlotSize(width: number, height: number): void {
+    this.labelsFit.setObservedLayout(width > 0 && height > 0);
+    if (!this.#keepHydratedFitGeometry || (width > 0 && height > 0)) {
+      this.#keepHydratedFitGeometry = false;
+      this.plotWidth = width;
+      this.plotHeight = height;
+    }
+  }
 
   // @renderController LiteChartTable
   private readonly table = new LiteChartTable(this, this.model, {
@@ -769,7 +771,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       canvasEl: () => this.canvasCtrl.geometry ? this.canvasEl : undefined,
       awaitingFitMeasurement: () => this.awaitingFitMeasurement(),
       preparedInvalid: () => this.prepared.invalid,
-      setPlotSize: (width, height) => { this.plotWidth = width; this.plotHeight = height; },
+      measure: () => this.#measureForExport(),
     });
   }
 
@@ -794,13 +796,29 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     );
   }
 
+  /** An export can precede the first ResizeObserver callback. Draw the fit plot at its layout size in that case. */
+  #measureForExport(): void {
+    if (!this.awaitingFitMeasurement() || this.isUpdatePending || !this.isConnected) return;
+    const svg = this.svgEl;
+    const view = this.ownerDocument?.defaultView;
+    if (!svg || !view) return;
+    // Without a layout box the computed size is the authored one, such as a percentage.
+    const box = svg.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0)) return;
+    const style = view.getComputedStyle(svg);
+    const width = finiteNumber(Number.parseFloat(style.inlineSize), 0);
+    const height = finiteNumber(Number.parseFloat(style.blockSize), 0);
+    this.#setPlotSize(width, height);
+    this.performUpdate();
+  }
+
   #svgExportReady(): boolean {
     return !this.isUpdatePending && !this.awaitingFitMeasurement() && Boolean(this.svgEl) &&
       !this.loading && !this.model.pending && !this.model.failed;
   }
 
   /** Returns a CSV snapshot, standalone SVG markup (or raw SVG when `options.standalone === false`), or a PNG data URL.
-   * SVG and PNG are `''` until the chart has rendered and loaded its export code: await `updateComplete` first. */
+   * Await `updateComplete` before exporting. A fit plot can measure itself on first export, before the first resize notification. */
   exportData(format: LyraLiteChartExportFormat, options: LyraLiteChartExportOptions = {}): string {
     if (format === 'csv') {
       return exportLiteChartCsv(this, this.model, options, {
@@ -812,11 +830,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       if (options.standalone === false) {
         const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
         if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
+        this.#measureForExport();
         return new XMLSerializerCtor().serializeToString(this.svgEl);
       }
       return this.exportStandaloneSvg();
     }
     if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
+    this.#measureForExport();
     const pngMod = loadLiteChartExportPng.loaded;
     if (!pngMod) {
       this.#warnExportNotLoaded("exportData('png')");
@@ -831,8 +851,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Returns the rendered plot as a standalone SVG document, compositing Canvas overlay marks and materializing `slot="center"` text.
-   * Returns `''` until the chart has rendered and loaded its export code: await `updateComplete` first. */
+   * Returns `''` until the plot has a layout and the export code has loaded. Await `updateComplete` first. */
   exportStandaloneSvg(): string {
+    this.#measureForExport();
     if (!this.#svgExportReady()) return '';
     if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
     const svgMod = loadLiteChartExportSvg.loaded;
@@ -1037,7 +1058,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.prepared.invalid && this.model.prepared?.kind !== 'series', dataChanged);
     this.canvasCtrl.syncPaint();
-    if (this.isConnected && this.svgEl && !this.awaitingFitMeasurement()) this.#ensureExportRuntimes();
+    if (this.isConnected && this.svgEl) this.#ensureExportRuntimes();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {

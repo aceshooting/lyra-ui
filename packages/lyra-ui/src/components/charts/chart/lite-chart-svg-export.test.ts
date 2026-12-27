@@ -161,6 +161,47 @@ describe('lr-lite-chart standalone SVG export', () => {
     expect(Number(overlay!.getAttribute('height'))).to.equal(viewBox[3]);
   });
 
+  for (const type of ['bar', 'line', 'scatter', 'pie'] as const) {
+    it(`exports the complete ${type} plot right after updateComplete, before the first size report`, async () => {
+      const observer = window.ResizeObserver;
+      window.ResizeObserver = class { observe(): void {} unobserve(): void {} disconnect(): void {} };
+      try {
+        const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+        el.type = type;
+        el.labels = ['Alpha', 'Beta', 'Gamma'];
+        el.datasets = [type === 'scatter'
+          ? { label: 'Score', data: [], points: [{ x: 1, y: 2 }, { x: 2, y: 5 }, { x: 3, y: 3 }] }
+          : { label: 'Score', data: [1, 3, 2] }];
+        el.style.inlineSize = '480px';
+        (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+        await el.updateComplete;
+        const first = type === 'line' ? el.exportData('svg') : el.exportStandaloneSvg();
+        const raw = el.exportData('svg', { standalone: false });
+        const marks = el.shadowRoot!.querySelectorAll('svg [data-mark-index]').length;
+        expect(marks).to.equal(3);
+        for (const text of [first, raw]) {
+          const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
+          expect(parsed.querySelectorAll('[data-mark-index]').length).to.equal(marks);
+          expect(parsed.documentElement.getAttribute('viewBox')!.split(' ')[2]).to.equal('480');
+        }
+        expect(el.exportData('svg')).to.equal(first);
+      } finally { window.ResizeObserver = observer; }
+    });
+  }
+
+  it('settles while hidden and exports the plot as soon as it is shown', async () => {
+    const holder = await fixture<HTMLElement>(html`<div hidden style="inline-size: 480px"><lr-lite-chart type="bar"
+      .labels=${['Alpha']} .datasets=${[{ label: 'Score', data: [1] }]}></lr-lite-chart></div>`);
+    const el = holder.querySelector<LyraLiteChart>('lr-lite-chart')!;
+    await el.updateComplete;
+    expect([el.exportStandaloneSvg(), el.exportData('png')]).to.deep.equal(['', '']);
+    holder.hidden = false;
+    expect(el.exportData('svg', { standalone: false })).to.include('data-mark-index');
+    expect(el.exportStandaloneSvg()).to.include('data-mark-index');
+    el.remove();
+    await el.updateComplete;
+  });
+
   it('returns an empty standalone SVG while loading or pending an update', async () => {
     const el = await bar();
     el.loading = true;

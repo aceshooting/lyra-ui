@@ -674,12 +674,14 @@ other viewers. `exportData('svg', { standalone: false })` returns the raw render
 references theme tokens such as `var(--lr-chart-color-1, …)` and relies on the component stylesheet, so
 outside the component the marks paint black and the grid lines disappear.
 
-The standalone SVG and the PNG need code that the chart loads after its first render. Await
-`updateComplete` before you export:
+The chart loads its standalone SVG and PNG export code after its first render. Once a visible
+chart has data, await `updateComplete` and export immediately. In fit mode, the first export
+measures the plot if the browser has yet to report its size.
 
 ```js
 await chart.updateComplete;
 const svg = chart.exportData('svg');
+const png = chart.exportData('png');
 ```
 
 Both return `''` before that code has loaded or if it could not load (a development build warns), while
@@ -692,8 +694,8 @@ weight and text anchor as concrete presentation attributes (colors as sRGB, an a
 `fill-opacity`/`stroke-opacity`), `style` attributes are dropped, assigned `slot="center"`
 content on pie/doughnut charts is materialized into concrete centered SVG `<text>` nodes with
 resolved typography and fill (replacing `<foreignObject><slot>`), and the root gets `xmlns`, its
-rendered `width`/`height` and a `viewBox`. The live plot is not modified. Web fonts are named, not
-embedded. `lr-data-view` saves this form from its SVG download.
+rendered `width`/`height` and a `viewBox`. The exporter writes resolved styles to a copy of the plot.
+The file names the web fonts without embedding them. `lr-data-view` saves this form from its SVG download.
 
 `exportData('png')` synchronously rasterizes the rendered plot at its CSS size times
 `devicePixelRatio` with a transparent background, like the canvas charts' current-canvas PNG. It

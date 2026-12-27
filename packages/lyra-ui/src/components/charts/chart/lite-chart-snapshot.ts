@@ -1,4 +1,3 @@
-import { finiteNumber } from '../../../internal/numbers.js';
 import {
   PngSnapshotController,
   type LyraChartSnapshotOptions,
@@ -22,21 +21,15 @@ export function captureLiteChartPngSnapshot(
     canvasEl?(): HTMLCanvasElement | undefined;
     awaitingFitMeasurement(): boolean;
     preparedInvalid(): boolean;
-    setPlotSize(width: number, height: number): void;
+    /** Reads a plot size that the observer has not reported yet, and draws with it. */
+    measure(): void;
   },
 ): Promise<string> {
   return snapshots.capture(host, options, {
     ready: async () => {
       await host.updateComplete;
-      const svgEl = context.svgEl();
-      if (svgEl && context.awaitingFitMeasurement() && svgRasterBox(svgEl)) {
-        const style = host.ownerDocument.defaultView!.getComputedStyle(svgEl);
-        context.setPlotSize(
-          finiteNumber(Number.parseFloat(style.inlineSize), 0),
-          finiteNumber(Number.parseFloat(style.blockSize), 0),
-        );
-        await host.updateComplete;
-      }
+      context.measure();
+      await host.updateComplete;
       const liveSvg = context.svgEl();
       if (host.loading || context.preparedInvalid() || model.pending || model.failed || !liveSvg) {
         throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');

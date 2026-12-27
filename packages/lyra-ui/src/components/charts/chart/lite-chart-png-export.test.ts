@@ -84,26 +84,24 @@ describe('lr-lite-chart PNG export', () => {
     expect(pixel(image, 0, 0)[3]).to.equal(0);
   });
 
-  for (const type of ['bar', 'pie'] as const) {
-    it(`waits for the first fit measurement before exporting a ${type} plot`, async () => {
-      // Hold ResizeObserver delivery while lazy plot runtimes settle so `updateComplete`
-      // cannot race ahead of the pre-measurement `exportData('png')` check.
+  for (const type of ['bar', 'line', 'pie'] as const) {
+    it(`reads the plot size itself for a ${type} PNG that comes before the first size report`, async () => {
+      // No size report arrives here, however long the lazy plot parts take.
       const observer = window.ResizeObserver;
       window.ResizeObserver = class { observe(): void {} unobserve(): void {} disconnect(): void {} };
       try {
         const holder = await fixture<HTMLDivElement>(html`<div></div>`);
         const el = document.createElement('lr-lite-chart') as LyraLiteChart;
         el.type = type;
-        el.labels = ['A'];
-        el.datasets = [{ label: 'Revenue', data: [7], color: 'rgb(225, 21, 64)' }];
+        el.labels = ['A', 'B', 'C'];
+        el.datasets = [{ label: 'Revenue', data: [7, 3, 5], color: 'rgb(225, 21, 64)' }];
         el.style.inlineSize = '320px';
         holder.append(el);
         await el.updateComplete;
         expect(plotSvg(el).getBoundingClientRect().width > 0).to.equal(true);
-        const immediate = el.exportData('png');
+        const immediate = await imagePixels(el.exportData('png'));
         const captured = await imagePixels(await el.snapshotPng());
-        expect({ readyImmediately: immediate !== '', hasSeriesColor: contains(captured, 225, 21, 64) })
-          .to.deep.equal({ readyImmediately: false, hasSeriesColor: true });
+        expect([contains(immediate, 225, 21, 64), contains(captured, 225, 21, 64)]).to.deep.equal([true, true]);
       } finally {
         window.ResizeObserver = observer;
       }

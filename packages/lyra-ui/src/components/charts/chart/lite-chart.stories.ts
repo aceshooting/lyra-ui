@@ -824,11 +824,13 @@ export const ExportPng: Story = {
  *  `exportData('svg', { standalone: false })` keeps token references that only resolve inside the component. */
 export const ExportStandaloneSvg: Story = {
   render: () => html`<section>
-    <button type="button" @click=${(event: Event) => {
+    <button type="button" @click=${async (event: Event) => {
       const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
       const chart = section.querySelector<LyraLiteChart>('[data-export-source]')!;
       const preview = section.querySelector('img')!;
+      await chart.updateComplete;
       const markup = chart.exportStandaloneSvg();
+      if (!markup) return;
       const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
       preview.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
       preview.src = url;
