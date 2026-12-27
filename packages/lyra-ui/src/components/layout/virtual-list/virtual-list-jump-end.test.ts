@@ -151,6 +151,84 @@ it('ends a smooth jump when the application scrolls away from its target', async
   expect(scroller.scrollTop).to.equal(0);
 });
 
+for (const rowHeight of [40, 'auto'] as const) describe(`a smooth jump that the browser drops when it replaces another one (${rowHeight} rows)`, () => {
+  const replaced = async (from = 0): Promise<{ el: LyraVirtualList; scroller: HTMLElement; drop: (step?: number) => void }> => {
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" .rowHeight=${rowHeight}
+      .items=${Array.from({ length: 200 }, (_, index) => index)}
+      .renderItem=${(item: unknown) => html`<div style="height:40px">${item}</div>`}></lr-virtual-list>`);
+    for (let index = 0; index < 6; index += 1) await nextFrame();
+    const scroller = el.scrollContainer!;
+    // The next smooth scroll makes its first step and then stands still.
+    const drop = (step = 2): void => {
+      scroller.scrollTo = ((options: ScrollToOptions): void => {
+        if (options.behavior !== 'smooth') {
+          Element.prototype.scrollTo.call(scroller, options);
+          return;
+        }
+        Reflect.deleteProperty(scroller, 'scrollTo');
+        const direction = Math.sign((options.top ?? 0) - scroller.scrollTop);
+        requestAnimationFrame(() => scroller.scrollTo({ top: scroller.scrollTop + direction * step, behavior: 'instant' }));
+      }) as typeof scroller.scrollTo;
+    };
+    if (from) scroller.scrollTo({ top: from, behavior: 'instant' });
+    for (let index = 0; from && index < 5; index += 1) await nextFrame();
+    el.scrollToIndex(20, { align: 'start', behavior: 'smooth' });
+    if (!from) await nextFrame();
+    return { el, scroller, drop };
+  };
+
+  for (const [target, step] of [[150, 2], [4, 3], [1, 4]] as const) {
+    it(`starts the jump to row ${target} again after a first step of ${step} px that nothing follows`, async () => {
+      const { el, scroller, drop } = await replaced();
+      drop(step);
+      el.scrollToIndex(target, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => {
+        const row = el.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === String(target));
+        return row !== undefined && Math.abs(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top) < 2;
+      }, 'the jump has reached its row', { timeout: 4000 });
+    });
+  }
+
+  for (const [move, frames] of [[300, 2], [-300, 0], [-41, 0], [rowHeight === 40 ? 40 : 60, 0]] as const) {
+    it(`gives way to a scroll of the page by ${move} px ${frames ? 'after the first step' : 'in the same task'}`, async () => {
+      const { el, scroller } = await replaced(1000);
+      // Fixed rows make this a jump of 4000 px, where a scroll of the page starts at 1%.
+      el.scrollToIndex((scroller.scrollTop + 4000) / 40, { align: 'start', behavior: 'smooth' });
+      for (let index = 0; index < frames; index += 1) await nextFrame();
+      const place = scroller.scrollTop + move;
+      scroller.scrollTo({ top: place, behavior: 'instant' });
+      // wait-reason: the list judges a smooth jump 150 ms after the last scroll; it must not scroll again after that.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(scroller.scrollTop).to.be.closeTo(place, 1);
+    });
+  }
+});
+
+for (const size of [100, 16]) {
+  for (const replaces of [false, true]) {
+    it(`reaches a row whose group label turns out ${size} px high ${replaces ? 'in a jump that replaces another one' : 'on the way'}`, async () => {
+      const root = await fixture<HTMLElement>(html`<div><style>.sized::part(group) { height: ${size}px; box-sizing: border-box; }</style>
+        <lr-virtual-list class="sized" style="--lr-virtual-list-height:200px" .rowHeight=${40}
+          .items=${Array.from({ length: 200 }, (_, index) => index)}
+          .groups=${[{ key: 'g', startIndex: 100, label: 'Group' }]}
+          .renderItem=${(item: unknown) => html`<div style="height:40px">${item}</div>`}></lr-virtual-list></div>`);
+      const el = root.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      const scroller = el.scrollContainer!;
+      if (replaces) {
+        el.scrollToIndex(20, { align: 'start', behavior: 'smooth' });
+        await nextFrame();
+      }
+      el.scrollToIndex(100, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => Math.abs(scroller.scrollTop - 4000 - size) < 2, 'the row is below its measured label', { timeout: 4000 });
+      // wait-reason: the jump can pass this place first; it then stops, is judged after a quiet moment, and is corrected.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const row = el.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === '100')!;
+      expect(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top).to.be.closeTo(0, 2);
+    });
+  }
+}
+
 describe('moves that replace another move', () => {
   const wait = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
   const mountRows = async (rowHeight: number | 'auto', count = 200): Promise<LyraVirtualList> => {

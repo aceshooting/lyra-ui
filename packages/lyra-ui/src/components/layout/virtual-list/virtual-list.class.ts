@@ -518,15 +518,23 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     lastMeasurementGeneration: number;
     /** The list has no layout box yet. */
     waitsForBox?: boolean;
+    /** The place of the row is final, so the jump is only kept in case the browser drops its scroll. */
+    recovery?: boolean;
   };
   protected measurementGeneration = 0;
   readonly #smoothScrollWait = new OwnedTimeout(this);
+  /** Firefox renders no frame while nothing on the page changes, so a wait for still frames asks for them. */
+  readonly #stillFrame = new OwnedFrame(this);
   readonly #jumpDefer = new OwnedFrame(this);
   readonly #hiddenJumpFrame = new OwnedFrame(this);
   #isFirstUpdate = true;
 
+  get #waitsForSmoothScroll(): boolean {
+    return this.#smoothScrollWait.pending || this.#stillFrame.pending;
+  }
+
   get #scrollAdjustmentDeferred(): boolean {
-    return this.#smoothScrollWait.pending || this.#jumpDefer.pending;
+    return this.#waitsForSmoothScroll || this.#jumpDefer.pending;
   }
 
   @state() private stickyHeight = 0;
@@ -651,7 +659,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     beginResizeDelivery: () => this.#measurements.beginResizeDelivery(),
     syncMetrics: () => this.syncExternalScrollMetrics(),
     onDetach: () => {
-      this.#smoothScrollWait.cancel();
+      this.#cancelSmoothWait();
       this.#jumpDefer.cancel();
       this.#ownScroll.detach();
     },
@@ -977,7 +985,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   override connectedCallback(): void {
     super.connectedCallback();
-    provideActiveItemHold(this, () => this.pendingScrollCorrection?.activeItemId !== undefined);
+    provideActiveItemHold(this, () => {
+      const pending = this.pendingScrollCorrection;
+      return pending?.activeItemId !== undefined && !pending.recovery;
+    });
     if (this.ownerDocument.defaultView) {
       this.seedFirstRenderState(() => {
         this.renderUnmeasuredWindow = false;
@@ -1105,7 +1116,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#endJump();
       // The wait notes when the browser has stopped.
       if (this.#ownScroll.running) this.#waitForSmoothScroll();
-      else this.#smoothScrollWait.cancel();
+      else this.#cancelSmoothWait();
     } else if (this.pendingScrollCorrection) {
       this.pendingScrollCorrection.source = this.#effectiveSource;
     }
@@ -1407,7 +1418,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   #onScroll = (_e: Event): void => {
     this.#ownScroll.scrolled();
-    if (this.#smoothScrollWait.pending) this.#waitForSmoothScroll();
+    if (this.#waitsForSmoothScroll) this.#waitForSmoothScroll();
     if (this.scrollGeometry.externalScroller) this.#externalMetricsPending = true;
     if (this.#scrollFrame.pending) return;
     this.#scrollFrame.schedule(() => {
@@ -1501,7 +1512,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /** Scrolls row `index` into view with optional `align` (`'start' | 'end' | 'auto'`) and `behavior`.
    *  Before the first render, the last call wins. A hidden list waits until it has a layout box.
    *  Any input of the reader ends the jump. So does a scroll by the page once the scroller moves,
-   *  aside from a move towards an earlier smooth target in the task in which an instant jump replaces it. */
+   *  except for a move towards an earlier smooth target in the task in which an instant jump replaces it,
+   *  and for one of a few pixels towards the target of a smooth jump that has just replaced another.
+   *  A smooth scroll by the page in the direction of a running smooth jump stops when the list is removed. */
   scrollToIndex(
     index: number,
     options?: {
@@ -1542,12 +1555,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     activeItemId?: VirtualListKey,
   ): void {
     const waitsForBox = this.scrollGeometry.hidden;
-    if (
+    const recovery =
       !waitsForBox &&
       this.#measurements.fixedRowHeight != null &&
       !this.#groups.hasUnmeasuredGroupThrough(index) &&
-      (this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) > 0
-    ) {
+      (this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) > 0;
+    if (recovery && !this.#ownScroll.droppable) {
       this.#endJump();
       return;
     }
@@ -1561,6 +1574,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       activeItemId: activeItemId === '' ? undefined : activeItemId,
       lastMeasurementGeneration: this.measurementGeneration,
       waitsForBox,
+      recovery,
     };
     if (waitsForBox) this.#waitForBox();
   }
@@ -1581,7 +1595,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const top = this.#measurements.offsetAt(index);
     if (this.scrollGeometry.hidden) {
       this.#cappedAnchor = undefined;
-      this.#smoothScrollWait.cancel();
+      this.#cancelSmoothWait();
       this.#ownScroll.wait(this.#containerScrollTop);
       return top - inset;
     }
@@ -1599,7 +1613,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (target === null) {
       if (this.#ownScroll.running) {
         // The row is in view only until the scroll of an earlier jump moves on.
-        this.#smoothScrollWait.cancel();
+        this.#cancelSmoothWait();
         this.scrollGeometry.stopSmoothScroll();
         this.applyScrollPosition(viewTop, 'instant');
         this.#recordOwnScroll(index, false);
@@ -1609,25 +1623,33 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const smooth = behavior === 'smooth' || (behavior !== 'instant' && this.scrollGeometry.smoothByDefault);
     if (smooth && this.#ownScroll.running) this.scrollGeometry.stopSmoothScroll();
     if (behavior === 'smooth') this.#waitForSmoothScroll();
-    else this.#smoothScrollWait.cancel();
+    else this.#cancelSmoothWait();
     this.applyScrollPosition(target, behavior);
     this.#recordOwnScroll(index, behavior === 'smooth', correction);
     return target;
   }
 
-  #waitForSmoothScroll(delay = 150): void {
-    this.#smoothScrollWait.schedule(delay, () => {
-      const pending = this.pendingScrollCorrection;
-      const state = this.#ownScroll.settle(pending?.index);
-      if (state === 'waiting') this.#waitForSmoothScroll(50);
-      else if (state === 'foreign' && pending) this.#endReplacedJump();
-      else if (state === 'cancelled') this.#endJump();
-      else {
-        if (state === 'dropped' && pending) pending.lastMeasurementGeneration = -1;
-        if (!this.#releaseSpacer()) this.maybeCorrectPendingScroll();
-      }
-    });
+  #cancelSmoothWait(): void {
+    this.#smoothScrollWait.cancel();
+    this.#stillFrame.cancel();
   }
+
+  #waitForSmoothScroll(): void {
+    this.#stillFrame.cancel();
+    this.#smoothScrollWait.schedule(150, this.#judgeSmoothScroll);
+  }
+
+  readonly #judgeSmoothScroll = (): void => {
+    const pending = this.pendingScrollCorrection;
+    const state = this.#ownScroll.settle(pending?.index);
+    if (state === 'waiting') this.#stillFrame.schedule(this.#judgeSmoothScroll);
+    else if (state === 'foreign' && pending) this.#endReplacedJump();
+    else if (state === 'cancelled' || (state === 'own' && pending?.recovery)) this.#endJump();
+    else {
+      if (state === 'dropped' && pending) pending.lastMeasurementGeneration = -1;
+      if (!this.#releaseSpacer()) this.maybeCorrectPendingScroll();
+    }
+  };
 
   /** @internal */
   protected maybeCorrectPendingScroll(): void {
@@ -1667,6 +1689,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     pending.index = index;
     pending.lastMeasurementGeneration = this.measurementGeneration;
     if (
+      pending.recovery ||
       !holdsActiveItem(this) &&
       (this.#measurements.fixedRowHeight != null ||
         (!pending.loading && this.#measurements.measuredHeights.has(pending.identity))) &&

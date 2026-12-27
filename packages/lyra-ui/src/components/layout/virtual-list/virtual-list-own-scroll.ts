@@ -10,13 +10,19 @@ const STILL_FRAMES = 3;
 /** Rendered frames after a smooth jump replaces another during which leftover motion from the
  *  old scroll is ignored; only reader input marks the jump as foreign until those frames pass. */
 const REPLACE_GRACE_FRAMES = 3;
-/** The largest share of its way that a smooth scroll covers in a millisecond, measured in WebKit. */
-const SMOOTH_SPEED = 0.007;
-const FRAME_MS = 17;
+/** A smooth scroll that Chromium drops after its first step stands closer to its start than this:
+ *  measured 2 px of 3564, 3 px of 158 and 4 px of 38. */
+const FIRST_STEP_PX = 5;
+const FIRST_STEP_SHARE = 0.01;
+/** The largest share of its way that a smooth scroll covers in a millisecond: 0.012 at
+ *  the fastest point in WebKit, at any distance. */
+const SMOOTH_SPEED = 0.013;
 
 interface OwnMove {
   /** Where the scroller was sent, in its own pixels. */
   goal: number;
+  /** Where the scroller was at that moment. */
+  start: number;
   /** Where the list started in the scroller. */
   origin: number;
   smooth: boolean;
@@ -27,9 +33,11 @@ interface OwnMove {
   last: number;
   still: number;
   time: number;
-  /** Whether a smooth scroll has moved at all. */
-  begun: boolean;
-  /** Whether it replaced another smooth scroll: Chromium then drops it at times. */
+  /** When it last moved. The time of the frame can be the one before a scroll event in WebKit. */
+  movedAt: number;
+  /** How many times a smooth scroll has been seen to move. */
+  steps: number;
+  /** Whether it replaced another smooth scroll: Chromium then drops it at times, before or after its first step. */
   replaced: boolean;
   /** Remaining rendered frames during which a replaced smooth jump ignores leftover motion. */
   grace: number;
@@ -85,6 +93,8 @@ export class OwnScrollWatch {
 
   get running(): boolean { return this.#running !== undefined; }
   get smooth(): boolean { return this.#move?.smooth === true; }
+  /** Whether the browser can drop the smooth scroll that has just started. */
+  get droppable(): boolean { return this.smooth && this.#move!.replaced; }
 
   clear(): void {
     this.#move = undefined;
@@ -180,8 +190,8 @@ export class OwnScrollWatch {
     // The browser caps a move at the height of this moment, also when the content grows on the way.
     const goal = Math.min(this.geometry.sentTo ?? native.top, native.max);
     const move: OwnMove = {
-      goal, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
-      last: native.top, still: 0, time: this.#frameTime(), begun: false, replaced: running !== undefined,
+      goal, start: native.top, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
+      last: native.top, still: 0, time: this.#frameTime(), movedAt: performance.now(), steps: 0, replaced: running !== undefined,
       grace: 0, way: goal - native.top, left: false,
     };
     // `scroll-behavior: smooth` in a style sheet also applies to a move that asked for nothing else.
@@ -222,10 +232,9 @@ export class OwnScrollWatch {
       }
       const top = this.geometry.readNativeTop();
       if (top !== undefined) {
-        move.begun ||= (top - move.last) * Math.sign(move.way) > 1;
+        this.#step(move, top);
         const remaining = move.goal - top;
         if (remaining * move.way < 0 || Math.abs(remaining) > Math.abs(move.way)) move.way = remaining;
-        move.last = top;
         move.time = this.#frameTime();
       }
     };
@@ -287,9 +296,13 @@ export class OwnScrollWatch {
         // A busy page can delay a step, so only rendered frames count.
         this.#look(move, native.top);
         if (move.still < STILL_FRAMES) return 'waiting';
-        const { begun, replaced } = move;
         this.stop();
-        return begun ? 'foreign' : replaced ? 'dropped' : 'cancelled';
+        if (!move.replaced) return move.steps ? 'foreign' : 'cancelled';
+        const way = move.goal - move.start;
+        const ahead = (native.top - move.start) * Math.sign(way);
+        const dropped = !move.left && move.steps <= 1 && ahead >= 0 &&
+          ahead < Math.max(FIRST_STEP_PX, Math.abs(way) * FIRST_STEP_SHARE);
+        return dropped ? 'dropped' : 'foreign';
       }
       move.smooth = false;
       if (index !== undefined) this.#adopt(move, index, native.top);
@@ -302,15 +315,22 @@ export class OwnScrollWatch {
   #look(move: OwnMove, top: number): void {
     const time = this.#frameTime();
     const step = (top - move.last) * Math.sign(move.way);
-    if (move.grace === 0 && (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (time - move.time + FRAME_MS) + 1.5)) {
+    if (move.grace === 0 && (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (performance.now() - move.movedAt) + 1.5)) {
       move.left = true;
     }
-    if (Math.abs(top - move.last) > 0.01) {
-      move.begun ||= (move.grace > 0 ? step : Math.abs(top - move.last)) > 1;
-      move.last = top;
-      move.still = 0;
-    } else if (time !== move.time) move.still += 1;
+    if (this.#step(move, top)) move.still = 0;
+    else if (time !== move.time) move.still += 1;
     move.time = time;
+  }
+
+  /** Records where a smooth scroll is, and whether it has moved. */
+  #step(move: OwnMove, top: number): boolean {
+    const distance = Math.abs(top - move.last);
+    if (distance <= 0.01) return false;
+    if (distance > 1) move.steps += 1;
+    move.last = top;
+    move.movedAt = performance.now();
+    return true;
   }
 
   #adopt(move: OwnMove, index: number, top: number): void {
