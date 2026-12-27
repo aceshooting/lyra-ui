@@ -1416,6 +1416,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #onScroll = (_e: Event): void => {
+    this.#ownScroll.scrolled();
     if (this.#smoothScrollWait.pending) this.#waitForSmoothScroll();
     if (this.scrollGeometry.externalScroller) this.#externalMetricsPending = true;
     if (this.#scrollFrame.pending) return;
@@ -1485,7 +1486,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.beginPendingScrollCorrection(index, 'auto', this.activeItemId);
   }
 
-  /** Scrolls row `index` into view with optional `align` (`'start' | 'end' | 'auto'`) and `behavior`. */
+  /** Scrolls row `index` into view with optional `align` (`'start' | 'end' | 'auto'`) and `behavior`.
+   *  Any input of the reader ends the jump. So does a scroll by the page, except for a small one towards
+   *  the target of a running smooth jump, and for one in the task in which an instant jump replaces it. */
   scrollToIndex(
     index: number,
     options?: {
@@ -1574,6 +1577,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       if (interrupts) {
         // The row is in view only until the scroll of an earlier jump moves on.
         this.#smoothScrollWait.cancel();
+        // Firefox ignores a move to the place where the scroller already is.
+        this.applyScrollPosition(viewTop >= 1 ? viewTop - 1 : viewTop + 1, 'instant');
         this.applyScrollPosition(viewTop, 'instant');
         this.#recordOwnScroll(index, false);
       } else this.#ownScroll.held(index);
@@ -1591,7 +1596,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       const state = this.#ownScroll.settle(this.pendingScrollCorrection?.index);
       if (state === 'waiting') this.#waitForSmoothScroll(50);
       else if (state === 'foreign' && this.pendingScrollCorrection) this.#endReplacedJump();
-      else this.maybeCorrectPendingScroll();
+      else {
+        if (state === 'stopped' && this.pendingScrollCorrection) this.pendingScrollCorrection.lastMeasurementGeneration = -1;
+        this.maybeCorrectPendingScroll();
+      }
     });
   }
 

@@ -95,6 +95,11 @@ export class VirtualListScroll {
     return !!box && !withoutBox(box);
   }
 
+  readNativeTop(): number | undefined {
+    const scroller = this.externalScroller ?? this.host.scrollContainer;
+    return scroller && (isWindowScroller(scroller) ? scroller.scrollY : scroller.scrollTop);
+  }
+
   /** The scroller's own position and its largest one, untouched by where the list stands in it. */
   readNativePosition(): { top: number; max: number } | null {
     const external = this.externalScroller;

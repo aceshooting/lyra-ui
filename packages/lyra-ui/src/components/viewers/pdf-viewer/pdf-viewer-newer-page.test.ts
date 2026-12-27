@@ -113,5 +113,14 @@ describe('lr-pdf-viewer page changes newer than a running scan', () => {
     await el.updateComplete;
     expect(await el.search('needle')).to.equal(1);
     expect(el.page).to.equal(PAGES.length);
+    // `page` names the target at once; the list has to get there too.
+    const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+    await waitUntil(() => {
+      const row = list.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === String(PAGES.length - 1));
+      const view = list.scrollContainer!.getBoundingClientRect();
+      const place = row?.getBoundingClientRect();
+      return !!place && place.top < view.bottom - 1 && place.bottom > view.top + 1;
+    }, 'the last page is in view', { timeout: 3000 });
+    expect(el.page).to.equal(PAGES.length);
   });
 });

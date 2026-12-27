@@ -2,6 +2,8 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
+import { OwnScrollWatch } from './virtual-list-own-scroll.js';
+import type { VirtualListScroll } from './virtual-list-scroll.js';
 
 interface Setup {
   el: LyraVirtualList;
@@ -145,6 +147,7 @@ it('ends a smooth jump when the application scrolls away from its target', async
   for (let index = 0; index < 120 && scroller.scrollTop < 50; index += 1) await nextFrame();
   expect(scroller.scrollTop).to.be.greaterThan(1);
   scroller.scrollTo({ top: 0, behavior: 'instant' });
+  // wait-reason: the list judges a smooth jump 150 ms after the last scroll; it must not scroll again after that.
   await new Promise((resolve) => setTimeout(resolve, 500));
   await el.updateComplete;
   expect(scroller.scrollTop).to.equal(0);
@@ -168,6 +171,7 @@ describe('moves that replace another move', () => {
         el.scrollToIndex(199);
         if (delay) await wait(delay);
         el.scrollToIndex(0);
+        // wait-reason: a smooth scroll that was not stopped would still be moving, and no event reports that none is left.
         await wait(900);
         expect(scroller.scrollTop).to.be.lessThan(1);
       });
@@ -242,6 +246,7 @@ describe('moves that replace another move', () => {
         parent.style.display = 'none';
         for (let index = 0; index < 3; index += 1) await nextFrame();
         el.scrollToIndex(100, { align: 'start', behavior });
+        // wait-reason: a smooth jump is judged after 150 ms, here while the list is still hidden.
         await wait(250);
         parent.style.display = '';
         for (let index = 0; index < 12; index += 1) await nextFrame();
@@ -391,6 +396,7 @@ describe('moves that replace another move', () => {
       el.scrollToIndex(200, { align: 'start', behavior: 'instant' });
       el.scrollToIndex(10, { align: 'start', behavior: 'instant' });
       const reached = read();
+      // wait-reason: a leftover smooth scroll or a late correction would move the list within this time.
       await wait(300);
       expect(read()).to.be.closeTo(reached, browserStep);
     });
@@ -399,6 +405,7 @@ describe('moves that replace another move', () => {
       const { el, read } = await interrupted();
       el.scrollToIndex(10, { align: 'start', behavior: 'instant' });
       const reached = read();
+      // wait-reason: a leftover smooth scroll or a late correction would move the list within this time.
       await wait(300);
       expect(read()).to.be.closeTo(reached, browserStep);
     });
@@ -461,5 +468,61 @@ describe('moves that replace another move', () => {
     const row = el.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === '120');
     const place = row && row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     expect(place ?? 100, 'the row is not back at the start').to.be.greaterThan(40);
+  });
+
+  // Firefox stops a smooth scroll when the content gets another height, but not at a fixed point.
+  for (const [name, tops, verdict] of [
+    ['a scroll that the browser stopped on its way', [50, 100], 'stopped'],
+    ['a scroll that never started', [0, 0], 'stopped'],
+    ['a scroll back by the application', [100, 40], 'foreign'],
+  ] as const) {
+    it(`takes ${name} after a change of height for ${verdict}`, () => {
+      let native = { top: 0, max: 9000 };
+      const geometry = {
+        sentTo: 1000,
+        readNativePosition: () => native,
+        readNativeTop: () => native.top,
+        readScrollMetrics: () => ({ viewportHeight: 200 }),
+      } as unknown as VirtualListScroll;
+      const watch = new OwnScrollWatch(geometry, () => undefined, () => 1000);
+      watch.sent(20, true);
+      for (const top of tops) {
+        native = { ...native, top };
+        watch.scrolled();
+      }
+      native = { ...native, max: 8000 };
+      let state = watch.settle(20);
+      if (state === 'waiting') state = watch.settle(20);
+      expect(state).to.equal(verdict);
+    });
+  }
+
+  it('reaches the row of the last of several smooth jumps that follow each other at once', async () => {
+    const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px"
+      .items=${Array.from({ length: 200 }, (_, index) => index)}
+      .renderItem=${(item: unknown) => html`<div style="height:${heightOf(Number(item))}px">${item}</div>`}></lr-virtual-list>`);
+    for (let index = 0; index < 8; index += 1) await nextFrame();
+    for (const row of [5, 100, 0, 100]) {
+      el.scrollToIndex(row, { align: 'start', behavior: 'smooth' });
+      await el.updateComplete;
+    }
+    const top = (): number => el.scrollContainer!.getBoundingClientRect().top;
+    const rowTop = (): number | undefined =>
+      el.renderedRows.find((row) => row.dataset['rowIndex'] === '100')?.getBoundingClientRect().top;
+    await waitUntil(() => Math.abs((rowTop() ?? Infinity) - top()) <= 2, 'the row is at the start', { timeout: 4000 });
+  });
+
+  it('stops a smooth jump when a jump to a row in view replaces it after new items arrived', async () => {
+    const el = await mountRows(40);
+    const scroller = el.scrollContainer!;
+    el.scrollToIndex(199, { align: 'end' });
+    await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+    el.items = Array.from({ length: 201 }, (_, index) => index);
+    await el.updateComplete;
+    const at = scroller.scrollTop;
+    el.scrollToIndex(Math.ceil(at / 40) + 1, { align: 'auto' });
+    // wait-reason: a smooth scroll that was not stopped would still be moving, and no event reports that none is left.
+    await wait(900);
+    expect(scroller.scrollTop).to.be.closeTo(at, browserStep);
   });
 });

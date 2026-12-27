@@ -154,7 +154,8 @@ describe('lr-page-rail interrupted moves', () => {
     scroller.style.scrollBehavior = 'smooth';
     pages(el)[0]!.focus();
     press(el, 'End');
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await waitUntil(() => focused(el) === '199', 'the last page has the focus', { timeout: 3000 });
+    await settle(el);
     expect(getComputedStyle(scroller).scrollBehavior).to.equal('smooth');
     expect(focused(el)).to.equal('199');
     expect(stops(el)).to.deep.equal(['199']);

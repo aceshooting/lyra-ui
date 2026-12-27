@@ -235,7 +235,10 @@ In auto-height mode, estimate-based jumps are corrected as row and group-marker 
 Measurements and scroll-anchor corrections apply together on the next frame.
 That correction is bound to the source, key function, and target identity and is canceled on a new
 target, data replacement, manual scroll intent, or disconnect, so late observations cannot pull a
-newer view back to stale content.
+newer view back to stale content. A `scrollTop` set by the page ends a jump too, with two exceptions
+that look like the browser's own steps: a small scroll towards the target while a smooth jump is
+still running, and a scroll towards the target of a running smooth jump in the same task in which an
+instant jump replaces it. Set the position one frame after the instant jump instead.
 `offsetForIndex(index)` returns the logical pixel top of row `index`; under an external
 `scrollElement` that space is unchanged — it
 measures from the top of the list itself, not from the top of the external scroller's content, and
