@@ -4,6 +4,7 @@ import { confirm, type ConfirmOptions } from './confirm.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { setLyraLocale } from '../../../internal/localization-runtime.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import '../../lr-button.js';
 import '../../lr-dialog.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import type { LyraButton } from '../../lr-button.js';

@@ -5,6 +5,8 @@ import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { confirm } from '../components/overlays/dialog/confirm.js';
 import type { LyraDialog } from '../components/overlays/dialog/dialog.class.js';
 import type { LyraButton } from '../components/forms/button/button.class.js';
+import '../components/lr-button.js';
+import '../components/lr-dialog.js';
 import '../components/lr-table.js';
 import '../components/lr-data-grid.js';
 import type { LyraTable } from '../components/data/table/table.class.js';
@@ -173,8 +175,9 @@ it('gives body-mounted confirmation actions the body scope shape and touch targe
     buttons[0]!.click();
     expect(await result).to.equal(false);
   } finally {
+    // Without a dialog nothing answers, and waiting would hide the failure above.
     dialog?.remove();
-    if (result) await result;
+    if (dialog) await result;
     applyLyraStyleScope(body, null);
   }
 });

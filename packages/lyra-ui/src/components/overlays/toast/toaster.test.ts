@@ -149,7 +149,7 @@ describe('toast() inside native modal dialogs', () => {
     const native = modal();
     const { confirm } = await import('../dialog/confirm.js');
     const result = confirm({ title: 'Nested confirmation' });
-    await waitUntil(() => document.querySelector('lr-dialog') !== null, 'the confirmation mounts');
+    await waitUntil(() => document.querySelector('lr-dialog') !== null, 'the confirmation loads and mounts', { timeout: 5000 });
     const dialog = document.querySelector('lr-dialog')!;
     mounted.push(dialog);
     await (dialog as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
