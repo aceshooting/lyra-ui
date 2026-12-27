@@ -105,6 +105,13 @@ export const MaxHeightScrolling: Story = {
   `,
 };
 
+/** Only the rows near the viewport are mounted while the page scrolls. */
+export const PageWindowing: Story = {
+  render: () => html`
+    <lr-json-viewer with-windowing .data=${Array.from({ length: 1000 }, (_, id) => ({ id, name: `Record ${id}` }))}></lr-json-viewer>
+  `,
+};
+
 export const PrimitiveRoot: Story = {
   render: () => html`
     <div style="display: flex; flex-direction: column; gap: 1rem; max-width: 32rem;">

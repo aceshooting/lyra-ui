@@ -8,18 +8,13 @@ import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { tag } from '../../../internal/prefix.js';
-import { isDefinedForRoot, missingInScope, registerForRoot } from '../../../internal/definition-registry.js';
-import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
+import { LegacyVirtualListHost } from '../../../internal/legacy-virtual-list-host.js';
+import type { LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { splitLines as splitTextLines } from '../../../internal/text-lines.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import {
-  detectBoundedViewport,
-  hasExternalHostBlockSize,
-  revealInKnownScrollers,
-} from '../../../internal/reveal-row.js';
+import { revealInKnownScrollers } from '../../../internal/reveal-row.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
@@ -360,6 +355,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  instead of growing the page. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
+  /** Mounts only the rows near the viewport of large content also while the page, or another box
+   *  around the viewer, scrolls. Printing mounts every row. */
+  @property({ type: Boolean, attribute: 'with-windowing', reflect: true }) withWindowing = false;
+
   /** `'unified'` (the default) renders a single interleaved `<pre>`; `'split'` renders two
    *  side-by-side columns derived from the same `LyraDiffOp[]` (see `pairOpsForSplit()`).
    *  Unsupported attributes and untyped writes normalize to reflected `unified`. */
@@ -461,14 +460,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private inlineDiffCache = new WeakMap<LyraDiffOp, readonly LyraInlineDiffSegment[] | null>();
   /** `pairOpsForSplit()` of the current `diffOps`, reused across highlight/search/locale renders. */
   private splitRows?: { ops: LyraDiffOp[]; rows: LyraDiffSplitRow[] };
-  private baseElement: HTMLElement | null = null;
-  private virtualList: LyraVirtualList | null = null;
-  private virtualListLoad?: Promise<void>;
-  /** The comparison for which the list element could not be loaded; all its lines are rendered. */
-  private virtualListFailedFor?: LyraDiffOp[];
   private virtualRowIndexByOpIndex?: Map<number, number>;
-  private virtualScroller: Element | undefined;
-  private hostHadExternalBlockSize = false;
   private unifiedVirtualCache?: {
     ops: LyraDiffOp[];
     contextLines: number | undefined;
@@ -488,48 +480,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private loadVirtualList: () => Promise<unknown> = () => import('../../lr-virtual-list.js');
 
-  private get virtualListDefined(): boolean {
-    return isDefinedForRoot(this.renderRoot, tag('virtual-list'));
-  }
-
-  private get virtualListUnavailable(): boolean {
-    return !this.virtualListDefined &&
-      (this.virtualListFailedFor === this.diffOps || missingInScope(this.renderRoot, [tag('virtual-list')]).length > 0);
-  }
-
-  private ensureVirtualList(): void {
-    if (this.virtualListDefined || this.virtualListLoad) return;
-    let load!: Promise<void>;
-    const ops = this.diffOps;
-    load = (async () => {
-      try {
-        await registerForRoot(this.renderRoot, [tag('virtual-list')], this.loadVirtualList);
-        if (this.isConnected) this.requestUpdate();
-      } catch {
-        // A list that never upgrades would stay empty; the next comparison tries again.
-        this.virtualListFailedFor = ops;
-        if (this.isConnected) this.requestUpdate();
-      } finally {
-        if (this.virtualListLoad === load) this.virtualListLoad = undefined;
-      }
-    })();
-    this.virtualListLoad = load;
-  }
-
-  private resolveVirtualScroller(): Element | undefined {
-    return this.virtualScroller ?? this.baseElement ?? undefined;
-  }
-
-  private readonly stopInternalListEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
-
-  private readonly onVirtualRangeChange = (event: Event): void => {
-    event.stopPropagation();
-    queueMicrotask(() => {
-      if (this.isConnected) this.syncActiveMatch();
-    });
-  };
+  private readonly legacyVirtual = new LegacyVirtualListHost(this, {
+    registerElement: () => this.loadVirtualList(),
+    isLegacyMode: () => true,
+    onVisibleRangeChange: () => this.syncActiveMatch(),
+    onSettled: () => this.syncActiveMatch(),
+  });
 
   private activeMatchElements: HTMLElement[] = [];
   private matchedOpIndexesCache?: {
@@ -592,29 +548,13 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     this.activeMatchElements = next;
   }
 
-  private readonly bindBaseElement = (element: Element | undefined): void => {
-    this.baseElement = (element as HTMLElement | undefined) ?? null;
-    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
-  };
-
   private readonly bindVirtualList = (element: Element | undefined): void => {
-    this.virtualList = (element as LyraVirtualList | undefined) ?? null;
-    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
-    else this.lastRenderedVirtualSource = undefined;
+    this.legacyVirtual.bindList(element);
+    if (!element) this.lastRenderedVirtualSource = undefined;
   };
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const result = await super.getUpdateComplete();
-    // The list is wanted only once the height is measured, and one that fails asks for a render without it.
-    while (this.virtualListLoad || this.isUpdatePending) {
-      await this.virtualListLoad;
-      await super.getUpdateComplete();
-    }
-    if (this.virtualList?.updateComplete) {
-      await this.virtualList.updateComplete;
-      this.syncActiveMatch();
-    }
-    return result;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return this.legacyVirtual.settled(() => super.getUpdateComplete());
   }
 
   /** Keeps every capped-height scroll body keyboard-scrollable while it overflows, re-measuring it
@@ -726,8 +666,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     super.updated(changed); // reaches DocumentAnchorTarget's own live-region wiring
     if (this.pendingVirtualRowRefresh) {
       this.pendingVirtualRowRefresh = false;
-      // An element whose definition has not arrived has no such method; it renders these rows once upgraded.
-      this.virtualList?.requestUpdate?.('renderItem', null);
+      this.legacyVirtual.refreshRows();
     }
     this.syncActiveMatch();
     if (this.pendingSearchResetEvent) {
@@ -976,13 +915,14 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private async scrollOpIndexIntoView(index: number, isCurrent = this.scrollAuthority(), end = index): Promise<boolean> {
     await this.revealOps(this.diffOps.slice(index, Math.max(index, end) + 1));
     if (!isCurrent()) return false;
-    if (typeof this.virtualList?.scrollToIndex === 'function' && this.virtualRowIndexByOpIndex) {
+    const { list } = this.legacyVirtual;
+    if (typeof list?.scrollToIndex === 'function' && this.virtualRowIndexByOpIndex) {
       const rowIndex = this.virtualRowIndexByOpIndex.get(index);
       if (rowIndex !== undefined) {
-        this.virtualList.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
+        list.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
         await Promise.resolve();
         if (!isCurrent()) return false;
-        await this.virtualList.updateComplete;
+        await list.updateComplete;
         if (!isCurrent()) return false;
       }
     }
@@ -995,7 +935,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const side = this.layout === 'split'
       ? bodies.find((body) => body.matches('[part="side"]') && body.contains(target))
       : undefined;
-    const base = this.baseElement;
+    const { base } = this.legacyVirtual;
     if (side) {
       revealInKnownScrollers(target, { horizontal: side, vertical: base });
     } else {
@@ -1397,8 +1337,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           this.unifiedVirtualCache = undefined;
         }
       }
-      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.virtualListUnavailable) {
-        this.ensureVirtualList();
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.legacyVirtual.unavailableFor(this.diffOps)) {
+        this.legacyVirtual.ensure(this.diffOps);
         this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
         if (this.lastRenderedVirtualSource === cached.source) {
           this.pendingVirtualRowRefresh = true;
@@ -1413,9 +1353,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           .source=${cached.source}
           .renderItem=${this.renderUnifiedVirtualRow}
           .overscan=${8}
-          @lr-visible-range-change=${this.onVirtualRangeChange}
-          @lr-virtual-scroll=${this.stopInternalListEvent}
-          @lr-load-more=${this.stopInternalListEvent}
+          @lr-visible-range-change=${this.legacyVirtual.onRangeChange}
+          @lr-virtual-scroll=${this.legacyVirtual.stopInternalEvent}
+          @lr-load-more=${this.legacyVirtual.stopInternalEvent}
           ${ref(this.bindVirtualList)}
         ></lr-virtual-list></pre>`;
       }
@@ -1526,8 +1466,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           this.splitVirtualCache = undefined;
         }
       }
-      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.virtualListUnavailable) {
-        this.ensureVirtualList();
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD && !this.legacyVirtual.unavailableFor(this.diffOps)) {
+        this.legacyVirtual.ensure(this.diffOps);
         this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
         if (this.lastRenderedVirtualSource === cached.source) {
           this.pendingVirtualRowRefresh = true;
@@ -1542,9 +1482,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           .source=${cached.source}
           .renderItem=${this.renderSplitVirtualRow}
           .overscan=${8}
-          @lr-visible-range-change=${this.onVirtualRangeChange}
-          @lr-virtual-scroll=${this.stopInternalListEvent}
-          @lr-load-more=${this.stopInternalListEvent}
+          @lr-visible-range-change=${this.legacyVirtual.onRangeChange}
+          @lr-virtual-scroll=${this.legacyVirtual.stopInternalEvent}
+          @lr-load-more=${this.legacyVirtual.stopInternalEvent}
           ${ref(this.bindVirtualList)}
         ></lr-virtual-list></div>`;
       }
@@ -1610,37 +1550,25 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   override render(): TemplateResult {
     const sanitizedMaxHeight = sanitizeCssLength(this.maxHeight);
-    if (!this.hasUpdated && !sanitizedMaxHeight) {
-      this.hostHadExternalBlockSize = hasExternalHostBlockSize(this);
-    }
-    const viewport = this.diffOps.length > DIFF_VIRTUAL_THRESHOLD
-      ? detectBoundedViewport(
-          this,
-          this.baseElement,
-          Boolean(sanitizedMaxHeight),
-          '--lr-diff-view-max-height',
-          this.hostHadExternalBlockSize,
-        )
-      : { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
+    const viewport = this.legacyVirtual.detectViewport(
+      this.diffOps.length > DIFF_VIRTUAL_THRESHOLD,
+      Boolean(sanitizedMaxHeight),
+      '--lr-diff-view-max-height',
+      this.withWindowing,
+    );
     const virtualize = viewport.bounded;
-    this.virtualScroller = viewport.scroller;
-    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
-    const baseClass = virtualize && viewport.hostHeightBounded
-      ? 'host-height-bounded'
-      : virtualize && viewport.hostMaxBounded
-        ? 'host-max-bounded'
-        : nothing;
+    const baseClass = this.legacyVirtual.baseClass(virtualize, viewport) ?? nothing;
     if (this.diffTooLarge) {
       return html`<div
         part="base"
-        ${ref(this.bindBaseElement)}
+        ${ref(this.legacyVirtual.bindBase)}
         style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
       ><div part="limit">${this.localize('diffViewTooLarge')}</div></div>${this.renderAnchorLiveRegion()}`;
     }
     return html`<div
       part="base"
       class=${baseClass}
-      ${ref(this.bindBaseElement)}
+      ${ref(this.legacyVirtual.bindBase)}
       data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
       style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
     >${this.copyable
@@ -1660,7 +1588,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           : this.localize('copy')}</button>`
       : nothing}${this.highlightLimited && this.languageSnapshot
       ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>`
-      : nothing}${guard([this.layout, virtualize, this.virtualListUnavailable, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
+      : nothing}${guard([this.layout, virtualize, this.legacyVirtual.unavailableFor(this.diffOps), this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
       this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
       this.effectiveLocale, this.renderMessageLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit(virtualize) : this.renderUnified(virtualize))}</div>${this.renderAnchorLiveRegion()}`;
   }

@@ -116,8 +116,11 @@ boolean = false` (reflected) — shows opt-in copy-to-clipboard affordances (def
 inspection viewers, contrasting with code/log components that opt out via `without-copy`), one for the whole document plus
 one per element. `maxHeight: string = ''` (attribute `max-height`). With more than 200 visible rows,
 only the rows near the visible area are mounted while the viewer has a bounded height or sits in a
-scrolling container. When the page itself scrolls, every row is mounted, so set a `max-height` for
-large documents. `anchorKinds: readonly
+scrolling container. When the page itself scrolls, every row is mounted, so set a `max-height` or
+`with-windowing` for large documents. `withWindowing: boolean = false` (attribute `with-windowing`,
+reflected) — with more than 200 rows, mounts only those near the visible area also while the page
+scrolls. The browser's find-in-page and `querySelectorAll()` then see only the mounted rows. Printing
+mounts every row; this was checked in Chromium and Firefox, not in Safari. `anchorKinds: readonly
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract) — each numeric path segment is the 0-based index within the parent's _element_ children,
 and an optional trailing string segment `'@attrName'` addresses one existing, nonempty-named

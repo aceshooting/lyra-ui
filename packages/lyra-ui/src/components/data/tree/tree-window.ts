@@ -1,8 +1,9 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { createElementFor } from '../../../internal/definition-registry.js';
+import { OuterScroller } from '../../../internal/outer-scroller.js';
 import { tag } from '../../../internal/prefix.js';
 import { setVirtualListCompositionProfile, type VirtualListRenderDemand } from '../../../internal/virtual-list-composition.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -135,8 +136,7 @@ export class TreeWindow {
   private dirty = true;
   private readonly mounted = new Set<TreeWindowRow>();
   private list?: LyraVirtualList<TreeWindowRow>;
-  private scrollers?: ResizeObserver;
-  private readonly observedScrollers = new Set<Element>();
+  private readonly scroller = new OuterScroller();
   private jump = 0;
   /** The scroll-then-focus step in progress, awaited by the tree's `updateComplete`. */
   pendingFocus?: Promise<unknown>;
@@ -609,45 +609,9 @@ export class TreeWindow {
     if (!list?.isConnected) return;
     await list.updateComplete;
     if (this.list !== list || !list.isConnected) return;
-    this.followScroller();
+    this.scroller.follow(list);
     await list.updateComplete;
   }
-
-  private readonly followScroller = (): void => {
-    const { list } = this;
-    const view = this.host.ownerDocument.defaultView;
-    if (!list?.isConnected || !view) return;
-    const doc = this.host.ownerDocument;
-    let scroller: Element | Window = view;
-    const observed = new Set<Element>([list]);
-    for (let element = composedParentElement(list); element; element = composedParentElement(element)) {
-      if (element === doc.body || element === doc.documentElement) break;
-      const overflow = view.getComputedStyle(element).overflowY;
-      if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue;
-      observed.add(element);
-      // An overflow box that grows with its content never scrolls; an ancestor of it does.
-      if (element.scrollHeight - element.clientHeight > 1) { scroller = element; break; }
-    }
-    list.scrollElement = scroller;
-    if (this.scrollers) {
-      for (const prev of this.observedScrollers) {
-        if (!observed.has(prev)) {
-          this.scrollers.unobserve(prev);
-          this.observedScrollers.delete(prev);
-        }
-      }
-    } else if (view.ResizeObserver) {
-      this.scrollers = new view.ResizeObserver(() => this.followScroller());
-    }
-    if (this.scrollers) {
-      for (const element of observed) {
-        if (!this.observedScrollers.has(element)) {
-          this.scrollers.observe(element);
-          this.observedScrollers.add(element);
-        }
-      }
-    }
-  };
 
   get scrollElement(): Element | undefined {
     const scroller = this.list?.scrollElement;
@@ -656,9 +620,7 @@ export class TreeWindow {
 
   disconnect(): void {
     this.jump++;
-    this.scrollers?.disconnect();
-    this.scrollers = undefined;
-    this.observedScrollers.clear();
+    this.scroller.disconnect();
     this.findText.cancel();
   }
 

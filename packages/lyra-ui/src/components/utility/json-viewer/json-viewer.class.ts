@@ -713,6 +713,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   /** A CSS length (e.g. `"20rem"`); once set, the viewer scrolls internally past this height
    * instead of growing the page. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
+
+  /** Mounts only the rows near the viewport of large content also while the page, or another box
+   *  around the viewer, scrolls. Printing mounts every row. */
+  @property({ type: Boolean, attribute: 'with-windowing', reflect: true }) withWindowing = false;
   /**
    * How a scalar row places its key and value.
    *
@@ -1502,6 +1506,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       isContainerSnapshot,
       Boolean(maxHeight),
       '--lr-json-viewer-max-height',
+      this.withWindowing,
     );
     // Without the list element the whole tree is rendered instead, up to the same node limit.
     const capped = viewport.bounded && !this.legacyVirtual.unavailableFor(this.dataSnapshot);

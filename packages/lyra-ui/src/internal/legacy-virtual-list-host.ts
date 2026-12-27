@@ -1,4 +1,6 @@
+import type { ReactiveController } from 'lit';
 import { isDefinedForRoot, missingInScope, registerForRoot, type LyraDefinitionRoot } from './definition-registry.js';
+import type { PageWindow } from './page-window.js';
 import { tag } from './prefix.js';
 import {
   detectBoundedViewport,
@@ -17,6 +19,8 @@ export interface LegacyVirtualListElement extends HTMLElement {
 
 export interface LegacyVirtualListHostElement extends HTMLElement {
   readonly hasUpdated: boolean;
+  readonly isUpdatePending?: boolean;
+  addController?(controller: ReactiveController): void;
   readonly renderRoot?: LyraDefinitionRoot;
   requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
 }
@@ -41,12 +45,12 @@ const UNBOUNDED_VIEWPORT: BoundedViewport = Object.freeze({
 
 /**
  * Shared lazy `<lr-virtual-list>` lifecycle and bounded-viewport scroller glue for legacy viewer
- * modes (`<lr-json-viewer>`, `<lr-xml-viewer>`). Keeps `<lr-virtual-list>` unregistered until a
- * height-bounded document actually crosses the virtualization threshold, keeps `scrollElement`
+ * modes (`<lr-json-viewer>`, `<lr-xml-viewer>`) and `<lr-diff-view>`. Keeps `<lr-virtual-list>`
+ * unregistered until a height-bounded document actually crosses the virtualization threshold, keeps `scrollElement`
  * synchronized across base/list ref mounts and `maxHeight` changes, and awaits lazy registration
- * plus list updates inside `getUpdateComplete()`.
+ * plus list updates inside `getUpdateComplete()`. With windowing, the list also follows the page.
  */
-export class LegacyVirtualListHost {
+export class LegacyVirtualListHost implements ReactiveController {
   #base: HTMLElement | null = null;
   #list: LegacyVirtualListElement | null = null;
   #load?: Promise<void>;
@@ -54,11 +58,34 @@ export class LegacyVirtualListHost {
   #failed?: { readonly content: unknown };
   #scroller: Element | undefined;
   #hostHadExternalBlockSize = false;
+  /** Something outside the host scrolls the rows. */
+  #page = false;
+  /** Loaded once such rows exist. */
+  #window?: PageWindow;
+  #following?: Promise<void>;
 
   constructor(
     private readonly host: LegacyVirtualListHostElement,
     private readonly options: LegacyVirtualListHostOptions,
-  ) {}
+  ) {
+    host.addController?.(this);
+  }
+
+  hostConnected(): void {
+    if (this.#page) this.host.requestUpdate();
+  }
+
+  hostDisconnected(): void {
+    this.#window?.disconnect();
+  }
+
+  async #follow(list: LegacyVirtualListElement): Promise<void> {
+    list.scrollElement ??= this.host.ownerDocument.defaultView;
+    const { PageWindow } = await import('./page-window.js');
+    if (this.#list !== list || !this.#page || !this.host.isConnected) return;
+    this.#window ??= new PageWindow(this.host);
+    this.#window.follow(list);
+  }
 
   /** Bound `[part="base"]` scroll container element, if mounted. */
   get base(): HTMLElement | null {
@@ -108,7 +135,14 @@ export class LegacyVirtualListHost {
 
   /** Re-applies the resolved scroller to a mounted `<lr-virtual-list>`. */
   syncScroller(): void {
-    if (this.#list) this.#list.scrollElement = this.resolveScroller();
+    const list = this.#list;
+    if (list && this.#page) {
+      // Without the module the list keeps following the window.
+      this.#following = this.#follow(list).catch(() => {});
+      return;
+    }
+    this.#window?.disconnect();
+    if (list) list.scrollElement = this.resolveScroller();
   }
 
   /** Ref callback for `[part="base"]`. */
@@ -137,12 +171,13 @@ export class LegacyVirtualListHost {
     });
   };
 
-  /** Probes whether the host is height-bounded, updates the active scroller, and returns the result. */
-  detectViewport(active: boolean, hasMaxHeight: boolean, maxHeightCssVar: string): BoundedViewport {
+  /** Probes whether the host is height-bounded, updates the active scroller, and returns the result.
+   *  With `windowing`, rows that something outside the host scrolls count as bounded too. */
+  detectViewport(active: boolean, hasMaxHeight: boolean, maxHeightCssVar: string, windowing = false): BoundedViewport {
     if (!this.host.hasUpdated && !hasMaxHeight) {
       this.#hostHadExternalBlockSize = hasExternalHostBlockSize(this.host);
     }
-    const viewport = active
+    let viewport = active
       ? detectBoundedViewport(
           this.host,
           this.#base,
@@ -151,6 +186,10 @@ export class LegacyVirtualListHost {
           this.#hostHadExternalBlockSize,
         )
       : UNBOUNDED_VIEWPORT;
+    const { bounded, scroller } = viewport;
+    const page = active && windowing && (!bounded || (scroller !== undefined && scroller !== this.#base && scroller !== this.host));
+    if (page) viewport = { ...UNBOUNDED_VIEWPORT, bounded: !this.#window?.printing };
+    this.#page = page;
     this.#scroller = viewport.scroller;
     this.syncScroller();
     return viewport;
@@ -174,10 +213,12 @@ export class LegacyVirtualListHost {
   /** Awaits any pending `<lr-virtual-list>` chunk registration and mounted list render. */
   async settled(complete: () => Promise<boolean>): Promise<boolean> {
     const result = await complete();
-    if (this.#load) {
+    // The list is wanted only once the height is measured, and one that fails asks for a render without it.
+    while (this.#load || this.host.isUpdatePending) {
       await this.#load;
       await complete();
     }
+    await this.#following;
     if (this.#list?.updateComplete) {
       await this.#list.updateComplete;
       if (this.options.isLegacyMode()) this.options.onSettled?.();

@@ -41,7 +41,11 @@ over each rendered line's own text, one match per line ordered by that same op i
   view scrolls internally past this height instead of growing the page. Invalid values are ignored.
   With more than 200 lines, only the lines near the visible area are mounted while the view has a
   bounded height or sits in a scrolling container. When the page itself scrolls, every line is
-  mounted, so set a `max-height` for large diffs.
+  mounted, so set a `max-height` or `with-windowing` for large diffs.
+- `withWindowing: boolean = false` (attribute `with-windowing`, reflected) — with more than 200 lines, mounts
+  only those near the visible area also while the page scrolls. The browser's find-in-page and
+  `querySelectorAll()` then see only the mounted lines. Printing mounts every line; this was checked in
+  Chromium and Firefox, not in Safari.
 - `layout: 'unified' | 'split' = 'unified'` (reflected) — `'unified'` (the default) renders a single interleaved `<pre>`; `'split'` renders two side-by-side `[part="side"]` columns derived from
   the same diff alignment. Unsupported attributes and untyped property writes normalize to
   reflected `unified`.

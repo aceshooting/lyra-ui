@@ -329,8 +329,7 @@ describe('LyraTree and TreeWindow coverage edges', () => {
     scrollerPort.style.overflow = 'visible';
     scrollerPort.style.height = 'auto';
     const bWin = (branched as unknown as { window: TreeWindow }).window;
-    const bWinFollow = bWin as unknown as { followScroller(): void };
-    bWinFollow.followScroller();
+    await bWin.settle();
     await settled(branched);
     expect(bWin.scrollElement === undefined).to.equal(true);
 
@@ -338,7 +337,7 @@ describe('LyraTree and TreeWindow coverage edges', () => {
     const settlePromise = bWin.settle();
     branched.remove();
     await settlePromise;
-    bWinFollow.followScroller();
+    await bWin.settle();
   });
 
   it('covers TreeWindowRow.nodeLabel, TreeFindText stale match, and TreeWindow focus/nextFrame edge paths', async () => {

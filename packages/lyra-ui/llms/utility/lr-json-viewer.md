@@ -146,7 +146,12 @@ also apply. The flat source rows own logical treeitem semantics.
   as CSS `max-height`, contain declaration breaks, or contain `url()` are ignored, leaving
   `--lr-json-viewer-max-height` in control. With more than 200 visible rows, only the rows near the
   visible area are mounted while the viewer has a bounded height or sits in a scrolling container.
-  When the page itself scrolls, every row is mounted, so set a `max-height` for large data
+  When the page itself scrolls, every row is mounted, so set a `max-height` or `with-windowing` for
+  large data
+- `withWindowing: boolean = false` (attribute `with-windowing`, reflected) — with more than 200 rows, mounts
+  only those near the visible area also while the page scrolls. The browser's find-in-page and
+  `querySelectorAll()` then see only the mounted rows. Printing mounts every row; this was checked in
+  Chromium and Firefox, not in Safari
 - `layout: 'auto' | 'inline' | 'stacked' = 'auto'` (type `LyraJsonViewerLayout`) — how a scalar row places
   its key and value. `'auto'` keeps them side by side while the viewer's own inline size is at
   least 30rem and stacks them below that, through a container query on the viewer's allocation

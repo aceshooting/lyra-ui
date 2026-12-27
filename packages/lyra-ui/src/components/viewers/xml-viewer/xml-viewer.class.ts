@@ -399,6 +399,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   /** A CSS length capping the viewer's scrollable block size; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
+  /** Mounts only the rows near the viewport of large content also while the page, or another box
+   *  around the viewer, scrolls. Printing mounts every row. */
+  @property({ type: Boolean, attribute: 'with-windowing', reflect: true }) withWindowing = false;
+
   /** Anchor kinds this component resolves via `scrollToAnchor()`. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['node-path'];
 
@@ -1222,6 +1226,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       state.kind === 'loaded' && Boolean(state.doc.documentElement),
       Boolean(maxHeight),
       '--lr-xml-viewer-max-height',
+      this.withWindowing,
     );
     const loadedTree = state.kind === 'loaded' && state.doc.documentElement
       // Without the list element the whole tree is rendered instead, up to the same row limit.
