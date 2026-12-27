@@ -1,6 +1,9 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect, waitUntil } from '@open-wc/testing';
 
+// The module that loads the positioner on the first opening; an open popup stays unseen until then.
+const placement = '/dist/internal/anchored-overlay-runtime.js';
+
 const popupOf = (host: Element): HTMLElement => host.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
 
 const cases = [
@@ -17,6 +20,8 @@ for (const [name, tag, template] of cases) {
       skipClientRenderComparison: 'opening the second copy dismisses the first popover',
     });
     const host = root.querySelector(tag)!;
+    const runtime = (await import(placement)) as typeof import('../../src/internal/anchored-overlay-runtime.js');
+    await runtime.loadAnchoredOverlayRuntime();
     await waitUntil(() => {
       const popup = popupOf(host);
       return !popup.hidden && popup.getBoundingClientRect().height > 0 && getComputedStyle(popup).visibility === 'visible';
