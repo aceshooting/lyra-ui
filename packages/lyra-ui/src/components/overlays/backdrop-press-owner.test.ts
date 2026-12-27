@@ -59,11 +59,57 @@ describe('a press on a backdrop below an open popup', () => {
     await waitUntil(() => !modal.open);
   });
 
-  it('still accepts a scripted click on the backdrop after a real press elsewhere', async () => {
-    const page = await fixture<HTMLElement>(html`<div><lr-dialog label="Modal" light-dismiss>Text</lr-dialog></div>`);
+  it('keeps the owner of a real press through an unrelated scripted click', async () => {
+    const page = await fixture<HTMLElement>(html`<div><lr-dialog label="Modal" light-dismiss>
+      <button id="anchor">Anchor</button><button id="other">Other</button>
+      <lr-popover id="popup" for="anchor">Popup</lr-popover>
+    </lr-dialog></div>`);
     const modal = page.querySelector<Overlay>('lr-dialog')!;
+    const popup = page.querySelector<Overlay>('#popup')!;
+    let scripted = 0;
+    page.querySelector('#other')!.addEventListener('click', () => { scripted += 1; });
     await modal.show();
-    modal.shadowRoot!.querySelector<HTMLElement>('[part~="backdrop"]')!.click();
-    await waitUntil(() => !modal.open);
+    await popup.show();
+    const clickOther = (): void => page.querySelector<HTMLElement>('#other')!.click();
+    window.addEventListener('pointerup', clickOther, { once: true });
+    try {
+      await pressBackdrop();
+    } finally {
+      window.removeEventListener('pointerup', clickOther);
+    }
+    await waitUntil(() => !popup.open, 'the popup closes');
+    await modal.updateComplete;
+    expect(scripted).to.equal(1);
+    expect(modal.open, 'the modal below stays open').to.equal(true);
   });
+
+  for (const nested of [false, true]) {
+    it(`accepts a scripted click on the backdrop during a real press that another popup owns${nested ? ', with a click on a button inside it' : ''}`, async () => {
+      const page = await fixture<HTMLElement>(html`<div><lr-dialog label="Modal" light-dismiss>
+        <button id="anchor">Anchor</button><button id="other">Other</button>
+        <lr-popover id="popup" for="anchor">Popup</lr-popover>
+      </lr-dialog></div>`);
+      const modal = page.querySelector<Overlay>('lr-dialog')!;
+      const popup = page.querySelector<Overlay>('#popup')!;
+      await modal.show();
+      await popup.show();
+      const backdrop = modal.shadowRoot!.querySelector<HTMLElement>('[part~="backdrop"]')!;
+      let presses = 0;
+      let clicks = 0;
+      page.querySelector('#other')!.addEventListener('click', () => { clicks += 1; });
+      const clickBackdrop = (event: Event): void => {
+        if (event.isTrusted) presses += 1;
+        backdrop.click();
+      };
+      if (nested) backdrop.addEventListener('click', () => page.querySelector<HTMLElement>('#other')!.click(), { capture: true, once: true });
+      window.addEventListener('pointerup', clickBackdrop, { once: true });
+      try {
+        await pressBackdrop();
+      } finally {
+        window.removeEventListener('pointerup', clickBackdrop);
+      }
+      expect([presses, clicks], 'one real press').to.deep.equal([1, nested ? 1 : 0]);
+      await waitUntil(() => !modal.open, 'the scripted click closes the modal');
+    });
+  }
 });

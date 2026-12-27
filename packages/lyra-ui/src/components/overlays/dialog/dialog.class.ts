@@ -668,19 +668,18 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         const active = deepActiveElement(doc);
         const explicit = this.explicitReturnFocusTarget();
         const focusInside = active !== null && composedContains(this, active);
-        const focusLost =
-          !active ||
-          active === doc.body ||
-          active === doc.documentElement ||
-          !active.isConnected ||
-          !isComposedFocusAvailable(active);
         // Focus already moved to a connected control outside the closing surface (for example by a
         // synchronous close listener, or while using a nonmodal contained drawer) must stay there.
         // Only an explicit return target still redirects focus sitting on the original opener.
+        // Style is read last, and not at all for focus inside: that is returned either way.
         const preserveExternalFocus =
-          !focusLost &&
           !focusInside &&
-          !(explicit !== undefined && active === this.focusReturnOpener);
+          active !== null &&
+          active !== doc.body &&
+          active !== doc.documentElement &&
+          active.isConnected &&
+          !(explicit !== undefined && active === this.focusReturnOpener) &&
+          isComposedFocusAvailable(active);
         const keepPresentation = this.hasAttribute('data-closing');
         const releaseAfterDeactivate = !keepPresentation && !this.nativeModal.requested;
         if (keepPresentation) this.modalPresentation.beginClose();
@@ -1354,13 +1353,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       panel: () => this.panelEl,
       onEscape: () => void this.close('escape'),
       onBackdrop: () => void this.close('backdrop'),
-      preferredInitialFocus: () => {
+      preferredInitialFocus: (markAvailable) => {
         const panel = this.panelEl;
         const body = this.bodyEl;
         if (!body) return panel;
         const stops = this.defaultSlotElements().length > 0
           ? collectComposedFocusTargets(body, { includeRoot: false }).elements
           : [];
+        if (stops[0]) markAvailable(stops[0]);
         return stops[0] ?? (body.tabIndex >= 0 ? body : panel);
       },
       beforeInitialFocus: () => {

@@ -80,14 +80,15 @@ export class ModalSurfaceController {
   ): void {
     const doc = this.host.ownerDocument;
     const activeBefore = deepActiveElementIn(doc);
-    const focusLost =
+    const focusInside = activeBefore !== null && composedContains(this.host, activeBefore);
+    // Style is read only for focus outside the surface: focus inside it is returned either way.
+    const preserveExternal = !focusInside && !(
       !activeBefore ||
       activeBefore === doc.body ||
       activeBefore === doc.documentElement ||
       !activeBefore.isConnected ||
-      !isComposedFocusAvailable(activeBefore);
-    const focusInside = activeBefore !== null && composedContains(this.host, activeBefore);
-    const preserveExternal = !focusLost && !focusInside;
+      !isComposedFocusAvailable(activeBefore)
+    );
     if (options.keepPresentation) this.beginClose();
     else this.hide();
     deactivate();

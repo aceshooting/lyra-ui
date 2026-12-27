@@ -63,7 +63,8 @@ export interface OverlayStackActivationOptions {
   auxiliaryRoots?: () => readonly HTMLElement[];
   onEscape: () => void;
   onBackdrop?: () => void;
-  preferredInitialFocus?: () => HTMLElement | null;
+  /** The target may be passed to `markAvailable` when the caller has just found it focusable. */
+  preferredInitialFocus?: (markAvailable: (target: HTMLElement) => void) => HTMLElement | null;
   beforeInitialFocus?: () => boolean;
   restoreFocusTo?: OverlayStackRestoreFocusTarget;
   onTab?: () => void;
@@ -132,6 +133,8 @@ interface OverlayDocumentState {
   /** The topmost overlay when the current press began. A popup closes on `pointerdown`, so by the
    *  `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
   pressed?: OverlayEntry | undefined;
+  /** Scripted clicks being dispatched: a listener of one can make another. */
+  scriptedClicks: Set<Event>;
   flushDepth: number;
   flushing: boolean;
   needsFlush: boolean;
@@ -178,11 +181,17 @@ export function collectAutofocusElements(root: Element | ShadowRoot): HTMLElemen
   return collectComposedAutofocusElements(root).elements;
 }
 
-function tryFocus(target: HTMLElement | null): boolean {
-  if (!target || !isComposedFocusAvailable(target)) return false;
+function tryFocus(target: HTMLElement | null, available = false): boolean {
+  if (!target || !(available || isComposedFocusAvailable(target))) return false;
   target.focus();
   const active = deepActiveElement(target.ownerDocument);
   return active === target || composedContains(target, active);
+}
+
+/** Focuses the first of `targets`, just collected as available, that takes focus. A failed attempt
+ *  can run page code, so every later target is checked again. */
+function focusFirstOf(targets: readonly HTMLElement[]): boolean {
+  return targets.some((target, index) => tryFocus(target, index === 0));
 }
 
 /**
@@ -194,9 +203,7 @@ function tryFocus(target: HTMLElement | null): boolean {
 function focusAutofocusTarget(panel: HTMLElement, candidates = collectAutofocusElements(panel)): boolean {
   for (const candidate of candidates) {
     if (tryFocus(candidate)) return true;
-    for (const inner of collectFocusableElements(candidate)) {
-      if (tryFocus(inner)) return true;
-    }
+    if (focusFirstOf(collectFocusableElements(candidate))) return true;
   }
   return false;
 }
@@ -256,11 +263,12 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
 
   const candidates = collectAutofocusElements(panel);
   if (focusAutofocusTarget(panel, candidates)) return;
-  const preferred = entry.options.preferredInitialFocus?.() ?? null;
+  let known: HTMLElement | undefined;
+  const preferred = entry.options.preferredInitialFocus?.((target) => { known = target; }) ?? null;
   let focusedDescendant = false;
-  if (preferred && composedContains(panel, preferred) && tryFocus(preferred)) {
+  if (preferred && composedContains(panel, preferred) && tryFocus(preferred, preferred === known)) {
     focusedDescendant = preferred !== panel;
-  } else if (collectFocusableElements(panel).some(tryFocus)) {
+  } else if (focusFirstOf(collectFocusableElements(panel))) {
     focusedDescendant = true;
   } else {
     panel.focus();
@@ -463,6 +471,7 @@ function createState(doc: Document): OverlayDocumentState {
   state.flushing = false;
   state.needsFlush = false;
   state.pendingRestores = new Set();
+  state.scriptedClicks = new Set();
   state.onKeyDown = (event: KeyboardEvent) => {
     if (shouldIgnoreNavigationKey(event) || state.routingSuspensions.size > 0) return;
     const entry = state.stack[state.stack.length - 1];
@@ -501,8 +510,13 @@ function createState(doc: Document): OverlayDocumentState {
     }
   };
   state.onClick = (event: Event) => {
-    if (!event.isTrusted) state.pressed = undefined;
-    else setTimeout(() => { state.pressed = undefined; });
+    if (event.isTrusted) {
+      setTimeout(() => { state.pressed = undefined; });
+      return;
+    }
+    state.scriptedClicks.add(event);
+    // `click()` returns before any microtask runs, so the event is let go right after its dispatch.
+    queueMicrotask(() => { state.scriptedClicks.delete(event); });
   };
   states.set(doc, state);
   return state;
@@ -839,7 +853,9 @@ function restoreEntryFocus(
   // inerting was unavailable while the overlay was active, so treat it as lost rather than an
   // intentional outside focus move.
   const staleInertFocus = active !== null && active === activeBeforeCleanup && !availableBeforeCleanup;
+  // Focus inside the closing overlay is returned either way, so its availability is not read.
   const lost =
+    insideClosing ||
     !active ||
     active === doc.body ||
     active === doc.documentElement ||
@@ -847,7 +863,7 @@ function restoreEntryFocus(
     staleInertFocus ||
     !isComposedFocusAvailable(active);
   const next = entry.state.stack[entry.state.stack.length - 1];
-  if (!lost && !insideClosing) {
+  if (!lost) {
     // Focus already sits on a connected, focusable control outside the closing overlay (an
     // outside click or a synchronous close-listener focus move). Never yank it back; only a
     // surviving focus-trapping overlay beneath reclaims focus that lies outside its trap.
@@ -859,7 +875,7 @@ function restoreEntryFocus(
   if (tryFocus(target)) return 'moved';
   const fallbacks = closedOverlayTargetsFor(target);
   if (deepActiveElement(doc) !== active) return 'preserved';
-  if (fallbacks.some(tryFocus)) return 'fallback';
+  if (fallbacks.some((fallback) => tryFocus(fallback))) return 'fallback';
   if (target && !target.isConnected) {
     // When another overlay still sits beneath this one, never escape into document siblings
     // outside that overlay's panel; recover inside its panel or fall through to `focusEntry(next)`.
@@ -911,7 +927,8 @@ function deactivateActiveEntry(
     activeBeforeCleanup !== docBeforeCleanup.body &&
     activeBeforeCleanup !== docBeforeCleanup.documentElement &&
     activeBeforeCleanup.isConnected &&
-    isComposedFocusAvailable(activeBeforeCleanup);
+    // Only focus outside the closing overlay asks whether its inerting had covered it.
+    (composedContains(entry.options.host, activeBeforeCleanup) || isComposedFocusAvailable(activeBeforeCleanup));
   const heldFocus = panelHoldsFocus(entry);
   rebaseReturnTargets(entry);
   const wasTopmost = unregisterEntry(entry, deferResourceRelease);
@@ -1063,7 +1080,10 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
     isActive: () => entry.active,
     dismissBackdrop: () => {
       if (!entry.handle.isTopmost() || !entry.options.onBackdrop) return false;
-      if (entry.state.pressed && entry.state.pressed !== entry) return false;
+      // A scripted click has no press of its own. It leaves the owner of a real press that is still
+      // under way to the click of that press; its event phase is 0 again once its dispatch has ended.
+      const { pressed, scriptedClicks } = entry.state;
+      if (pressed && pressed !== entry && ![...scriptedClicks].some((click) => click.eventPhase !== 0)) return false;
       entry.options.onBackdrop();
       return true;
     },

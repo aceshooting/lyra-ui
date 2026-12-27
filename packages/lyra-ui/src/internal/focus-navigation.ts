@@ -155,6 +155,8 @@ interface ElementTraversalResult {
 }
 
 interface FocusTraversalContext {
+  /** Reads authored attributes only, never computed style. */
+  authoredOnly: boolean;
   browserTabOrder: boolean;
   elementStates: Map<Element, RenderedElementState>;
   imageMapImages: Map<Element, HTMLImageElement | null>;
@@ -173,8 +175,10 @@ function finiteFocusLimit(value: number | undefined, fallback: number): number {
 
 function createFocusTraversalContext(
   options: Pick<ComposedFocusCollectionOptions, 'browserTabOrder' | 'maxDepth' | 'maxNodes'>,
+  authoredOnly = false,
 ): FocusTraversalContext {
   return {
+    authoredOnly,
     browserTabOrder: options.browserTabOrder === true,
     elementStates: new Map<Element, RenderedElementState>(),
     imageMapImages: new Map<Element, HTMLImageElement | null>(),
@@ -190,6 +194,7 @@ function renderedElementState(
   element: Element,
   imageMapImage: HTMLImageElement | null,
   browserTabOrder: boolean,
+  authoredOnly: boolean,
 ): RenderedElementState {
   if (hasFocusExcludingAttributes(element, browserTabOrder)) {
     return {
@@ -200,7 +205,7 @@ function renderedElementState(
   }
   let style: CSSStyleDeclaration | undefined;
   try {
-    style = ownerDocumentOf(element)?.defaultView?.getComputedStyle(element);
+    if (!authoredOnly) style = ownerDocumentOf(element)?.defaultView?.getComputedStyle(element);
   } catch {
     // An adopted/detached node can temporarily have no style realm. Authored state still applies.
   }
@@ -217,7 +222,7 @@ function cachedRenderedElementState(
 ): RenderedElementState {
   let state = context.elementStates.get(element);
   if (!state) {
-    state = renderedElementState(element, cachedImageMapImage(context, element), context.browserTabOrder);
+    state = renderedElementState(element, cachedImageMapImage(context, element), context.browserTabOrder, context.authoredOnly);
     context.elementStates.set(element, state);
   }
   return state;
@@ -354,7 +359,7 @@ function isRenderedComposedBox(
  * (children still participate in layout).
  */
 export function isComposedSubtreeExcluded(element: Element): boolean {
-  return renderedElementState(element, null, false).subtreeUnavailable;
+  return renderedElementState(element, null, false, false).subtreeUnavailable;
 }
 
 /**
@@ -686,8 +691,9 @@ function traverseComposedElements(
     context: FocusTraversalContext,
   ) => boolean,
   stopAfterFirst = false,
+  authoredOnly = false,
 ): ElementTraversalResult {
-  const context = createFocusTraversalContext(options);
+  const context = createFocusTraversalContext(options, authoredOnly);
   const { maxDepth, maxNodes } = context;
   const elements: Element[] = [];
   const stack: ElementTraversalWork[] = [];
@@ -1091,8 +1097,15 @@ export function collectComposedAutofocusElements(
   root: Element | ShadowRoot,
   options: Omit<ComposedFocusCollectionOptions, 'mode'> = {},
 ): ComposedFocusCollectionResult {
-  const traversed = traverseComposedElements(root, options, (element, available) =>
-    available && isHtmlElement(element) && hasAttributeOf(element, 'autofocus'));
+  const marked = (element: Element, available: boolean): boolean =>
+    available && isHtmlElement(element) && hasAttributeOf(element, 'autofocus');
+  // Most panels mark nothing, so look for the attribute first and read style only to confirm one.
+  let traversed = traverseComposedElements(
+    root, { ...options, skipRootAncestorValidation: true }, marked, true, true,
+  );
+  if (traversed.elements.length > 0 || traversed.reasons.size > 0) {
+    traversed = traverseComposedElements(root, options, marked);
+  }
   return {
     elements: traversed.elements as HTMLElement[],
     truncated: traversed.reasons.size > 0,

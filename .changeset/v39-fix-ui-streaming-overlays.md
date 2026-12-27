@@ -53,3 +53,4 @@
 - `lr-chat-viewport`: adding a message to a long transcript no longer checks every earlier message again.
 - `lr-org-chart`: a zoom that a listener takes back is not announced, and neither is a disabled person whom a listener selects.
 - `lr-org-chart`: a branch that was closed during a search is shown for its match again after `collapsedKeys` has been set without it.
+- `lr-dialog`: when a script clicks somewhere else while the user presses the backdrop, only the popup that owns the press closes. Before, the dialog could close together with it.

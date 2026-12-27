@@ -44,7 +44,7 @@ export interface OverlayActivationOptions {
   /** Dismisses the overlay with its component-specific backdrop reason/event. */
   onBackdrop?: (() => void) | undefined;
   /** Optional component-specific initial target, such as an intentionally safe default action. */
-  preferredInitialFocus?: (() => HTMLElement | null) | undefined;
+  preferredInitialFocus?: ((markAvailable: (target: HTMLElement) => void) => HTMLElement | null) | undefined;
   /** One-shot veto immediately before the manager's first automatic focus movement. */
   beforeInitialFocus?: (() => boolean) | undefined;
   /** Override the captured focus-return target with a fixed element or post-cleanup resolver. */
