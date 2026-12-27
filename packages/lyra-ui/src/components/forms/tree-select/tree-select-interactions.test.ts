@@ -560,6 +560,26 @@ describe('<lr-tree-select> blocked and degenerate interactions', () => {
     expect(events).to.deep.equal([]);
   });
 
+  it('returns focus to the trigger after a clear, unless a listener moved it', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-tree-select label="Org" multiple with-clear .nodes=${TREE_NODES}></lr-tree-select><button type="button">Other</button>
+    </div>`);
+    const el = wrap.querySelector<LyraTreeSelect>('lr-tree-select')!;
+    const other = wrap.querySelector('button')!;
+    for (const moves of [false, true]) {
+      el.values = ['ops-it'];
+      await el.updateComplete;
+      if (moves) el.addEventListener('lr-change', () => other.focus(), { once: true });
+      const clear = part(el, '[part="clear-button"]');
+      clear.focus();
+      clear.click();
+      await el.updateComplete;
+      expect(el.values.length).to.equal(0);
+      expect(document.activeElement === other).to.equal(moves);
+      if (!moves) expect(el.shadowRoot!.activeElement === part(el, '[part="trigger"]')).to.equal(true);
+    }
+  });
+
   it('drops pointer and key actions that arrive right after readonly is set', async () => {
     const el = await fixture<LyraTreeSelect>(html`
       <lr-tree-select label="Org" multiple with-clear .nodes=${TREE_NODES}></lr-tree-select>

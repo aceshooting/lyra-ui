@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { isPopupOpenShortcut } from '../../../internal/key-guards.js';
 import {
   dispatchNativeEvent,
@@ -138,8 +139,9 @@ export class DateInputTypedEntry {
   }
 
   onClearClick = (): void => {
+    const retainsFocus = captureFocusContinuity(this.host);
     this.clear();
-    this.hooks.getInputElement()?.focus();
+    if (retainsFocus()) this.hooks.getInputElement()?.focus();
   };
 
   onInputChange = (event: Event): void => {

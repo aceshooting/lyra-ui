@@ -42,6 +42,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
+import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { PopupController } from '../../../internal/popup-controller.js';
@@ -275,6 +276,7 @@ export interface LyraExportButtonEventMap {
  * @cssprop --lr-export-button-menu-item-hover-color - Hover text color of the menu-item control.
  * @cssprop --lr-export-button-menu-item-active-bg - Active fill of the menu-item control.
  * @cssprop --lr-export-button-menu-item-active-color - Active text color of the menu-item control.
+ * @attr aria-labelledby - Host IDREFs that name the trigger button. They win over `aria-label` and `label`.
  * @csspart trigger - The button that triggers the export (or opens the format menu).
  * @csspart trigger-error - Present alongside `trigger` after a built-in CSV/JSON export fails,
  *   until the next export attempt. Style with `::part(trigger-error)`.
@@ -574,8 +576,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.connectionGeneration += 1;
     this.connectedDocument = this.ownerDocument;
     super.connectedCallback();
-    // The description lease was released on disconnect; a reconnect without a render re-projects it.
-    if (this.hasUpdated) this.#syncHostDescription();
+    // The leases were released on disconnect; a reconnect without a render projects them again.
+    if (this.hasUpdated) this.#syncHostRelationships();
     if (pendingDisconnectDocument && pendingDisconnectDocument === this.ownerDocument) {
       this.#forceMenuClosed();
       return;
@@ -594,6 +596,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     super.disconnectedCallback();
     this.descriptionLease?.release();
     this.descriptionLease = undefined;
+    this.labelLease?.release();
+    this.labelLease = undefined;
     this.cleanup?.();
     this.cleanup = undefined;
     this.menuPositioned = false;
@@ -912,18 +916,22 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   private descriptionLease?: NativeControlDescriptionLease;
+  private labelLease?: ResolvedAriaRelationshipLease;
 
-  /** Projects the host's `aria-describedby` onto the native trigger; IDREFs cannot cross the shadow root. */
-  #syncHostDescription(): void {
+  /** Projects the host's `aria-describedby` and `aria-labelledby` onto the native trigger; IDREFs
+   *  cannot cross the shadow root. */
+  #syncHostRelationships(): void {
     const target = this.isConnected ? this.triggerEl : undefined;
     if (!target) return;
     if (this.descriptionLease) this.descriptionLease.update(target);
     else this.descriptionLease = acquireNativeControlDescription(this, target, () => '');
+    if (this.labelLease) this.labelLease.update(target);
+    else this.labelLease = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.#syncHostDescription();
+    this.#syncHostRelationships();
     if (
       (changed.has('disabled') || changed.has('loading') || changed.has('formats')) &&
       !this.#triggerUnavailable() &&

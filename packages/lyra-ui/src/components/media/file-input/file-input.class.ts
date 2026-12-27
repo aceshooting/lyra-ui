@@ -624,10 +624,14 @@ export class LyraFileInput extends FormAssociated<
     return this._fileCount;
   }
 
-  /** Readonly state derived from the current drag session.
+  /** Readonly state derived from the current drag session. Assignment is ignored, so a framework
+   * binding that spreads every property cannot throw.
    * @default false */
   get dragging(): boolean {
     return this.dragState !== 'default';
+  }
+  set dragging(_value: boolean) {
+    // Derived from the drag session.
   }
 
   private get effectiveMultiple(): boolean {

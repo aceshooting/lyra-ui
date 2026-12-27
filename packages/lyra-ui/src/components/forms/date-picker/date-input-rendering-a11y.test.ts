@@ -61,6 +61,24 @@ it('fits localized two-digit dates in a narrow standalone RTL picker with week n
   expect(day.getBoundingClientRect().width).to.be.at.least(24);
 });
 
+it("returns focus to the field after a clear, unless a listener moved it", async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-date-input label="Day" with-clear></lr-date-input><button type="button">Other</button></div>`);
+  const el = wrapper.querySelector<LyraDateInput>("lr-date-input")!;
+  const other = wrapper.querySelector("button")!;
+  for (const moves of [false, true]) {
+    el.value = "2026-07-15";
+    await el.updateComplete;
+    if (moves) el.addEventListener("lr-change", () => other.focus(), { once: true });
+    const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    clear.focus();
+    clear.click();
+    await el.updateComplete;
+    expect(el.value).to.equal("");
+    expect(document.activeElement === other).to.equal(moves);
+    if (!moves) expect(el.shadowRoot!.activeElement?.localName).to.equal("input");
+  }
+});
+
 it("renders inherited action hover/pressed hooks while direct host values still win", async () => {
   const wrapper = await fixture(html`
     <div

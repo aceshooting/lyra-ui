@@ -3,7 +3,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -1175,10 +1175,11 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   private handleClearClick = (event: Event): void => {
     event.stopPropagation();
     if (this.isInteractionBlocked() || this._values.length === 0) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.commitUserValues(EMPTY_TREE_SELECT_VALUES);
     this.emit('lr-clear', null);
     this.announcer.announcePolite(this.localize('treeSelectSelectionCleared'));
-    this.triggerElement?.focus();
+    if (retainsFocus()) this.triggerElement?.focus();
   };
 
   private removeSelectionValue(value: string): void {

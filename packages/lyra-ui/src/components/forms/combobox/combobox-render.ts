@@ -174,7 +174,8 @@ function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult {
                 @click=${(e: Event) => {
                   e.stopPropagation();
                   const retainsFocus = captureFocusContinuity(host);
-                  if (!p.onClear() && !retainsFocus()) return;
+                  p.onClear();
+                  if (!retainsFocus()) return;
                   listbox.focusInputSilently();
                 }}
                 ><span aria-hidden="true" inert

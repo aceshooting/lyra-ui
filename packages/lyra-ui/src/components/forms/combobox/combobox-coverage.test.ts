@@ -638,6 +638,22 @@ describe('lr-combobox coverage backfill', () => {
     clearBtn.click();
     await multi.updateComplete;
     expect(document.activeElement === ext).to.equal(true);
+    expect(multi.value).to.deep.equal(['b']);
+
+    // An accepted clear returns focus to the input, unless a listener moved it.
+    multi.addEventListener('lr-change', () => { ext.focus(); }, { once: true });
+    clearBtn.focus();
+    clearBtn.click();
+    await multi.updateComplete;
+    expect(document.activeElement === ext).to.equal(true);
+    expect(multi.value).to.deep.equal([]);
+    multi.value = ['a'];
+    await multi.updateComplete;
+    const again = multi.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    again.focus();
+    again.click();
+    await multi.updateComplete;
+    expect(multi.shadowRoot!.activeElement?.getAttribute('part')).to.equal('combobox-input');
 
     // commit="text" + allow-create where lr-change-request revokes allowCreate aborts commitText.
     const commitTextCb = await fixture<LyraCombobox>(html`<lr-combobox label="Commit text" commit="text" allow-create>

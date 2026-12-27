@@ -46,7 +46,7 @@ The shared file-intake event detail and rejection types are available as type-on
   10,000 are kept; a non-array, or one whose entries cannot be read, selects no files. A picker,
   drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
-  updates the selected-file count. Drag events update `dragging`.
+  updates the selected-file count. Drag events update `dragging`; an assignment to it is ignored.
 - `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
   `validationMessage`, and `willValidate` — standard form-associated surface.
   The selection is `files`; there is no `value`, and a form reset empties it. One file submits as a

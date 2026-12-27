@@ -654,6 +654,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     if (
       this.isConnected &&
       !this.sourceMode &&
+      this.treeSource === undefined &&
       this.selectedPath === nodeId &&
       this.nodesByPath.get(nodeId) === node &&
       !isDirectory(node) &&

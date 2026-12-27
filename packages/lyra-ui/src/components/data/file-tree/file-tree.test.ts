@@ -941,6 +941,9 @@ describe('legacy onNodeSelect reentrancy guard', () => {
     expect(await runCase((el) => { el.nodes = []; })).to.equal(0);
     expect(await runCase((el) => { el.selectedPath = null; })).to.equal(0);
     expect(await runCase((el) => { el.remove(); })).to.equal(0);
+    expect(await runCase((el) => {
+      el.treeSource = { project: () => new Promise(() => { /* still loading */ }) } as unknown as NonNullable<LyraFileTree['treeSource']>;
+    })).to.equal(0);
     expect(await runCase(() => {})).to.equal(1);
   });
 });

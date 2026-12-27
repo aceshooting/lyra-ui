@@ -500,6 +500,28 @@ it('describes the native trigger from the host aria-describedby', async () => {
   expect(trigger.ariaDescribedByElements!.map((node) => node.id)).to.include('export-help');
 });
 
+it('names the native trigger from the host aria-labelledby, and falls back to its own name', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <span id="export-name">Export the sales results</span><span id="export-help">Exports the visible rows</span>
+    <lr-export-button aria-labelledby="export-name" aria-describedby="export-help"></lr-export-button>
+  </div>`);
+  const el = wrapper.querySelector<LyraExportButton>('lr-export-button')!;
+  await el.updateComplete;
+  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+  const ids = (name: 'ariaLabelledByElements' | 'ariaDescribedByElements'): string[] => (trigger[name] ?? []).map((node) => node.id);
+  await waitUntil(() => ids('ariaLabelledByElements').length > 0, 'host name projected');
+  expect(ids('ariaLabelledByElements')).to.deep.equal(['export-name']);
+  expect(ids('ariaDescribedByElements')).to.include('export-help');
+  await expect(el).to.be.accessible();
+  el.remove();
+  wrapper.append(el);
+  expect(ids('ariaLabelledByElements')).to.deep.equal(['export-name']);
+  el.removeAttribute('aria-labelledby');
+  await waitUntil(() => ids('ariaLabelledByElements').length === 0, 'host name released');
+  expect(trigger.textContent!.trim()).to.equal('Export');
+  expect(ids('ariaDescribedByElements')).to.include('export-help');
+});
+
 it('announces each repeated export failure', async () => {
   const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['json']}
     .getRows=${() => { throw new Error('Rows unavailable'); }}

@@ -72,13 +72,12 @@ describe("reviewed Web Awesome Pro file-input surface", () => {
       html`<lr-file-input></lr-file-input>`
     )) as LyraFileInput;
 
-    for (const name of ['fileCount', 'dragging'] as const) {
-      const descriptor = Object.getOwnPropertyDescriptor(LyraFileInput.prototype, name);
-      expect(typeof descriptor?.get).to.equal('function');
-      expect(descriptor?.set).to.equal(undefined);
-    }
+    const descriptor = Object.getOwnPropertyDescriptor(LyraFileInput.prototype, 'fileCount');
+    expect(typeof descriptor?.get).to.equal('function');
+    expect(descriptor?.set).to.equal(undefined);
     expect(Reflect.set(el, 'fileCount', 4)).to.be.false;
-    expect(Reflect.set(el, 'dragging', true)).to.be.false;
+    // A binding that spreads every property may write the drag state; the write is ignored.
+    expect(() => Object.assign(el, { dragging: true })).not.to.throw();
     expect(el.fileCount).to.equal(0);
     expect(el.dragging).to.equal(false);
 
@@ -88,6 +87,9 @@ describe("reviewed Web Awesome Pro file-input surface", () => {
 
     const base = el.shadowRoot!.querySelector('[part~="file-input"]') as HTMLElement;
     dragEnterWith(base, [makeFile("two.txt", "text/plain")]);
+    await el.updateComplete;
+    expect(el.dragging).to.equal(true);
+    Object.assign(el, { dragging: false });
     await el.updateComplete;
     expect(el.dragging).to.equal(true);
     expect(el.hasAttribute("dragging")).to.equal(true);
