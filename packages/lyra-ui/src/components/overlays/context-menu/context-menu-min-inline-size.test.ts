@@ -47,5 +47,7 @@ it('keeps the menu floor away from a popup opened inside the menu', async () => 
   await shell.updateComplete;
   const floor = (target: Element) => getComputedStyle(target).getPropertyValue('--_lr-popup-min-inline-size').trim();
   expect(floor(shell.shadowRoot!.querySelector('[part~="popup"]')!)).to.equal('280px');
+  // The items inherit from the shell until the popup has rendered, and WebKit can keep that value.
+  expect(floor(shell)).to.equal('');
   expect(floor(el.querySelector('lr-dropdown-item')!)).to.equal('');
 });

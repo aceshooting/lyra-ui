@@ -22,10 +22,6 @@ export const styles = css`
      host display so it never becomes a flex or grid item of the host's parent. */
   .shell {
     display: contents;
-    /* The menu's own floor, ahead of the shared --lr-overlay-min-inline-size the composed popup
-       reads. Declared as a bare var() so that, while the public token is unset, the private
-       property is guaranteed-invalid and the popup falls through to the shared floor. */
-    --_lr-popup-min-inline-size: var(--lr-context-menu-min-inline-size);
   }
 
   /* The shell has no trigger; its empty trigger wrapper must not produce a line box. */
@@ -34,6 +30,12 @@ export const styles = css`
   }
 
   .shell::part(popup) {
+    /* The menu's own floor, ahead of the shared --lr-overlay-min-inline-size the composed popup
+       reads. Declared as a bare var() so that, while the public token is unset, the private
+       property is guaranteed-invalid and the popup falls through to the shared floor. It is set on
+       the popup and not on the shell: WebKit keeps what the menu items inherited from the shell
+       before the popup rendered, and a popup opened inside the menu would then take this floor. */
+    --_lr-popup-min-inline-size: var(--lr-context-menu-min-inline-size);
     color: var(--lr-context-menu-color, var(--lr-overlay-color, inherit));
     font-family: var(--lr-context-menu-font-family, inherit);
   }
