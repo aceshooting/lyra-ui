@@ -98,7 +98,7 @@ describe('v24 composed style qualification', () => {
         const scopedBrandFill = resolvedColorToken(scope, '--lr-theme-color-brand-fill-loud');
         const buttonBrandFill = resolvedColorToken(button, '--lr-color-brand-fill-loud');
         const buttonVariantFill = resolvedColorToken(button, '--lr-color-fill-loud');
-        const buttonAccentFill = resolvedColorToken(button, '--_lr-button-accent-fill');
+        const buttonAccentFill = resolvedColorToken(buttonBase, '--_lr-button-accent-fill');
         expect(cssColor(buttonBrandFill), 'button inherits the selected look and accent').to.equal(cssColor(scopedBrandFill));
         expect(cssColor(buttonVariantFill), 'brand variant selects the brand loud tier').to.equal(cssColor(buttonBrandFill));
         expect(cssColor(buttonAccentFill), 'accent appearance paints the selected variant loud tier').to.equal(cssColor(buttonVariantFill));

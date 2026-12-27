@@ -103,7 +103,7 @@ describe('generated composition rendered contrast', () => {
         expect(control.value).to.equal('Quarterly summary');
         const button = query(host.shadowRoot!, 'lr-button');
         const buttonBase = query(button.shadowRoot!, '[part~="base"]');
-        await waitUntil(() => getComputedStyle(buttonBase).getPropertyValue('background-color') === resolvedColorToken(button, '--_lr-button-accent-fill'), 'accent button finished painting');
+        await waitUntil(() => getComputedStyle(buttonBase).getPropertyValue('background-color') === resolvedColorToken(buttonBase, '--_lr-button-accent-fill'), 'accent button finished painting');
         for (const element of [query(host.shadowRoot!, '[data-gen-id="summary"]'), control, label, hint, buttonBase]) readable(element);
         expect(wrapper.getBoundingClientRect().width).to.be.at.most(320);
         if (density === 'touch') expect(wrapper.getBoundingClientRect().height).to.be.at.least(44);

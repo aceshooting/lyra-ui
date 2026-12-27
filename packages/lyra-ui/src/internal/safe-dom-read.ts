@@ -127,3 +127,8 @@ export const flattenedAssignedNodesOf = (slot: Element): Node[] | null => {
     return null;
   }
 };
+
+/** Whether `host` has an element child for its default slot. A server-only adapter without
+ *  `children` answers `false`. */
+export const hasDefaultSlotElementChild = (host: Element): boolean =>
+  Array.from((host as unknown as { children?: ArrayLike<Element> }).children ?? []).some((child) => !attributeOf(child, 'slot'));

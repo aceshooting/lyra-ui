@@ -1,5 +1,5 @@
 import { tag } from './prefix.js';
-import { attributeOf } from './safe-dom-read.js';
+import { attributeOf, hasDefaultSlotElementChild } from './safe-dom-read.js';
 import { isSlotElement } from './slot-content.js';
 
 /**
@@ -49,15 +49,6 @@ export function hasIconOnlyDefaultContent(host: Element): boolean {
     .join('')
     .trim();
   return directText === '' && (elements[0]?.textContent ?? '').trim() === '';
-}
-
-function hasDefaultSlotElementChild(host: Element): boolean {
-  const childElements = (host as unknown as { children?: HTMLCollection }).children;
-  if (!childElements) return false;
-  for (let index = 0; index < childElements.length; index += 1) {
-    if (!attributeOf(childElements[index]!, 'slot')) return true;
-  }
-  return false;
 }
 
 interface SharedResizePool {

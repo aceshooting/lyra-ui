@@ -43,7 +43,7 @@ import {
   type LyraFormValidator,
 } from '../form-validator.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { appendOf, attributeOf, formElementsOf, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
+import { appendOf, formElementsOf, hasDefaultSlotElementChild, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
 import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -63,14 +63,6 @@ async function afterButtonExtras(ref: WeakRef<LyraButton>, result: boolean): Pro
   await buttonExtrasLoad;
   const host = ref.deref();
   return host?.isUpdatePending ? host.updateComplete : result;
-}
-
-/** @internal */
-function hasDefaultSlotElementChild(host: Element): boolean {
-  for (const child of host.children ?? []) {
-    if (!attributeOf(child, 'slot')) return true;
-  }
-  return false;
 }
 
 type ButtonAdornmentKind = 'graphic' | 'content';

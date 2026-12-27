@@ -317,11 +317,11 @@ describe('lr-button alias, label and mode consistency', () => {
     const buttons = [...wrapper.querySelectorAll<LyraButton>('lr-button')];
     await Promise.all(buttons.map((button) => button.updateComplete));
     const paint = (el: LyraButton): string => {
-      const host = getComputedStyle(el);
+      const base = getComputedStyle(baseOf(el));
       return [
-        getComputedStyle(baseOf(el)).color,
-        host.getPropertyValue('--_lr-button-hover-color').trim(),
-        host.getPropertyValue('--_lr-button-active-color').trim(),
+        base.color,
+        base.getPropertyValue('--_lr-button-hover-color').trim(),
+        base.getPropertyValue('--_lr-button-active-color').trim(),
       ].join(' | ');
     };
     const [defaultOutlined, neutralOutlined, text, neutralPlain] = buttons as [LyraButton, LyraButton, LyraButton, LyraButton];
@@ -412,7 +412,7 @@ describe('lr-button alias, label and mode consistency', () => {
       expect(target.variant, `property for ${raw}`).to.equal('neutral');
       expect(target.getAttribute('variant'), `attribute for ${raw}`).to.equal('neutral');
       expect(getComputedStyle(baseOf(target)).color, `contrast color for ${raw}`).to.equal(neutralColor);
-      expect(getComputedStyle(target).getPropertyValue('--_lr-button-hover-color').trim(), `no chromatic hover for ${raw}`).to.equal('');
+      expect(getComputedStyle(baseOf(target)).getPropertyValue('--_lr-button-hover-color').trim(), `no chromatic hover for ${raw}`).to.equal('');
     }
     target.variant = 'brand';
     await target.updateComplete;
