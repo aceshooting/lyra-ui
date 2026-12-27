@@ -81,6 +81,31 @@ test('client validation: the boards of one reply follow one another, and only an
   assert.deepEqual(h.store.records[0]!.dashboards.map(({ title }) => title), ['A', 'C']);
 });
 
+test('client validation: a board that waits behind an unanswered one is never sent once the turn stops', async () => {
+  const settings = resolveSettings({ providers: {}, tools: [defineTool({ name: 'noop', description: 'Noop.', inputSchema: { type: 'object', properties: {} }, run: async () => 'ok' })], catalog: liveDashboardCatalog, authorize: async () => true, limits: { toolTimeoutMs: 1_000 } });
+  for (const stop of ['before', 'while waiting'] as const) {
+    const sent: unknown[] = [];
+    let calls = 0;
+    const tool = candidateTool(settings, {
+      turnId: 'turn-1234', emit: event => { sent.push(event.type === 'dashboard-candidate' && event.callId); return true; },
+      claim: () => `call-${calls += 1}`, nextRevision: () => 1, accept: () => assert.fail('nothing was accepted'),
+    });
+    const input = { title: 'T', board: goodBoard };
+    const controller = new AbortController();
+    const context = { signal: controller.signal, conversation: [] };
+    const first = assert.rejects(tool.run(input, { signal: new AbortController().signal, conversation: [] }), /Stop\./u);
+    if (stop === 'before') controller.abort();
+    const second = assert.rejects(tool.run(input, context), /timed out/u);
+    controller.abort();
+    await second;
+    assert.deepEqual(sent, ['call-1'], stop);
+    settings.verdicts.forEach(pending => pending.resolve({ ok: false, repairMessage: 'Stop.' }));
+    await first;
+    assert.deepEqual(sent, ['call-1'], stop);
+    assert.equal(settings.verdicts.size, 0, stop);
+  }
+});
+
 test('client validation: no verdict times out into an error result and the turn continues', async () => {
   const h = harness([toolRound([{ id: 'call-1', name: 'render_dashboard', input: { title: 'Weather', board: goodBoard } }]), textRound('Sorry.')], {
     dashboardValidation: 'client', limits: { toolTimeoutMs: 300 },

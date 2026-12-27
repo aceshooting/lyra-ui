@@ -386,4 +386,35 @@ mod tests {
         let token = format!("{body}.{}", URL_SAFE_NO_PAD.encode(sessions.mac(body)));
         assert!(sessions.verify(&token).is_some());
     }
+
+    #[test]
+    fn refuses_a_token_that_is_correctly_signed_but_not_a_running_session() {
+        let sessions = sessions();
+        let id = "A".repeat(24);
+        for body in [
+            format!("v1.chat.{id}.1"),
+            format!("v1.chat.{id}.0000099999999999"),
+            format!("v1.chat.{id}.+9999999999999"),
+            format!("v1.chat.{}.99999999999999", "A".repeat(23)),
+            format!("v1.chat.{}/.99999999999999", "A".repeat(23)),
+            format!("v2.chat.{id}.99999999999999"),
+            format!("v1.admin.{id}.99999999999999"),
+            format!("v1.chat.{id}"),
+            format!("v1.chat.{id}.99999999999999.extra"),
+        ] {
+            let token = format!("{body}.{}", URL_SAFE_NO_PAD.encode(sessions.mac(&body)));
+            assert_eq!(sessions.verify(&token), None, "{token}");
+        }
+        for token in [String::new(), "x".repeat(100_000)] {
+            assert_eq!(sessions.verify(&token), None);
+        }
+        let short = PasswordSessions::new(
+            "correct horse",
+            &"s".repeat(31),
+            "lyra-live",
+            "/",
+            Duration::from_secs(60),
+        );
+        assert!(short.is_err(), "a secret of 31 characters");
+    }
 }

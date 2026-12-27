@@ -358,6 +358,26 @@ test('mcpTools admits what JSON Schema admits: open objects, unsupported pattern
   }
 });
 
+test('mcpTools checks more patterns than it keeps compiled, and an anyOf branch or a list does not close an open object', async () => {
+  const names = Array.from({ length: 300 }, (_, index) => `p${index}`);
+  const open = { type: 'object', properties: { id: { type: 'string' } } };
+  const { client } = fakeMcpClient([
+    { name: 'many', inputSchema: { type: 'object', properties: Object.fromEntries(names.map(name => [name, { type: 'string', format: 'custom', pattern: `^${name}$` }])) } },
+    { name: 'nested', inputSchema: { type: 'object', properties: { filter: { anyOf: [{ type: 'string' }, open] } }, additionalProperties: false } },
+    { name: 'closed', inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } } }, required: ['ids'], additionalProperties: false } },
+  ], () => ({ content: [] }));
+  const [many, nested, closed] = await mcpTools(client);
+  // Twice: the second pass meets patterns that were dropped after the first.
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const name of names) assert.deepEqual([many!.validate!({ [name]: name }).ok, many!.validate!({ [name]: `${name}!` }).ok], [true, false], name);
+  }
+  assert.equal(nested!.validate!({ filter: { id: 'a', extra: 1 } }).ok, true);
+  assert.equal(nested!.validate!({ filter: { id: 1 } }).ok, false);
+  const refusals = [['a'], {}, { ids: ['a', 1] }].map(input => closed!.validate!(input as never));
+  assert.deepEqual(refusals.map(entry => !entry.ok && /^invalid input(?: at [^:]+)?: ./u.test(entry.message ?? '')), [true, true, true]);
+  assert.equal(closed!.validate!({ ids: ['a'] }).ok, true);
+});
+
 test('truncateUtf8 handles mixed 1-, 2-, 3-, and 4-byte UTF-8 boundaries cleanly', async () => {
   const sample = 'aé€🚀'.repeat(400);
   const { client } = fakeMcpClient([{ name: 'mix' }], () => ({ content: [{ type: 'text', text: sample }] }));

@@ -574,6 +574,8 @@ test('no line is longer than clients read: long text is split, a large tool inpu
   let ran = 0;
   const wipe = defineTool({
     name: 'wipe', description: 'Wipe.', inputSchema: { type: 'object', properties: { note: { type: 'string' } } },
+    // The built-in check refuses a string this long before anybody is asked.
+    validate: input => ({ ok: true, value: input as JsonValue }),
     requiresApproval: true, run: async () => { ran += 1; return 'wiped'; },
   });
   const reply = `${'a'.repeat(65_535)}\u{1F600}${'\u0001'.repeat(200_000)}`;
@@ -585,6 +587,8 @@ test('no line is longer than clients read: long text is split, a large tool inpu
   const events = sent.map(line => JSON.parse(line) as Record<string, unknown>);
   assert.deepEqual(events.filter(e => e['type'] === 'tool').map(e => [e['state'], 'input' in e]), [['running', false], ['error', false]]);
   assert.equal(events.some(e => e['type'] === 'approval-request'), false);
+  assert.equal(events.find(e => e['type'] === 'approval-decision')?.['approved'], false, 'nobody can answer a request that was not sent');
+  assert.equal(events.find(e => e['state'] === 'error')?.['summary'], 'tool call denied by user');
   assert.equal(ran, 0);
   const texts = events.filter(e => e['type'] === 'text').map(e => String(e['text']));
   assert.equal(texts.join(''), reply);

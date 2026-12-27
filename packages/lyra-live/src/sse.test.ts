@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSse, SseLimitError } from './sse.js';
 import type { SseEvent } from './sse.js';
-import { readBoundedBytes } from './utf8.js';
+import { cutText, readBoundedBytes } from './utf8.js';
 
 const encoder = new TextEncoder();
 
@@ -219,6 +219,25 @@ test('a line whose terminator lands right at maxEventBytes trips applyLine SseLi
   });
   assert.deepEqual(await readBoundedBytes(body, 4), { ok: false, reason: 'too-large' });
   assert.equal(body.locked, false);
+});
+
+test('readBoundedBytes joins growing chunks up to the exact limit and reports a body that breaks off', async () => {
+  const chunks = ['a'.repeat(3000), 'b'.repeat(3000), 'c'.repeat(6000)];
+  const whole = await readBoundedBytes(streamOf(chunks), 12_000);
+  assert.equal(whole.ok && new TextDecoder().decode(whole.bytes), chunks.join(''));
+  assert.deepEqual(await readBoundedBytes(streamOf(chunks), 11_999), { ok: false, reason: 'too-large' });
+  let sent = false;
+  const broken = new ReadableStream<Uint8Array>({ pull(controller) {
+    if (sent) controller.error(new Error('connection reset'));
+    else controller.enqueue(encoder.encode('half'));
+    sent = true;
+  } });
+  assert.deepEqual(await readBoundedBytes(broken, 100), { ok: false, reason: 'read-error' });
+  assert.equal(broken.locked, false);
+});
+
+test('cutText keeps whole characters and nothing for a bound of 0 or less', () => {
+  for (const [max, kept] of [[-1, ''], [0, ''], [1, 'a'], [2, 'a'], [3, 'a\u{1F600}'], [4, 'a\u{1F600}b'], [9, 'a\u{1F600}b']] as const) assert.equal(cutText('a\u{1F600}b', max), kept, String(max));
 });
 
 test('an event without a data line is not sent and leaves nothing for the next one', async () => {

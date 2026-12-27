@@ -4,7 +4,7 @@ import { collectNodeTests } from './run-tests.mjs';
 
 // The Node suite and the Chromium suite, measured together.
 process.exitCode = await runCompanionCoverage({
-  root: packageDirectory, label: 'lyra-live', floor: 99.4,
+  root: packageDirectory, label: 'lyra-live', floor: 99.6,
   nodeTests: () => collectNodeTests(),
   programs: {
     directories: ['bin'], include: ['bin/check-server.mjs', 'bin/init.mjs', 'bin/lyra-live.mjs'],

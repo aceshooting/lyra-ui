@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineTool, fitToolOutput, LiveToolError, remoteTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
+import { defineTool, fitToolOutput, LiveToolError, remoteTool, runAdmittedTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
 import type { JsonValue } from './types.js';
 
 function context(signal = new AbortController().signal): LiveToolContext {
@@ -126,6 +126,8 @@ test('runTool does not start a tool when the caller already aborted', async () =
   let ran = false;
   const result = await runTool(echoTool(async () => { ran = true; return null; }), { q: 'x' }, context(controller.signal), 1000);
   assert.deepEqual(result, { output: 'tool aborted', isError: true });
+  const approved = await runAdmittedTool(echoTool(async () => { ran = true; return null; }), { q: 'x' }, context(controller.signal), 1000);
+  assert.deepEqual(approved, { result: { output: 'tool aborted', isError: true }, timedOut: false }, 'also when its input was approved before the stop');
   assert.equal(ran, false);
 });
 

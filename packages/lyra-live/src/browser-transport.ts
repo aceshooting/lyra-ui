@@ -98,14 +98,10 @@ const codeOf = (error: unknown): LiveErrorCode => {
   return typeof code === 'string' ? (code as LiveErrorCode) : 'failed';
 };
 
-/** A tool result as JSON, or undefined when it is too large to report or not JSON. */
+/** A tool result as JSON, or undefined when it is too large to report. The loop has already refused one that is no JSON. */
 function resultText(output: unknown): string | undefined {
-  try {
-    const text = JSON.stringify(output ?? null);
-    return utf8Bytes(text) <= MAX_RESULT_BYTES ? text : undefined;
-  } catch {
-    return undefined;
-  }
+  const text = JSON.stringify(output ?? null);
+  return utf8Bytes(text) <= MAX_RESULT_BYTES ? text : undefined;
 }
 
 type ToolEvent = Extract<LiveWireEvent, { type: 'tool' }>;

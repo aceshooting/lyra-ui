@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boundedContext, runLiveTool, toolCanvas } from './live-chat-tools.js';
+import { boundedContext, detached, runLiveTool, toolCanvas } from './live-chat-tools.js';
 import { defineTool } from './tools.js';
 import type { JsonValue } from './types.js';
 
@@ -257,4 +257,13 @@ test('arguments that cannot be copied are refused before an approval question, a
   assert.deepEqual([asked, runs], [0, 0]);
   assert.deepEqual(await runLiveTool('odd', odd, { ...base, tools: [defineTool(plain)] }), { output: 'ok', isError: false });
   assert.equal(runs, 1);
+});
+
+test('detached copies plain arguments and passes on what cannot be copied, such as the reactive proxy of a framework', () => {
+  const plain = { city: 'Tyre' };
+  const copy = detached(plain);
+  plain.city = 'Sidon';
+  assert.deepEqual(copy, { city: 'Tyre' });
+  const reactive = new Proxy(plain, {});
+  assert.equal(detached(reactive), reactive);
 });
