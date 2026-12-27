@@ -82,6 +82,7 @@ function nextRepresentableNumber(value: number): number {
   return view.getFloat64(0);
 }
 
+/** `edge + gap`, rounded up so that the result is at least `gap` away from `edge`. */
 function checkedGapAfter(edge: number, gap: number, label: string): number {
   let next = checkedLayoutSum(label, edge, gap);
   while (next - edge < gap) {
@@ -108,7 +109,7 @@ function checkedBoxFromStart(
   }
   return Object.freeze({
     center,
-    end: checkedLayoutSum(`${label} end`, center, half),
+    end: checkedGapAfter(center, half, `${label} end`),
   });
 }
 
@@ -186,11 +187,7 @@ export function layeredLayout(input: {
   for (const node of nodeById.values()) {
     const fixedPosition = fixed?.get(node.id);
     if (!fixedPosition) continue;
-    const right = checkedLayoutSum(
-      `fixed inline extent for "${node.id}"`,
-      fixedPosition.x,
-      node.width / 2,
-    );
+    const right = checkedGapAfter(fixedPosition.x, node.width / 2, `fixed inline extent for "${node.id}"`);
     checkedLayoutSum(
       `fixed block extent for "${node.id}"`,
       fixedPosition.y,
@@ -367,11 +364,7 @@ export function layeredLayout(input: {
       if (fixedPosition) {
         fixedLayerBottom = Math.max(
           fixedLayerBottom,
-          checkedLayoutSum(
-            `fixed block extent for "${String(slot.id)}"`,
-            fixedPosition.y,
-            slot.height / 2,
-          ),
+          checkedGapAfter(fixedPosition.y, slot.height / 2, `fixed block extent for "${String(slot.id)}"`),
         );
       } else {
         layerHeight = Math.max(layerHeight, slot.height);

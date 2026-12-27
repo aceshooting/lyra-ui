@@ -90,6 +90,24 @@ try {
   });
   if (run.error) throw run.error;
   process.exitCode = run.status ?? 1;
+  // These checks build a consumer of their own around the archive installed above. The model cases run
+  // in each engine; the request check reads Chromium's requests only.
+  if (!coverage && !process.env.LYRA_3D_TEST_CASES && ['chromium', 'firefox', 'webkit'].includes(channel)) {
+    const files = ['model-async.browser.mjs', ...(channel === 'chromium' ? ['model-parser-loading.browser.mjs'] : [])];
+    const models = spawnSync(process.execPath, ['--test', ...files.map((name) => resolve(root, 'test', name))], {
+      stdio: 'inherit',
+      timeout: 600000,
+      env: {
+        ...process.env,
+        LYRA_3D_BROWSER: channel,
+        LYRA_3D_MODEL_PACKAGE_ROOT: resolve(scratch, 'node_modules/@aceshooting/lyra-3d'),
+        LYRA_3D_MODEL_ASYNC_RESULT: resolve(root, `test-results/model-async-${channel}.json`),
+        LYRA_3D_MODEL_LOADING_RESULT: resolve(root, `test-results/model-loading-${channel}.json`),
+      },
+    });
+    if (models.error) throw models.error;
+    if (models.status !== 0) process.exitCode = models.status ?? 1;
+  }
 } finally {
   if (!coverage) await rm(scratch, { recursive: true, force: true });
 }

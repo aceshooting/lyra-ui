@@ -135,6 +135,7 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
     if (window) {
       expandTreeWindow(
         window,
+        host.dataExpansion,
         changed,
         () =>
           generation === host.bulkExpansionGeneration &&

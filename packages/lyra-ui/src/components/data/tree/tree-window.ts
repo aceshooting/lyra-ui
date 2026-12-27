@@ -12,8 +12,10 @@ import {
   configureTreeItemOwner,
   setTreeItemSelection,
   TREE_ITEM_CANCEL_REQUEST,
+  TREE_ITEM_HISTORY,
   TREE_ITEM_RELEASE,
   TREE_ITEM_SYNC_EXPANDED,
+  type TreeItemHistory,
   type TreeItemOwnerContextInput,
 } from './tree-owner-controller.js';
 import type { TreeNodeLike, TreeSiblings } from './tree-operations.js';
@@ -47,6 +49,12 @@ export class TreeWindowRow implements TreeNodeLike<TreeWindowRow> {
   inheritedInert = false;
   inheritedAriaHidden = false;
   element?: LyraTreeItem;
+  /** The toggles made while the row had no item. */
+  toggles = 0;
+  /** What the item had been through when it was created, which is nothing a listener did. */
+  created?: TreeItemHistory;
+  /** Waits for its turn in a bulk collapse that already closed the stored state. */
+  closing = false;
   /** The selection the tree last applied, which tells an application's own write apart. */
   appliedSelected: boolean;
   private ownSelected: boolean;
@@ -154,6 +162,8 @@ export class TreeWindow {
   }
   get allRows(): Iterable<TreeWindowRow> { return this.byId.values(); }
   invalidate(): void { this.dirty = true; }
+  /** The tree as the actor for a row without an item. */
+  get owner(): Pick<TreeItemOwnerContextInput, 'rowHost' | 'syncOwner'> { return this.deps.context(); }
 
   private ensureRows(): void {
     if (!this.dirty) return;
@@ -367,9 +377,10 @@ export class TreeWindow {
     element.item = row.item;
     row.element = element;
     // Before the context, so that restoring the state is not reported as a change of it.
-    element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
+    element[TREE_ITEM_SYNC_EXPANDED](row.expanded || row.closing);
     this.configure(row, element);
     row.setSelection(selected, indeterminate);
+    row.created = element[TREE_ITEM_HISTORY]();
     return element;
   }
 

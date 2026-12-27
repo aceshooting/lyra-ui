@@ -60,7 +60,9 @@ it('does not rebind plain option labels or observe their ancestors on selected u
   try {
     const { options } = await mount();
     const initialAncestorObservations = ancestorObservations;
-    const controllers = options.map(option => (option as unknown as { labelTextObserver: { bind: () => void } }).labelTextObserver);
+    // Text-only options share the observer of their field; one that has its own must not rebind it.
+    const controllers = options.flatMap(option => (option as unknown as { labelTextObserver?: { bind: () => void } }).labelTextObserver ?? []);
+    expect(controllers.length).equal(0);
     let bindings = 0;
     for (const controller of controllers) { const original = controller.bind; controller.bind = function() { bindings++; original.call(this); }; }
     for (const option of options) option.selected = true;

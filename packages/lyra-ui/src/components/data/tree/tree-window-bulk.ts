@@ -1,17 +1,68 @@
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import type { LyraCollectionSupport } from '../../../internal/lyra-element.js';
 import type { LyraTreeItem } from './tree-item.class.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeNodeData } from './tree-types.js';
-import { TREE_ITEM_SYNC_EXPANDED, treeItemMotions } from './tree-owner-controller.js';
+import { TREE_ITEM_HISTORY, TREE_ITEM_SYNC_EXPANDED, treeItemMotions } from './tree-owner-controller.js';
 import type { TreeWindow, TreeWindowRow } from './tree-window.js';
 
 type EmitRow = (name: 'after-expand' | 'after-collapse', item: LyraTreeItem) => void;
 
+/** Details that are frozen and hold only an item, but create it on the first read. */
+const lazyItemDetails = /* @__PURE__ */ new WeakSet<object>();
+
+/** The detail `{ item }` whose item is created by the first listener that reads it. */
+export function lazyItemDetail(
+  view: (Window & typeof globalThis) | null,
+  create: () => LyraTreeItem,
+): Readonly<{ item: LyraTreeItem }> {
+  let item: LyraTreeItem | undefined;
+  const detail = Object.defineProperty(new (view?.Object ?? Object)(), 'item', {
+    enumerable: true,
+    get: () => item ??= create(),
+  }) as { readonly item: LyraTreeItem };
+  lazyItemDetails.add(Object.freeze(detail));
+  return detail;
+}
+
+/** Event support of the tree: a snapshot would drop the accessor of a lazy detail. */
+export const treeCollectionSupport: LyraCollectionSupport = /* @__PURE__ */ Object.freeze({
+  installProperties(ctor: Parameters<LyraCollectionSupport['installProperties']>[0]): void {
+    eventCollectionSupport.installProperties(ctor);
+  },
+  snapshotEvent(host: Parameters<LyraCollectionSupport['snapshotEvent']>[0], name: string, detail: unknown): unknown {
+    return typeof detail === 'object' && detail !== null && lazyItemDetails.has(detail)
+      ? detail
+      : eventCollectionSupport.snapshotEvent(host, name, detail);
+  },
+});
+
 /**
- * Opens every branch, level by level. Each row opens itself, mounted or not, so that a listener
- * reversing one gets the report of the final state.
+ * Opens or closes a row that has no item, with the events its item would send. A listener can create
+ * the item and act on it, or toggle the row once more; the report then ends as the item's own does.
+ */
+function toggleRow(window: TreeWindow, row: TreeWindowRow, expansion: TreeDataExpansion, expanded: boolean): void {
+  const { rowHost, syncOwner } = window.owner;
+  const toggle = ++row.toggles;
+  row.closing = false;
+  expansion.write(row.item, expanded);
+  syncOwner?.();
+  const since = (kind: 'toggles' | 'changes'): boolean =>
+    row.toggles !== toggle || Boolean(row.element && row.element[TREE_ITEM_HISTORY]()[kind] !== row.created?.[kind]);
+  rowHost?.emitRow(row.nodeId, expanded ? 'lr-expand' : 'lr-collapse');
+  if (since('toggles')) return;
+  rowHost?.emitRow(row.nodeId, 'lr-node-toggle', { nodeId: row.nodeId, expanded: row.expanded });
+  if (since('changes') || row.expanded !== expanded || !rowHost?.element.ownerDocument.defaultView) return;
+  rowHost.emitRow(row.nodeId, expanded ? 'lr-after-expand' : 'lr-after-collapse');
+}
+
+/**
+ * Opens every branch, level by level. A row that has an item opens through it, and so does a lazy one,
+ * whose item owns the request. Any other row opens without creating its item.
  */
 export function expandTreeWindow(
   window: TreeWindow,
+  expansion: TreeDataExpansion,
   changed: Set<string>,
   current: () => boolean,
 ): void {
@@ -22,7 +73,8 @@ export function expandTreeWindow(
       if (!current()) return;
       if (row.isDisabled || !row.hasChildren) continue;
       if (!row.expanded) {
-        window.itemFor(row).expand();
+        if (row.element || (row.lazy && row.children.length === 0)) window.itemFor(row).expand();
+        else toggleRow(window, row, expansion, true);
         if (row.expanded) changed.add(row.nodeId);
       }
       if (row.expanded) next.push(...row.children);
@@ -40,23 +92,33 @@ export function collapseTreeWindow(
 ): void {
   const { rows } = window;
   const displayed = new Set<LyraTreeNodeData>();
-  // Created while the disclosure state is still open, so that each reports its own change.
   const open = rows.filter((row) => row.expanded || row.element?.loading);
-  for (const row of open) window.itemFor(row);
+  // Read while the stored state is still open: until its own turn, each row counts as open.
+  for (const row of open) {
+    if (row.element) window.itemFor(row);
+    else row.closing = true;
+  }
   for (const row of rows) if (row.expanded) displayed.add(row.item);
   expansion.closeAll(changed, displayed);
   for (const row of window.allRows) {
-    if (row.index >= 0 || !row.element) continue;
+    if (row.index >= 0) continue;
+    row.closing = false;
+    if (!row.element) continue;
     if (row.element.loading) row.element.collapse();
     else row.element[TREE_ITEM_SYNC_EXPANDED](false);
   }
-  for (let index = open.length - 1; index >= 0; index--) {
-    if (!current()) return;
-    const row = open[index]!;
-    const item = window.elementFor(row);
-    const counted = item.expanded && row.hasChildren && !row.isDisabled;
-    item.collapse();
-    if (counted && !item.expanded) changed.add(row.nodeId);
+  try {
+    for (let index = open.length - 1; index >= 0; index--) {
+      if (!current()) return;
+      const row = open[index]!;
+      const item = row.element;
+      const counted = item ? item.expanded && row.hasChildren && !row.isDisabled : row.closing || row.expanded;
+      if (item) item.collapse();
+      else if (counted) toggleRow(window, row, expansion, false);
+      if (counted && !(item ?? row).expanded) changed.add(row.nodeId);
+    }
+  } finally {
+    for (const row of open) row.closing = false;
   }
 }
 

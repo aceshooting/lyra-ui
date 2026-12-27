@@ -2,8 +2,7 @@
 export interface AutoloaderIntegration {
   /** The optional peer a scan must allow; without one, every scan may load the entry. */
   readonly peer?: string | undefined;
-  /** Loads the entry; `registry` is the one that must define its tag, of a frame for instance. */
-  readonly load: (registry: CustomElementRegistry) => Promise<void>;
+  readonly load: () => Promise<void>;
 }
 
 type OptionalPeerPolicy = 'all' | ReadonlySet<string>;
@@ -18,6 +17,8 @@ const integrations = new WeakMap<Document, DocumentIntegrations>();
 /**
  * Offers `entries` to every scan of `document`. Each scan applies its own `optionalPeers`, so one
  * scan never narrows another; `defaultPeers` is the policy of a scan that names none.
+ *
+ * @public The single-tag loader package imports it from the build output.
  */
 export function installAutoloaderIntegrations(
   document: Document,

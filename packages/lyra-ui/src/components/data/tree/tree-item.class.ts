@@ -36,6 +36,7 @@ import {
   childTreeItemOwnerContext,
   fromInteractiveDescendant,
   TREE_ITEM_CANCEL_REQUEST,
+  TREE_ITEM_HISTORY,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
   TREE_ITEM_RELEASE,
   TREE_ITEM_SYNC_EXPANDED,
@@ -45,6 +46,7 @@ import {
   treeItemOwnerContext,
   type TreeItemBulkMotion,
   type TreeBulkMotionStyle,
+  type TreeItemHistory,
   type TreeItemOwnerContext,
   type TreeRowHost,
 } from './tree-owner-controller.js';
@@ -802,6 +804,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** @internal */
   [TREE_ITEM_SYNC_EXPANDED](expanded: boolean): void {
     if (this.setExpanded(expanded)) this.endLifecycle();
+  }
+
+  /** @internal */
+  [TREE_ITEM_HISTORY](): TreeItemHistory {
+    return { toggles: this.commitGeneration, changes: this.lifecycleGeneration };
   }
 
   private actualChildItems(): LyraTreeItem[] {

@@ -35,3 +35,4 @@
 - `lr-claim-evidence`: a claim shows its first 20 citations, the selected claim its first 500, with a note when it has more.
 - `lr-source-picker` and `lr-ingestion-queue`: color tokens set with `::part()` apply again.
 - Retrieval components: a `label` that holds only spaces keeps the default name.
+- `lr-graph` with `layout="layered"`: a free node is never placed on a fixed node whose coordinate is close to the largest safe integer. The layout refuses a coordinate that leaves no room, as it does for larger ones.

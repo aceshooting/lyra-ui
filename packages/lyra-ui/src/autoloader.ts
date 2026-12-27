@@ -587,7 +587,7 @@ interface ElementFinishWork {
   readonly depth: number;
   readonly markerClaim?: PendingMarkerClaim;
   readonly definition?: DefinitionWork;
-  readonly integration?: (registry: CustomElementRegistry) => Promise<void>;
+  readonly integration?: () => Promise<void>;
 }
 
 interface PreparedDiscoveryBatch {
@@ -725,7 +725,7 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
       try {
         if (work.definition && failedDefinitions.has(work.definition)) return;
         const shadowRoot = await withWorkSlot(context, async () => {
-          if (work.integration) await work.integration(registryForRoot(work.element) ?? customElements);
+          if (work.integration) await work.integration();
           return finishDiscoveredElement(context, work.element);
         });
         if (shadowRoot) postUpdateRoots.set(shadowRoot, work.depth + 1);

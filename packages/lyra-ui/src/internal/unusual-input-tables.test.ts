@@ -121,8 +121,7 @@ describe('unusual input to the shared helpers', () => {
 
   it('places nodes at the largest supported coordinates or refuses them', () => {
     const limit = Number.MAX_SAFE_INTEGER;
-    // One unit from the limit the rounding leaves no other place, so only the side is certain there.
-    for (const [x, width, expected] of [[limit - 1, 1, null], [limit / 2, 3, limit / 2 + 3.5], [limit - 3, 3, 'RangeError']] as const) {
+    for (const [x, width, expected] of [[limit - 1, 1, 'RangeError'], [limit - 1, 0, limit - 1], [limit / 2, 3, limit / 2 + 3.5], [limit - 3, 3, 'RangeError']] as const) {
       let placed: number | string;
       try {
         placed = layeredLayout({
@@ -130,8 +129,7 @@ describe('unusual input to the shared helpers', () => {
           options: { gapX: 0, fixedPositions: new Map([['a', { x, y: 1 }]]) },
         }).positions.get('b')!.x;
       } catch (error) { placed = (error as Error).name; }
-      if (expected === null) expect(placed).to.be.at.least(x);
-      else expect(placed, `${width} wide at ${x}`).to.equal(expected);
+      expect(placed, `${width} wide at ${x}`).to.equal(expected);
     }
   });
 

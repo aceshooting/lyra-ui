@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { build } from 'vite';
 import { chromium, firefox, webkit } from 'playwright';
+import { privateDisplay } from './browser/private-display.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const selected = process.env.LYRA_3D_MODEL_PACKAGE_ROOT;
@@ -39,7 +40,9 @@ test(`packed async model ${suite} campaign (${channel})`, { timeout: 600000 }, a
       await copyFile(path, resolve(scratch, name));
     }
     await writeFile(resolve(scratch, 'index.html'), '<!doctype html><link rel="icon" href="data:,"><body style="margin:0"><script type="module" src="./model-async.mjs"></script></body>');
-    await build({ configFile: false, root: scratch, base: './', logLevel: 'warn', worker: { format: 'es' }, resolve: { preserveSymlinks: true }, build: { outDir: resolve(scratch, 'out'), modulePreload: false, minify: true, rolldownOptions: { onwarn(warning) { throw new Error(`Consumer build warning ${warning.code}: ${warning.message}`); } } } });
+    // Three.js alone reaches Vite's chunk size warning, so its core is a chunk of its own, as Vite advises.
+    const output = { codeSplitting: { groups: [{ name: 'three-core', test: /three\.core\.js$/ }] } };
+    await build({ configFile: false, root: scratch, base: './', logLevel: 'warn', worker: { format: 'es' }, resolve: { preserveSymlinks: true }, build: { outDir: resolve(scratch, 'out'), modulePreload: false, minify: true, rolldownOptions: { output, onwarn(warning) { throw new Error(`Consumer build warning ${warning.code}: ${warning.message}`); } } } });
     server = createServer(async (request, response) => {
       try {
         const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -51,7 +54,9 @@ test(`packed async model ${suite} campaign (${channel})`, { timeout: 600000 }, a
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${server.address().port}`;
-    browser = await ({ chromium, firefox, webkit })[channel].launch({ headless: process.env.LYRA_3D_HEADED !== '1', ...(channel === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}) });
+    // Headless Firefox has no WebGL on Linux.
+    const display = channel === 'firefox' && process.platform === 'linux' ? await privateDisplay() : undefined;
+    browser = await ({ chromium, firefox, webkit })[channel].launch({ headless: process.env.LYRA_3D_HEADED !== '1' && !display, ...(display ? { env: { ...process.env, DISPLAY: display } } : {}), ...(channel === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), ...(channel === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}) });
     const context = await browser.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1 });
     const inventory = await context.newPage(); await inventory.goto(origin); await inventory.waitForSelector('body[data-ready="true"]', { state: 'attached' });
     const all = await inventory.evaluate(() => window.modelAsyncCases); await inventory.close();
@@ -73,7 +78,12 @@ test(`packed async model ${suite} campaign (${channel})`, { timeout: 600000 }, a
           new Promise((_, reject) => setTimeout(() => reject(new Error('Bounded model case exceeded 60 seconds')), 60000)),
         ]), name);
         assert.deepEqual(entry.pageErrors, [], 'Unexpected uncaught browser exception');
-        assert.deepEqual(entry.failedRequests, [], 'Unexpected failed resource request');
+        // The two cancellation cases terminate a worker while it loads the parser of its XYZ file, and
+        // WebKit reports that load as cancelled. Every other failed request fails the case.
+        const cancels = name === 'worker-abort' || name === 'worker-replacement';
+        const unexpected = entry.failedRequests.filter(({ url, failure }) =>
+          !(cancels && failure === 'Load request cancelled' && /\/prepared-xyz-[^/]*\.js$/u.test(url)));
+        assert.deepEqual(unexpected, [], 'Unexpected failed resource request');
         assert.ok(entry.requests.every(url => url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')), 'Model requested an external resource');
         assert.deepEqual(entry.consoleErrors, [], 'Unexpected renderer console error');
         entry.renderingQualified = true;

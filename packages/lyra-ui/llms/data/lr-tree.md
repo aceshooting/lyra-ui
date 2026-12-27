@@ -91,6 +91,10 @@ from a smaller tree:
   `click()`, `expand()` and `collapse()` work as on a mounted row; `select()` and `click()` also
   scroll to the row and focus it. No native `click` event is sent for it.
 - A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
+- `expandAll()` and `collapseAll()` create no items for unmounted rows, except for lazy rows without
+  children, whose items hold the request. When a listener reads `detail.item` of such an event, the
+  item is created, and it stays the same one when the row is scrolled in. `lr-node-toggle` and
+  `lr-bulk-toggle` name the rows by id, so use them when you do not need the items.
 - A lazy row keeps its pending request while it is not mounted, and when the tree passes the
   threshold. If the tree shrinks below it, a nested loading row asks again. In an `lr-lazy-load` listener, check
   `item.loading` and the `generation`, not `item.isConnected`.

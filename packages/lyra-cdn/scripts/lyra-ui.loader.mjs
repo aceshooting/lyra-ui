@@ -24,6 +24,14 @@ const LOADER_ATTRIBUTES = [
 ];
 const fileName = (url) => url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
 
+/** Marks the script tag that a page appends to a frame in order to scan it. */
+const FRAME_SCAN = 'data-lyra-frame-scan';
+/** Where each window keeps the functions of its own copy of this module. */
+const WINDOW_API = Symbol.for('@aceshooting/lyra-cdn/loader');
+const FRAME_POLL_MS = 50;
+const FRAME_READY_MS = 5000;
+const FRAME_LOAD_MS = 30_000;
+
 /**
  * The loader's own `<script>`: the one marked `data-lyra-loader`, else the module script whose `src`
  * is this module's URL. A CDN may redirect an unpinned URL to a versioned one, so the module URL then
@@ -41,7 +49,7 @@ function ownScript() {
   const exact = [];
   const redirected = [];
   for (const script of document.scripts) {
-    if (script.type.trim().toLowerCase() !== 'module' || !script.src) continue;
+    if (script.type.trim().toLowerCase() !== 'module' || !script.src || script.hasAttribute(FRAME_SCAN)) continue;
     let url;
     try {
       url = new URL(script.src, document.baseURI);
@@ -57,6 +65,76 @@ function ownScript() {
 }
 
 const pendingIntegrations = new Map();
+const pendingFrames = new WeakMap();
+
+const delay = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+
+/** True for the document of a frame or another window; a document without a window is scanned here. */
+const inOtherWindow = (doc) => typeof window !== 'undefined' && Boolean(doc?.defaultView) && doc.defaultView !== window;
+
+/** True once the frame was removed, or shows another document. */
+const isGone = (doc) => doc.defaultView?.document !== doc;
+
+/**
+ * The functions of the loader inside the window of `doc`. A browser may refuse an element whose class
+ * comes from another window, so that window runs its own copy: the one it already has, or this same
+ * script appended to it. Resolves to undefined when the document goes away meanwhile.
+ */
+function loaderOf(doc) {
+  let pending = pendingFrames.get(doc);
+  if (!pending) {
+    pending = loadInto(doc).finally(() => pendingFrames.delete(doc));
+    pendingFrames.set(doc, pending);
+  }
+  return pending;
+}
+
+async function loadInto(doc) {
+  const api = () => doc.defaultView?.[WINDOW_API];
+  // The frame may load the library itself; its own copy is used then.
+  for (const end = Date.now() + FRAME_READY_MS; !isGone(doc) && !api() && doc.readyState !== 'complete' && Date.now() < end;) await delay(FRAME_POLL_MS);
+  if (isGone(doc)) return undefined;
+  if (api()) return api();
+
+  const own = ownScript();
+  const sameFile = Boolean(own?.src) && fileName(new URL(own.src, document.baseURI)) === fileName(new URL(import.meta.url));
+  const src = sameFile ? new URL(own.src, document.baseURI).href : import.meta.url;
+  const failure = (reason, cause) => new Error(`[lr-loader] Unable to load ${src} in the frame: ${reason}`, { cause });
+  const sandbox = doc.defaultView.frameElement?.getAttribute('sandbox');
+  if (typeof sandbox === 'string' && !/(?:^|\s)allow-scripts(?:\s|$)/i.test(sandbox)) throw failure('its sandbox attribute does not allow scripts.');
+
+  let outcome;
+  let refused = false;
+  const onViolation = (event) => { refused ||= /^script-src/.test(event.effectiveDirective ?? event.violatedDirective); };
+  doc.addEventListener('securitypolicyviolation', onViolation);
+  const script = doc.createElementNS('http://www.w3.org/1999/xhtml', 'script');
+  try {
+    script.addEventListener('load', () => { outcome = 'load'; });
+    script.addEventListener('error', () => { outcome = 'error'; });
+    script.setAttribute(FRAME_SCAN, '');
+    script.type = 'module';
+    if (own?.crossOrigin != null) script.crossOrigin = own.crossOrigin;
+    if (own?.nonce) script.nonce = own.nonce;
+    if (sameFile && own.integrity) script.integrity = own.integrity;
+    try {
+      script.src = src;
+    } catch (error) {
+      throw failure('the frame does not accept the script address (Trusted Types).', error);
+    }
+    (doc.head ?? doc.documentElement ?? doc).append(script);
+    // A document that goes away fires no event, so it is checked as well.
+    for (const end = Date.now() + FRAME_LOAD_MS; !outcome && !isGone(doc) && Date.now() < end;) await delay(FRAME_POLL_MS);
+    if (isGone(doc)) return undefined;
+    if (api()) return api();
+    // The report of a refused script may follow the error event.
+    if (outcome === 'error' && !refused) await delay(FRAME_POLL_MS);
+    if (refused) throw failure('its Content-Security-Policy refuses the script. Allow the address or the nonce of the page in script-src.');
+    throw failure(outcome ? 'the file did not load or did not run.' : 'it did not answer in time.');
+  } finally {
+    script.remove();
+    doc.removeEventListener('securitypolicyviolation', onViolation);
+  }
+}
 
 /** The document a scan of `root` belongs to, which may be the one of a frame; the page's own without a root. */
 function documentOf(root) {
@@ -73,13 +151,8 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
   const peers = optionalPeers(script);
   installAutoloaderIntegrations(doc, new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
-    // The entry registers for this window; a frame gets the same class in its own registry.
-    const define = (registry) => {
-      const constructor = customElements.get(tagName);
-      if (name !== 'flag' && registry && registry !== customElements && constructor && !registry.get(tagName)) registry.define(tagName, constructor);
-    };
-    const discover = (registry) => {
-      if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve().then(() => define(registry));
+    const discover = () => {
+      if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
       // The flag entry only installs the bundled artwork resolver; a resolver the page registered
       // first is kept.
       if (name === 'flag' && !pendingIntegrations.has(name) && getFlagResolverGeneration() > 0) return Promise.resolve();
@@ -89,7 +162,7 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
           console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
         }));
       }
-      return pendingIntegrations.get(name).then(() => define(registry));
+      return pendingIntegrations.get(name);
     };
     return [tagName, { peer, load: discover }];
   })), peers === 'all' ? 'all' : new Set(peers));
@@ -156,6 +229,23 @@ function stopLocale() {
   localeObserver = undefined;
 }
 
+async function loadCatalogOf(root, isCurrent = () => true) {
+  // The root of an XML document has no `lang` property.
+  const lang = (root?.lang ?? root?.getAttribute('lang') ?? '').trim();
+  if (!lang) return;
+  for (const tag of localeCandidates(lang)) {
+    try {
+      await loadLyraLocale(tag);
+      return;
+    } catch (error) {
+      // A tag no catalog ships for is refused with a RangeError before any request; anything else
+      // is a catalog that failed to load. Either way the next candidate is tried.
+      if (!(error instanceof RangeError)) console.error(`[lr-loader] Unable to load the "${tag}" catalog.`, error);
+    }
+    if (!isCurrent()) return;
+  }
+}
+
 /**
  * Loads the bundled catalog for the document's `lang`, now and whenever it changes: the first
  * shipped candidate from `localeCandidates()` (`fr-FR` uses `fr`). English and unshipped languages
@@ -166,22 +256,9 @@ function watchDocumentLocale(doc = typeof document === 'undefined' ? undefined :
   stopLocale();
   const root = doc?.documentElement;
   if (!root) return Promise.resolve();
-  const load = async () => {
+  const load = () => {
     const generation = ++localeGeneration;
-    // The root of an XML document has no `lang` property.
-    const lang = (root.lang ?? root.getAttribute('lang') ?? '').trim();
-    if (!lang) return;
-    for (const tag of localeCandidates(lang)) {
-      try {
-        await loadLyraLocale(tag);
-        return;
-      } catch (error) {
-        // A tag no catalog ships for is refused with a RangeError before any request; anything else
-        // is a catalog that failed to load. Either way the next candidate is tried.
-        if (!(error instanceof RangeError)) console.error(`[lr-loader] Unable to load the "${tag}" catalog.`, error);
-      }
-      if (generation !== localeGeneration) return;
-    }
+    return loadCatalogOf(root, () => generation === localeGeneration);
   };
   localeObserver = new MutationObserver(() => void load());
   localeObserver.observe(root, { attributes: true, attributeFilter: ['lang'] });
@@ -238,31 +315,55 @@ function run() {
   });
 }
 
-if (typeof document !== 'undefined') {
+// A copy that a page loaded into this frame only for its scans does not start by itself.
+const frameScanOnly = typeof document !== 'undefined' && document.querySelector(`script[${FRAME_SCAN}]`) !== null && !ownScript();
+if (typeof document !== 'undefined' && !frameScanOnly) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
   else run();
 }
 
 // The companion and flag entries apply to a manual scan too, also one that runs before the document is ready.
 
-/** Scans `root` and keeps watching it, including the document's `lang` attribute. */
+/** The loader inside the frame that `start()` watches. */
+let watchedFrame;
+
+/**
+ * Scans `root` and keeps watching it, including the document's `lang` attribute. The document of a
+ * same-origin frame is scanned by a copy of this module inside that frame.
+ */
 export async function start(root, options) {
-  cancelPendingRun();
+  stop();
   const script = ownScript();
   const doc = documentOf(root);
+  const scan = resolveScanOptions(script, options);
+  if (inOtherWindow(doc)) {
+    const generation = runGeneration;
+    const frame = await loaderOf(doc);
+    if (!frame || generation !== runGeneration) return [];
+    watchedFrame = frame;
+    return [...await frame.start(root, scan)];
+  }
   registerIntegrations(script, doc);
-  const [discovered] = await Promise.all([
-    startCore(root, resolveScanOptions(script, options)),
-    watchDocumentLocale(doc),
-  ]);
+  const [discovered] = await Promise.all([startCore(root, scan), watchDocumentLocale(doc)]);
   return discovered;
 }
 
-/** Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. */
+/**
+ * Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. The document of a
+ * same-origin frame is scanned by a copy of this module inside that frame.
+ */
 export async function discover(root, options) {
   const script = ownScript();
-  registerIntegrations(script, documentOf(root));
-  return discoverCore(root, resolveScanOptions(script, options));
+  const doc = documentOf(root);
+  const scan = resolveScanOptions(script, options);
+  if (inOtherWindow(doc)) {
+    const frame = await loaderOf(doc);
+    if (!frame) return [];
+    const [discovered] = await Promise.all([frame.discover(root, scan), frame.loadCatalog()]);
+    return [...discovered];
+  }
+  registerIntegrations(script, doc);
+  return discoverCore(root, scan);
 }
 
 /** Stops watching the document, its language included, and drops pending discovery work. */
@@ -270,6 +371,11 @@ export function stop() {
   cancelPendingRun();
   stopLocale();
   stopCore();
+  const frame = watchedFrame;
+  watchedFrame = undefined;
+  frame?.stop();
 }
+
+if (typeof window !== 'undefined') window[WINDOW_API] ??= { discover, start, stop, loadCatalog: () => loadCatalogOf(document.documentElement) };
 
 export { loadLyraLocale };

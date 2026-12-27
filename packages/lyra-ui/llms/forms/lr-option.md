@@ -75,6 +75,11 @@ render normalized rows in their own shadow roots. Style those rows through the p
 `option-label`, and related parts; the parts above style an option's own anatomy when it is rendered
 by a custom owner.
 
+An option that holds text only renders none of these parts while it is a direct child of
+`lr-select` or `lr-combobox`, because the picker never displays it. All text-only options of one
+picker share one mutation observer. The parts appear when the option receives an element or moves to
+another parent.
+
 ```html
 <lr-combobox id="cb" label="Country" placeholder="Search…" with-clear>
   <lr-option value="fr">France</lr-option>

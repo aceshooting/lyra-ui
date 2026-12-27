@@ -338,6 +338,8 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
+- `start()` and `discover()` accept the document of a same-origin iframe: the loader runs a copy of
+  itself in that frame. They reject when the frame's CSP or `sandbox` refuses scripts.
 - Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
   descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
   `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
@@ -352,7 +354,7 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
 and `stop()`. It independently loads known tags for component splitting; granular imports stay
 independent. Importing it has no side effects or registrations.
 
-- `discover()` scans once. For a same-origin iframe, load the library in the frame itself: Chromium does not create an element there from a class of the parent window. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
+- `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or

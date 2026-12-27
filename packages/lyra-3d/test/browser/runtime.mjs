@@ -1,6 +1,6 @@
 import { chromiumGpu } from './chromium-gpu.mjs';
+import { privateDisplay } from './private-display.mjs';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -37,30 +37,8 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 
 // Headless Firefox has no WebGL on Linux, so Firefox (and WebKit, for parity with the map
 // companion) run headed on a private display.
-let display;
-process.on('exit', () => display?.kill('SIGTERM'));
 const headed = process.platform === 'linux' && (engine === firefox || engine === webkit);
-let displayName = process.env.DISPLAY;
-if (headed && !displayName) {
-  display = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'], {
-    stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
-  });
-  displayName = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Test display startup timeout')), 5000);
-    display.once('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    let value = '';
-    display.stdio[3].on('data', (chunk) => {
-      value += chunk;
-      if (value.includes('\n')) {
-        clearTimeout(timer);
-        resolve(`:${value.trim()}`);
-      }
-    });
-  });
-}
+const displayName = headed ? await privateDisplay() : undefined;
 const browser = await engine.launch({
   headless: !headed,
   ...(headed ? { env: { ...process.env, DISPLAY: displayName } } : {}),
@@ -207,11 +185,6 @@ for (const name of runnable) {
 }
 const browserVersion = browser.version();
 await browser.close();
-if (display) {
-  const exited = new Promise((resolve) => display.once('exit', resolve));
-  display.kill('SIGTERM');
-  await exited;
-}
 await new Promise((resolve) => server.close(resolve));
 const receipt = {
   channel,

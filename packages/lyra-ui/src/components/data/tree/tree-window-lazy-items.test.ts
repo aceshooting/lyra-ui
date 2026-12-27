@@ -1,0 +1,205 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
+import '../../lr-tree.js';
+import type { LyraTreeItem } from '../../lr-tree-item.js';
+import type { LyraTree, LyraTreeNodeData } from './tree.class.js';
+
+/** The documented ceiling of mounted rows. */
+const LIMIT = 301;
+const branches = (count: number, leaves: number, extra: Partial<LyraTreeNodeData> = {}): LyraTreeNodeData[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `b${index}`, label: `Branch ${index}`, ...extra,
+    children: Array.from({ length: leaves }, (_unused, leaf) => ({ id: `b${index}-${leaf}`, label: `Leaf ${leaf}` })),
+  }));
+/** Three levels, 603 nodes, so that branches close and open below other branches. */
+const nested = (expanded: boolean): LyraTreeNodeData[] => Array.from({ length: 3 }, (_, top) => ({
+  id: `t${top}`, label: `Top ${top}`, expanded, children: branches(40, 4, { expanded }).map((node) => ({
+    ...node, id: `t${top}-${node.id}`, children: node.children!.map((leaf) => ({ ...leaf, id: `t${top}-${leaf.id}` })),
+  })),
+}));
+
+async function settled(tree: LyraTree): Promise<void> {
+  await tree.updateComplete; await twoFrames(); await tree.updateComplete;
+}
+async function mount(data: LyraTreeNodeData[], setup: Partial<LyraTree> = {}): Promise<LyraTree> {
+  const port = await fixture<HTMLElement>(html`<div style="height: 300px; overflow: auto">
+    <lr-tree label="Rows" max-nodes="10000" data-lr-motion="reduce"></lr-tree></div>`);
+  const tree = port.querySelector<LyraTree>('lr-tree')!;
+  Object.assign(tree, setup, { data });
+  await settled(tree);
+  return tree;
+}
+const row = (tree: LyraTree, id: string): LyraTreeItem | undefined =>
+  [...tree.querySelectorAll<LyraTreeItem>('lr-tree-item')].find((item) => item.nodeId === id);
+const items = (tree: LyraTree): LyraTreeItem[] => [...tree.querySelectorAll<LyraTreeItem>('lr-tree-item')];
+
+/** The number of items that receive a data node while `run` works. */
+async function created(run: () => Promise<void>): Promise<number> {
+  const prototype = customElements.get('lr-tree-item')!.prototype as object;
+  const original = Object.getOwnPropertyDescriptor(prototype, 'item')!;
+  const seen = new Set<object>();
+  Object.defineProperty(prototype, 'item', {
+    ...original,
+    set(this: object, value: unknown) { seen.add(this); original.set!.call(this, value); },
+  });
+  try { await run(); } finally { Object.defineProperty(prototype, 'item', original); }
+  return seen.size;
+}
+
+describe('items of the unmounted rows of a windowed tree', () => {
+  it('opens and closes 10,000 nodes with the items near the viewport only', async function () {
+    this.timeout(30000);
+    const tree = await mount(branches(1000, 9));
+    const toggled = { true: 0, false: 0 };
+    const types: Record<string, number> = {};
+    tree.addEventListener('lr-node-toggle', (event) => { toggled[`${event.detail.expanded}`] += 1; });
+    for (const type of ['lr-expand', 'lr-after-expand', 'lr-collapse', 'lr-after-collapse'] as const)
+      tree.addEventListener(type, () => { types[type] = (types[type] ?? 0) + 1; });
+    const summaries: number[] = [];
+    tree.addEventListener('lr-bulk-toggle', (event) => summaries.push(event.detail.nodeIds.length));
+    const expandedItems = await created(async () => { await tree.expandAll(); await settled(tree); });
+    const collapsedItems = await created(async () => { await tree.collapseAll(); await settled(tree); });
+    expect(toggled).to.deep.equal({ true: 1000, false: 1000 });
+    expect(types).to.deep.equal({ 'lr-expand': 1000, 'lr-after-expand': 1000, 'lr-collapse': 1000, 'lr-after-collapse': 1000 });
+    expect(summaries).to.deep.equal([1000, 1000]);
+    expect([expandedItems, collapsedItems].every((count) => count <= LIMIT), `${expandedItems}, ${collapsedItems}`).to.equal(true);
+  });
+
+  it('creates the item of an event on the first read, and shows the same one after scrolling', async () => {
+    const tree = await mount(branches(600, 1), { selection: 'multiple' });
+    const details = new Map<string, { readonly item: LyraTreeItem }>();
+    const order: string[] = [];
+    tree.addEventListener('lr-node-toggle', (event) => order.push(event.detail.nodeId));
+    let kept: Array<{ readonly item: LyraTreeItem }> = [];
+    tree.addEventListener('lr-expand', (event) => kept.push(event.detail));
+    await tree.expandAll();
+    await settled(tree);
+    order.forEach((id, index) => details.set(id, kept[index]!));
+    const detail = details.get('b599')!;
+    expect(Object.isFrozen(detail)).to.equal(true);
+    expect(Object.keys(detail)).to.deep.equal(['item']);
+    let item!: LyraTreeItem;
+    expect(await created(async () => { item = detail.item; })).to.equal(1);
+    expect([item.nodeId, item.expanded, item.selected, item.isConnected]).to.deep.equal(['b599', true, false, false]);
+    expect(detail.item === item).to.equal(true);
+    item.classList.add('mine');
+    item.select();
+    await settled(tree);
+    expect(row(tree, 'b599') === item).to.equal(true);
+    expect([item.expanded, item.selected, item.classList.contains('mine')]).to.deep.equal([true, true, true]);
+    expect(tree.selectedItems.map((selected) => selected.nodeId)).to.deep.equal(['b599', 'b599-0']);
+
+    // Read only after the row was scrolled in, and after it closed again.
+    kept = [];
+    const middle = details.get('b300')!;
+    tree.parentElement!.scrollTop = tree.parentElement!.scrollHeight / 2;
+    await twoFrames(); await settled(tree);
+    const shown = items(tree).find((candidate) => candidate.expanded && !candidate.selected)!;
+    expect(details.get(shown.nodeId)!.item === shown).to.equal(true);
+    await tree.collapseAll();
+    await settled(tree);
+    expect([middle.item.nodeId, middle.item.expanded]).to.deep.equal(['b300', false]);
+    tree.parentElement!.scrollTop = 0;
+    await twoFrames(); await settled(tree);
+    expect(details.get('b0')!.item === row(tree, 'b0')).to.equal(true);
+  });
+
+  it('keeps the selection of rows whose item does not exist yet', async () => {
+    const data = branches(600, 1).map((node, index) => ({ ...node, selected: index > 560 }));
+    const tree = await mount(data, { selection: 'multiple' });
+    await tree.expandAll();
+    await settled(tree);
+    const ids = tree.selectedItems.map((item) => item.nodeId);
+    expect(ids).to.include('b599');
+    await tree.collapseAll();
+    await settled(tree);
+    tree.parentElement!.scrollTop = tree.parentElement!.scrollHeight;
+    await twoFrames(); await settled(tree);
+    expect(row(tree, 'b599')!.selected).to.equal(true);
+    expect(row(tree, 'b599')!.expanded).to.equal(false);
+  });
+
+  it('hands out the item in use when the tree left the windowed form before the first read', async () => {
+    const tree = await mount(branches(300, 1));
+    const details: Array<{ readonly item: LyraTreeItem }> = [];
+    tree.addEventListener('lr-expand', (event) => details.push(event.detail));
+    await tree.expandAll();
+    await settled(tree);
+    tree.data = tree.data.slice(200);
+    await settled(tree);
+    const last = details.at(-1)!;
+    expect(last.item === row(tree, 'b299')).to.equal(true);
+    expect(last.item === last.item).to.equal(true);
+  });
+
+  type Listener = (tree: LyraTree, id: string, type: string, item: () => LyraTreeItem) => void;
+  const once = (id: string, type: string, act: Listener): Listener => {
+    let done = false;
+    return (tree, nodeId, name, item) => {
+      if (done || nodeId !== id || name !== type) return;
+      done = true;
+      act(tree, nodeId, name, item);
+    };
+  };
+  const listeners: Record<string, () => Listener> = {
+    'nothing': () => () => undefined,
+    'the state of the item': () => () => undefined,
+    'a reversal through the item': () => (_tree, id, type, item) => {
+      if (id !== 't2-b30') return;
+      if (type === 'lr-expand') item().collapse();
+    },
+    'a repeated toggle through the item': () => once('t2-b30', 'lr-expand', (_tree, _id, _type, item) => { item().collapse(); item().expand(); }),
+    'a direct write to the item': () => once('t2-b30', 'lr-expand', (_tree, _id, _type, item) => { item().expanded = false; }),
+    'two direct writes to the item': () => once('t2-b30', 'lr-expand', (_tree, _id, _type, item) => { item().expanded = false; item().expanded = true; }),
+    'a direct write while closing': () => once('t2-b30', 'lr-collapse', (_tree, _id, _type, item) => { item().expanded = true; }),
+    'a reversal while closing': () => once('t2-b30', 'lr-collapse', (_tree, _id, _type, item) => item().expand()),
+    'a reversal after the toggle': () => once('t2-b30', 'lr-node-toggle', (_tree, _id, _type, item) => { item().expanded ? item().collapse() : item().expand(); }),
+    'collapseAll() while opening': () => once('t2-b30', 'lr-expand', (tree) => { void tree.collapseAll(); }),
+    'expandAll() while closing': () => once('t2-b30', 'lr-collapse', (tree) => { void tree.expandAll(); }),
+    'collapseAll() while closing': () => once('t2-b30', 'lr-collapse', (tree) => { void tree.collapseAll(); }),
+    'expandAll() while opening': () => once('t0', 'lr-node-toggle', (tree) => { void tree.expandAll(); }),
+    'new data while closing': () => once('t2-b30', 'lr-collapse', (tree) => { tree.data = tree.data.slice(0, 2).concat(tree.data[2]!); }),
+  };
+  /** The events of both bulk calls. With `eager`, every row has its item before the calls. */
+  async function run(name: string, eager: boolean, expanded: boolean): Promise<string[]> {
+    const tree = await mount(nested(expanded));
+    const seam = (tree as unknown as {
+      window: { allRows: Iterable<{ nodeId: string; expanded: boolean }>; elementFor(target: unknown): LyraTreeItem; get(id: string): unknown };
+    }).window;
+    if (eager) for (const target of seam.allRows) seam.elementFor(target);
+    const log: string[] = [];
+    const listener = listeners[name]!();
+    const reads = name === 'the state of the item';
+    // One event names the row it reports only through its item, so the rows are followed in order.
+    for (const type of ['lr-expand', 'lr-collapse', 'lr-node-toggle', 'lr-after-expand', 'lr-after-collapse'] as const) {
+      tree.addEventListener(type, (event: CustomEvent<{ nodeId?: string; expanded?: boolean; item?: LyraTreeItem }>) => {
+        const { detail } = event;
+        const find = (): LyraTreeItem => detail.item ?? seam.elementFor(seam.get(detail.nodeId!));
+        // In the quiet cases nothing may read the item, or the test would create what it looks for.
+        const quiet = name === 'nothing';
+        const id = detail.nodeId ?? (quiet ? '' : detail.item!.nodeId);
+        const state = reads ? ` ${find().expanded} ${find().parentElement?.localName ?? 'unmounted'}` : '';
+        log.push(`${type} ${id} ${detail.expanded ?? ''}${state}`);
+        listener(tree, id, type, find);
+      });
+    }
+    tree.addEventListener('lr-bulk-toggle', (event) => log.push(`bulk ${event.detail.expanded} ${event.detail.nodeIds.join()}`));
+    const state = (): string => [...seam.allRows].filter((target) => target.expanded).map((target) => target.nodeId).join();
+    for (const act of expanded ? ['collapseAll', 'expandAll'] as const : ['expandAll', 'collapseAll'] as const) {
+      await tree[act]();
+      await settled(tree);
+      log.push(`open ${state()}`, `items ${items(tree).map((item) => `${item.nodeId} ${item.expanded}`).join()}`);
+    }
+    return log;
+  }
+  for (const name of Object.keys(listeners)) {
+    for (const expanded of [false, true]) {
+      it(`reports the same with and without existing items (${name}, first ${expanded ? 'open' : 'closed'})`, async function () {
+        this.timeout(10000);
+        const eager = await run(name, true, expanded);
+        expect(eager.length).to.be.greaterThan(4);
+        expect(await run(name, false, expanded)).to.deep.equal(eager);
+      });
+    }
+  }
+});

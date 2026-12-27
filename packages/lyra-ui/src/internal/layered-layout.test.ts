@@ -186,6 +186,23 @@ it('rounds a sub-ULP half-width upward and rejects gap correction beyond the cei
   expect(corrected.positions.get('computed')!.x).to.be.greaterThan(1);
 });
 
+it('never places a box on a fixed box whose edge is rounded away, on either axis', () => {
+  const box = (id: string) => ({ id, width: 1, height: 1 });
+  const place = (coordinate: number, axis: 'x' | 'y') => () => layeredLayout({
+    nodes: [box('fixed'), box('free')],
+    edges: axis === 'y' ? [{ source: 'fixed', target: 'free' }] : [],
+    options: { gapX: 0, gapY: 0, fixedPositions: new Map([['fixed', { x: 0, y: 0, [axis]: coordinate }]]) },
+  }).positions.get('free')![axis];
+
+  for (const axis of ['x', 'y'] as const) {
+    for (const distance of [2, 3, 4, 5]) {
+      const fixed = Number.MAX_SAFE_INTEGER - distance;
+      expect(place(fixed, axis)() - fixed, `${distance} from the limit on ${axis}`).to.be.at.least(1);
+    }
+    expect(place(Number.MAX_SAFE_INTEGER - 1, axis), axis).to.throw(RangeError);
+  }
+});
+
 it('advances later layer lanes past a fixed predecessor block extent', () => {
   const forty = (id: string) => ({ id, width: 40, height: 40 });
   const { positions } = layeredLayout({

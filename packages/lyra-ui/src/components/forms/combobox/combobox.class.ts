@@ -13,6 +13,7 @@ import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { AutocorrectState, installNativeInputModeAliases } from '../../../internal/native-text-control.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { OPTION_DATA_OWNER } from '../../../internal/option-selection.js';
 import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -509,6 +510,9 @@ export class LyraCombobox<
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
+
+  /** @internal */
+  readonly [OPTION_DATA_OWNER] = true;
 
   protected static override readonly identityEventDetailProperties = Object.freeze({
     'lr-select': Object.freeze(['row', 'data']),

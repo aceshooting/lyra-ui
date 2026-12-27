@@ -1,0 +1,137 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-option.js';
+import '../../lr-combobox.js';
+import '../../lr-select.js';
+import type { LyraOption } from './option.class.js';
+import type { LyraCombobox } from './combobox.class.js';
+import type { LyraSelect } from '../select/select.class.js';
+
+const markup = (kind: string, count: number): string =>
+  `<lr-${kind} label="Choice">${Array.from({ length: count }, (_, index) =>
+    `<lr-option value="v${index}">Option ${index}</lr-option>`).join('')}</lr-${kind}>`;
+
+async function settle(field: LyraSelect | LyraCombobox): Promise<void> {
+  await Promise.all([...field.querySelectorAll<LyraOption>('lr-option')].map((option) => option.updateComplete));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await field.updateComplete;
+}
+
+/** Mutation observers that mounting a field with `count` options creates. */
+async function observersFor(kind: string, count: number): Promise<number> {
+  const Native = window.MutationObserver;
+  let created = 0;
+  window.MutationObserver = class extends Native {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      created += 1;
+    }
+  };
+  try {
+    await settle(await fixture<LyraSelect | LyraCombobox>(markup(kind, count)));
+    return created;
+  } finally {
+    window.MutationObserver = Native;
+  }
+}
+
+const rows = (field: LyraSelect | LyraCombobox): string[] =>
+  [...field.shadowRoot!.querySelectorAll('[part~="option"]')].map((row) => row.textContent!.trim());
+
+for (const kind of ['select', 'combobox'] as const) {
+  describe(`text-only options of lr-${kind}`, () => {
+    it('share one mutation observer, whatever their number', async () => {
+      await observersFor(kind, 2); // Loads what the first field of the page loads.
+      expect(await observersFor(kind, 120)).to.equal(await observersFor(kind, 3));
+    });
+
+    it('render none of the anatomy that the field never shows', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 20));
+      await settle(field);
+      for (const option of field.querySelectorAll('lr-option')) {
+        expect(option.shadowRoot!.querySelectorAll('*').length).to.equal(1);
+      }
+    });
+
+    it('follow text, availability and removal through the shared observer', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 3));
+      await settle(field);
+      field.open = true;
+      await field.updateComplete;
+      const [first, second, third] = [...field.querySelectorAll<LyraOption>('lr-option')];
+      let changes = 0;
+      second!.addEventListener('lr-option-change', () => { changes += 1; });
+      first!.firstChild!.nodeValue = 'Renamed';
+      expect(first!.label, 'a read in the same task is current').to.equal('Renamed');
+      await waitUntil(() => rows(field)[0] === 'Renamed', 'the row follows the text');
+      expect(changes, 'a sibling is not notified').to.equal(0);
+      second!.textContent = 'Second';
+      await waitUntil(() => rows(field)[1] === 'Second', 'the row follows replaced text');
+      expect(changes).to.equal(1);
+      third!.setAttribute('aria-hidden', 'true');
+      const disabled = () => field.shadowRoot!.querySelectorAll('[part~="option"]')[2]?.getAttribute('aria-disabled');
+      await waitUntil(() => disabled() === 'true', 'aria-hidden disables the row');
+      first!.remove();
+      await waitUntil(() => rows(field)[0] === 'Second', 'the row goes');
+      second!.firstChild!.nodeValue = 'Still followed';
+      await waitUntil(() => rows(field)[0] === 'Still followed', 'the others stay observed');
+    });
+
+    it('complete themselves when they receive an element', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
+      await settle(field);
+      field.open = true;
+      await field.updateComplete;
+      const option = field.querySelector<LyraOption>('lr-option')!;
+      option.replaceChildren(...['Shown', 'Hidden'].map((text) => {
+        const span = document.createElement('span');
+        span.textContent = text;
+        if (text === 'Hidden') span.style.display = 'none';
+        return span;
+      }));
+      expect(option.label, 'hidden text is no label, also in the same task').to.equal('Shown');
+      await waitUntil(() => option.shadowRoot!.querySelector('[part~="base"]') !== null, 'the anatomy');
+      await waitUntil(() => rows(field)[0] === 'Shown', 'the row');
+      option.querySelector('span')!.textContent = 'Changed';
+      await waitUntil(() => rows(field)[0] === 'Changed', 'nested text stays observed');
+    });
+
+    it('render their anatomy outside the field and are followed in the next one', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
+      const other = await fixture<LyraSelect | LyraCombobox>(markup(kind, 1));
+      const box = await fixture<HTMLDivElement>(html`<div></div>`);
+      await settle(field);
+      await settle(other);
+      const [moved, shown] = [...field.querySelectorAll<LyraOption>('lr-option')];
+      other.append(moved!);
+      box.append(shown!);
+      await shown!.updateComplete;
+      expect(shown!.shadowRoot!.querySelector('[part~="base"]')!.getBoundingClientRect().height).to.be.greaterThan(0);
+      shown!.dispatchEvent(new PointerEvent('pointerenter'));
+      expect(shown!.matches(':state(hover)')).to.equal(true);
+      other.open = true;
+      await settle(other);
+      moved!.firstChild!.nodeValue = 'Moved';
+      await waitUntil(() => rows(other)[1] === 'Moved', 'the new field follows it');
+      shown!.firstChild!.nodeValue = 'Outside';
+      expect(shown!.label).to.equal('Outside');
+    });
+
+    it('are observed in the realm of the document that adopts the field', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
+      await settle(field);
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      try {
+        frame.contentDocument!.body.append(field);
+        const option = field.querySelector<LyraOption>('lr-option')!;
+        let changes = 0;
+        option.addEventListener('lr-option-change', () => { changes += 1; });
+        option.firstChild!.nodeValue = 'Adopted';
+        await waitUntil(() => changes > 0, 'the change is reported');
+        expect(option.label).to.equal('Adopted');
+      } finally {
+        frame.remove();
+      }
+    });
+  });
+}

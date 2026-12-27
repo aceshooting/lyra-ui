@@ -86,3 +86,5 @@
 - `typeIntoControl()` from `@aceshooting/lyra-ui/testing`: a listener can refuse the time of an `lr-date-time-input` on its own `beforeinput`, also when the date does not change.
 - Form controls: a value or checked state that a page assigns before the element is defined stays when the markup also has a `value` or `checked` attribute. The attribute replaced it before.
 - `lr-input`, `lr-checkbox`, `lr-chat-composer` and `lr-dialog`: a host `aria-describedby` that is set during the first update reaches the inner control.
+- `lr-select` and `lr-combobox` with many `lr-option` children mount faster and use less memory: text-only options share one mutation observer for each field, and no longer render or listen for the parts that the field never shows.
+- `lr-tree`: in a tree of more than 500 nodes, `expandAll()` and `collapseAll()` no longer create an `<lr-tree-item>` for every branch outside the visible rows. The item in an event's `detail` is created when a listener reads it.

@@ -40,7 +40,7 @@ import {
   type FormSubmissionValue,
 } from '../../../internal/form-associated.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
+import { isOptionElement as isLyraOptionElement, OPTION_DATA_OWNER } from '../../../internal/option-selection.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
@@ -491,6 +491,9 @@ export class LyraSelect<
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
+
+  /** @internal */
+  readonly [OPTION_DATA_OWNER] = true;
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-input',

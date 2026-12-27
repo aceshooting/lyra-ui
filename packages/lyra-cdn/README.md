@@ -67,7 +67,12 @@ They share the loader's chunks, so a page still has one Lit and one element regi
   it re-exports `start`, `stop` and `discover` for manual control, and the companion elements and
   flag artwork still load when a manual scan discovers them, also before the document is ready. A
   scan's own `optionalPeers` option replaces the script's list for that scan only. `stop()`
-  ends the language watch too.
+  ends the language watch too. Both also scan the document of a same-origin frame, or an element in
+  it: the loader appends its own script to that frame, with the `integrity`, `crossorigin` and
+  `nonce` of its tag, so the elements get classes of the frame's window. A frame that already loads
+  this file keeps its one copy. The call fails with a message when the frame's
+  `Content-Security-Policy` or `sandbox` refuses the script, and resolves to an empty list when the
+  frame is removed or navigates.
 - `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak
   markers. The default is 2000; a blank or invalid value keeps it.
 - `data-lyra-loader`: marks the loader's own tag. The loader finds its tag by URL, also when the

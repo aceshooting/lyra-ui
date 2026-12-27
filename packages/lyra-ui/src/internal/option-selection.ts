@@ -38,6 +38,9 @@ export function authoredDefaultOptions<T extends { defaultSelected: boolean }>(o
   return first ? [first] : [];
 }
 
+/** @internal Marks a field that reads its options and shows its own rows, never the options. */
+export const OPTION_DATA_OWNER: unique symbol = Symbol('lr-option-data-owner');
+
 /** @internal */
 export const SET_OPTION_SELECTED_FROM_OWNER = Symbol('lr-set-option-selected-from-owner');
 

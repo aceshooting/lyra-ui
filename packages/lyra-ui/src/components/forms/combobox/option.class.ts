@@ -22,9 +22,16 @@ import { isClosedDetailsBranchBounded } from '../../../internal/dom-guards.js';
 import {
   markOptionSelectedDirty,
   notifyOptionSelectedWrite,
+  OPTION_DATA_OWNER,
   RESET_OPTION_SELECTED_FROM_OWNER,
   SET_OPTION_SELECTED_FROM_OWNER,
 } from '../../../internal/option-selection.js';
+import {
+  OPTION_CONTENT_CHANGED,
+  OPTION_CONTENT_STALE,
+  OptionContentObserver,
+  type ObservedOption,
+} from './option-content-observer.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { getRootNodeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
@@ -170,6 +177,10 @@ function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabi
  * `selectedRows` and the owning `lr-select`'s `selectedData`, and in both controls' `lr-input`/
  * `lr-change` event details.
  *
+ * `lr-select` and `lr-combobox` never display an option, only the rows they build from it. A
+ * text-only option in one of them therefore renders without its parts; they appear when it moves to
+ * another parent or receives an element.
+ *
  * @customElement lr-option
  * @slot - The option's visible label.
  * @slot start - WA-compatible leading adornment.
@@ -201,10 +212,15 @@ function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabi
  * @status stable
  * @since 4.0.0
  */
-export class LyraOption extends LyraElement<LyraOptionEventMap> {
+export class LyraOption extends LyraElement<LyraOptionEventMap> implements ObservedOption {
   static override styles = [LyraElement.styles, styles];
 
-  readonly #slotPresence = new SlotPresenceController(this, { namedOnly: true });
+  #slotPresence?: SlotPresenceController;
+  /** Whether this option has its own anatomy, listeners and label observer. A text-only option of
+   *  `lr-select` or `lr-combobox` starts without them: the field shows its own rows and never
+   *  displays the option. Once an option has them, it keeps them. */
+  #complete = false;
+  #content?: OptionContentObserver;
   private readonly optionInternals = attachInternalsSafely(this);
   #hasHover = false;
   #hasCurrent = false;
@@ -335,8 +351,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   /** Accessible text generated from flattened default-slot content, excluding named adornments. */
   get defaultLabel(): string {
     if (!('childNodes' in this)) return '';
-    const pending = this.labelTextObserver.takeRecords();
-    if (pending.length) {
+    this.#content?.flush();
+    const pending = this.labelTextObserver?.takeRecords();
+    if (pending?.length) {
       this.#cachedDefaultLabel = undefined;
       const ownerDocument = this.ownerDocument;
       queueMicrotask(() => {
@@ -370,10 +387,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       .trim();
   }
 
-  private readonly labelTextObserver = new AccessibleTextController(
-    this, [], (records) => this.#handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
-    () => defaultLabelForwardingSlots(this).length > 0,
-  );
+  private labelTextObserver?: AccessibleTextController;
   #observedDefaultLabel?: string;
   #cachedDefaultLabel?: string;
 
@@ -456,7 +470,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       !defaultLabelForwardingSlots(this).includes(target as HTMLSlotElement)
     ) return;
     this.#cachedDefaultLabel = undefined;
-    this.labelTextObserver.bind();
+    this.labelTextObserver?.bind();
     this.#handleLabelMutation();
   };
 
@@ -470,14 +484,63 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.#availabilityBucket = registerOptionAvailability(this);
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
+  /** The field that only reads this option, when text is all the option holds. */
+  #dataField(): Element | undefined {
+    const parent = parentElementOf(this);
+    return parent && OPTION_DATA_OWNER in parent && this.firstElementChild === null ? parent : undefined;
+  }
+
+  #createAnatomyControllers(): SlotPresenceController {
+    this.#complete = true;
+    const presence = (this.#slotPresence ??= new SlotPresenceController(this, { namedOnly: true }));
+    this.labelTextObserver ??= new AccessibleTextController(
+      this, [], (records) => this.#handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
+      () => defaultLabelForwardingSlots(this).length > 0,
+    );
+    return presence;
+  }
+
+  #listen(): void {
     this.addEventListener('pointerenter', this.#handlePointerEnter);
     this.addEventListener('pointerleave', this.#handlePointerLeave);
     this.addEventListener('focusin', this.#handleFocusIn);
     this.addEventListener('focusout', this.#handleFocusOut);
-    this.#syncOptionState();
     this.addEventListener('slotchange', this.#handleLabelSlotChange);
+  }
+
+  #leaveField(): void {
+    this.#content?.leave(this);
+    this.#content = undefined;
+  }
+
+  /** @internal */
+  [OPTION_CONTENT_STALE](): void {
+    this.#cachedDefaultLabel = undefined;
+  }
+
+  /** @internal */
+  [OPTION_CONTENT_CHANGED](records: MutationRecord[]): void {
+    if (this.firstElementChild !== null) {
+      this.#leaveField();
+      this.#createAnatomyControllers();
+      this.#listen();
+      this.requestUpdate();
+    }
+    this.#handleLabelRecords(records);
+  }
+
+  override connectedCallback(): void {
+    // Server markup holds the whole anatomy, which the first render has to repeat.
+    const serverRendered = this.hydratingServerShadow ?? this.shadowRoot !== null;
+    const field = this.#complete || serverRendered ? undefined : this.#dataField();
+    if (!field && !this.#complete) {
+      this.#createAnatomyControllers();
+      if (this.hasUpdated) this.requestUpdate();
+    }
+    super.connectedCallback();
+    if (field) this.#content = OptionContentObserver.join(field, this);
+    else this.#listen();
+    this.#syncOptionState();
     this.#cachedDefaultLabel = undefined;
     this.#observedDefaultLabel = this.#label.trim() ? undefined : this.defaultLabel;
     this.#observeAncestorAvailability();
@@ -486,6 +549,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   override disconnectedCallback(): void {
     unregisterOptionAvailability(this, this.#availabilityBucket);
     this.#availabilityBucket = undefined;
+    this.#leaveField();
     this.removeEventListener('pointerenter', this.#handlePointerEnter);
     this.removeEventListener('pointerleave', this.#handlePointerLeave);
     this.removeEventListener('focusin', this.#handleFocusIn);
@@ -503,7 +567,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     super.adoptedCallback();
     this.#cachedDefaultLabel = undefined;
     this.#observedDefaultLabel = undefined;
-    this.labelTextObserver.adopted();
+    this.labelTextObserver?.adopted();
     if (this.isConnected) this.#observeAncestorAvailability();
     else {
       unregisterOptionAvailability(this, this.#availabilityBucket);
@@ -538,7 +602,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     // After mounting, metadata changes only affect the owner. Skip rendering this option.
     if (this.hasUpdated && changed.size > 0 &&
         [...changed.keys()].every((key) => PICKER_METADATA_PROPERTIES.has(key)) &&
-        !this.labelTextObserver.hasDrainedRecords()) {
+        !this.labelTextObserver?.hasDrainedRecords()) {
       // Wait for Lit to clear pending changes so a listener can safely request another update.
       queueMicrotask(() => {
         if (this.isConnected) this.emit('lr-option-change');
@@ -551,7 +615,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.hasUpdated && !changed.has('label') && !changed.has('slot')) {
-      this.labelTextObserver.preserveBindingForNextUpdate();
+      this.labelTextObserver?.preserveBindingForNextUpdate();
     }
   }
 
@@ -615,8 +679,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   override render(): TemplateResult {
-    const hasStart = this.#slotPresence.has('start') || this.#slotPresence.has('prefix');
-    const hasEnd = this.#slotPresence.has('end') || this.#slotPresence.has('suffix');
+    // The slot keeps computed styles available for elements added before the next render.
+    if (!this.#complete && this.#content) return html`<slot></slot>`;
+    const presence = this.#slotPresence ?? this.#createAnatomyControllers();
+    const hasStart = presence.has('start') || presence.has('prefix');
+    const hasEnd = presence.has('end') || presence.has('suffix');
     return html`
       <div part="base">
         <span part="checked-icon" aria-hidden="true" inert ?hidden=${!this.selected}>

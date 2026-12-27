@@ -55,6 +55,9 @@ export interface TreeRowHost {
   current(item: HTMLElement): boolean;
   /** Dispatches a row event from the tree and applies what the tree does on hearing it. */
   emit(item: HTMLElement, name: string, detail: unknown): CustomEvent | undefined;
+  /** `emit()` for a row that may have no item. Without a `detail`, the event carries `{ item }`, and
+   *  the item is created when a listener reads it. */
+  emitRow(nodeId: string, name: string, detail?: unknown): CustomEvent | undefined;
   /** Scrolls the row into the window and focuses it. */
   focus(item: HTMLElement): void;
 }
@@ -273,6 +276,15 @@ export const TREE_ITEM_CANCEL_REQUEST = Symbol('lr-tree-item-cancel-request');
 
 /** Synchronizes a windowed row's internal expanded state without emitting or calling `syncOwner`. @internal */
 export const TREE_ITEM_SYNC_EXPANDED = Symbol('lr-tree-item-sync-expanded');
+
+/** Reports how often a row's item was toggled or written so far. @internal */
+export const TREE_ITEM_HISTORY = Symbol('lr-tree-item-history');
+
+/** `toggles` counts committed toggles, `changes` also direct writes. @internal */
+export interface TreeItemHistory {
+  readonly toggles: number;
+  readonly changes: number;
+}
 
 /** Computed animation properties sampled during a batched bulk motion read phase. @internal */
 export interface TreeBulkMotionStyle {

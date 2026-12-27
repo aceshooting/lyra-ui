@@ -79,7 +79,7 @@
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-flags generate && pnpm --filter @aceshooting/lyra-translations --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs --filter @aceshooting/lyra-live build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "node scripts/check-package.mjs",
-    "test": "node scripts/build.mjs && node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs",
+    "test": "node scripts/build.mjs && node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs && node scripts/smoke-frames.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },
   "devDependencies": {

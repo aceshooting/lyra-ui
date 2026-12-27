@@ -396,8 +396,7 @@ describe('autoloader', () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Integration peers"></iframe>`);
     const doc = frame.contentDocument!;
     const loaded: string[] = [];
-    const registries = new Set<CustomElementRegistry>();
-    const entry = (name: string, peer?: string) => [name, { peer, load: async (registry: CustomElementRegistry) => { registries.add(registry); loaded.push(name); } }] as const;
+    const entry = (name: string, peer?: string) => [name, { peer, load: async () => { loaded.push(name); } }] as const;
     installAutoloaderIntegrations(doc, new Map([entry('lr-first', 'peer-a'), entry('lr-second', 'peer-b'), entry('lr-third')]), new Set(['peer-b']));
     const container = doc.createElement('div');
     container.append(doc.createElement('lr-first'), doc.createElement('lr-second'), doc.createElement('lr-third'));
@@ -410,7 +409,6 @@ describe('autoloader', () => {
     expect(await scan({ optionalPeers: ['peer-a'] })).to.deep.equal(['lr-first', 'lr-third']);
     expect(await scan({ optionalPeers: [] })).to.deep.equal(['lr-third']);
     expect(await scan({ optionalPeers: 'all' })).to.deep.equal(['lr-first', 'lr-second', 'lr-third']);
-    expect([...registries].map((registry) => registry === doc.defaultView!.customElements), 'an entry learns whose registry needs it').to.deep.equal([true]);
   });
 
   it('dispatches events that the event classes recognise, and leaves SVG elements alone', async () => {

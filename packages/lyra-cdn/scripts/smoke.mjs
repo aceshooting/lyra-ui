@@ -396,20 +396,16 @@ try {
   assert.deepEqual(narrowed, { skipped: true, refused: 'TypeError' });
   await narrow.page.waitForFunction(() => customElements.get('lr-gen-devtools') !== undefined, undefined, { timeout: 20000 });
 
-  // A scan of another document gets the companions too, and a document without `lang` does not end it.
+  // A document without `lang` or a window does not end a scan. Frames: smoke-frames.mjs.
   const other = await open('/narrow-discover.html');
   await other.page.waitForFunction(() => window.discoverOnce !== undefined, undefined, { timeout: 15000 });
   const otherDocuments = await other.page.evaluate(async () => {
     const { start, stop } = await import('/lyra-ui.loader.js');
-    const frame = document.createElement('iframe');
-    document.body.append(frame);
-    frame.contentDocument.body.append(frame.contentDocument.createElement('lr-gen-devtools'));
-    await window.discoverOnce(frame.contentDocument);
     const xml = await start(new DOMParser().parseFromString('<root/>', 'application/xml')).then(() => 'started', (error) => String(error));
     stop();
-    return { framed: frame.contentWindow.customElements.get('lr-gen-devtools') !== undefined, xml };
+    return xml;
   });
-  assert.deepEqual(otherDocuments, { framed: true, xml: 'started' }, 'the companion is defined in the window that was scanned');
+  assert.equal(otherDocuments, 'started');
 
   // The script tag of an XML page has no `dataset`; its options still apply.
   const xmlPage = await open('/narrow-discover.html');

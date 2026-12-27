@@ -7,7 +7,6 @@ import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.s
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import {
@@ -42,6 +41,7 @@ import {
 } from './tree-data-normalize.js';
 import type { TreeRowHost } from './tree-owner-controller.js';
 import { TreeWindow, TreeWindowRow } from './tree-window.js';
+import { lazyItemDetail, treeCollectionSupport } from './tree-window-bulk.js';
 import {
   collectAllTreeNodes,
   collectVisibleTreeNodes,
@@ -244,7 +244,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     treeSourceSummary: LYRA_DEFAULT_treeSourceSummary,
   };
   // GENERATED DEFAULT-STRING SLICE: END
-  protected static override collectionSupport = eventCollectionSupport;
+  protected static override collectionSupport = treeCollectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-selection-change',
@@ -774,9 +774,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private readonly rowHost: TreeRowHost = {
     element: this,
     current: (item) => this.window?.isCurrent(item) ?? false,
-    emit: (item, name, detail) => {
-      const window = this.window!;
-      const row = window.rowOf(item)!;
+    emit: (item, name, detail) => this.rowHost.emitRow(this.window!.rowOf(item)!.nodeId, name, detail),
+    emitRow: (nodeId, name, detail) => {
+      const window = this.window;
+      const row = window?.get(nodeId);
+      if (!window || !row) return undefined;
       if (name === 'lr-node-select') {
         // Below a closed branch there is no row to select, as in a tree that mounts every row.
         if (!window.isDisclosed(row)) return undefined;
@@ -785,7 +787,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       } else if (name === 'lr-node-toggle' && !row.expanded && window.contains(row, this.activeId) && window.getNavigable(row.nodeId)) {
         this.setActive(row);
       }
-      return this.emit(name as keyof LyraTreeEventMap, detail as never);
+      return this.emit(name as keyof LyraTreeEventMap, (detail ?? lazyItemDetail(
+        this.ownerDocument.defaultView,
+        // A later read can come after the tree went to other rows for its data.
+        () => row.element ?? (this.window === window ? undefined : this[TREE_ATTACHED_ITEM](nodeId)) ?? window.elementFor(row),
+      )) as never);
     },
     focus: (item) => {
       const row = this.window?.getNavigable((item as LyraTreeItem).nodeId);
@@ -1405,6 +1411,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    * `collapse()` calls below. A lazy node whose children have not arrived yet
    * has none to recurse into, so `childrenOf(n)` naturally stops the walk
    * there without this method ever waiting on the external response.
+   *
+   * In a windowed tree, a loaded row without an item changes its state and sends the same events
+   * without creating one, until a listener reads `detail.item`. `collapseAll()` does the same.
    */
   expandAll(): Promise<void> {
     return expandAllTreeNodes(this.bulkHost());
