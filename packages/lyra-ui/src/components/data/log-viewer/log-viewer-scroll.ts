@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { clamp } from '../../../internal/numbers.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { RowWindow } from '../../../internal/row-window.js';
@@ -11,6 +12,7 @@ const NEAR_TAIL_PX = 48;
 const SMOOTH_SCROLL_IDLE_FRAMES = 3;
 /** Measure-and-render passes before the next one waits for a frame, so layout can never spin. */
 const MAX_PASSES_PER_FRAME = 8;
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
 
 interface LogScrollOptions {
   viewport(): HTMLElement | null;
@@ -50,6 +52,10 @@ export class LogScrollController implements ReactiveController {
   private measureQueued = false;
   private rowsUnchangedOnly = false;
   private layoutDirtyThisUpdate = false;
+  private smoothGoal = 0;
+  private smoothPeak = 0;
+  private smoothMoved = false;
+  private smoothDetachedAt: number | undefined;
   private observer?: ResizeObserver;
   private observedViewport: HTMLElement | null = null;
   private observedList: Element | null = null;
@@ -67,6 +73,13 @@ export class LogScrollController implements ReactiveController {
 
   hostConnected(): void {
     this.observe();
+    const detachedAt = this.smoothDetachedAt;
+    this.smoothDetachedAt = undefined;
+    const viewport = this.options.viewport();
+    if (detachedAt !== undefined && viewport && detachedAt === this.frameTime()) {
+      this.stopNativeSmooth(viewport);
+      this.expectedTop = viewport.scrollTop;
+    }
   }
 
   hostDisconnected(): void {
@@ -75,6 +88,11 @@ export class LogScrollController implements ReactiveController {
     this.observedViewport = null;
     this.observedList = null;
     this.layoutFrame.cancel();
+    if (this.smooth) {
+      this.smoothDetachedAt = this.frameTime();
+      const viewport = this.options.viewport();
+      if (viewport) this.stopNativeSmooth(viewport);
+    }
     this.stopSmooth();
   }
 
@@ -111,7 +129,12 @@ export class LogScrollController implements ReactiveController {
 
   /** The rows to mount; `focused` stays mounted wherever it is. */
   window(focused: number | undefined): RowWindow {
-    const slice = this.geometry.window(this.scrollTop, this.height, VIRTUAL_OVERSCAN, focused);
+    const top = this.pending === 'tail' && this.options.following()
+      ? Math.max(0, this.geometry.total - this.height)
+      : typeof this.pending === 'number'
+        ? this.pending
+        : this.scrollTop;
+    const slice = this.geometry.window(top, this.height, VIRTUAL_OVERSCAN, focused);
     this.start = slice.start;
     this.end = slice.endExclusive;
     return slice;
@@ -140,14 +163,58 @@ export class LogScrollController implements ReactiveController {
     this.pinned = true;
     this.atTail = true;
     this.target = undefined;
-    this.scrollTop = Math.max(0, this.geometry.total - this.height);
+    const viewport = this.options.viewport();
+    if (viewport && viewport.clientHeight > 0 && this.host.isConnected) {
+      this.scrollTop = viewport.scrollTop;
+    }
     this.pending = 'tail';
     this.host.requestUpdate();
   }
 
+  /** Pins incoming entries to the end, unless the viewport already moved up ahead of its scroll event. */
+  pinIncoming(): boolean {
+    const viewport = this.options.viewport();
+    if (viewport && viewport.clientHeight > 0 && this.host.isConnected) {
+      const top = viewport.scrollTop;
+      const height = viewport.clientHeight;
+      const distance = viewport.scrollHeight - top - height;
+      const atTail = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
+      const lastTop = this.smooth ? Math.max(this.scrollTop, this.smoothPeak) : this.scrollTop;
+      if (!atTail && top < lastTop - 2) {
+        const wasSmooth = this.smooth;
+        this.stopSmooth();
+        if (wasSmooth) this.stopNativeSmooth(viewport);
+        this.pinned = false;
+        this.expectedTop = wasSmooth ? viewport.scrollTop : undefined;
+        this.target = undefined;
+        if (this.pending === 'tail') this.pending = undefined;
+        this.atTail = false;
+        this.height = height;
+        this.scrollTop = top;
+        this.options.onLeaveTail();
+        this.host.requestUpdate();
+        return false;
+      }
+    }
+    this.pinToTail();
+    return true;
+  }
+
   /** Keeps following from moving the rows until the next entry arrives. */
   release(): void {
+    const wasSmooth = this.smooth;
+    this.stopSmooth();
     this.pinned = false;
+    if (this.pending === 'tail') this.pending = undefined;
+    const viewport = this.options.viewport();
+    if (viewport && viewport.clientHeight > 0 && this.host.isConnected) {
+      if (wasSmooth) {
+        this.stopNativeSmooth(viewport);
+        this.expectedTop = viewport.scrollTop;
+      }
+      const distance = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      this.atTail = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
+    }
   }
 
   /** Scrolls to the newest entry, smoothly unless motion is reduced. */
@@ -157,10 +224,15 @@ export class LogScrollController implements ReactiveController {
       this.pinToTail();
       return;
     }
+    this.pinned = true;
     this.smooth = true;
     this.atTail = true;
     this.expectedTop = undefined;
     this.target = undefined;
+    this.scrollTop = viewport.scrollTop;
+    this.smoothPeak = viewport.scrollTop;
+    this.smoothGoal = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    this.smoothMoved = false;
     viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' });
     this.watchSmooth(viewport, viewport.scrollTop, 0);
   }
@@ -169,6 +241,7 @@ export class LogScrollController implements ReactiveController {
   reveal(position: number, record: NormalizedLogRecord): void {
     this.stopSmooth();
     this.pinned = false;
+    if (this.pending === 'tail') this.pending = undefined;
     this.target = record;
     this.moveTo(this.geometry.revealTop(position, this.currentTop(), this.height));
     this.host.requestUpdate();
@@ -184,14 +257,28 @@ export class LogScrollController implements ReactiveController {
     this.pinned = false;
     this.atTail = true;
     this.target = undefined;
+    this.pending = undefined;
+    this.scrollTop = 0;
     this.moveTo(0);
     this.host.requestUpdate();
   }
 
   /** The reader took over: a running jump must not pull the viewport back. */
   readonly onUserInterrupt = (): void => {
+    const wasSmooth = this.smooth;
     this.stopSmooth();
     this.expectedTop = undefined;
+    if (wasSmooth) {
+      this.pinned = false;
+      const viewport = this.options.viewport();
+      if (viewport && viewport.clientHeight > 0) {
+        this.scrollTop = Math.max(this.scrollTop, this.smoothPeak, viewport.scrollTop);
+      }
+    }
+  };
+
+  readonly onKeyInterrupt = (event: KeyboardEvent): void => {
+    if (!isHandledOrComposingKey(event) && SCROLL_KEYS.has(event.key)) this.onUserInterrupt();
   };
 
   /** Passive listener binding so wheel and touch interruption never blocks compositor scrolling. */
@@ -207,10 +294,19 @@ export class LogScrollController implements ReactiveController {
     const distance = viewport.scrollHeight - top - height;
     const atTail = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
     const own = this.expectedTop !== undefined && Math.abs(top - this.expectedTop) < 2;
+    if (this.smooth && viewport.clientHeight > 0) {
+      if (top < this.smoothPeak - 2) {
+        this.stopSmooth();
+        this.pinned = false;
+      } else {
+        if (top > this.smoothPeak + 1) this.smoothMoved = true;
+        this.smoothPeak = Math.max(this.smoothPeak, top);
+      }
+    }
     if (!own) {
       this.expectedTop = undefined;
       this.target = undefined;
-      this.pinned = distance < 1;
+      if (!this.smooth) this.pinned = distance < 1;
     }
     if (atTail && this.smooth) {
       this.stopSmooth();
@@ -227,6 +323,21 @@ export class LogScrollController implements ReactiveController {
     if (changed) this.host.requestUpdate();
   };
 
+  private frameTime(): number | undefined {
+    const time = this.host.ownerDocument?.timeline?.currentTime;
+    return typeof time === 'number' && Number.isFinite(time) ? time : undefined;
+  }
+
+  private stopNativeSmooth(viewport: HTMLElement): void {
+    if (typeof viewport.scrollTo !== 'function') return;
+    const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    const top = clamp(viewport.scrollTop, 0, maxTop);
+    if (maxTop > 0) {
+      viewport.scrollTo({ top: top >= 1 ? top - 1 : Math.min(maxTop, top + 1), behavior: 'instant' });
+    }
+    viewport.scrollTo({ top, behavior: 'instant' });
+  }
+
   private stopSmooth(): void {
     this.smooth = false;
     this.smoothFrame.cancel();
@@ -234,15 +345,38 @@ export class LogScrollController implements ReactiveController {
 
   private watchSmooth(viewport: HTMLElement, lastTop: number, idleFrames: number): void {
     this.smoothFrame.schedule(() => {
+      if (!viewport.clientHeight) {
+        this.stopSmooth();
+        return;
+      }
       const top = viewport.scrollTop;
+      if (top < this.smoothPeak - 2) {
+        this.stopSmooth();
+        this.pinned = false;
+        this.scrollTop = top;
+        if (this.options.following()) this.options.onLeaveTail();
+        this.measure();
+        return;
+      }
+      if (top > this.smoothPeak + 1) this.smoothMoved = true;
+      this.smoothPeak = Math.max(this.smoothPeak, top);
       const idle = Math.abs(top - lastTop) < 1 ? idleFrames + 1 : 0;
       if (idle < SMOOTH_SCROLL_IDLE_FRAMES) {
         this.watchSmooth(viewport, top, idle);
         return;
       }
+      const stoppedShort = this.smoothMoved && top < this.smoothGoal - NEAR_TAIL_PX;
       this.stopSmooth();
+      if (stoppedShort) {
+        this.pinned = false;
+        this.scrollTop = top;
+        if (this.options.following()) this.options.onLeaveTail();
+        this.measure();
+        return;
+      }
       // Rows measured on the way can have moved the end.
       if (this.options.following()) this.pinToTail();
+      else this.measure();
     });
   }
 
@@ -254,19 +388,25 @@ export class LogScrollController implements ReactiveController {
   private moveTo(top: number): void {
     const next = clamp(top, 0, Math.max(0, this.geometry.total - this.height));
     const moved = Math.abs(next - this.currentTop()) >= 1;
-    this.scrollTop = next;
     if (!moved) return;
     this.pending = next;
     this.host.requestUpdate();
   }
 
-  private applyPending(): void {
+  private applyPending(): boolean {
     const pending = this.pending;
-    this.pending = undefined;
+    if (pending === 'tail' && !this.options.following()) {
+      this.pending = undefined;
+      this.pinned = false;
+      return false;
+    }
     const viewport = this.options.viewport();
-    if (pending === undefined || !viewport) return;
+    if (pending === undefined || !viewport || !viewport.clientHeight || !this.host.isConnected) return false;
+    this.pending = undefined;
     viewport.scrollTop = pending === 'tail' ? viewport.scrollHeight : pending;
     this.expectedTop = viewport.scrollTop;
+    this.scrollTop = viewport.scrollTop;
+    return true;
   }
 
   private readHeights(viewport: HTMLElement): boolean {
@@ -287,18 +427,24 @@ export class LogScrollController implements ReactiveController {
   private measure(): void {
     const viewport = this.options.viewport();
     const height = viewport?.clientHeight;
-    if (!viewport || !height || !this.host.isConnected) return;
+    if (!viewport || !height || !this.host.isConnected || this.smooth) return;
     const anchor = this.capture();
     const resized = height !== this.height;
     this.height = height;
-    if (!this.readHeights(viewport) && !resized) {
+    const position = this.target ? this.geometry.positionOf(this.target) : -1;
+    const currentTop = this.currentTop();
+    const maxDomTop = Math.max(0, viewport.scrollHeight - height);
+    const revealTop = position >= 0
+      ? clamp(this.geometry.revealTop(position, currentTop, height), 0, maxDomTop)
+      : undefined;
+    const needsReveal = this.passes === 0 && revealTop !== undefined && Math.abs(revealTop - currentTop) >= 2;
+    if (!this.readHeights(viewport) && !resized && !needsReveal) {
       this.passes = 0;
       this.target = undefined;
       return;
     }
     this.passes += 1;
     this.restore(anchor);
-    const position = this.target ? this.geometry.positionOf(this.target) : -1;
     if (position >= 0) this.moveTo(this.geometry.revealTop(position, this.currentTop(), height));
     this.host.requestUpdate();
   }
@@ -306,9 +452,14 @@ export class LogScrollController implements ReactiveController {
   /** Runs a frame after a size change, never inside the observer's delivery, which would loop. */
   private readonly onLayout = (): void => {
     this.passes = 0;
-    this.measure();
     const viewport = this.options.viewport();
-    if (!viewport?.clientHeight || this.smooth || this.pending !== undefined) return;
+    if (!viewport?.clientHeight) return;
+    if (this.applyPending()) {
+      this.host.requestUpdate();
+      return;
+    }
+    this.measure();
+    if (this.smooth || this.pending !== undefined) return;
     const top = viewport.scrollTop;
     const distance = viewport.scrollHeight - top - viewport.clientHeight;
     if (this.pinned && this.options.following()) {

@@ -25,6 +25,7 @@ import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
@@ -398,7 +399,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly scroller = new LogScrollController(this, {
     viewport: () => this.viewportElement,
     following: () => this.follow,
-    prefersReducedMotion: () => this.prefersReducedMotion,
+    prefersReducedMotion: () => prefersReducedMotion(this),
     isExpanded: (record) => this.expandedKeys.has(record.key),
     onLeaveTail: () => {
       this.follow = false;
@@ -474,8 +475,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.scroller.markLayoutDirty();
     this.revision += 1;
     this.requestUpdate('entries', previous);
-    if (this.follow) this.scroller.pinToTail();
-    else if (anchor) this.scroller.restore(anchor);
+    if (!this.follow || !this.scroller.pinIncoming()) this.scroller.restore(anchor);
   }
 
   private get effectiveMaxEntries(): number {
@@ -497,14 +497,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private get viewportElement(): HTMLElement | null {
     return this.renderRoot?.querySelector<HTMLElement>('[part="viewport"]') ?? null;
-  }
-
-  private get prefersReducedMotion(): boolean {
-    if (this.closest?.('[data-lr-motion="reduce"]') || this.getAttribute('data-lr-motion') === 'reduce') {
-      return true;
-    }
-    const view = this.ownerDocument?.defaultView;
-    return typeof view?.matchMedia === 'function' && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   /** Appends one or more log entries in O(k) time while honoring `maxEntries` and `follow`. */
@@ -597,7 +589,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.matcher = literalFallbackMatcher(this.matcher.query);
       this.rebuildFilterState();
       this.revision += 1;
-      if (this.follow) this.scroller.pinToTail();
+      if (this.follow) this.scroller.pinIncoming();
       return;
     }
 
@@ -630,7 +622,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.clampRowPointers();
     this.scroller.markLayoutDirty();
     this.revision += 1;
-    if (this.follow) this.scroller.pinToTail();
+    if (this.follow) this.scroller.pinIncoming();
     else if (anchor) this.scroller.restore(anchor);
   }
 
@@ -723,9 +715,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.clampRowPointers();
       this.scroller.restore(capAnchor);
     }
-    if (changed.has('follow') && this.follow) {
-      this.followPaused = false;
-      if (!this.scroller.smooth) this.scroller.pinToTail();
+    if (changed.has('follow')) {
+      if (this.follow) {
+        this.followPaused = false;
+        if (!this.scroller.smooth) this.scroller.pinToTail();
+      } else {
+        this.scroller.release();
+      }
     }
   }
 
@@ -1387,6 +1383,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
             part="viewport"
             tabindex="-1"
             @scroll=${this.scroller.onScroll}
+            @keydown=${this.scroller.onKeyInterrupt}
             @wheel=${this.scroller.passiveUserInterrupt}
             @pointerdown=${this.scroller.passiveUserInterrupt}
             @touchstart=${this.scroller.passiveUserInterrupt}
