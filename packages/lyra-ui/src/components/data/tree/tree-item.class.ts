@@ -1,6 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
-import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, render as renderTemplate, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -783,7 +783,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   }
 
   private onOwnedFocus = (event: FocusEvent): void => {
-    if (event.composedPath()[0] === this && deepActiveElementIn(this.ownerDocument) === this) {
+    if (event.composedPath()[0] === this && activeFocusFromHost(this) === this) {
       this.ownerContext.focusOwner?.(this);
     }
   };

@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { render } from 'lit';
 import { checkIcon, copyIcon, warningIcon } from '../../../internal/icons.js';
@@ -182,7 +182,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   hostAdopted(): void { this.release(); }
 
   hostUpdate(): void {
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     const index = active ? this.buttons.get(active) : undefined;
     if (active && index !== undefined) this.remembered = { button: active, index };
   }
@@ -300,7 +300,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     this.remembered = undefined;
     if (remembered && !remembered.button.isConnected) {
       const document = this.host.ownerDocument;
-      const active = deepActiveElementIn(document);
+      const active = activeFocusFromHost(this.host);
       if (!active || active === document.body || active === document.documentElement) {
         this.liveButtons.get(remembered.index)?.focus({ preventScroll: true });
       }

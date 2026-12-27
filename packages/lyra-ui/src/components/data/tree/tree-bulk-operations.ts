@@ -1,4 +1,4 @@
-import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { inheritedPreference, preferenceMediaMatches } from '../../../internal/preferences.js';
 import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
@@ -119,7 +119,7 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
     branch.expand();
     await host.updateComplete;
   }
-  if (!current() || !(keepsFocus() || composedContains(host.element, deepActiveElementIn(owner)))) return false;
+  if (!current() || !(keepsFocus() || composedContains(host.element, activeFocusFromHost(host.element)))) return false;
   const target = host.window
     ? host.window.getNavigable(id)
     : host.visibleNodes().find((node) => node.nodeId === id);

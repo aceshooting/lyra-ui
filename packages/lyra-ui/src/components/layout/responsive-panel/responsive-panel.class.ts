@@ -25,7 +25,7 @@ import {
   activateOverlay,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -422,7 +422,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       const opener = this.lastTrigger;
       this.lastTrigger = undefined;
       if (!wasOverlayChrome && opener) {
-        const active = deepActiveElement(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         if (active && composedContains(this, active)) {
           if (!focusFirstAvailable([opener, ...closedOverlayTargetsFor(opener)])) {
             if (!opener.isConnected) focusFirstAvailable(targetNearRemoved(opener, this));

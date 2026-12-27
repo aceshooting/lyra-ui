@@ -9,7 +9,7 @@ import {
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
-  deepActiveElementIn as deepActiveElement,
+  activeFocusFromHost,
   shadowFocusTarget,
 } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -578,7 +578,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     if (name !== 'icon-only' || oldValue === newValue) return;
     if (newValue === null) this.dismissTooltip();
     else {
-      const active = deepActiveElement(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       const toggle = this.renderRoot?.querySelector('[part="toggle"]');
       const hidden = active === toggle ||
         Array.from(this.children).some(child => attributeOf(child, 'slot') === 'children' && composedContains(child, active));
@@ -655,7 +655,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     if (iconOnlyRepair) {
       this.scheduleAfterUpdate(() => {
         const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-        if (!base || composedContains(base, deepActiveElement(this.ownerDocument))) return;
+        if (!base || composedContains(base, activeFocusFromHost(this))) return;
         // A focus move made elsewhere after icon-only applied wins over this repair.
         applyComposedFocusRepair(iconOnlyRepair, base);
       }, 'app-rail-item-icon-only-focus');

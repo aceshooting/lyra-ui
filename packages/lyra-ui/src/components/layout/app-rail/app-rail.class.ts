@@ -21,7 +21,7 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../i
 import { styleMap } from '../../../internal/style-map.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import {
@@ -1009,7 +1009,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.hotkeyController.syncBuiltInKeyShortcuts();
     const inlineFocusRepair = this.inlineFocusRepair;
     this.inlineFocusRepair = undefined;
-    if (inlineFocusRepair && this.baseEl && !composedContains(this.baseEl, deepActiveElement(this.ownerDocument))) {
+    if (inlineFocusRepair && this.baseEl && !composedContains(this.baseEl, activeFocusFromHost(this))) {
       applyComposedFocusRepair(inlineFocusRepair, this.baseEl);
     }
     if (
@@ -1130,7 +1130,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (this._mode === next) return;
     const old = this._mode;
     const resizer = this.renderRoot?.querySelector<HTMLElement>('[part="resizer"]');
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (
       (old === 'full' && next === 'icon-only' && resizer && composedContains(resizer, active)) ||
       (old === 'mobile' && next !== 'mobile' && this.open && composedContains(this, active))

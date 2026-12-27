@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { createElementFor, isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
@@ -232,7 +232,7 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
   if (!exclusionMutation || host.activeId == null) return;
   if (displaced == null || displaced !== host.lastFocusedNodeId) return;
   const ownerDocument = host.element.ownerDocument;
-  const active = deepActiveElementIn(ownerDocument);
+  const active = activeFocusFromHost(host.element);
   const strandedOnDisplaced =
     active?.nodeType === 1 &&
     active.localName === tag('tree-item') &&

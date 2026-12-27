@@ -1,5 +1,5 @@
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -213,7 +213,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   override connectedCallback(): void {
     const active = this.attachmentRevision > 0 && this.open && !this.autofocusPending
-      ? deepActiveElementIn(this.ownerDocument) : null;
+      ? activeFocusFromHost(this) : null;
     const preserveOutsideFocus = active && active !== this.ownerDocument.body &&
       !composedContains(this, active) && this.querySelector('[autofocus]');
     this.disconnectNotice.cancel();

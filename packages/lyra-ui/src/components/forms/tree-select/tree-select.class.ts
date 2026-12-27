@@ -3,7 +3,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -825,7 +825,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
 
   private hasFocusInside(): boolean {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     return active !== null && composedContains(this, active);
   }
 

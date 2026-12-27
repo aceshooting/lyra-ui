@@ -17,7 +17,7 @@ import { relayNativeEvent } from '../../internal/native-event-relay.js';
 import { emitValueEvents } from '../../internal/value-events.js';
 import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../internal/veto-write-guard.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../internal/active-element.js';
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
 import { SlotPresenceController } from '../../internal/slot-presence-controller.js';
 import { tag } from '../../internal/prefix.js';
@@ -576,7 +576,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       this.syncRelationships();
       if (this.focusReplacement === child) {
         this.focusReplacement = undefined;
-        const active = deepActiveElementIn(document);
+        const active = activeFocusFromHost(this);
         if (!isLiveDisabled(this) && (!active || active === document.body || active === this || active === child)) {
           child.focus({ preventScroll: true });
           void child.hide();

@@ -796,7 +796,8 @@ demand): it requests every http(s) link, so a third-party outage surfaces there,
 Defer to `ci.yml` and `package.json#scripts` for when each runs.
 
 - `check:source-policy` fails on banned source patterns (including the `localize()` literal-fallback
-  mistake in [i18n-rtl-theming.md](i18n-rtl-theming.md)).
+  mistake in [i18n-rtl-theming.md](i18n-rtl-theming.md), and reads of the focused element from the document
+  instead of `activeFocusFromHost(element)`, rule `document-focus`).
 - `check:border-subtle` fails any literal `--lr-color-border-subtle` or
   `--lr-theme-color-surface-border-subtle` in `src/components/forms/**` or
   `src/internal/form-control.styles.ts`: that tier is decorative and may sit below the 3:1 a control

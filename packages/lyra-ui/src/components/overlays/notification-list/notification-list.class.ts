@@ -1,4 +1,4 @@
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isPlainPrimaryClick } from '../../../utilities/plain-click.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
@@ -248,7 +248,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     if (!active) {
       // Slotted empty-state content (a reload action) leaves the flat tree once rows replace it.
       const empty = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="empty"]');
-      const focused = empty && this.rows.length ? deepActiveElementIn(this.ownerDocument) : null;
+      const focused = empty && this.rows.length ? activeFocusFromHost(this) : null;
       if (focused && empty?.assignedElements({ flatten: true }).some((node) => composedContains(node, focused))) {
         repairComposedFocus(this, heading);
       }

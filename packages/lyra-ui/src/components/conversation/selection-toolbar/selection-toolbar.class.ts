@@ -11,7 +11,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentLocator } from '../../../ai/types.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { RovingToolbarController, leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
@@ -284,7 +284,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.closingWithFocus =
       (!this.open || !this.text) &&
       openToolbar != null &&
-      composedContains(openToolbar, deepActiveElementIn(this.ownerDocument));
+      composedContains(openToolbar, activeFocusFromHost(this));
     if (
       this.copyFailed &&
       (changed.has('text') || (changed.has('open') && this.open))
@@ -292,7 +292,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       this.copyFailed = false;
     }
     if (!changed.has('actions') || !this.open || !this.text) return;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const toolbar = this.toolbar;
     if (!active || !toolbar) return;
     const index = this.actionButtons().indexOf(active as HTMLElement);
@@ -665,14 +665,14 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.focusedAction = undefined;
     const generation = this.lifecycleGeneration;
     const owner = this.ownerDocument.defaultView;
-    const origin = deepActiveElementIn(this.ownerDocument);
+    const origin = activeFocusFromHost(this);
     void this.syncRovingStops(next).then((button) => {
       if (
         !button ||
         !this.isCurrentLifecycle(generation, owner) ||
         !button.isConnected ||
         button.ownerDocument !== this.ownerDocument ||
-        deepActiveElementIn(this.ownerDocument) !== origin ||
+        activeFocusFromHost(this) !== origin ||
         !this.ownsActionButton(button)
       )
         return;

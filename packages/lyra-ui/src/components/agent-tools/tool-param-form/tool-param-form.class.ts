@@ -21,7 +21,7 @@ import {
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
   resolveValidityAnchor,
@@ -410,11 +410,11 @@ export class LyraToolParamForm extends FormAssociated(
   private focusAfterRegistration(options?: FocusOptions): void {
     const request = {};
     this.waitingFocus = request;
-    const origin = deepActiveElementIn(this.ownerDocument);
+    const origin = activeFocusFromHost(this);
     void this.updateComplete.then(() => {
       if (this.waitingFocus !== request) return;
       this.waitingFocus = undefined;
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
       if (!isLiveDisabled(this)) this.focusFirstControl(options, false);
     }, () => { this.waitingFocus = undefined; });

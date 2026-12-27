@@ -68,7 +68,10 @@ import { findUnsafeDynamicJsonImports } from './lib/json-imports.mjs';
 //                           literal style attributes in html/svg templates, non-styleMap() style
 //                           bindings, Lit's own styleMap (its first commit is an attribute write),
 //                           or markup strings carrying inline styles.
-// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / redundant-box-sizing / inline-style only): a comment on the
+//   document-focus          A component that asks where the focus is starts at its own element with
+//                           activeFocusFromHost(). A read from the document stops at the host of a
+//                           closed shadow root, so inside one the component misses its own focus.
+// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / redundant-box-sizing / inline-style / document-focus only): a comment on the
 // flagged line, or in the contiguous comment block immediately above it, of the form
 //   policy-allow(rule-id): specific reason
 // Ratchets (frozen baselines in scripts/source-policy-baselines.json; new code must comply):
@@ -788,6 +791,18 @@ function checkAnnouncementSource(file, source, findings) {
   }
 }
 
+/** Lines that read the focused element from the document: `deepActiveElementIn()` of anything but a
+ *  shadow root, or `activeElement` of a document. */
+export function findDocumentFocusReads(source) {
+  const stripped = stripJsComments(source);
+  const reads = [
+    ...Array.from(stripped.matchAll(/(?<![.\w])deepActiveElement(?:In)?\(([^()]*(?:\(\)[^()]*)*)\)(?!\s*:)/gu))
+      .filter(([, argument]) => !/shadowRoot|getRootNode|renderRoot|\broot\b/u.test(argument)),
+    ...stripped.matchAll(/\b(?:\w*[dD]ocument|doc)[?!]?\.activeElement\b/gu),
+  ];
+  return [...new Set(reads.map((match) => lineOf(stripped, match.index)))].sort((a, b) => a - b);
+}
+
 /**
  * Returns each Announcer construction when the containing component cannot prove it rebinds the
  * timer host through `ownerDocument.defaultView`. One binding can serve repeated constructions in
@@ -1486,6 +1501,13 @@ export function runSourcePolicy() {
         `${rel(file)}:${line} [inline-style] a style-src CSP without 'unsafe-inline' blocks this write; use ` +
           'styleMap() from src/internal/style-map.ts, element.style.setProperty(), a class with static styles, or ' +
           'an adopted constructed stylesheet (or add a policy-allow(inline-style): reason)',
+      );
+    }
+    for (const line of file.startsWith(componentsRoot + path.sep) ? findDocumentFocusReads(source) : []) {
+      if (isSuppressed(rawLines, strippedLines, line, 'document-focus')) continue;
+      findings.push(
+        `${rel(file)}:${line} [document-focus] inside a closed shadow root the document does not show this focus; use ` +
+          'activeFocusFromHost(element) from src/internal/active-element.ts (or add a policy-allow(document-focus): reason)',
       );
     }
     if (!policyTreeFiles.has(file)) {

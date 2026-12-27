@@ -6,7 +6,7 @@ import {
   activateOverlay,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -298,7 +298,7 @@ export class AppRailMobileOverlayController {
     this.explicitTrigger = undefined;
     const restoreFocusTo = explicitTrigger ?? this.resolveExternalTrigger() ?? undefined;
     this.overlayReturnIsExplicit = explicitTrigger !== undefined;
-    const active = deepActiveElement(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     this.overlayOpener =
       active &&
       typeof (active as HTMLElement).focus === 'function' &&
@@ -356,7 +356,7 @@ export class AppRailMobileOverlayController {
       this.host.setAttribute('tabindex', '-1');
       const view = this.host.ownerDocument.defaultView;
       const onFocusChange = (): void => {
-        if (deepActiveElement(this.host.ownerDocument) === this.host) return;
+        if (activeFocusFromHost(this.host) === this.host) return;
         restore();
       };
       const restore = (): void => {

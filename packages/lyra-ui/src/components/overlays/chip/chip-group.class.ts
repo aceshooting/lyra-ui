@@ -10,7 +10,7 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -489,7 +489,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
       return null;
     }
 
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const stillOwnsFocus = active !== null && composedContains(tracked.child, active);
     // Focus fell back to the page because its chip was removed or already hidden.
     const lostWithChip = this.isFocusLost(active) && (currentIndex < 0 || tracked.child.hasAttribute('hidden'));
@@ -660,7 +660,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   };
 
   private onFocusIn = (): void => {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const children = this.assignedChildren();
     const index = children.findIndex((child) => composedContains(child, active));
     const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
@@ -682,7 +682,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     if (!tracked) return;
     queueMicrotask(() => {
       if (this.trackedChipFocus !== tracked) return;
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (active !== null && composedContains(tracked.child, active)) return;
       if (tracked.child.isConnected || !this.isFocusLost(active)) this.trackedChipFocus = undefined;
     });

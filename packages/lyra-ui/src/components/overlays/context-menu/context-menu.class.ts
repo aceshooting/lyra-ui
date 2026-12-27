@@ -7,8 +7,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import {
+  activeFocusFromHost,
   composedParentElement,
-  deepActiveElementIn as deepActiveElement,
 } from '../../../internal/active-element.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { isElementNode, isHtmlElement, isShadowRootNode } from '../../../internal/dom-guards.js';
@@ -665,7 +665,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    *  inside this region, or inside `showAt()`'s context element. */
   private relatedFocusTarget(request: OpenRequest): HTMLElement | undefined {
     const ownerDocument = this.ownerDocument;
-    const active = deepActiveElement(ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!isHtmlElement(active) || active === ownerDocument.body) return undefined;
     if (active.ownerDocument !== ownerDocument) return undefined;
     if (composedContains(this, active)) return active;
@@ -824,7 +824,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   private closeForMove(): void {
     const shell = this.shell;
     if (!shell) return;
-    const focusWasInMenu = composedContains(shell, deepActiveElement(this.ownerDocument));
+    const focusWasInMenu = composedContains(shell, activeFocusFromHost(this));
     const returnFocusTo = this.returnFocusTo;
     this.closingForMove = true;
     try {
@@ -836,7 +836,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
       // An lr-hide listener may already have moved focus somewhere deliberate; restore only focus
       // that the close dropped or left inside the closed menu.
       const ownerDocument = this.ownerDocument;
-      const active = deepActiveElement(ownerDocument);
+      const active = activeFocusFromHost(this);
       const dropped = active === null || active === ownerDocument.body || active === ownerDocument.documentElement;
       if (dropped || composedContains(shell, active)) returnFocusTo.focus({ preventScroll: true });
     }

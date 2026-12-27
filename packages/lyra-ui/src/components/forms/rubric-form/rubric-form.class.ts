@@ -1,7 +1,7 @@
 export type {} from '../../layout/segmented/segmented.class.js';
 export type {} from '../slider/slider.class.js';
 export type {} from '../textarea/textarea.class.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, deepActiveElementIn } from '../../../internal/active-element.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -1084,14 +1084,14 @@ export class LyraRubricForm extends FormAssociated(
     const ownerDocument = this.ownerDocument;
     const registry = ownerDocument.defaultView?.customElements;
     if (!registry) return;
-    const origin = deepActiveElementIn(ownerDocument);
+    const origin = activeFocusFromHost(this);
     void registry.whenDefined(control.localName).then(() => {
       // A newer focus request, a move, an adoption, a re-render or disablement retires this one.
       if (
         generation !== this.focusGeneration || !this.isConnected || this.ownerDocument !== ownerDocument ||
         !control.isConnected || !this.renderRoot.contains(control) || isLiveDisabled(this)
       ) return;
-      const active = deepActiveElementIn(ownerDocument);
+      const active = activeFocusFromHost(this);
       if (active !== origin && active !== null && active !== ownerDocument.body) return;
       control.focus(options);
     });

@@ -9,7 +9,7 @@ import {
 } from '../../../internal/style-property-lease.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   collectComposedFocusTargets,
@@ -263,7 +263,7 @@ export class MultiSplitFloatingDrawerController {
     const panel = this.deps.ownedPanels()[index];
     if (!panel) return;
     if (repairComposedFocus(panel, () => this.collapseFocusFallbacks(panel, preferredTarget))) return;
-    const active = deepActiveElement(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     if (!active || !composedContains(panel, active)) return;
     for (const divider of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="divider"]')) {
       divider.focus({ preventScroll: true });
@@ -388,7 +388,7 @@ export class MultiSplitFloatingDrawerController {
     this.explicitReturnTarget = undefined;
     this.openingBlockSize = this.deps.baseEl()?.getBoundingClientRect().height ?? 0;
     this.modalSurface.prepare();
-    const opener = deepActiveElement(this.host.ownerDocument);
+    const opener = activeFocusFromHost(this.host);
     this.overlayOpener = isHtmlElement(opener) ? opener : null;
     const trigger = this.resolveExternalTrigger();
     this.overlayReturnTarget = trigger ?? this.overlayOpener;

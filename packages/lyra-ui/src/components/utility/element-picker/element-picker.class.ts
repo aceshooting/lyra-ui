@@ -344,6 +344,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   /** The focused element, or the nearest boxed composed ancestor of it, else the body. */
   private keyboardStart(): Element | null {
     const doc = this.ownerDocument;
+    // policy-allow(document-focus): the picker works on the whole page, not on its own focus.
     let candidate: Element | null = deepActiveElementIn(doc);
     while (candidate && (this.isExcluded(candidate) || !hasLayoutBox(candidate))) {
       candidate = composedParentElement(candidate);

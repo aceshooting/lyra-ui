@@ -17,7 +17,7 @@ import type {
   ToolApprovalDialogCloseReason,
 } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './approval-queue.styles.js';
 import { overallSemanticLabel } from '../semantic-owner.js';
@@ -273,7 +273,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     const anchorIndex = this.focusAnchorIndex;
     this.focusAnchorId = null;
     this.focusAnchorIndex = -1;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (
       anchorId !== null &&
       (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement || active.matches(':disabled'))

@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 
@@ -8,14 +8,14 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
  */
 export function moveKeepingFocus(element: HTMLElement, move: () => void): () => void {
   const document = element.ownerDocument;
-  const active = deepActiveElementIn(document);
+  const active = activeFocusFromHost(element);
   const focus = isHtmlElement(active) && composedContains(element, active) ? active : undefined;
   let transferred = false;
   const trackFocus = (): void => { transferred = true; };
   if (focus) document.addEventListener('focus', trackFocus, true);
   try { move(); } finally { if (focus) document.removeEventListener('focus', trackFocus, true); }
   return () => {
-    const remaining = deepActiveElementIn(document);
+    const remaining = activeFocusFromHost(element);
     const lost = !remaining || remaining === document.body || remaining === document.documentElement;
     if (focus?.isConnected && composedContains(element, focus) && focus.ownerDocument === document && !transferred && lost) {
       focus.focus({ preventScroll: true });

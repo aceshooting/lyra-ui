@@ -10,6 +10,7 @@ import {
   findOpaqueReviewTokens,
   findBareGlobalIsNaNCalls,
   findLiteralTagNames,
+  findDocumentFocusReads,
   findDoubleQuotedStringLiterals,
   findInlineStyleWrites,
   findUnboundAnnouncerTimerHosts,
@@ -626,4 +627,18 @@ test('redundant-box-sizing policy rejects shadow-DOM border-box while allowing h
     ).length,
     0,
   );
+});
+
+test('document-focus policy reports focus reads from the document only', () => {
+  const reported = [
+    'deepActiveElementIn(this.ownerDocument)', 'deepActiveElement(this.host.ownerDocument)', 'deepActiveElement()',
+    'deepActiveElementIn(doc)', 'this.host.ownerDocument.activeElement', 'document?.activeElement',
+  ];
+  const accepted = [
+    'activeFocusFromHost(this)', 'deepActiveElementIn(this.shadowRoot)', 'deepActiveElementIn(this.isConnected ? this.shadowRoot : null)',
+    'deepActiveElementIn(this.getRootNode() as Document | ShadowRoot)', 'deepActiveElementIn(root)', 'this.deepActiveElement()',
+    'root.activeElement', '// document.activeElement',
+  ];
+  for (const source of reported) assert.deepEqual(findDocumentFocusReads(`\n${source}`), [2], source);
+  for (const source of accepted) assert.deepEqual(findDocumentFocusReads(source), [], source);
 });

@@ -1,4 +1,4 @@
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
@@ -106,7 +106,7 @@ export class TableRowSlots {
   #next = 0;
   readonly #kept = new Set<string>();
 
-  constructor(private readonly host?: { readonly ownerDocument: Document; readonly renderRoot: ParentNode }) {}
+  constructor(private readonly host?: Element & { readonly renderRoot: ParentNode }) {}
 
   /** Stops the DOM of the row with this `data-row-key` token from being handed over. */
   keep(token: string): void {
@@ -127,9 +127,7 @@ export class TableRowSlots {
   }
 
   #focusedToken(): string | undefined {
-    const doc = this.host?.ownerDocument;
-    if (!doc) return undefined;
-    return rowTokenInBody(deepActiveElementIn(doc), this.#tbody());
+    return this.host && rowTokenInBody(activeFocusFromHost(this.host), this.#tbody());
   }
 
   /** Capture listener for `ROW_INTERACTIONS` on the table's root. */

@@ -18,8 +18,8 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { motionScrollBehavior, prefersReducedMotion } from '../../../internal/motion.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import {
+  activeFocusFromHost,
   composedParentElement,
-  deepActiveElementIn as deepActiveElement,
 } from '../../../internal/active-element.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
@@ -647,7 +647,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         }
         return;
       }
-      const active = deepActiveElement(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       this.navigationOpener =
         active &&
         typeof (active as HTMLElement).focus === 'function' &&

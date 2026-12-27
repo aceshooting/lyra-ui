@@ -1,6 +1,6 @@
 import type { Placement } from '@floating-ui/dom';
 import type { PropertyValues } from 'lit';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import {
   deferredPlaceReady as place,
@@ -413,7 +413,7 @@ export class SelectLifecycleController {
 
   teardownListboxOverlay(restoreFocus = this.restoreFocusOnClose): void {
     this.releasePlacement();
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     const shouldRestore =
       restoreFocus &&
       this.host.isConnected &&

@@ -1,6 +1,6 @@
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import type { MapLibreMarkerCapability, MapLibrePopupCapability, MaplibreModule } from './map-loader.js';
 import type { CanonicalMapMarker } from './map-marker-projection.js';
 import type { LyraMapMarker, LyraMapMarkerActivationSource, LyraMapMarkerActivationDetail } from './map-types.js';
@@ -235,7 +235,7 @@ export class MapMarkerRuntime {
       this.#toggleDecisions.delete(element);
       if ((decision && !decision.open) || !this.host.isConnected || this.session.pointer.blocked()) return marker;
       const popup = marker.getPopup();
-      const focusMoved = decision && deepActiveElementIn(this.host.ownerDocument) !== decision.focusBefore;
+      const focusMoved = decision && activeFocusFromHost(this.host) !== decision.focusBefore;
       const options = focusMoved && popup && !popup.isOpen?.() ? popup.options : undefined;
       if (!options) return toggle.call(marker);
       const focusAfterOpen = options.focusAfterOpen;
@@ -255,7 +255,7 @@ export class MapMarkerRuntime {
     if (!this.host.isConnected || this.session.pointer.blocked()) return undefined;
     const activation = this.owner.activationDetails.get(markerElement);
     if (!activation) return undefined;
-    const before = deepActiveElementIn(this.host.ownerDocument);
+    const before = activeFocusFromHost(this.host);
     const event = this.session.view.emit('lr-map-marker-activate', { ...activation, source }, { cancelable: true });
     return { open: !event.defaultPrevented, focusBefore: before };
   }

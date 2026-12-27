@@ -4,7 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
-  deepActiveElementIn as deepActiveElement,
+  activeFocusFromHost,
   mayRestoreHostFocus,
   shadowFocusTarget,
 } from '../../../internal/active-element.js';
@@ -491,7 +491,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   private panelHoldsFocus(): boolean {
     const panel = this.panelElement;
     if (!panel) return false;
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (active && composedContains(panel, active)) return true;
     // A focused node removed together with the panel content leaves focus on the body.
     return this.focusInPanel && (active === null || active === this.ownerDocument.body);
@@ -634,7 +634,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
       context.escape(this);
       return;
     }
-    const within = composedContains(this, deepActiveElement(this.ownerDocument));
+    const within = composedContains(this, activeFocusFromHost(this));
     // No `overlayHandle` exists for this unowned, non-floating path (see `onHostKeyDown`'s doc
     // comment), so there is no `restoreFocusTo` to fall back on -- default `repairFocus` (not
     // `false`) is what actually returns focus to the trigger here, mirroring `onBaseClick`'s

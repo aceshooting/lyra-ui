@@ -2,7 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -961,7 +961,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       }
       if (this.autofocus && !this.autofocusApplied && !isLiveDisabled(this)) {
         this.autofocusApplied = true;
-        const active = deepActiveElementIn(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         if (
           active === null ||
           active === this.ownerDocument.body ||

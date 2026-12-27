@@ -4,7 +4,7 @@ import type { HeatmapCells } from './heatmap-cells.js';
 import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeElementIn, activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { csvLines, csvRow, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -224,7 +224,7 @@ export async function revealSource(h: HeatmapSourceHost, row: number, col: numbe
     if (!currentIntent()) return false;
   }
   const focusBoundary = (): Element | null =>
-    activeElementIn(h.getRootNode() as Document | ShadowRoot) ?? activeElementIn(h.ownerDocument);
+    activeElementIn(h.getRootNode() as Document | ShadowRoot) ?? activeFocusFromHost(h);
   const focusBefore = focusBoundary();
   const focusVersion = h.sourceFocusVersion;
   const epoch = controller.requests.epoch;

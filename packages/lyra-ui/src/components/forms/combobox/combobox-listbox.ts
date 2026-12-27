@@ -1,4 +1,4 @@
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -200,14 +200,14 @@ export class ComboboxListbox {
 
   captureFocusBeforeClose(): void {
     const panel = this.#panel;
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     this.#hadFocusInPanel = Boolean(panel && active && composedContains(panel, active));
   }
 
   #shouldRestoreFocus(): boolean {
     if (isLiveDisabled(this.host)) return false;
     const doc = this.host.ownerDocument;
-    const active = deepActiveElementIn(doc);
+    const active = activeFocusFromHost(this.host);
     const panel = this.#panel;
     const focusInPanelNow = Boolean(panel && active && composedContains(panel, active));
     if (!this.#hadFocusInPanel && !focusInPanelNow) return false;

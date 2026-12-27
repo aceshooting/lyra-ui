@@ -2,7 +2,7 @@ import type { PropertyValues } from 'lit';
 import { isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
@@ -211,9 +211,7 @@ export class TableNavigation<T> {
 
     const hasFocus = (candidate: HTMLElement): boolean => {
       if (shadowFocusTarget(this.host) === candidate) return true;
-      const root = candidate.getRootNode();
-      if (isShadowRoot(root)) return root.activeElement === candidate;
-      return this.host.ownerDocument.activeElement === candidate;
+      return activeElementIn(candidate.getRootNode() as Document | ShadowRoot) === candidate;
     };
 
     const tryFocusElement = (candidate: HTMLElement | null | undefined): boolean => {

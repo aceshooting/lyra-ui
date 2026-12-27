@@ -18,7 +18,7 @@ import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../
 import { styles } from './openapi-viewer.styles.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
@@ -566,7 +566,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const form = this.renderRoot.querySelector('form');
     const target = form?.querySelector<HTMLButtonElement>(pending ? 'button[data-action="cancel"]' : 'button[type="submit"]');
     const active = shadowFocusTarget(this);
-    const documentActive = this.ownerDocument.activeElement;
+    const documentActive = activeFocusFromHost(this);
     const lost = active === null
       ? documentActive === null || documentActive === this || documentActive === this.ownerDocument.body
       : active.matches(':disabled');

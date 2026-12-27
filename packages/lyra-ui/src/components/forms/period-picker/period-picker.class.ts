@@ -6,7 +6,7 @@ import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { captureOpeningFocus, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureOpeningFocus, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -686,7 +686,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     this.placement = undefined;
     // The popup has already left the tree, so focus inside it has fallen to the body; an outside
     // press restores focus only when nothing else took it.
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const focusLost = active === null || active === this.ownerDocument.body || composedContains(this, active);
     this.overlayHandle?.deactivate({ restoreFocus: restoreFocus || focusLost });
     this.overlayHandle = undefined;

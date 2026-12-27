@@ -6,7 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
@@ -660,7 +660,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   /** Removes focus from the active control inside the style panel, if any. */
   override blur(): void {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (isHtmlElement(active) && composedContains(this, active)) {
       active.blur();
     }

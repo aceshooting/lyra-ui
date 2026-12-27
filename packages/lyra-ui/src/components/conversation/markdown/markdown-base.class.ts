@@ -95,7 +95,7 @@ import {
   type MarkdownStreamingRender,
   type PendingHighlight,
 } from './markdown-shared.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_codeRegionWithLanguageIndexed, LYRA_DEFAULT_copyCode, LYRA_DEFAULT_copyCodeIndexed, LYRA_DEFAULT_markdownTableRegionIndexed } from '../../../internal/default-strings/conversation.generated.js';
@@ -959,7 +959,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     const remembered = this.rememberedFocus;
     this.rememberedFocus = undefined;
     if (remembered && !remembered.node.isConnected) {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement) {
         const target = this.renderRoot.querySelectorAll<HTMLElement>(remembered.selector)[remembered.index];
         if (target) (target.hidden ? this.contentRoot() as HTMLElement : target).focus({ preventScroll: true });

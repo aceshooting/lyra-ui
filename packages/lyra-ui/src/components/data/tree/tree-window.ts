@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { createElementFor } from '../../../internal/definition-registry.js';
 import { OuterScroller } from '../../../internal/outer-scroller.js';
@@ -514,12 +514,12 @@ export class TreeWindow {
       return Promise.resolve(true);
     }
     const doc = this.host.ownerDocument;
-    const origin = deepActiveElementIn(doc);
+    const origin = activeFocusFromHost(this.host);
     const task = this.bringIntoWindow(row, jump, doc).then((ready) => {
       if (!ready || !this.host.isConnected || this.host.ownerDocument !== doc) return false;
       this.ensureRows();
       if (this.byId.get(row.nodeId) !== row || !this.isMounted(row) || !row.navigable) return false;
-      const active = deepActiveElementIn(doc);
+      const active = activeFocusFromHost(this.host);
       if (active !== origin && active !== null && active !== doc.body) return false;
       row.element!.tabIndex = 0;
       row.element!.focus();

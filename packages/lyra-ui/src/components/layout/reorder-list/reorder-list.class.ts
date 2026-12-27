@@ -9,7 +9,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { tag } from '../../../internal/prefix.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode, isShadowRoot } from '../../../internal/dom-guards.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
@@ -631,7 +631,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       focused !== this.ownerDocument.body &&
       focused.isConnected &&
       !composedContains(this, focused);
-    if (!isElsewhere(focusTarget.preScheduleFocus) && !isElsewhere(deepActiveElementIn(this.ownerDocument))) {
+    if (!isElsewhere(focusTarget.preScheduleFocus) && !isElsewhere(activeFocusFromHost(this))) {
       focusTarget.item.focusMoveButton(focusTarget.direction);
     }
   }
@@ -695,7 +695,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.pendingFocusTarget = {
       item,
       direction: focusDirection,
-      preScheduleFocus: deepActiveElementIn(this.ownerDocument),
+      preScheduleFocus: activeFocusFromHost(this),
     };
     this.focusRestoreGeneration += 1;
     this.scheduleFocusRestore();

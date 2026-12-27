@@ -16,7 +16,7 @@ import {
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,
 } from '../../../internal/accessibility-exposure.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
@@ -880,7 +880,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     slides: HTMLElement[],
     visible: ReadonlySet<number>,
   ): void {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const focusedIndex = slides.findIndex((slide) => composedContains(slide, active));
     const focusedSlideWillBeExcluded = focusedIndex >= 0 && !visible.has(focusedIndex);
     const focusedSlideWasRemoved =
@@ -1351,7 +1351,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private onViewportFocusOut = (): void => {
     this.queueOwnerMicrotask(() => {
       if (!this.isConnected) return;
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (
         this.lastFocusedSlide &&
         !composedContains(this.lastFocusedSlide, active) &&

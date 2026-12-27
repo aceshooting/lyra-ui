@@ -31,7 +31,7 @@ import {
 import { lengthLimitConverter } from '../../../internal/length-constraints.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeCatalog } from '../../../internal/catalog-picker.js';
@@ -881,7 +881,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   /** A suggestion session owns only its textarea and its own popup, never sibling prompt controls. */
   private suggestionFocusIsOwned(
     popover: LyraMentionPopover,
-    focused: Element | null = deepActiveElementIn(this.ownerDocument),
+    focused: Element | null = activeFocusFromHost(this),
   ): boolean {
     return (
       focused === this.composer?.input ||

@@ -20,7 +20,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { clampIndex, finiteCount, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { deepActiveElementIn, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styles } from './sequence-strip.styles.js';
@@ -371,7 +371,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const epoch = this.sourceController.requests.epoch;
     const owner = this.ownerDocument;
     const focused = shadowFocusTarget(this);
-    const outside = deepActiveElementIn(owner);
+    const outside = activeFocusFromHost(this);
     const current = () => this.isConnected && this.ownerDocument === owner && this.source === source
       && this.sourceFocusIntent === intent && this.sourceController.requests.epoch === epoch;
     if (typeof target === 'number' && Number.isSafeInteger(target) && target >= 0 && target < this.sourceController.length) this.sourceCursor = target;
@@ -385,7 +385,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     if (focus) {
       await this.updateComplete;
       if (!current()) return false;
-      const stillOwned = focused ? shadowFocusTarget(this) === focused : deepActiveElementIn(owner) === outside;
+      const stillOwned = focused ? shadowFocusTarget(this) === focused : activeFocusFromHost(this) === outside;
       if (stillOwned) this.shadowRoot?.querySelector<HTMLElement>('[part="source-exact"]')?.focus();
     }
     return current();

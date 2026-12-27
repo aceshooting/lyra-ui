@@ -17,7 +17,7 @@ import {
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { nextId } from '../../../internal/a11y.js';
 import {
@@ -657,7 +657,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       if (this.hasUpdated) this.emitCloseNotifications('unavailable');
     } else if (changed.has('open') || stepsArrived) {
       if (this.open) {
-        const active = deepActiveElement(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         // A restart from inside the closing step (an lr-tour-end listener calling start()) keeps
         // the original opener: the tour's own controls are about to be replaced.
         if (!active || !composedContains(this, active)) this.focusReturnTarget = isHtmlElement(active) ? active : null;
@@ -908,7 +908,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const step = this.steps[this.activeIndex];
     if (!previousTarget?.isConnected || !step?.interactiveTarget) return false;
     const currentTarget = this.activeTargetSnapshot;
-    return currentTarget === previousTarget && composedContains(previousTarget, deepActiveElement(this.ownerDocument));
+    return currentTarget === previousTarget && composedContains(previousTarget, activeFocusFromHost(this));
   }
 
   // Uses the activation's normalized target snapshot, scrolls it into view, and (re)wires the shared
@@ -1187,7 +1187,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       return;
     }
 
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const panelIndex = findActiveIndex(panelFocusable, active);
     const targetIndex = findActiveIndex(targetFocusable, active);
     const destination =

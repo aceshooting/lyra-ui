@@ -10,7 +10,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -314,7 +314,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     await this.updateComplete;
     await this.groundingElement?.updateComplete;
     if (generation !== this.focusRepairGeneration || !this.isConnected) return;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (active && composedContains(this, active) && isComposedFocusAvailable(active as HTMLElement)) return;
     applyComposedFocusRepair(repair.snapshot, () => {
       const rows: readonly { readonly id: string }[] =

@@ -36,7 +36,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { LYRA_HEADING_LEVEL_VALUES, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -687,7 +687,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // first render, which must reproduce the server markup; see `restoreFirstRenderState`.
     this.seedFirstRenderState(this.restoreFirstRenderState);
     if (changed.has('collapsed') && this.hasUpdated && this.collapsed) {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       this.collapseHadFocus = active !== null && composedContains(this, active);
     }
     if (changed.has('fullscreen')) {
@@ -706,7 +706,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       );
       this.focusedViewIdBeforeUpdate = focused?.dataset['viewId'];
       if (this.hasUpdated) {
-        const active = deepActiveElementIn(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         this.viewChangeHadFocus = active !== null && composedContains(this, active);
       }
       const views = this.views;
@@ -811,7 +811,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       // repair: focus in a stacked overlay above it, or anywhere while it is not topmost, stays put.
       const panel =
         this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (
         panel &&
         !collectFocusableElements(panel).includes(active as HTMLElement)

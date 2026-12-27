@@ -27,7 +27,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -561,7 +561,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       } else if (chrome.matches(':disabled')) {
         // The focused select-all control was just disabled (e.g. readonly turned on): move focus
         // to the next available control when focus stayed inside it or fell to the document root.
-        const current = deepActiveElementIn(this.ownerDocument);
+        const current = activeFocusFromHost(this);
         const lost =
           !current ||
           current === this.ownerDocument.body ||

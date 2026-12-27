@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { admitMapTerrain, mapScenePreparation, type LyraMapTerrain } from './map-scene-configuration.js';
 
@@ -108,7 +108,7 @@ class SceneControl {
     button.setAttribute('aria-pressed', String(this.pressed));
     button.setAttribute('aria-busy', String(state.busy));
     const disabled = !state.ready || state.busy || unavailable;
-    if (disabled && !button.disabled) this.focusHeld = deepActiveElementIn(button.ownerDocument) === button;
+    if (disabled && !button.disabled) this.focusHeld = activeFocusFromHost(button) === button;
     button.disabled = disabled;
     if (!disabled && this.focusHeld && this.root) {
       this.focusHeld = false;
@@ -120,7 +120,7 @@ class SceneControl {
   private readonly activate = (): void => {
     this.refreshSceneControl();
     if (!this.current() || !this.button || this.button.disabled) return;
-    this.focusHeld = deepActiveElementIn(this.button.ownerDocument) === this.button;
+    this.focusHeld = activeFocusFromHost(this.button) === this.button;
     this.button.disabled = true; this.button.setAttribute('aria-busy', 'true');
     const event: MapSceneControlActivation = Object.freeze({ kind: this.kind, pressed: this.pressed, ...(this.terrain ? { terrain: this.terrain } : {}) });
     // A throwing listener still lets the button leave its busy, disabled action state.

@@ -33,7 +33,7 @@ import type { LyraTreeItem } from './tree-item.class.js';
 
 // Keep the public exports here. Shared types live in tree-types to avoid a cycle with tree-item.
 import type { TreeBadge, LyraTreeNodeData, LyraTreePointerReorderDetail, TreeSelection } from './tree-types.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import {
   EMPTY_TREE_DATA,
@@ -706,7 +706,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    * top-level ancestor.
    */
   private deepFocusedNode(): LyraTreeItem | null {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!active || active.localName !== tag('tree-item')) return null;
     const node = active as LyraTreeItem;
     if (this.window) return this.window.rowOf(node)?.navigable ? node : null;
@@ -1261,7 +1261,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** Whether real focus is on `node` or inside it (a focusable element in its label). */
   private focusIsWithin(node: LyraTreeItem): boolean {
-    for (let current = deepActiveElementIn(this.ownerDocument); current; current = composedParentElement(current)) {
+    for (let current = activeFocusFromHost(this); current; current = composedParentElement(current)) {
       if (current === node) return true;
       if (current === this) return false;
     }

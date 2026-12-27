@@ -24,7 +24,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   deferredPlaceReady as place,
   waitForDeferredPlacement,
@@ -1252,7 +1252,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const restoringPopupFocus = this.restoringPopupFocus;
     this.restoringPopupFocus = true;
     try {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       const insideHost = active !== null && composedContains(this, active);
       this.overlayHandle?.deactivate({
         restoreFocus: this.restoreFocusOnClose && this.isConnected && !isLiveDisabled(this) && insideHost,

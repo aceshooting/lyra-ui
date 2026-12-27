@@ -4,7 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -259,7 +259,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.isMounting = false;
     if (!changed.has('status') || this.status !== 'submitted') return;
     if (anchor && this.isConnected) {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (!active || active === this.ownerDocument.body || active === anchor) {
         const status = this.renderRoot.querySelector<HTMLElement>('[part="status"]');
         status?.focus();

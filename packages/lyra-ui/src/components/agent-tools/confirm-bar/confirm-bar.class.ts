@@ -28,7 +28,7 @@ import {
   type ApprovalDecision,
 } from '../approval-state.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -488,7 +488,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    */
   private focusInitial(): void {
     const initialDoc = this.ownerDocument;
-    const initialActive = deepActiveElementIn(initialDoc);
+    const initialActive = activeFocusFromHost(this);
     void this.updateComplete.then(async () => {
       if (!this.isConnected || !this.autofocus || this.ownerDocument !== initialDoc) return;
       const deny = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
@@ -500,7 +500,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
         // Fall through to focusability check and status fallback.
       }
       if (!this.isConnected || !this.autofocus || this.ownerDocument !== initialDoc) return;
-      const currentActive = deepActiveElementIn(initialDoc);
+      const currentActive = activeFocusFromHost(this);
       if (
         currentActive !== initialActive &&
         currentActive !== null &&

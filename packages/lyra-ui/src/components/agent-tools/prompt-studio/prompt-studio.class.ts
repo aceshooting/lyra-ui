@@ -20,7 +20,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import type { ChatMessageRole } from '../../conversation/chat-message/chat-message.class.js';
 import { styles } from './prompt-studio.styles.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -473,7 +473,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const messages = this.uniqueMessages();
     const index = messages.findIndex((message) => message.id === id);
     if (index < 0) return;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const hadFocus = active !== null && composedContains(this, active);
     const accepted = this.emitNormalizedChange(messages.filter((_, candidateIndex) => candidateIndex !== index));
     if (!accepted || !hadFocus) return;
@@ -542,7 +542,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       fromIndex,
       toIndex,
     });
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const hadFocus = active !== null && composedContains(this, active);
     const focusIsCurrent = hadFocus ? captureFocusContinuity(this) : undefined;
     const wasConnected = this.isConnected;

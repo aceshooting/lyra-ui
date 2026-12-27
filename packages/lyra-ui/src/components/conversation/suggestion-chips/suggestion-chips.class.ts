@@ -13,7 +13,7 @@ import {
   captureComposedFocusRepair,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { RovingToolbarController } from '../../../internal/roving-toolbar.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -222,7 +222,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('suggestions') || changed.has('wrap')) {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       const activeElement = active?.nodeType === 1 && 'dataset' in active ? active as HTMLElement : null;
       const suggestionId = activeElement?.dataset['suggestionId'];
       const repair = activeElement ? captureComposedFocusRepair(this, activeElement) : null;

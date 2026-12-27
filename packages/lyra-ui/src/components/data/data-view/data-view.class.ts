@@ -24,7 +24,7 @@ import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isoDateText } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
@@ -486,13 +486,14 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // policy-allow(document-focus): only a quick exit while nothing on the page has the focus.
     const docActive = this.ownerDocument?.activeElement;
     if (!docActive || docActive === this.ownerDocument?.body) {
       this.priorViewFocus = undefined;
       return;
     }
     const branch = this.renderRoot?.querySelector('[part="view"]');
-    const active = branch ? deepActiveElementIn(this.ownerDocument) : null;
+    const active = branch ? activeFocusFromHost(this) : null;
     this.priorViewFocus = branch && active && composedContains(branch, active) ? active as HTMLElement : undefined;
   }
 

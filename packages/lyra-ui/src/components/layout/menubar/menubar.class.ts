@@ -17,7 +17,7 @@ import {
   activateNonmodalOverlay,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
@@ -147,7 +147,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (next) { this.focusedItem = null; return; }
     queueMicrotask(() => {
       if (this.focusedItem !== item || !item.isConnected || !this.isNavigable(item)) return;
-      const active = deepActiveElement(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (!active || !composedContains(this, active)) this.focusedItem = null;
     });
   };
@@ -226,14 +226,14 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (!focus) return;
     // Nothing navigable remains: focus must not stay on a title that no longer takes part.
     this.focusedItem = null;
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (isHtmlElement(active) && composedContains(this, active)) active.blur();
   }
 
   /** Whether `item` held focus a moment ago: it still contains focus, or focus has dropped to the
    *  document after this item last took it (see `focusedItem`). */
   private heldFocus(item: LyraMenubarItem): boolean {
-    const focused = deepActiveElement(this.ownerDocument);
+    const focused = activeFocusFromHost(this);
     if (focused === item || (!!focused && composedContains(item, focused))) return true;
     return this.focusedItem === item && (!focused || focused === this.ownerDocument.body);
   }
@@ -268,13 +268,13 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
       // footer.
       onTab: () => {
         const menu = this.expandedItem?.menuElement;
-        const active = deepActiveElement(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         if (menu && active && composedContains(menu, active)) return;
         this.collapse();
       },
       restoreFocusTo: () => {
         if (this.collapsing) {
-          const active = deepActiveElement(this.ownerDocument);
+          const active = activeFocusFromHost(this);
           if (
             isHtmlElement(active) &&
             active !== this.ownerDocument.body &&
@@ -338,7 +338,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private onDocumentFocus = (): void => {
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!active || !composedContains(this, active)) { this.focusedItem = null; this.collapse(); }
   };
 

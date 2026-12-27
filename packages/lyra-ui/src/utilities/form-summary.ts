@@ -9,7 +9,7 @@
  * (such as those inside an `<iframe>`) work cleanly.
  */
 
-import { deepActiveElementIn } from '../internal/active-element.js';
+import { activeFocusFromHost } from '../internal/active-element.js';
 import { composedContains } from '../internal/composed-tree.js';
 import { isHtmlElement } from '../internal/dom-guards.js';
 import { firstFormControlFocusTarget } from '../internal/form-control-focus-target.js';
@@ -453,7 +453,7 @@ export function focusFormError(
   }
 
   const doc = ownerDocumentOf(element);
-  const active = deepActiveElementIn(doc);
+  const active = activeFocusFromHost(element);
   if (active && composedContains(element, active)) {
     return true;
   }
@@ -462,7 +462,7 @@ export function focusFormError(
   const inner = firstFormControlFocusTarget(element);
   if (inner && inner !== element && typeof inner.focus === 'function') {
     tryFocus(inner);
-    const updated = deepActiveElementIn(doc);
+    const updated = activeFocusFromHost(element);
     if (updated && composedContains(element, updated)) {
       return true;
     }

@@ -1,4 +1,4 @@
-import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -22,7 +22,6 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
@@ -673,7 +672,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   /** Focus inside the item's panel -- never on its own trigger, where a click or focus return
    * routinely leaves it. */
   private focusWithinPanel(item: HTMLElement): boolean {
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!active || !composedContains(item, active)) return false;
     const base = this.controllerFor(item)?.base();
     return !(base && composedContains(base, active));
@@ -756,7 +755,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private itemEscape(item: HTMLElement): void {
     this.cancelShow();
     this.cancelHide();
-    const within = composedContains(item, deepActiveElement(this.ownerDocument));
+    const within = composedContains(item, activeFocusFromHost(this));
     this.controllerFor(item)?.close('user', { repairFocus: false, restoreFocus: within });
   }
 
@@ -927,7 +926,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!pressed || pressed !== this.openItem || this.layout !== 'bar') return;
     const controller = this.controllerFor(pressed)!;
     const doc = this.ownerDocument;
-    const active = deepActiveElement(doc);
+    const active = activeFocusFromHost(this);
     if (!active || active === doc.body || active === doc.documentElement) return;
     if (composedContains(pressed, active)) return;
     controller.close('user', { repairFocus: false });
@@ -1077,7 +1076,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     // Any overlay open inside the list (popover, dropdown, dialog, tooltip) takes this Escape through the overlay stack.
     if (nestedOverlayOwnsEscape(this)) return;
     const open = this.openItem;
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (open && active && composedContains(open, active)) {
       event.preventDefault();
       const controller = this.controllerFor(open);
@@ -1121,7 +1120,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!next && this.collapsedLayout) {
       // The list is about to hide: move focus out of it first so it never falls to the body.
       const list = this.listElement;
-      const active = deepActiveElement(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (list && active && composedContains(list, active)) {
         this.toggleElement?.focus({ preventScroll: true });
       }
@@ -1288,7 +1287,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (next === this.collapsedLayout) return;
     this.cancelShow();
     this.cancelHide();
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const open = this.openItem;
     if (next) {
       const list = this.listElement;

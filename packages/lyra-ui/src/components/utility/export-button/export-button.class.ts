@@ -31,7 +31,7 @@ import {
 } from '../../../internal/export-text-converters.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styles } from './export-button.styles.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   activateNonmodalOverlay,
   type OverlayHandle,
@@ -939,7 +939,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       (this.injectedHostTabIndex || this.parkedHostFocus)
     ) {
       const parked = this.parkedHostFocus &&
-        deepActiveElementIn(this.ownerDocument) === this && !shadowFocusTarget(this);
+        activeFocusFromHost(this) === this && !shadowFocusTarget(this);
       if (this.injectedHostTabIndex && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
       this.injectedHostTabIndex = false;
       this.parkedHostFocus = false;
@@ -1055,7 +1055,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  already moved focus elsewhere, for example into a dialog. WebKit focuses no button on a pointer
    *  press, so focus on the page itself also counts as not moved. */
   #finishMenuChoice(): void {
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const unmoved = !active || active === this.ownerDocument.body || this.renderRoot.contains(active);
     this.#closeMenu();
     if (unmoved) this.triggerEl?.focus();

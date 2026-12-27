@@ -19,7 +19,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { thumbIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
-import { activeElementIn, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, activeElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/overlay-stack.js';
 import { isObjectValue } from '../../../internal/data-descriptors.js';
 import {
@@ -1002,7 +1002,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   private ownsSettlementFocus(): boolean {
     const doc = this.ownerDocument;
-    const active = deepActiveElementIn(doc);
+    const active = activeFocusFromHost(this);
     return active === null || active === doc.body || active === doc.documentElement || composedContains(this, active);
   }
 

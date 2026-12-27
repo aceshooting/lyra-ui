@@ -42,7 +42,7 @@ import {
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -804,7 +804,7 @@ export class LyraRadioGroup extends FormAssociated(
     if (!tracked) return;
     queueMicrotask(() => {
       if (this.trackedFocus !== tracked) return;
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (active !== null && composedContains(tracked.radio, active)) return;
       const lost = active === null || active === this.ownerDocument.body || active === this.ownerDocument.documentElement;
       const vanished = !tracked.radio.isConnected || !this.isRadioAvailable(tracked.radio);

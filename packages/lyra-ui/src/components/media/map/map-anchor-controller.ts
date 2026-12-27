@@ -1,3 +1,4 @@
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { css } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
@@ -23,8 +24,13 @@ import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/n
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { reserveOverlayOrder } from '../../../internal/overlay-order.js';
-import { collectAutofocusElements, collectFocusableElements, composedContains, deepActiveElement, observeOverlayStack,
-  type OverlayStackEntrySnapshot } from '../../../internal/overlay-stack.js';
+import {
+  collectAutofocusElements,
+  collectFocusableElements,
+  composedContains,
+  observeOverlayStack,
+  type OverlayStackEntrySnapshot,
+} from '../../../internal/overlay-stack.js';
 import { virtualAnchorFromRect } from '../../../internal/positioner-geometry.js';
 import { admitMapAnchorOptions, type LyraMapAnchorBoundary, type LyraMapAnchorCloseDetail, type LyraMapAnchorCloseReason,
   type LyraMapAnchorSafeArea } from './map-anchor-options.js';
@@ -385,7 +391,7 @@ export class MapAnchorController {
   }
 
   #captureReturnTarget(wrapper: HTMLElement): void {
-    const active = deepActiveElement(this.host.element.ownerDocument);
+    const active = activeFocusFromHost(this.host.element);
     if (active && !composedContains(wrapper, active)) this.#keepReturnTarget(active);
   }
 
@@ -453,7 +459,7 @@ export class MapAnchorController {
 
   /** Focus inside `wrapper` now, or focus a removed child anchor already dropped to the body. */
   #repairFrom(wrapper: HTMLElement): ComposedFocusRepairSnapshot | null {
-    const host = this.host, document = wrapper.ownerDocument, lost = host.lost?.(), active = deepActiveElement(document);
+    const host = this.host, document = wrapper.ownerDocument, lost = host.lost?.(), active = activeFocusFromHost(wrapper);
     const candidate = (): HTMLElement | null => this.#returnTarget ?? host.fallback?.() ?? null;
     const target = lost && (!active || active === document.body || active === document.documentElement) ? candidate() : null;
     return captureComposedFocusRepair(wrapper, candidate) ??
@@ -491,7 +497,7 @@ export class MapAnchorController {
     this.#fresh = false;
     // The new Escape entry is already ordered; opening only brings the panel to the front.
     this.raise(false);
-    if (!host.autofocus?.() || composedContains(wrapper, deepActiveElement(wrapper.ownerDocument))) return;
+    if (!host.autofocus?.() || composedContains(wrapper, activeFocusFromHost(wrapper))) return;
     for (const target of collectAutofocusElements(wrapper)) {
       if (focusFirstAvailable(target) || focusFirstAvailable(collectFocusableElements(target))) break;
     }
@@ -500,7 +506,7 @@ export class MapAnchorController {
   /** Writes each placed anchor's paint rank: raise order, the anchor containing focus in front. */
   static #rank(map: HTMLElement): readonly MapAnchorController[] {
     const members = [...rankings.get(map) ?? []], ranked = members.some(member => member.host.child);
-    const active = deepActiveElement(map.ownerDocument), keys = new Map<MapAnchorController, number>();
+    const active = activeFocusFromHost(map), keys = new Map<MapAnchorController, number>();
     for (const member of members) {
       const wrapper = member.host.wrapper();
       keys.set(member, wrapper && composedContains(wrapper, active) ? raises + 1 : member.#raisedAt);
@@ -548,7 +554,7 @@ export class MapAnchorController {
     const host = this.host, document = host.element.ownerDocument;
     const focused = below ? [...escapeOwners].find(owner => {
       const wrapper = owner.host.wrapper();
-      return owner !== this && owner.#ranked() && !!wrapper && composedContains(wrapper, deepActiveElement(document));
+      return owner !== this && owner.#ranked() && !!wrapper && composedContains(wrapper, activeFocusFromHost(wrapper));
     }) : undefined;
     const order = this.#order = focused ? focused.#order - 1 / (++insertions + 1) : reserveOverlayOrder(document)(document)!;
     return activateNonmodalOverlay({ host: host.overlayHost, panel: () => host.wrapper() ?? null,
@@ -1044,7 +1050,7 @@ export class MapAnchorChildren {
         // Without a related target, focus either left for the body or went with a removed node.
         // Keep a disconnected target until hiding can repair focus after content removal.
         else queueMicrotask(() => {
-          if (anchor.isConnected && entry.focused?.isConnected && !composedContains(anchor, deepActiveElement(anchor.ownerDocument))) entry.focused = undefined;
+          if (anchor.isConnected && entry.focused?.isConnected && !composedContains(anchor, activeFocusFromHost(anchor))) entry.focused = undefined;
         });
       },
     };

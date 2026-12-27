@@ -11,7 +11,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
 import { OwnedInterval } from '../../../internal/owned-timer.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './random-content.styles.js';
@@ -371,7 +371,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   }
 
   private preserveFocusedSubtree(pool: Element[], selected: Element[]): Element[] {
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const focusedItem = pool.find((item) => composedContains(item, active));
     if (!focusedItem || selected.includes(focusedItem)) return selected;
     return [...selected.slice(0, -1), focusedItem];
@@ -644,7 +644,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
       if (connectionGeneration !== this.connectionGeneration || !this.isConnected) return;
       // Only the content and the pause button suspend rotation; the next button does not, and it
       // has no focusout of its own, so focus resting there must already count as outside.
-      const active = deepActiveElement(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       const pauseButton = this.shadowRoot?.querySelector('[part="pause-button"]') ?? null;
       this.focusWithin = (this.baseEl !== undefined && composedContains(this.baseEl, active)) ||
         (pauseButton !== null && composedContains(pauseButton, active));

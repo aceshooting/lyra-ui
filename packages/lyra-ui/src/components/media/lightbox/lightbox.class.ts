@@ -35,7 +35,7 @@ import { isElement } from '../../../internal/rendered-tree-traversal.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -896,7 +896,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const root = this.renderRoot;
     if (root && this.open && !this.showsDetails()) {
       const details = root.querySelector<HTMLElement>('[part="details"]:not([hidden])');
-      if (details && composedContains(details, deepActiveElementIn(this.ownerDocument))) {
+      if (details && composedContains(details, activeFocusFromHost(this))) {
         focusFirstAvailable([root.querySelector<HTMLElement>('[part="close-button"]')]);
       }
     }
@@ -926,7 +926,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (changed.has('withoutZoom') && this.withoutZoom && root) {
       // The frame controls unmount with zoom; keep focus inside the open viewer.
       const controls = this.frameEl?.shadowRoot?.querySelector<HTMLElement>('[part="controls"]');
-      if (controls && composedContains(controls, deepActiveElementIn(this.ownerDocument))) {
+      if (controls && composedContains(controls, activeFocusFromHost(this))) {
         focusFirstAvailable([root.querySelector<HTMLElement>('[part="close-button"]')]);
       }
     }

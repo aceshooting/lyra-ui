@@ -41,7 +41,7 @@ import {
   spellcheckFromAttributeConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import {
   captureComposedFocusRepair,
@@ -555,7 +555,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.hasUpdated && this.toolbarInActions !== this.renderedToolbarInActions) {
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (isHtmlElement(active)) {
         for (const wrapper of this.renderRoot.querySelectorAll('[part="start"], [part="toolbar"]')) {
           this.placementFocusRepair = captureComposedFocusRepair(wrapper, active);

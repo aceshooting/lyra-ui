@@ -37,7 +37,7 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { captureOpeningFocus, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureOpeningFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { eyeIcon } from '../../../internal/icons.js';
@@ -852,7 +852,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         this.activatePanel();
       } else {
         this.pendingPlacementEffects = 0;
-        const active = deepActiveElementIn(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         const focusStillOwnedOrLost =
           active === null ||
           active === this.ownerDocument.body ||
@@ -1085,7 +1085,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private panelContainsFocus(): boolean {
     const panel = this.panelEl();
     if (!panel) return false;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     return active !== null && composedContains(panel, active);
   }
 

@@ -18,7 +18,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -819,7 +819,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     if (!tracked) return;
     queueMicrotask(() => {
       if (this.trackedFocus !== tracked) return;
-      const active = deepActiveElementIn(this.ownerDocument);
+      const active = activeFocusFromHost(this);
       if (active !== null && composedContains(tracked.toggle, active)) return;
       const lost =
         active === null || active === this.ownerDocument.body || active === this.ownerDocument.documentElement;

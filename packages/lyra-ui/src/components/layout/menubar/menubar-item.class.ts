@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { composedAccessibilityText, isHostLayoutRendered } from '../../../internal/accessibility-visibility.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
-import { activeFocusFromHost, deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
@@ -222,7 +222,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.cancelPendingFocusout();
     const generation = ++this.inertGeneration;
     const panel = this.panel;
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!panel || !active || !composedContains(panel, active)) { this.setInert(true); return; }
     const leave = (event: FocusEvent): void => {
       if (isHtmlElement(event.relatedTarget) && composedContains(panel, event.relatedTarget)) return;

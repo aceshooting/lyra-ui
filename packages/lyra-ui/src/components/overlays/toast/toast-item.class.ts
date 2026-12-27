@@ -20,8 +20,8 @@ import { getSegmenter } from '../../../internal/intl-cache.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import {
+  activeFocusFromHost,
   composedParentElement,
-  deepActiveElementIn as deepActiveElement,
 } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
@@ -484,7 +484,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.toggleAttribute('data-toast-queued', !active);
     if (!active) {
       const candidates = this.focusRepairCandidates();
-      const activeElement = deepActiveElement(this.ownerDocument);
+      const activeElement = activeFocusFromHost(this);
       const repair =
         this.pendingFocusRepair ??
         (activeElement &&
@@ -1102,7 +1102,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   }
 
   private repairFocusBeforeRemoval(): void {
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!composedContains(this, active)) return;
 
     this.focusAdjacentToastOrReturn();

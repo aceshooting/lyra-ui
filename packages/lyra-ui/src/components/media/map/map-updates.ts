@@ -1,7 +1,7 @@
 import type { PropertyValues } from 'lit';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { readPeerCamera } from './map-fit.js';
 import type { MapHost, MapServices } from './map-session-context.js';
@@ -132,7 +132,7 @@ export class MapUpdates {
     const usable = (node: HTMLElement | null | undefined): node is HTMLElement =>
       Boolean(node && node.isConnected && !node.matches(':disabled') && !node.closest('[inert], [hidden]'));
     if (usable(element)) return;
-    const current = this.host.ownerDocument.activeElement;
+    const current = activeFocusFromHost(this.host);
     if (current && current !== this.host.ownerDocument.body && current !== this.host && current !== element) return;
     const candidates: Array<HTMLElement | null | undefined> = kind === 'action-bar'
       ? [
@@ -145,7 +145,7 @@ export class MapUpdates {
     for (const candidate of candidates) {
       if (!usable(candidate)) continue;
       candidate.focus({ preventScroll: true });
-      if (activeElementIn(this.host.shadowRoot) === candidate || this.host.ownerDocument.activeElement === candidate) return;
+      if (activeElementIn(this.host.shadowRoot) === candidate || activeFocusFromHost(this.host) === candidate) return;
     }
   }
 

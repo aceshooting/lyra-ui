@@ -54,7 +54,7 @@ import {
   createWidgetDocument,
   type LyraWidgetDocument,
 } from '../../../internal/widget-document.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -550,7 +550,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     nextIds: ReadonlySet<string>,
   ): ComposedFocusRepairSnapshot | null {
     if (!this.ownerDocument || !this.hasUpdated) return null;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (!active || !composedContains(this, active)) return null;
     if (emptying) return captureComposedFocusRepair(this, () => this);
     const renderedCells = this.renderRoot.querySelectorAll<HTMLElement>('[part="cell"]');
@@ -804,10 +804,10 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     // focus only while this request is the latest one and the cell is still the roving target, and
     // focus has neither left for somewhere else nor gone to another cell meanwhile.
     const generation = ++this.cellFocusGeneration;
-    const origin = deepActiveElementIn(this.ownerDocument);
+    const origin = activeFocusFromHost(this);
     void super.getUpdateComplete().then(() => {
       if (generation !== this.cellFocusGeneration || !this.isConnected || this.activeCellId !== cell.cellId) return;
-      if (deepActiveElementIn(this.ownerDocument) !== origin &&
+      if (activeFocusFromHost(this) !== origin &&
         shadowFocusTarget(this)?.getAttribute('part') !== 'cell') return;
       this.cellElement(cell.cellId)?.focus();
     });

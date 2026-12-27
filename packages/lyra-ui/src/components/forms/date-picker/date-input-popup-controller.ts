@@ -11,7 +11,7 @@ import {
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
@@ -182,7 +182,7 @@ export class DateInputPopupManager {
         const popup = this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
         const focusWasInsidePopup =
           popup !== null &&
-          composedContains(popup, deepActiveElement(this.host.ownerDocument));
+          composedContains(popup, activeFocusFromHost(this.host));
         this.overlayHandle?.deactivate({
           restoreFocus: this.restorePopupFocusOnClose || focusWasInsidePopup,
         });

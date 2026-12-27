@@ -11,7 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { styles } from './artifact-panel.styles.js';
@@ -303,7 +303,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     const versions = this.normalizedVersions;
     const version = versions[index];
     if (!version) return;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const hadFocus = active !== null && composedContains(this, active);
     const isLatest = index === versions.length - 1;
     this.activeVersionId = isLatest ? null : version.id;

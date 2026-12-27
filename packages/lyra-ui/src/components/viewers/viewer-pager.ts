@@ -1,5 +1,5 @@
 import { css, html, type TemplateResult } from 'lit';
-import { shadowFocusTarget } from '../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../internal/active-element.js';
 import { isRovingTargetFocusable } from '../../internal/list-navigation.js';
 import { chevronIcon } from '../../internal/icons.js';
 import { iconCentring } from '../../internal/icon-centring.styles.js';
@@ -48,7 +48,7 @@ export function keepPagerFocus(
   if (previous && current === previous && isRovingTargetFocusable(previous, host)) return;
   if (current === null) {
     // Focus that left for another element of the page is the user's, not ours to restore.
-    const active = host.ownerDocument.activeElement;
+    const active = activeFocusFromHost(host);
     if (active !== null && active !== host && active !== host.ownerDocument.body) return;
   }
   const twin = buttonWithPartToken(root, twins.get(own)!);

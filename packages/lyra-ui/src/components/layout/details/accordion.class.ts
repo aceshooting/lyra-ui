@@ -8,8 +8,8 @@ import { eventCollectionSupport } from '../../../internal/collection-snapshot.js
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import {
+  activeFocusFromHost,
   composedParentElement,
-  deepActiveElementIn,
 } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
@@ -329,7 +329,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   }
 
   #focusLost(): boolean {
-    const focused = deepActiveElementIn(this.ownerDocument);
+    const focused = activeFocusFromHost(this);
     return focused === null || focused === this.ownerDocument.body || focused === this.ownerDocument.documentElement;
   }
 
@@ -433,7 +433,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       displaced !== undefined &&
       this.panels.has(displaced) &&
       !this.#isNavigableItem(displaced);
-    const focused = deepActiveElementIn(this.ownerDocument);
+    const focused = activeFocusFromHost(this);
     const wasFocused =
       displaced === this.#lastFocusedItem &&
       !this.#focusLeftGroup &&

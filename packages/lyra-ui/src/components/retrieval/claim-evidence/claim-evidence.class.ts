@@ -4,7 +4,7 @@ export type {} from '../citation-badge/citation-badge.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -241,7 +241,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     this.focusBeforeUpdate = active !== null && composedContains(this, active);
   }
 

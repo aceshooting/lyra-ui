@@ -3,8 +3,8 @@ import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import {
+  activeFocusFromHost,
   composedParentElement,
-  deepActiveElementIn as deepActiveElement,
 } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -334,7 +334,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   /** Removes focus from the active control inside the action bar, if any. */
   override blur(): void {
-    const active = deepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     if (isHtmlElement(active) && composedContains(this, active)) {
       active.blur();
     }
@@ -396,7 +396,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('open') && !this.open && this.wasOpen) {
-      const focusInside = composedContains(this, deepActiveElement(this.ownerDocument));
+      const focusInside = composedContains(this, activeFocusFromHost(this));
       const repair = captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
       this.deactivateOverlay(focusInside);
       if (repair) applyComposedFocusRepair(repair);
