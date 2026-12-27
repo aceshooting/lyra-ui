@@ -1,3 +1,4 @@
+import type { NavigationRequest } from '../../../internal/navigation-intent.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
@@ -287,7 +288,8 @@ export class DocxTextRuntime {
     return this.getTextIndex(root);
   }
 
-  search(query: string): number {
+  /** `request` ranks the search by its start: a jump made since keeps its place on screen. */
+  search(query: string, request?: NavigationRequest): number {
     invalidateLyraLocaleCache(this.host);
     if (typeof query !== 'string') query = '';
     this.searchState.query = query;
@@ -307,14 +309,14 @@ export class DocxTextRuntime {
     const matches = index.search(trimmed, index.createWorkBudget());
     if (!this.searchState.publish(matches, matches.matchCountExact)) return 0;
     this.paintSearchMatches();
-    if (this.searchState.activeIndex >= 0) this.scrollToActiveSearchMatch();
+    if (this.searchState.activeIndex >= 0 && request?.claim() !== false) this.scrollToActiveSearchMatch();
     return matches.length;
   }
 
-  stepSearch(direction: 1 | -1): boolean {
+  stepSearch(direction: 1 | -1, request?: NavigationRequest): boolean {
     if (!this.searchState.step(direction)) return false;
     this.paintSearchMatches();
-    this.scrollToActiveSearchMatch();
+    if (request?.claim() !== false) this.scrollToActiveSearchMatch();
     return true;
   }
 

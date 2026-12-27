@@ -37,6 +37,7 @@ export type {
   LyraViewerDiagnosticEventDetail,
   LyraViewerDiagnosticSeverity,
 } from '../viewer-diagnostics.js';
+import type { NavigationRequest } from '../../../internal/navigation-intent.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
@@ -583,10 +584,17 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   // -- anchor-target: applyAnchor per kind -----------------------------------------------------
 
+  private anchorRequest?: NavigationRequest;
+
+  override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    this.anchorRequest = this.textRuntime.navigation.begin(() => this.cancelPendingAnchor());
+    return super.scrollToAnchor(target);
+  }
+
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.contentRoot();
     if (!root) return false;
-    return this.textRuntime.applyAnchor(root, anchor);
+    return this.textRuntime.applyAnchor(root, anchor, this.anchorRequest);
   }
 
   /** Overrides `DocumentAnchorTarget`'s default (whole render-root) selection scope -- only

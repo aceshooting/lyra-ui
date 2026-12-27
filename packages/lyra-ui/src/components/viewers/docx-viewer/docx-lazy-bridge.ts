@@ -1,3 +1,4 @@
+import { NavigationIntent } from '../../../internal/navigation-intent.js';
 import { nothing, type TemplateResult } from 'lit';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
@@ -43,12 +44,16 @@ export class DocxTextBridge {
   #requested = false;
   /** Changes when a clear, a content change or a detach retires a search that still waits for the runtime. */
   #searchIntent = 0;
+  /** Orders jumps, searches and search steps, which can all wait for the text code. */
+  readonly navigation: NavigationIntent<Element>;
 
   constructor(
     private readonly host: DocxTextRuntimeHost,
     private readonly hooks: DocxTextRuntimeHooks,
     private readonly failures?: LazyPartFailures,
-  ) {}
+  ) {
+    this.navigation = new NavigationIntent(() => hooks.contentRoot() ?? undefined);
+  }
 
   #attachSync(): DocxTextRuntime | undefined {
     if (this.#runtime) return this.#runtime;
@@ -129,9 +134,9 @@ export class DocxTextBridge {
     else this.hooks.setResolvedHighlightActions([]);
   }
 
-  async applyAnchor(root: Element, anchor: LyraAnchor): Promise<boolean> {
+  async applyAnchor(root: Element, anchor: LyraAnchor, request = this.navigation.begin()): Promise<boolean> {
     const runtime = await this.ensureLoaded(true);
-    return runtime ? runtime.applyAnchor(root, anchor) : false;
+    return runtime !== undefined && request.current && runtime.applyAnchor(root, anchor) && request.claim();
   }
 
   computeSelectionAnchor(root: Element, range: Range): LyraAnchor | null {
@@ -176,12 +181,13 @@ export class DocxTextBridge {
 
   async search(query: string): Promise<number> {
     const intent = this.#searchIntent;
+    const request = this.navigation.begin();
     const runtime = await this.ensureLoaded(true);
-    return runtime && intent === this.#searchIntent ? runtime.search(query) : 0;
+    return runtime && intent === this.#searchIntent ? runtime.search(query, request) : 0;
   }
 
   stepSearch(direction: 1 | -1): boolean {
-    return this.#runtime ? this.#runtime.stepSearch(direction) : false;
+    return this.#runtime ? this.#runtime.stepSearch(direction, this.navigation.begin()) : false;
   }
 
   clearSearch(): void {

@@ -55,3 +55,4 @@
 - `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.
 - `lr-map`: a camera session is not opened or continued while an accepted camera command still waits for its turn.
 - `lr-map`: camera commands keep their order when a listener of a running command completes the update of the map itself.
+- `lr-docx-viewer`: when anchor jumps, searches and search steps overlap, the one started last decides the place, however long the text code takes to load.
