@@ -670,9 +670,12 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private requestSeek(seconds: number, forceTimeChange: boolean): boolean {
     const target = this.clampTime(seconds);
     const media = this.activeMedia;
+    const source = this.externalMedia ?? this.data ?? this.src;
+    const connected = this.isConnected;
     const seekEvent = this.emit('lr-seek-request', { currentTime: target }, { cancelable: true });
-    // The position was asked for the clip of that moment, not for one a listener put in its place.
-    if (seekEvent.defaultPrevented || media !== this.activeMedia) return false;
+    // An owned audio element can survive a source change until the next render.
+    if (seekEvent.defaultPrevented || (connected && !this.isConnected) || media !== this.activeMedia ||
+      source !== (this.externalMedia ?? this.data ?? this.src)) return false;
     this.currentTime = target;
     this.emitTimeChange(forceTimeChange);
     return true;

@@ -262,7 +262,14 @@ describe('lr-barcode-scanner camera sessions', () => {
     drag('dragenter');
     await el.updateComplete;
     expect(viewport.hasAttribute('data-dragging')).to.equal(true);
+    expect(el.matches(':state(dragging)')).to.equal(true);
     el.withoutFileFallback = true;
+    await el.updateComplete;
+    expect(viewport.hasAttribute('data-dragging')).to.equal(false);
+    expect(el.matches(':state(dragging)')).to.equal(false);
+    el.withoutFileFallback = false;
+    await el.updateComplete;
+    drag('dragenter');
     drag('dragleave');
     await el.updateComplete;
     expect(viewport.hasAttribute('data-dragging')).to.equal(false);

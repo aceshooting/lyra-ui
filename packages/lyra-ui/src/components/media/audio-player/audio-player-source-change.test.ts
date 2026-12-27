@@ -147,6 +147,19 @@ describe('<lr-audio-player> source changes', () => {
     expect(codes).to.deep.equal(['load-failed']);
   });
 
+  it('clears a load failure when native playback resumes without a metadata event', async () => {
+    const el = await loaded();
+    const audio = el.getAudioElement()!;
+    audio.dispatchEvent(new Event('error'));
+    await el.updateComplete;
+    expect(el.matches(':state(error)')).to.equal(true);
+    audio.dispatchEvent(new Event('play'));
+    await el.updateComplete;
+    expect(el.playing).to.equal(true);
+    expect(el.matches(':state(error)')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
   it('clears a load failure when the application loads the source again by itself', async () => {
     const el = await loaded();
     const audio = el.getAudioElement()!;

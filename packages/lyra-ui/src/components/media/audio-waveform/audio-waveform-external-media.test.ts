@@ -773,6 +773,32 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek-request', (
     expect([second.state.currentTime, changes]).to.deep.equal([12, 1]);
   });
 
+  for (const change of ['src', 'data', 'remove']) {
+    it(`drops a seek when its listener changes the clip via ${change}`, async () => {
+      const url = URL.createObjectURL(wav(3));
+      try {
+        const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform duration="3" .peaks=${PEAKS}></lr-audio-waveform>`);
+        if (change === 'data') {
+          el.data = wav(2);
+          await el.updateComplete;
+        }
+        const changes: number[] = [];
+        el.addEventListener('lr-time-change', (event) => changes.push(event.detail.currentTime));
+        el.addEventListener('lr-seek-request', () => {
+          if (change === 'src') el.src = url;
+          else if (change === 'data') el.data = wav(3);
+          else el.remove();
+        }, { once: true });
+        el.seek(1);
+        expect(changes).to.deep.equal([]);
+        await el.updateComplete;
+        expect(el.currentTime).to.equal(0);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+  }
+
   it('prevents external media.currentTime mutation when lr-seek-request is canceled', async () => {
     const fake = createFakeMedia({ duration: 50, currentTime: 10 });
     const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform .media=${fake.media} .peaks=${PEAKS}></lr-audio-waveform>`);

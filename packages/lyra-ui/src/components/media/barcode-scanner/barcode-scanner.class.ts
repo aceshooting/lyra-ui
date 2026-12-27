@@ -437,6 +437,14 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.hostDescription.adopted();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has('withoutFileFallback') && this.withoutFileFallback) {
+      this.isDraggingFile = false;
+      this.dragDepth = 0;
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const isInitialUpdate = !this.hasCompletedInitialUpdate;

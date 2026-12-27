@@ -1090,7 +1090,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   private readonly onNativePlay = (): void => {
     this.isPlaying = true;
-    if (this.errorCode === 'playback-failed') {
+    if (this.errorCode === 'playback-failed' || this.errorCode === 'load-failed') {
       this.errorCode = null;
     }
     this.syncCustomStates();
