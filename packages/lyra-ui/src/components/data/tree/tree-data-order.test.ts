@@ -203,6 +203,7 @@ for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
       tree.addEventListener('lr-node-toggle', (event) => toggled.push(event.detail.nodeId));
       return { tree, toggled };
     };
+    // wait-reason: only work that never ends reaches this limit.
     const inTime = (work: Promise<unknown>): Promise<string> => Promise.race([
       work.then(() => 'settled'), new Promise<string>((resolve) => { setTimeout(() => resolve('pending'), 2000); }),
     ]);
