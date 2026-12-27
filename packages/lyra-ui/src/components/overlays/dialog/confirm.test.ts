@@ -401,11 +401,13 @@ it('accepts a body-mounted confirmation above a native modal using the native po
   void result.then(value => { settled = value; });
   try {
     await dialog.updateComplete;
+    // Both buttons set the layout, so the action moves until both have rendered.
+    await Promise.all(footerButtons(dialog).map((button) => (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete));
     const action = footerButtons(dialog)[1];
     await waitUntil(() => action.getBoundingClientRect().width > 0);
     const bounds = action.getBoundingClientRect();
     await sendMouse({ type: 'click', position: [Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2)] });
-    await waitUntil(() => settled !== undefined);
+    await waitUntil(() => settled !== undefined, 'the click settles the confirmation', { timeout: 5000 });
     expect(settled).to.equal(true);
     expect(native.open).to.equal(true);
     await removed();

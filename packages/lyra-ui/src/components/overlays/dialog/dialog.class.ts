@@ -21,6 +21,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { animationRegistry } from '../../../internal/animation-registry-state.js';
 import {
   activateOverlay,
+  trackOpeningModal,
   type OverlayDeactivateOptions,
   type OverlayRestoreFocusTarget,
   type OverlayHandle,
@@ -773,6 +774,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.modalPresentation.show();
       if (native && fresh && this.externalModalDepth === 0) this.overlay?.resume();
     }
+    this.releaseOpening?.();
+    this.releaseOpening = undefined;
     this.scrollbarWidth = undefined;
     this.armBodyOverflowObserver();
     if (opening) {
@@ -784,6 +787,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       }
     }
   }
+
+  private releaseOpening: (() => void) | undefined;
 
   private bindDeclarativeActions(): void {
     this.releaseDeclarativeActions?.();
@@ -798,6 +803,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     super.connectedCallback();
     const generation = ++this.connectionGeneration;
     this.bindDeclarativeActions();
+    this.releaseOpening?.();
+    this.releaseOpening = this.hasUpdated ? undefined : trackOpeningModal(this, () => this.open && this.modalSurface);
     this.syncFullscreenQuery();
     if (this.open) this.armHeadingObserver();
     if (this.hasUpdated) this.hostDescription.sync();
@@ -844,6 +851,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.releaseOpening?.();
+    this.releaseOpening = undefined;
     this.releaseDeclarativeActions?.();
     this.releaseDeclarativeActions = undefined;
     this.releaseFullscreenQuery?.();

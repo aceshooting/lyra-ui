@@ -509,6 +509,18 @@ function addAllowedPath(
   }
 }
 
+/** Modals that wait for their first render, and whether each is going to open with it. */
+const openingModals = new Map<HTMLElement, () => boolean>();
+
+/**
+ * Keeps a new modal usable while another one is open. A modal joins the stack only once it has
+ * rendered, and until then it would be inert as part of the background. Returns the release function.
+ */
+export function trackOpeningModal(host: HTMLElement, opens: () => boolean): () => void {
+  openingModals.set(host, opens);
+  return () => openingModals.delete(host);
+}
+
 function modalAllowedRoot(entry: OverlayStackEntrySnapshot, doc: Document): HTMLElement {
   const explicit = entry.modalRoot?.() ?? null;
   return explicit?.isConnected && explicit.ownerDocument === doc ? explicit : entry.host;
@@ -547,6 +559,11 @@ function applyTopmostInert(state: ModalDocumentState): void {
           addAllowedPath(allowed, root, state.document);
           interactiveRoots.push(root);
         }
+      }
+    }
+    for (const [host, opens] of openingModals) {
+      if (host.isConnected && host.ownerDocument === state.document && opens()) {
+        addAllowedPath(allowed, host, state.document);
       }
     }
     // Native modal dialogs can open above this stack. Its own explicit inert attribute must not
