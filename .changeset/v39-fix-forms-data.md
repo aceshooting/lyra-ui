@@ -54,7 +54,7 @@
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select` and `lr-voice-picker`: on a Turkish or Azerbaijani page, a search with a plain `i` finds codes that contain an `I`, such as `INR` and `Europe/Istanbul`.
 - `lr-log-viewer`, `lr-flame-graph` and `lr-search-query-input`: a search reads `I`, `ı`, `İ` and `i` as the same letter, so `istanbul` finds `İstanbul` and `ığdır` finds `Iğdır`. `lr-search-query-input` also suggests a facet when the typed part of its label mixes ASCII and other letters, such as `işl` for `İşlem` or `grö` for `Größe`.
 - `lr-otp-input`, `lr-phone-input`, `lr-number-input` with `localized` and `lr-time-input` accept the decimal digits of every script in every page language, among them Arabic and Persian digits on a page in plain `ar`.
-- `lr-input`: with `mask`, text entered while the formatting code is missing is read as typed, so a digit equal to one of the mask's literals is not lost.
+- `lr-input`: with `mask`, text entered while the formatting code is missing is read as typed, so a digit equal to one of the mask's literals is not lost. `lr-change` reports the value of the edit it ends.
 - `lr-date-input`, `lr-time-input` and `lr-color-picker`: an open popup moves to the other side of the field when the text direction changes.
 - `lr-data-grid`: a long word in a column header is cut with an ellipsis. Before, it pushed the filter and menu buttons out of the header cell, where they could not be clicked.
 - `lr-input`, `lr-date-input`, `lr-date-picker`, `lr-period-picker` and `lr-rubric-form` show a message and a Retry button (parts `load-error` and `load-retry`) when the keypad, calendar, time fields or category controls cannot be loaded.

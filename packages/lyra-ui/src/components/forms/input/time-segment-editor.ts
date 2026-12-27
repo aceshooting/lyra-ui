@@ -1,3 +1,4 @@
+import { unicodeDigitValue } from '../../../internal/unicode-digits.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import {
   localeTimePattern,
@@ -51,6 +52,13 @@ export function buildLocaleDigitMap(locale: string): Map<string, string> {
     // ASCII remains accepted when an Intl implementation rejects the requested locale.
   }
   return digits;
+}
+
+/** The ASCII digit that `key` types, in any script or as a digit glyph of the locale's own map. */
+export function digitForTypedKey(key: string, localeDigits: ReadonlyMap<string, string>): string | undefined {
+  // An empty map means that the locale has no formatter: its segments show ASCII digits only.
+  const value = localeDigits.size ? unicodeDigitValue(key) : undefined;
+  return localeDigits.get(key) ?? (value === undefined ? undefined : String(value));
 }
 
 export function formatTimeConstraintDisplay(

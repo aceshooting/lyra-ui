@@ -9,7 +9,6 @@ import type { Placement } from '@floating-ui/dom';
 import {
   html,
   nothing,
-  type ComplexAttributeConverter,
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
@@ -25,7 +24,6 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { unicodeDigitValue } from '../../../internal/unicode-digits.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   deferredPlaceReady as place,
@@ -86,6 +84,7 @@ import {
   blankTimeDraft as blankDraft,
   buildLocaleDigitMap,
   dayPeriodForTypedKey,
+  digitForTypedKey,
   formatTimeConstraintDisplay,
   nextSteppedSegmentValue,
   padTimeSegment as pad,
@@ -94,8 +93,9 @@ import {
   timeNumberFormatter,
   type TimeDraft,
 } from './time-segment-editor.js';
+import { containsElement, hourFormatConverter, placementConverter } from './time-input-boundaries.js';
 import { styles } from './time-input.styles.js';
-import { isDateObject, isElementNode } from '../../../internal/dom-guards.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -136,51 +136,6 @@ export interface LyraTimeInputEventMap {
 }
 
 class LyraTimeInputBase extends LyraElement<LyraTimeInputEventMap> {}
-
-const hourFormatConverter: ComplexAttributeConverter<LyraTimeInputHourFormat> = {
-  fromAttribute(value: string | null): LyraTimeInputHourFormat {
-    return value === '12' || value === '24' ? value : 'auto';
-  },
-  toAttribute(value: LyraTimeInputHourFormat): string {
-    return value;
-  },
-};
-
-const PLACEMENTS = new Set<LyraTimeInputPlacement>([
-  'top',
-  'top-start',
-  'top-end',
-  'right',
-  'right-start',
-  'right-end',
-  'bottom',
-  'bottom-start',
-  'bottom-end',
-  'left',
-  'left-start',
-  'left-end',
-]);
-
-const placementConverter: ComplexAttributeConverter<LyraTimeInputPlacement> = {
-  fromAttribute(value: string | null): LyraTimeInputPlacement {
-    return PLACEMENTS.has(value as LyraTimeInputPlacement)
-      ? (value as LyraTimeInputPlacement)
-      : 'bottom-start';
-  },
-  toAttribute(value: LyraTimeInputPlacement): string {
-    return value;
-  },
-};
-
-function containsElement(container: Element | null, value: unknown): value is Element {
-  if (!container || !isElementNode(value)) return false;
-  try {
-    // Calling a native Node method also rejects a structural lookalike that is not a real DOM node.
-    return container.contains(value);
-  } catch {
-    return false;
-  }
-}
 
 /**
  * `<lr-time-input>` — a locale-aware segmented time field with an attached column picker.
@@ -846,9 +801,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.inputDigitMap = buildLocaleDigitMap(locale);
       this.inputDigitLocale = locale;
     }
-    // An empty map means that the locale has no formatter: its segments show ASCII digits only.
-    const value = this.inputDigitMap.size ? unicodeDigitValue(key) : undefined;
-    return this.inputDigitMap.get(key) ?? (value === undefined ? undefined : String(value));
+    return digitForTypedKey(key, this.inputDigitMap);
   }
 
   /** Formats a canonical constraint value through the same locale pattern as the segment UI. Only

@@ -24,7 +24,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
-import { formatNativeBound, nativeProbe, readTemporalValue, temporalValueText } from './native-input-probe.js';
+import { boundConverter, formatNativeBound, nativeProbe, readTemporalValue, temporalValueText } from './native-input-probe.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -56,10 +56,7 @@ import {
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { HostDescription } from '../../../internal/host-description.js';
-import {
-  currentValidityValidator,
-  type LyraFormValidator,
-} from '../form-validator.js';
+import { hasValidityRecheckChange } from './input-validators.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
@@ -86,15 +83,6 @@ const INPUT_DIR_CONVERTER = optionalLiteralSetConverter<LyraInputDirection>([
   'auto',
   'plaintext',
 ]);
-/** Numeric bound text reads back as a number; date/time text stays a string. */
-const boundConverter = {
-  fromAttribute: (value: string | null): number | string | null =>
-    value == null
-      ? null
-      : /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i.test(value)
-        ? Number(value)
-        : value,
-};
 /** Ids the shared template gives its own description nodes. */
 const INTERNAL_IDS: readonly string[] = ['input-error', 'input-hint', 'input-required'];
 
@@ -1285,6 +1273,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.compositionCommitted = true;
   };
 
+  /** The text and value the last edit of a formatted field ended with. */
+  private parsedEdit?: { readonly text: string; readonly value: string };
+
   private commitNativeEdit(input: HTMLInputElement, event?: InputEvent): void {
     const generation = ++this.inputGeneration;
     const text = input.value;
@@ -1299,6 +1290,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
     this.afterNativeInput(text, caret);
     const value = this.value;
+    this.parsedEdit = this.rewritesNativeText ? { text: input.value, value } : undefined;
     if (event) relayNativeEvent(this, event);
     this.emit('lr-input', { value });
     if (generation !== this.inputGeneration) return;
@@ -1328,7 +1320,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       event.stopPropagation();
       return;
     }
-    const checkpoint = this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
+    const parsed = this.parsedEdit;
+    this.parsedEdit = undefined;
+    // Without the formatting code the field shows the value itself, which must not be parsed again.
+    const value = parsed?.text === text && parsed.value === this.value ? parsed.value : this.valueFromNativeText(text);
+    const checkpoint = this.writeUserEdit(() => { this.value = value; });
     this.commitUserEdit(this.value, checkpoint, event);
   };
 
@@ -1620,18 +1616,3 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 }
 
 installNativeInputModeAliases(LyraInputShared.prototype);
-
-const VALIDITY_RECHECK_PROPS = [
-  'required', 'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength',
-] as const;
-
-function hasValidityRecheckChange(changed: PropertyValues): boolean {
-  for (const key of VALIDITY_RECHECK_PROPS) {
-    if (changed.has(key)) return true;
-  }
-  return false;
-}
-
-export function createInputValidators<T extends LyraInputShared>(): LyraFormValidator<T>[] {
-  return [currentValidityValidator('disabled', 'value', ...VALIDITY_RECHECK_PROPS)];
-}

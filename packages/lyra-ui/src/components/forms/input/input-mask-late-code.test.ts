@@ -45,3 +45,17 @@ for (const [mask, text, value] of [['ID-aaa', 'IDx', 'IDx'], ['1999', '112', '11
     expect(el.value).to.equal(value);
   });
 }
+
+it('parses an edit once when the formatting code is missing', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input label="ID"></lr-input>`);
+  Reflect.set(el, 'loadStagedKeypad', () => new Promise(() => {}));
+  el.parseValue = (text) => text.slice(1);
+  const input = el.shadowRoot!.querySelector('input')!;
+  input.value = '#42';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(el.value).to.equal('42');
+  input.value = '#43';
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(el.value).to.equal('43');
+});

@@ -60,3 +60,13 @@ export function formatNativeBound(doc: Document, locale: string, type: string, v
   }
   return getPlainDateTimeFormat(locale, options).format(number);
 }
+
+/** Numeric bound text reads back as a number; date/time text stays a string. */
+export const boundConverter = {
+  fromAttribute: (value: string | null): number | string | null =>
+    value == null
+      ? null
+      : /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i.test(value)
+        ? Number(value)
+        : value,
+};

@@ -1,6 +1,7 @@
 import type { LyraFormValidator } from '../form-validator.js';
 import { property } from 'lit/decorators.js';
-import { LyraInputShared, createInputValidators } from './input-shared.js';
+import { LyraInputShared } from './input-shared.js';
+import { createInputValidators } from './input-validators.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
