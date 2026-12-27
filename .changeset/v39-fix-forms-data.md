@@ -59,6 +59,7 @@
 - `lr-data-grid`: a filter panel or column menu whose code cannot be loaded closes and says so, and its button works again. The filter button reports an open panel only when there is one.
 - `lr-scheduler`: an event that gets a new time while it is moved or resized keeps the change relative to its new time. Before, the request asked for a time based on the old one. The change ends when the event leaves the visible days or becomes an all-day event.
 - `lr-scheduler`: events outside the visible hours no longer use up the limit of 500 drawn events and hide the visible ones.
+- `lr-scheduler`: with `editable`, keyboard focus stays on its time slot when the view, the date or the visible hours change, and moves to the selected slot when its own is no longer shown. Before, it was lost or stayed on a cell of another day.
 - `lr-flow-canvas`: Delete and Backspace in the list presentation no longer ask to delete nodes that are selected on the hidden canvas.
 - `lr-color-picker`: a panel that cannot be placed after `lr-show` closes with `lr-hide` and `lr-after-hide`.
 - `lr-select`, `lr-combobox`: a change of content that a wrapper forwards into an `lr-option` no longer empties the list. In Safari a change of the text was enough.

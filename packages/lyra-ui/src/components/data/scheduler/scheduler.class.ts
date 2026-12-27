@@ -4,6 +4,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { focusFirstAvailable, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPointerCapture } from '../../../internal/pointer-capture.js';
@@ -26,7 +27,7 @@ import {
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
@@ -305,6 +306,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private readonly foregrounds = new EventForegroundResolver(this);
   private readonly minuteTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
+  /** The slot that held focus before the render, which can remove its cell or give it another day. */
+  private focusedSlot?: { readonly cell: HTMLElement; readonly day?: string; readonly slot?: string };
+  /** Its own focus move follows the render. */
+  private navigating = false;
   private readonly initialScrollFrame = new OwnedFrame(this);
   private gesture?: SchedulerGesture;
   private readonly dragClickKey = nextId('scheduler-drag');
@@ -571,7 +576,26 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
     // Under the focus, a cursor moved into the shorter range stays there. Otherwise a range that
     // grows again brings back the slot the user chose.
-    if (this.cursor && this.shadowRoot?.activeElement?.getAttribute('role') === 'gridcell') this.cursor = this.shownCursor();
+    const cell = this.shadowRoot?.activeElement;
+    const focused = isHtmlElement(cell) && cell.getAttribute('role') === 'gridcell' ? cell : undefined;
+    this.focusedSlot = focused && { cell: focused, day: focused.dataset['day'], slot: focused.dataset['slot'] };
+    if (this.cursor && focused) this.cursor = this.shownCursor();
+  }
+
+  /** Focus stays on its slot. Where that slot is no longer shown, it follows the slot cursor. */
+  private keepSlotFocus(): void {
+    const before = this.focusedSlot;
+    this.focusedSlot = undefined;
+    if (!before || this.navigating) return;
+    const { cell, day, slot } = before;
+    const inPlace = cell.isConnected && this.shadowRoot?.activeElement === cell;
+    if (inPlace && cell.dataset['day'] === day && cell.dataset['slot'] === slot) return;
+    const targets = [
+      `[part~="slot"][data-day="${day}"][data-slot="${slot}"]`, '[part~="slot"][tabindex="0"]', '[data-event-key][tabindex="0"]',
+      '[part~="today-button"]', '[part~="day-header"][data-active="true"]',
+    ].map((selector) => this.renderRoot.querySelector<HTMLElement>(selector));
+    if (inPlace) focusFirstAvailable(targets);
+    else repairUnavailableControlFocus(cell, targets);
   }
 
   /** The slot cursor as the visible days and hours show it. */
@@ -583,6 +607,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.keepSlotFocus();
     const limit = publicCollectionTruncation(this, 'events');
     const notice = limit ? this.limitText(limit.retained, limit.source) : '';
     this.announcements.transition('events-limit', notice ? 'limited' : 'ready', notice, 'polite');
@@ -680,6 +705,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (!iso) return;
     const keepFocus = captureFocusContinuity(this);
     this.viewDate = iso;
+    this.navigating = true;
     const days = this.visibleDays(next);
     const first = days[0]!;
     const afterLast = days[days.length - 1]! + 1;
@@ -693,6 +719,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     });
     this.announcements.announcePolite(this.rangeTitle(days));
     this.scheduleAfterUpdate(() => {
+      this.navigating = false;
       if (!keepFocus()) return;
       const target = this.renderRoot.querySelector<HTMLElement>('[data-event-key][tabindex="0"]') ??
         this.renderRoot.querySelector<HTMLElement>('[part~="slot"][tabindex="0"]') ??

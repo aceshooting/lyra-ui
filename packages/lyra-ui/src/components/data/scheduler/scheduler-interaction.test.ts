@@ -555,11 +555,56 @@ describe('<lr-scheduler> slot cursor and a shorter range', () => {
   it('keeps focus, tab stop and selection together when the range shrinks under the focus', async () => {
     const el = await atLastSlot();
     await range(el, 10);
-    expect(state(el)).to.deep.equal({ stop: ['1'], selected: ['1'] });
+    expect([active(el), state(el)]).to.deep.equal(['1', { stop: ['1'], selected: ['1'] }]);
     await range(el, 11);
-    const focused = active(el);
-    expect(state(el)).to.deep.equal({ stop: ['1'], selected: ['1'] });
-    expect([undefined, '1']).to.include(focused);
+    expect([active(el), state(el)]).to.deep.equal(['1', { stop: ['1'], selected: ['1'] }]);
+  });
+
+  const focusedCell = (el: LyraScheduler) => {
+    const { day, slot } = (root(el).activeElement as HTMLElement | null)?.dataset ?? {};
+    return `${new Date(Number(day) * 86400000).toISOString().slice(0, 10)} ${slot}`;
+  };
+  const stopIsFocused = (el: LyraScheduler) => {
+    const stops = tabStops(el, '[part~="slot"]');
+    return stops.length === 1 && stops[0] === root(el).activeElement && stops[0]!.getAttribute('aria-selected') === 'true';
+  };
+
+  it('keeps focus on the same day when the view hides days before it', async () => {
+    const el = await mount([], { editable: true });
+    el.firstDayOfWeek = 'sun';
+    await el.updateComplete;
+    await focusByKeyboard(tabStops(el, '[part~="slot"]')[0]!);
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    const before = focusedCell(el);
+    el.view = 'work-week';
+    await el.updateComplete;
+    expect([focusedCell(el), stopIsFocused(el)]).to.deep.equal([before, true]);
+    el.view = 'week';
+    await el.updateComplete;
+    expect([focusedCell(el), stopIsFocused(el)]).to.deep.equal([before, true]);
+  });
+
+  it('moves focus with the slot cursor when the application shows another week', async () => {
+    const el = await atLastSlot();
+    el.viewDate = '2026-03-25';
+    await el.updateComplete;
+    expect(stopIsFocused(el), focusedCell(el)).to.equal(true);
+  });
+
+  it('leaves focus alone outside the slots, and keeps it in the scheduler when editing ends', async () => {
+    const el = await atLastSlot();
+    const outside = document.createElement('button');
+    el.after(outside);
+    outside.focus();
+    await range(el, 10);
+    el.viewDate = '2026-03-25';
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+    await focusByKeyboard(tabStops(el, '[part~="slot"]')[0]!);
+    el.editable = false;
+    await el.updateComplete;
+    expect(root(el).activeElement?.matches('button')).to.equal(true);
   });
 
   it('returns to the chosen slot when no slot took focus meanwhile', async () => {
