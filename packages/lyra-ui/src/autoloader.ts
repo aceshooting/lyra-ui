@@ -1,7 +1,7 @@
 import { INDEPENDENT_WATCH, autoloaderIntegrationsFor, type IndependentWatchOptions } from './internal/autoloader-integrations.js';
 import { AUTOLOADER_MINIMUM_PEERS, AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
-import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
-import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
+import { autoloaderDefinitionChildren, isAutoloadableTag, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
+import type { AutoloadableTagName } from './internal/autoloader-tags.js';
 import { registryForRoot } from './internal/definition-registry.js';
 import { createLyraEvent } from './internal/lyra-event.js';
 import {
@@ -627,7 +627,7 @@ function prepareDiscoveryBatch(
       const tag = nativeElementLocalName(element);
       if (!tag) continue;
       const integration = integrationFor?.(tag);
-      if (!AUTOLOADER_TAG_SET.has(tag)) {
+      if (!isAutoloadableTag(tag)) {
         if (integration && globalRegistry && registryForRoot(element) === globalRegistry) {
           definedElements.push({
             element,
@@ -828,7 +828,7 @@ function queueObservedDiscovery(
     for (const { root } of roots) {
       if (!isElement(root)) continue;
       const localName = nativeElementLocalName(root);
-      if (!localName || !AUTOLOADER_TAG_SET.has(localName)) continue;
+      if (!localName || !isAutoloadableTag(localName)) continue;
       const tag = localName as AutoloadableTagName;
       const registry = registryForRoot(root);
       if (!registry) continue;

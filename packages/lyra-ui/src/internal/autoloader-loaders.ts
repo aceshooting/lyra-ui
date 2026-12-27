@@ -1,7 +1,12 @@
-import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './autoloader-tags.js';
+import type { AutoloadableTagName } from './autoloader-tags.js';
 import { COMPONENT_LOADERS } from './component-loaders.generated.js';
 
 type AutoloaderLoader = () => Promise<CustomElementConstructor>;
+
+/** Whether `name` is a tag of this library. The loader table has a row for each, so no second list is needed. */
+export function isAutoloadableTag(name: string): name is AutoloadableTagName {
+  return Object.hasOwn(COMPONENT_LOADERS, name);
+}
 
 const constructorLoads = new Map<AutoloadableTagName, Promise<CustomElementConstructor>>();
 const loaderOverrides = new Map<AutoloadableTagName, AutoloaderLoader>();
@@ -43,7 +48,7 @@ export async function autoloaderDefinitionChildren(
   const closures = await definitionClosures;
   const size = (name: string): number => closures[name]?.length ?? 0;
   return (closures[tag] ?? [])
-    .filter((name): name is AutoloadableTagName => name !== tag && AUTOLOADER_TAG_SET.has(name))
+    .filter((name): name is AutoloadableTagName => name !== tag && isAutoloadableTag(name))
     .sort((a, b) => size(a) - size(b));
 }
 
