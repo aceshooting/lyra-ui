@@ -88,4 +88,3 @@
 - `lr-input`, `lr-checkbox`, `lr-chat-composer` and `lr-dialog`: a host `aria-describedby` that is set during the first update reaches the inner control.
 - `lr-select` and `lr-combobox`: text-only `lr-option` children share one mutation observer for each field.
 - `lr-tree`: in a tree of more than 500 nodes, `expandAll()` and `collapseAll()` no longer create an `<lr-tree-item>` for every branch outside the visible rows. The item in an event's `detail` is created when a listener reads it.
-- `lr-radio-group`: a `value`, also an empty one, is no longer replaced by the `checked` attribute of a radio that is defined after the group, for example when a server-rendered page hydrates.

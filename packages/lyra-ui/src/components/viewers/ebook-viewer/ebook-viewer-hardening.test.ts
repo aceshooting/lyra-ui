@@ -2,7 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-ebook-viewer.js';
 import { __setEpubJsForTesting, type EpubBook } from './ebook-loader.js';
 import type { LyraEbookViewer } from '../../lr-ebook-viewer.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { MINIMAL_EPUB_BASE64 } from './fixtures/minimal-epub-fixture.js';
 
 const originalFetch = window.fetch;
@@ -12,7 +12,8 @@ beforeEach(() => {
   window.fetch = (() => Promise.resolve(new Response(bytes))) as typeof fetch;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await resetMouse();
   window.fetch = originalFetch;
   __setEpubJsForTesting(undefined);
 });

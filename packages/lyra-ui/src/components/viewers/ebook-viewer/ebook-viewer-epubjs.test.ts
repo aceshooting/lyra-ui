@@ -3,11 +3,12 @@ import JSZip from 'jszip';
 import '../../lr-ebook-viewer.js';
 import { __setEpubJsForTesting } from './ebook-loader.js';
 import type { LyraEbookViewer } from '../../lr-ebook-viewer.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 const originalFetch = window.fetch;
 
-afterEach(() => {
+afterEach(async () => {
+  await resetMouse();
   window.fetch = originalFetch;
   __setEpubJsForTesting(undefined);
 });
