@@ -293,7 +293,7 @@ describe('the last request of a listener decides', () => {
   const lists: Readonly<Record<string, TemplateResult>> = {
     'lr-select': html`<lr-select label="Pick"><lr-option value="a">Alpha</lr-option></lr-select>`,
     'lr-combobox': html`<lr-combobox label="Pick"><lr-option value="a">Alpha</lr-option></lr-combobox>`,
-    'lr-locale-picker': html`<lr-locale-picker label="Language" .locales=${['en', 'de']}></lr-locale-picker>`,
+    'lr-locale-picker': html`<lr-locale-picker label="Language" without-flags .locales=${['en', 'de']}></lr-locale-picker>`,
   };
   for (const [name, markup] of Object.entries(lists)) {
     it(`${name}: focus that a listener of lr-show moves away does not stop the opening, a later blur closes`, async () => {
