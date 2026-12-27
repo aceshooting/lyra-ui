@@ -79,6 +79,7 @@ it('joins per-series summary sentences with the localizable chartSummarySeparato
 
   const description = el.shadowRoot!.querySelector('[part="description"]')!;
   expect(description.textContent).to.contain('trend | Cost:');
+  expect(description.textContent).to.contain('Cost: number of values 1, range 2 to 2');
 });
 
 it('exposes a customizable accessible description and a data-table alternative', async () => {

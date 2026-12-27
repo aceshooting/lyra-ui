@@ -690,7 +690,7 @@ describe('static rendering', () => {
     el.edges = edges;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="viewport"]')!.getAttribute('aria-label')).to.equal(
-      'Workflow with 2 nodes and 1 edges',
+      'Workflow, nodes: 2, edges: 1',
     );
     el.accessibleLabel = 'Ingestion pipeline';
     await el.updateComplete;

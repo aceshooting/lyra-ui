@@ -109,7 +109,7 @@ it('handles zero/all-invalid summaries and reconnect without reading the source'
     const original = prepared();
     const data: LyraPreparedSeriesData = { ...original, series: [{ ...original.series[0]!, samples: [], counts: { sourceCount: count, validCount: 0, invalidCount: count }, xDomain: null, yDomain: null }] };
     const element = await fixture<PreparedSparkline>(html`<lr-sparkline .preparedData=${data}></lr-sparkline>`);
-    expect(element.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.include('0 valid observations');
+    expect(element.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.include('valid observations: 0');
     expect(element.shadowRoot!.querySelector('[part="status"]') === null).to.equal(true);
     element.remove(); document.body.append(element); await element.updateComplete;
     expect(element.shadowRoot!.querySelector('[part="line"]') === null).to.equal(true);

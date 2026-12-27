@@ -230,7 +230,7 @@ describe('graph spatial views', () => {
     el.nodes = [{ ...nodes[0]!, communityId: 'group' }, nodes[1]!];
     el.communities = [{ id: 'group', label: 'Both', memberIds: ['near', 'near', 'far'] }];
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).to.include('Community Both, 2 nodes');
+    expect(el.shadowRoot!.textContent).to.include('Community Both, nodes: 2');
     expect(el.shadowRoot!.textContent).not.to.include('{count}');
   });
 

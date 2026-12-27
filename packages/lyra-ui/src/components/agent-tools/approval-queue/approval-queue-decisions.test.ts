@@ -82,7 +82,7 @@ it('handles an unrecognized runtime status consistently as disabled, neutral, an
   expect(row.disabled).to.equal(true);
   expect(badge.variant).to.equal('neutral');
   expect(badge.textContent?.trim()).to.equal('Unknown');
-  expect(queue.shadowRoot!.querySelector('[part="count"]')!.textContent).to.equal('0 pending approvals');
+  expect(queue.shadowRoot!.querySelector('[part="count"]')!.textContent).to.equal('Pending approvals: 0');
   let selections = 0;
   queue.addEventListener('lr-approval-select', () => { selections++; });
   row.click();
@@ -123,10 +123,26 @@ it('retargets arrival announcements to the adopted document and clears cached di
       { id: 'c2', toolName: 't2', args: { k: 2 } },
     ];
     await queue.updateComplete;
-    expect(sinkTexts('polite', owner)).to.deep.equal(['2 pending approvals']);
+    expect(sinkTexts('polite', owner)).to.deep.equal(['Pending approvals: 2']);
     expect(sinkTexts()).to.deep.equal([]);
   } finally {
     document.adoptNode(queue);
     queue.remove();
   }
+});
+
+it('selects the plural form of an own pending count text by the number, rendered and announced', async () => {
+  const strings = { approvalQueuePendingCount: { one: '{count} open request', other: '{count} open requests' } };
+  const call = (id: string): ToolApprovalRequest => ({ id, toolName: id, args: {} });
+  const queue = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .strings=${strings} .requests=${[]}></lr-approval-queue>`);
+  const count = () => queue.shadowRoot!.querySelector('[part="count"]')!.textContent;
+  expect(count()).to.equal('0 open requests');
+  const announced = sinkTexts().length;
+  queue.requests = [call('a')];
+  await queue.updateComplete;
+  expect(count()).to.equal('1 open request');
+  expect(sinkTexts().slice(announced)).to.deep.equal(['1 open request']);
+  queue.requests = [call('a'), call('b')];
+  await queue.updateComplete;
+  expect(count()).to.equal('2 open requests');
 });

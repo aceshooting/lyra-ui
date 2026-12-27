@@ -264,7 +264,7 @@ interface ToolProjection {
  * @csspart panel - The dialog panel itself.
  * @csspart header - The wrapper around the title/subtitle.
  * @csspart title - The dialog's heading.
- * @csspart subtitle - The "N of M tools enabled" summary line.
+ * @csspart subtitle - The "Tools enabled: N of M" summary line.
  * @csspart search-row - The wrapper around the search input.
  * @csspart search-input - The filter text input.
  * @csspart defaults-row - The wrapper around the use-defaults switch and its hint.

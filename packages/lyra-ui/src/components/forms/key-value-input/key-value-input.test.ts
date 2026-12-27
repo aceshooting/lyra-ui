@@ -271,7 +271,7 @@ describe('<lr-key-value-input>', () => {
     expect(el.checkValidity()).to.equal(false);
     expect(el.validity.rangeOverflow).to.equal(true);
     expect(el.validationMessage).to.equal('Enter no more than 2 entries.');
-    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Maximum of 2 entries reached.');
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Maximum number of entries reached: 2.');
 
     // Custom error layers on top of intrinsic errors and clears via resetValidity().
     el.setCustomValidity('Server rejected config');

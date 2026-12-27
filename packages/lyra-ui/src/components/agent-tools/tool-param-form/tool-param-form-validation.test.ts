@@ -487,3 +487,55 @@ it('renders and focuses a localized error for an unmet required key that has no 
   expect(error!.tabIndex).to.equal(-1);
   expect((el.shadowRoot!.activeElement) === (error)).to.equal(true);
 });
+
+it('selects the plural form of own length and item limit texts by the number', async () => {
+  const strings = {
+    toolParamMinLength: { one: 'min {count} character', other: 'min {count} characters' },
+    toolParamMaxLength: { one: 'max {count} character', other: 'max {count} characters' },
+    toolParamMinItems: { one: 'min {count} option', other: 'min {count} options' },
+    toolParamMaxItems: { one: 'max {count} option', other: 'max {count} options' },
+  };
+  const items = { type: 'string' } as const;
+  for (const [limit, unit] of [[1, ''], [2, 's']] as const) {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        short: { type: 'string', minLength: limit },
+        long: { type: 'string', maxLength: limit },
+        few: { type: 'array', items, minItems: limit },
+        many: { type: 'array', items, maxItems: limit },
+      },
+    };
+    const el = await fixture<LyraToolParamForm>(html`<lr-tool-param-form
+      .schema=${schema} .strings=${strings} .value=${{ short: '', long: 'abc', few: [], many: ['a', 'b', 'c'] }}
+    ></lr-tool-param-form>`);
+    expect({ ...el.errors }).to.deep.equal({
+      short: `min ${limit} character${unit}`,
+      long: `max ${limit} character${unit}`,
+      few: `min ${limit} option${unit}`,
+      many: `max ${limit} option${unit}`,
+    });
+  }
+});
+
+it('words the built-in limit messages so that they are right for a limit of one', async () => {
+  const items = { type: 'string' } as const;
+  const el = await fixture<LyraToolParamForm>(html`<lr-tool-param-form
+    .schema=${{
+      type: 'object',
+      properties: {
+        short: { type: 'string', minLength: 1 },
+        long: { type: 'string', maxLength: 1 },
+        few: { type: 'array', items, minItems: 1 },
+        many: { type: 'array', items, maxItems: 1 },
+      },
+    } satisfies FlatToolParamSchema}
+    .value=${{ short: '', long: 'ab', few: [], many: ['a', 'b'] }}
+  ></lr-tool-param-form>`);
+  expect({ ...el.errors }).to.deep.equal({
+    short: 'Minimum number of characters: 1.',
+    long: 'Maximum number of characters: 1.',
+    few: 'Minimum number of selected options: 1.',
+    many: 'Maximum number of selected options: 1.',
+  });
+});

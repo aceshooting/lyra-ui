@@ -347,7 +347,7 @@ describe('populated rows', () => {
     ).to.equal('1 chunk');
   });
 
-  it('shows "N of M chunks embedded" only once both chunkCount and embeddedChunkCount are set', async () => {
+  it('shows "Chunks embedded: N of M" only once both chunkCount and embeddedChunkCount are set', async () => {
     const el = (await fixture(
       html`<lr-ingestion-queue
         .items=${[
@@ -370,7 +370,7 @@ describe('populated rows', () => {
       rows[1]!
         .querySelector('[part="item-embedding-status"]')!
         .textContent!.trim()
-    ).to.equal('4 of 10 chunks embedded');
+    ).to.equal('Chunks embedded: 4 of 10');
   });
 
   it('isolates the meta text parts from bidi reordering under dir="rtl"', async () => {

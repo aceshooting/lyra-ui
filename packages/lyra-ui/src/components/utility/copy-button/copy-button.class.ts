@@ -36,11 +36,6 @@ import {
   PositioningStrategyState,
   positioningStrategyConverter,
 } from '../../../internal/positioning-strategy.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: START
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: END
-
 /** The `feedback-duration` default, in milliseconds: the mirrored upstream default. Deliberately
  *  not the library's shared built-in copy-feedback duration, which only internal copy affordances
  *  use. */
@@ -53,6 +48,11 @@ export type {
   LyraCopyErrorReason,
 } from '../../../internal/clipboard.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 export type { PlaceStrategy };
 
 /** When the copy button's tooltip is available. */

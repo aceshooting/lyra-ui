@@ -349,9 +349,15 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       (request) => !known.has(request.id) && this.normalizedStatus(request.status) === 'pending',
     );
     if (!arrived) return;
-    this.settledAnnouncements.push(this.localize('approvalQueuePendingCount', undefined, {
-      count: this.formatLocaleNumber(this.pendingCount()),
-    }));
+    this.settledAnnouncements.push(this.pendingCountText());
+  }
+
+  private pendingCountText(): string {
+    const pluralCount = this.pendingCount();
+    return this.localize('approvalQueuePendingCount', undefined, {
+      count: this.formatLocaleNumber(pluralCount),
+      pluralCount,
+    });
   }
 
   private normalizedStatus(status: ToolApprovalRequest['status']): ApprovalRequestStatus | 'unknown' {
@@ -465,12 +471,11 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     const label = this.label == null ? this.localize('approvalQueueLabel') : this.label;
     const request = this.selectedRequest;
     const requests = this.normalizedRequests;
-    const pendingCount = this.pendingCount();
     const truncated = requests.length > MAX_RENDERED_REQUESTS;
     return html`<section part="base" aria-label=${overallSemanticLabel(this, normalizeLabel(label) ?? this.localize('approvalQueueLabel')) ?? nothing}>
       <div part="heading-row">
         <div role=${level && label.trim() ? 'heading' : nothing} aria-level=${label.trim() ? level ?? nothing : nothing} part="heading">${label}</div>
-        <span part="count" tabindex="-1">${this.localize('approvalQueuePendingCount', undefined, { count: this.formatLocaleNumber(pendingCount) })}</span>
+        <span part="count" tabindex="-1">${this.pendingCountText()}</span>
       </div>
       ${requests.length > 0
         ? html`<div part="list" role="list">${repeat(requests.slice(0, MAX_RENDERED_REQUESTS), (item) => item.id, (item, index) => this.renderRequest(item, index))}</div>`

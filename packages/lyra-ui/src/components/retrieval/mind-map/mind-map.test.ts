@@ -1772,7 +1772,7 @@ describe('announcements, notices and server rendering', () => {
     };
     await press('ArrowDown');
     await press('ArrowDown');
-    expect(live()).to.equal('Parent, level 2, 1 subtopics');
+    expect(live()).to.equal('Parent, level 2, subtopics: 1');
     await press('ArrowDown');
     expect(el.shadowRoot!.querySelector('[part="node"][data-id="c"]') === null, 'the child is sampled out').to.equal(true);
     expect(live()).to.equal('Parent expanded');

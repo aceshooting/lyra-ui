@@ -563,9 +563,9 @@ function constraintMessage(
   const number = getNumberFormat(effectiveLocale);
   switch (constraint) {
     case 'minLength':
-      return localize('toolParamMinLength', undefined, { count: number.format(prop.minLength!) });
+      return localize('toolParamMinLength', undefined, { count: number.format(prop.minLength!), pluralCount: prop.minLength! });
     case 'maxLength':
-      return localize('toolParamMaxLength', undefined, { count: number.format(prop.maxLength!) });
+      return localize('toolParamMaxLength', undefined, { count: number.format(prop.maxLength!), pluralCount: prop.maxLength! });
     case 'pattern':
       return localize('inputPatternMismatch');
     case 'minimum':
@@ -573,9 +573,9 @@ function constraintMessage(
     case 'maximum':
       return localize('toolParamMaximum', undefined, { value: number.format(prop.maximum!) });
     case 'minItems':
-      return localize('toolParamMinItems', undefined, { count: number.format(prop.minItems!) });
+      return localize('toolParamMinItems', undefined, { count: number.format(prop.minItems!), pluralCount: prop.minItems! });
     case 'maxItems':
-      return localize('toolParamMaxItems', undefined, { count: number.format(prop.maxItems!) });
+      return localize('toolParamMaxItems', undefined, { count: number.format(prop.maxItems!), pluralCount: prop.maxItems! });
     case 'format':
       return localize('toolParamFormat', undefined, { format: prop.format! });
     default:

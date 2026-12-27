@@ -118,7 +118,7 @@ it('renders a batch progress bar reflecting completed/total and a completed-of-t
   expect(progress.getAttribute('value')).to.equal('2');
   expect(progress.getAttribute('max')).to.equal('4');
   expect(el.shadowRoot!.querySelector('[part="summary"]')!.textContent!.trim()).to.equal(
-    '2 of 4 examples complete',
+    'Examples complete: 2 of 4',
   );
 });
 
@@ -142,7 +142,7 @@ it('never reports an explicit total below the observed example count', async () 
   const progress = el.shadowRoot!.querySelector('[part="progress"]') as HTMLElement;
   expect(progress.getAttribute('max')).to.equal('3');
   expect(el.shadowRoot!.querySelector('[part="summary"]')!.textContent!.trim()).to.equal(
-    '2 of 3 examples complete',
+    'Examples complete: 2 of 3',
   );
 });
 
@@ -578,7 +578,7 @@ it('keeps every example of a large batch whose tool traces would exhaust a per-f
   const batch = Array.from({ length: 400 }, (_, index) => traced(index));
   const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${batch}></lr-eval-run>`);
   expect(el.shadowRoot!.querySelectorAll('[part="example"]')).to.have.lengthOf(400);
-  expect(el.shadowRoot!.querySelector('[part="summary"]')!.textContent).to.equal('400 of 400 examples complete');
+  expect(el.shadowRoot!.querySelector('[part="summary"]')!.textContent).to.equal('Examples complete: 400 of 400');
 });
 
 it('keeps an example row on its own example when the host prepends another', async () => {
@@ -765,7 +765,7 @@ it('mirrors correctly and stays within a 320px allocation (RTL + narrow-containe
   await el.updateComplete;
   expect((el as unknown as HTMLElement).getBoundingClientRect().width).to.be.at.most(320);
   expect(el.shadowRoot!.querySelector('[part="summary"]')!.textContent!.trim()).to.equal(
-    '2 of 4 examples complete',
+    'Examples complete: 2 of 4',
   );
 });
 
@@ -848,7 +848,7 @@ it('caps rendered example rows at the render ceiling and shows a localized limit
     'Only the first 500 examples are shown.',
   );
   // The batch progress summary still counts every example, not just the rendered subset.
-  expect(el.shadowRoot!.querySelector('[part="summary"]')?.textContent).to.equal('600 of 600 examples complete');
+  expect(el.shadowRoot!.querySelector('[part="summary"]')?.textContent).to.equal('Examples complete: 600 of 600');
 });
 
 it('renders no limit notice when examples stays within the render ceiling', async () => {

@@ -256,7 +256,7 @@ const DEFAULT_VIRTUALIZE_AT = 100;
  *   through indexing) stage, or a `stage="custom"` row whose `customStage.showProgress` is true.
  * @csspart item-meta - Wrapper around the chunk-count/embedding-status/attempt-count text.
  * @csspart item-chunk-count - The chunk count, only rendered once `chunkCount` is set.
- * @csspart item-embedding-status - The "N of M chunks embedded" text, only rendered once both
+ * @csspart item-embedding-status - The "Chunks embedded: N of M" text, only rendered once both
  *   `chunkCount` and `embeddedChunkCount` are set.
  * @csspart item-attempts - The attempt count, only rendered once `attempts` is greater than 0.
  * @csspart item-error - The failure message, only rendered for `stage="failed"` with `error` set.

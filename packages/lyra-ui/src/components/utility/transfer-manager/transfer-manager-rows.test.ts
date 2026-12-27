@@ -358,7 +358,7 @@ describe('lr-transfer-manager embedded and admission limit', () => {
     el.transfers = many;
     expect(el.omittedCount).to.equal(1234);
     await el.updateComplete;
-    const text = 'Showing the first 10,000 entries; 1,234 more are not shown.';
+    const text = 'Showing the first 10,000 entries; not shown: 1,234.';
     const notice = (): string | null | undefined => part(el.shadowRoot!, 'limit')?.textContent;
     expect(notice()).to.equal(text);
     expect(count(el.shadowRoot!, '[part="item"]')).to.equal(100);

@@ -333,12 +333,12 @@ it('uses a direct accessibleLabel to name the dialog panel without reflecting a 
   }
 });
 
-it('renders the default label and a live "N of M tools enabled" subtitle', async () => {
+it('renders the default label and a live "Tools enabled: N of M" subtitle', async () => {
   const el = (await fixture(
     html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${['web_search', 'run_python']}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).to.equal('Select tools');
-  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent).to.equal('2 of 5 tools enabled');
+  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent).to.equal('Tools enabled: 2 of 5');
 });
 
 it('treats supplied heading and search labels literally, including former English defaults and empty strings', async () => {
@@ -732,7 +732,7 @@ it('counts only unique known selected ids in the summary', async () => {
       .selectedToolIds=${['one', 'one', 'missing']}
     ></lr-tool-select-dialog>
   `)) as LyraToolSelectDialog;
-  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 2 tools enabled');
+  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('Tools enabled: 1 of 2');
 });
 
 it('uses the first tool for a duplicate id across grouping, rendering, counting, and selection events', async () => {
@@ -750,7 +750,7 @@ it('uses the first tool for a duplicate id across grouping, rendering, counting,
   expect(el.shadowRoot!.querySelectorAll('[part="tool-row"]')).to.have.length(1);
   expect(el.shadowRoot!.querySelector('[part="tool-name"]')!.textContent!.trim()).to.equal('First definition');
   expect(el.shadowRoot!.querySelectorAll('[part="category"]')).to.have.length(1);
-  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 1 tools enabled');
+  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('Tools enabled: 1 of 1');
 
   const pending = oneEvent(el, 'lr-change');
   const defaults = el.shadowRoot!.querySelector('lr-switch')!;
@@ -778,7 +778,7 @@ it('omits blank tool and selected identities before grouping, counting, and even
 
   expect(el.shadowRoot!.querySelectorAll('[part="tool-row"]')).to.have.length(1);
   expect(el.shadowRoot!.querySelector('[part="tool-name"]')!.textContent!.trim()).to.equal('Kept');
-  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 1 tools enabled');
+  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('Tools enabled: 1 of 1');
 
   const pending = oneEvent(el, 'lr-change');
   el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-change-request', {
@@ -967,7 +967,7 @@ it('requires runtime arrays and retains independently valid selected identities 
   el.selectedToolIds = ['outside', 'known', 'outside', '', '   '];
   await el.updateComplete;
   expect(checkboxFor(el, 'known').checked).to.equal(true);
-  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 1 tools enabled');
+  expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('Tools enabled: 1 of 1');
 
   const proposed = oneEvent(el, 'lr-change');
   el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-change-request', {

@@ -20,7 +20,7 @@ it('renders exact million-observation bins while preserving explicit full distri
   expect(element.chart!.data.datasets[0]?.data).to.deep.equal([300000,300000]);
   expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('999,999');
   const visible = element.shadowRoot!.querySelector('[part="limit"]')!.textContent!;
-  expect(visible).to.include('200,000'); expect(visible).to.include('199,999'); expect(visible).to.include('1 invalid');
+  expect(visible).to.include('200,000'); expect(visible).to.include('199,999'); expect(visible).to.include('invalid samples: 1.');
   expect(element.exportData('csv')).to.include('300000');
   const bins: { index: number; value: number }[] = []; let sourceEvents = 0;
   element.addEventListener('lr-datum-activate', event => bins.push((event as CustomEvent).detail));
@@ -47,7 +47,7 @@ it('retains ordinary prepared chart summary and exact source category events wit
   };
   const element = await fixture<LyraChart>(html`<lr-chart without-animation with-data-table .preparedData=${prepared}></lr-chart>`);
   await waitUntil(() => element.chart !== undefined, 'base peer missing', { timeout: 5000 });
-  expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.equal('Summary of 30 valid observations (0 invalid); 2 displayed.');
+  expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.equal('Summary of valid observations: 30 (0 invalid); 2 displayed.');
   const events: unknown[] = []; element.addEventListener('lr-source-category-select', event => events.push((event as CustomEvent).detail));
   element.shadowRoot!.querySelectorAll<HTMLButtonElement>('tbody button')[1]!.click();
   expect(events).to.deep.equal([{ revision: 'base', seriesId: 's', categoryId: 'b', value: 20, observationCount: 20 }]);

@@ -85,13 +85,13 @@ describe('lr-env-list entry ceiling', () => {
     const note = el.shadowRoot!.querySelector('[part="limit"]');
     expect(el.entries.length).to.equal(10_000);
     expect(el.shadowRoot!.querySelectorAll('[part="name"]').length).to.equal(500);
-    expect(note?.textContent?.trim()).to.equal('Showing the first 500 entries; 9,503 more are not shown.');
+    expect(note?.textContent?.trim()).to.equal('Showing the first 500 entries; not shown: 9,503.');
   });
 
   it('caps rendered rows below the retention ceiling and clears the notice on a small assignment', async () => {
     const el = await fixture<LyraEnvList>(html`<lr-env-list .entries=${Array.from({ length: 501 }, (_, i) => ({ name: `K${i}`, value: 'v' }))}></lr-env-list>`);
     expect(el.shadowRoot!.querySelectorAll('[part="name"]').length).to.equal(500);
-    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Showing the first 500 entries; 1 more are not shown.');
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Showing the first 500 entries; not shown: 1.');
     el.entries = entries;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
@@ -131,7 +131,7 @@ describe('lr-env-list state boundaries', () => {
     expect(el.entries.length).to.equal(0);
     el.entries = new Array(10_005) as [];
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Showing the first 0 entries; 5 more are not shown.');
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Showing the first 0 entries; not shown: 5.');
   });
 
   it('starts a row masked again after it stops and resumes being secret', async () => {

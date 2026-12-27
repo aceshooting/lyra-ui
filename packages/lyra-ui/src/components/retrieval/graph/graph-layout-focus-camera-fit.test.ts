@@ -597,7 +597,7 @@ describe('type filtering', () => {
     const el = await mountFiltered(['person']);
     expect(
       el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
-    ).to.contain('1 of 3 nodes hidden');
+    ).to.contain('Nodes hidden: 1 of 3');
     expect(
       announcementTexts(),
       'initially configured filtering must not announce on mount'
@@ -613,8 +613,8 @@ describe('type filtering', () => {
     );
     expect(
       el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
-    ).to.contain('0 of 3 nodes hidden');
-    expect(announcementTexts().at(-1)).to.contain('0 of 3 nodes hidden');
+    ).to.contain('Nodes hidden: 0 of 3');
+    expect(announcementTexts().at(-1)).to.contain('Nodes hidden: 0 of 3');
   });
 
   it('hide then re-show restores each node at its remembered settled position (distance ~ 0)', async () => {

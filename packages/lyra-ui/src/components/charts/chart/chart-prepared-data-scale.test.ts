@@ -316,7 +316,7 @@ it('keeps zero and all-invalid prepared sources as valid empty summaries', async
     const element = await mounted(prepared);
     expect(element.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
     expect(element.chart!.data.datasets[0]!.data).to.have.length(0);
-    expect(element.shadowRoot!.querySelector('[part="description"]')?.textContent).to.include('0 valid observations');
+    expect(element.shadowRoot!.querySelector('[part="description"]')?.textContent).to.include('valid observations: 0');
     element.remove();
   }
 });

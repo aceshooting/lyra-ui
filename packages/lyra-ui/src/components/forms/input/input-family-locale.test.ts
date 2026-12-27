@@ -61,10 +61,10 @@ describe('lr-input with the German forms catalog', () => {
     const confirm = form.querySelector<LyraInput>('#late-confirm')!;
     const otp = form.querySelector<LyraInput>('#late-otp')!;
     expect(confirm.validationMessage).to.equal('The values do not match.');
-    expect(otp.validationMessage).to.equal('Enter all 4 characters.');
+    expect(otp.validationMessage).to.equal('Number of characters to enter: 4.');
     form.lang = 'de';
     await waitUntil(() => confirm.validationMessage !== 'The values do not match.', 'confirm message re-resolved', { timeout: 2000 }).catch(() => undefined);
-    await waitUntil(() => otp.validationMessage !== 'Enter all 4 characters.', 'otp message re-resolved', { timeout: 2000 }).catch(() => undefined);
+    await waitUntil(() => otp.validationMessage !== 'Number of characters to enter: 4.', 'otp message re-resolved', { timeout: 2000 }).catch(() => undefined);
     expect(confirm.validationMessage).to.equal('Die Werte stimmen nicht überein.');
     expect(otp.validationMessage).to.equal('Bitte geben Sie alle 4 Zeichen ein.');
   });

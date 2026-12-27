@@ -241,7 +241,7 @@ describe('lr-approval-queue', () => {
       { id: 'call-3', toolName: 'read_file', args: { path: 'b.md' } },
     ];
     await el.updateComplete;
-    expect(politeAnnouncements().slice(before)).to.deep.equal(['2 pending approvals']);
+    expect(politeAnnouncements().slice(before)).to.deep.equal(['Pending approvals: 2']);
   });
 
   it('lets a host finalize or revert a vetoed decision through the queue', async () => {
@@ -825,7 +825,7 @@ it('caps rendered request rows at the render ceiling and shows a localized limit
     'Only the first 500 requests are shown.',
   );
   // The pending count in the heading row still counts every request, not just the rendered subset.
-  expect(el.shadowRoot!.querySelector('[part="count"]')?.textContent).to.equal('600 pending approvals');
+  expect(el.shadowRoot!.querySelector('[part="count"]')?.textContent).to.equal('Pending approvals: 600');
 });
 
 it('renders no limit notice when requests stays within the render ceiling', async () => {

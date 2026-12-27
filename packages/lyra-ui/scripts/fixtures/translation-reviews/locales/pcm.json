@@ -3,7 +3,7 @@
   "direction": "ltr",
   "source": {
     "keyCount": 2403,
-    "sha256": "sha256:1aa9eeae23e175b51c1413c447e2016ff2a6b355889396a883d7c5b8007b4851"
+    "sha256": "sha256:d5e79dee182411912180e0f950d21a879746e63e27a38dc2020f6055cb0397d6"
   },
   "catalog": {
     "keyCount": 2403,
@@ -271,10 +271,6 @@
       "rationale": "The message is an accessible label whose wording is the shared loanword/term used unchanged in this language (codeRegionWithLanguageIndexed); the exact English match reflects shared vocabulary, not leftover English prose."
     },
     {
-      "messagePath": "colorPickerHueValue",
-      "rationale": "This is a short established software/technical label or cognate used in this locale’s UI; the identical value is not a sentence or an untranslated explanatory message. The retained value for colorPickerHueValue is \"{hue} degrees\"."
-    },
-    {
       "messagePath": "comboboxLabel",
       "rationale": "This is a short established software/technical label or cognate used in this locale’s UI; the identical value is not a sentence or an untranslated explanatory message. The retained value for comboboxLabel is \"Combobox\"."
     },
@@ -413,14 +409,6 @@
     {
       "messagePath": "dataViewValueColumn",
       "rationale": "Nigerian Pidgin uses the English chart and data-format vocabulary unchanged in software interfaces; this download or view label is the established term, not leftover English prose. The retained value for dataViewValueColumn is \"Value column\"."
-    },
-    {
-      "messagePath": "datasetViewerCaption",
-      "rationale": "This is a short established software/technical label or cognate used in this locale’s UI; the identical value is not a sentence or an untranslated explanatory message. The retained value for datasetViewerCaption is \"{count} rows\"."
-    },
-    {
-      "messagePath": "datasetViewerCaptionNamed",
-      "rationale": "This is a short established software/technical label or cognate used in this locale’s UI; the identical value is not a sentence or an untranslated explanatory message. The retained value for datasetViewerCaptionNamed is \"{name}: {count} rows\"."
     },
     {
       "messagePath": "datasetViewerLabel",
@@ -1505,10 +1493,6 @@
     {
       "messagePath": "resizeValuePercent",
       "rationale": "This is a compact international unit or number-format template; translating it would change the conventional symbol or interpolation syntax. The retained value for resizeValuePercent is \"{value} percent\"."
-    },
-    {
-      "messagePath": "resizeValuePixels",
-      "rationale": "This is a compact international unit or number-format template; translating it would change the conventional symbol or interpolation syntax. The retained value for resizeValuePixels is \"{value} pixels\"."
     },
     {
       "messagePath": "responsivePanel",

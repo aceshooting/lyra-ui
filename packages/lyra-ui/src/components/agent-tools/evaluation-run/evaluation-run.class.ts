@@ -299,7 +299,7 @@ const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(exa
  * @csspart header - The batch-progress header row.
  * @csspart header-label - The run's label, defaulting to a localized "Evaluation run".
  * @csspart progress - The batch `<lr-progress-bar>`.
- * @csspart summary - The "N of M examples complete" text.
+ * @csspart summary - The "Examples complete: N of M" text.
  * @csspart counts - Wrapper around the running/failed count badges.
  * @csspart count - One count badge; carries `data-kind="running"|"error"`.
  * @csspart examples - Wrapper around the per-example `<lr-details>` rows.

@@ -514,7 +514,7 @@ describe('layered layout', () => {
     );
     expect(
       el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
-    ).to.contain('1 of 2 nodes hidden');
+    ).to.contain('Nodes hidden: 1 of 2');
   });
 
   it('existing graph usage unaffected: layout unset uses the untouched force-directed path', async () => {

@@ -4,7 +4,7 @@
   "source": {
     "path": "src/internal/localization.ts#DEFAULT_STRINGS",
     "keyCount": 2403,
-    "sha256": "sha256:1aa9eeae23e175b51c1413c447e2016ff2a6b355889396a883d7c5b8007b4851"
+    "sha256": "sha256:d5e79dee182411912180e0f950d21a879746e63e27a38dc2020f6055cb0397d6"
   },
   "upstreamLocaleBreadth": {
     "webAwesome": {

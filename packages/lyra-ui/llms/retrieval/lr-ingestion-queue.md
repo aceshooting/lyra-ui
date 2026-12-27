@@ -194,7 +194,7 @@ Both `RetryEventDetail` and `CancelEventDetail` come from `@aceshooting/lyra-ui/
 **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
 `base`, `list`, `item`, `item-header`, `item-name`, `item-meta`, `item-stage` (the
 per-item stage label), `item-progress`,
-`item-chunk-count`, `item-embedding-status` (the "N of M chunks embedded" text, only once both
+`item-chunk-count`, `item-embedding-status` (the "Chunks embedded: N of M" text, only once both
 `chunkCount` and `embeddedChunkCount` are set), `item-attempts` (only once `attempts > 0`),
 `item-error` (only for `stage="failed"` with `error` set), `failure-live` (the visually hidden,
 `aria-hidden` mirror of the last announced batch of fresh failures), `item-actions`,

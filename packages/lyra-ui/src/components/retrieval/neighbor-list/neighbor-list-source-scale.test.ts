@@ -151,7 +151,7 @@ it('renders unregistered English center, summary and sanitized failure messages'
   const data = provider(); const list = await fixture<List>(html`<lr-neighbor-list .graphSource=${data.source}></lr-neighbor-list>`);
   expect(list.shadowRoot!.textContent).to.contain('Select an entity to view its neighbors.');
   list.centerKey = 'node:center'; await ready(list);
-  expect(list.shadowRoot!.textContent).to.contain('Showing 100 of 1,000,000 neighbors.');
+  expect(list.shadowRoot!.textContent).to.contain('Neighbors shown: 100 of 1,000,000.');
   list.graphSource = { ...data.source, records: { ...data.source.records, query: async () => { throw new Error('Hidden'); } } };
   await waitUntil(() => Boolean(list.shadowRoot!.querySelector('[part="source-retry"]')));
   expect(list.shadowRoot!.textContent).to.contain('The neighbors could not be loaded.');

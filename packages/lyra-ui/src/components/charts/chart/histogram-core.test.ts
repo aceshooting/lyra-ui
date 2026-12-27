@@ -131,7 +131,7 @@ describe('lr-histogram-core parity with the lr-histogram builtin renderer', () =
   it('sanity-checks the shared fixtures rather than comparing two empty states', async () => {
     const { core } = await pair(el => { el.distribution = distribution(); el.binLabelFormatter = (_l, _u, _i, index) => `bin ${index}`; });
     expect([...core.labels]).to.deep.equal(['bin 0', 'bin 1', 'bin 2']);
-    expect(core.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.include('1 invalid');
+    expect(core.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.include('invalid samples: 1.');
     const rejected = await pair(el => { el.binEdges = [5, 1]; });
     expect(observable(rejected.core).error).to.be.a('string').and.not.equal('');
   });

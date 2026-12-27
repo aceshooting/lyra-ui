@@ -123,7 +123,7 @@ it('defines and resolves the shared resize-value and mention-result messages', a
     mentionResultPosition: 'Treffer {current} von {total}',
   } satisfies Record<SharedMessageKey, LyraMessage>;
 
-  expect(LYRA_DEFAULT_STRINGS.resizeValuePixels).to.equal('{value} pixels');
+  expect(LYRA_DEFAULT_STRINGS.resizeValuePixels).to.equal('{value} px');
   expect(LYRA_DEFAULT_STRINGS.resizeValuePercent).to.equal('{value} percent');
   expect(LYRA_DEFAULT_STRINGS.mentionResultCount).to.deep.equal({
     one: '{count} suggestion',

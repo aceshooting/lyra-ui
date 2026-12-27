@@ -745,7 +745,7 @@ describe('coverage: canvas renderer internals', () => {
     // fallback here.
     expect(
       el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
-    ).to.contain('1 of 1 nodes hidden');
+    ).to.contain('Nodes hidden: 1 of 1');
     expect(graphSupport.graphWork(el).canvasSurface.canvasScene?.keyboardFocusRing).to.be
       .undefined;
     expect(graphSupport.graphWork(el).canvasSurface.canvasScene?.focusHalo).to.be.undefined;

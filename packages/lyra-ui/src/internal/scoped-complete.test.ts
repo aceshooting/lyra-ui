@@ -38,7 +38,7 @@ describe('a complete scoped registry', () => {
           await waitUntil(() => el.shadowRoot!.querySelector(part) instanceof scope.registry.get(part)!, `${part} of the scope`);
         }
         await el.updateComplete;
-        // A load for the page would end in a later task.
+        // wait-reason: a load for the page would end in a later task.
         await Promise.all([import('../utilities/defined.js'), new Promise((resolve) => { setTimeout(resolve, 300); })]);
         expect([tag, ...parts].filter((name) => customElements.get(name)), 'registered for the page').to.deep.equal([]);
       } finally { el.remove(); }

@@ -151,7 +151,7 @@ describe('lr-dataset-viewer', () => {
         el
           .shadowRoot!.querySelector('[part="table"]')!
           .getAttribute('aria-label')
-      ).to.equal('Data: 2 rows');
+      ).to.equal('Data, rows: 2');
       expect(
         el
           .shadowRoot!.querySelector('[part="table"]')!
@@ -223,7 +223,7 @@ describe('lr-dataset-viewer', () => {
         el
           .shadowRoot!.querySelector('[part="table"]')!
           .getAttribute('aria-label')
-      ).to.equal('2 rows');
+      ).to.equal('Rows: 2');
     } finally {
       restore();
     }
@@ -351,7 +351,7 @@ describe('lr-dataset-viewer', () => {
         el
           .shadowRoot!.querySelector('[part="table"]')!
           .getAttribute('aria-label')
-      ).to.equal('2 rows');
+      ).to.equal('Rows: 2');
     } finally {
       restore();
     }
@@ -373,7 +373,7 @@ describe('lr-dataset-viewer', () => {
         el
           .shadowRoot!.querySelector('[part="table"]')!
           .getAttribute('aria-label')
-      ).to.equal('Data: 2 rows');
+      ).to.equal('Data, rows: 2');
     } finally {
       restore();
     }
@@ -392,7 +392,7 @@ describe('lr-dataset-viewer', () => {
       const table = el.shadowRoot!.querySelector('[part="table"]')!;
       expect(base.hasAttribute('aria-label')).to.be.true;
       expect(base.getAttribute('aria-label')).to.equal('');
-      expect(table.getAttribute('aria-label')).to.equal('Data: 2 rows');
+      expect(table.getAttribute('aria-label')).to.equal('Data, rows: 2');
     } finally {
       restore();
     }
@@ -1695,7 +1695,7 @@ it('names a provider table, renders absent cells blank, and fails closed for inv
   const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer name="Sales" .dataSource=${{ revision: 1, rowCount: 1, columnCount: 2,
     columnAt: (column: number) => ({ key: String(column), label: `Column ${column}` }), cellAt: (_row: number, column: number) => column ? null : 'Present' }}></lr-dataset-viewer>`);
   await waitUntil(() => tableText(el).includes('Present'));
-  expect(el.shadowRoot!.querySelector('[role="table"]')?.getAttribute('aria-label')).to.equal('Sales: 1 rows');
+  expect(el.shadowRoot!.querySelector('[role="table"]')?.getAttribute('aria-label')).to.equal('Sales, rows: 1');
   const cells = [...el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelectorAll('[role="cell"]')].map(cell => cell.textContent!.trim());
   expect(cells).to.deep.equal(['Present', '']);
   const errors: unknown[] = [];

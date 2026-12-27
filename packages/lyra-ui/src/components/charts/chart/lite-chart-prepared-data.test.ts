@@ -152,7 +152,7 @@ it('renders zero and all-invalid prepared summaries without treating them as err
   for (const count of [0, 1000000]) {
     const prepared = source();
     const element = await fixture<PreparedLite>(html`<lr-lite-chart type="line" .preparedData=${{ ...prepared, series: [{ ...prepared.series[0]!, samples: [], counts: { sourceCount: count, validCount: 0, invalidCount: count }, xDomain: null, yDomain: null }] }}></lr-lite-chart>`);
-    expect(element.shadowRoot!.textContent).to.include('0 valid observations');
+    expect(element.shadowRoot!.textContent).to.include('valid observations: 0');
     expect(element.shadowRoot!.textContent).not.to.include('unavailable');
     expect(element.shadowRoot!.querySelectorAll('[part="point"]')).to.have.length(0);
   }

@@ -20,7 +20,7 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
       <lr-histogram renderer=${renderer} without-animation .distribution=${moneyDistribution()}></lr-histogram>`);
     await waitUntil(() => limitText(el).includes('Observed'), 'limit summary missing', { timeout: 5000 });
     const text = limitText(el);
-    expect(text).to.include('516 invalid samples. Observed sample range: 12 to 162,695.');
+    expect(text).to.include('invalid samples: 516. Observed sample range: 12 to 162,695.');
     expect(text).not.to.include('..');
     expect(text).not.to.include('162,694.978');
     const description = el.shadowRoot!.querySelector('[part="description"]')?.textContent
@@ -58,10 +58,10 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
     if (renderer === 'chartjs') {
       // The described canvas keeps the summary for assistive technology.
       expect(getComputedStyle(limit()!).display).to.equal('none');
-      expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('516 invalid');
+      expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('invalid samples: 516');
     } else {
       // The builtin summary has no other accessible route, so it stays assistive-only.
-      expect(limit()!.textContent).to.include('516 invalid');
+      expect(limit()!.textContent).to.include('invalid samples: 516');
       expect(limit()!.getBoundingClientRect().width).to.be.at.most(1);
     }
 
