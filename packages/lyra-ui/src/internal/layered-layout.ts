@@ -85,7 +85,10 @@ function nextRepresentableNumber(value: number): number {
 /** `edge + gap`, rounded up so that the result is at least `gap` away from `edge`. */
 function checkedGapAfter(edge: number, gap: number, label: string): number {
   let next = checkedLayoutSum(label, edge, gap);
-  while (next - edge < gap) {
+  // Subtracting the larger operand is exact; subtracting the smaller one can round the overlap away.
+  const larger = Math.max(edge, gap);
+  const smaller = Math.min(edge, gap);
+  while (next - larger < smaller) {
     next = nextRepresentableNumber(next);
     if (!Number.isFinite(next) || next > MAX_LAYOUT_VALUE) {
       throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);
@@ -94,23 +97,39 @@ function checkedGapAfter(edge: number, gap: number, label: string): number {
   return next;
 }
 
-function checkedBoxFromStart(
-  start: number,
+/** A box on one axis. Its edge `center + half` is kept unrounded, so that rounding cannot add up. */
+type LayoutSpan = Readonly<{ center: number; half: number }>;
+
+/** The span whose far edge lies further out, compared by the exact sums. */
+function furtherSpan(a: LayoutSpan | undefined, b: LayoutSpan): LayoutSpan {
+  if (!a) return b;
+  const edge = ({ center, half }: LayoutSpan): [number, number] => {
+    const sum = center + half;
+    const added = sum - center;
+    return [sum, center - (sum - added) + (half - added)];
+  };
+  const [sumA, lostA] = edge(a);
+  const [sumB, lostB] = edge(b);
+  return sumB > sumA || (sumB === sumA && lostB > lostA) ? b : a;
+}
+
+/** The first box of `size` at least `gap` after `previous`, or at zero without one. */
+function checkedSpanAfter(
+  previous: LayoutSpan | undefined,
+  gap: number,
   size: number,
+  gapLabel: string,
   label: string,
-): Readonly<{ center: number; end: number }> {
+): LayoutSpan {
   const half = size / 2;
-  let center = checkedLayoutSum(`${label} center`, start, half);
-  while (center - half < start) {
-    center = nextRepresentableNumber(center);
-    if (!Number.isFinite(center) || center > MAX_LAYOUT_VALUE) {
-      throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);
-    }
+  let center = half;
+  if (previous) {
+    const reach = checkedGapAfter(previous.half, gap, gapLabel);
+    checkedGapAfter(previous.center, reach, gapLabel);
+    center = checkedGapAfter(previous.center, checkedGapAfter(reach, half, `${label} center`), `${label} center`);
   }
-  return Object.freeze({
-    center,
-    end: checkedGapAfter(center, half, `${label} end`),
-  });
+  checkedGapAfter(center, half, `${label} end`);
+  return { center, half };
 }
 
 /**
@@ -183,17 +202,13 @@ export function layeredLayout(input: {
   // computed slot rather than advancing from an unrelated zero-based cursor. This works for a
   // fixed node at any stable-order position and guarantees the configured edge gap without moving
   // caller-owned coordinates.
-  let fixedInlineRight: number | undefined;
+  let fixedInlineEnd: LayoutSpan | undefined;
   for (const node of nodeById.values()) {
     const fixedPosition = fixed?.get(node.id);
     if (!fixedPosition) continue;
-    const right = checkedGapAfter(fixedPosition.x, node.width / 2, `fixed inline extent for "${node.id}"`);
-    checkedLayoutSum(
-      `fixed block extent for "${node.id}"`,
-      fixedPosition.y,
-      node.height / 2,
-    );
-    fixedInlineRight = Math.max(fixedInlineRight ?? 0, right);
+    checkedGapAfter(fixedPosition.x, node.width / 2, `fixed inline extent for "${node.id}"`);
+    checkedGapAfter(fixedPosition.y, node.height / 2, `fixed block extent for "${node.id}"`);
+    fixedInlineEnd = furtherSpan(fixedInlineEnd, { center: fixedPosition.x, half: node.width / 2 });
   }
 
   const rawEdges = edges.filter((e) => nodeById.has(e.source) && nodeById.has(e.target) && e.source !== e.target);
@@ -354,29 +369,33 @@ export function layeredLayout(input: {
 
   // 5. Coordinates: layers stack top -> bottom; within a layer, computed boxes lay out left ->
   //    right with gapX between edges after the full fixed-node inline envelope. Fixed entries keep
-  //    their coordinates verbatim, while their block extents advance the next layer lane.
-  let previousLayerBottom: number | undefined;
-  for (const slots of layers) {
+  //    their coordinates verbatim, while their block extents advance the next layer lane. Space that
+  //    no later computed box starts from is not calculated, so it cannot exceed the numeric range.
+  const isComputed = (slot: Slot): boolean => !slot.virtual && !fixed?.has(slot.id);
+  const lastComputedLayer = layers.map((slots) => slots.some(isComputed)).lastIndexOf(true);
+  let previousLayer: LayoutSpan | undefined;
+  for (const [layerIndex, slots] of layers.entries()) {
+    if (layerIndex > lastComputedLayer) {
+      for (const slot of slots) {
+        const fixedPos = slot.virtual ? undefined : fixed?.get(slot.id);
+        if (fixedPos && !slot.virtual) positions.set(slot.id, fixedPos);
+      }
+      continue;
+    }
+    const lastComputedSlot = slots.map(isComputed).lastIndexOf(true);
     let layerHeight = 0;
-    let fixedLayerBottom = 0;
+    let fixedLayer: LayoutSpan | undefined;
     for (const slot of slots) {
       const fixedPosition = slot.virtual ? undefined : fixed?.get(slot.id);
       if (fixedPosition) {
-        fixedLayerBottom = Math.max(
-          fixedLayerBottom,
-          checkedGapAfter(fixedPosition.y, slot.height / 2, `fixed block extent for "${String(slot.id)}"`),
-        );
+        fixedLayer = furtherSpan(fixedLayer, { center: fixedPosition.y, half: slot.height / 2 });
       } else {
         layerHeight = Math.max(layerHeight, slot.height);
       }
     }
-    const layerTop =
-      previousLayerBottom === undefined
-        ? 0
-        : checkedGapAfter(previousLayerBottom, gapY, 'layer block gap');
-    const layerBox = checkedBoxFromStart(layerTop, layerHeight, 'computed layer');
-    let previousInlineRight = fixedInlineRight;
-    for (const slot of slots) {
+    const layerBox = checkedSpanAfter(previousLayer, gapY, layerHeight, 'layer block gap', 'computed layer');
+    let previousBox = fixedInlineEnd;
+    for (const [slotIndex, slot] of slots.entries()) {
       if (!slot.virtual) {
         const fixedPos = fixed?.get(slot.id);
         if (fixedPos) {
@@ -387,17 +406,20 @@ export function layeredLayout(input: {
           continue;
         }
       }
-      const slotStart =
-        previousInlineRight === undefined
-          ? 0
-          : checkedGapAfter(previousInlineRight, gapX, `inline gap before "${String(slot.id)}"`);
-      const slotBox = checkedBoxFromStart(slotStart, slot.width, `inline box for "${String(slot.id)}"`);
+      if (slotIndex > lastComputedSlot) continue;
+      const slotBox = checkedSpanAfter(
+        previousBox,
+        gapX,
+        slot.width,
+        `inline gap before "${String(slot.id)}"`,
+        `inline box for "${String(slot.id)}"`,
+      );
       if (!slot.virtual) {
         positions.set(slot.id, Object.freeze({ x: slotBox.center, y: layerBox.center }));
       }
-      previousInlineRight = slotBox.end;
+      previousBox = slotBox;
     }
-    previousLayerBottom = Math.max(layerBox.end, fixedLayerBottom);
+    previousLayer = fixedLayer ? furtherSpan(layerBox, fixedLayer) : layerBox;
   }
   return Object.freeze({ positions, truncated, virtualWaypointCount: waypointCounter });
 }

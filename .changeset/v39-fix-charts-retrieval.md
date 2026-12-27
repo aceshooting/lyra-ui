@@ -37,6 +37,6 @@
 - `lr-grounding-summary`: the claim activated last is marked as selected and shows all its citations and quotes, up to 500, instead of the first 20. It is no longer selected once it is not shown any more.
 - `lr-source-picker` and `lr-ingestion-queue`: color tokens set with `::part()` apply again.
 - Retrieval components: a `label` that holds only spaces keeps the default name.
-- `lr-graph` with `layout="layered"`: a free node is never placed on a fixed node whose coordinate is close to the largest safe integer. The layout refuses a coordinate that leaves no room, as it does for larger ones.
+- `lr-graph` with `layout="layered"`: a free node is never placed on a fixed node whose coordinate is close to the largest safe integer. The layout refuses a coordinate that leaves no room, as it does for larger ones. Nodes keep the whole gap where half a node is lost in rounding, and a graph of fixed nodes only is never refused for space that no free node needs.
 - `lr-knowledge-graph-explorer`: `revealSourceKey()` works when it is called before the source code has loaded, and yields to a search or type filter that changes meanwhile.
 - `lr-graph`: a `graphSource` assigned together with its own `sourcePageNumber` and `sourcePageSize` after the last source was cleared starts at that page, also before the source code has loaded.

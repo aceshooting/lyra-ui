@@ -203,6 +203,52 @@ it('never places a box on a fixed box whose edge is rounded away, on either axis
   }
 });
 
+it('keeps boxes apart where half a box rounds away', () => {
+  const MAX = Number.MAX_SAFE_INTEGER;
+  const place = (at: number, fixedSize: number, axis: 'x' | 'y') => layeredLayout({
+    nodes: [
+      { id: 'fixed', width: 0, height: 0, [axis === 'x' ? 'width' : 'height']: fixedSize },
+      { id: 'free', width: 0, height: 0, [axis === 'x' ? 'width' : 'height']: 1 },
+    ],
+    edges: axis === 'y' ? [{ source: 'fixed', target: 'free' }] : [],
+    options: { gapX: 0, gapY: 0, fixedPositions: new Map([['fixed', { x: 0, y: 0, [axis]: at }]]) },
+  }).positions.get('free')![axis];
+  for (const axis of ['x', 'y'] as const) {
+    expect(place(MAX - 200, 2, axis) - (MAX - 200), axis).to.be.at.least(2);
+    expect(() => place(MAX - 1, 0, axis), axis).to.throw(RangeError);
+  }
+  const small = layeredLayout({
+    nodes: [{ id: 'fixed', width: 0, height: 0 }, { id: 'free', width: 0, height: 0 }],
+    edges: [],
+    options: { gapX: 1e15, fixedPositions: new Map([['fixed', { x: 0.05, y: 0 }]]) },
+  }).positions.get('free')!.x;
+  expect(small - 1e15, 'a gap far larger than the coordinate').to.be.at.least(0.05);
+});
+
+it('returns fixed boxes at the limit when nothing else has to be placed there', () => {
+  const MAX = Number.MAX_SAFE_INTEGER;
+  const dot = (id: string) => ({ id, width: 0, height: 0 });
+  const run = (nodes: string[], edges: [string, string][], fixed: [string, number, number][]) => layeredLayout({
+    nodes: nodes.map(dot),
+    edges: edges.map(([source, target]) => ({ source, target })),
+    options: { fixedPositions: new Map(fixed.map(([id, x, y]) => [id, { x, y }])) },
+  }).positions;
+  const long = run(['a', 'b', 'c'], [['a', 'b'], ['b', 'c'], ['a', 'c']], [['a', MAX, 0], ['b', MAX, 100], ['c', MAX, 200]]);
+  expect([...long]).to.deep.equal([['a', { x: MAX, y: 0 }], ['b', { x: MAX, y: 100 }], ['c', { x: MAX, y: 200 }]]);
+  const low = run(['a', 'b'], [['a', 'b']], [['a', 0, MAX], ['b', 0, 0]]);
+  expect([...low]).to.deep.equal([['a', { x: 0, y: MAX }], ['b', { x: 0, y: 0 }]]);
+  expect(() => run(['a', 'b'], [['a', 'b']], [['a', 0, MAX]]), 'a free box below').to.throw(RangeError);
+});
+
+it('keeps the lane of a layer that holds only fixed boxes', () => {
+  const { positions } = layeredLayout({
+    nodes: ['a', 'b', 'c'].map((id) => ({ id, width: 0, height: 0 })),
+    edges: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }],
+    options: { fixedPositions: new Map([['a', { x: 0, y: 0 }], ['b', { x: 0, y: 5 }]]) },
+  });
+  expect(positions.get('c')!.y).to.equal(200);
+});
+
 it('advances later layer lanes past a fixed predecessor block extent', () => {
   const forty = (id: string) => ({ id, width: 40, height: 40 });
   const { positions } = layeredLayout({
@@ -332,6 +378,14 @@ it('rejects invalid numeric input before traversing graph edges', () => {
           ['fixed', { x: 0, y: Number.MAX_SAFE_INTEGER }],
         ]),
       },
+    }),
+  ).to.throw(RangeError, 'fixed block extent for "fixed"');
+  // The half height is lost in the sum, so only a rounded-up extent leaves the range.
+  expect(() =>
+    layeredLayout({
+      nodes: [{ id: 'fixed', width: 0, height: 0.5 }],
+      edges,
+      options: { fixedPositions: new Map([['fixed', { x: 0, y: Number.MAX_SAFE_INTEGER }]]) },
     }),
   ).to.throw(RangeError, 'fixed block extent for "fixed"');
 });
