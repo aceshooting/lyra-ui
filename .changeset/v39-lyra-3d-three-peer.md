@@ -11,7 +11,6 @@ Moved `three` (`>=0.188.0 <1`) from `dependencies` to an optional peer dependenc
 Also changed in `@aceshooting/lyra-3d/graph-gl2`:
 
 - **Breaking:** the class `Gl2LabelGrid` and the type `Gl2LabelCandidate` are no longer exported; they were internals of the label layout.
-- **Breaking:** `style` of `Gl2LabelDrawInput` is a `ResolvedLyra3dStyle`. Pass the result of `resolveLyra3dStyle()` from `@aceshooting/lyra-3d/core` to `Gl2LabelOverlay`.
 - **Breaking:** the wheel no longer zooms the graph by default. Pass `wheelZoom` to `createEngine()` or `createGraphGl2Engine()` (the new type `GraphGl2EngineOptions`); it receives the wheel event and returns true to zoom and keep the page from scrolling.
 - **Breaking:** `GraphGl2Data` has no `pinned` field, and of the layout options only `seed`. Pin nodes with `setPins()`.
 - **Breaking:** `GraphGl2Data` and `GraphGl2Appearance` have no `edgeLabels`, `withEdgeLabels`, `edgeLabelMinZoom`, `particlesPerEdge` and `particleSpeed` fields. This engine never drew edge labels or particles, so delete them; `@aceshooting/lyra-3d/graph` has the engine that does.
