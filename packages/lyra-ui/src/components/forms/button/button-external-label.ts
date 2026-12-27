@@ -55,120 +55,125 @@ interface ButtonLabelHost extends HTMLElement, ReactiveControllerHost {
 }
 
 class ButtonExternalLabelController implements ReactiveController {
-  private labels: HTMLLabelElement[] = [];
-  private associationSubscription?: ReturnType<typeof observeExternalLabelAssociations>;
-  private applied?: { target: HTMLElement; name: string };
-  private activating = false;
+  #labels: HTMLLabelElement[] = [];
+  #associationSubscription?: ReturnType<typeof observeExternalLabelAssociations>;
+  #applied?: { target: HTMLElement; name: string };
+  #activating = false;
 
   constructor(private readonly host: ButtonLabelHost) {}
 
   hostConnected(): void {
-    this.associationSubscription?.disconnect();
-    this.associationSubscription = observeExternalLabelAssociations(this.host, () => this.refresh());
-    if (this.host.hasUpdated) this.refresh();
+    this.#associationSubscription?.disconnect();
+    this.#associationSubscription = observeExternalLabelAssociations(this.host, () => this.#refresh());
+    if (this.host.hasUpdated) this.#refresh();
   }
 
   hostUpdated(): void {
-    this.refresh();
+    this.#refresh();
   }
 
   hostDisconnected(): void {
-    this.associationSubscription?.disconnect();
-    this.associationSubscription = undefined;
-    this.release();
-    for (const label of this.labels) label.removeEventListener('click', this.onLabelClick);
-    this.labels = [];
+    this.#associationSubscription?.disconnect();
+    this.#associationSubscription = undefined;
+    this.#release();
+    this.#replaceLabels([]);
   }
 
-  private refresh(): void {
+  #replaceLabels(labels: HTMLLabelElement[]): void {
+    for (const label of this.#labels) label.removeEventListener('click', this.#onLabelClick);
+    this.#labels = labels;
+    for (const label of labels) label.addEventListener('click', this.#onLabelClick);
+    if (labels.length && !actionableCheck) void loadActionableCheck();
+  }
+
+  #refresh(): void {
     const next = resolveExternalLabels(this.host);
-    if (next.length !== this.labels.length || next.some((label, index) => label !== this.labels[index])) {
-      for (const label of this.labels) label.removeEventListener('click', this.onLabelClick);
-      this.labels = next;
-      for (const label of this.labels) label.addEventListener('click', this.onLabelClick);
-      if (this.labels.length > 0 && !actionableCheck) void loadActionableCheck();
+    if (next.length !== this.#labels.length || next.some((label, index) => label !== this.#labels[index])) {
+      this.#replaceLabels(next);
     }
-    this.associationSubscription?.update(next);
+    this.#associationSubscription?.update(next);
     if (authoredButtonLabel(this.host.accessibleLabel) !== null) {
       // The host `aria-label` binding owns the attribute from here on. Forget the external name
       // without removing it: an author name equal to it is already the attribute's value, and
       // removing it would delete the author's name behind Lit's back.
-      this.applied = undefined;
+      this.#applied = undefined;
       return;
     }
-    if (this.labels.length === 0) {
-      this.release();
+    if (this.#labels.length === 0) {
+      this.#release();
       return;
     }
-    const name = resolveExternalLabelText(this.labels, this.host);
+    const name = resolveExternalLabelText(this.#labels, this.host);
     const target = this.host.renderRoot.querySelector<HTMLElement>('[part~="base"]');
     if (!target || !name) {
-      this.release();
+      this.#release();
       return;
     }
-    if (this.applied?.target !== target) this.release();
-    this.applied ??= {
+    if (this.#applied?.target !== target) this.#release();
+    this.#applied ??= {
       target,
       name,
     };
     if (target.getAttribute('aria-label') !== name) target.setAttribute('aria-label', name);
-    this.applied.name = name;
+    this.#applied.name = name;
   }
 
-  private release(): void {
-    const applied = this.applied;
-    this.applied = undefined;
+  #release(): void {
+    const applied = this.#applied;
+    this.#applied = undefined;
     if (!applied || applied.target.getAttribute('aria-label') !== applied.name) return;
     applied.target.removeAttribute('aria-label');
   }
 
-  private get barred(): boolean {
+  get #barred(): boolean {
     return this.host.effectiveDisabled || this.host.loading || this.host.matches(':disabled');
   }
 
-  private activateFromLabel(event: Event, label: HTMLLabelElement): void {
+  #activateFromLabel(event: Event, label: HTMLLabelElement): void {
     if (
       event.defaultPrevented ||
       !this.host.isConnected ||
-      this.barred ||
+      this.#barred ||
       !isCurrentlyAssociatedLabel(label, this.host)
     ) {
       return;
     }
-    this.activating = true;
+    this.#activating = true;
     try {
       this.host.focus();
       this.host.click();
     } finally {
-      this.activating = false;
+      this.#activating = false;
     }
   }
 
-  private readonly onLabelClick = (event: Event): void => {
-    if (this.activating || this.barred || event.composedPath().includes(this.host)) return;
+  readonly #onLabelClick = (event: Event): void => {
+    if (this.#activating || this.#barred) return;
+    const path = event.composedPath();
+    if (path.includes(this.host)) return;
     const label = event.currentTarget as HTMLLabelElement;
     // The native rule: a click on interactive content inside the label (a link, a nested control)
     // belongs to that content and does not activate the labelled control.
     const targets: Element[] = [];
-    for (const target of event.composedPath()) {
+    for (const target of path) {
       if (target === label) break;
       if ((target as Partial<Node>).nodeType === 1) targets.push(target as Element);
     }
     const check = actionableCheck;
     if (check && targets.some(check)) return;
     if (!isCurrentlyAssociatedLabel(label, this.host)) {
-      this.refresh();
+      this.#refresh();
       return;
     }
     if (!check && targets.length > 0) {
       void loadActionableCheck().then((loaded) => {
         if (targets.some(loaded ?? mayBeActionable)) return;
-        this.activateFromLabel(event, label);
+        this.#activateFromLabel(event, label);
       });
       return;
     }
     queueMicrotask(() => {
-      this.activateFromLabel(event, label);
+      this.#activateFromLabel(event, label);
     });
   };
 }

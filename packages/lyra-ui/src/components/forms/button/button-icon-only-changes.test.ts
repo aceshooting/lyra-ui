@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { inNewPage } from '../../../../test/new-page.js';
 import '../../lr-button.js';
 import type { LyraButton } from '../../lr-button.js';
 
@@ -39,6 +40,43 @@ describe('lr-button whose content or description changes after it rendered', () 
     await waitUntil(() => !described(buttons[0]!), 'no longer described');
     buttons[1]!.remove();
     expect(described(buttons[1]!), 'released with the page').to.equal(false);
+  });
+
+  it('finishes both icon and description work for live buttons when a waiting button was collected', async () => {
+    const result = await inNewPage<boolean[]>(`
+      // Simulate collection without relying on the browser to run its garbage collector.
+      let collected;
+      globalThis.WeakRef = class extends WeakRef {
+        deref() {
+          const value = super.deref();
+          return value === collected ? undefined : value;
+        }
+      };
+      await load('components/lr-button.ts');
+      const help = document.createElement('p');
+      help.id = 'help';
+      help.textContent = 'Save the draft';
+      document.body.append(help);
+      const [first, second] = [1, 2].map(() => {
+        const button = document.createElement('lr-button');
+        button.setAttribute('aria-label', 'Save');
+        button.setAttribute('aria-describedby', 'help');
+        button.innerHTML = '<svg width="16" height="16"></svg>';
+        document.body.append(button);
+        return button;
+      });
+      const ready = Promise.all([first.updateComplete, second.updateComplete]);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const icon = button => button.matches(':state(icon-button)');
+      const before = icon(second);
+      collected = first;
+      releaseChunk();
+      await ready;
+      const base = second.shadowRoot.querySelector('[part~="base"]');
+      const described = Boolean(base.ariaDescribedByElements?.length || base.getAttribute('aria-describedby'));
+      return [before, icon(first), icon(second), described];
+    `, { held: { path: 'components/forms/button/button-extras-runtime', fails: false } });
+    expect(result).to.deep.equal([false, false, true, true]);
   });
 
   it('publishes the icon-button state on every icon button, whenever it mounts', async () => {

@@ -1,3 +1,4 @@
+import { WeakList } from '../../../internal/weak-list.js';
 import { FormControlCoreController, reflectFormName } from '../../../internal/form-control-controller-core.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -54,38 +55,20 @@ let internalsCaptureInstalled = false;
 
 type ButtonExtras = typeof import('./button-extras-runtime.js')['_be'];
 let buttonExtras: ButtonExtras | undefined;
-let buttonExtrasLoad: Promise<ButtonExtras | undefined> | undefined;
-let pendingButtonExtras: Set<() => void> | undefined;
+let buttonExtrasLoad: Promise<void> | undefined;
+let pendingButtonExtras: WeakList<LyraButton> | undefined;
 
-function loadButtonExtras(onReady?: () => void): Promise<ButtonExtras | undefined> {
-  if (onReady) (pendingButtonExtras ??= new Set()).add(onReady);
-  const settle = (): void => {
-    const callbacks = [...pendingButtonExtras ?? []];
-    pendingButtonExtras = undefined;
-    for (const callback of callbacks) callback();
-  };
-  buttonExtrasLoad ??= import('./button-extras-runtime.js').then(
-    (mod) => {
-      buttonExtras = mod._be;
-      settle();
-      return buttonExtras;
-    },
-    () => {
-      buttonExtrasLoad = undefined;
-      // Without the extras each callback only lets its button ask again, and no removed button is kept.
-      settle();
-      return undefined;
-    },
-  );
-  return buttonExtrasLoad;
+// An update waiting for the import must not keep an abandoned document alive either.
+async function afterButtonExtras(ref: WeakRef<LyraButton>, result: boolean): Promise<boolean> {
+  await buttonExtrasLoad;
+  const host = ref.deref();
+  return host?.isUpdatePending ? host.updateComplete : result;
 }
 
 /** @internal */
 function hasDefaultSlotElementChild(host: Element): boolean {
-  const childElements = (host as unknown as { children?: HTMLCollection }).children;
-  if (!childElements || childElements.length === 0) return false;
-  for (let index = 0; index < childElements.length; index += 1) {
-    if (!attributeOf(childElements[index]!, 'slot')) return true;
+  for (const child of host.children ?? []) {
+    if (!attributeOf(child, 'slot')) return true;
   }
   return false;
 }
@@ -435,45 +418,43 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
   };
 
-  private _fieldsetDisabled = false;
-  private _disabled = false;
-  private _name = '';
-  private _value = '';
-  private _required = false;
-  private _variant: LyraVariant = 'neutral';
-  private _type: ButtonType = 'button';
-  private lastButtonStateKey = -1;
-  private lastValidityKey = -1;
-  private _baseEl?: HTMLButtonElement | HTMLAnchorElement;
-  private _labelEl?: HTMLElement;
-  private loadingFocus?: 'authored' | 'temporary';
-  private implicitForm: HTMLFormElement | null = null;
-  private externalDescriptionLease?: NativeControlDescriptionLease;
-  private descriptionQueued = false;
-  private iconOnlyQueued = false;
-  private ariaControlsSynced = false;
+  #fieldsetDisabled = false;
+  #disabled = false;
+  #name = '';
+  #value = '';
+  #required = false;
+  #variant: LyraVariant = 'neutral';
+  #type: ButtonType = 'button';
+  #lastButtonStateKey = -1;
+  #lastValidityKey = -1;
+  #cachedBase?: HTMLButtonElement | HTMLAnchorElement;
+  #cachedLabel?: HTMLElement;
+  #loadingFocus?: 'authored' | 'temporary';
+  #implicitForm: HTMLFormElement | null = null;
+  #externalDescriptionLease?: NativeControlDescriptionLease;
+  #ariaControlsSynced = false;
   private internals: ElementInternals;
-  private validityController: FormControlCoreController;
+  #validityController: FormControlCoreController;
   /** Consumer validity retained while a non-action mode is barred from validation. */
-  private customValidityMessage = '';
+  #customValidityMessage = '';
   /** Consumer-supplied validation message reflected through `custom-error`.
    * @default null */
   declare customError: string | null;
 
   get disabled(): boolean {
-    return this._disabled;
+    return this.#disabled;
   }
   set disabled(next: boolean) {
-    const old = this._disabled;
+    const old = this.#disabled;
     const normalized = Boolean(next);
     const hasAttr = this.hasAttribute('disabled');
     if (normalized === old && hasAttr === normalized) return;
-    this._disabled = normalized;
+    this.#disabled = normalized;
     if (hasAttr !== normalized) this.toggleAttribute('disabled', normalized);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
+    this.#fieldsetDisabled =
+      this.#validityController?.fieldsetDisabled(this.#fieldsetDisabled) ?? this.#fieldsetDisabled;
     this.requestUpdate('disabled', old);
-    this.syncValidityAndStates();
+    this.#syncValidityAndStates();
   }
 
   /** Submitted as a `name`/`value` pair with the form data, but only while this button is the
@@ -485,18 +466,18 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  rename must be visible to a `form.requestSubmit()` in the same tick — including this
    *  component's own, when a consumer renames the button from the click handler that submits. */
   get name(): string {
-    return this._name;
+    return this.#name;
   }
   set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
+    const old = this.#name;
+    this.#name = next ?? '';
+    reflectFormName(this, this.#name);
     this.requestUpdate('name', old);
   }
 
   /** Whether the button is disabled explicitly or by an ancestor fieldset. */
   get effectiveDisabled(): boolean {
-    return this._disabled || this._fieldsetDisabled;
+    return this.#disabled || this.#fieldsetDisabled;
   }
 
   /** Browser-resolved form owner; assigning an ID, form element, or `null` updates `form`. */
@@ -514,19 +495,19 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       internalsCaptureInstalled = true;
       installFormControlInternalsCapture();
     }
-    this.validityController = new FormControlCoreController(this, {
+    this.#validityController = new FormControlCoreController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
       // A failed form submission or `form.reportValidity()` is the user's attempt too.
-      interacted: () => this.markValidityInteracted(),
-      customError: () => this.customValidityMessage,
+      interacted: () => this.#markValidityInteracted(),
+      customError: () => this.#customValidityMessage,
       // Loading disables the rendered control, so it is part of the published state.
-      disabledState: () => this.actionBarred,
+      disabledState: () => this.#actionBarred,
     });
-    this.internals = this.validityController.formInternals;
+    this.internals = this.#validityController.formInternals;
     // ElementInternals starts valid and non-barred, so seeding the initial state avoids redundant
     // setValidity({}) / matches(':disabled') work during plain button construction.
-    this.lastValidityKey = 0;
-    this.syncButtonStates(false, false, false);
+    this.#lastValidityKey = 0;
+    this.#syncButtonStates(false, false, false);
   }
 
   /** Accessible name forwarded to the internal native button or anchor. Bound to the host's
@@ -567,11 +548,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    * @default neutral */
   @property({ reflect: true })
   get variant(): ButtonVariant {
-    return this._variant;
+    return this.#variant;
   }
   set variant(next: ButtonVariant) {
     const normalized = effectiveSemanticVariant(next);
-    this._variant = normalized;
+    this.#variant = normalized;
     if (next === 'text') this.appearance = 'plain';
     // When an alias or unsupported attribute arrives while `variant` already holds the same
     // canonical token, Lit sees no property change and skips reflection; schedule an update so
@@ -648,11 +629,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    */
   @property({ converter: { fromAttribute: (value: string | null) => BUTTON_TYPE.normalize(value?.toLowerCase()) } })
   get type(): ButtonType {
-    return this._type;
+    return this.#type;
   }
   set type(next: ButtonType) {
-    const old = this._type;
-    this._type = BUTTON_TYPE.normalize(typeof next === 'string' ? next.toLowerCase() : next);
+    const old = this.#type;
+    this.#type = BUTTON_TYPE.normalize(typeof next === 'string' ? next.toLowerCase() : next);
     this.requestUpdate('type', old);
   }
   /** The value submitted alongside `name`. Meaningful only together with a `name`, matching a
@@ -661,22 +642,22 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    */
   @property({ reflect: true, useDefault: true, converter: omittedEmptyStringConverter })
   get value(): string {
-    return this._value;
+    return this.#value;
   }
   set value(next: string) {
-    this._value = next ?? '';
-    this.updateValidity();
+    this.#value = next ?? '';
+    this.#updateValidity();
   }
   /** Whether a non-empty submitter value is required. This adds the Web Awesome form-control
    *  contract without making an ordinary optional action button contribute persistent form data.
    * @default false */
   @property({ type: Boolean, reflect: true })
   get required(): boolean {
-    return this._required;
+    return this.#required;
   }
   set required(next: boolean) {
-    this._required = Boolean(next);
-    this.updateValidity();
+    this.#required = Boolean(next);
+    this.#updateValidity();
   }
   /** Overrides the form owner's `action` for the submission this button triggers. Unset by
    *  default, leaving the form's own `action` in place. Empty string `""`, relative URLs, `http:`
@@ -735,7 +716,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  link -- a real behavior change well beyond parity. */
   @property() rel?: string;
 
-  private linkHrefCache?: { href: string | undefined; download: boolean; resolved: string | null };
+  #linkHrefCache?: { href: string | undefined; download: boolean; resolved: string | null };
 
   /** The safe URL the root renders as a link, or `null` for `<button>` mode. Derived from the
    *  properties rather than the rendered root, so every mode check agrees before the first render
@@ -743,36 +724,33 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  navigation sink into a resource sink, and the two carry different allowlists --
    *  `mailto:`/`tel:`/`sms:` are legitimate destinations but name no retrievable bytes. Presence is
    *  deliberate: native `download=""` still selects the stricter resource URL policy. */
-  private get resolvedHref(): string | null {
+  get #resolvedHref(): string | null {
+    if (!this.href) return null;
     // A removed `download` attribute reads back as null: no download.
     const download = this.download != null;
-    const cached = this.linkHrefCache;
+    const cached = this.#linkHrefCache;
     if (cached && cached.href === this.href && cached.download === download) return cached.resolved;
     const resolved = download ? safeDownloadHref(this.href) : safeActionLinkHref(this.href);
-    this.linkHrefCache = { href: this.href, download, resolved };
+    this.#linkHrefCache = { href: this.href, download, resolved };
     return resolved;
   }
 
   /** Resolved `rel` for the rendered anchor: author tokens minus `opener`, plus the
    *  `noopener noreferrer` guard whenever `target` is set. `undefined` when nothing remains, so the
    *  attribute is omitted rather than rendered empty. */
-  private get resolvedRel(): string | undefined {
+  get #resolvedRel(): string | undefined {
     return resolveGuardedRel(this.rel, this.target);
   }
   /** Native anchor `download` attribute, used only while `href` resolves to a link. Ignored in
    *  `<button>` mode. */
   @property() download?: string;
 
-  /** Link mode follows `href`/`download` (see `resolvedHref`), so validation and `:state(link)`
+  /** Link mode follows `href`/`download` (see `#resolvedHref`), so validation and `:state(link)`
    *  change in the same task as either property, not one render later. Lit's property setters
    *  route every write through `requestUpdate()`, which keeps both properties plain fields. */
   override requestUpdate(...args: Parameters<LyraFormControlElement['requestUpdate']>): void {
     super.requestUpdate(...args);
-    if (args[0] === 'href' || args[0] === 'download') this.syncLinkMode();
-  }
-
-  private syncLinkMode(): void {
-    this.syncValidityAndStates();
+    if (args[0] === 'href' || args[0] === 'download') this.#syncValidityAndStates();
   }
 
   /** The content in each pair of leading/trailing slots. Drives `?hidden` on the adornment
@@ -785,89 +763,60 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** Whether the default slot's visible content is a single icon-like element (see
    *  `hasIconOnlyDefaultContent()`). Seeded synchronously in `willUpdate` before the first paint,
    *  then kept current by the default slot's own `slotchange` for a DOM mutation AND by
-   *  `iconOnlyObserver` below for a CSS-only visibility flip (a container/media query hiding or
+   *  `#iconOnlyObserver` below for a CSS-only visibility flip (a container/media query hiding or
    *  revealing a slotted label) that mutates no DOM at all and so fires no `slotchange`. */
   @state() private isIconButton = false;
 
   /** Re-evaluates `isIconButton` when CSS alone hides or shows the slotted label (see
    *  `IconOnlyLabelObserver`). Lazily instantiated once the default slot carries an element child. */
-  private iconOnlyObserver?: IconOnlyLabelObserver;
-
-  private ensureIconOnlyObserver(extras: ButtonExtras): IconOnlyLabelObserver {
-    return (this.iconOnlyObserver ??= new extras[2](
-      this,
-      () => this.labelEl,
-      () => this.isIconButton,
-      (next) => {
-        this.setIconButton(next);
-      },
-    ));
-  }
+  #iconOnlyObserver?: IconOnlyLabelObserver;
 
   /** The documented `icon-button` state follows the flag wherever it changes. */
-  private setIconButton(next: boolean): void {
+  #setIconButton(next: boolean): void {
     if (next === this.isIconButton) return;
     this.isIconButton = next;
-    this.syncButtonStates();
+    this.#syncButtonStates();
   }
 
-  private syncIconOnlyState(armAfterLoad = false): void {
+  // Seed before the label exists. A slot change needs a fresh sample, while an ordinary
+  // render only needs to attach the observer to the current label.
+  #syncIconOnlyState(mode: 'seed' | 'refresh' | 'arm'): void {
+    if (mode === 'arm' && !this.isConnected) return;
     if (!hasDefaultSlotElementChild(this)) {
-      this.setIconButton(false);
-      this.iconOnlyObserver?.disarm();
+      if (mode !== 'arm') this.#setIconButton(false);
+      this.#iconOnlyObserver?.disarm();
       return;
     }
-    if (buttonExtras) {
-      this.setIconButton(buttonExtras[1](this));
-      if (armAfterLoad && this.isConnected && this.labelEl) {
-        this.ensureIconOnlyObserver(buttonExtras).arm();
-      }
+    if (!buttonExtras) {
+      this.#requestExtras();
       return;
     }
-    if (this.iconOnlyQueued) return;
-    this.iconOnlyQueued = true;
-    this.buttonExtrasRequested = true;
-    void loadButtonExtras(() => {
-      this.iconOnlyQueued = false;
-      if (!buttonExtras || !this.isConnected) return;
-      this.updateBrowserDerivedState(() => {
-        this.setIconButton(hasDefaultSlotElementChild(this) && buttonExtras![1](this));
-        if (hasDefaultSlotElementChild(this) && this.labelEl) {
-          this.ensureIconOnlyObserver(buttonExtras!).arm();
-        }
-      });
-    });
-  }
-
-  private armIconOnlyObserver(): void {
-    if (!this.isConnected) return;
-    if (!hasDefaultSlotElementChild(this)) {
-      this.iconOnlyObserver?.disarm();
-      return;
-    }
-    if (!this.labelEl) return;
-    if (buttonExtras) {
-      this.ensureIconOnlyObserver(buttonExtras).arm();
-      return;
-    }
-    this.syncIconOnlyState(true);
+    if (mode !== 'arm') this.#setIconButton(buttonExtras[1](this));
+    if (mode === 'seed' || !this.isConnected || !this.#labelEl) return;
+    this.#iconOnlyObserver ??= new buttonExtras[2](
+      this,
+      () => this.#labelEl,
+      () => this.isIconButton,
+      (next) => this.#setIconButton(next),
+    );
+    this.#iconOnlyObserver.arm();
   }
 
   // Matches either root: the native `<button>` (default) or the `<a>` rendered in anchor mode, so
   // `click()`/`focus()`/`blur()` work in both. Cached and revalidated via `renderRoot.contains()`
   // when link mode swaps `<button>` and `<a>`.
-  private get baseEl(): HTMLButtonElement | HTMLAnchorElement | undefined {
-    const cached = this._baseEl;
+  get #baseEl(): HTMLButtonElement | HTMLAnchorElement | undefined {
+    const cached = this.#cachedBase;
     if (cached && this.renderRoot?.contains(cached)) return cached;
-    return (this._baseEl = this.renderRoot?.querySelector<HTMLButtonElement | HTMLAnchorElement>('[part~="base"]') ?? undefined);
+    return (this.#cachedBase = this.renderRoot?.querySelector<HTMLButtonElement | HTMLAnchorElement>('[part~="base"]') ?? undefined);
   }
 
   // The default-slot label wrapper -- see IconOnlyLabelObserver for why this, and not baseEl
   // or the host itself, is the element the resize observer watches.
-  private get labelEl(): HTMLElement | undefined {
-    const cached = this._labelEl;
+  get #labelEl(): HTMLElement | undefined {
+    const cached = this.#cachedLabel;
     if (cached && this.renderRoot?.contains(cached)) return cached;
-    return (this._labelEl = this.renderRoot?.querySelector<HTMLElement>('[part="label"]') ?? undefined);
+    return (this.#cachedLabel = this.renderRoot?.querySelector<HTMLElement>('[part="label"]') ?? undefined);
   }
 
   /** Activates the internal base element. In `<button>` mode this also runs the component's
@@ -875,42 +824,42 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  navigation (the anchor has no `@click` handler of its own). Disabled and loading buttons
    *  remain inert in both modes. */
   override click(): void {
-    if (this.actionBarred || deferClick(this)) return;
-    this.baseEl?.click();
+    if (this.#actionBarred || deferClick(this)) return;
+    this.#baseEl?.click();
   }
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!this.actionBarred) this.baseEl?.focus(options);
+    if (!this.#actionBarred) this.#baseEl?.focus(options);
   }
 
   /** Disabled, loading, or disabled by an ancestor `<fieldset>` in this very task: the UA's
    *  synchronous `:disabled` cascade leads `formDisabledCallback()` and this button's next render,
    *  so the rendered native control may still read as enabled. */
-  private get actionBarred(): boolean {
+  get #actionBarred(): boolean {
     return this.effectiveDisabled || this.loading ||
       (this.parentNode !== null && typeof this.matches === 'function' && this.matches(':disabled'));
   }
 
   override blur(): void {
-    this.baseEl?.blur();
+    this.#baseEl?.blur();
   }
 
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
-    return this.baseEl ?? null;
+    return this.#baseEl ?? null;
   }
 
   checkValidity(): boolean {
-    return this.validityController.checkValidity();
+    return this.#validityController.checkValidity();
   }
 
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
+    this.#validityController.syncConstraints();
     // A barred button (disabled, loading or a link) is not validated, so reporting is no attempt.
-    if (!this.isValidationBarred) this.validityInteracted = true;
+    if (!this.#isValidationBarred) this.#validityInteracted = true;
     const valid = this.internals.reportValidity();
-    this.syncButtonStates();
+    this.#syncButtonStates();
     return valid;
   }
 
@@ -918,26 +867,26 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `custom-error` reflection and its update are owned by the form-control controller, which wraps
    *  this method together with the `customError` property. */
   setCustomValidity(message: string): void {
-    this.customValidityMessage = message;
-    this.lastValidityKey = -1;
-    this.validityController.setCustomValidity(
-      this.isValidationBarred ? '' : message
+    this.#customValidityMessage = message;
+    this.#lastValidityKey = -1;
+    this.#validityController.setCustomValidity(
+      this.#isValidationBarred ? '' : message
     );
-    this.syncButtonStates();
+    this.#syncButtonStates();
   }
 
   /** Clears consumer custom validity and republishes the current intrinsic constraint. */
   resetValidity(): void {
-    this.customValidityMessage = '';
-    this.lastValidityKey = -1;
-    this.validityController.setCustomValidity('');
-    this.syncValidityAndStates();
+    this.#customValidityMessage = '';
+    this.#lastValidityKey = -1;
+    this.#validityController.setCustomValidity('');
+    this.#syncValidityAndStates();
   }
 
   /** A form reset makes the button pristine again: the `user-valid`/`user-invalid` states clear. */
   formResetCallback(): void {
-    this.validityInteracted = false;
-    this.syncButtonStates();
+    this.#validityInteracted = false;
+    this.#syncButtonStates();
   }
 
   /** Restores the submitter value used by session history/autofill without making it a persistent
@@ -951,25 +900,25 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   /** While this is the form's default button, Enter in a native text field submits through it. */
-  private syncImplicitSubmission(form: HTMLFormElement | null = this.getForm()): void {
+  #syncImplicitSubmission(form: HTMLFormElement | null = this.getForm()): void {
     const next = this.type === 'submit' && this.isConnected ? form : null;
-    if (next === this.implicitForm) return;
-    if (this.implicitForm) {
-      EventTarget.prototype.removeEventListener.call(this.implicitForm, 'keydown', this.onFormKeyDown as EventListener);
+    if (next === this.#implicitForm) return;
+    if (this.#implicitForm) {
+      EventTarget.prototype.removeEventListener.call(this.#implicitForm, 'keydown', this.#onFormKeyDown as EventListener);
     }
-    this.implicitForm = next;
+    this.#implicitForm = next;
     if (next) {
-      EventTarget.prototype.addEventListener.call(next, 'keydown', this.onFormKeyDown as EventListener);
+      EventTarget.prototype.addEventListener.call(next, 'keydown', this.#onFormKeyDown as EventListener);
     }
   }
 
   /** Re-arms the default-button Enter handling when the form owner changes. */
   formAssociatedCallback(form: HTMLFormElement | null): void {
-    this.syncImplicitSubmission(form);
+    this.#syncImplicitSubmission(form);
   }
 
-  private onFormKeyDown = (event: KeyboardEvent): void => {
-    const form = this.implicitForm;
+  #onFormKeyDown = (event: KeyboardEvent): void => {
+    const form = this.#implicitForm;
     if (
       !form ||
       event.key !== 'Enter' ||
@@ -980,7 +929,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       event.shiftKey ||
       event.isComposing ||
       event.keyCode === 229 ||
-      this.resolvedHref !== null
+      this.#resolvedHref !== null
     ) return;
     // Decided at once: unless the key is claimed here, the browser submits a one-field form itself,
     // without this button.
@@ -990,25 +939,23 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       Array.prototype.find.call(formElementsOf(form), (el: { type?: unknown }) => el.type === 'submit') !== this
     ) return;
     event.preventDefault();
-    if (!this.actionBarred) this.click();
+    if (!this.#actionBarred) this.click();
   };
 
   /** Runs the form action after every listener on the composed click path had its veto turn. */
-  private runClickDefaultAction(): void {
-    if (this.type === 'submit') {
-      const form = this.getForm();
-      if (!form) return;
-      if (this.hasSubmitterOverrides) this.submitAsNamedSubmitter(form);
+  #runClickDefaultAction(): void {
+    const form = this.getForm();
+    if (!form) return;
+    if (this.type === 'reset') resetForm(form);
+    else if (this.type === 'submit') {
+      if (this.#hasSubmitterOverrides) this.#submitAsNamedSubmitter(form);
       else requestFormSubmit(form);
-    } else if (this.type === 'reset') {
-      const form = this.getForm();
-      if (form) resetForm(form);
     }
   }
 
-  private onClick = (event: MouseEvent): void => {
+  #onClick = (event: MouseEvent): void => {
     // Only an activation that can act counts; a barred or link-mode click is not an attempt.
-    if (!this.actionBarred && this.resolvedHref === null) this.markValidityInteracted();
+    if (!this.#isValidationBarred) this.#markValidityInteracted();
     if (this.type !== 'submit' && this.type !== 'reset') return;
     const ownerWindow = this.ownerDocument.defaultView;
     let settled = false;
@@ -1019,9 +966,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       // Click listeners ran in between: one that disabled this button (or its fieldset), detached
       // it, or switched it to link mode cancelled the form action. `type` and the form owner are
       // read live by the action itself, as a native button reads them at activation.
-      if (event.defaultPrevented || this.actionBarred || !this.isConnected || this.resolvedHref !== null)
-        return;
-      this.runClickDefaultAction();
+      if (event.defaultPrevented || !this.isConnected || this.#isValidationBarred) return;
+      this.#runClickDefaultAction();
     };
     const finishAtWindow = (candidate: MouseEvent): void => {
       if (candidate === event) finish();
@@ -1039,15 +985,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** A disabled or loading link renders no `href` and no `tabindex`, so it is neither focusable nor
    *  activatable; its click must not reach host listeners either, matching a disabled native
    *  button, which dispatches none. */
-  private onLinkClick = (event: MouseEvent): void => {
-    if (!this.actionBarred) return;
+  #onLinkClick = (event: MouseEvent): void => {
+    if (!this.#actionBarred) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
 
-  private onFocusChange = (event: FocusEvent): void => {
+  #onFocusChange = (event: FocusEvent): void => {
     // The rendered control stays focusable until the render that disables it.
-    if (event.type === 'focus' && this.actionBarred) {
+    if (event.type === 'focus' && this.#actionBarred) {
       event.stopPropagation();
       return;
     }
@@ -1057,7 +1003,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** Whether anything about this button changes the submission itself, rather than merely
    *  triggering it. Only then is the transient native submitter worth creating: with none of these
    *  set, a plain `requestSubmit()` keeps `SubmitEvent.submitter` `null` as before. */
-  private get hasSubmitterOverrides(): boolean {
+  get #hasSubmitterOverrides(): boolean {
     return (
       Boolean(this.name || this.value || this.formNoValidate) ||
       this.formAction !== undefined ||
@@ -1079,7 +1025,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    * position a native submit button would, and removed in a `finally` so a throwing or
    * validation-blocked submission can't leave it behind.
    */
-  private submitAsNamedSubmitter(form: HTMLFormElement): void {
+  #submitAsNamedSubmitter(form: HTMLFormElement): void {
     let resolvedFormAction: string | undefined;
     if (this.formAction !== undefined) {
       if (this.formAction === '') {
@@ -1126,28 +1072,28 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    * mirrors `<lr-checkbox>`'s/`<lr-switch>`'s identical `_fieldsetDisabled` pattern.
    */
   formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+    if (this.#validityController?.reflectingDisabled) return;
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    this.#fieldsetDisabled = disabled;
     if (wasDisabled === this.effectiveDisabled) return;
-    this.syncValidityAndStates();
+    this.#syncValidityAndStates();
     this.requestUpdate();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncDescribedByElements();
-    this.syncImplicitSubmission();
+    if (this.hasUpdated) this.#syncDescribedByElements();
+    this.#syncImplicitSubmission();
     if (
       this.hasUpdated ||
-      this._disabled ||
-      this._fieldsetDisabled ||
+      this.#disabled ||
+      this.#fieldsetDisabled ||
       this.loading ||
       this.href ||
       this.required ||
-      this.customValidityMessage
+      this.#customValidityMessage
     ) {
-      this.syncValidityAndStates();
+      this.#syncValidityAndStates();
     }
     // `disconnectedCallback` tears the observer down, and a reconnect (drag-drop reparent, a
     // repeat() re-key, a tab panel detaching/reattaching) fires no property change and therefore no
@@ -1155,50 +1101,66 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     // property happens to change. `labelEl` already exists on a reconnect (the shadow tree survives
     // disconnect); on the very first connect it does not yet, so this is a no-op until `updated()`
     // arms it after the first render -- mirrors textarea.class.ts's identical reconnect handling.
-    if (this.hasUpdated) this.armIconOnlyObserver();
+    if (this.hasUpdated) this.#syncIconOnlyState('arm');
   }
 
   override disconnectedCallback(): void {
-    this.releaseExternalDescription();
-    this.syncImplicitSubmission(null);
-    this.iconOnlyObserver?.disarm();
-    if (this.loadingFocus === 'temporary' && this.getAttribute('tabindex') === '-1') {
-      this.removeAttribute('tabindex');
-    }
-    this.loadingFocus = undefined;
+    this.#releaseExternalDescription();
+    this.#syncImplicitSubmission(null);
+    this.#iconOnlyObserver?.disarm();
+    this.#clearLoadingFocus();
     super.disconnectedCallback();
   }
 
-  private buttonExtrasRequested = false;
+  #clearLoadingFocus(): void {
+    if (this.#loadingFocus === 'temporary' && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
+    this.#loadingFocus = undefined;
+  }
+
+  #buttonExtrasRequested = false;
+
+  // One entry even if both the icon and the description need the same import.
+  #requestExtras(): void {
+    this.#buttonExtrasRequested = true;
+    (pendingButtonExtras ??= new WeakList()).add(this);
+    buttonExtrasLoad ??= import('./button-extras-runtime.js').then(
+      (mod) => LyraButton.#settleExtras(mod._be),
+      () => LyraButton.#settleExtras(),
+    );
+  }
+
+  static #settleExtras(extras?: ButtonExtras): void {
+    const waiting = pendingButtonExtras!;
+    pendingButtonExtras = undefined;
+    buttonExtrasLoad = undefined;
+    buttonExtras = extras;
+    if (!extras) return;
+    for (const host of waiting.items()) {
+      if (!host.isConnected) continue;
+      host.updateBrowserDerivedState(() => host.#syncIconOnlyState('refresh'));
+      if (host.#baseEl && !host.#externalDescriptionLease) host.#syncDescribedByElements();
+    }
+  }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    if (
-      buttonExtras ||
-      (!this.buttonExtrasRequested &&
-        !this.needsExternalDescription() &&
-        !hasDefaultSlotElementChild(this))
-    ) {
-      return super.getUpdateComplete();
+    const rendered = super.getUpdateComplete();
+    if (buttonExtras || (!this.#buttonExtrasRequested && !this.#needsExternalDescription() && !hasDefaultSlotElementChild(this))) {
+      return rendered;
     }
-    return super.getUpdateComplete().then(async (result) => {
-      if (this.buttonExtrasRequested && !buttonExtras && buttonExtrasLoad) {
-        await buttonExtrasLoad;
-        if (this.isUpdatePending) return super.getUpdateComplete();
-      }
-      return result;
-    });
+    return rendered.then((result) => this.#buttonExtrasRequested && buttonExtrasLoad
+      ? afterButtonExtras(new WeakRef(this), result) : result);
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.releaseExternalDescription();
-    if (this.isConnected && this.hasUpdated) this.syncDescribedByElements();
+    this.#releaseExternalDescription();
+    if (this.isConnected && this.hasUpdated) this.#syncDescribedByElements();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasAttribute('variant') && this.getAttribute('variant') !== this._variant) {
-      this.setAttribute('variant', this._variant);
+    if (this.hasAttribute('variant') && this.getAttribute('variant') !== this.#variant) {
+      this.setAttribute('variant', this.#variant);
     }
     // `caret` reflects only through its own setter, so clearing `withCaret` (property or
     // `with-caret` attribute) would leave an authored `caret` attribute claiming the chevron.
@@ -1209,9 +1171,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     // focus to <body>; park it on the host until the button is enabled again.
     if (changed.has('loading') && this.loading) {
       const focusedControl = shadowFocusTarget(this);
-      if (focusedControl !== null && focusedControl === this.baseEl) {
-        this.loadingFocus = this.hasAttribute('tabindex') ? 'authored' : 'temporary';
-        if (this.loadingFocus === 'temporary') this.tabIndex = -1;
+      if (focusedControl !== null && focusedControl === this.#baseEl) {
+        this.#loadingFocus = this.hasAttribute('tabindex') ? 'authored' : 'temporary';
+        if (this.#loadingFocus === 'temporary') this.tabIndex = -1;
         HTMLElement.prototype.focus.call(this, { preventScroll: true });
       }
     }
@@ -1225,15 +1187,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       // handed no children at all) has been reproduced, so the hydrating client's first render
       // matches the server's markup instead of tearing it down.
       this.seedFirstRenderState(() => {
-        this.syncAdornmentSlots();
-        this.syncIconOnlyState();
+        this.#syncAdornmentSlots();
+        this.#syncIconOnlyState('seed');
       });
     }
   }
 
-  private syncAdornmentSlots(): void {
-    const collection = (this as unknown as { children?: HTMLCollection }).children;
-    if (!collection || collection.length === 0) {
+  #syncAdornmentSlots(): void {
+    const collection = this.children;
+    if (!collection?.length) {
       this.startAdornment = undefined;
       this.endAdornment = undefined;
       return;
@@ -1255,120 +1217,115 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.endAdornment = kind('end', 'suffix');
   }
 
-  private onSlotChange = (event: Event): void => {
+  #onSlotChange = (event: Event): void => {
     const slot = event.target as HTMLSlotElement | null;
     if (!slot || slot.localName !== 'slot') return;
     // The name of a slot that a wrapper forwards does not tell which slot of the button it fills.
     const forwarded = slot.getRootNode() !== this.renderRoot;
-    if (forwarded || slot.name) this.syncAdornmentSlots();
-    if (forwarded || !slot.name) {
-      const previous = this.isIconButton;
-      this.syncIconOnlyState(true);
-      if (this.isIconButton !== previous) this.syncButtonStates();
-    }
+    if (forwarded || slot.name) this.#syncAdornmentSlots();
+    if (forwarded || !slot.name) this.#syncIconOnlyState('refresh');
   };
 
   /** Whether the label takes the row's slack so a trailing affordance stays pinned to the trailing
    *  content edge. Exactly the caret and the `end`/`suffix` adornment qualify: both read as
    *  detached glyphs when they float mid-row. A plain button (or one with only a `start`
    *  adornment) centres its content instead. */
-  private get labelGrows(): boolean {
+  get #labelGrows(): boolean {
     return this.withCaret || !!this.endAdornment || this.withEnd;
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('type')) this.syncImplicitSubmission();
-    if (changed.has('loading') && !this.loading && this.loadingFocus) {
+    if (changed.has('type')) this.#syncImplicitSubmission();
+    if (changed.has('loading') && !this.loading && this.#loadingFocus) {
       const parked = deepActiveElementIn(this.getRootNode() as Document | ShadowRoot) === this;
-      if (this.loadingFocus === 'temporary' && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
-      this.loadingFocus = undefined;
+      this.#clearLoadingFocus();
       // A button disabled while loading stays unfocusable, like a native button disabled under focus.
-      if (parked && !this.actionBarred) this.baseEl?.focus({ preventScroll: true });
+      if (parked && !this.#actionBarred) this.#baseEl?.focus({ preventScroll: true });
     }
-    if (this.triggerControls !== null || this.ariaControlsSynced) {
-      syncAriaControlsElements(this, this.baseEl, this.triggerControls);
-      this.ariaControlsSynced = this.triggerControls !== null;
+    if (this.triggerControls !== null || this.#ariaControlsSynced) {
+      syncAriaControlsElements(this, this.#baseEl, this.triggerControls);
+      this.#ariaControlsSynced = this.triggerControls !== null;
     }
-    this.syncDescribedByElements();
+    this.#syncDescribedByElements();
     // `labelEl` exists from this point on (every render keeps the same wrapper node in place), so
     // this is where the initial mount arms the observer -- idempotent past the first successful
     // call, mirroring how textarea.class.ts's own updated() re-arms its resize observer every
     // render instead of needing a dedicated firstUpdated() hook.
-    this.armIconOnlyObserver();
+    this.#syncIconOnlyState('arm');
     // Rendering can replace the native button with an anchor, and `loading` disables only the
     // rendered control. Reconcile validation after a mode or constraint change so non-actions
     // never block their form, then restore retained state when button mode returns.
     if (
       this.loading ||
-      changed.get('loading') !== undefined ||
-      this._required ||
-      changed.get('required') !== undefined ||
-      this._value !== '' ||
-      changed.get('value') !== undefined ||
+      this.#required ||
+      this.#value !== '' ||
       this.href !== undefined ||
-      changed.get('href') !== undefined ||
       this.download !== undefined ||
-      changed.get('download') !== undefined ||
-      changed.has('disabled')
+      changed.has('disabled') ||
+      changed.get('loading') !== undefined ||
+      changed.get('required') !== undefined ||
+      changed.get('value') !== undefined ||
+      changed.get('href') !== undefined ||
+      changed.get('download') !== undefined
     ) {
-      this.syncValidityAndStates();
+      this.#syncValidityAndStates();
     }
   }
 
-  private syncValidityAndStates(): void {
-    const disabled = this.actionBarred;
-    const link = Boolean(this.href && this.resolvedHref);
+  #syncValidityAndStates(): void {
+    const disabled = this.#actionBarred;
+    const link = this.#resolvedHref !== null;
     const barred = disabled || link;
-    this.updateValidity(barred);
-    this.syncButtonStates(disabled, link, barred);
+    this.#updateValidity(barred);
+    this.#syncButtonStates(disabled, link, barred);
   }
 
-  private updateValidity(barred = this.isValidationBarred): void {
-    if (!this.validityController) return;
+  #updateValidity(barred = this.#isValidationBarred): void {
+    if (!this.#validityController) return;
     const missing = !barred && this.required && !this.value;
-    const custom = barred ? '' : this.customValidityMessage;
+    const custom = barred ? '' : this.#customValidityMessage;
     if (!missing && !custom) {
       const key = barred ? 1 : 0;
-      if (key === this.lastValidityKey) return;
-      this.lastValidityKey = key;
+      if (key === this.#lastValidityKey) return;
+      this.#lastValidityKey = key;
     } else {
-      this.lastValidityKey = -1;
+      this.#lastValidityKey = -1;
     }
     if (barred) {
-      // Retain consumer state in `customValidityMessage` while clearing both controller layers;
+      // Retain consumer state in `#customValidityMessage` while clearing both controller layers;
       // otherwise its hostUpdated anchor refresh would reapply a barred custom error.
-      this.validityController.setCustomValidity('');
-      this.validityController.setValidity({});
+      this.#validityController.setCustomValidity('');
+      this.#validityController.setValidity({});
       return;
     }
     if (missing) {
-      this.validityController.setValidity(
+      this.#validityController.setValidity(
         { valueMissing: true },
         () => this.localize('fieldRequired')
       );
     } else {
-      this.validityController.setValidity({});
+      this.#validityController.setValidity({});
     }
-    this.validityController.setCustomValidity(this.customValidityMessage);
+    this.#validityController.setCustomValidity(this.#customValidityMessage);
   }
 
   /** Disabled/loading controls and a link-rendering button are not form actions. */
-  private get isValidationBarred(): boolean {
-    return this.actionBarred || Boolean(this.href && this.resolvedHref);
+  get #isValidationBarred(): boolean {
+    return this.#actionBarred || this.#resolvedHref !== null;
   }
 
   /** Set once the user activates the button or its validity is reported; gates the `user-*` states. */
-  private validityInteracted = false;
+  #validityInteracted = false;
 
-  private markValidityInteracted(): void {
-    this.validityInteracted = true;
-    this.syncButtonStates();
+  #markValidityInteracted(): void {
+    this.#validityInteracted = true;
+    this.#syncButtonStates();
   }
 
-  private syncButtonStates(
-    disabled = this.actionBarred,
-    link = Boolean(this.href && this.resolvedHref),
+  #syncButtonStates(
+    disabled = this.#actionBarred,
+    link = this.#resolvedHref !== null,
     barred = disabled || link,
   ): void {
     if (!this.internals) return;
@@ -1379,60 +1336,50 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       (link ? 4 : 0) |
       (this.loading ? 8 : 0) |
       (this.required ? 16 : 0) |
-      (this.validityInteracted ? 32 : 0) |
+      (this.#validityInteracted ? 32 : 0) |
       (barred ? 64 : 0) |
       (valid ? 128 : 0);
-    if (key === this.lastButtonStateKey) return;
-    this.lastButtonStateKey = key;
+    if (key === this.#lastButtonStateKey) return;
+    this.#lastButtonStateKey = key;
     setCustomState(this.internals, 'disabled', disabled);
     setCustomState(this.internals, 'icon-button', this.isIconButton);
     setCustomState(this.internals, 'link', link);
     setCustomState(this.internals, 'loading', this.loading);
     syncValidityStates(this.internals, {
       required: this.required,
-      hasInteracted: this.validityInteracted,
+      hasInteracted: this.#validityInteracted,
       barred,
     });
   }
 
-  private needsExternalDescription(): boolean {
+  #needsExternalDescription(): boolean {
     if (this.triggerDescribedBy !== null || this.hasAttribute('aria-describedby')) return true;
     const elements = (this as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }).ariaDescribedByElements;
     return Boolean(elements && elements.length > 0);
   }
 
-  private syncDescribedByElements(): void {
+  #syncDescribedByElements(): void {
     void this.triggerDescribedBy;
     if (!this.isConnected) {
-      this.releaseExternalDescription();
+      this.#releaseExternalDescription();
       return;
     }
-    if (!this.externalDescriptionLease && !this.needsExternalDescription()) return;
-    const target = this.baseEl!;
-    if (this.externalDescriptionLease) {
-      this.externalDescriptionLease.update(target);
+    if (!this.#externalDescriptionLease && !this.#needsExternalDescription()) return;
+    const target = this.#baseEl!;
+    if (this.#externalDescriptionLease) {
+      this.#externalDescriptionLease.update(target);
       return;
     }
     if (buttonExtras) {
-      this.externalDescriptionLease = buttonExtras[0](this, target, () => '');
+      this.#externalDescriptionLease = buttonExtras[0](this, target, () => '');
       return;
     }
-    if (this.descriptionQueued) return;
-    this.descriptionQueued = true;
-    this.buttonExtrasRequested = true;
-    void loadButtonExtras(() => {
-      this.descriptionQueued = false;
-      if (!buttonExtras || !this.isConnected || this.externalDescriptionLease) return;
-      const currentTarget = this.baseEl;
-      if (currentTarget && this.needsExternalDescription()) {
-        this.externalDescriptionLease = buttonExtras[0](this, currentTarget, () => '');
-      }
-    });
+    this.#requestExtras();
   }
 
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
+  #releaseExternalDescription(): void {
+    this.#externalDescriptionLease?.release();
+    this.#externalDescriptionLease = undefined;
   }
 
   override render(): TemplateResult {
@@ -1451,16 +1398,16 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       ? html`${this.withCaret ? html`<span part="caret" aria-hidden="true">${chevronIcon()}</span>` : nothing}${this.loading ? html`<span part="spinner" aria-hidden="true">${spinnerIcon()}</span>` : nothing}`
       : nothing;
 
-    const href = this.href ? this.resolvedHref : null;
+    const href = this.#resolvedHref;
     if (href) {
       const disabled = this.effectiveDisabled || this.loading;
       return html`<a
         part="base button"
         ?data-icon-button=${this.isIconButton}
-        ?data-grow-label=${this.labelGrows}
+        ?data-grow-label=${this.#labelGrows}
         href=${disabled ? nothing : href}
         target=${this.target || nothing}
-        rel=${this.resolvedRel ?? nothing}
+        rel=${this.#resolvedRel ?? nothing}
         download=${this.download ?? nothing}
         role=${disabled ? 'link' : nothing}
         aria-label=${authoredButtonLabel(this.accessibleLabel) ?? nothing}
@@ -1471,17 +1418,17 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         aria-controls=${this.triggerControls || nothing}
         aria-disabled=${disabled ? 'true' : 'false'}
         aria-busy=${this.loading ? 'true' : 'false'}
-        @click=${this.onLinkClick}
-        @focus=${this.onFocusChange}
-        @blur=${this.onFocusChange}
-        @slotchange=${this.onSlotChange}
+        @click=${this.#onLinkClick}
+        @focus=${this.#onFocusChange}
+        @blur=${this.#onFocusChange}
+        @slotchange=${this.#onSlotChange}
       ><span part="start prefix" ?hidden=${hideStart} ?data-graphic=${startGraphic}><slot name="start"></slot><slot name="prefix"></slot></span><span part="label"><slot></slot></span><span part="end suffix" ?hidden=${hideEnd} ?data-graphic=${endGraphic}><slot name="end"></slot><slot name="suffix"></slot></span>${indicators}</a>`;
     }
 
     return html`<button
       part="base button"
       ?data-icon-button=${this.isIconButton}
-      ?data-grow-label=${this.labelGrows}
+      ?data-grow-label=${this.#labelGrows}
       type="button"
       aria-label=${authoredButtonLabel(this.accessibleLabel) ?? nothing}
       aria-haspopup=${this.triggerHasPopup ?? nothing}
@@ -1492,10 +1439,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       aria-controls=${this.triggerControls || nothing}
       aria-busy=${this.loading ? 'true' : 'false'}
       ?disabled=${this.effectiveDisabled || this.loading}
-      @click=${this.onClick}
-      @focus=${this.onFocusChange}
-      @blur=${this.onFocusChange}
-      @slotchange=${this.onSlotChange}
+      @click=${this.#onClick}
+      @focus=${this.#onFocusChange}
+      @blur=${this.#onFocusChange}
+      @slotchange=${this.#onSlotChange}
     ><span part="start prefix" ?hidden=${hideStart} ?data-graphic=${startGraphic}><slot name="start"></slot><slot name="prefix"></slot></span><span part="label"><slot></slot></span><span part="end suffix" ?hidden=${hideEnd} ?data-graphic=${endGraphic}><slot name="end"></slot><slot name="suffix"></slot></span>${indicators}</button>`;
   }
 }

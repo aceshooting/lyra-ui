@@ -98,6 +98,9 @@ describe('lr-button external label activation', () => {
       'nested-audio',
     ]) {
       wrapper.querySelector<HTMLElement>(`#${id}`)!.click();
+      // The first nested click may still be waiting for the actionability check. A timer alone
+      // can run before that import, making a zero count pass before the click has been decided.
+      if (id === 'nested-link') await import('./button-extras-runtime.js');
       await settle();
       expect(count, `#${id} must not activate the labelled button`).to.equal(0);
     }
