@@ -1,5 +1,8 @@
 {
   "$comment": "Deterministic scale counter ceilings. Regenerate from a complete Chromium scale run; increases require --allow-higher and review.",
+  "$notes": {
+    "million generated indexed tasks|spans/keyReads": "Two counts are correct on the same code: 154 or 182 in lr-task-list, 158 or 186 in lr-span-waterfall and lr-trace-tree. When the first rows are measured before the test reveals a row, lr-virtual-list mounts the rows that now fit and renders them once more. The ceilings are the higher counts plus the margin."
+  },
   "margin": 0.1,
   "measuredAt": "2026-12-26T19:53:23.199Z",
   "budgets": {
@@ -1252,7 +1255,7 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 175,
+        "keyReads": 205,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
@@ -1399,7 +1402,7 @@
         "retainedRows": 442
       },
       "million generated indexed tasks": {
-        "keyReads": 175,
+        "keyReads": 201,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
@@ -1526,7 +1529,7 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 175,
+        "keyReads": 205,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
