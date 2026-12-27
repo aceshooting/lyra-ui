@@ -11,7 +11,6 @@ export const styles = css`
     vertical-align: middle;
     --_lr-sparkline-line-color: var(--lr-color-brand);
     --_lr-sparkline-fill-color: var(--lr-color-brand-quiet);
-    --_lr-sl-fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
   }
   :host([trend="positive"]) {
     --_lr-sparkline-line-color: var(--lr-color-success);
@@ -51,18 +50,18 @@ export const styles = css`
     vector-effect: non-scaling-stroke;
   }
   [part~="fill"] {
-    fill: var(--_lr-sl-fill);
+    fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
     stroke: none;
   }
   .gradient-start {
-    stop-color: var(--_lr-sl-fill);
+    stop-color: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
     stop-opacity: var(--lr-opacity-muted);
   }
   .gradient-end {
     stop-color: transparent;
   }
   [part="bar"] {
-    fill: var(--_lr-sl-fill);
+    fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
   }
   @media (forced-colors: active) {
     [part~="line"] {

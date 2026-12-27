@@ -198,10 +198,18 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
   if (!dateStands || dateField.value !== date) return;
   if (timeField.value !== time) {
     // The time editor accepts native entry through its form-autofill input; it commits `input`
-    // then `change` exactly as the browser's own time field does.
+    // then `change` exactly as the browser's own time field does. A listener can refuse it on its
+    // own: a date that already reads as asked fired no `beforeinput`.
+    const [previous, previousTime] = [control.value, timeField.value];
+    const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: time };
+    const accepted = autofill.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
+    await settleRender(control);
+    await settleRender(timeField);
+    if (!accepted || !control.isConnected || control.effectiveDisabled || control.readonly || !autofill.isConnected ||
+        timeField.effectiveDisabled || timeField.readonly || control.value !== previous || timeField.value !== previousTime) return;
     autofill.value = time;
     const draft = autofill.value;
-    autofill.dispatchEvent(new view.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data: time }));
+    autofill.dispatchEvent(new view.InputEvent('input', init));
     await settleRender(control);
     await settleRender(timeField);
     if (!control.isConnected || control.effectiveDisabled || control.readonly || !autofill.isConnected ||
@@ -219,7 +227,8 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
  * For `<lr-date-time-input>` pass the whole value, `"YYYY-MM-DDTHH:mm"` (seconds optional), or
  * `""` to clear it: the date and time editors are each edited through their own native entry
  * path, so the combined control emits its own `input`/`lr-input` and `change`/`lr-change`. When a
- * listener refuses or replaces the date, the time is not entered.
+ * listener refuses or replaces the date, the time is not entered; each part that changes fires its
+ * own cancelable `beforeinput`.
  * @throws {Error} if the control is not mounted, enabled and writable, or the date-time text is malformed.
  */
 export async function typeIntoControl(

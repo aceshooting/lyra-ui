@@ -1,6 +1,5 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
-import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { parseIsoDate } from './calendar-grid.js';
@@ -11,8 +10,31 @@ import type { LyraHeatmapMatrixReducer } from './heatmap-matrix-source.js';
 import type { CalendarCellPos, HeatmapSelectedCell, MatrixCellPos } from './heatmap-model.js';
 import type { HeatmapSourceMessages } from './heatmap-source-view.js';
 
+/** The messages that the helpers of this component look up through its `localize`. The closed set keeps
+ *  other messages out of the default strings of the component. */
+export type HeatmapMessageKey =
+  | 'heatmapCalendarCellLabel'
+  | 'heatmapCalendarLabel'
+  | 'heatmapDecorationLimit'
+  | 'heatmapDefaultColLabel'
+  | 'heatmapDefaultRowLabel'
+  | 'heatmapInputLimit'
+  | 'heatmapMatrixCellLabel'
+  | 'heatmapMatrixLabel'
+  | 'heatmapNoDataValue'
+  | 'heatmapProjectionLimit'
+  | 'heatmapSelectedCellLabel'
+  | 'heatmapSelectedCount'
+  | 'heatmapSourceExactWindow'
+  | 'heatmapSourceKeyboardHelp'
+  | 'heatmapSourceMax'
+  | 'heatmapSourceMean'
+  | 'heatmapSourceMin'
+  | 'heatmapSourceRangeLabel'
+  | 'heatmapSourceSummary';
+
 export type HeatmapLocalizeFn = (
-  key: LyraMessageKey,
+  key: HeatmapMessageKey,
   values?: Record<string, string | number>,
 ) => string;
 

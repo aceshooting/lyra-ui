@@ -507,6 +507,12 @@ async function runSuite(page, check) {
     await paints(page);
     await until(page, activePart, 'focus stays on Save', 'tool save-button');
 
+    // An application can take the button away while its save is running.
+    await editor(page).evaluate(el => { el.addEventListener('lr-save', () => { el.fileActions = 'open'; }, { once: true }); });
+    await page.keyboard.press('Enter');
+    await until(page, () => part(page, 'save-button').count(), 'Save is gone', 0);
+    await until(page, activePart, 'focus moves to a button that is left', 'tool open-button');
+
     await focusPart('open-button');
     await part(page, 'file-input').setInputFiles({ name: 'broken.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('no workbook') });
     await until(page, () => textOf(page, 'error').then(text => text !== ''), 'the broken file is reported');

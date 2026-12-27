@@ -21,6 +21,13 @@ export const styles = css`
        --lr-space-m this panel always used, so an un-sized disclosure is unchanged. */
     --_lr-details-font-size: var(--lr-form-control-font-size);
     --_lr-details-spacing: var(--lr-form-control-padding-inline);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="summary"],
+  [part~="header"],
+  [part~="content"] {
     --_lr-det-spacing: var(--lr-details-spacing, var(--_lr-details-spacing));
     --_lr-det-radius: var(--lr-details-radius, var(--lr-radius-container));
     --_lr-det-gap: var(--lr-details-gap, var(--lr-space-s));

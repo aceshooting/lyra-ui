@@ -109,7 +109,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Error',
   statusDenied: 'Denegat',
   statusIncomplete: 'Incomplet',
-  restore: 'Restaura',
   calendarWeekLabel: 'Setmana {number}, {range}',
   fileTypeAudio: 'Àudio',
   navigation: 'Navegació',

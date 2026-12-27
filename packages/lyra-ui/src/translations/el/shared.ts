@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Σφάλμα',
   statusDenied: 'Απορρίφθηκε',
   statusIncomplete: 'Ελλιπές',
-  restore: 'Επαναφορά',
   calendarWeekLabel: 'Εβδομάδα {number}, {range}',
   fileTypeAudio: 'Ήχος',
   navigation: 'Πλοήγηση',

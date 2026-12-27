@@ -22,6 +22,10 @@ export const styles: CSSResultGroup = [css`
     --_lr-app-rail-icon-width: var(--lr-size-4rem);
     --_lr-app-rail-mobile-width: var(--lr-size-18rem);
     --_lr-app-rail-overlay-color: var(--lr-color-overlay);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"] {
     --_lr-ar-icon-w: var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width));
     --_lr-ar-edge-subtle: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     --_lr-ar-frame-border: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));

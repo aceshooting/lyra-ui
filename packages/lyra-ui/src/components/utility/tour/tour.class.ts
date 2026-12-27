@@ -344,7 +344,8 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   consumer that needs different rich content per step swaps the slotted children (or listens
  *   for `lr-tour-step-change-request` and re-renders them) itself, the same "consumer owns slotted
  *   content" pattern `lr-dialog`'s default slot already uses.
- * @event lr-show - Cancelable proposal before opening via `start()` or `open = true`. `preventDefault()` keeps the tour closed.
+ * @event lr-show - Cancelable proposal before opening via `start()` or `open = true`. `preventDefault()` keeps the tour closed,
+ *   also from a listener on an ancestor or the document; check `event.target` in a shared listener.
  * @event lr-after-show - Fired after the tour opens and renders.
  * @event lr-close-request - Cancelable proposal before an ordinary tour end, and the only veto of it.
  *   `detail: { reason }`. Preventing it keeps the tour open. Removal from the document does not

@@ -32,7 +32,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 - `start` — decorative adornment at the inline-start of the trigger.
 - `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
 

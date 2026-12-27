@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Nkọwa nsonaazụ ule gafere oke ngosi.',
   toolCall: 'Oku ngwa ọrụ',
   maximize: 'Mee ka o buru ibu',
+  restore: 'Weghachite',
   promptStudioVariableName: 'Aha mgbanwe {index}',
   promptStudioVariableValue: 'Uru mgbanwe {index}',
   schemaViewerLimit: 'A na-egosi naanị ebe njikọ atụmatụ {count} mbụ.',

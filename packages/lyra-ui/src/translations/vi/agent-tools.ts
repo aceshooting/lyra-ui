@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Chi tiết kết quả kiểm thử vượt quá giới hạn hiển thị.',
   toolCall: 'Lần gọi công cụ',
   maximize: 'Phóng to',
+  restore: 'Khôi phục',
   promptStudioVariableName: 'Tên biến {index}',
   promptStudioVariableValue: 'Giá trị biến {index}',
   schemaViewerLimit: 'Chỉ hiển thị {count} nút lược đồ đầu tiên.',

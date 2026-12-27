@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Imininingwane yemiphumela yokuhlola yeqa umkhawulo wokubonisa.',
   toolCall: 'Ikholi yethuluzi',
   maximize: 'Khulisa',
+  restore: 'Buyisela',
   promptStudioVariableName: 'Igama lokuguquguqukayo {index}',
   promptStudioVariableValue: 'Inani lokuguquguqukayo {index}',
   schemaViewerLimit: 'Kuboniswa amanodi e-schema okuqala angu-{count} kuphela.',

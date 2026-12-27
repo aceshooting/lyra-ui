@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'D’Detailer vun den Testresultater iwwerschreiden d’Affichagelimitt.',
   toolCall: 'Tool-Opruff',
   maximize: 'Maximéieren',
+  restore: 'Restauréieren',
   promptStudioVariableName: 'Numm vun der Variabel {index}',
   promptStudioVariableValue: 'Wäert vun der Variabel {index}',
   schemaViewerLimit: 'Nëmmen déi éischt {count} Schema-Kniet ginn ugewisen.',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Rincian hasil tés ngaleuwihan wates tampilan.',
   toolCall: 'Panggilan pakakas',
   maximize: 'Gedékeun',
+  restore: 'Pulihkeun',
   promptStudioVariableName: 'Ngaran variabel {index}',
   promptStudioVariableValue: 'Nilai variabel {index}',
   schemaViewerLimit: 'Ngan {count} node schema munggaran nu dipintonkeun.',

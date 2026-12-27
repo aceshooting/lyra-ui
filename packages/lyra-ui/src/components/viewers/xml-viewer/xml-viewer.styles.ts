@@ -22,8 +22,6 @@ export const styles = css`
   :host {
     display: block;
     min-inline-size: 0;
-    --_lr-xml-viewer-active-attr: var(--lr-xml-viewer-active-attribute-color, var(--lr-color-brand));
-    --_lr-xml-viewer-match-color: var(--lr-xml-viewer-match-color, var(--lr-color-warning));
   }
   [part='base'] {
     display: flex;
@@ -77,12 +75,12 @@ export const styles = css`
   /* The element row a node-path anchor resolved to; search outlines below take precedence. */
   [part='node'][data-active], /* policy-allow(cross-root-part): row-projection="light" */
   [part='source-row']:has(.syntax[data-active]) {
-    outline: var(--lr-border-width-medium) solid var(--_lr-xml-viewer-active-attr);
+    outline: var(--lr-border-width-medium) solid var(--lr-xml-viewer-active-attribute-color, var(--lr-color-brand));
     outline-offset: calc(-1 * var(--lr-border-width-medium));
   }
   [part='node'][data-match], /* policy-allow(cross-root-part): row-projection="light" */
   [part='source-row']:has([data-match]) {
-    outline: var(--lr-border-width-thin) dashed var(--_lr-xml-viewer-match-color);
+    outline: var(--lr-border-width-thin) dashed var(--lr-xml-viewer-match-color, var(--lr-color-warning));
   }
   [part='node'][data-active-match], /* policy-allow(cross-root-part): row-projection="light" */
   [part='source-row']:has([data-active-match]) {
@@ -170,7 +168,7 @@ export const styles = css`
   /* The one attribute an attribute-addressing node-path anchor resolved to, so a citation pointing
      at a single attribute value of a multi-attribute element stays identifiable. */
   [part='attribute'][data-active] { /* policy-allow(cross-root-part): row-projection="light" */
-    outline: var(--lr-border-width-medium) solid var(--_lr-xml-viewer-active-attr);
+    outline: var(--lr-border-width-medium) solid var(--lr-xml-viewer-active-attribute-color, var(--lr-color-brand));
     border-radius: var(--lr-size-0-1875rem);
   }
   [part='tag'] { /* policy-allow(cross-root-part): row-projection="light" */
@@ -196,7 +194,7 @@ export const styles = css`
     white-space: pre-wrap;
   }
   [part='text'][data-match] { /* policy-allow(cross-root-part): row-projection="light" */
-    background: color-mix(in srgb, var(--_lr-xml-viewer-match-color) 30%, transparent);
+    background: color-mix(in srgb, var(--lr-xml-viewer-match-color, var(--lr-color-warning)) 30%, transparent);
     border-radius: var(--lr-size-0-1875rem);
   }
   [part='comment'], /* policy-allow(cross-root-part): row-projection="light" */

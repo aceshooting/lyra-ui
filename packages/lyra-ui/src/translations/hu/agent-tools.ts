@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'A teszteredmények részletei meghaladják a megjelenítési korlátot.',
   toolCall: 'Eszközhívás',
   maximize: 'Teljes méret',
+  restore: 'Visszaállítás',
   promptStudioVariableName: '{index}. változó neve',
   promptStudioVariableValue: '{index}. változó értéke',
   schemaViewerLimit: 'Csak az első {count} sémacsomópont látható.',

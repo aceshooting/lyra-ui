@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Kuskure',
   statusDenied: 'An hana',
   statusIncomplete: 'Bai cika ba',
-  restore: 'Mayar',
   calendarWeekLabel: 'Mako na {number}, {range}',
   fileTypeAudio: 'Sauti',
   navigation: 'Kewayawa',

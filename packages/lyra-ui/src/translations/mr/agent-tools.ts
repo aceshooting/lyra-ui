@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'चाचणी निकालांचे तपशील प्रदर्शन मर्यादेपेक्षा जास्त आहेत.',
   toolCall: 'साधन-कॉल',
   maximize: 'मोठे करा',
+  restore: 'पुनर्संचयित करा',
   promptStudioVariableName: 'चल {index} चे नाव',
   promptStudioVariableValue: 'चल {index} चे मूल्य',
   schemaViewerLimit: 'फक्त पहिले {count} स्कीमा नोड दाखवले आहेत.',

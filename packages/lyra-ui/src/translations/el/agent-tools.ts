@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Οι λεπτομέρειες των αποτελεσμάτων δοκιμών υπερβαίνουν το όριο εμφάνισης.',
   toolCall: 'Κλήση εργαλείου',
   maximize: 'Μεγιστοποίηση',
+  restore: 'Επαναφορά',
   promptStudioVariableName: 'Όνομα μεταβλητής {index}',
   promptStudioVariableValue: 'Τιμή μεταβλητής {index}',
   schemaViewerLimit: 'Εμφανίζονται μόνο οι πρώτοι {count} κόμβοι σχήματος.',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Test sonucu ayrıntıları görüntüleme sınırını aşıyor.',
   toolCall: 'Araç çağrısı',
   maximize: 'Büyüt',
+  restore: 'Geri yükle',
   promptStudioVariableName: '{index}. değişkenin adı',
   promptStudioVariableValue: '{index}. değişkenin değeri',
   schemaViewerLimit: 'Yalnızca ilk {count} şema düğümü gösteriliyor.',

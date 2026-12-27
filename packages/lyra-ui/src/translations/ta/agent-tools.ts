@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'சோதனை முடிவு விவரங்கள் காட்சி வரம்பை மீறுகின்றன.',
   toolCall: 'கருவி அழைப்பு',
   maximize: 'பெரிதாக்கு',
+  restore: 'மீட்டெடு',
   promptStudioVariableName: 'மாறி {index} பெயர்',
   promptStudioVariableValue: 'மாறி {index} மதிப்பு',
   schemaViewerLimit: 'முதல் {count} ஸ்கீமா முனைகள் மட்டுமே காட்டப்படுகின்றன.',

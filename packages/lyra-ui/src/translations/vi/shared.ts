@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Lỗi',
   statusDenied: 'Bị từ chối',
   statusIncomplete: 'Chưa hoàn tất',
-  restore: 'Khôi phục',
   calendarWeekLabel: 'Tuần {number}, {range}',
   fileTypeAudio: 'Âm thanh',
   navigation: 'Điều hướng',

@@ -181,6 +181,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
     ><span class="glass-scroll-layer" aria-hidden="true"></span>${showListbox
       ? model.suggestions.map((suggestion, index) => renderSuggestionRow(suggestion, index, model))
       : nothing}</div>${renderFormControlHintError({
+        errorTextSlot: true,
         idPrefix: model.supportingId,
         hint: model.hint,
         errorText: model.errorText,

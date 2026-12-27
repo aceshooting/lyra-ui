@@ -24,7 +24,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error` — custom validation error content.
+- `error` — custom validation error content. The deprecated slot `error-text` is shown only while this one is empty.
 
 ### Events
 

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Àlàyé àbájáde ìdánwò ti kọjá ààlà ìfihàn.',
   toolCall: 'Ìpè irinṣẹ́',
   maximize: 'Mú tóbi jù',
+  restore: 'Mú padà',
   promptStudioVariableName: 'Orúkọ oníyípadà {index}',
   promptStudioVariableValue: 'Iye oníyípadà {index}',
   schemaViewerLimit: 'Àwọn nóòdù schema àkọ́kọ́ {count} nìkan ni a fi hàn.',

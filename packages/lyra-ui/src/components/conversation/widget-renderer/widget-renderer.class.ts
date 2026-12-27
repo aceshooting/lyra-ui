@@ -20,6 +20,7 @@ import {
 } from '../../../internal/widget-document.js';
 import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-registry.js';
 import { DEFAULT_WIDGET_TYPE_REGISTRY } from '../../../internal/widget-default-registry.js';
+import type { LyraLocaleStrings as WidgetStrings } from '../../../internal/localization.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
@@ -131,8 +132,8 @@ class MappedWidget extends AsyncDirective {
   private synced?: ResolvedElement;
   private handle!: WidgetEventHandler;
   private current!: () => boolean;
-  private strings?: LyraLocaleStrings;
-  private syncedStrings?: LyraLocaleStrings;
+  private strings?: WidgetStrings;
+  private syncedStrings?: WidgetStrings;
   private stringsSyncedOnce = false;
   private events = new Set<string>();
   private readonly defaults = new Map<string, unknown>();
@@ -142,7 +143,7 @@ class MappedWidget extends AsyncDirective {
     _node: ResolvedElement,
     _handle: WidgetEventHandler,
     _current: () => boolean,
-    _strings?: LyraLocaleStrings,
+    _strings?: WidgetStrings,
   ): typeof nothing {
     return nothing;
   }

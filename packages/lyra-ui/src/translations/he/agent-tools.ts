@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'פרטי תוצאות הבדיקות חורגים ממגבלת התצוגה.',
   toolCall: 'קריאת כלי',
   maximize: 'הגדל',
+  restore: 'שחזר',
   promptStudioVariableName: 'שם משתנה {index}',
   promptStudioVariableValue: 'הערך של משתנה {index}',
   schemaViewerLimit: 'מוצגים רק {count} צומתי הסכימה הראשונים.',

@@ -93,7 +93,7 @@ export async function openEigenpalDocument(
   let saving = false;
   let executingGuarded = false;
   let pasteSequence = 0;
-  /** The accepted paste that has not reached the document yet; a save waits for it. */
+  /** The accepted pastes and drops that have not reached the document yet; a save waits for them. */
   let pendingPaste: Promise<void> | null = null;
   let insertionOwner: object | null = null;
   let releaseInsertion: (() => void) | null = null;
@@ -309,7 +309,7 @@ export async function openEigenpalDocument(
     return typeof target.pasteRichPrepared === 'function' ? target.pasteRichPrepared(plain, html) : target.pasteRich?.(plain, html);
   };
   const trackPaste = (work: Promise<unknown>): void => {
-    const paste: Promise<void> = work.then(() => undefined, () => undefined).finally(() => { if (pendingPaste === paste) pendingPaste = null; });
+    const paste: Promise<void> = Promise.allSettled([pendingPaste, work]).then(() => undefined).finally(() => { if (pendingPaste === paste) pendingPaste = null; });
     pendingPaste = paste;
   };
   const dispatchSanitizedHtml = (plain: string, html: string): void => {

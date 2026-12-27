@@ -11,7 +11,6 @@ export const styles = css`
     /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
        --lr-button-size-* override points stay live while defaulting to --lr-form-control-height. */
     --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
-    --_lr-button-pad-block: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
     --_lr-button-radius: var(--lr-radius-button);
     /* Neutral (default) uses body text for chrome-less appearances so plain/outlined/link stay
        legible; chromatic variants override --_lr-button-accent to their loud fill below. */
@@ -26,6 +25,11 @@ export const styles = css`
     --_lr-button-bg: var(--_lr-button-accent-fill);
     --_lr-button-resolved-color: var(--lr-button-accent-on-fill, var(--lr-color-on-loud));
     --_lr-button-resolved-border: var(--_lr-button-accent-fill);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"] {
+    --_lr-button-pad-block: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
   }
   /* Chromatic variants use their loud fill as chrome-less foreground (qualified on glass). */
   :host(:where([variant='brand'], [variant='primary'], [variant='success'], [variant='warning'], [variant='danger'])) {

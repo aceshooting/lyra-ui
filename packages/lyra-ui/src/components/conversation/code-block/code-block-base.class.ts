@@ -95,7 +95,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   // GENERATED DEFAULT-STRING SLICE: END
 
   static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: { canonical: 'withoutCopy', keepAttribute: true } };
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze(['lr-text-select']);

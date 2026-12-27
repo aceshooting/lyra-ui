@@ -57,6 +57,12 @@ export const styles: CSSResultGroup = [
        before presets existed. */
     --_lr-time-range-size-scale: 1;
     --_lr-time-range-scale: var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="track"],
+  [part~="range"],
+  [part^="handle"] {
     --_lr-time-range-handle: var(--lr-time-range-handle-size, var(--_lr-time-range-handle-size));
     --_lr-time-range-track: var(--lr-time-range-track-size, var(--_lr-time-range-track-size));
     --_lr-time-range-hit: var(--lr-time-range-hit-size, var(--_lr-time-range-hit-size));

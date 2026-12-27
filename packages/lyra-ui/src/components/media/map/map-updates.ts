@@ -289,7 +289,10 @@ export class MapUpdates {
     const session = this.session;
     const { view, anchors, model, legend, engine } = session;
     // A disabled coordinate menu closes in this update, never by scheduling another one.
-    if (!this.host.coordinateMenu && view.coordinateTarget) session.pointer.dismissCoordinateMenu();
+    if (!this.host.coordinateMenu) {
+      if (view.coordinateTarget) session.pointer.dismissCoordinateMenu();
+      view.lazyParts.forget('coordinate-menu');
+    }
     // Placement reads direction after the DOM commit. Consume it during this update too so the
     // inherited-context observer commits the new baseline before overlay style writes recheck it.
     // Avoidance maps logical inline insets through the same direction, so it subscribes too.

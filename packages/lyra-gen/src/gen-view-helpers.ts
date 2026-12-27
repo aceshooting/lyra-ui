@@ -63,11 +63,6 @@ export interface SettledDetail {
   readonly outcome: SettledOutcome;
 }
 
-interface ClaimedSettlement {
-  readonly detail: SettledDetail;
-  readonly repeated: boolean;
-}
-
 interface SettleWaiter {
   readonly surfaceId: string | undefined;
   readonly revision: number | undefined;
@@ -108,7 +103,7 @@ export class RevisionSettlement {
   }
 
   /** Atomically claim the armed revision, and record a pending one as `last`, before emitting preceding events. */
-  claim(outcome: SettledOutcome): ClaimedSettlement | undefined {
+  claim(outcome: SettledOutcome): { readonly detail: SettledDetail; readonly repeated: boolean } | undefined {
     const { pending } = this;
     const identity = pending ?? this.readmitted;
     if (!identity) return undefined;
@@ -120,7 +115,7 @@ export class RevisionSettlement {
   }
 
   /** Resolve matching waiters for a claimed settlement and emit `lr-gen-settled`, unless the revision had settled before. */
-  finish(claimed: ClaimedSettlement | undefined, emit: (detail: SettledDetail) => void): void {
+  finish(claimed: ReturnType<RevisionSettlement['claim']>, emit: (detail: SettledDetail) => void): void {
     if (!claimed) return;
     const { detail, repeated } = claimed;
     for (const waiter of this.waiters.splice(0)) {

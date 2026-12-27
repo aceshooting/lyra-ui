@@ -161,7 +161,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    withoutCopyButton: 'withoutCopy',
+    withoutCopyButton: { canonical: 'withoutCopy', keepAttribute: true },
   };
 
   private readonly entriesSnapshot = new SnapshotProperty<EnvEntriesSnapshot>(EMPTY_ENV_SNAPSHOT, snapshotEntries);

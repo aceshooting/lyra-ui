@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'تېروتنه',
   statusDenied: 'رد شوی',
   statusIncomplete: 'نیمګړی',
-  restore: 'بېرته راګرځول',
   calendarWeekLabel: '{number}مه اوونۍ، {range}',
   fileTypeAudio: 'غږ',
   navigation: 'لارموندنه',

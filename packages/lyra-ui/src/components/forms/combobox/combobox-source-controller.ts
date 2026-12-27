@@ -29,7 +29,7 @@ export interface ComboboxSourceBindings {
   readonly queryText: () => string;
   readonly meetsMinimumQuery: (query: string) => boolean;
   readonly enforceMinimumQuery: (preserveDraft: boolean) => void;
-  readonly localizeMessage: (key: string) => string;
+  readonly localizeMessage: (key: 'comboboxLoadError' | 'comboboxRichContentUnavailable') => string;
   readonly emitOptionsRequest: (detail: { query: string; signal: AbortSignal }) => void;
   readonly emitSourceError: (error: unknown, query: string) => void;
   readonly onSourceRowsApplied: (rows: readonly ComboboxSourceRow[]) => void;

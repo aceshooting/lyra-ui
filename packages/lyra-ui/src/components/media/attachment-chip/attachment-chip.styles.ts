@@ -23,6 +23,13 @@ export const styles = css`
     --_lr-attachment-chip-compact-padding: var(--lr-size-0-125rem) var(--lr-space-xs);
     --_lr-attachment-chip-padding: var(--lr-space-xs) var(--lr-space-s);
     --_lr-attachment-chip-compact-thumbnail-only-padding: var(--lr-size-0-125rem);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="thumbnail"],
+  [part~="status-text"],
+  [part~="progress-fill"],
+  [part~="spinner"] {
     --_lr-ac-accent: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
     --_lr-ac-thumb: var(--lr-attachment-chip-thumbnail-size, var(--lr-icon-button-size));
     --_lr-ac-compact-thumb: var(--lr-attachment-chip-compact-thumbnail-size, var(--_lr-attachment-chip-compact-thumbnail-size));

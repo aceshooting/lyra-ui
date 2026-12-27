@@ -333,7 +333,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   ]);
 
   static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: { canonical: 'withoutCopy', keepAttribute: true } };
 
   static override styles = [LyraElement.styles, terminalTokens, agentActionButtonStyles, styles, srOnly];
 

@@ -109,7 +109,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'שגיאה',
   statusDenied: 'נדחה',
   statusIncomplete: 'לא הושלם',
-  restore: 'שחזר',
   calendarWeekLabel: 'שבוע {number}, {range}',
   fileTypeAudio: 'שמע',
   navigation: 'ניווט',

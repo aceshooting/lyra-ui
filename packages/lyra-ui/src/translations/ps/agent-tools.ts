@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'د ازموینې د پایلو تفصیل د ښودلو له حده زیات دی.',
   toolCall: 'د وسیلې غوښتنه',
   maximize: 'لویول',
+  restore: 'بېرته راګرځول',
   promptStudioVariableName: 'د متغیر {index} نوم',
   promptStudioVariableValue: 'د متغیر {index} ارزښت',
   schemaViewerLimit: 'یوازې د سکیمې لومړۍ {count} غوټې ښودل کېږي.',

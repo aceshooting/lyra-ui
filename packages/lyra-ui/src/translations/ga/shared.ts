@@ -121,7 +121,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Earráid',
   statusDenied: 'Diúltaithe',
   statusIncomplete: 'Neamhiomlán',
-  restore: 'Athchóirigh',
   calendarWeekLabel: 'Seachtain {number}, {range}',
   fileTypeAudio: 'Fuaim',
   navigation: 'Nascleanúint',

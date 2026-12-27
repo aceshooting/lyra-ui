@@ -17,6 +17,16 @@ export const styles = css`
        .row and a REAL [part="children"]. */
     display: flex;
     flex-direction: column;
+    gap: var(--lr-app-rail-item-children-gap, var(--_lr-ari-gap));
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="row"],
+  [part~="base"],
+  [part~="toggle"],
+  [part~="children"] {
     --_lr-ari-gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
     --_lr-ari-radius: var(--lr-app-rail-item-radius, var(--lr-radius));
     --_lr-ari-brand-text: var(--_lr-glass-brand-text, var(--lr-color-brand));
@@ -37,9 +47,6 @@ export const styles = css`
       --lr-app-rail-item-active-color,
       var(--lr-app-rail-item-current-color, var(--lr-color-brand-on-quiet))
     );
-    gap: var(--lr-app-rail-item-children-gap, var(--_lr-ari-gap));
-    inline-size: 100%;
-    min-inline-size: 0;
   }
   /* Everything this item rendered before it could own children: the link/button and its
      meta/end/toggle adornments. Carries the exact flex/gap/alignment :host itself used to declare

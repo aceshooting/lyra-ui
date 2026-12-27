@@ -29,8 +29,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-tbl-header-bg-default: var(--lr-table-header-bg, var(--_lr-tbl-surface));
     --_lr-tbl-border-color: var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
     --_lr-tbl-border: var(--lr-border-width-thin) solid var(--_lr-tbl-border-color);
-    --_lr-tbl-cell-pad: var(--lr-table-cell-padding, var(--lr-space-s));
-    --_lr-tbl-cell-pad-compact: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
     --_lr-tbl-resize-hover-op: var(
       --lr-table-resize-handle-hover-opacity,
       var(--lr-table-resize-handle-opacity, var(--_lr-table-resize-handle-opacity-default))
@@ -181,7 +179,7 @@ export const styles: CSSResultGroup = [css`
     text-transform: var(--lr-table-header-text-transform, inherit);
     letter-spacing: var(--lr-table-header-letter-spacing, inherit);
     color: var(--lr-table-header-color, inherit);
-    padding: var(--lr-table-header-cell-padding, var(--_lr-tbl-cell-pad));
+    padding: var(--lr-table-header-cell-padding, var(--lr-table-cell-padding, var(--lr-space-s)));
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-header-border-color, var(--_lr-tbl-border-color));
     cursor: default;
     white-space: var(--lr-table-header-white-space, nowrap);
@@ -369,7 +367,7 @@ export const styles: CSSResultGroup = [css`
     /* A second, tighter hook than --lr-table-cell-padding -- group and footer cells share this
        shorthand's two-value (block/inline) shape today, and a single flattened hook would either
        lose that distinction or force every ordinary cell to adopt the tighter block spacing. */
-    padding: var(--_lr-tbl-cell-pad-compact);
+    padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
     border-block-end: var(--_lr-tbl-border);
     background: var(--lr-table-group-bg, var(--lr-color-surface-raised));
     color: var(--lr-color-text-quiet);
@@ -380,7 +378,7 @@ export const styles: CSSResultGroup = [css`
     ${focusRingInsetOffset}
   }
   [part='cell'] {
-    padding: var(--_lr-tbl-cell-pad);
+    padding: var(--lr-table-cell-padding, var(--lr-space-s));
     border-block-end: var(--_lr-tbl-border);
     color: var(--lr-table-cell-color, inherit);
     line-height: var(--lr-table-cell-line-height, inherit);
@@ -458,7 +456,7 @@ export const styles: CSSResultGroup = [css`
     font-family: var(--lr-table-numeric-font-family, inherit);
   }
   [part='row-total-cell'] {
-    padding: var(--_lr-tbl-cell-pad);
+    padding: var(--lr-table-cell-padding, var(--lr-space-s));
     border-block-end: var(--_lr-tbl-border);
     font-weight: var(--lr-font-weight-semibold);
     text-align: end;
@@ -586,7 +584,7 @@ export const styles: CSSResultGroup = [css`
   }
   [part='footer-cell'] {
     /* Same tighter hook as [part='group-cell'] -- see the comment there. */
-    padding: var(--_lr-tbl-cell-pad-compact);
+    padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
     border-block-start: var(--_lr-tbl-border);
     font-weight: var(--lr-font-weight-semibold);
     text-align: start;
@@ -604,7 +602,7 @@ export const styles: CSSResultGroup = [css`
      override all four sides, including the tighter block padding in stacked mode. */
   @layer {
     [part='group-footer-cell'] {
-      padding: var(--_lr-tbl-cell-pad-compact);
+      padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
     }
     [part='base'][data-stacked] [part='group-footer-cell'] {
       padding-block: var(--lr-space-2xs);

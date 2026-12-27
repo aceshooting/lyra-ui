@@ -210,13 +210,22 @@ export function stepAlphaColor(
   return hsva(color.h, color.s, color.v, alpha);
 }
 
+/** The messages of the grid and the two sliders. */
+export type ColorSurfaceMessageKey =
+  | 'colorPickerHue'
+  | 'colorPickerHueValue'
+  | 'colorPickerOpacity'
+  | 'colorPickerOpacityValue'
+  | 'colorPickerSaturationBrightness'
+  | 'colorPickerSaturationBrightnessValue';
+
 export interface RenderColorSurfaceOptions {
   readonly color: LyraColorHsva;
   readonly disabled: boolean;
   readonly readonly: boolean;
   readonly direction: 'ltr' | 'rtl';
   readonly formatNumber: (value: number) => string;
-  readonly localize: (key: string, fallback?: string, values?: Record<string, string>) => string;
+  readonly localize: (key: ColorSurfaceMessageKey, fallback?: string, values?: Record<string, string>) => string;
   readonly onPointerDown: (event: PointerEvent, track: ColorSurfaceTrack, box: HTMLElement) => void;
   readonly onGridKeyDown: (event: KeyboardEvent) => void;
   readonly onHueKeyDown: (event: KeyboardEvent) => void;

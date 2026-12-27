@@ -134,7 +134,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['files']);
 
   static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: { canonical: 'withoutCopy', keepAttribute: true } };
 
   static override styles = [LyraElement.styles, srOnly, styles, agentActionButtonStyles];
 

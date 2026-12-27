@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'ስህተት',
   statusDenied: 'ተከልክሏል',
   statusIncomplete: 'ያልተጠናቀቀ',
-  restore: 'መልስ',
   calendarWeekLabel: 'ሳምንት {number}፣ {range}',
   fileTypeAudio: 'ድምጽ',
   navigation: 'ዳሰሳ',

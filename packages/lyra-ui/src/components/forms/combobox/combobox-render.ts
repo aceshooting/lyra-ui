@@ -13,7 +13,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { resolveComboboxStatusText } from './combobox-keyboard.js';
+import { resolveComboboxStatusText, type ComboboxStatusKey } from './combobox-keyboard.js';
 import type { ComboboxLifecycleController } from './combobox-lifecycle.js';
 import type { ComboboxListbox } from './combobox-listbox.js';
 import type { ComboboxOptionCatalog } from './combobox-option-catalog.js';
@@ -75,7 +75,7 @@ interface ComboboxRenderParams {
   readonly overflowText: string | undefined;
   readonly supporting: FormControlSupportingState;
   readonly localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string;
-  readonly statusText: (key: string, override: string | undefined, values?: Record<string, string | number>) => string;
+  readonly statusText: (key: ComboboxStatusKey, override: string | undefined, values?: Record<string, string | number>) => string;
   readonly onRemoveValueAt: (index: number) => void;
   readonly onClear: () => boolean;
   readonly onInput: (e: Event) => void;

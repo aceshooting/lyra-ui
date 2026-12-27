@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Podrobnosti výsledkov testov prekračujú limit zobrazenia.',
   toolCall: 'Volanie nástroja',
   maximize: 'Maximalizovať',
+  restore: 'Obnoviť',
   promptStudioVariableName: 'Názov premennej {index}',
   promptStudioVariableValue: 'Hodnota premennej {index}',
   schemaViewerLimit: 'Zobrazuje sa len prvých {count} uzlov schémy.',

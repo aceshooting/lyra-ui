@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'စမ်းသပ်မှုရလဒ် အသေးစိတ်များသည် ပြသနိုင်သည့် ကန့်သတ်ချက်ကို ကျော်လွန်နေသည်။',
   toolCall: 'ကိရိယာခေါ်ဆိုမှု',
   maximize: 'အကြီးဆုံးပြရန်',
+  restore: 'ပြန်လည်ရယူရန်',
   promptStudioVariableName: 'ကိန်းရှင် {index} အမည်',
   promptStudioVariableValue: 'ကိန်းရှင် {index} တန်ဖိုး',
   schemaViewerLimit: 'ပထမဆုံး schema နိုဒ် {count} ခုကိုသာ ပြထားသည်။',

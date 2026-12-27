@@ -5,7 +5,9 @@ import { retrievalCardChromeStyles } from '../../../internal/retrieval-card.styl
 export const styles: CSSResultGroup = [
   retrievalCardChromeStyles,
   css`
-    :host {
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"] {
       --_lr-retrieval-card-bg: var(--lr-entity-card-bg);
       --_lr-retrieval-card-compact-padding: var(--lr-entity-card-compact-padding);
       --_lr-retrieval-card-compact-gap: var(--lr-entity-card-compact-gap);

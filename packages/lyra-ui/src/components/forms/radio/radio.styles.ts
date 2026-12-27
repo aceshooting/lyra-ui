@@ -11,14 +11,12 @@ export const styles = css`
       var(--lr-icon-button-size),
       calc(var(--lr-form-control-height) * 0.7)
     );
-    --_lr-radio-circle: var(--lr-radio-circle-size, var(--_lr-radio-circle-size));
     /* Capped at half the circle so the dot can never outgrow its ring, whatever a consumer does to
        the ladder or the --lr-icon-button-size cap above. */
     --_lr-radio-dot-size: min(
       calc(var(--_lr-radio-circle) * 0.5),
       calc(var(--lr-form-control-height) * 0.3)
     );
-    --_lr-radio-dot: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
     /* Corner radius of the control's own chrome. A circular indicator is fully round at every
        setting; the knob exists so <lr-radio-button>'s rectangular chrome -- which inherits this
        class and with it the pill value -- has one name to override. */
@@ -36,6 +34,24 @@ export const styles = css`
       var(--_lr-radio-circle) +
         var(--lr-space-s)
     );
+  }
+  /* Served markup already has the control, so the room reservations.css keeps for it would come on top. */
+  :host(:not(:defined)) {
+    min-inline-size: 0 !important;
+    min-block-size: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  :host(:not(:defined))::before {
+    content: none !important;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="circle"],
+  [part~="dot"] {
+    --_lr-radio-circle: var(--lr-radio-circle-size, var(--_lr-radio-circle-size));
+    --_lr-radio-dot: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
   }
   [part~="base"] {
     display: inline-flex;

@@ -14,6 +14,10 @@ export const styles = css`
     --_lr-avatar-group-badge-bg: var(--lr-color-neutral-fill-quiet);
     --_lr-avatar-group-badge-color: var(--lr-color-text);
     --_lr-avatar-group-badge-font-size: var(--lr-font-size-m);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="overflow-badge-visual"] {
     --_lr-ag-size: var(--lr-avatar-group-avatar-size, var(--_lr-avatar-group-avatar-size));
     --_lr-ag-overlap: var(--lr-avatar-group-overlap, var(--_lr-avatar-group-overlap));
     --_lr-ag-ring-color: var(--lr-avatar-group-ring-color, var(--_lr-avatar-group-ring-color));

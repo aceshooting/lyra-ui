@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'त्रुटी',
   statusDenied: 'नाकारले',
   statusIncomplete: 'अपूर्ण',
-  restore: 'पुनर्संचयित करा',
   calendarWeekLabel: 'आठवडा {number}, {range}',
   fileTypeAudio: 'ऑडिओ',
   navigation: 'नेव्हिगेशन',

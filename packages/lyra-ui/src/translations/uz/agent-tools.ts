@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Test natijalari tafsilotlari koʻrsatish chegarasidan oshib ketdi.',
   toolCall: 'Vosita chaqiruvi',
   maximize: 'Kattalashtirish',
+  restore: 'Tiklash',
   promptStudioVariableName: '{index}-oʻzgaruvchi nomi',
   promptStudioVariableValue: '{index}-oʻzgaruvchi qiymati',
   schemaViewerLimit: 'Faqat dastlabki {count} ta sxema tuguni koʻrsatilmoqda.',

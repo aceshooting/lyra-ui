@@ -26,39 +26,11 @@ export const styles: CSSResultGroup = [css`
        (internal/sizes.styles.ts), which matches both spellings per tier -- size="small" and
        size="s" resolve identically, no alias rules. The fallback arm is only reached without the
        ladder sheet. */
-    --_lr-color-picker-swatch-size: var(
-      --lr-color-picker-swatch-size,
-      var(--lr-form-control-height, var(--lr-size-2-5rem))
-    );
     --_lr-color-picker-gap: var(--lr-color-picker-gap, var(--lr-space-xs));
     --_lr-color-picker-radius: var(--lr-color-picker-radius, var(--lr-radius));
     --_lr-color-picker-hover-border: var(
       --lr-color-picker-hover-border-color,
       var(--lr-color-brand)
-    );
-    --_lr-color-picker-grid-inline-size: var(
-      --lr-color-picker-grid-inline-size,
-      var(--grid-width, var(--lr-size-15rem))
-    );
-    --_lr-color-picker-grid-block-size: var(
-      --lr-color-picker-grid-block-size,
-      var(--grid-height, var(--lr-size-8rem))
-    );
-    --_lr-color-picker-grid-handle-size: var(
-      --lr-color-picker-grid-handle-size,
-      var(--grid-handle-size, var(--lr-size-1rem))
-    );
-    --_lr-color-picker-slider-block-size: var(
-      --lr-color-picker-slider-block-size,
-      var(--slider-height, var(--lr-size-0-75rem))
-    );
-    --_lr-color-picker-slider-handle-size: var(
-      --lr-color-picker-slider-handle-size,
-      var(--slider-handle-size, var(--lr-size-1-25rem))
-    );
-    --_lr-color-picker-palette-swatch-size: var(
-      --lr-color-picker-palette-swatch-size,
-      var(--swatch-size, var(--lr-size-1-5rem))
     );
     --_lr-color-picker-checker-color: var(
       --lr-color-picker-checker-color,
@@ -87,6 +59,45 @@ export const styles: CSSResultGroup = [css`
        ancestor still reaches the trigger, while the halo itself is painted in one place for every
        field-shaped control in the library. */
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="trigger"],
+  [part~="panel"],
+  [part~="grid"],
+  [part~="grid-handle"],
+  [part~="slider"],
+  [part~="slider-handle"],
+  [part~="preview"],
+  [part~="swatch"] {
+    --_lr-color-picker-swatch-size: var(
+      --lr-color-picker-swatch-size,
+      var(--lr-form-control-height, var(--lr-size-2-5rem))
+    );
+    --_lr-color-picker-grid-inline-size: var(
+      --lr-color-picker-grid-inline-size,
+      var(--grid-width, var(--lr-size-15rem))
+    );
+    --_lr-color-picker-grid-block-size: var(
+      --lr-color-picker-grid-block-size,
+      var(--grid-height, var(--lr-size-8rem))
+    );
+    --_lr-color-picker-grid-handle-size: var(
+      --lr-color-picker-grid-handle-size,
+      var(--grid-handle-size, var(--lr-size-1rem))
+    );
+    --_lr-color-picker-slider-block-size: var(
+      --lr-color-picker-slider-block-size,
+      var(--slider-height, var(--lr-size-0-75rem))
+    );
+    --_lr-color-picker-slider-handle-size: var(
+      --lr-color-picker-slider-handle-size,
+      var(--slider-handle-size, var(--lr-size-1-25rem))
+    );
+    --_lr-color-picker-palette-swatch-size: var(
+      --lr-color-picker-palette-swatch-size,
+      var(--swatch-size, var(--lr-size-1-5rem))
+    );
   }
   /* A start-placed label needs the row: the shrink-to-fit inline box would size the label column
      from the swatch and hint instead of the allocation. */
@@ -246,7 +257,7 @@ export const styles: CSSResultGroup = [css`
     /* Fill and edge from the shared overlay-surface family
        (internal/overlay-surface.styles.ts). The radius arm stays this component's own hook, with
        the family only as its middle fallback, so a component-scoped override still wins. */
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
     border-radius: var(--lr-color-picker-radius, var(--lr-overlay-radius, var(--lr-radius)));

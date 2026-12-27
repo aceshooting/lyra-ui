@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Детаљи резултата тестова премашују ограничење приказа.',
   toolCall: 'Позив алата',
   maximize: 'Максимизуј',
+  restore: 'Врати',
   promptStudioVariableName: 'Назив променљиве {index}',
   promptStudioVariableValue: 'Вредност променљиве {index}',
   schemaViewerLimit: 'Приказује се само првих {count} чворова шеме.',

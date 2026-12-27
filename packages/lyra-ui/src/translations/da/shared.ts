@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Fejl',
   statusDenied: 'Afvist',
   statusIncomplete: 'Ufuldført',
-  restore: 'Gendan',
   calendarWeekLabel: 'Uge {number}, {range}',
   fileTypeAudio: 'Lyd',
   navigation: 'Navigation',

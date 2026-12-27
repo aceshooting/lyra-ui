@@ -127,7 +127,7 @@ export const styles: CSSResultGroup = [
     padding: var(--lr-token-input-padding, var(--_lr-token-input-padding));
     font-size: var(
       --lr-token-input-font-size,
-      var(--_lr-token-input-font-size)
+      var(--_lr-field-font-size, var(--_lr-token-input-font-size))
     );
     /* Resting edge and fill as inline var() fallbacks, never :host declarations, so an ancestor or
        :root value still wins -- the same quartet lr-input/lr-textarea already publish. */

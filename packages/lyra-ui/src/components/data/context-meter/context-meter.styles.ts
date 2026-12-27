@@ -16,6 +16,12 @@ export const styles = css`
     display: block;
     inline-size: 100%;
     min-inline-size: 0;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part='track'],
+  [part~='segment'],
+  [part='legend-swatch'] {
     --_lr-cm-track-bg: var(--lr-context-meter-track-bg, color-mix(in srgb, var(--lr-color-border) 30%, transparent));
     --_lr-cm-brand: var(--lr-context-meter-tone-brand-bg, var(--lr-color-brand));
     --_lr-cm-success: var(--lr-context-meter-tone-success-bg, var(--lr-color-success));

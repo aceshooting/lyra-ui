@@ -41,6 +41,16 @@ export const styles: CSSResultGroup = [
       /* The pressed toggle paints from its own private fill and colour; hover and press preserve them. */
       --_lr-rich-text-editor-pressed-bg: var(--lr-rich-text-editor-button-pressed-bg, var(--lr-color-brand-quiet));
       --_lr-rich-text-editor-pressed-color: var(--lr-rich-text-editor-button-pressed-color, var(--lr-color-brand));
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"],
+    [part~="header"],
+    [part~="content"],
+    [part~="fallback"],
+    [part~="link-input"],
+    [part~="toolbar"],
+    [part~="formatting"] {
       --_lr-editor-border-color: var(--lr-rich-text-editor-border-color);
       --_lr-editor-radius: var(--lr-rich-text-editor-radius);
       --_lr-editor-fill: var(--lr-rich-text-editor-fill);

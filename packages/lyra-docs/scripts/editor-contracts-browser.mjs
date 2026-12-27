@@ -288,4 +288,72 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
     assert.match(await host(id).locator('.docx-pages').textContent(), /Alpha Bravo\s*Dropped/u);
     await remove(id);
   });
+
+  await check('a save right after a paste or a drop holds the inserted text once', async () => {
+    const source = 'contracts-fragment';
+    await createEditor(page, source);
+    await type(source, 'RichSample');
+    const fragment = Buffer.from(await saveEditor(page, source)).toString('base64');
+    await remove(source);
+    const html = `<div data-docx-fragment="${fragment}" data-docx-fragment-end="open"><p>Fallback</p></div>`;
+    for (const kind of ['paste', 'drop']) {
+      const id = `contracts-save-${kind}`;
+      await createEditor(page, id);
+      await type(id, 'Anchor');
+      await paints(page);
+      const saved = await host(id).evaluate(async (element, { kind, html }) => {
+        const pages = element.querySelector('.docx-pages'), data = new DataTransfer();
+        data.setData('text/plain', 'Fallback');
+        data.setData('text/html', html);
+        const init = { bubbles: true, cancelable: true, composed: true };
+        let target = pages;
+        if (kind === 'drop') {
+          const walker = document.createTreeWalker(pages, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode() && !walker.currentNode.data.includes('Anchor'));
+          const range = document.createRange(), at = walker.currentNode.data.indexOf('Anchor');
+          range.setStart(walker.currentNode, at + 5); range.setEnd(walker.currentNode, at + 6);
+          const box = range.getBoundingClientRect();
+          init.clientX = box.right - 1; init.clientY = box.top + box.height / 2;
+          target = document.elementFromPoint(init.clientX, init.clientY);
+        }
+        const event = kind === 'paste' ? new ClipboardEvent(kind, init) : new DragEvent(kind, init);
+        Object.defineProperty(event, kind === 'paste' ? 'clipboardData' : 'dataTransfer', { value: data });
+        const accepted = !target.dispatchEvent(event);
+        const result = await element.save();
+        if (!result.ok) return { accepted, code: result.code };
+        const opened = await element.open(result.value.bytes);
+        const count = text => { const found = element.find(text); return found.ok ? found.value.matches.length : found.code; };
+        return { accepted, opened: opened.ok, anchor: count('Anchor'), marker: count('RichSample') };
+      }, { kind, html });
+      assert.deepEqual(saved, { accepted: true, opened: true, anchor: 1, marker: 1 }, kind);
+      await remove(id);
+    }
+  });
+
+  await check('a batch whose code cannot be downloaded leaves the text, undo and export of the document', async () => {
+    // A page of its own: the other pages may have loaded the code already.
+    const offline = await page.context().newPage();
+    try {
+      let refused = 0;
+      await offline.route(/eigenpal-batch/u, route => { refused++; return route.abort(); });
+      await offline.goto(page.url());
+      await offline.waitForFunction(() => window.__docxTest !== undefined);
+      const id = 'contracts-offline-batch';
+      await createEditor(offline, id);
+      await offline.locator(`#${id} .docx-pages`).click();
+      await offline.keyboard.insertText('Keep me');
+      await offline.waitForFunction(id => document.getElementById(id).snapshot()?.commands.undo.enabled, id);
+      const kept = await offline.locator(`#${id}`).evaluate(async element => {
+        const before = element.snapshot();
+        const result = await element.applyEdits([{ edit: { type: 'alignment', value: 'center' } }], { expectedRevision: before.revision });
+        const after = element.snapshot(), found = element.find('Keep me'), bytes = await element.exportBytes();
+        return { code: result.code, status: after.status, dirty: after.dirty, undo: after.commands.undo.enabled,
+          sameRevision: after.revision.value === before.revision.value, matches: found.ok && found.value.matches.length, exported: bytes.ok };
+      });
+      assert.ok(refused > 0, 'The batch code was not requested');
+      assert.deepEqual(kept, { code: 'unsupported', status: 'ready', dirty: true, undo: true, sameRevision: true, matches: 1, exported: true });
+    } finally {
+      await offline.close();
+    }
+  });
 }

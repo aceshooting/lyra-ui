@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Hiba',
   statusDenied: 'Elutasítva',
   statusIncomplete: 'Befejezetlen',
-  restore: 'Visszaállítás',
   calendarWeekLabel: '{number}. hét, {range}',
   fileTypeAudio: 'Hang',
   navigation: 'Navigáció',

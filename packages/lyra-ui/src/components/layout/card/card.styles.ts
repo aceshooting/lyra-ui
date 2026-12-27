@@ -20,6 +20,12 @@ export const styles = css`
        fallback chain to change instead of several textually-identical copies that can drift. */
     --_lr-card-radius: var(--border-radius, var(--lr-radius-container));
     --_lr-card-spacing: var(--spacing, var(--padding, var(--lr-space-m)));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="header"],
+  [part~="footer"] {
     --_lr-card-bw: var(--border-width, var(--lr-border-width-thin));
     --_lr-card-bc: var(--border-color, var(--lr-color-border-subtle));
   }

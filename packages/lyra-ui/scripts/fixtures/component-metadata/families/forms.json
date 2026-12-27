@@ -116,6 +116,19 @@
       "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
+      "tag": "lr-key-value-input",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
+    },
+    {
       "tag": "lr-number-input",
       "kind": "property",
       "name": "withoutSpinButtons",
@@ -144,6 +157,19 @@
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
+      "tag": "lr-search-query-input",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
+    },
+    {
       "tag": "lr-transfer-list",
       "kind": "property",
       "name": "allowReorder",
@@ -170,6 +196,32 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
+    },
+    {
+      "tag": "lr-tree-select",
+      "kind": "slot",
+      "name": "error-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "slot",
+        "name": "error",
+        "usage": "slot=\"error\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Every form control takes custom error content in the error slot."
     }
   ]
 }

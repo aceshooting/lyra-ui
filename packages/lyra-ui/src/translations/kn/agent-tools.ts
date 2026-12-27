@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಗಳ ವಿವರಗಳು ಪ್ರದರ್ಶನ ಮಿತಿಯನ್ನು ಮೀರಿವೆ.',
   toolCall: 'ಟೂಲ್ ಕರೆ',
   maximize: 'ಗರಿಷ್ಠಗೊಳಿಸಿ',
+  restore: 'ಮರುಸ್ಥಾಪಿಸಿ',
   promptStudioVariableName: 'ವೇರಿಯೇಬಲ್ {index} ಹೆಸರು',
   promptStudioVariableValue: 'ವೇರಿಯೇಬಲ್ {index} ಮೌಲ್ಯ',
   schemaViewerLimit: 'ಮೊದಲ {count} ಸ್ಕೀಮಾ ನೋಡ್‌ಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',

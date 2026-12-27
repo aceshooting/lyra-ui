@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'ข้อผิดพลาด',
   statusDenied: 'ถูกปฏิเสธ',
   statusIncomplete: 'ไม่สมบูรณ์',
-  restore: 'คืนค่า',
   calendarWeekLabel: 'สัปดาห์ที่ {number}, {range}',
   fileTypeAudio: 'เสียง',
   navigation: 'การนำทาง',

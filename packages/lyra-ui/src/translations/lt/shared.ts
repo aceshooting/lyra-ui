@@ -115,7 +115,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Klaida',
   statusDenied: 'Atmesta',
   statusIncomplete: 'Neužbaigta',
-  restore: 'Atkurti',
   calendarWeekLabel: '{number}-oji savaitė, {range}',
   fileTypeAudio: 'Garsas',
   navigation: 'Naršymas',

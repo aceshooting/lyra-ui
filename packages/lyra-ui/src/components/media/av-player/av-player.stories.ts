@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-av-player.js';
 import '../../../surfaces/glass.css';
 import type { LyraAvCueSource, LyraAvCue, LyraAvPlayer } from './av-player.class.js';
+import { pulseAudio } from '../fixtures/pulse-audio.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = {
@@ -29,17 +30,18 @@ const CUES: LyraAvCue[] = [
 const PEAKS = Array.from({ length: 120 }, (_v, i) => Math.abs(Math.sin(i / 6)) * 0.9 + 0.05);
 const SEARCH_CUES = Array.from({ length: 72 }, (_v, index): LyraAvCue => ({
   cueId: `search-cue-${index}`,
-  start: index * 4,
+  start: index,
   text: index === 58 ? 'Needle: search result beyond the initial transcript viewport.' : `Transcript cue ${index + 1}.`,
   speaker: index % 2 === 0 ? 'Host' : 'Guest',
 }));
-const AUDIO_SRC = 'fixtures/sample-video.mp4';
+/** As long as `CUES`. */
+const AUDIO_SRC = pulseAudio(2);
 const VIDEO_SRC = 'fixtures/sample-video.mp4';
 
 export const AudioWithTranscript: Story = {
   render: () => html`<lr-av-player
     src=${AUDIO_SRC}
-    mime-type="audio/mp4"
+    mime-type="audio/wav"
     name="Episode 1"
     .cues=${CUES}
     .peaks=${PEAKS}
@@ -72,7 +74,7 @@ export const UnsafeSourceError: Story = {
 
 export const Narrow320: Story = {
   render: () => html`<div style="max-inline-size:320px">
-    <lr-av-player src=${AUDIO_SRC} mime-type="audio/mp4" name="Episode 1" .cues=${CUES} .peaks=${PEAKS}></lr-av-player>
+    <lr-av-player src=${AUDIO_SRC} mime-type="audio/wav" name="Episode 1" .cues=${CUES} .peaks=${PEAKS}></lr-av-player>
   </div>`,
 };
 
@@ -86,7 +88,7 @@ export const RtlPhysicalTimeline: Story = {
     },
   },
   render: () => html`
-    <lr-av-player dir="rtl" src=${AUDIO_SRC} mime-type="audio/mp4" name="حلقة تجريبية" .cues=${CUES}></lr-av-player>
+    <lr-av-player dir="rtl" src=${AUDIO_SRC} mime-type="audio/wav" name="حلقة تجريبية" .cues=${CUES}></lr-av-player>
   `,
 };
 
@@ -100,8 +102,8 @@ export const SearchResultReveal: Story = {
     },
   },
   render: () => html`<lr-av-player
-    src=${AUDIO_SRC}
-    mime-type="audio/mp4"
+    src=${pulseAudio(SEARCH_CUES.length)}
+    mime-type="audio/wav"
     name="Long searchable transcript"
     .cues=${SEARCH_CUES}
   ></lr-av-player>`,
@@ -125,7 +127,7 @@ export const ThemedActiveStates: Story = {
     <lr-av-player
       style="--lr-av-player-marker-active-color: ${storyColor('success')}; --lr-av-player-cue-hover-bg: ${storyColor('dangerQuiet')}; --lr-av-player-cue-current-bg: ${storyColor('warningQuiet')}; --lr-av-player-cue-active-match-color: ${storyColor('brand')};"
       src=${AUDIO_SRC}
-      mime-type="audio/mp4"
+      mime-type="audio/wav"
       name="Episode 1"
       .cues=${CUES}
       .peaks=${PEAKS}
@@ -185,6 +187,6 @@ export const IndexedTranscript: Story = {
     const player = canvasElement.querySelector<LyraAvPlayer>('lr-av-player');
     if (player) { await player.search('Host'); await player.searchNext(); }
   },
-  render: () => html`<lr-av-player src=${AUDIO_SRC} mime-type="audio/mp4" name="Indexed transcript"
+  render: () => html`<lr-av-player src=${AUDIO_SRC} mime-type="audio/wav" name="Indexed transcript"
     .cueSource=${INDEXED_CUES}></lr-av-player>`,
 };

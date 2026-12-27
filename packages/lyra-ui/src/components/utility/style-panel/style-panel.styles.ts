@@ -3,6 +3,10 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: block;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"] {
     --_lr-style-panel-gap: var(--lr-style-panel-gap, var(--lr-space-m));
     --_lr-style-panel-col-min: var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem));
   }

@@ -142,6 +142,7 @@ class LyraSearchQueryInputBase extends LyraElement<LyraSearchQueryInputEventMap>
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Validation error message.
+ * @slot error-text - Deprecated. Use the `error` slot, which is shown instead when both have content.
  * @slot start - Leading adornment inside the query bar before tokens.
  * @slot end - Trailing adornment inside the query bar after the text input.
  * @slot clear-icon - Replaces the built-in clear button icon.
@@ -1119,6 +1120,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   override render(): TemplateResult {
     const hasLabel = this.slotPresence.has('label') || (this.label ?? '').length > 0;
     const supporting = formControlSupportingState({
+      errorTextSlot: true,
       presence: this.slotPresence,
       idPrefix: this.supportingId,
       hint: this.hint ?? '',

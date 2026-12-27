@@ -16,7 +16,6 @@ export const styles = css`
        deliberately opts out of the semantic grid's own neutral row (see the class doc) and reads as
        a plain bordered surface. */
     --_lr-chip-accent: var(--lr-color-text);
-    --_lr-chip-resolved-accent: var(--lr-chip-accent, var(--_lr-chip-accent));
     --_lr-chip-bg: var(--lr-color-surface);
     --_lr-chip-border: var(--lr-color-border);
     /* The medium defaults exactly reproduce the original fixed chip treatment. */
@@ -31,7 +30,6 @@ export const styles = css`
        the default and the pill is opt-in via [pill] below, matching lr-badge/lr-tag: while this was
        unconditionally --lr-radius-pill, a pill attribute was indistinguishable from its absence. */
     --_lr-chip-radius: var(--lr-radius);
-    --_lr-chip-resolved-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
     --_lr-chip-remove-hover-background: color-mix(in srgb, currentColor 16%, transparent);
     /* Component density floor. Interactive controls also enforce the shared
        --lr-icon-button-size hit target; non-interactive display chips get no floor. */
@@ -40,6 +38,14 @@ export const styles = css`
        through the var() fallbacks on [part='base'] below, so declaring any value (even 'auto')
        would dead-arm them and turn --lr-chip-min-height into dead code. Undeclared, the per-tier
        floor falls out of the fallback and setting the property pins an exact height. */
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="toggle-button"],
+  [part~="remove-button"] {
+    --_lr-chip-resolved-accent: var(--lr-chip-accent, var(--_lr-chip-accent));
+    --_lr-chip-resolved-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
   }
 
   :host([pill]) {

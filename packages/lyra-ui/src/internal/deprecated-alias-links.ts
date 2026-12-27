@@ -5,6 +5,7 @@ export interface AliasLink {
   readonly partner: string;
   readonly map: LyraAliasMapping | undefined;
   readonly deprecated: boolean;
+  readonly keepAttribute?: boolean;
 }
 
 export type AliasHost = ReactiveElement & Record<string, unknown>;
@@ -29,8 +30,9 @@ export function linksFor(ctor: AliasConstructor): Map<string, AliasLink[]> {
     for (const [alias, entry] of Object.entries(table)) {
       if (seen.has(alias)) continue;
       seen.add(alias);
-      const [canonical, toCanonical, toAlias] = typeof entry === 'string' ? [entry] : entry;
-      add(alias, { partner: canonical, map: toCanonical, deprecated: true });
+      const keepAttribute = typeof entry === 'object' && 'keepAttribute' in entry;
+      const [canonical, toCanonical, toAlias] = typeof entry === 'string' ? [entry] : keepAttribute ? [entry.canonical] : entry;
+      add(alias, { partner: canonical, map: toCanonical, deprecated: true, keepAttribute });
       add(canonical, { partner: alias, map: toAlias, deprecated: false });
     }
   }

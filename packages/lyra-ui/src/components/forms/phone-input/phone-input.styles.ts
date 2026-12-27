@@ -24,7 +24,7 @@ export const styles: CSSResultGroup = [
     --_lr-phone-input-glyph-size-default: var(--lr-font-size-md-sm);
     --_lr-phone-input-gap-default: var(--lr-space-xs);
     --_lr-phone-input-radius-default: var(--lr-form-control-radius);
-    --_lr-pi-font: var(--lr-phone-input-font-size, var(--_lr-phone-input-font-size-default));
+    --_lr-pi-font: var(--lr-phone-input-font-size, var(--_lr-field-font-size, var(--_lr-phone-input-font-size-default)));
     --_lr-pi-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
     /* The floor's six values come from the ONE shared form-control ladder
        (internal/sizes.styles.ts), not a private copy, so retuning

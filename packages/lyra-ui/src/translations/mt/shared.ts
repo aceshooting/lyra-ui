@@ -121,7 +121,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Żball',
   statusDenied: 'Miċħud',
   statusIncomplete: 'Mhux komplut',
-  restore: 'Irrestawra',
   calendarWeekLabel: 'Ġimgħa {number}, {range}',
   fileTypeAudio: 'Awdjo',
   navigation: 'Navigazzjoni',

@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'E get wahala',
   statusDenied: 'Dem no allow am',
   statusIncomplete: 'E no complete',
-  restore: 'Restore am',
   calendarWeekLabel: 'Week {number}, {range}',
   fileTypeAudio: 'Audio',
   navigation: 'How to move around',

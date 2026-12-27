@@ -109,7 +109,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Грешка',
   statusDenied: 'Одбијено',
   statusIncomplete: 'Непотпуно',
-  restore: 'Врати',
   calendarWeekLabel: '{number}. недеља, {range}',
   fileTypeAudio: 'Аудио',
   navigation: 'Навигација',

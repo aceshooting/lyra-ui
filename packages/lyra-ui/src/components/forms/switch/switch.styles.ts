@@ -18,7 +18,7 @@ export const styles: CSSResultGroup = [
     --_lr-switch-thumb-offset: var(--lr-size-2px);
   }
   /* Declared again on the part, so a public size token set through ::part() changes the part. */
-  :host, [part~='track'] {
+  :host, [part~='track'], [part='thumb'], [part~='hint'], [part='error'] {
     --_lr-switch-track-block: var(--lr-switch-track-block-size, var(--_lr-switch-track-block-size));
     --_lr-switch-track-inline-size: calc(var(--_lr-switch-track-block) * 1.8);
     --_lr-switch-track-w: var(--width, var(--lr-switch-track-inline-size, var(--_lr-switch-track-inline-size)));

@@ -14,11 +14,16 @@ export const styles = css`
       --divider-width,
       var(--lr-size-1px)
     );
-    --_lr-image-comparer-divider-w: var(--lr-image-comparer-divider-width, var(--_lr-image-comparer-divider-width));
     --_lr-image-comparer-handle-size: var(
       --handle-size,
       var(--lr-icon-button-size)
     );
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="divider"],
+  [part~="handle"] {
+    --_lr-image-comparer-divider-w: var(--lr-image-comparer-divider-width, var(--_lr-image-comparer-divider-width));
     --_lr-image-comparer-handle-s: var(--lr-image-comparer-handle-size, var(--_lr-image-comparer-handle-size));
   }
   [part~="base"] {

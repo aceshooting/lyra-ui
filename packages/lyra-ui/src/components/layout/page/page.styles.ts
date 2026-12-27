@@ -10,15 +10,26 @@ export const styles = css`
     --_lr-page-main-width: var(--main-width, 1fr);
     --_lr-page-menu-width: var(--menu-width, auto);
     --_lr-page-subheader-height: var(--subheader-height, calc(0 * var(--lr-size-1px)));
+    display: block;
+    min-inline-size: 0;
+    color: var(--lr-color-text);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="page"],
+  [part~="body"],
+  [part~="banner"],
+  [part~="header"],
+  [part~="subheader"],
+  [part~="menu"],
+  [part~="main"],
+  [part~="aside"] {
     --_lr-page-aside-w: var(--lr-page-aside-width, var(--_lr-page-aside-width));
     --_lr-page-banner-h: var(--lr-page-banner-height, var(--_lr-page-banner-height));
     --_lr-page-header-h: var(--lr-page-header-height, var(--_lr-page-header-height));
     --_lr-page-main-w: var(--lr-page-main-width, var(--_lr-page-main-width));
     --_lr-page-menu-w: var(--lr-page-menu-width, var(--_lr-page-menu-width));
     --_lr-page-subheader-h: var(--lr-page-subheader-height, var(--_lr-page-subheader-height));
-    display: block;
-    min-inline-size: 0;
-    color: var(--lr-color-text);
   }
 
   [part~="page"] {

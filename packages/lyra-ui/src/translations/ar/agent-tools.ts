@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'تفاصيل نتائج الاختبار تتجاوز حد العرض.',
   toolCall: 'استدعاء أداة',
   maximize: 'تكبير',
+  restore: 'استعادة',
   promptStudioVariableName: 'اسم المتغيّر {index}',
   promptStudioVariableValue: 'قيمة المتغيّر {index}',
   schemaViewerLimit: 'يتم عرض أول {count} عقدة من المخطط فقط.',

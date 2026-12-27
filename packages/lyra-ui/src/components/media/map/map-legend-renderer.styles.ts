@@ -4,7 +4,7 @@ import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.sty
 
 export const mapLegendRendererStyles = css`
   /* Declared again on the panels, so a token set through their own part changes them. */
-  :host, [part='legend'], [part='legend-stack'] {
+  :host, [part='legend'], [part='legend-stack'], [part='legend-swatch'] {
     --_lr-map-legend-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
     --_lr-map-legend-row-gap: var(--lr-map-legend-row-gap, var(--_lr-map-legend-gap));
     --_lr-map-legend-inset-i: var(--lr-map-legend-inset-inline, var(--lr-space-s));

@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'غلطي',
   statusDenied: 'رد ٿيل',
   statusIncomplete: 'نامڪمل',
-  restore: 'بحال ڪريو',
   calendarWeekLabel: 'هفتو {number}، {range}',
   fileTypeAudio: 'آڊيو',
   navigation: 'رهنمائي',

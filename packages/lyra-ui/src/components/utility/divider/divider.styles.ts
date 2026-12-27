@@ -3,6 +3,11 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: block;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="line"] {
     --_lr-divider-width: var(--width, var(--lr-border-width-thin));
     --_lr-divider-color: var(--color, var(--lr-color-border-subtle));
   }

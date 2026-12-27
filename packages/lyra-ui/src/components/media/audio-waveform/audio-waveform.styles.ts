@@ -17,7 +17,6 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
     max-inline-size: 100%;
-    --_lr-aw-handle: var(--lr-audio-waveform-handle-color, var(--lr-color-brand));
   }
   [part='base'] {
     display: flex;
@@ -114,6 +113,7 @@ export const styles = css`
      handle's own background, so hover and press repaint the handle itself. */
   [part='trim-start'],
   [part='trim-end'] {
+    --_lr-aw-handle: var(--lr-audio-waveform-handle-color, var(--lr-color-brand));
     --_lr-audio-waveform-grip: var(--_lr-aw-handle);
     --_lr-audio-waveform-handle-time: calc(var(--_lr-audio-waveform-handle-ratio) * 100cqi);
     position: absolute;

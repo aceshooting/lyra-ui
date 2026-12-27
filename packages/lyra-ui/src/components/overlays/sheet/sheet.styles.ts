@@ -23,6 +23,14 @@ export const styles: CSSResultGroup = [css`
     /* @internalcssprop --lr-overlay-stack-index - Leased by the overlay stack manager. */
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-modal));
     pointer-events: none;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="panel"],
+  [part~="header"],
+  [part~="body"],
+  [part~="footer"],
+  [part~="handle-bar"] {
     --_lr-sheet-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
     --_lr-sheet-border: var(--lr-sheet-border-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
     --_lr-sheet-spacing: var(--lr-sheet-spacing, var(--lr-space-l));
@@ -116,10 +124,9 @@ export const styles: CSSResultGroup = [css`
     max-block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
-    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
     --_lr-glass-surface-fill: var(
       --lr-sheet-bg,
-      var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
+      var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
     );
     ${overlaySurfaceFill}
     background: var(

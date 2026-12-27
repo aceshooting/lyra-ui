@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'പരിശോധനാഫലങ്ങളുടെ വിശദാംശങ്ങൾ പ്രദർശനപരിധി കവിയുന്നു.',
   toolCall: 'ടൂൾ കോൾ',
   maximize: 'വലുതാക്കുക',
+  restore: 'പുനഃസ്ഥാപിക്കുക',
   promptStudioVariableName: 'വേരിയബിൾ {index}ന്റെ പേര്',
   promptStudioVariableValue: 'വേരിയബിൾ {index}ന്റെ മൂല്യം',
   schemaViewerLimit: 'ആദ്യത്തെ {count} സ്കീമ നോഡുകൾ മാത്രമാണ് കാണിക്കുന്നത്.',

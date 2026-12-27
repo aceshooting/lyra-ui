@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Szczegóły wyników testów przekraczają limit wyświetlania.',
   toolCall: 'Wywołanie narzędzia',
   maximize: 'Maksymalizuj',
+  restore: 'Przywróć',
   promptStudioVariableName: 'Nazwa zmiennej {index}',
   promptStudioVariableValue: 'Wartość zmiennej {index}',
   schemaViewerLimit: 'Limit wyświetlanych węzłów schematu: {count}.',

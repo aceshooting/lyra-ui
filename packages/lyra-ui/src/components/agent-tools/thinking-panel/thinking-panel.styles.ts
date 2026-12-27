@@ -18,6 +18,12 @@ export const styles = composeStyleGroup(
     :host {
       /* Consumer-overridable cap on transcript height before it scrolls internally. */
       --_lr-thinking-panel-max-block-size: var(--lr-size-16rem);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"],
+    [part~="header"],
+    [part~="body"] {
       --_lr-panel-border-color: var(--lr-thinking-panel-border-color);
       --_lr-panel-radius: var(--lr-thinking-panel-radius);
       --_lr-panel-bg: var(--lr-thinking-panel-bg);

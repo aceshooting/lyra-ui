@@ -28,7 +28,7 @@ customElements.define('gen-sequence-restless', class extends HTMLElement { reado
 
 const never = new Promise<void>(() => undefined);
 const components: Record<string, LyraGenComponent> = {
-  stack: { tag: 'div', properties: {}, children: true },
+  stack: { tag: 'div', properties: {}, children: true, slots: ['nav'] },
   panel: { tag: 'section', properties: { label: text }, children: true },
   text: { tag: 'p', properties: { title: text }, text: true },
   form: { tag: 'form', properties: {}, children: true, events: ['submit'] },

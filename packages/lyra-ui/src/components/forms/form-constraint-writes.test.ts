@@ -52,7 +52,7 @@ for (const [name, value, property, constraint] of [
   ['textarea', 'abc', 'minlength', 5],
   ['number-input', '3', 'min', 5],
   ['time-input', '09:00', 'min', '10:00'],
-  ['duration-input', 'PT5M', 'min', 99_999_999],
+  ['duration-input', '300', 'min', 99_999_999],
   ['date-time-input', '2026-01-01T09:00', 'min', '2026-02-01T09:00'],
   ['otp-input', '1234', 'length', 6],
 ] as const) {

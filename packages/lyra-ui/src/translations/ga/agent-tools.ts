@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Sáraíonn sonraí na dtorthaí tástála an teorainn taispeána.',
   toolCall: 'Glao uirlise',
   maximize: 'Uasmhéadaigh',
+  restore: 'Athchóirigh',
   promptStudioVariableName: 'Ainm athróige {index}',
   promptStudioVariableValue: 'Luach athróige {index}',
   schemaViewerLimit: 'Ní thaispeántar ach an chéad {count} nód scéimre.',

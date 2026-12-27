@@ -22,10 +22,10 @@ export const styles: CSSResultGroup = [
       var(--_lr-checkbox-box) +
         var(--lr-space-s)
     );
-    --_lr-checkbox-indent: var(--lr-checkbox-label-indent, var(--_lr-checkbox-label-indent));
   }
   /* Declared again on the part, so a public size token set through ::part() changes the part. */
-  :host, [part~="box"] {
+  :host, [part~="box"], [part="label"], [part~="hint"], [part="error"] {
+    --_lr-checkbox-indent: var(--lr-checkbox-label-indent, var(--_lr-checkbox-label-indent));
     --_lr-checkbox-box: var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size));
   }
   .checkbox-layout {

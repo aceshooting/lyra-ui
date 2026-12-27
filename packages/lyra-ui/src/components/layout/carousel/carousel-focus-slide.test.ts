@@ -118,7 +118,9 @@ it("pauses autoplay while the viewport holds focus and resumes once it blurs", a
   expect((el as unknown as { timer?: number }).timer, "focus pauses autoplay").to.be.undefined;
 
   viewport.blur();
-  await waitUntil(() => (el as unknown as { timer?: number }).timer !== undefined, 'blurring never resumed autoplay');
+  // Autoplay restarts in the microtask after the blur. Looking later would also see a pause from a
+  // pointer that rests over the page or from another page that comes to the front.
+  await new Promise<void>((resolve) => queueMicrotask(resolve));
   expect((el as unknown as { timer?: number }).timer, "blurring resumes autoplay").to.not.be
     .undefined;
 });

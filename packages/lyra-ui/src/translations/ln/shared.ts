@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Libunga',
   statusDenied: 'Eboyami',
   statusIncomplete: 'Esili te',
-  restore: 'Zongisa',
   calendarWeekLabel: 'Pɔsɔ ya {number}, {range}',
   fileTypeAudio: 'Audio',
   navigation: 'Nzela ya kotambola',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'ٽيسٽ جي نتيجن جا تفصيل ڏيکارڻ جي حد کان وڌ آهن.',
   toolCall: 'ٽول ڪال',
   maximize: 'وڏو ڪريو',
+  restore: 'بحال ڪريو',
   promptStudioVariableName: 'متغير {index} جو نالو',
   promptStudioVariableValue: 'متغير {index} جو قدر',
   schemaViewerLimit: 'رڳو پهريان {count} اسڪيمه نوڊ ڏيکاريل آهن.',

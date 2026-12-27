@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Testo rezultatų informacija viršija rodymo ribą.',
   toolCall: 'Įrankio iškvietimas',
   maximize: 'Išdidinti',
+  restore: 'Atkurti',
   promptStudioVariableName: '{index} kintamojo pavadinimas',
   promptStudioVariableValue: '{index} kintamojo reikšmė',
   schemaViewerLimit: 'Rodomi tik pirmieji schemos mazgai: {count}.',

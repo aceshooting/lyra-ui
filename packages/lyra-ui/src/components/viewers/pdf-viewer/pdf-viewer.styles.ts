@@ -14,9 +14,6 @@ export const styles: CSSResultGroup = [
     min-inline-size: 0;
     --_lr-pdf-viewer-height: var(--lr-size-24rem);
     --_lr-pdf-viewer-highlight-shift: -50%;
-    --_lr-pdf-viewer-toolbar-bg: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
-    --_lr-pdf-viewer-annotation-active: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
-    --_lr-pdf-viewer-form-field-bg: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
   }
   :host(:dir(rtl)) {
     --_lr-pdf-viewer-highlight-shift: 50%;
@@ -27,7 +24,7 @@ export const styles: CSSResultGroup = [
     gap: var(--lr-space-s);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    background: var(--_lr-pdf-viewer-toolbar-bg);
+    background: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
     font-size: var(--lr-font-size-sm);
     flex-wrap: wrap;
   }
@@ -229,7 +226,7 @@ export const styles: CSSResultGroup = [
     gap: var(--lr-space-xs);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    background: var(--_lr-pdf-viewer-toolbar-bg);
+    background: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
     font-size: var(--lr-font-size-sm);
   }
   [part~="annotation-tool"],
@@ -379,7 +376,7 @@ export const styles: CSSResultGroup = [
     stroke-width: var(--lr-border-width-thin);
   }
   lr-virtual-list::part(annotation-active) {
-    stroke: var(--_lr-pdf-viewer-annotation-active);
+    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
     stroke-width: var(--lr-border-width-thick);
   }
   lr-virtual-list::part(annotation) {
@@ -419,7 +416,7 @@ export const styles: CSSResultGroup = [
     block-size: 100%;
   }
   lr-virtual-list::part(annotation-marker) {
-    stroke: var(--_lr-pdf-viewer-annotation-active);
+    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
     stroke-width: var(--lr-border-width-medium);
   }
   lr-virtual-list::part(form-field) {
@@ -429,7 +426,7 @@ export const styles: CSSResultGroup = [
     /* A fillable field must be identifiable against the page (3:1 non-text contrast). */
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
-    background: var(--_lr-pdf-viewer-form-field-bg);
+    background: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
     color: var(--lr-color-text);
     font-family: inherit;
     line-height: var(--lr-line-height-none);
@@ -460,7 +457,7 @@ export const styles: CSSResultGroup = [
     accent-color: var(--lr-color-brand);
   }
   lr-virtual-list::part(form-field-signature) {
-    --_lr-pdf-viewer-signature-bg: var(--_lr-pdf-viewer-form-field-bg);
+    --_lr-pdf-viewer-signature-bg: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
     overflow: hidden;
     background: var(--_lr-pdf-viewer-signature-bg);
     cursor: pointer;

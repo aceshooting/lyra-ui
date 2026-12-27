@@ -93,6 +93,7 @@ import {
   sameGanttCursor,
   type GanttCursor,
   type GanttLocalizeFn,
+  type GanttMessageKey,
   type LyraGanttColumn,
   type LyraGanttColumnField,
   type LyraGanttScale,
@@ -111,7 +112,7 @@ import { styles } from './gantt.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_ganttBlocks, LYRA_DEFAULT_ganttCancelled, LYRA_DEFAULT_ganttCollapse, LYRA_DEFAULT_ganttColumnDuration, LYRA_DEFAULT_ganttColumnEnd, LYRA_DEFAULT_ganttColumnProgress, LYRA_DEFAULT_ganttColumnResource, LYRA_DEFAULT_ganttColumnStart, LYRA_DEFAULT_ganttColumnTask, LYRA_DEFAULT_ganttDependencyConflict, LYRA_DEFAULT_ganttDependsOn, LYRA_DEFAULT_ganttExpand, LYRA_DEFAULT_ganttFinishToFinish, LYRA_DEFAULT_ganttFinishToStart, LYRA_DEFAULT_ganttInputLimit, LYRA_DEFAULT_ganttLabel, LYRA_DEFAULT_ganttMilestoneLabel, LYRA_DEFAULT_ganttMoved, LYRA_DEFAULT_ganttPickedUp, LYRA_DEFAULT_ganttProgress, LYRA_DEFAULT_ganttProgressChanged, LYRA_DEFAULT_ganttReassigned, LYRA_DEFAULT_ganttResizeTable, LYRA_DEFAULT_ganttResized, LYRA_DEFAULT_ganttStartToFinish, LYRA_DEFAULT_ganttStartToStart, LYRA_DEFAULT_ganttSummaryLabel, LYRA_DEFAULT_ganttTaskLabel, LYRA_DEFAULT_ganttToday, LYRA_DEFAULT_ganttUnassigned, LYRA_DEFAULT_ganttUnscheduled, LYRA_DEFAULT_ganttZoomIn, LYRA_DEFAULT_ganttZoomOut } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_duration, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -302,11 +303,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    collapse: LYRA_DEFAULT_collapse,
-    copy: LYRA_DEFAULT_copy,
-    date: LYRA_DEFAULT_date,
-    details: LYRA_DEFAULT_details,
-    duration: LYRA_DEFAULT_duration,
     ganttBlocks: LYRA_DEFAULT_ganttBlocks,
     ganttCancelled: LYRA_DEFAULT_ganttCancelled,
     ganttCollapse: LYRA_DEFAULT_ganttCollapse,
@@ -340,14 +336,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     ganttUnscheduled: LYRA_DEFAULT_ganttUnscheduled,
     ganttZoomIn: LYRA_DEFAULT_ganttZoomIn,
     ganttZoomOut: LYRA_DEFAULT_ganttZoomOut,
-    loading: LYRA_DEFAULT_loading,
-    map: LYRA_DEFAULT_map,
-    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
-    open: LYRA_DEFAULT_open,
-    progress: LYRA_DEFAULT_progress,
-    search: LYRA_DEFAULT_search,
-    select: LYRA_DEFAULT_select,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -900,7 +889,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   // ---- formatting ----------------------------------------------------------------------------
 
-  private readonly localizeKey: GanttLocalizeFn = (key, values) => this.localize(key, undefined, values);
+  private readonly localizeKey: GanttLocalizeFn = (key: GanttMessageKey, values) => this.localize(key, undefined, values);
 
   private taskLabel(node: GanttNode, placement = this.placementOf(node)): string {
     return formatGanttTaskLabel(this.effectiveLocale, this.localizeKey, node, placement);

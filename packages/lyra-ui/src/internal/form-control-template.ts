@@ -8,13 +8,15 @@ export function renderFormControlHintError(options: {
   hasHint: boolean;
   hasError: boolean;
   helpTextSlot?: boolean;
+  /** Renders the deprecated `error-text` slot, shown while the `error` slot is empty. */
+  errorTextSlot?: boolean;
   errorPart?: string;
   hintPart?: string;
 }): TemplateResult {
   const errorPart = options.errorPart ?? 'error';
   const hintPart = options.hintPart ?? (options.helpTextSlot ? 'hint form-control-help-text' : 'hint');
   return html`<div id=${`${options.idPrefix}-error`} part=${errorPart} ?hidden=${!options.hasError}
-    >${options.errorText}<slot name="error"></slot></div
+    >${options.errorText}<slot name="error">${options.errorTextSlot ? html`<slot name="error-text"></slot>` : nothing}</slot></div
   ><div id=${`${options.idPrefix}-hint`}
     part=${hintPart}
     ?hidden=${!options.hasHint}
@@ -59,6 +61,8 @@ export interface FormControlSupportingInput {
    * not, so content assigned to that unrendered slot cannot reveal an empty hint. Default `true`.
    */
   helpTextSlot?: boolean;
+  /** Whether the control renders the deprecated `error-text` slot. Default `false`. */
+  errorTextSlot?: boolean;
   /** Extra ids appended after hint/error, for controls with their own description. */
   extraDescribedBy?: readonly (string | false | null | undefined)[];
 }
@@ -81,7 +85,7 @@ export interface FormControlSupportingState {
 export function formControlSupportingState(o: FormControlSupportingInput): FormControlSupportingState {
   const hasHint = o.presence.has('hint') || (o.helpTextSlot !== false && o.presence.has('help-text'))
     || (o.hint ?? '').length > 0 || (o.helpText ?? '').length > 0 || o.withHint === true;
-  const hasError = o.presence.has('error') || (o.errorText ?? '').length > 0;
+  const hasError = o.presence.has('error') || (o.errorTextSlot === true && o.presence.has('error-text')) || (o.errorText ?? '').length > 0;
   const hintId = `${o.idPrefix}-hint`;
   const errorId = `${o.idPrefix}-error`;
   const ids = [hasError && errorId, hasHint && hintId, ...(o.extraDescribedBy ?? [])].filter(Boolean) as string[];

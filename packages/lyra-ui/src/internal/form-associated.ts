@@ -26,6 +26,11 @@ export type { FormOwnerValue };
 
 type Constructor<T> = new (...args: any[]) => T;
 
+/** Properties that decide the validity a form reads from the control without asking it. */
+const FORM_READ_CONSTRAINTS: ReadonlySet<string> = new Set([
+  'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength', 'length', 'format', 'match', 'timeZone',
+]);
+
 interface FormAssociatedInteractionHost extends HTMLElement {
   readonly effectiveDisabled: boolean;
   countsAsInteraction(event: Event): boolean;
@@ -1109,6 +1114,28 @@ export function FormAssociated<
      */
     protected syncConstraintsToNative(): void {
       this.validityController.syncConstraints();
+    }
+
+    private updating = false;
+
+    protected override performUpdate(): void {
+      this.updating = true;
+      try {
+        super.performUpdate();
+      } finally {
+        this.updating = false;
+      }
+    }
+
+    /** A form reads the stored validity and the `readonly` attribute directly, without asking the
+     *  control, so a constraint written in the same task as a submission is applied at once. */
+    override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
+      super.requestUpdate(...args);
+      if (!FORM_READ_CONSTRAINTS.has(args[0] as string) || this.updating || !this.hasUpdated ||
+          !this.isUpdatePending || !this.isConnected || !this.getForm()) return;
+      this.syncConstraintsToNative();
+      this.updateValidity();
+      this.syncValidityStates();
     }
 
     checkValidity(): boolean {

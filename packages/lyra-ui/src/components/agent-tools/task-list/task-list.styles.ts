@@ -18,6 +18,12 @@ export const styles: CSSResultGroup = [
   css`
     :host {
       --_lr-task-list-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"],
+    [part~="header"],
+    [part~="body"] {
       --_lr-panel-border-color: var(--lr-task-list-border-color);
       --_lr-panel-radius: var(--lr-task-list-radius);
       --_lr-panel-bg: var(--lr-task-list-bg);

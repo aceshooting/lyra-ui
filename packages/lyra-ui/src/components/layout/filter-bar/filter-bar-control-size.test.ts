@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import '../../lr-filter-bar.js';
 import '../../lr-select.js';
 import '../../lr-combobox.js';
@@ -7,6 +8,15 @@ import '../../lr-dropdown-item.js';
 import '../../lr-date-input.js';
 import '../../lr-input.js';
 import '../../lr-button.js';
+import '../../lr-number-input.js';
+import '../../lr-textarea.js';
+import '../../lr-token-input.js';
+import '../../lr-phone-input.js';
+import '../../lr-search-query-input.js';
+import '../../lr-known-date.js';
+import '../../lr-tree-select.js';
+import '../../lr-locale-picker.js';
+import '../../lr-key-value-input.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition } from '../../lr-filter-bar.js';
 
 const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
@@ -63,6 +73,30 @@ describe('lr-filter-bar control height and font tokens', () => {
     const root = el.shadowRoot!.querySelector('lr-input')!.shadowRoot!;
     expect(getComputedStyle(root.querySelector('[part="input"]')!).fontSize).to.equal('19px');
     expect(root.querySelector('[part~="input-wrapper"]')!.getBoundingClientRect().height).to.be.closeTo(30, 0.5);
+  });
+
+  it('sizes every kind of text field in a custom filter and keeps their tiers while unset', async () => {
+    const names = ['input', 'number-input', 'textarea', 'token-input', 'phone-input', 'search-query-input', 'known-date',
+      'select', 'combobox', 'date-input', 'tree-select', 'locale-picker', 'key-value-input'];
+    const definition = [{
+      filterId: 'own', label: 'Own', type: 'custom', custom: {
+        render: () => html`<div>${names.map((name) => unsafeHTML(`<lr-${name} size="s" label="${name}"></lr-${name}>`))}</div>`,
+        adapter: { valueFromEvent: () => '', isEmpty: () => true, clearValue: '' },
+      },
+    }] as unknown as LyraFilterBarFilterDefinition[];
+    const field = (control: Element): Element | null | undefined =>
+      control.shadowRoot?.querySelector('input:not([type="hidden"]), textarea, [part~="trigger"], [part~="key-input"]');
+    const sizes = async (style: string): Promise<Record<string, string>> => {
+      const el = await fixture<LyraFilterBar>(html`<lr-filter-bar style=${style} .filters=${definition}></lr-filter-bar>`);
+      const all = (): HTMLElement[] => names.map((name) => el.shadowRoot!.querySelector<HTMLElement>(`lr-${name}`)!);
+      await waitUntil(() => all().every((control) => control && field(control)), 'every custom control renders');
+      return Object.fromEntries(all().map((control) => [control.localName, getComputedStyle(field(control)!).fontSize]));
+    };
+    const plain = await fixture<HTMLElement>(html`<div>${unsafeHTML(names.map((name) => `<lr-${name} size="s" label="${name}"></lr-${name}>`).join(''))}</div>`);
+    await waitUntil(() => [...plain.children].every((control) => field(control)), 'every plain control renders');
+    const own = Object.fromEntries([...plain.children].map((control) => [control.localName, getComputedStyle(field(control)!).fontSize]));
+    expect(await sizes('')).to.deep.equal(own);
+    expect(await sizes('--lr-filter-bar-control-font-size: 19px')).to.deep.equal(Object.fromEntries(names.map((name) => [`lr-${name}`, '19px'])));
   });
 
   it('spaces the active filter row independently of the controls row', async () => {

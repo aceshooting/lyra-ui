@@ -205,6 +205,7 @@ export const LYRA_DEFAULT_promptStudioVariableName: LyraMessage = 'Variable {ind
 export const LYRA_DEFAULT_promptStudioVariableValue: LyraMessage = 'Variable {index} value';
 export const LYRA_DEFAULT_promptStudioVariables: LyraMessage = 'Variables';
 export const LYRA_DEFAULT_promptStudioVersions: LyraMessage = 'Versions';
+export const LYRA_DEFAULT_restore: LyraMessage = 'Restore';
 export const LYRA_DEFAULT_resultFieldLabel: LyraMessage = '{label}:';
 export const LYRA_DEFAULT_schemaMustBeObject: LyraMessage = 'Schema must describe an object.';
 export const LYRA_DEFAULT_schemaPropertiesMustBeFlat: LyraMessage = 'Schema properties must be a flat object.';

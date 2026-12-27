@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Hitilafu',
   statusDenied: 'Imekataliwa',
   statusIncomplete: 'Haijakamilika',
-  restore: 'Rejesha',
   calendarWeekLabel: 'Wiki ya {number}, {range}',
   fileTypeAudio: 'Sauti',
   navigation: 'Urambazaji',

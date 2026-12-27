@@ -22,6 +22,30 @@ export function installDeprecatedAliases(): void {
   );
 }
 
+/** Hosts that use an alias with `keepAttribute`, with those aliases. */
+const keptAttributes = /* @__PURE__ */ new WeakMap<AliasHost, Set<string>>();
+
+/** Reflects the old attributes of `host` from its next update on. */
+function keepAliasAttribute(host: AliasHost, alias: string): void {
+  let aliases = keptAttributes.get(host);
+  if (!aliases) {
+    const kept = aliases = new Set<string>();
+    keptAttributes.set(host, kept);
+    host.addController({
+      hostUpdate() {
+        for (const name of kept) {
+          const { attribute } = (host.constructor as AliasConstructor).elementProperties.get(name)!;
+          const on = Boolean(host[name]);
+          if (host.hasAttribute(attribute as string) === on) continue;
+          if (on) host.setAttribute(attribute as string, '');
+          else host.removeAttribute(attribute as string);
+        }
+      },
+    });
+  }
+  aliases.add(alias);
+}
+
 /**
  * Keeps a written alias or canonical property in step with its partners. Called from
  * `LyraElement.requestUpdate()` for every changed reactive property. Field initializers during
@@ -42,6 +66,8 @@ function syncDeprecatedAlias(
   const own = links.get(name);
   if (!own) return;
   const value = host[name];
+  // A field initializer sets the default, `false`; anything else is a use of the old name.
+  if (own.some((link) => link.keepAttribute) && (constructed || value)) keepAliasAttribute(host, name);
   if (Object.is(value, oldValue)) {
     settleAliasDefault(host, name, constructed);
     return;

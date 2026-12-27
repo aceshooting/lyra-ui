@@ -115,7 +115,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Napaka',
   statusDenied: 'Zavrnjeno',
   statusIncomplete: 'Nedokončano',
-  restore: 'Obnovi',
   calendarWeekLabel: '{number}. teden, {range}',
   fileTypeAudio: 'Zvok',
   navigation: 'Navigacija',

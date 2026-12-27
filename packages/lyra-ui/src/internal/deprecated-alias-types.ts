@@ -8,7 +8,11 @@ export type LyraAliasMapping = (value: unknown) => unknown;
  *
  * Both sides stay ordinary reactive properties with their own attribute, converter and reflection,
  * so a deprecated name keeps its exact public shape until it is removed.
+ *
+ * The object form is for a boolean alias whose attribute was reflected before it was deprecated. Once
+ * a host uses the alias, as property or attribute, that attribute follows the state, so selectors for
+ * it keep matching. A host that uses only the canonical name never gets it.
  */
 export type LyraDeprecatedAliases = Readonly<
-  Record<string, string | readonly [canonical: string, toCanonical?: LyraAliasMapping, toAlias?: LyraAliasMapping]>
+  Record<string, string | { readonly canonical: string; readonly keepAttribute: true } | readonly [canonical: string, toCanonical?: LyraAliasMapping, toAlias?: LyraAliasMapping]>
 >;

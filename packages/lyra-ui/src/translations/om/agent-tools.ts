@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Balʼinni buʼaawwan qormaataa daangaa agarsiisaa caala.',
   toolCall: 'Waamicha meeshaa',
   maximize: 'Guddisi',
+  restore: 'Deebisi',
   promptStudioVariableName: 'Maqaa jijjiiramaa {index}',
   promptStudioVariableValue: 'Gatii jijjiiramaa {index}',
   schemaViewerLimit: 'Noodota iskimaa jalqabaa {count} qofa agarsiifameera.',

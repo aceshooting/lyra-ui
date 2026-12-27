@@ -15,6 +15,8 @@ export function contractSuites({ id, mount, editor, part, textOf, field, cell, s
           return [...new Set(codes), element.can('undo').reason, element.snapshot()];
         });
         assert.deepEqual(answers, ['not-ready', 'not-ready', null]);
+        const focused = await editor(page).evaluate(element => [element.focusEditor().code, element.shadowRoot.activeElement?.getAttribute('part')]);
+        assert.deepEqual(focused, ['not-ready', 'tool open-button'], 'focus goes to the first button that can be used');
         await editor(page).evaluate(element => { element.fileActions = null; return element.updateComplete; });
         assert.equal(await part(page, 'open-button').count(), 0);
       });

@@ -34,6 +34,26 @@ export async function runFileActions(page, check, { createEditor }) {
     } finally { await editor.evaluate(element => element.remove()); }
   });
 
+  await check('a save from the toolbar keeps focus on Save, or on another action when Save is gone', async () => {
+    await createEditor(page, id);
+    try {
+      await editor.locator('.docx-pages').click();
+      await page.keyboard.insertText('Save me');
+      await page.waitForFunction(id => document.getElementById(id).snapshot()?.dirty, id);
+      await editor.evaluate(element => { window.__saves = 0; element.addEventListener('lr-save', () => { window.__saves++; }); });
+      const focused = (saves, name) => page.waitForFunction(({ id, saves, name }) => {
+        const element = document.getElementById(id), active = element.shadowRoot.activeElement;
+        return window.__saves === saves && element.snapshot().activity === null && document.activeElement === element && active?.id === name && !active.hasAttribute('disabled');
+      }, { id, saves, name });
+      await editor.locator('#tool-save').evaluate(button => { button.focus(); });
+      await page.keyboard.press('Enter');
+      await focused(1, 'tool-save');
+      await editor.evaluate(element => { element.addEventListener('lr-save', () => { element.fileActions = 'open'; }, { once: true }); });
+      await page.keyboard.press('Enter');
+      await focused(2, 'tool-open');
+    } finally { await editor.evaluate(element => element.remove()); }
+  });
+
   await check('canceled toolbar requests preserve clean and dirty documents and leave the picker closed', async () => {
     await createEditor(page, id);
     try {

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Id-dettalji tar-riżultati tat-testijiet jaqbżu l-limitu tal-wiri.',
   toolCall: 'Sejħa tal-għodda',
   maximize: 'Immassimizza',
+  restore: 'Irrestawra',
   promptStudioVariableName: 'Isem il-varjabbli {index}',
   promptStudioVariableValue: 'Valur tal-varjabbli {index}',
   schemaViewerLimit: 'Qed jintwerew biss l-ewwel {count} nodi tal-iskema.',

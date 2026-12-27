@@ -101,6 +101,24 @@ describe('map controls, overlays and locale updates', () => {
     await waitUntil(() => banner(element) === null, 'a withdrawn part clears it');
   });
 
+  it('drops the failure of the coordinate menu when the menu is turned off', async () => {
+    const { element } = await mount();
+    const { view } = (element as unknown as { session: { view: { lazyPart(part: string, work: Promise<unknown>, wanted?: () => boolean): Promise<unknown> } } }).session;
+    element.coordinateMenu = true;
+    await element.updateComplete;
+    const fail = async (): Promise<void> => {
+      await view.lazyPart('coordinate-menu', Promise.resolve(undefined), () => element.coordinateMenu);
+      await element.updateComplete;
+    };
+    await fail();
+    expect(banner(element)?.textContent).to.equal('A map control could not be loaded');
+    element.coordinateMenu = false;
+    await element.updateComplete;
+    expect(banner(element) === null, 'turned off after the failure').to.equal(true);
+    await fail();
+    expect(banner(element) === null, 'turned off before the failure').to.equal(true);
+  });
+
   it('paints a configuration error above the map container where a sighted user can read it', async () => {
     const { element } = await mount();
     await rejects(element.exportImage({ type: 'invalid' } as unknown as Parameters<LyraMap['exportImage']>[0]), 'invalid-options');

@@ -47,6 +47,12 @@ export const styles = css`
        fixed-width popover panel whose height must not shift) by setting a real value such as
        nowrap. A public custom property, not an attribute, so it inherits through wrappers. */
     --_lr-swatch-picker-wrap: wrap;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="swatch"],
+  [part~="swatch-fill"],
+  [part~="swatch-icon"] {
     --_lr-swatch-fill: var(--lr-swatch-picker-fill-size, var(--_lr-swatch-picker-fill-size));
     --_lr-swatch-hit: var(--lr-swatch-picker-hit-size, var(--_lr-swatch-picker-hit-size));
     --_lr-swatch-sel-color: var(--lr-swatch-picker-selected-color, var(--_lr-swatch-picker-selected-color));

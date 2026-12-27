@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Makambo ya mikemike ya ba résultats ya test eleki ndelo ya kolakisa.',
   toolCall: 'Appel ya outil',
   maximize: 'Kolisá kino na monene',
+  restore: 'Zongisa',
   promptStudioVariableName: 'Nkombo ya variable {index}',
   promptStudioVariableValue: 'Valeur ya variable {index}',
   schemaViewerLimit: 'Ba nœud ya schéma {count} ya liboso nde emonisami.',

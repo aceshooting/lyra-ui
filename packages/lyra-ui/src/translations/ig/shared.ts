@@ -99,7 +99,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Njehie',
   statusDenied: 'Ajụla',
   statusIncomplete: 'Emechaghị',
-  restore: 'Weghachite',
   calendarWeekLabel: 'Izu nke {number}, {range}',
   fileTypeAudio: 'Ọdịyo',
   navigation: 'Nnyagharị',

@@ -35,6 +35,18 @@ export const styles: CSSResultGroup = [
        chip and the hover/pressed rules, which sit at (0,1,0) and win on source order. */
     --_lr-pagination-control-bg-default: var(--lr-color-surface);
     --_lr-pagination-control-border-color-default: var(--lr-color-border);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="first-button"],
+  [part~="previous-button"],
+  [part~="next-button"],
+  [part~="last-button"],
+  [part~="ellipsis"],
+  [part~="page"],
+  [part~="page-input"],
+  [part~="page-size"] {
     --_lr-pg-size: max(
       var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
       var(--lr-icon-button-size)

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Rincian asil tes ngluwihi wates tampilan.',
   toolCall: 'Panggilan piranti',
   maximize: 'Maksimalake',
+  restore: 'Pulihake',
   promptStudioVariableName: 'Jeneng variabel {index}',
   promptStudioVariableValue: 'Nilai variabel {index}',
   schemaViewerLimit: 'Mung simpul skema {count} kapisan sing ditampilake.',

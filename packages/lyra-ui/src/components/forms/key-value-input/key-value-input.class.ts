@@ -151,6 +151,7 @@ class LyraKeyValueInputBase extends LyraElement<LyraKeyValueInputEventMap> {}
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Validation error content.
+ * @slot error-text - Deprecated. Use the `error` slot, which is shown instead when both have content.
  * @event lr-input - Emitted after user edits, toggles, additions, removals, reorders, or bulk pastes.
  *   Frozen detail: `{ entries, value }`.
  * @event lr-change - Emitted when an edit commits or a row action mutates the list.
@@ -1255,6 +1256,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       ? `${this.supportingId}-required`
       : '';
     const supporting = formControlSupportingState({
+      errorTextSlot: true,
       presence: this.slotPresence,
       idPrefix: this.supportingId,
       hint: hintText,
@@ -1321,6 +1323,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
           </div>
         </div>
         ${renderFormControlHintError({
+          errorTextSlot: true,
           idPrefix: this.supportingId,
           hint: hintText,
           errorText,

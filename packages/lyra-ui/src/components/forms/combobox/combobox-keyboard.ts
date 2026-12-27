@@ -12,9 +12,12 @@ export function meetsComboboxMinimumQuery(query: string, minimum: number): boole
   return false;
 }
 
+/** The messages that a text property of the combobox can replace. */
+export type ComboboxStatusKey = 'comboboxOverflow' | 'loading' | 'noMatches';
+
 export function resolveComboboxStatusText(
   localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string,
-  key: string,
+  key: ComboboxStatusKey,
   override: string | undefined,
   values?: Record<string, string | number>,
 ): string {

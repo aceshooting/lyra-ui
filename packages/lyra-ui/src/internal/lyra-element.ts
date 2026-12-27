@@ -74,19 +74,28 @@ type DeprecatedAliasFinishConstructHook = (host: LyraElement<any>) => void;
 export interface HeldServerControls {
   /** Releases the controls. After a completed update (`rendered`) it also replays the visitor's edits. */
   release(rendered: boolean): void;
+  /** Lets `hold` take over the controls, with what the component wrote so far. Only a provisional hold has it. */
+  handOver?(hold: HoldServerControls): HeldServerControls | undefined;
 }
-let serverControlsHook: ((root: ShadowRoot) => HeldServerControls | undefined) | undefined;
+type HoldServerControls = (root: ShadowRoot) => HeldServerControls | undefined;
+let serverControlsHook: HoldServerControls | undefined;
+let serverControlsGate: HoldServerControls | undefined;
 let serverControlsLoader: (() => Promise<void>) | undefined;
 let serverControlsLoad: Promise<void> | undefined;
 
 /** @internal Installed by components that render native form controls; see `server-control-edits.ts`. */
-export function registerServerControlSupport(hold: (root: ShadowRoot) => HeldServerControls | undefined): void {
+export function registerServerControlSupport(hold: HoldServerControls): void {
   serverControlsHook = hold;
 }
 
-/** @internal Registers an on-demand loader invoked only when a hydrating server shadow root connects. */
-export function registerServerControlLoader(loader: () => Promise<void>): void {
-  if (!serverControlsHook) serverControlsLoader = loader;
+/**
+ * @internal Registers an on-demand loader invoked only when a hydrating server shadow root connects,
+ * and the provisional hold that protects its controls until then.
+ */
+export function registerServerControlLoader(loader: () => Promise<void>, gate: HoldServerControls): void {
+  if (serverControlsHook) return;
+  serverControlsLoader = loader;
+  serverControlsGate = gate;
 }
 
 function loadServerControls(): Promise<void> | undefined {
@@ -984,7 +993,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       }
     }
     // From here on the component can write into the server's native controls.
-    if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = serverControlsHook?.(this.shadowRoot);
+    if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = (serverControlsHook ?? serverControlsGate)?.(this.shadowRoot);
     try {
       const renderRoot = super.createRenderRoot();
       ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
@@ -1097,7 +1106,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
         else if (needsHydration) {
           // The markup is replaced, so what the visitor entered into it is read first.
-          if (this.shadowRoot) this.heldServerControls ??= serverControlsHook?.(this.shadowRoot);
+          this.holdServerControls();
           dropServerRender(this);
         }
         return super.scheduleUpdate();
@@ -1106,6 +1115,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (crossDocFlags !== 0 && crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
     if (needsHydration && hydrationMod) flushBufferedHydrationState(this, hydrationMod);
     return super.scheduleUpdate();
+  }
+
+  private holdServerControls(): void {
+    const held = this.heldServerControls;
+    if (!serverControlsHook || !this.shadowRoot || (held && !held.handOver)) return;
+    this.heldServerControls = held?.handOver ? held.handOver(serverControlsHook) : serverControlsHook(this.shadowRoot);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -1361,9 +1376,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         this._preWin = undefined;
       }
     }
-    if (this.hydratingServerShadow === true && !this.hasUpdated && this.shadowRoot && !this.heldServerControls) {
-      this.heldServerControls = serverControlsHook?.(this.shadowRoot);
-    }
+    if (this.hydratingServerShadow === true && !this.hasUpdated) this.holdServerControls();
     this._lf = (this._lf | FLAG_IN_PERFORM) & ~FLAG_RENDERED;
     let queueRelease: HeldServerControls | undefined;
     if ((this._lf & FLAG_INHERITED_CTX) !== 0) inheritedObserverMod?.beginInheritedContextUpdate(this);

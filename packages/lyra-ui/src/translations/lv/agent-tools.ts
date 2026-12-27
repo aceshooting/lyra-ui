@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Testu rezultātu informācija pārsniedz attēlošanas ierobežojumu.',
   toolCall: 'Rīka izsaukums',
   maximize: 'Maksimizēt',
+  restore: 'Atjaunot',
   promptStudioVariableName: 'Mainīgā {index} nosaukums',
   promptStudioVariableValue: 'Mainīgā {index} vērtība',
   schemaViewerLimit: 'Tiek rādīti tikai pirmie {count} shēmas mezgli.',

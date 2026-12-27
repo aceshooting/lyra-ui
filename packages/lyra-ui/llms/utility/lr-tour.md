@@ -66,7 +66,8 @@ opens, emits `lr-tour-start`), `next()` (on the last step ends with `'completed'
 `back()` (no-op on the first step), `goToStep(index)` (clamped), `skip()` (sugar for `end('skip')`),
 `end(reason: LyraTourEndReason = 'api')` / `close(reason = 'api')` / `hide()`.
 
-**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`), non-cancelable
+**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`; it bubbles, so a
+listener on the document that prevents every `lr-show` also keeps a tour closed: check `event.target`), non-cancelable
 `lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`, the only veto of an ordinary end), non-cancelable `lr-hide` and
 `lr-close` (`detail: { reason }`), and non-cancelable `lr-after-hide` — fire alongside the tour
 events: `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;

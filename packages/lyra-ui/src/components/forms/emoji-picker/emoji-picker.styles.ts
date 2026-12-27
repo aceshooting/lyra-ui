@@ -48,12 +48,24 @@ export const styles = composeStyleGroup(
       --_lr-emoji-picker-control-gap-default: var(--lr-space-xs);
       --_lr-emoji-picker-radius-default: var(--lr-radius);
       --_lr-emoji-picker-item-radius-default: var(--lr-radius-xs);
+      --_lr-emoji-picker-row-height-default: calc(max(var(--lr-icon-button-size), var(--_lr-emoji-picker-item-size)) + var(--lr-space-l));
+      --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="form-control"],
+    [part~="error"],
+    [part~="hint"],
+    [part~="base"],
+    [part~="search"],
+    [part~="search-clear"],
+    [part~="grid"],
+    [part~="emoji"],
+    [part~="virtual-items"] {
       --_lr-emoji-picker-item-size: var(--lr-emoji-picker-item-size, var(--_lr-emoji-picker-item-size-default));
       --_lr-emoji-picker-gap: var(--lr-emoji-picker-gap, var(--_lr-emoji-picker-gap-default));
       --_lr-emoji-picker-control-gap: var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default));
       --_lr-emoji-picker-item-radius: var(--lr-emoji-picker-item-radius, var(--_lr-emoji-picker-item-radius-default));
-      --_lr-emoji-picker-row-height-default: calc(max(var(--lr-icon-button-size), var(--_lr-emoji-picker-item-size)) + var(--lr-space-l));
-      --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     }
     :host([size='2xs']) {
       --_lr-emoji-picker-item-size-default: var(--lr-size-1-5rem);

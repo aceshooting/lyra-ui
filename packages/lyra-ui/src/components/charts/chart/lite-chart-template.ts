@@ -25,12 +25,32 @@ import type { LiteChartZoom } from './lite-chart-zoom.js';
 
 const EMPTY_MARKS: readonly InteractiveMark[] = Object.freeze([]);
 
+/** The messages that the helpers of this component look up through its `localize`. The closed set keeps
+ *  other messages out of the default strings of the component. */
+export type LiteChartMessageKey =
+  | 'chart'
+  | 'chartCategory'
+  | 'chartData'
+  | 'chartDataSampled'
+  | 'chartInputLimit'
+  | 'chartLegend'
+  | 'chartPlotSampled'
+  | 'chartPreparedUnavailable'
+  | 'chartSeriesLabel'
+  | 'chartTotal'
+  | 'chartValuePercentageLabel'
+  | 'liteChartInputLimitFirst'
+  | 'liteChartInputLimitLast'
+  | 'liteChartZoomSampled'
+  | 'loading'
+  | 'resetZoom';
+
 export function liteChartInputLimitMessage(
   host: LiteChartHost,
   model: LiteChartModel,
   inputs: LiteChartInputs,
   renderMessageLocale: string,
-  localize: (key: string) => string,
+  localize: (key: LiteChartMessageKey) => string,
 ): string {
   if (model.preparedActive) return '';
   if (!inputs.datasetsTruncated && !inputs.labelsTruncated) return '';
@@ -64,7 +84,7 @@ export function liteChartDataTruncationMessage(
   host: LiteChartHost,
   model: LiteChartModel,
   hasCustomDataTable: boolean,
-  localize: (key: string) => string,
+  localize: (key: LiteChartMessageKey) => string,
 ): string {
   if (liteChartZoomSamplingHint(host, model, hasCustomDataTable)) {
     return localize('liteChartZoomSampled');
@@ -104,7 +124,7 @@ export interface LiteChartTemplateContext {
   readonly inputLimit: string;
   readonly description: string;
   readonly plotFailure: string;
-  readonly localize: (key: string, values?: Record<string, string>) => string;
+  readonly localize: (key: LiteChartMessageKey, values?: Record<string, string>) => string;
   readonly onSvgFocusIn: (event: FocusEvent) => void;
   readonly onSvgPointerMove: (event: PointerEvent) => void;
   readonly onSvgClick: (event: MouseEvent) => void;

@@ -57,7 +57,8 @@ submit button emits `lr-search`.
   readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
-**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`. The deprecated slot
+`error-text` is shown only while `error` is empty.
 
 **Events:**
 

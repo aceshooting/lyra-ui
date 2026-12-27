@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Тест нәтижелерінің мәліметтері көрсету шегінен асады.',
   toolCall: 'Құрал шақыруы',
   maximize: 'Барынша үлкейту',
+  restore: 'Қалпына келтіру',
   promptStudioVariableName: 'Айнымалы {index} атауы',
   promptStudioVariableValue: 'Айнымалы {index} мәні',
   schemaViewerLimit: 'Тек алғашқы {count} схема түйіні көрсетіледі.',

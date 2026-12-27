@@ -77,6 +77,25 @@ describe('interaction drivers interrupted while they wait for rendering', () => 
     expect(el.value).to.equal('2026-03-05T13:45');
   });
 
+  // In the first three the date already reads as it is typed, so only the time is edited.
+  for (const lang of ['sv-SE', 'en-CA', 'fr-CA', 'en-US', 'ja-JP']) {
+    it(`leaves the time alone when a listener refuses the edit or writes a value first (${lang})`, async () => {
+      const el = await fixture<LyraDateTimeInput>(html`<lr-date-time-input lang=${lang} value="2026-03-04T10:00"></lr-date-time-input>`);
+      const refuse = (event: Event): void => event.preventDefault();
+      el.addEventListener('beforeinput', refuse);
+      await typeIntoControl(el, '2026-03-04T13:45');
+      expect(el.value).to.equal('2026-03-04T10:00');
+      el.removeEventListener('beforeinput', refuse);
+
+      el.addEventListener('beforeinput', () => { el.value = '2026-07-01T08:15'; }, { once: true });
+      await typeIntoControl(el, '2026-03-04T13:45');
+      expect(el.value).to.equal('2026-07-01T08:15');
+
+      await typeIntoControl(el, '2026-03-04T13:45');
+      expect(el.value).to.equal('2026-03-04T13:45');
+    });
+  }
+
   it('puts back a files property the test environment had installed', async () => {
     const el = await fixture<LyraFileInput>(html`<lr-file-input without-announcements></lr-file-input>`);
     const native = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="file"]')!;

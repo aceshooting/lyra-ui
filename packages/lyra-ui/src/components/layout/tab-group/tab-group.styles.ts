@@ -13,6 +13,15 @@ export const styles = css`
   :host {
     ${blockHost}
     min-block-size: 0;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="tablist"],
+  [part~="scroll-button"],
+  [part~="tab"],
+  [part~="active-tab-indicator"],
+  [part~="nav-start"],
+  [part~="nav-end"] {
     --_lr-tg-track-w: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin)));
     --_lr-tg-track: var(--_lr-tg-track-w) solid var(--track-color, var(--lr-color-border-subtle));
     --_lr-tg-indicator: var(--indicator-color, var(--lr-tab-group-indicator-color, var(--lr-color-brand)));

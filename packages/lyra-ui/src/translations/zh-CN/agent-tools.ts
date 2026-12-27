@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: '测试结果详情超出显示上限。',
   toolCall: '工具调用',
   maximize: '最大化',
+  restore: '还原',
   promptStudioVariableName: '第{index}个变量的名称',
   promptStudioVariableValue: '第{index}个变量的值',
   schemaViewerLimit: '仅显示前{count}个 schema 节点。',

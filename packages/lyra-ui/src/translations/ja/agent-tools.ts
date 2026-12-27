@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'テスト結果の詳細が表示上限を超えています。',
   toolCall: 'ツール呼び出し',
   maximize: '最大化',
+  restore: '復元',
   promptStudioVariableName: '変数 {index} の名前',
   promptStudioVariableValue: '変数 {index} の値',
   schemaViewerLimit: 'スキーマノードは先頭 {count} 個のみ表示しています。',

@@ -49,6 +49,8 @@ const SUBCLASS_MEMBERS = [
   'reportValidityWith', 'reportsRequired', 'requiredMessage', 'restoreLiveValueCheckpoint',
   'restoreLiveValueFromDefault', 'setInteracted', 'syncConstraintsToNative', 'syncValidityStates',
   'updateValidity', 'updated', 'validationBarred',
+  // Lit's own update methods, overridden.
+  'performUpdate', 'requestUpdate',
 ];
 
 it('adds no public member to every form control unnoticed', () => {

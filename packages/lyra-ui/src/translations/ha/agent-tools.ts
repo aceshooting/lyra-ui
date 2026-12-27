@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Bayanan dalla-dalla na sakamakon gwaji sun wuce iyakar nunawa.',
   toolCall: 'Kiran kayan aiki',
   maximize: 'Faɗaɗa zuwa iyaka',
+  restore: 'Mayar',
   promptStudioVariableName: 'Sunan canji {index}',
   promptStudioVariableValue: 'Ƙimar canji {index}',
   schemaViewerLimit: 'Ana nuna mahaɗan tsari {count} na farko kawai.',

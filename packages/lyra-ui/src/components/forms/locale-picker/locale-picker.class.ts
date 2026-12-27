@@ -75,7 +75,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_localePickerEmpty, LYRA_DEFAULT_localePickerInputLimit, LYRA_DEFAULT_localePickerLabel, LYRA_DEFAULT_localePickerRequired, LYRA_DEFAULT_localePickerSearchLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_popover, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -328,8 +328,6 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    collapse: LYRA_DEFAULT_collapse,
-    details: LYRA_DEFAULT_details,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     loading: LYRA_DEFAULT_loading,
     localePickerEmpty: LYRA_DEFAULT_localePickerEmpty,
@@ -337,15 +335,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     localePickerLabel: LYRA_DEFAULT_localePickerLabel,
     localePickerRequired: LYRA_DEFAULT_localePickerRequired,
     localePickerSearchLabel: LYRA_DEFAULT_localePickerSearchLabel,
-    map: LYRA_DEFAULT_map,
-    navigation: LYRA_DEFAULT_navigation,
-    open: LYRA_DEFAULT_open,
-    popover: LYRA_DEFAULT_popover,
-    progress: LYRA_DEFAULT_progress,
-    restore: LYRA_DEFAULT_restore,
     retry: LYRA_DEFAULT_retry,
-    search: LYRA_DEFAULT_search,
-    select: LYRA_DEFAULT_select,
     statusError: LYRA_DEFAULT_statusError,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -1011,7 +1001,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   @state() private loadFailureTag?: string;
   private readonly loaderController = new LocaleLoaderController({
     host: this,
-    localizeMessage: (key) => this.localize(key),
+    localizeMessage: (key: 'loading' | 'statusError') => this.localize(key),
     emitLoadError: (value, error) => { this.emit('lr-load-error', { value, error }); },
     onLoadFailureChanged: (_previous, next) => { this.loadFailureTag = next; },
   });

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Detaljene i testresultatene overskrider visningsgrensen.',
   toolCall: 'Verktøykall',
   maximize: 'Maksimer',
+  restore: 'Gjenopprett',
   promptStudioVariableName: 'Navn på variabel {index}',
   promptStudioVariableValue: 'Verdi for variabel {index}',
   schemaViewerLimit: 'Bare de første {count} skjemanodene vises.',

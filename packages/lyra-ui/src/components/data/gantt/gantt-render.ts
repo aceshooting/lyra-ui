@@ -10,7 +10,6 @@ import { sanitizeCssColor, sanitizeCssDeclarationValue } from '../../../internal
 import { styleMap } from '../../../internal/style-map.js';
 import { readOwnString } from '../../../internal/time-records.js';
 import { scaleTiers, TIME_SCALE_UNITS } from './time-scale.js';
-import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { unitOffset } from './gantt-layout.js';
 import {
   dependencyConflict,
@@ -97,8 +96,41 @@ const TYPE_KEYS = {
   'start-to-finish': 'ganttStartToFinish',
 } as const;
 
+/** The messages that the helpers of this component look up through its `localize`. The closed set keeps
+ *  other messages out of the default strings of the component. */
+export type GanttMessageKey =
+  | 'ganttBlocks'
+  | 'ganttCollapse'
+  | 'ganttColumnDuration'
+  | 'ganttColumnEnd'
+  | 'ganttColumnProgress'
+  | 'ganttColumnResource'
+  | 'ganttColumnStart'
+  | 'ganttColumnTask'
+  | 'ganttDependencyConflict'
+  | 'ganttDependsOn'
+  | 'ganttExpand'
+  | 'ganttFinishToFinish'
+  | 'ganttFinishToStart'
+  | 'ganttMilestoneLabel'
+  | 'ganttMoved'
+  | 'ganttProgress'
+  | 'ganttProgressChanged'
+  | 'ganttReassigned'
+  | 'ganttResizeTable'
+  | 'ganttResized'
+  | 'ganttStartToFinish'
+  | 'ganttStartToStart'
+  | 'ganttSummaryLabel'
+  | 'ganttTaskLabel'
+  | 'ganttToday'
+  | 'ganttUnassigned'
+  | 'ganttUnscheduled'
+  | 'ganttZoomIn'
+  | 'ganttZoomOut';
+
 export type GanttLocalizeFn = (
-  key: LyraMessageKey,
+  key: GanttMessageKey,
   values?: Record<string, string | number>,
 ) => string;
 

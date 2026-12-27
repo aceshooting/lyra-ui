@@ -15,6 +15,12 @@ export const styles: CSSResultGroup = [
   css`
     :host {
       --_lr-activity-feed-max-height: var(--lr-size-16rem);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"],
+    [part~="header"],
+    [part~="body"] {
       --_lr-panel-border-color: var(--lr-activity-feed-border-color, var(--lr-color-border-subtle));
       --_lr-panel-radius: var(--lr-activity-feed-radius);
       --_lr-panel-bg: var(--lr-activity-feed-bg);

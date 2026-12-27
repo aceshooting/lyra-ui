@@ -11,6 +11,7 @@ import {
   DOCUMENT_TOKEN_SCOPE_SELECTOR,
   DOCUMENT_TOKEN_SENTINEL,
 } from './document-tokens.generated.js';
+import { isHostPreferenceSheet } from './host-preference-tokens.js';
 import { hostTokens } from './host-tokens.styles.js';
 import { chartTokens, graphTokens, terminalTokens } from './specialist-host-tokens.styles.js';
 import { THEME_ATTRIBUTES } from './theme-observation.js';
@@ -1138,6 +1139,12 @@ describe('document token layer: preference arms on every host', () => {
       await setReducedMotion('reduce');
       await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduced motion never matched');
       const probe = (await fixture(html`<lr-layer-probe></lr-layer-probe>`)) as LayerProbe;
+      // Firefox and WebKit tell existing media query lists about a change with the next rendering
+      // update, and the preference rules arrive with it.
+      await waitUntil(
+        () => probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet),
+        'the preference rules were never adopted',
+      );
       // WebKit can keep a shared sheet's old answer to a media query after the preference changes.
       // This test is about the cascade, so the probe gets sheets no other tree has used.
       probe.shadowRoot!.adoptedStyleSheets = probe.shadowRoot!.adoptedStyleSheets.map((shared) => {

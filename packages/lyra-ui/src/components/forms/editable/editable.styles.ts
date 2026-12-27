@@ -29,14 +29,21 @@ export const styles: CSSResultGroup = [
     min-inline-size: 0;
     max-inline-size: 100%;
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-    --_lr-editable-pad: var(--lr-editable-padding, var(--lr-space-xs) var(--lr-space-s));
-    --_lr-editable-radius: var(--lr-editable-radius, var(--lr-radius));
-    --_lr-editable-placeholder: var(--lr-editable-placeholder-color, var(--lr-color-text-quiet));
-    --_lr-editable-focus-border: var(--lr-editable-focus-border-color, var(--lr-color-brand));
     --_lr-form-control-transition: var(
       --_lr-motion-animation,
       var(--lr-form-control-transition, border-color var(--lr-transition-fast))
     );
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="preview"],
+  [part~="preview-text"],
+  [part~="input"],
+  [part~="textarea"] {
+    --_lr-editable-pad: var(--lr-editable-padding, var(--lr-space-xs) var(--lr-space-s));
+    --_lr-editable-radius: var(--lr-editable-radius, var(--lr-radius));
+    --_lr-editable-placeholder: var(--lr-editable-placeholder-color, var(--lr-color-text-quiet));
+    --_lr-editable-focus-border: var(--lr-editable-focus-border-color, var(--lr-color-brand));
   }
 
   [part='form-control'] {

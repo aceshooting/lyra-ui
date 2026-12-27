@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'ପରୀକ୍ଷା ଫଳାଫଳର ବିବରଣୀ ପ୍ରଦର୍ଶନ ସୀମା ଅତିକ୍ରମ କରିଛି।',
   toolCall: 'ଟୁଲ୍ କଲ୍',
   maximize: 'ବଡ଼ କରନ୍ତୁ',
+  restore: 'ପୁନଃସ୍ଥାପନ କରନ୍ତୁ',
   promptStudioVariableName: 'ଭେରିଏବଲ୍ {index}ର ନାମ',
   promptStudioVariableValue: 'ଭେରିଏବଲ୍ {index}ର ମୂଲ୍ୟ',
   schemaViewerLimit: 'କେବଳ ପ୍ରଥମ {count}ଟି ସ୍କିମା ନୋଡ୍ ଦେଖାଯାଏ।',

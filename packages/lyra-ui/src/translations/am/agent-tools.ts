@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'የሙከራ ውጤቶች ዝርዝር ከማሳያው ገደብ ይበልጣል።',
   toolCall: 'የመሣሪያ ጥሪ',
   maximize: 'አሳድግ',
+  restore: 'መልስ',
   promptStudioVariableName: 'የተለዋዋጭ {index} ስም',
   promptStudioVariableValue: 'የተለዋዋጭ {index} ዋጋ',
   schemaViewerLimit: 'የመጀመሪያዎቹ {count} የስኪማ ኖዶች ብቻ ይታያሉ።',

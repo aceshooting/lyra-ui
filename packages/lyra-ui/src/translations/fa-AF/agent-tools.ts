@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'جزئیات نتایج آزمایش از حد نمایش بیشتر است.',
   toolCall: 'فراخوانی ابزار',
   maximize: 'بزرگ‌کردن',
+  restore: 'بازیابی',
   promptStudioVariableName: 'نام متغیر {index}',
   promptStudioVariableValue: 'مقدار متغیر {index}',
   schemaViewerLimit: 'تنها نخستین {count} گرهٔ طرح نمایش داده می‌شود.',

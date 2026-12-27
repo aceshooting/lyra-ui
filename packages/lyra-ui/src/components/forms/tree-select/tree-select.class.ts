@@ -145,6 +145,7 @@ const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Custom validation error content.
+ * @slot error-text - Deprecated. Use the `error` slot, which is shown instead when both have content.
  * @slot start - Decorative adornment at the inline-start of the trigger.
  * @slot end - Decorative adornment at the inline-end of the trigger, before the expand icon.
  * @event lr-input - Fired on user selection changes with `{ value, values }`.
@@ -1310,6 +1311,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const hasStart = this.slotPresence.has('start');
     const hasEnd = this.slotPresence.has('end');
     const supporting = formControlSupportingState({
+      errorTextSlot: true,
       presence: this.slotPresence,
       idPrefix: this.idPrefix,
       hint: hintText,
@@ -1467,6 +1469,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
         onBlur: this.handleInternalBlur,
       })}
       ${renderFormControlHintError({
+        errorTextSlot: true,
         idPrefix: this.idPrefix,
         hint: hintText,
         errorText,

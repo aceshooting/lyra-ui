@@ -31,6 +31,27 @@ export const styles = css`
       var(--_lr-density-target-min, 0px),
       calc(max(var(--lr-table-row-min-height), var(--_lr-data-grid-row-size)) * var(--_lr-density-control, 1))
     );
+    --_lr-data-grid-row-hover-background: ${hoverTint('var(--_lr-dg-accent)')};
+    --_lr-data-grid-selected-background: var(--lr-color-brand-quiet);
+    --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
+    --_lr-data-grid-text-color: var(--lr-color-text);
+    --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
+    display: block;
+    min-inline-size: 0;
+    color: var(--_lr-dg-text);
+  }
+  /* On these parts too, so a token set through ::part() counts there. Rows, cells and the controls in
+     them are many: they inherit the values, and read the public token themselves where it matters. */
+  :host,
+  [part="data-grid"],
+  [part="toolbar"],
+  [part="header"],
+  [part="footer"],
+  [part="pager"],
+  [part="filter-panel"],
+  [part="row-detail"],
+  [part="loading-overlay"],
+  [part="drag-ghost"] {
     --_lr-dg-accent: var(--accent-color, var(--_lr-data-grid-accent-color));
     --_lr-dg-bg: var(--background-color, var(--_lr-data-grid-background-color));
     --_lr-dg-border-color: var(--border-color, var(--_lr-data-grid-border-color));
@@ -38,7 +59,6 @@ export const styles = css`
     --_lr-dg-line: var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
     --_lr-dg-border: var(--_lr-dg-border-w) solid var(--_lr-dg-line);
     --_lr-dg-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    --_lr-dg-pad: var(--cell-padding, var(--_lr-data-grid-cell-padding));
     --_lr-dg-focus: var(--focus-ring, var(--_lr-data-grid-focus-ring));
     --_lr-dg-header-bg: var(--header-background, var(--_lr-data-grid-header-background));
     --_lr-dg-text: var(--text-color, var(--_lr-data-grid-text-color));
@@ -46,8 +66,6 @@ export const styles = css`
     --_lr-dg-header-h: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
     --_lr-dg-sortable-hover: var(--lr-data-grid-sortable-header-hover-bg, ${hoverTint('var(--_lr-dg-accent)')});
     --_lr-dg-sortable-active: var(--lr-data-grid-sortable-header-active-bg, ${activeTint('var(--_lr-dg-accent)')});
-    --_lr-data-grid-row-hover-background: ${hoverTint('var(--_lr-dg-accent)')};
-    --_lr-data-grid-selected-background: var(--lr-color-brand-quiet);
     /* Shared hover/press fills of the toolbar, filter, pager and resize controls. */
     --_lr-data-grid-control-hover-fill: var(
       --lr-data-grid-control-hover-bg,
@@ -57,12 +75,6 @@ export const styles = css`
       --lr-data-grid-control-active-bg,
       ${activeTint('var(--_lr-dg-accent)')}
     );
-    --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
-    --_lr-data-grid-text-color: var(--lr-color-text);
-    --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
-    display: block;
-    min-inline-size: 0;
-    color: var(--_lr-dg-text);
   }
 
   /* Wires the size density ladder into the values above; "m" is the :host block's own default and
@@ -184,7 +196,7 @@ export const styles = css`
     display: flex;
     align-items: center;
     min-inline-size: 0;
-    padding: var(--_lr-dg-pad);
+    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
     border-inline-end: var(--_lr-dg-border);
     overflow: hidden;
     text-align: start;
@@ -645,7 +657,7 @@ export const styles = css`
   }
 
   [part="row-detail"] {
-    padding: var(--_lr-dg-pad);
+    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
     border-block-end: var(--_lr-dg-border);
     background: var(--lr-color-surface-raised);
   }
@@ -659,7 +671,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
     grid-column: 1 / -1;
-    padding: var(--_lr-dg-pad);
+    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
   }
 
   [part="footer"] {

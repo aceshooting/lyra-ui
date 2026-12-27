@@ -154,7 +154,6 @@ export const LYRA_DEFAULT_removeWithContext: LyraMessage = 'Remove {label}';
 export const LYRA_DEFAULT_reorderItemMoved: LyraMessage = 'Moved to position {index} of {total}';
 export const LYRA_DEFAULT_resetZoom: LyraMessage = 'Reset zoom';
 export const LYRA_DEFAULT_resizeValuePixels: LyraMessage = '{value} pixels';
-export const LYRA_DEFAULT_restore: LyraMessage = 'Restore';
 export const LYRA_DEFAULT_retrievalFilterChipLabel: LyraMessage = '{key}: {value}';
 export const LYRA_DEFAULT_retry: LyraMessage = 'Retry';
 export const LYRA_DEFAULT_schemaViewerIssueInfo: LyraMessage = 'Note:';

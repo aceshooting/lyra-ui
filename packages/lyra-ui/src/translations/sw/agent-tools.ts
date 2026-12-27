@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Maelezo ya matokeo ya majaribio yanazidi kikomo cha uonyeshaji.',
   toolCall: 'Wito wa zana',
   maximize: 'Panua kabisa',
+  restore: 'Rejesha',
   promptStudioVariableName: 'Jina la kigezo {index}',
   promptStudioVariableValue: 'Thamani ya kigezo {index}',
   schemaViewerLimit: 'Nodi {count} za kwanza za schema pekee ndizo zinazoonyeshwa.',

@@ -23,6 +23,12 @@ export const styles: CSSResultGroup = [css`
     /* The neutral accent border is a deliberately faint stripe, below the 3:1 non-text contrast a
        slotted icon needs against the surface; the icon takes the quiet text tone instead. */
     --_lr-toast-icon-color: var(--lr-color-text-quiet);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="toast-item"],
+  [part~="accent"],
+  [part~="progress-ring__indicator"] {
     --_lr-toast-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
     --_lr-toast-accent-w: var(--lr-toast-accent-width, var(--_lr-toast-accent-width));
     --_lr-toast-accent-c: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));

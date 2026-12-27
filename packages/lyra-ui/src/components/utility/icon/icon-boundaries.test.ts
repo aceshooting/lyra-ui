@@ -275,6 +275,7 @@ it('announces a failed remote runtime once for a named visible icon only', async
     await oneEvent(icons[2]!, 'lr-error');
     icons[2]!.remove();
     await waitUntil(() => spoken().length > 0, 'the failure is announced');
+    // wait-reason: an announcement of the unnamed or removed icon would follow within 100 ms
     await aTimeout(200);
     expect(spoken()).to.deep.equal(['Failed Alert']);
   } finally {

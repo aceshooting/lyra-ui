@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createMapSceneOwner } from '../dist/components/media/map/map-scene-owner.js';
+import { countSceneMembers, summarizeSceneRender } from '../dist/components/media/map/map-scene-status.js';
 import { createSceneBridge } from '@aceshooting/lyra-map/scene';
 import { createSceneBridgeGl } from '../../lyra-map/test/fixtures/scene-bridge-gl.mjs';
 
 const flush = async () => { for (let index = 0; index < 16; index++) await Promise.resolve(); };
 const marker = (id = 'anchor', longitude = 0) => ({ id, kind: 'marker', label: id,
   position: { lngLat: [longitude, 0], altitude: 7, altitudeReference: 'sea-level' } });
+/** The outcome the map's render controller derives from a bridge report; its own tests cover the other codes. */
+const outcomeOf = ({ state }) => state === 'installed' ? { state: 'drawn' } :
+  state === 'pending' ? { state: 'pending' } : { state: 'failed', code: 'engine' };
+/** The last native report is about the accepted scene, and the public status says it is drawn. */
+const assertReady = h => {
+  const { acceptedSceneRevision } = h.owner.captureAccepted(), report = h.states.at(-1);
+  assert.deepEqual([report?.state, report?.acceptedSceneRevision], ['installed', acceptedSceneRevision]);
+  assert.deepEqual(h.owner.captureView().status, { revision: acceptedSceneRevision, state: 'ready' });
+};
 const hasUniform = (draw, expected) => Object.values(draw.uniforms).some(value => value.length === expected.length &&
   value.every((part, index) => Math.abs(part - expected[index]) < 1e-6));
 
@@ -41,7 +51,12 @@ function composition() {
   const host = { signal: abort.signal, isCurrent: () => live,
     captureRenderInput: () => owner.captureRenderPublication().input,
     subscribeRenderInput: listener => owner.subscribeRenderPublication(listener),
-    onState: value => states.push(value), onError: code => errors.push(code) };
+    onState: value => {
+      states.push(value);
+      owner.reportRenderStatus(value.acceptedSceneRevision,
+        summarizeSceneRender(countSceneMembers(owner.captureAccepted().objects), outcomeOf(value), { state: 'none' }));
+    },
+    onError: code => errors.push(code) };
   const args = { shaderData: { variantName: 'mercator', define: '#define PROJECTION_MERCATOR',
     vertexShaderPrelude: 'vec4 projectTileFor3D(vec2 p, float z) { return u_projection_fallback_matrix * vec4(p, z, 1.0); }' },
     getProjectionData({ tileID }) {
@@ -84,7 +99,7 @@ test('built owner publication coalesces metadata and theme without replacing the
     assert.equal(h.installed.length, 1); assert.equal([...h.layers.values()][0].handle, handle);
     assert.equal(h.gpu.created.size, created); assert.equal(h.owner.state.capture().targets[0], target);
     assert.ok(h.gpu.draws.length > 0); assert.ok(h.gpu.draws.every(draw => hasUniform(draw, [0.8, 0.3, 0.1, 0.25])));
-    assert.equal(h.owner.captureView().status.state, 'unavailable');
+    assertReady(h);
     assert.deepEqual(h.errors, []);
   } finally { h.close(); }
 });
@@ -114,7 +129,7 @@ test('style readiness replay installs the latest accepted owner packet after an 
     assert.equal(h.states.at(-1).acceptedSceneRevision, h.owner.captureAccepted().acceptedSceneRevision);
     assert.ok(h.gpu.draws.length > 0); assert.ok(h.gpu.draws.every(draw => hasUniform(draw, [0.1, 0.7, 0.2, 1])));
     assert.deepEqual(h.errors, []);
-    assert.equal(h.owner.captureView().status.state, 'unavailable');
+    assertReady(h);
   } finally { h.close(); }
 });
 
@@ -132,7 +147,7 @@ test('native callback reentry suppresses stale draw and recovers the resolved pu
     h.color([0.6, 0.2, 0.4, 1]); h.resumePreparation(); await flush(); await h.frames(3);
     assert.equal(h.owner.captureRenderPublication().phase, 'resolved'); assert.ok(h.gpu.draws.length > 0);
     assert.ok(h.gpu.draws.every(draw => hasUniform(draw, [0.6, 0.2, 0.4, 1])));
-    assert.equal(h.owner.captureView().status.state, 'unavailable');
+    assertReady(h);
   } finally { h.close(); }
 });
 
@@ -180,6 +195,6 @@ test('synchronous native redraw skips an unreconciled allocation without retirin
     assert.ok(h.gpu.draws.length > 0);
     assert.ok(h.gpu.draws.every(draw => hasUniform(draw, [2 * radius / 480, 2 * radius / 360])));
     assert.deepEqual(h.errors, []);
-    assert.equal(h.owner.captureView().status.state, 'unavailable');
+    assertReady(h);
   } finally { h.close(); }
 });

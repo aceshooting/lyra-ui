@@ -436,9 +436,9 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
       await this.updateComplete;
       if (this.session === session && this.isConnected) void cells.show(false);
     } else {
+      // `syncSession()` has reported any other reason.
       this.filename = '';
       if (result.code === 'aborted') this.disposeSession();
-      else if (this.currentSnapshot?.status !== 'error') this.reportError(result.code);
     }
     return result;
   }

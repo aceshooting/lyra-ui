@@ -50,12 +50,16 @@ export const styles = css`
     --_lr-badge-pulse-anim: var(--_lr-motion-animation, lr-badge-pulse var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
     --_lr-badge-bounce-distance: var(--lr-size-0-1875rem);
-    --_lr-badge-dot-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
     /* The status dot uses quiet text for neutral so a passive status indicator reads softly rather
        than as full-contrast body ink; non-neutral variants re-point --_lr-badge-dot-ink to their
        loud fill below, and appearance="accent" re-points --_lr-badge-dot-color to on-solid. */
     --_lr-badge-dot-ink: var(--lr-color-text-quiet);
     --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="dot"] {
+    --_lr-badge-dot-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
   }
 
   :host([pill]) {

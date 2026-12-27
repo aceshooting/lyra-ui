@@ -41,6 +41,18 @@ export const styles = css`
     --_lr-combobox-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
     --_lr-date-input-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
   }
+  /* Only a custom filter renders these. The last token stays unset with the public one, so the two
+     controls with their own size tiers keep them. */
+  div[part='filter-control'] * {
+    --_lr-textarea-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-search-query-input-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-tree-select-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-key-value-input-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-segmented-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-locale-picker-font-size-default: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-known-date-field-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
+    --_lr-field-font-size: var(--lr-filter-bar-control-font-size);
+  }
   [part='base'] {
     display: flex;
     flex-direction: column;

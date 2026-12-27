@@ -174,7 +174,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: { canonical: 'withoutCopy', keepAttribute: true } };
 
   static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
 

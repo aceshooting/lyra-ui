@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Testitulemuste üksikasjad ületavad kuvamispiirangu.',
   toolCall: 'Tööriistakutse',
   maximize: 'Maksimeeri',
+  restore: 'Taasta',
   promptStudioVariableName: 'Muutuja {index} nimi',
   promptStudioVariableValue: 'Muutuja {index} väärtus',
   schemaViewerLimit: 'Kuvatakse ainult esimesed {count} skeemi sõlme.',

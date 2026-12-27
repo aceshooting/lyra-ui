@@ -136,6 +136,7 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Custom validation error content.
+ * @slot error-text - Deprecated. Use the `error` slot, which is shown instead when both have content.
  * @event lr-input - Fired on user selection or reorder changes with `{ value }`.
  * @event lr-change - Fired after `lr-input` on user selection or reorder changes with `{ value }`.
  * @event lr-transfer - Fired when items move between panes with `{ direction, moved, value }`.
@@ -1199,6 +1200,7 @@ export class LyraTransferList extends FormAssociated(
       ? `${this.idPrefix}-required`
       : '';
     const supporting = formControlSupportingState({
+      errorTextSlot: true,
       presence: this.slotPresence,
       idPrefix: this.idPrefix,
       hint: hintText,
@@ -1385,6 +1387,7 @@ export class LyraTransferList extends FormAssociated(
         })}
       </div>
       ${renderFormControlHintError({
+        errorTextSlot: true,
         idPrefix: this.idPrefix,
         hint: hintText,
         errorText,

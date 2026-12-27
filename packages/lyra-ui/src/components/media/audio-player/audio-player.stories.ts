@@ -2,35 +2,34 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-audio-player.js';
 import type { LyraAudioPlayerItem } from '../../lr-audio-player.js';
-
-const AUDIO_SRC = 'fixtures/sample-video.mp4';
+import { pulseAudio } from '../fixtures/pulse-audio.js';
 
 const SAMPLE_PLAYLIST: readonly LyraAudioPlayerItem[] = [
   {
     id: 'ch-1',
-    src: AUDIO_SRC,
+    src: pulseAudio(4, 330),
     title: 'Chapter 1: Opening Signal',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
-    duration: 245,
-    downloadUrl: AUDIO_SRC,
+    duration: 4,
+    downloadUrl: pulseAudio(4, 330),
   },
   {
     id: 'ch-2',
-    src: AUDIO_SRC,
+    src: pulseAudio(8, 440),
     title: 'Chapter 2: Building Accessible Controls That Scale Across Every Device',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
-    duration: 512,
-    downloadUrl: AUDIO_SRC,
+    duration: 8,
+    downloadUrl: pulseAudio(8, 440),
   },
   {
     id: 'ch-3',
-    src: AUDIO_SRC,
+    src: pulseAudio(6, 550),
     title: 'Chapter 3: Continuous Playback & Offline Resilience',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
-    duration: 389,
+    duration: 6,
   },
 ];
 
@@ -54,7 +53,7 @@ export const Default: Story = {
   render: () => html`
     <div style="max-inline-size: 36rem;">
       <lr-audio-player
-        src=${AUDIO_SRC}
+        src=${pulseAudio(5)}
         heading="Episode 42: Designing Quiet Interfaces"
         subtitle="The Systems Podcast"
         with-download

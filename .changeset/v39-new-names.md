@@ -55,3 +55,4 @@ New names. The old ones are deprecated and keep working until 41.0.0, unless a l
 - `lr-action-bar`: new `show()`, `hide()` and `close()`, and the events `lr-after-show`, `lr-close` and `lr-after-hide`.
 - `lr-help`: new `open`, `disabled`, `show()`, `hide()` and `toggle()`, and the events `lr-show`, `lr-after-show`, `lr-hide` and `lr-after-hide`. `lr-show` and `lr-hide` can be canceled.
 - `lr-menu-item` and `lr-dropdown-item`: new `start` and `end` slots and parts. The slots and parts icon, prefix and suffix keep working.
+- `lr-tree-select`, `lr-transfer-list`, `lr-key-value-input` and `lr-search-query-input` (experimental): `error` is the slot for error content, as in every other form control. The slot `error-text` is deprecated and shown only while `error` is empty; before, both were shown together.

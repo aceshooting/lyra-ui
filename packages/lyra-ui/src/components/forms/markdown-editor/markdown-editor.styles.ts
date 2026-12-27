@@ -35,6 +35,17 @@ export const styles: CSSResultGroup = [
       --_lr-markdown-editor-font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
       /* The resting mode-button fill; hover and press mix from it. */
       --_lr-markdown-editor-mode-fill: var(--lr-markdown-editor-mode-fill, transparent);
+    }
+    /* On the parts too, so a token set through ::part() counts there. */
+    :host,
+    [part~="base"],
+    [part~="header"],
+    [part~="body"],
+    [part~="textarea"],
+    [part~="preview"],
+    [part~="mode-switch"],
+    [part~="toolbar"],
+    [part~="formatting"] {
       --_lr-editor-border-color: var(--lr-markdown-editor-border-color);
       --_lr-editor-radius: var(--lr-markdown-editor-radius, var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius))));
       --_lr-editor-fill: var(--lr-markdown-editor-fill);

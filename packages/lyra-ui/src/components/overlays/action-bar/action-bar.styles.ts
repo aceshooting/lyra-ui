@@ -21,6 +21,11 @@ export const styles: CSSResultGroup = [css`
     --_lr-action-bar-inset-i: var(--lr-action-bar-inset-inline, var(--lr-space-m));
     --_lr-action-bar-offset-fixed: var(--lr-action-bar-offset, var(--lr-space-l));
     --_lr-action-bar-offset-sticky: var(--lr-action-bar-offset, var(--lr-space-m));
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="actions"],
+  [part~="end"] {
     --_lr-action-bar-sub-gap: var(--lr-action-bar-gap, var(--lr-space-xs));
   }
 
@@ -67,7 +72,7 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     gap: var(--lr-action-bar-gap, var(--lr-space-s));
     padding: var(--lr-action-bar-padding, max(var(--lr-space-xs), ${focusRingRoom}) var(--lr-space-s));
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     color: var(--lr-color-text);

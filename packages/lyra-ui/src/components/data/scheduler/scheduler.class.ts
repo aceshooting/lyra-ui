@@ -944,9 +944,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (!isElementNode(target) || target.getAttribute('role') !== 'gridcell' || target.getAttribute('aria-disabled') === 'true') return;
     const day = Number((target as HTMLElement).dataset['day']);
     const slot = Number((target as HTMLElement).dataset['slot']);
-    if (Number.isInteger(day) && Number.isInteger(slot) && (this.cursor?.day !== day || this.cursor.slot !== slot)) {
-      this.cursor = { day, slot, anchor: slot };
-    }
+    if (!Number.isInteger(day) || !Number.isInteger(slot)) return;
+    const [rangeStart, rangeEnd] = this.range;
+    const days = this.visibleDays();
+    // Focus repair after a render lands on the tab stop, which already is the cursor.
+    const cursor = this.slotCursor(days, this.shownDay(days), Math.ceil((rangeEnd - rangeStart) / this.gridMinutes));
+    if (cursor.day !== day || cursor.slot !== slot) this.cursor = { day, slot, anchor: slot };
   };
 
   private onEventFocusOut(): void {

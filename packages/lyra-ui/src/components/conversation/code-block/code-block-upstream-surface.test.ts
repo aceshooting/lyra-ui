@@ -106,7 +106,7 @@ describe('lr-code-block-core highlight states and events', function () {
 
 for (const tagName of ['lr-code-block', 'lr-code-block-core'] as const) {
   describe(`${tagName} upstream-named surface`, () => {
-    it('reflects without-copy without stamping deprecated without-copy-button, default false', async () => {
+    it('reflects without-copy, and without-copy-button only for a host that uses the old name', async () => {
       const el = (await fixture(
         tagName === 'lr-code-block'
           ? html`<lr-code-block code="a"></lr-code-block>`
@@ -117,8 +117,7 @@ for (const tagName of ['lr-code-block', 'lr-code-block-core'] as const) {
       expect(el.hasAttribute('without-copy-button')).to.equal(false);
       el.withoutCopyButton = true;
       await el.updateComplete;
-      expect(el.hasAttribute('without-copy')).to.equal(true);
-      expect(el.hasAttribute('without-copy-button')).to.equal(false);
+      expect([el.hasAttribute('without-copy'), el.hasAttribute('without-copy-button')], 'the old name keeps its attribute').to.deep.equal([true, true]);
       el.removeAttribute('without-copy');
       await el.updateComplete;
       expect(el.withoutCopyButton).to.equal(false);

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Testitulosten yksityiskohdat ylittävät näyttörajan.',
   toolCall: 'Työkalukutsu',
   maximize: 'Suurenna',
+  restore: 'Palauta',
   promptStudioVariableName: 'Muuttujan {index} nimi',
   promptStudioVariableValue: 'Muuttujan {index} arvo',
   schemaViewerLimit: 'Vain ensimmäiset {count} skeeman solmua näytetään.',

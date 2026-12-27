@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Подробиці результатів тестів перевищують межу відображення.',
   toolCall: 'Виклик інструмента',
   maximize: 'Розгорнути',
+  restore: 'Відновити',
   promptStudioVariableName: 'Назва змінної {index}',
   promptStudioVariableValue: 'Значення змінної {index}',
   schemaViewerLimit: 'Показано лише перші {count} вузлів схеми.',

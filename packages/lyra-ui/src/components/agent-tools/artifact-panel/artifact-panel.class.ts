@@ -139,7 +139,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['versions']);
 
   static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = { hideRestore: 'withoutRestore' };
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { hideRestore: { canonical: 'withoutRestore', keepAttribute: true } };
 
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
 

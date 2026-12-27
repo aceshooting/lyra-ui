@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Àṣìṣe',
   statusDenied: 'A kọ̀ ọ́',
   statusIncomplete: 'Kò pé',
-  restore: 'Mú padà',
   calendarWeekLabel: 'Ọ̀sẹ̀ {number}, {range}',
   fileTypeAudio: 'Ohùn',
   navigation: 'Ìtọ́sọ́nà',

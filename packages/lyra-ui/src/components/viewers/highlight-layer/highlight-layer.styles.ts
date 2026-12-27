@@ -8,6 +8,10 @@ export const styles = css`
     inset: 0;
     display: block;
     pointer-events: none;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="rect"] {
     --_lr-hl-active-w: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
   }
   [part='base'] {

@@ -11,8 +11,8 @@ const catalog = dashboardCatalog();
 const view = (root: LyraGenNode): LyraGenView => ({ version: '1', surfaceId: 'selection', revision: 0, catalog: { id: catalog.id, version: catalog.version }, root });
 const echo: LyraGenNode = { id: 'echo', type: 'text', text: 'Picked', visible: { source: 'state', pointer: '/picked', op: 'truthy' } };
 
-async function mounted(picker: LyraGenNode): Promise<LyraGenViewElement> {
-  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'root', type: 'stack', children: [picker, echo] })}></lr-gen-view>`);
+async function mounted(picker: LyraGenNode, ...others: LyraGenNode[]): Promise<LyraGenViewElement> {
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'root', type: 'stack', children: [picker, ...others] })}></lr-gen-view>`);
   await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="loading"]').length === 0 && element.status === 'ready', 'Generated modules loaded', { timeout: 10000 });
   return element;
 }
@@ -41,10 +41,10 @@ describe('generated selection bindings', () => {
     for (const selection of ['value', 'values']) {
       const element = await mounted({ id: 'tree', type: 'tree-select', props: { label: 'Team', nodes, value: 'a' } });
       const tree = node<Updating & { values: readonly string[] }>(element, 'tree');
-      const root = (props: LyraGenNode['props']): LyraGenNode => ({ id: 'root', type: 'stack', children: [{ id: 'tree', type: 'tree-select', props: { label: 'Team', nodes, ...props } }, echo] });
+      const root = (props: LyraGenNode['props']): LyraGenNode => ({ id: 'root', type: 'stack', children: [{ id: 'tree', type: 'tree-select', props: { label: 'Team', nodes, ...props } }] });
       element.document = { ...view(root({ [selection]: ['a', 'b'], multiple: true })), revision: 1 };
       await element.whenSettled(1);
-      expect(node(element, 'tree')).to.equal(tree);
+      expect(node(element, 'tree') === tree, 'the element is kept').to.equal(true);
       expect([...tree.values], selection).to.deep.equal(['a', 'b']);
       element.document = { ...view(root({ value: 'b' })), revision: 2 };
       await element.whenSettled(2);

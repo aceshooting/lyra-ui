@@ -79,6 +79,34 @@ for (const { tag, alias, from, name, to, inverted } of BOOLEANS) {
   });
 }
 
+for (const { tag, alias, from, name, to } of BOOLEANS.filter(({ inverted }) => !inverted)) {
+  it(`${tag} keeps ${from} in step once ${alias} or ${from} is used`, async () => {
+    const attributes = async (el: Host) => { await el.updateComplete; return [el.hasAttribute(to), el.hasAttribute(from)]; };
+    await captureDeprecationWarnings([{ tag, kind: 'property', name: alias }], async () => {
+      const assigned = await mount(`<${tag}></${tag}>`);
+      assigned[alias] = true;
+      expect(await attributes(assigned)).to.deep.equal([true, true]);
+      assigned[alias] = false;
+      expect(await attributes(assigned)).to.deep.equal([false, false]);
+      assigned[name] = true;
+      expect(await attributes(assigned)).to.deep.equal([true, true]);
+      const authored = await mount(`<${tag} ${from}></${tag}>`);
+      expect(await attributes(authored)).to.deep.equal([true, true]);
+      authored[name] = false;
+      expect(await attributes(authored)).to.deep.equal([false, false]);
+      authored.setAttribute(from, '');
+      expect(await attributes(authored)).to.deep.equal([true, true]);
+      authored.removeAttribute(from);
+      expect(await attributes(authored)).to.deep.equal([false, false]);
+      const early = document.createElement(tag) as Host;
+      early[alias] = true;
+      document.body.append(early);
+      expect(await attributes(early)).to.deep.equal([true, true]);
+      early.remove();
+    });
+  });
+}
+
 // Properties whose attribute was always lowercase: only the camel-case property spelling is deprecated.
 const PROPERTIES = [
   ...['lr-chat-composer', 'lr-prompt-input'].flatMap((tag) => [

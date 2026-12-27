@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Butiran hasil ujian melebihi had paparan.',
   toolCall: 'Panggilan alat',
   maximize: 'Maksimumkan',
+  restore: 'Pulihkan',
   promptStudioVariableName: 'Nama pemboleh ubah {index}',
   promptStudioVariableValue: 'Nilai pemboleh ubah {index}',
   schemaViewerLimit: 'Hanya {count} nod skema pertama dipaparkan.',

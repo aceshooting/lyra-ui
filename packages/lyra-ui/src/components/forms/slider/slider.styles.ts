@@ -7,13 +7,7 @@ export const styles: CSSResultGroup = [
   :host {
     /* Every dimension rides the shared size ladder (internal/sizes.styles.ts), so a slider lines
        up with an lr-input/lr-select/lr-button of the same size. */
-    --_lr-slider-thumb-size: var(--lr-slider-thumb-size, calc(var(--lr-form-control-height) * 0.4));
-    --_lr-slider-track-thickness: var(--lr-slider-track-thickness, calc(var(--_lr-slider-thumb-size) * 0.25));
-    --_lr-slider-track-size: var(--track-size, var(--track-height, var(--_lr-slider-track-thickness)));
     --_lr-slider-row-default: calc(var(--lr-form-control-height) * 0.6);
-    --_lr-slider-row-size: var(--lr-slider-row-size, var(--_lr-slider-row-default));
-    --_lr-slider-gap: var(--lr-slider-gap, var(--lr-space-s));
-    --_lr-slider-mark-label-font-size: var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs));
     display: flex;
     align-items: center;
     /* The hint is a full-basis flex item, wrapping onto its own line under the track row;
@@ -26,6 +20,24 @@ export const styles: CSSResultGroup = [
        instead of inside a word; unbroken content still wraps at the container edge. */
     min-inline-size: auto;
     max-inline-size: 100%;
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="base"],
+  [part~="thumb"],
+  [part~="track"],
+  [part~="indicator"],
+  [part~="marker"],
+  [part~="mark"],
+  [part~="mark-label"],
+  [part~="label"],
+  [part~="label-row"] {
+    --_lr-slider-thumb-size: var(--lr-slider-thumb-size, calc(var(--lr-form-control-height) * 0.4));
+    --_lr-slider-track-thickness: var(--lr-slider-track-thickness, calc(var(--_lr-slider-thumb-size) * 0.25));
+    --_lr-slider-track-size: var(--track-size, var(--track-height, var(--_lr-slider-track-thickness)));
+    --_lr-slider-row-size: var(--lr-slider-row-size, var(--_lr-slider-row-default));
+    --_lr-slider-gap: var(--lr-slider-gap, var(--lr-space-s));
+    --_lr-slider-mark-label-font-size: var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs));
   }
   [part~="base"] {
     --_lr-slider-base-inline-size: calc(var(--lr-size-4rem) + var(--_lr-slider-inline-reserve));

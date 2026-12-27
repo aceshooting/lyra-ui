@@ -69,6 +69,7 @@ import {
   stepAlphaColor,
   stepGridColor,
   stepHueColor,
+  type ColorSurfaceMessageKey,
   type ColorSurfaceTrack,
   type RenderColorSurfaceOptions,
 } from './color-picker-surface.js';
@@ -88,7 +89,7 @@ import { currentValidityValidator, type LyraFormValidator } from '../form-valida
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_colorPicker, LYRA_DEFAULT_colorPickerCurrentValue, LYRA_DEFAULT_colorPickerEyeDropper, LYRA_DEFAULT_colorPickerHue, LYRA_DEFAULT_colorPickerHueValue, LYRA_DEFAULT_colorPickerOpacity, LYRA_DEFAULT_colorPickerOpacityValue, LYRA_DEFAULT_colorPickerSaturationBrightness, LYRA_DEFAULT_colorPickerSaturationBrightnessValue, LYRA_DEFAULT_colorPickerSwatch, LYRA_DEFAULT_colorPickerSwatches, LYRA_DEFAULT_colorPickerToggleFormat, LYRA_DEFAULT_colorPickerValueField } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_popover, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -364,7 +365,6 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    collapse: LYRA_DEFAULT_collapse,
     colorPicker: LYRA_DEFAULT_colorPicker,
     colorPickerCurrentValue: LYRA_DEFAULT_colorPickerCurrentValue,
     colorPickerEyeDropper: LYRA_DEFAULT_colorPickerEyeDropper,
@@ -378,17 +378,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     colorPickerSwatches: LYRA_DEFAULT_colorPickerSwatches,
     colorPickerToggleFormat: LYRA_DEFAULT_colorPickerToggleFormat,
     colorPickerValueField: LYRA_DEFAULT_colorPickerValueField,
-    details: LYRA_DEFAULT_details,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
-    loading: LYRA_DEFAULT_loading,
-    map: LYRA_DEFAULT_map,
-    navigation: LYRA_DEFAULT_navigation,
-    open: LYRA_DEFAULT_open,
-    popover: LYRA_DEFAULT_popover,
-    progress: LYRA_DEFAULT_progress,
-    restore: LYRA_DEFAULT_restore,
-    search: LYRA_DEFAULT_search,
-    select: LYRA_DEFAULT_select,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -1367,7 +1357,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       readonly: this.readonly,
       direction: this.effectiveDirection,
       formatNumber: (value) => this.formatNumber(value),
-      localize: (key, fallback, values) => this.localize(key, fallback, values),
+      localize: (key: ColorSurfaceMessageKey, fallback, values) => this.localize(key, fallback, values),
       onPointerDown: this.beginDrag,
       onGridKeyDown: this.onGridKeyDown,
       onHueKeyDown: this.onHueKeyDown,

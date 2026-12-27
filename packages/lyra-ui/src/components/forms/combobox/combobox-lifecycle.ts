@@ -207,7 +207,7 @@ export class ComboboxLifecycleController {
       queryText: () => state.query,
       meetsMinimumQuery: (query) => this.meetsMinimumQuery(query),
       enforceMinimumQuery: (preserveDraft) => this.enforceMinimumQuery(preserveDraft),
-      localizeMessage: (key) => state.localize(key),
+      localizeMessage: (key: 'comboboxLoadError' | 'comboboxRichContentUnavailable') => state.localize(key),
       emitOptionsRequest: (detail) => { state.emitEvent('lr-options-request', detail); },
       emitSourceError: (error, query) => {
         state.activeIndex = -1;

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   testResultsInputTooLarge: 'Detaliile rezultatelor testelor depășesc limita de afișare.',
   toolCall: 'Apel de instrument',
   maximize: 'Maximizați',
+  restore: 'Restaurați',
   promptStudioVariableName: 'Numele variabilei {index}',
   promptStudioVariableValue: 'Valoarea variabilei {index}',
   schemaViewerLimit: 'Sunt afișate doar primele {count} noduri de schemă.',

@@ -23,10 +23,8 @@ export const styles: CSSResultGroup = [css`
     --_lr-date-input-padding-block: var(--lr-form-control-padding-block);
     --_lr-date-input-padding-inline: var(--lr-form-control-padding-inline);
     --_lr-date-input-font-size: var(--lr-form-control-font-size);
-    --_lr-date-input-resolved-font-size: var(--lr-date-input-font-size, var(--_lr-date-input-font-size));
     --_lr-date-input-gap: var(--lr-space-xs);
     --_lr-date-input-radius: var(--lr-form-control-radius);
-    --_lr-date-input-resolved-radius: var(--lr-date-input-radius, var(--_lr-date-input-radius));
     /* Fill/border pair swapped per appearance, as in lr-input/lr-textarea/lr-otp-input/
        lr-time-input. Re-points a :host property, not a repaint from
        :host([appearance='…']) [part='input-wrapper']: at (0,3,0) that out-ranks the (0,2,0)
@@ -52,6 +50,15 @@ export const styles: CSSResultGroup = [css`
        floor falls out of the fallback and setting this consumer-facing hatch pins an exact height,
        safely even below 24x24: the toggle keeps its minimum target and overflows a
        short row (WCAG 2.2 SC 2.5.8). */
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part~="input"],
+  [part~="input-wrapper"],
+  [part~="clear-button"],
+  [part~="expand-button"] {
+    --_lr-date-input-resolved-font-size: var(--lr-date-input-font-size, var(--_lr-date-input-font-size));
+    --_lr-date-input-resolved-radius: var(--lr-date-input-radius, var(--_lr-date-input-radius));
   }
   :host([pill]) {
     --_lr-date-input-radius: var(--lr-radius-pill);
@@ -253,7 +260,7 @@ export const styles: CSSResultGroup = [css`
   }
   [part="popup"] {
     position: fixed;
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));

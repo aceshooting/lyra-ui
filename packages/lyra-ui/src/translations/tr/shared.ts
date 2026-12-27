@@ -103,7 +103,6 @@ const strings: LyraLocaleStrings = {
   statusError: 'Hata',
   statusDenied: 'Reddedildi',
   statusIncomplete: 'Tamamlanmadı',
-  restore: 'Geri yükle',
   calendarWeekLabel: '{number}. hafta, {range}',
   fileTypeAudio: 'Ses',
   navigation: 'Gezinme',
