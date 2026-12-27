@@ -317,6 +317,7 @@ describe('a press while the focus return waits', () => {
     const schedule = (): void => scheduleDeferredFocusReturn({ host, candidates: () => [part('trigger')], settled });
     const finish = async (): Promise<string> => {
       settle();
+      // wait-reason: asserting that no later focus return moves the focus
       await aTimeout(100);
       const active = (root instanceof ShadowRoot ? root.activeElement : null) ?? document.activeElement!;
       return active.id || active.localName;
@@ -384,6 +385,7 @@ describe('a press while the focus return waits', () => {
       }
       trigger.blur();
       settle();
+      // wait-reason: asserting that no later focus return moves the focus
       await aTimeout(100);
       expect(inner.hasFocus(), 'focus in the frame').to.equal(!target);
       expect(inner.activeElement?.id).to.equal(target ? '' : 'trigger');

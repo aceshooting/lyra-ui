@@ -275,6 +275,7 @@ describe('a press while an overlay slides in', () => {
     await sendMouse({ type: 'down' });
     expect(slide()?.playState).to.equal('paused');
     expect(other.playState).to.equal('running');
+    // wait-reason: asserting no lr-after-show fires while the press holds the slide
     await aTimeout(500);
     expect(shown, 'while the slide is held').to.equal(0);
     await sendMouse({ type: 'up' });
