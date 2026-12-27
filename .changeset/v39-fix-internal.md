@@ -74,3 +74,5 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - An element that the page made and a component of a scoped registry shows in its first render keeps the definitions of the page, also in Firefox and Safari.
 - In a scoped registry without the elements they load on demand, `lr-streaming-text` shows plain text, `lr-phone-input` works without flags, and `lr-tool-timeline`, `lr-eval-run` and `lr-knowledge-graph-explorer` show their load error; before, they rendered nothing. All use the elements as soon as the registry defines them.
 - In a scoped registry, a component that is removed right after its first render and added again later still names a missing element on the console.
+- On a server, `selectedItems` of `lr-tree` and `hasChildren` of `lr-tree-item` give an empty list and `false` for a new element again, instead of throwing. `lr-timeline` renders with the plain Lit renderer again.
+- The manifest and the editor data give `min` and `max` of `lr-native-time-input` as strings, like the published types and the guide.

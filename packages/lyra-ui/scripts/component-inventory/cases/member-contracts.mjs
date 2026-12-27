@@ -201,6 +201,14 @@ test('the CEM inherited-member projection repairs only reviewed runtime inherita
           memberTypes: { variant: 'TagVariant' },
         },
       ],
+      [
+        'lr-native-time-input',
+        {
+          sourceTag: 'lr-input',
+          members: ['min', 'max'],
+          memberTypes: { min: 'string | undefined', max: 'string | undefined' },
+        },
+      ],
     ]
   );
 
@@ -329,6 +337,16 @@ test('the CEM inherited-member projection repairs only reviewed runtime inherita
             },
           ],
         },
+        ...[['input', 'LyraInput', 'lr-input', 'A bound.'], ['native-time-input', 'LyraNativeTimeInput', 'lr-native-time-input', 'A time.']].map(([file, name, tagName, description]) => ({
+          path: `${file}.class.ts`,
+          declarations: [{
+            kind: 'class',
+            name,
+            tagName,
+            members: ['min', 'max'].map((bound) => ({ kind: 'field', name: bound, type: { text: 'number | string | undefined' }, description, attribute: bound })),
+            attributes: ['min', 'max'].map((bound) => ({ name: bound, fieldName: bound, type: { text: 'number | string | undefined' }, description })),
+          }],
+        })),
         {
           path: 'event-source.class.ts',
           declarations: [
@@ -430,6 +448,10 @@ test('the CEM inherited-member projection repairs only reviewed runtime inherita
       tag.attributes.find(({ name }) => name === 'variant').type.text,
       'TagVariant'
     );
+    const time = synthetic.modules.find(({ path }) => path === 'native-time-input.class.ts').declarations[0];
+    for (const { name, type, description } of [...time.members, ...time.attributes]) {
+      assert.deepEqual([type.text, description], ['string | undefined', 'A time.'], name);
+    }
     const eventTarget = synthetic.modules.find(
       ({ path }) => path === 'event-target.class.ts'
     ).declarations[0];

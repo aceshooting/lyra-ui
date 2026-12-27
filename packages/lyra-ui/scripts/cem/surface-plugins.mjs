@@ -1167,8 +1167,10 @@ export function inheritedPublicMemberContractsPlugin() {
           const existingMember = target.declaration.members.find(
             (member) => member.name === name
           );
+          // The target's own text wins, because it describes the narrower property.
+          const ownDescription = projectedType && existingMember?.description;
           if (existingMember) {
-            Object.assign(existingMember, projected);
+            Object.assign(existingMember, projected, ownDescription ? { description: ownDescription } : {});
             if (!projected.inheritedFrom) delete existingMember.inheritedFrom;
           } else target.declaration.members.push(projected);
 
@@ -1195,7 +1197,7 @@ export function inheritedPublicMemberContractsPlugin() {
             (attribute) => attribute.name === projected.attribute
           );
           if (existingAttribute) {
-            Object.assign(existingAttribute, projectedAttribute);
+            Object.assign(existingAttribute, projectedAttribute, ownDescription ? { description: ownDescription } : {});
             if (!projectedAttribute.inheritedFrom)
               delete existingAttribute.inheritedFrom;
           } else target.declaration.attributes.push(projectedAttribute);

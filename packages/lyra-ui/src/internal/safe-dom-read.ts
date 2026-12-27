@@ -7,13 +7,13 @@
  * also read nodes from another window. They are looked up on first use, so importing this module
  * needs no DOM (server rendering).
  */
-const getter = <T>(proto: () => object | undefined, name: string): ((node: Node) => T) => {
+const getter = <T>(proto: () => object | undefined, name: string, absent?: T): ((node: Node) => T) => {
   let get: (() => unknown) | undefined;
   return (node) => {
     if (!get) {
       const target = proto();
       const desc = target ? Object.getOwnPropertyDescriptor(target, name) : undefined;
-      if (!desc?.get) return (node as unknown as Record<string, unknown>)[name] as T;
+      if (!desc?.get) return ((node as unknown as Record<string, unknown>)[name] ?? absent) as T;
       get = desc.get;
     }
     return get.call(node) as T;
@@ -38,6 +38,9 @@ const method = <A extends unknown[], R>(
   };
 };
 
+/** What an element without a DOM contains, so that a walk over it ends at once. */
+const NONE: unknown = Object.freeze([]);
+
 const nodeProto = () => (typeof Node === 'undefined' ? undefined : Node.prototype);
 const elementProto = () => (typeof Element === 'undefined' ? undefined : Element.prototype);
 const textProto = () => (typeof Text === 'undefined' ? undefined : Text.prototype);
@@ -50,12 +53,12 @@ export const parentNodeOf = getter<ParentNode | null>(nodeProto, 'parentNode');
 export const parentElementOf = getter<HTMLElement | null>(nodeProto, 'parentElement');
 export const isConnectedOf = getter<boolean>(nodeProto, 'isConnected');
 export const ownerDocumentOf = getter<Document | null>(nodeProto, 'ownerDocument');
-export const childNodesOf = getter<NodeListOf<ChildNode>>(nodeProto, 'childNodes');
+export const childNodesOf = getter(nodeProto, 'childNodes', NONE as NodeListOf<ChildNode>);
 export const firstChildOf = getter<ChildNode | null>(nodeProto, 'firstChild');
 export const nextSiblingOf = getter<ChildNode | null>(nodeProto, 'nextSibling');
 export const textContentOf = getter<string | null>(nodeProto, 'textContent');
 export const getRootNodeOf = method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
-export const childrenOf = getter<HTMLCollection>(elementProto, 'children');
+export const childrenOf = getter(elementProto, 'children', NONE as HTMLCollection);
 export const localNameOf = getter<string>(elementProto, 'localName');
 export const namespaceOf = getter<string | null>(elementProto, 'namespaceURI');
 export const shadowRootOf = getter<ShadowRoot | null>(elementProto, 'shadowRoot');

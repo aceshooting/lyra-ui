@@ -569,6 +569,15 @@ export const INHERITED_PUBLIC_MEMBER_CONTRACTS = new Map([
       memberTypes: { variant: 'TagVariant' },
     },
   ],
+  // The analyzer keeps the type of the base class for a property that a subclass narrows.
+  [
+    'lr-native-time-input',
+    {
+      sourceTag: 'lr-input',
+      members: ['min', 'max'],
+      memberTypes: { min: 'string | undefined', max: 'string | undefined' },
+    },
+  ],
 ]);
 
 /** Follow abstract bases too. They can apply document-anchor mixins outside the registered class. */

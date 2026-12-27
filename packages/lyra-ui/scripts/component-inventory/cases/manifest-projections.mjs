@@ -397,6 +397,10 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
       .find((entry) => entry.tagName === tagName);
     assert.ok(declaration, `${tagName} public declaration remains present`);
     controls.push(declaration);
+    // The time bounds of the native field are strings only.
+    if (tagName === 'lr-native-time-input') for (const entries of [declaration.members, declaration.attributes]) for (const name of ['min', 'max']) {
+      assert.equal(entries.find((entry) => entry.name === name)?.type?.text, 'string | undefined', name);
+    }
   }
   for (const control of controls) {
     const fields = new Map(

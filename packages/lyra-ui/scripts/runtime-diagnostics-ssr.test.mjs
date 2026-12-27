@@ -57,3 +57,32 @@ test('an element that a DOM shim calls connected renders its texts without a doc
   `], { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test('properties about children read as empty on an element without a DOM, also after a server render', () => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    import { LitElementRenderer, render } from '@lit-labs/ssr';
+    import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+    import { html, unsafeStatic } from 'lit/static-html.js';
+    import { lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
+    for (const [tag, property, empty] of [
+      ['lr-tree', 'selectedItems', []],
+      ['lr-tree-item', 'hasChildren', false],
+    ]) {
+      await import('@aceshooting/lyra-ui/components/' + tag + '.js');
+      assert.deepEqual(new (customElements.get(tag))()[property], empty, tag);
+      let rendered;
+      class Renderer extends LitElementRenderer {
+        constructor(name) { super(name); if (name === tag) rendered ??= this.element; }
+      }
+      const name = unsafeStatic(tag);
+      await collectResult(render(html\`<\${name}></\${name}>\`, { elementRenderers: lyraSsrElementRenderers(Renderer) }));
+      if (rendered) assert.deepEqual(rendered[property], empty, tag + ' after a server render');
+    }
+    await import('@aceshooting/lyra-ui/components/lr-timeline.js');
+    const markup = await collectResult(render(html\`<lr-timeline></lr-timeline>\`, { elementRenderers: [LitElementRenderer] }));
+    assert.match(markup, /shadowrootmode/);
+    assert.equal(typeof document, 'undefined');
+  `], { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
