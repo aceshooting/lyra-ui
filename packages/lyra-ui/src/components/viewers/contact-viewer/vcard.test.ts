@@ -326,6 +326,14 @@ describe('parseVCards parameter quoting and quoted-printable cost', () => {
     for (const line of ['NOTE;8BIT;ENCODING="quoted-printable":hello=', 'NOTE;X-FOO="a;8BIT";QUOTED-PRINTABLE:hello=']) {
       expect(name(`${line}\r\nFN:Bob`), line).to.equal('Alice');
     }
+    // Marked in a way that is no encoding: the line ends where it is written.
+    for (const parameter of ['QUOTED-PRINTABLE""', '" QUOTED-PRINTABLE "', 'ENCODING="QUOTED-PRINTABLE"x']) {
+      expect(name(`NOTE;${parameter}:hello=`), parameter).to.equal('Alice');
+    }
+    for (const parameter of ['ENCODING=QUOTED-PRINTABLE,', 'ENCODING="8BIT,QUOTED-PRINTABLE,"', 'ENCODING=" QUOTED-PRINTABLE "']) {
+      const card = `BEGIN:VCARD\r\nVERSION:2.1\r\nFN;${parameter}:=41=\r\n=42\r\nEND:VCARD`;
+      expect(first(parseVCards(card)).fn, parameter).to.equal('AB');
+    }
     for (const parameter of ['BASE64', 'ENCODING=BASE64']) {
       expect(() => name(`FN;${parameter}:SGVsbG8=`), parameter).to.throw(/unsupported encoding BASE64/);
     }

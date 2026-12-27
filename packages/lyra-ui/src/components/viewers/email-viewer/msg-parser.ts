@@ -146,6 +146,12 @@ function unquotedName(name: string): string | null {
   return /^'[^]*'$/.test(name) && name.length > 1 ? name.slice(1, -1).trim() : null;
 }
 
+/** `<address>` at the end, with quoted words in the part before the `@`. */
+const QUOTED_ANGLE_ADDRESS =
+  /<((?:\x22(?:[^\x22\\]|\\[^])*\x22|[^<>\s\x22\\@.]+)(?:\.(?:\x22(?:[^\x22\\]|\\[^])*\x22|[^<>\s\x22\\@.]+))*@[^<>\s\x22]+)>$/;
+/** The same for any other text that has a sign on both sides of the `@`. */
+const ANGLE_ADDRESS = /<([^<>\s@]+@[^<>\s\x22]+)>$/;
+
 function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
@@ -153,26 +159,20 @@ function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
     ? trimmed.slice(0, MAX_MSG_ADDRESS_CHARS).trimEnd()
     : trimmed;
   if (!bounded) return undefined;
-  const close = bounded.lastIndexOf('>');
-  if (close === bounded.length - 1) {
-    const open = bounded.lastIndexOf('<', close - 1);
-    if (open >= 0) {
-      const candidate = bounded.slice(open + 1, close);
-      const at = candidate.indexOf('@');
-      if (at > 0 && at < candidate.length - 1 && !/[<>\s]/.test(candidate.replace(/^\x22(?:[^\x22\\]|\\[^])*\x22/, ''))) {
-        const written = bounded.slice(0, open).trim();
-        // A single quote mark at one end is a leftover, not part of the name.
-        const name = unquotedName(written) ?? written.replace(/^\x22([^\x22]*)$|^([^\x22]*)\x22$/, '$1$2').trim();
-        return name ? { name, address: candidate } : { address: candidate };
-      }
-    }
+  const angle = QUOTED_ANGLE_ADDRESS.exec(bounded) ?? ANGLE_ADDRESS.exec(bounded);
+  if (angle) {
+    const address = angle[1]!;
+    const written = bounded.slice(0, angle.index).trim();
+    // A single quote mark at one end is a leftover, not part of the name, but after a digit it is an inch mark.
+    const name = unquotedName(written) ?? written.replace(/^\x22([^\x22]*)$|^([^\x22]*[^\x22\d])\x22$/, '$1$2').trim();
+    return name ? { name, address } : { address };
   }
   if (bounded.includes('@')) return { address: bounded };
   const name = unquotedName(bounded) ?? bounded;
   return name ? { name } : undefined;
 }
 
-/** Splits recipients at `;` and `,` outside quotes. A quote opens only at the start of a word, so an
+/** Splits recipients at `;` and `,` outside quotes. A quote opens only at the start of a word or after a dot, so an
  *  inch mark does not, and one that never closes is an ordinary character. */
 function* displayParts(raw: string): Generator<string> {
   const quote = /\x22(?:[^\x22\\]|\\[^])*\x22/y;
@@ -183,7 +183,7 @@ function* displayParts(raw: string): Generator<string> {
     if (character === ';' || character === ',') {
       yield raw.slice(start, index);
       start = index + 1;
-    } else if (closes && character === '"' && (index === start || /[\s<(]/.test(raw[index - 1]!))) {
+    } else if (closes && character === '"' && (index === start || /[\s<(.]/.test(raw[index - 1]!))) {
       quote.lastIndex = index;
       closes = quote.test(raw);
       if (closes) index = quote.lastIndex - 1;

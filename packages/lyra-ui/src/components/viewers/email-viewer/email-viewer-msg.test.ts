@@ -125,8 +125,39 @@ describe('msg-parser unit tests', () => {
     expect(display('"Smith, Bob" <"a,b"@x.test>; "Smith, \\"Bob\\"" <b@x.test>, "Doe; Jane"'), 'a quoted address and escaped quotes').to.deep.equal([
       { name: 'Smith, Bob', address: '"a,b"@x.test' }, { name: 'Smith, "Bob"', address: 'b@x.test' }, { name: 'Doe; Jane' },
     ]);
-    expect(display('Pipe 5" <p@x.test>; Pipe 6" <q@x.test>'), 'inch marks').to.have.length(2);
+    expect(display('Pipe 5" <p@x.test>; Pipe 6" <q@x.test>; Bob" <b@x.test>'), 'inch marks, and a leftover quote').to.deep.equal([
+      { name: 'Pipe 5"', address: 'p@x.test' }, { name: 'Pipe 6"', address: 'q@x.test' }, { name: 'Bob', address: 'b@x.test' },
+    ]);
+    expect(display('"Smith, Jane" <"a<b"@x.test>; "Doe <VIP>" <"a> b"@x.test>; Al <x."c<d,e"@x.test>'), 'angle brackets in quotes').to.deep.equal([
+      { name: 'Smith, Jane', address: '"a<b"@x.test' }, { name: 'Doe <VIP>', address: '"a> b"@x.test' }, { name: 'Al', address: 'x."c<d,e"@x.test' },
+    ]);
+    expect(display('foo."bar,baz"@x.test; bob@x.test'), 'a quoted word after a dot').to.deep.equal([
+      { address: 'foo."bar,baz"@x.test' }, { address: 'bob@x.test' },
+    ]);
+    expect(display('"Smith, Jane" <"a@b">; Al <@x.test>; Bo <b..c@x.test>'), 'no domain, no local part, two dots').to.deep.equal([
+      { address: '"Smith, Jane" <"a@b">' }, { address: 'Al <@x.test>' }, { name: 'Bo', address: 'b..c@x.test' },
+    ]);
     expect(display(`"${'\\"'.repeat(100_000)}; Bob <b@x.test>`).at(-1), 'many quotes that never close').to.deep.equal({ name: 'Bob', address: 'b@x.test' });
+  });
+
+  it('reads long hostile addresses in linear time', () => {
+    const parse = (part: string, length: number): number => {
+      // Each recipient is read on its own and holds at most 4,096 characters.
+      const list = Array.from({ length: 100 }, () => part.repeat(Math.ceil(length / part.length)).slice(0, length - 3) + '@x>').join('; ');
+      const file = buildCfbf([{ name: '__substg1.0_0E04001E', type: 2, data: new TextEncoder().encode(list) }]);
+      let best = Infinity;
+      for (let run = 0; run < 3; run += 1) {
+        const started = performance.now();
+        parseMsgBuffer(file);
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
+    };
+    for (const part of ['<"', '<"a', '<"\\"', '<\\"', '<"\\"<"', '<', '"', '<a.', 'a.', '<a@', '<"a".', '<a."b".', '<"a"@', '\\']) {
+      // Quadratic work takes 256 times as long for text 16 times as long, linear work 16 times.
+      const short = parse(part, 256);
+      expect(parse(part, 4_096), part).to.be.lessThan(Math.max(short, 2) * 80);
+    }
   });
 
   it('falls back to transport headers, display To/Cc, Windows-1252 codepage, and BOM-prefixed HTML', () => {

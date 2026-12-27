@@ -380,6 +380,20 @@ describe('bitmap and PNG hardening regressions', () => {
     expect(svg.querySelectorAll('path').length).to.equal(1);
   });
 
+  it('refuses an alpha mask that is cut off, and pixels that start inside the masks', () => {
+    const header = (compression: number): Uint8Array => concat(longs(40, 1, 1), words(1, 32), longs(compression, 0, 0, 0, 0, 0));
+    const masks = longs(0xff0000, 0xff00, 0xff);
+    const decode = (bytes: Uint8Array, bits: number): boolean =>
+      decodeDib(new BinaryReader(bytes), { header: 4, bits }, new MetafileBudget(), { alpha: true }) !== null;
+    const pixel = longs(0x80c89664);
+    expect(decode(concat(pixel, header(6), masks), 0), 'no alpha mask').to.equal(false);
+    expect(decode(concat(pixel, header(6), masks, pixel), 56), 'pixels in place of the alpha mask').to.equal(false);
+    expect(decode(concat(pixel, header(3), masks), 52), 'pixels in place of a colour mask').to.equal(false);
+    expect(decode(concat(pixel, header(6), masks, longs(0xff000000)), 0), 'pixels before the header').to.equal(true);
+    expect(decode(concat(pixel, header(6), masks, longs(0xff000000), pixel), 60), 'pixels after four masks').to.equal(true);
+    expect(decode(concat(pixel, header(3), masks, pixel), 56), 'pixels after three masks').to.equal(true);
+  });
+
   it('charges actual decoded pixel dimensions for embedded PNG/JPEG bitmaps in DIB and EMF+', () => {
     const tooWidePng = pngWithDimensions(5_000, 5_000);
     const largePng = pngWithDimensions(4_000, 4_000);

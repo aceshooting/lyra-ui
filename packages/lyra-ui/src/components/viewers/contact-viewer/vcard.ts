@@ -139,6 +139,12 @@ function parameterItems(item: string): string[] {
   return splitOutsideQuotes(quotedParameterBody(item), ',').map(unescapeParameter);
 }
 
+/** The values of a parameter. RFC 6350 quotes each list item separately; a legacy list quoted as a
+ *  whole (one quoted INTERNET,WORK value) still splits once its quotes are removed. */
+function parameterValues(list: string): string[] {
+  return splitOutsideQuotes(list, ',').flatMap(parameterItems).map((item) => item.trim()).filter(Boolean);
+}
+
 function decodeQuotedPrintable(value: string, charset: string): string {
   const bytes: number[] = [];
   for (let index = 0; index < value.length;) {
@@ -199,6 +205,18 @@ const TEXT_ENCODINGS = new Set(['quoted-printable', '8bit', '7bit']);
 /** The encodings vCard 2.1 permits without `ENCODING=`. */
 const BARE_ENCODINGS = new Set([...TEXT_ENCODINGS, 'base64']);
 
+/** The encoding that one parameter names, read as parseProperty() reads it. */
+function parameterEncoding(parameter: string): string | undefined {
+  const equals = parameter.indexOf('=');
+  if (equals >= 0) {
+    return parameter.slice(0, equals).trim().toUpperCase() === 'ENCODING'
+      ? parameterValues(parameter.slice(equals + 1)).at(-1)?.toLowerCase()
+      : undefined;
+  }
+  const bare = unquoteParameter(parameter).toLowerCase();
+  return BARE_ENCODINGS.has(bare) ? bare : undefined;
+}
+
 function parseProperty(line: string): ParsedProperty {
   const colon = propertyColon(line);
   if (colon <= 0) throw malformed('property is missing its value delimiter');
@@ -224,11 +242,7 @@ function parseProperty(line: string): ParsedProperty {
     }
     const key = rawParameter.slice(0, equals).trim().toUpperCase();
     if (!/^[A-Z][A-Z0-9-]*$/.test(key)) throw malformed('invalid parameter name');
-    // RFC 6350 quotes each list item separately; a legacy list quoted as a whole (one quoted
-    // INTERNET,WORK value) still splits once its quotes are removed.
-    const values = splitOutsideQuotes(rawParameter.slice(equals + 1), ',')
-      .flatMap(parameterItems)
-      .map((item) => item.trim()).filter(Boolean);
+    const values = parameterValues(rawParameter.slice(equals + 1));
     if (!values.length) throw malformed(`empty ${key} parameter`);
     parameters.set(key, [...(parameters.get(key) ?? []), ...values]);
     if (key === 'TYPE') types.push(...values.map((item) => item.toLowerCase()));
@@ -258,12 +272,13 @@ function isQuotedPrintable(line: string): boolean {
   const head = line.slice(0, colon);
   if (!/QUOTED-PRINTABLE/i.test(head)) return false;
   // As in parseProperty(), the last encoding counts; properties that are never decoded must not throw here.
-  let encoding = '';
+  let encoding: string | undefined;
   for (const parameter of splitOutsideQuotes(head, ';').slice(1)) {
-    const named = /^\s*ENCODING\s*=/i.exec(parameter);
-    const value = parameter.slice(named?.[0].length ?? 0).replaceAll('"', '');
-    const item = value.slice(value.lastIndexOf(',') + 1).trim().toLowerCase();
-    if (named || BARE_ENCODINGS.has(value.trim().toLowerCase())) encoding = item;
+    try {
+      encoding = parameterEncoding(parameter) ?? encoding;
+    } catch {
+      // Text after a closing quote: parseProperty() reports it where the property is read.
+    }
   }
   return encoding === 'quoted-printable';
 }

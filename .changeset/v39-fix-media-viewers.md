@@ -37,9 +37,9 @@
 - `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter. The rules that keep a chapter from loading or opening outside pages now apply to the chapter as the browser reads it, whatever the spelling of its markup. SVG drawings in a chapter are built only from the chapter itself; pictures from the book still show.
 - `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
 - `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.
-- `lr-contact-viewer`: vCard 2.1 values marked `QUOTED-PRINTABLE` without `ENCODING=` are decoded. The same words inside a quoted parameter, or before another encoding, no longer make a line swallow the next one.
+- `lr-contact-viewer`: vCard 2.1 values marked `QUOTED-PRINTABLE` without `ENCODING=` are decoded. The same words inside a quoted parameter, or before another encoding, no longer make a line swallow the next one. A list such as `ENCODING=QUOTED-PRINTABLE,` is read to its last value.
 - `lr-dataset-viewer`: unsigned Parquet integers are no longer shown as negative numbers, and times before 1970 are no longer rounded up.
-- `lr-email-viewer`: names that contain a comma in quotes stay one recipient in Outlook messages, also with quotes in the middle of the name, escaped quotes or a quoted address.
+- `lr-email-viewer`: names that contain a comma in quotes stay one recipient in Outlook messages, also with quotes in the middle of the name, escaped quotes or a quoted address. Angle brackets inside a quoted address stay in the address, and an inch mark at the end of a name is kept.
 - EMF pictures: text with negative character spacing keeps its width. Bitmaps with their own alpha mask, of any width and with 16 or 32 bits a pixel, keep their transparency.
 - `lr-pdf-viewer`: `getPageText()` rejects with `AbortError` when another document replaces the requested one while the text code loads; before, it returned the text of the new document.
 - `lr-document-viewer`: removing the `links` attribute gives the viewer inside its own default back.
