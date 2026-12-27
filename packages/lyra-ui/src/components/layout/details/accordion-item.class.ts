@@ -192,9 +192,8 @@ export class LyraAccordionItem extends LyraElement {
   }
   set expanded(next: boolean) {
     const normalized = Boolean(next);
-    // From a listener of the running request, a write of the current state asks to keep it.
-    this.preflight.coalesce(normalized);
-    if (normalized === this._expanded) return;
+    // A listener can reverse or veto a request even before the initial render.
+    if (this.preflight.coalesce(normalized) || normalized === this._expanded) return;
     if (!this.hasUpdated) {
       this.applyExpandedState(normalized);
       // Nothing has rendered to animate out of, so a pre-render collapse is already settled.

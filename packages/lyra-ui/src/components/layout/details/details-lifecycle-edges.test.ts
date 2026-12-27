@@ -18,6 +18,48 @@ function gateFor(el: LyraDetails): HTMLElement {
   return el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!.parentElement!;
 }
 
+for (const action of ['reverse', 'veto']) {
+  it(`honors a pre-render lr-show listener that asks to ${action} opening`, async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const details = document.createElement('lr-details');
+    host.append(details);
+    let requests = 0;
+    details.addEventListener('lr-show', (event) => {
+      requests++;
+      details.open = true;
+      if (action === 'reverse') details.open = false;
+      else event.preventDefault();
+    });
+    expect(details.hasUpdated).to.equal(false);
+    await details.show();
+    await details.updateComplete;
+    expect(requests).to.equal(1);
+    expect(details.open).to.equal(false);
+    expect(details.hasAttribute('open')).to.equal(false);
+  });
+
+  it(`honors an lr-expand listener that asks to ${action} before the item renders`, async () => {
+    const accordion = await fixture<LyraAccordion>(html`<lr-accordion></lr-accordion>`);
+    const item = document.createElement('lr-accordion-item');
+    accordion.append(item);
+    // Bind the new member to its owner before the item's first update.
+    accordion.shadowRoot!.querySelector('slot')!.dispatchEvent(new Event('slotchange'));
+    let requests = 0;
+    accordion.addEventListener('lr-expand', (event) => {
+      requests++;
+      item.expanded = true;
+      if (action === 'reverse') item.expanded = false;
+      else event.preventDefault();
+    });
+    expect(item.hasUpdated).to.equal(false);
+    await item.expand();
+    await item.updateComplete;
+    expect(requests).to.equal(1);
+    expect(item.expanded).to.equal(false);
+    expect(item.hasAttribute('expanded')).to.equal(false);
+  });
+}
+
 describe('lr-accordion-item edges', () => {
   it('shows its own label while a forwarded label slot receives nothing', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);

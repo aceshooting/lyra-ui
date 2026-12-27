@@ -84,54 +84,64 @@ it('retries lazy form registration on reconnect when the form child is still und
   }
 });
 
-it('does not wait for the form of the earlier question when the new one has no fields', async () => {
-  let finish: (() => void) | undefined;
-  activeLoader = () => new Promise((_resolve, reject) => { finish = () => { reject(new Error('chunk failed')); }; });
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  const el = document.createElement('lr-agent-question') as LyraAgentQuestion;
-  try {
-    el.requestId = 'q1';
-    el.schema = schema;
-    document.body.append(el);
-    await waitUntil(() => finish !== undefined, 'the form is requested');
-    el.requestId = 'q2';
-    el.schema = undefined as unknown as typeof schema;
-    let complete = false;
-    void el.updateComplete.then(() => { complete = true; });
-    await waitUntil(() => complete, 'the update is complete');
-    finish!();
-    await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
-    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!.disabled).to.equal(false);
-  } finally {
-    finish?.();
-    el.remove();
-    console.warn = originalWarn;
-    activeLoader = originalLoad;
-  }
-});
+for (const [kind, fieldless] of [
+  ['no schema', undefined as unknown as typeof schema],
+  ['an empty object schema', { type: 'object', properties: {} }],
+] as const) {
+  it(`does not wait for the earlier form with ${kind}`, async () => {
+    let finish: (() => void) | undefined;
+    activeLoader = () => new Promise((_resolve, reject) => { finish = () => { reject(new Error('chunk failed')); }; });
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    const el = document.createElement('lr-agent-question') as LyraAgentQuestion;
+    try {
+      el.requestId = 'q1';
+      el.schema = schema;
+      document.body.append(el);
+      await waitUntil(() => finish !== undefined, 'the form is requested');
+      el.requestId = 'q2';
+      el.schema = fieldless;
+      let complete = false;
+      void el.updateComplete.then(() => { complete = true; });
+      await waitUntil(() => complete, 'the update is complete');
+      finish!();
+      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+      expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!.disabled).to.equal(false);
+    } finally {
+      finish?.();
+      el.remove();
+      console.warn = originalWarn;
+      activeLoader = originalLoad;
+    }
+  });
 
-it('accepts a question without fields after the form of the earlier question failed to load', async () => {
-  activeLoader = () => Promise.reject(new Error('chunk failed'));
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  try {
-    const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q1" .schema=${schema}></lr-agent-question>`);
-    const accept = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!;
-    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'the failed load is reported');
-    expect(accept().disabled).to.equal(true);
-    el.requestId = 'q2';
-    el.schema = undefined as unknown as typeof schema;
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
-    expect(accept().disabled).to.equal(false);
-  } finally {
-    console.warn = originalWarn;
-    activeLoader = originalLoad;
-  }
-});
+  it(`accepts a question with ${kind} after the earlier form failed to load`, async () => {
+    activeLoader = () => Promise.reject(new Error('chunk failed'));
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q1" .schema=${schema}></lr-agent-question>`);
+      const accept = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'the failed load is reported');
+      expect(accept().disabled).to.equal(true);
+      el.requestId = 'q2';
+      el.schema = fieldless;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+      expect(accept().disabled).to.equal(false);
+      expect(el.shadowRoot!.querySelector('lr-tool-param-form') === null).to.equal(true);
+      let response: unknown;
+      el.addEventListener('lr-question-response', (event) => { response = event.detail; });
+      accept().click();
+      expect(response).to.deep.equal({ requestId: 'q2', action: 'accept', content: {} });
+    } finally {
+      console.warn = originalWarn;
+      activeLoader = originalLoad;
+    }
+  });
+}
 
 it('renders the question with a load-error notice when the form chunk fails, then retries on a later render', async () => {
   let failing = true;

@@ -180,7 +180,7 @@ it('shows every citation quote of the claim activated last', async () => {
   }
 });
 
-it('forgets the selected claim once it is no longer shown, and keeps it through new data and a move', async () => {
+it('forgets the selected claim after hiding, replacing or disconnecting, but keeps it through a reorder', async () => {
   const citations: Citation[] = Array.from({ length: 21 }, (_, index) => ({ id: `c${index}`, quote: `Quote ${index}` }));
   const assess = (...ids: string[]) => ({
     supportedClaims: ids.length, unsupportedClaims: 0, coverage: 1, warnings: [],
@@ -203,11 +203,27 @@ it('forgets the selected claim once it is no longer shown, and keeps it through 
   await select();
   el.assessment = assess('b', 'a');
   expect(await pressed(), 'the same claim in new data').to.deep.equal(['false', 'true']);
+  for (const hide of [
+    () => { el.assessment = null; },
+    () => { el.assessment = assess('x'); },
+    () => { el.withoutClaims = true; },
+  ]) {
+    hide();
+    el.withoutClaims = false;
+    el.assessment = assess('a', 'b');
+    expect(await pressed(), 'restored before the next render').to.deep.equal(['false', 'false']);
+    await select();
+  }
+  const replacement = assess('a', 'b');
+  replacement.claims[0]!.text = 'Another claim';
+  el.assessment = replacement;
+  expect(await pressed(), 'the same ID with different text').to.deep.equal(['false', 'false']);
+  await select();
   const parent = el.parentElement!;
   el.remove();
   await Promise.resolve();
   parent.append(el);
-  expect(await pressed(), 'after a move').to.deep.equal(['false', 'true']);
+  expect(await pressed(), 'after reconnect').to.deep.equal(['false', 'false']);
 
   for (const [label, hide] of [
     ['cleared', () => { el.assessment = null; }],
@@ -223,6 +239,14 @@ it('forgets the selected claim once it is no longer shown, and keeps it through 
     el.assessment = assess('a', 'c');
     expect(await pressed(), label).to.deep.equal(['false', 'false']);
   }
+
+  // The old button can still dispatch a click until the next render.
+  const stale = el.shadowRoot!.querySelector('lr-claim-evidence')!.shadowRoot!.querySelector<HTMLButtonElement>('[part="claim-trigger"]')!;
+  el.assessment = null;
+  stale.click();
+  await pressed();
+  el.assessment = assess('a', 'b');
+  expect(await pressed(), 'a click from the cleared assessment').to.deep.equal(['false', 'false']);
 
   // A listener that replaces the data during the event leaves nothing selected.
   el.addEventListener('lr-claim-select', () => { el.assessment = assess('x'); }, { once: true });

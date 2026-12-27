@@ -753,7 +753,10 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
               if (event.composedPath()[0] !== event.currentTarget) return;
               event.stopPropagation();
               const {start, end} = event.detail;
-              if (this.activeRow < start || this.activeRow > end) this.activeRow = start;
+              if (this.activeRow >= start && this.activeRow <= end) return;
+              // Measuring variable heights can briefly exclude the focused destination of a jump.
+              const focused = shadowFocusTarget(event.currentTarget as Element);
+              if (focused?.getAttribute('data-row') !== String(this.activeRow)) this.activeRow = start;
             }}
             @lr-virtual-scroll=${this.stopOwnedEvent}
             .keyFunction=${this.virtualListKeyFunction}

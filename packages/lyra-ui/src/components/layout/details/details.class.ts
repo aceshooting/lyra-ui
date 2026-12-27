@@ -249,11 +249,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
-    if (normalized === this._open) {
-      // From a listener of the running `lr-show` or `lr-hide` this asks to keep the state.
-      this.preflight.coalesce(normalized);
-      return;
-    }
+    // A listener can reverse or veto a request even before the initial render.
+    if (this.preflight.coalesce(normalized) || normalized === this._open) return;
     // Before the first render this is initial markup state, not a transition.
     if (!this.hasUpdated) {
       this.applyOpenState(normalized);

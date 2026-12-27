@@ -1067,21 +1067,36 @@ describe('roving stop, focus continuity and source states', () => {
   });
 });
 
-it('brings its last row into view on End when the rows of a long list differ in height', async () => {
-  const many = Array.from({ length: 500 }, (_, index): LyraNeighborRow => ({
-    node: { id: String(index), label: `Node ${index} `.repeat(index % 3 ? 40 : 1) }, relation: 'knows', direction: 'out',
-  }));
-  const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list style="inline-size:240px" .virtualizeAt=${0} .rows=${many}></lr-neighbor-list>`);
-  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
-  const row = (index: number): HTMLElement | null => list.shadowRoot!.querySelector(`button[data-row="${index}"]`);
-  await waitUntil(() => row(0), 'the first row');
-  await focusByKeyboard(row(0)!);
-  await sendKeys({ press: 'End' });
-  const view = list.shadowRoot!.querySelector('[part="base"]')!;
-  await waitUntil(() => {
-    const box = row(499)?.getBoundingClientRect();
-    const port = view.getBoundingClientRect();
-    return box && box.bottom > port.top + 1 && box.top < port.bottom - 1;
-  }, 'the last row is in view');
-  expect(list.shadowRoot!.activeElement === row(499)).to.equal(true);
-});
+for (const mode of ['light', 'open', 'closed'] as const) {
+  it(`keeps the last row in view and tabbable after End with variable row heights (${mode})`, async () => {
+    const many = Array.from({ length: 500 }, (_, index): LyraNeighborRow => ({
+      node: { id: String(index), label: `Node ${index} `.repeat(index % 3 ? 40 : 1) }, relation: 'knows', direction: 'out',
+    }));
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = mode === 'light' ? host : host.attachShadow({ mode });
+    const el = document.createElement('lr-neighbor-list');
+    el.style.inlineSize = '240px';
+    el.virtualizeAt = 0;
+    el.rows = many;
+    root.append(el);
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+    const row = (index: number): HTMLElement | null => list.shadowRoot!.querySelector(`button[data-row="${index}"]`);
+    await waitUntil(() => row(0), 'the first row');
+    await focusByKeyboard(row(0)!);
+    await sendKeys({ press: 'End' });
+    const view = list.shadowRoot!.querySelector('[part="base"]')!;
+    await waitUntil(() => {
+      const box = row(499)?.getBoundingClientRect();
+      const port = view.getBoundingClientRect();
+      return box && box.bottom > port.top + 1 && box.top < port.bottom - 1;
+    }, 'the last row is in view');
+    // Allow measurements and the resulting range changes to settle after the initial jump.
+    for (let frame = 0; frame < 6; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    await el.updateComplete;
+    await list.updateComplete;
+    expect(list.shadowRoot!.activeElement === row(499)).to.equal(true);
+    expect(row(499)!.tabIndex).to.equal(0);
+    expect(list.shadowRoot!.querySelectorAll('button[data-row][tabindex="0"]').length).to.equal(1);
+  });
+}

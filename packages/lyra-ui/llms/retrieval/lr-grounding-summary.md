@@ -48,7 +48,9 @@ reports its true count in `evidence-count` but renders a localized `limit` notic
 rather than mounting an unbounded number of rows. The full citation set is still forwarded to the
 composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap: a claim
 shows its first 20 citations and their quotes, the claim activated last is selected and shows up to 500.
-The selection ends when that claim is no longer shown.
+Reordering claims preserves selection. Selection ends when the summary disconnects, the claim
+is hidden or removed, or its ID is reused for different text. Clearing and restoring the assessment
+before the next render also clears selection.
 Warnings follow the same 500-item budget: `warnings-count` reports every warning and a localized
 `warnings-limit` note (`groundingSummaryWarningsLimit`) follows a capped `warnings-list`.
 

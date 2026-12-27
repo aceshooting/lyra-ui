@@ -110,19 +110,22 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.assignedSchema = value;
     const previous = this._schema;
     if (value == null) {
-      this.schemaInvalid = false;
+      this.schemaKind = 'empty';
       this._schema = EMPTY_SCHEMA;
     } else {
       const snapshot = snapshotFormValue(value);
-      this.schemaInvalid = snapshot.invalid || snapshot.truncated;
       this._schema = snapshot.value as unknown as FlatToolParamSchema;
+      // Classify the immutable snapshot once. An empty properties object cannot bypass validation.
+      this.schemaKind = snapshot.invalid || snapshot.truncated || !isSupportedFlatToolParamSchema(this._schema)
+        ? 'unsupported'
+        : Object.keys(this._schema.properties).length || this._schema.required?.length ? 'fields' : 'empty';
     }
     this.requestUpdate('schema', previous);
   }
   private _schema = EMPTY_SCHEMA;
   // The last host-assigned objects: re-binding the same reference must not discard the typed draft.
   private assignedSchema: unknown = this._schema;
-  private schemaInvalid = false;
+  private schemaKind: 'empty' | 'fields' | 'unsupported' = 'empty';
   private valueInvalid = false;
   /** Current draft. Nested input updates it; host assignments can replace it. */
   @property({ attribute: false })
@@ -175,7 +178,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     // A question without a form misses none, and Accept must not stay disabled for it.
-    if (this.schema === EMPTY_SCHEMA || !this.supportedSchema) {
+    if (this.schemaKind !== 'fields') {
       if (this.formLoadFailed) this.formLoadFailed = false;
       // Nor does it wait for the form of the earlier question.
       this.childRegistration = undefined;
@@ -239,7 +242,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
         if (!this.isConnected || this.childRegistration !== registration) return;
         if (loaded === !this.formLoadFailed) return;
         this.formLoadFailed = !loaded;
-        if (!loaded && this.schema !== EMPTY_SCHEMA && this.supportedSchema) {
+        if (!loaded && this.schemaKind === 'fields') {
           this.announcements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
         }
       });
@@ -269,9 +272,6 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     }
     if (mounted) this.announcements.announcePolite(this.localize('agentQuestionSubmitted'));
   }
-  private get supportedSchema(): boolean {
-    return !this.schemaInvalid && isSupportedFlatToolParamSchema(this.schema);
-  }
   private get inactive(): boolean {
     return this.disabled || this.status !== 'pending' || typeof this.requestId !== 'string' || this.requestId.trim() === '';
   }
@@ -288,8 +288,8 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     try {
       let content: ToolParamFormValue | undefined;
       if (action === 'accept') {
-        if (!this.supportedSchema || this.valueInvalid) return;
-        if (this.schema === EMPTY_SCHEMA) {
+        if (this.schemaKind === 'unsupported' || this.valueInvalid) return;
+        if (this.schemaKind === 'empty') {
           content = {};
         } else {
           const form = this.renderRoot.querySelector<LyraToolParamForm>(tag('tool-param-form'));
@@ -325,13 +325,13 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
       ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}
       ${this.requester ? html`<p part="requester">${this.requester}</p>` : nothing}
       ${this.message ? html`<p part="message">${this.message}</p>` : nothing}
-      ${this.schema === EMPTY_SCHEMA ? nothing : this.supportedSchema ? html`<lr-tool-param-form .strings=${this.strings} .schema=${this.schema} .value=${this.value}
+      ${this.schemaKind === 'empty' ? nothing : this.schemaKind === 'fields' ? html`<lr-tool-param-form .strings=${this.strings} .schema=${this.schema} .value=${this.value}
         .disabled=${this.inactive} @lr-input=${(event: CustomEvent<{ value: ToolParamFormValue }>) => this.input(event, requestId)}></lr-tool-param-form>`
         : html`<p part="error">${this.localize('agentQuestionUnsupported')}</p>`}
-      ${this.formLoadFailed && this.schema !== EMPTY_SCHEMA && this.supportedSchema
+      ${this.formLoadFailed && this.schemaKind === 'fields'
         ? html`<p part="error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing}
       <div part="actions">${(['accept', 'decline', 'cancel'] as const).map((action) => html`<button
-        part="action" type="button" data-action=${action} data-agent-action=${action === 'accept' ? 'brand' : 'neutral'} ?disabled=${this.inactive || (action === 'accept' && (!this.supportedSchema || this.formLoadFailed))}
+        part="action" type="button" data-action=${action} data-agent-action=${action === 'accept' ? 'brand' : 'neutral'} ?disabled=${this.inactive || (action === 'accept' && (this.schemaKind === 'unsupported' || this.formLoadFailed))}
         @click=${() => this.respond(action, requestId)}>${this.localize(action === 'accept' ? 'agentQuestionAccept' : action === 'decline' ? 'agentQuestionDecline' : 'cancel')}</button>`)}</div>
       ${this.status === 'submitted' ? html`<p part="status" tabindex="-1">${this.localize('agentQuestionSubmitted')}</p>` : nothing}
     </div>`;
