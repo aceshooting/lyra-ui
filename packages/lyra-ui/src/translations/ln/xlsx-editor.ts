@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Longola mbongwana',
   xlsxEditorKeep: 'Koba kobongisa',
   xlsxEditorError: 'Buku ya mosala ekokaki kofungwama to kobombama te.',
-  xlsxEditorErrorTooLarge: 'Buku ya mosala ezali monene mingi. Ndelo ezali {size}, bakazi {cells} mpe milɔngɔ {rows} na lokasa moko.',
+  xlsxEditorErrorTooLarge: 'Buku ya mosala ezali monene mingi. Ndelo ezali {size}, motango ya bakazi: {cells}, motango ya milɔngɔ na lokasa moko: {rows}.',
   xlsxEditorErrorFormat: 'Kaka babuku ya mosala .xlsx, .xlsm, .xltx mpe .xltm oyo ezangi mot de passe nde ekoki kofungwama.',
   xlsxEditorErrorInvalid: 'Fichier ebebi to ezali buku ya mosala te.',
   xlsxEditorErrorFetch: 'Buku ya mosala ekokaki kokitisama te.',

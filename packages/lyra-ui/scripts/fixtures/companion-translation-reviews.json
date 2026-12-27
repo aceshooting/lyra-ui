@@ -2234,7 +2234,7 @@
         "ha": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:77844b0781aff7aefce32456d19ed6fd2ec57e0782da552de1433c98778c358d"
+            "sha256": "sha256:c0fc981a9780e9ccd399912fb4998b94d3300cb40c04b0222ed9bf7d8252a0d0"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -2402,11 +2402,11 @@
         "ln": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:f904c581df4e0a7059decabe4024596f67f0b627f7fcfec741c2293a14618c5b"
+            "sha256": "sha256:027bc1050e15c8aa1f9ef25551ef354fba369402b0575c15d563ec5ae5159cd5"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales. On 2026-12-27, also compared 1 reworded message (xlsxEditorErrorTooLarge) with the source for meaning, placeholders and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
