@@ -275,3 +275,37 @@ it('reports a picked preset that breaks the pattern as invalid after an input li
   select.dispatchEvent(new Event('change', { bubbles: true }));
   expect(details).to.deep.equal([{ value: '0 * * * *', valid: false }]);
 });
+
+it('reports each pick with its own validity when an input listener picks another preset', async () => {
+  const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input with-presets pattern="0 0 .+" value="0 0 * * *" label="Schedule"></lr-recurrence-input>`);
+  const select = el.shadowRoot!.querySelector('select')!;
+  const pick = (value: string): void => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const details: Array<{ value: string; valid: boolean }> = [];
+  el.addEventListener('lr-change', (event) => details.push((event as CustomEvent<{ value: string; valid: boolean }>).detail));
+  el.addEventListener('lr-input', () => pick('0 * * * *'), { once: true });
+  pick('0 0 1 * *');
+  expect(details).to.deep.equal([{ value: '0 * * * *', valid: false }, { value: '0 0 1 * *', valid: true }]);
+});
+
+for (const inForm of [false, true]) for (const inListener of [false, true]) {
+  it(`judges a pick by a pattern set just before it (${inForm ? 'in' : 'outside'} a form${inListener ? ', by an input listener' : ''})`, async () => {
+    const root = await fixture<HTMLElement>(inForm
+      ? html`<form><lr-recurrence-input with-presets value="0 0 * * *" label="Schedule"></lr-recurrence-input></form>`
+      : html`<div><lr-recurrence-input with-presets value="0 0 * * *" label="Schedule"></lr-recurrence-input></div>`);
+    const el = root.querySelector<LyraRecurrenceInput>('lr-recurrence-input')!;
+    const select = el.shadowRoot!.querySelector('select')!;
+    const details: Array<{ value: string; valid: boolean }> = [];
+    el.addEventListener('lr-change', (event) => details.push((event as CustomEvent<{ value: string; valid: boolean }>).detail));
+    const constrain = (): void => { el.pattern = '0 0 .+'; };
+    if (inListener) el.addEventListener('lr-input', constrain, { once: true });
+    else constrain();
+    select.value = '0 * * * *';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(details).to.deep.equal([{ value: '0 * * * *', valid: false }]);
+    await el.updateComplete;
+    expect([el.value, select.value, el.checkValidity()]).to.deep.equal(['0 * * * *', '0 * * * *', false]);
+  });
+}

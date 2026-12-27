@@ -152,6 +152,7 @@ export class LyraRecurrenceInput extends LyraInputShared {
   }
 
   protected override changeDetail(value: string): { value: string; valid: boolean } {
+    this.syncConstraintsToNative();
     this.updateValidity();
     // A preset stays the committed value even when an `input` listener wrote another one meanwhile.
     return { value, valid: this.value === value ? this.validity.valid : this.presetValid };
@@ -170,11 +171,19 @@ export class LyraRecurrenceInput extends LyraInputShared {
       this.requestUpdate();
       return;
     }
+    // The native field must have a constraint set in this task before it judges the pick.
+    this.syncConstraintsToNative();
     const checkpoint = this.writeUserEdit(() => { this.value = value; });
     this.updateValidity();
+    // A listener can pick another preset, whose validity must not outlast that inner pick.
+    const outerPresetValid = this.presetValid;
     this.presetValid = this.validity.valid;
-    this.announceUserEdit('insertReplacementText');
-    this.commitUserEdit(value, checkpoint);
+    try {
+      this.announceUserEdit('insertReplacementText');
+      this.commitUserEdit(value, checkpoint);
+    } finally {
+      this.presetValid = outerPresetValid;
+    }
     // The selector already shows the pick; re-render so it follows a vetoed or replaced value.
     this.requestUpdate();
   };
