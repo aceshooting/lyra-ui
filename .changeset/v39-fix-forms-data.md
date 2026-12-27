@@ -24,7 +24,7 @@
 - `lr-input`: with a `mask` whose literal text has letters or digits, such as `+1 (999) 999-9999`, a typed character equal to one of them is kept. With `mask`, `formatValue` or `parseValue`, text composed with an input method is formatted once the composition ends.
 - `lr-button`: the first Enter in a form with one native field submits once, through the button.
 - `lr-time-input`: the picker keeps to `min` and `max` with `step="any"`.
-- `lr-date-input`: a typed date that does not exist, such as "Feb 30, 2026", is rejected, and a pasted timestamp keeps the calendar day it is written with.
+- `lr-date-input`: a typed date that does not exist, such as "Feb 30, 2026", is rejected, also with a clock time or a time zone, and a pasted timestamp keeps the calendar day it is written with in every time zone. In a range, a clock time is no longer read as a date.
 - `lr-date-picker`: Page Down moves to the last available day when `max` falls inside the next month.
 - `lr-time-zone-picker`: with `trigger-display="compact"`, the retry action works after the search filter failed to load.
 - `lr-rich-text-editor`: an editor that could not load tries again when it reconnects.

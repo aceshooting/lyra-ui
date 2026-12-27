@@ -311,8 +311,36 @@ function numericDate(groups: readonly string[], locale: string): Date | null {
   return dateFromFields(fields);
 }
 
+// Times and zones as they are written after a date. A range may continue with its second date without
+// a space, so whatever can still be the start of a date is not read as a fraction or an offset.
+const NOT_A_DATE = '(?![-/.]\\d{1,2}[-/.]\\d(?!\\d{3}[-/.]\\d{1,2}[-/.]\\d))';
+const ZONE_WORD = '(?:Z|UTC?|GMT|[ECMP][SD]T)(?![\\p{L}\\d])';
+const HALF_DAY = '[ap]\\.?m(?!\\p{L})\\.?';
+const OFFSET_HOUR = '[+-](?:0\\d|1[0-4])';
+const HOUR_END = `(?![\\d:])${NOT_A_DATE}(?!\\s*\\p{L}|\\s\\d{1,2}(?!\\d))`;
+const OFFSET = `(?:\\s*${OFFSET_HOUR}(?::[0-5]\\d(?!\\d)|[0-5]\\d(?!\\d)${NOT_A_DATE})|${OFFSET_HOUR}${HOUR_END})`;
+const NAMED_ZONE = `${ZONE_WORD}(?:${OFFSET}|[+-]\\d${HOUR_END})?`;
+const ZONE = `(?:\\s*${NAMED_ZONE}|${OFFSET})`;
+const FRACTION = `[.,](?:\\d{3}|\\d{5,}|(?:\\d{1,2}|\\d{4})(?!\\d)${NOT_A_DATE})(?!\\d)(?!\\.?\\s*(?!${ZONE_WORD}|${HALF_DAY})\\p{L})`;
+const ISO_TIME = new RegExp(
+  `(?<!\\d)(\\d{4}([-/])\\d{2}\\2\\d{2})T\\d{1,2}(?::?\\d{2}(?::?\\d{2}(?:${FRACTION})?)?)?${ZONE}?`, 'giu',
+);
+const CLOCK_OR_ZONE = new RegExp(
+  `\\s*(?:(?<!\\d)\\d{1,2}:\\d{2}(?::\\d{2}(?:${FRACTION})?)?(?:\\s*${HALF_DAY})?${ZONE}?|(?<![\\p{L}\\d])${NAMED_ZONE})`, 'giu',
+);
+
+/** The text without clock times and zones: a timestamp names the calendar day it is written with,
+ * and neither its time nor its zone may move that day or be read as one of its numbers. */
+function calendarDayText(text: string): string {
+  return text
+    .replace(/\s*(?:\([^)]*\)|\[[^\]]*\])/g, '')
+    .replace(ISO_TIME, '$1')
+    .replace(CLOCK_OR_ZONE, '')
+    .replace(/^[\s,]+|[\s,]+$/g, '');
+}
+
 function parseOneLocalizedDate(raw: string, locale: string): Date | null {
-  const text = normalizeLocalizedDateText(raw, locale);
+  const text = calendarDayText(normalizeLocalizedDateText(raw, locale));
   const patterns = localeDatePatterns(locale);
   const own = matchDatePattern(patterns.single, text);
   if (own) return own[0];
@@ -320,11 +348,7 @@ function parseOneLocalizedDate(raw: string, locale: string): Date | null {
   const groups = text.match(/\d+/g) ?? [];
   if (!hasForeignLetters(text, patterns.letters, locale)) return numericDate(groups, locale);
   if (groups.length === 3) return null;
-  // A timestamp names the calendar day it is written with; its time and zone must not move that day.
-  const isoDay = /^(\d{4}-\d{2}-\d{2})T\d/.exec(text)?.[1];
-  if (isoDay) return parseISO(isoDay);
-  const dayText = text.replace(/(\d{4}\D*?)\s\d{1,2}:\d{2}.*$/, '$1');
-  const timestamp = Date.parse(dayText);
+  const timestamp = Date.parse(text);
   if (Number.isNaN(timestamp)) return null;
   const date = new Date(timestamp);
   // `Date.parse()` turns "Feb 30" into March 2: the written day has to survive.
@@ -391,6 +415,7 @@ function parseRangeDateText(
   ) {
     return normalizeDateInputValue(currentValue, ctx);
   }
+  if (ctx.dateFormat === 'auto') raw = calendarDayText(raw);
   if (ctx.allowOpenRange && ctx.granularity === 'day') {
     if (/^\d{4}-\d{2}-\d{2}\/$/.test(raw)) {
       const start = raw.slice(0, -1);
@@ -444,12 +469,18 @@ function parseRangeDateText(
   return start && end ? `${start}/${end}` : null;
 }
 
+// Longer than any date or range with times and zones. The patterns take quadratic time on a long run
+// of spaces, so a longer paste is refused before any of them reads it.
+const MAX_DATE_TEXT = 256;
+
 export function parseDateInputFieldText(
   text: string,
   currentValue: string,
   currentDisplayText: string,
   ctx: DateInputFormatContext,
 ): string | null {
+  text = text.trim();
+  if (text.length > MAX_DATE_TEXT) return null;
   if (isCoarseGranularity(ctx.granularity)) {
     return normalizeDateInputValue(normalizeLocalizedDateText(text, ctx.effectiveLocale), ctx) || null;
   }

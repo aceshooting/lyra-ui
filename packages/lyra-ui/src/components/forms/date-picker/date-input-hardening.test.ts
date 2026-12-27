@@ -232,3 +232,25 @@ describe('lr-date-input read-only and pasted text', () => {
     expect(el.value).to.equal('2026-07-15');
   });
 });
+
+it('answers a very long paste at once, in a single and in a range field', async () => {
+  for (const mode of ['single', 'range'] as const) {
+    const value = mode === 'range' ? '2026-07-01/2026-07-15' : '2026-07-15';
+    const el = await fixture<LyraDateInput>(html`<lr-date-input mode=${mode} value=${value}></lr-date-input>`);
+    const input = inner(el);
+    const shown = input.value;
+    for (const filler of [' ', ',', '(']) {
+      const label = `${mode} ${JSON.stringify(filler)}`;
+      input.value = `2026-02-01${filler.repeat(100_000)}2026-02-05`;
+      const start = performance.now();
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      void el[DATE_INPUT_DRAFT]();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await el.updateComplete;
+      expect(performance.now() - start, label).to.be.below(1000);
+      expect(el.value, label).to.equal(value);
+      expect(input.value, label).to.equal(shown);
+      expect(el.validity.badInput, label).to.equal(true);
+    }
+  }
+});
