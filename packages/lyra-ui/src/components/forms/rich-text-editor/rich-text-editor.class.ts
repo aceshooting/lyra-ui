@@ -1420,6 +1420,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   };
 
   private linkOverlayGeneration = 0;
+  private loadLinkOverlay = () => import('../../../internal/nonmodal-overlay-manager.js');
 
   private openLinkEditor(): void {
     const engine = this.engine;
@@ -1434,7 +1435,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   private async activateLinkOverlay(generation: number): Promise<void> {
     // The overlay stack loads on demand, so editing without the link popover avoids pulling it into
     // the editor's eager bundle. Focus must not wait for it: until it moves, typing edits the content.
-    const loading = import('../../../internal/nonmodal-overlay-manager.js').catch(() => undefined);
+    const loading = this.loadLinkOverlay().catch(() => undefined);
     await this.updateComplete;
     if (!this.isLinkEditorCurrent(generation)) return;
     if (!this.renderRoot.querySelector('[part="link-editor"]')) {
@@ -1486,13 +1487,16 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     }
   };
 
-  /** Escape while the overlay stack is still loading, or could not load. */
-  private onLinkEditorKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || this.linkOverlay || isHandledOrComposingKey(event)) return;
+  /** Escape anywhere in the editor while the overlay stack is still loading, or could not load. */
+  private onLinkEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !this.linkEditorOpen || this.linkOverlay || isHandledOrComposingKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     this.closeLinkEditor(true);
   };
+
+  /** In the capture phase, because the content prevents the default action of every Escape. */
+  private readonly linkEscapeListener = { handleEvent: this.onLinkEscape, capture: true };
 
   private applyLink = (): void => {
     const href = safeLinkHrefWithin(this.linkDraft.trim(), richTextLinkSchemes(this.linkSchemes));
@@ -1522,8 +1526,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (!this.linkEditorOpen) return nothing;
     const disabled = this.effectiveDisabled;
     const hasLink = Boolean(this.engine?.isActive('link'));
-    return html`<div part="link-editor" role="group" aria-label=${this.localize('markdownEditorLink')}
-      @keydown=${this.onLinkEditorKeyDown}>
+    return html`<div part="link-editor" role="group" aria-label=${this.localize('markdownEditorLink')}>
       <label class="link-label" for="link-input">${this.localize('richTextEditorLinkUrl')}</label>
       <input
         id="link-input"
@@ -1669,7 +1672,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       this.cachedRowsStyle = { '--_lr-rich-text-editor-rows': String(rows) };
     }
     return html`
-      <div part="form-control">
+      <div part="form-control" @keydown=${this.linkEscapeListener}>
         <label part="form-control-label" id="label" ?hidden=${!hasLabel} @click=${this.onFormLabelClick}>
           <span part="label">${this.label}<slot name="label"></slot></span>
         </label>

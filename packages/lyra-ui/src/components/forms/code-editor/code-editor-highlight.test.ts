@@ -436,3 +436,25 @@ it('tries highlighting code that could not be loaded again with a later edit, wi
   await highlighted(el);
   expect(attempts).to.equal(2);
 });
+
+for (const part of ['optional package', 'grammar'] as const) {
+  it(`highlights on the next focus after the ${part} could not be loaded once`, async () => {
+    let online = false;
+    let attempts = 0;
+    const offline = () => { attempts += 1; return Promise.reject(new TypeError('Failed to fetch dynamically imported module')); };
+    if (part === 'optional package') {
+      expectDevWarning('lyra-code-block-shiki-unavailable');
+      stubPeer(() => (online ? import('shiki') : offline()));
+    }
+    if (part === 'grammar') expectDevWarning('lyra-shiki-lazy-language-source-failed');
+    const languageLoaders = part === 'grammar' ? { json: () => (online ? Promise.resolve(jsonGrammar) : offline()) } : undefined;
+    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Data" language="json" .value=${'{"a": 1}'} .languageLoaders=${languageLoaders}></lr-code-editor>`);
+    const seam = el as unknown as { highlightLoadFailed: boolean };
+    el.syntaxHighlighting = true;
+    await waitUntil(() => seam.highlightLoadFailed, 'the failure was not noticed', { timeout: 10_000 });
+    expect(attempts).to.equal(1);
+    online = true;
+    await focusByKeyboard(textareaOf(el));
+    await highlighted(el);
+  }).timeout(30_000);
+}

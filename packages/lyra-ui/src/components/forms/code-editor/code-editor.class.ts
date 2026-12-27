@@ -993,18 +993,21 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         return current() ? runtime.acquireCodeEditorHighlighter(languages, languageLoaders, language, current) : undefined;
       })
       .then(
-        (highlighter) => {
-          if (!highlighter || !current()) return;
+        (highlighter) => highlighter,
+        () => null,
+      )
+      .then((highlighter) => {
+        if (!current()) return;
+        if (highlighter) {
           this.highlighter = highlighter;
           this.requestUpdate();
-        },
-        () => {
-          // Tried again on the next focus or reconnect, and with later edits, but not on every keystroke.
-          if (!current()) return;
-          this.highlightLoadFailed = true;
-          this.highlightFailedAt = performance.now();
-        },
-      );
+          return;
+        }
+        // No code, no optional package or no grammar: the loaders keep no failure. Tried again on the
+        // next focus or reconnect, and with later edits, but not on every keystroke.
+        this.highlightLoadFailed = true;
+        this.highlightFailedAt = performance.now();
+      });
   }
   /** Places the highlight layer on the textarea's client box and scroll offset. The textarea can own
    *  a scroll range (capped auto-grow) or a user-resized box, so its geometry is read, not assumed. */
