@@ -180,7 +180,7 @@ it('shows every citation quote of the claim activated last', async () => {
   }
 });
 
-it('forgets the selected claim after hiding, replacing or disconnecting, but keeps it through a reorder', async () => {
+it('forgets the selected claim after hiding, replacing or disconnecting, but keeps it through a reorder and a longer text', async () => {
   const citations: Citation[] = Array.from({ length: 21 }, (_, index) => ({ id: `c${index}`, quote: `Quote ${index}` }));
   const assess = (...ids: string[]) => ({
     supportedClaims: ids.length, unsupportedClaims: 0, coverage: 1, warnings: [],
@@ -214,11 +214,10 @@ it('forgets the selected claim after hiding, replacing or disconnecting, but kee
     expect(await pressed(), 'restored before the next render').to.deep.equal(['false', 'false']);
     await select();
   }
-  const replacement = assess('a', 'b');
-  replacement.claims[0]!.text = 'Another claim';
-  el.assessment = replacement;
-  expect(await pressed(), 'the same ID with different text').to.deep.equal(['false', 'false']);
-  await select();
+  const grown = assess('a', 'b');
+  grown.claims[0]!.text = 'a claim whose text grows while it streams';
+  el.assessment = grown;
+  expect(await pressed(), 'the same ID with a longer text').to.deep.equal(['true', 'false']);
   const parent = el.parentElement!;
   el.remove();
   await Promise.resolve();

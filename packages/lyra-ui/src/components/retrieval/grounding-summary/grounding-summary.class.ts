@@ -478,7 +478,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   }
 
   /** The claim activated last. The claim list shows more citations for it than for the others. */
-  @state() private selectedClaim?: Pick<GroundedClaim, 'id' | 'text'>;
+  @state() private selectedClaimId = '';
 
   private onNestedClaimSelect(
     claims: readonly CanonicalClaim[],
@@ -492,7 +492,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
         : undefined;
     // An old child can still emit between a replacement or disconnect and the next render.
     if (!claim || !this.isConnected || this.withoutClaims || claims !== this.normalizedAssessment?.claims) return;
-    this.selectedClaim = { id: claim.id, text: claim.input.text };
+    this.selectedClaimId = claim.id;
     this.emit('lr-claim-select', { claim: claim.source });
   }
 
@@ -544,7 +544,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   private renderedCitationRows: readonly CanonicalCitation[] = EMPTY_CANONICAL_CITATIONS;
 
   override disconnectedCallback(): void {
-    this.selectedClaim = undefined;
+    this.selectedClaimId = '';
     this.focusRepair = undefined;
     this.focusRepairGeneration += 1;
     super.disconnectedCallback();
@@ -557,12 +557,11 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     // Observe each assignment, including an assessment cleared and restored in one render.
-    const selected = this.selectedClaim;
-    if (selected && (args[0] === 'assessment' || args[0] === 'withoutClaims')) {
+    if (this.selectedClaimId && (args[0] === 'assessment' || args[0] === 'withoutClaims')) {
       const shown = !this.withoutClaims && this.normalizedAssessment?.claims
         .slice(0, MAX_RENDERED_CLAIMS)
-        .some(({ id, input }) => id === selected.id && input.text === selected.text);
-      if (!shown) this.selectedClaim = undefined;
+        .some(({ id }) => id === this.selectedClaimId);
+      if (!shown) this.selectedClaimId = '';
     }
     super.requestUpdate(...args);
   }
@@ -735,7 +734,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
                 part="claims"
                 .strings=${this.strings}
                 .claims=${guard([claims], () => this.inputsOf(claims))}
-                .selectedClaimId=${this.selectedClaim?.id ?? ''}
+                .selectedClaimId=${this.selectedClaimId}
                 .citations=${guard([citations], () => this.inputsOf(citations))}
                 @lr-claim-select=${(event: CustomEvent<unknown>) =>
                   this.onNestedClaimSelect(claims, event)}

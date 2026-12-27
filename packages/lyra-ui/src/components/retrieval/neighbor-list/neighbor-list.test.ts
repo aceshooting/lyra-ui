@@ -1100,3 +1100,22 @@ for (const mode of ['light', 'open', 'closed'] as const) {
     expect(list.shadowRoot!.querySelectorAll('button[data-row][tabindex="0"]').length).to.equal(1);
   });
 }
+
+it('keeps one row tabbable when focus leaves the list after it was scrolled away from the focused row', async () => {
+  const many = Array.from({ length: 500 }, (_, index): LyraNeighborRow => ({ node: { id: String(index), label: `Node ${index}` }, relation: 'knows', direction: 'out' }));
+  const page = await fixture<HTMLDivElement>(html`<div><lr-neighbor-list .virtualizeAt=${0} .rows=${many}></lr-neighbor-list><button>After</button></div>`);
+  const root = page.querySelector('lr-neighbor-list')!.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+  // Focus and measured rows can still move the scroll position for some frames.
+  const settle = async (): Promise<void> => { for (let frame = 0; frame < 10; frame++) await new Promise((resolve) => requestAnimationFrame(resolve)); };
+  const tabbable = (): (string | null)[] => [...root.querySelectorAll('button[data-row][tabindex="0"]')].map((row) => row.getAttribute('data-row'));
+  await waitUntil(() => root.querySelector('[data-row="0"]'), 'the first row');
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-row="0"]')!);
+  await settle();
+  root.querySelector('[part="base"]')!.scrollTop = 6000;
+  await settle();
+  expect(tabbable(), 'while the first row has focus').to.deep.equal(['0']);
+  page.querySelector('button')!.focus();
+  await settle();
+  expect(root.querySelector('[data-row="0"]') === null, 'the first row is unmounted').to.equal(true);
+  expect(tabbable().length, 'after focus left').to.equal(1);
+});

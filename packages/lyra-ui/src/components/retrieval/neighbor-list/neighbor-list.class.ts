@@ -521,6 +521,13 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   @state() private activeRow = 0;
   @state() private expandFocused = false;
+  private visibleRange = { start: 0, end: Infinity };
+
+  /** The virtualizer unmounts a row outside its window once focus leaves it, and the tab stop with it. */
+  private readonly keepActiveRowVisible = (): void => {
+    const { start, end } = this.visibleRange;
+    if (this.activeRow < start || this.activeRow > end) this.activeRow = start;
+  };
 
   private rowTabIndex(index: number, expand: boolean, count = this.sortedRowsCache.length): number {
     return index === Math.min(this.activeRow, count - 1) && expand === (this.expandable && this.expandFocused) ? 0 : -1;
@@ -752,12 +759,12 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
             @lr-visible-range-change=${(event: CustomEvent<{start:number;end:number}>) => {
               if (event.composedPath()[0] !== event.currentTarget) return;
               event.stopPropagation();
-              const {start, end} = event.detail;
-              if (this.activeRow >= start && this.activeRow <= end) return;
+              this.visibleRange = event.detail;
               // Measuring variable heights can briefly exclude the focused destination of a jump.
               const focused = shadowFocusTarget(event.currentTarget as Element);
-              if (focused?.getAttribute('data-row') !== String(this.activeRow)) this.activeRow = start;
+              if (focused?.getAttribute('data-row') !== String(this.activeRow)) this.keepActiveRowVisible();
             }}
+            @focusout=${this.keepActiveRowVisible}
             @lr-virtual-scroll=${this.stopOwnedEvent}
             .keyFunction=${this.virtualListKeyFunction}
             .groups=${this.groupsCache}
