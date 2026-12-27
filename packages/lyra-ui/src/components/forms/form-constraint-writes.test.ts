@@ -161,6 +161,8 @@ for (const [name, set, property, constraint] of [
   ['file-input', { required: true, nonRetaining: true, valuePresent: true }, 'valuePresent', false],
   ['file-input', { required: true, nonRetaining: true, valuePresent: true }, 'nonRetaining', false],
   ['date-input', { value: '2026-01-05' }, 'disabledDates', ['2026-01-05']],
+  ['date-input', { mode: 'range', allowOpenBounds: true, value: '2026-01-05/' }, 'allowOpenBounds', false],
+  ['date-input', { mode: 'range', presets: [{ label: 'Open', openBounds: true, resolve: () => ['2026-01-05', ''] }], value: '2026-01-05/' }, 'presets', []],
 ] as const) {
   it(`lr-${name}: a form submission in the same task respects a changed ${property}`, async () => {
     const { form, el, submits } = await mount(`<lr-${name} name="x" label="X"></lr-${name}>`);

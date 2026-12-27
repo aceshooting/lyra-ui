@@ -32,6 +32,7 @@
 - `lr-button`: the first Enter in a form with one native field submits once, through the button.
 - `lr-time-input`: the picker keeps to `min` and `max` with `step="any"`.
 - `lr-date-input`: a typed date that does not exist, such as "Feb 30, 2026", is rejected, also with a clock time or a time zone, and a pasted timestamp keeps the calendar day it is written with in every time zone. In a range, a clock time is no longer read as a date.
+- `lr-date-input`: a form no longer sends an open range such as `2026-01-05/` after `allowOpenBounds` is switched off or the `presets` that allowed it are removed.
 - `lr-date-picker`: Page Down moves to the last available day when `max` falls inside the next month.
 - `lr-time-zone-picker`: with `trigger-display="compact"`, the retry action works after the search filter failed to load.
 - `lr-rich-text-editor`: an editor that could not load tries again when it reconnects.

@@ -1175,6 +1175,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return formatDateInputDisplayText(this.value, this.#formatContext);
   }
 
+  /** A form reads the stored validity, so the settings that allow an open range apply at once. */
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    if ((args[0] !== 'allowOpenBounds' && args[0] !== 'presets') || !this.renderRoot) return;
+    this.updateValidity();
+    this.syncCustomStates();
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.granularity === 'week') {
