@@ -128,6 +128,8 @@ describe('lr-diff-view boundaries', () => {
       <lr-diff-view style="display:none" max-height="160px" .oldText=${shortA} .newText=${shortB}></lr-diff-view>
     `);
     await hiddenVirtual.updateComplete;
+    // A jump keeps trying for five seconds, in case the viewer is shown.
+    Object.assign(hiddenVirtual, { anchorRetryIntervalMs: 10, anchorTimeoutMs: 100 });
     expect(await hiddenVirtual.scrollToAnchor({ kind: 'line-range', start: 200 })).to.equal(false);
     hiddenVirtual.remove();
 

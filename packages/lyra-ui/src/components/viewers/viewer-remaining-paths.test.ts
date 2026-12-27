@@ -17,6 +17,7 @@ import type { LyraDocumentViewer } from '../lr-document-viewer.js';
 import type { LyraCsvViewer } from '../lr-csv-viewer.js';
 import { captureConsoleWarnings } from '../../../test/expected-dev-warnings.js';
 import { buildVsdx, visioCells } from '../../../test/legacy-office-fixtures.js';
+import { TEXT_QUOTE_LIMITS } from '../../internal/text-selection.js';
 import { __setDompurifyImporterForTesting } from '../../internal/dompurify-loader.js';
 import { createDiagramFenceRenderer } from './diagram-viewer/diagram-fence.js';
 import { SCHEMA_PART_NODES, schemaPart } from './openapi-viewer/openapi-schema-pages.js';
@@ -75,7 +76,8 @@ describe('PDF pages with unusual text and no visible size', () => {
   });
 
   it('answers a search in a page with more text than it reads', async () => {
-    const long = `${'word '.repeat(60_000)}needle`;
+    // One long run: WebKit takes seconds to lay out thousands of runs with text between them.
+    const long = `${'x'.repeat(TEXT_QUOTE_LIMITS.maxNodeCodeUnits)} needle`;
     const viewer = await open(fakeDocumentWithText(['first', long]));
     expect(await viewer.search('first')).to.equal(1);
     expect(await viewer.search('needle'), 'past the text it reads').to.equal(0);
@@ -140,6 +142,8 @@ it('stops a jump in an archive at its work limit', async () => {
     const results: boolean[] = [];
     viewer.addEventListener('lr-anchor-result', (event) => { results.push((event as CustomEvent<{ found: boolean }>).detail.found); });
     expect(await viewer.scrollToAnchor({ kind: 'text-quote', quote: '-1.txt' }), 'an entry before the limit').to.equal(true);
+    // A jump keeps trying for five seconds, in case more of the document arrives.
+    Object.assign(viewer, { anchorRetryIntervalMs: 10, anchorTimeoutMs: 100 });
     expect(await viewer.scrollToAnchor({ kind: 'text-quote', quote: '-4899.txt' }), 'an entry after it').to.equal(false);
     expect(results).to.deep.equal([true, false]);
     viewer.remove();
