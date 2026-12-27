@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { nothing } from 'lit';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-openapi-viewer.js';
 import type { LyraOpenapiViewer } from '../../lr-openapi-viewer.js';
 import { createViewContext } from './openapi-context.js';
@@ -129,6 +130,24 @@ describe('OpenAPI lazy bridges', () => {
     setOpenapiLazyBridgeLoadersForTest();
     viewer.requestUpdate();
     await waitUntil(() => viewer.shadowRoot!.querySelector('[part="error"]') === null, 'the operation arrives');
+  });
+
+  it('shows and announces nothing for a part that is no longer wanted when its code fails to load', async () => {
+    let fail!: (error: Error) => void;
+    setOpenapiLazyBridgeLoadersForTest({ navigation: () => new Promise((_resolve, reject) => { fail = reject; }) });
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const viewer = document.createElement('lr-openapi-viewer') as LyraOpenapiViewer;
+    viewer.withNavigation = true;
+    viewer.spec = SAMPLE_SPEC;
+    // updateComplete waits for the navigation, so these waits look at the element instead.
+    wrapper.append(viewer);
+    await waitUntil(() => fail !== undefined);
+    viewer.withNavigation = false;
+    await waitUntil(() => !viewer.isUpdatePending);
+    fail(new Error('offline'));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(viewer.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    expect(sinkTexts('assertive').filter((text) => text.includes('could not be loaded'))).to.deep.equal([]);
   });
 
   it('recovers from detail module failure and skips detached hosts when detail load completes', async () => {

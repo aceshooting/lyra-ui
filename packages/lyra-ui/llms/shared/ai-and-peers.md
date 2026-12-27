@@ -240,6 +240,11 @@ run time, so sanitized content stays unrendered rather than falling back to raw 
 | webpack, Rspack, Rollup | Builds, with an unresolved-module warning for each peer. |
 | Parcel | Fails. Alias the peer to nothing, as below. |
 
+One case needs configuration: `@aceshooting/lyra-3d` installed without `three` in an application that uses
+`<lr-graph>` or `<lr-knowledge-graph-explorer>`. The bundler follows the companion's `/graph` entry into
+`three` and fails. Mark `three` as external: esbuild `external: ['three']`, webpack and Rspack
+`externals: { three: 'three' }`. Custom node meshes and glow then fall back to the built-in drawing.
+
 For Parcel, list each peer it reports, and its subpaths, in the application's `package.json`:
 
 ```json

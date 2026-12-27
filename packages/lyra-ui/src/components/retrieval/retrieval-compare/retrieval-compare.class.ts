@@ -32,6 +32,7 @@ import { styles } from './retrieval-compare.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -457,7 +458,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
       ? html`<p part="input-limit" role="note">${this.localize('retrievalCompareInputLimit')}</p>` : nothing;
     const label = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('retrievalCompareLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('retrievalCompareLabel'))
     );
     const role = retrievalSemanticRole(this, 'region');
     if (!sets.length) {

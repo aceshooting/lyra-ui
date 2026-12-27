@@ -115,6 +115,8 @@ const DATE_PICKER_EXPORT_PARTS = [
   'footer:date-picker__footer',
   'grid:date-picker__grid',
   'header:date-picker__header',
+  'load-error:date-picker__load-error',
+  'load-retry:date-picker__load-retry',
   'month:date-picker__month',
   'month-label:date-picker__month-label',
   'months:date-picker__months',
@@ -203,6 +205,7 @@ interface DateInputRenderProps {
   readonly hasHint: boolean;
   readonly hasError: boolean;
   readonly localize: (key: DateInputLocalizeKey) => string;
+  readonly loadNotice: TemplateResult | undefined;
   readonly onInput: (event: InputEvent) => void;
   readonly onInputChange: (event: Event) => void;
   readonly onInputKey: (event: KeyboardEvent) => void;
@@ -365,6 +368,7 @@ function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult {
                 (name) => html`<slot name=${name} slot=${name}></slot>`,
               )}
             </${pickerTag}>`}
+            ${p.popupHidden ? nothing : p.loadNotice ?? nothing}
           </div>
           ${renderFormControlHintError({
             idPrefix: 'date-input',
@@ -450,6 +454,7 @@ export interface DateInputRenderState {
   readonly popupPositioned: boolean;
   readonly renderMessageLocale: string;
   readonly localize: (key: DateInputLocalizeKey) => string;
+  readonly loadNotice: TemplateResult | undefined;
   readonly onInput: (event: InputEvent) => void;
   readonly onInputChange: (event: Event) => void;
   readonly onInputKey: (event: KeyboardEvent) => void;
@@ -558,6 +563,7 @@ export function renderDateInputHost(
     hasHint,
     hasError,
     localize: state.localize,
+    loadNotice: state.loadNotice,
     onInput: state.onInput,
     onInputChange: state.onInputChange,
     onInputKey: state.onInputKey,

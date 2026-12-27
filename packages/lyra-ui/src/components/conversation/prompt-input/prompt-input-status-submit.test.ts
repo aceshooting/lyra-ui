@@ -808,3 +808,15 @@ it('leaves focus alone when it is outside the prompt while readonly changes', as
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(document.activeElement === outside).to.equal(true);
 });
+
+it('keeps a value that a native change listener sets', async () => {
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
+  el.addEventListener('change', () => { el.value = 'corrected'; });
+  await focusByKeyboard(el);
+  await sendKeys({ type: 'typed' });
+  const changed = oneEvent(el, 'lr-change');
+  el.blur();
+  await changed;
+  await el.updateComplete;
+  expect(el.value).to.equal('corrected');
+});

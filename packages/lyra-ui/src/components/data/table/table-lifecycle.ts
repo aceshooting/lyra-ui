@@ -23,7 +23,7 @@ import type { TableView } from './table-view.js';
 
 type TableFeatureStyleKey = 'editing' | 'filter' | 'controls';
 
-/** Sheets of the optional table parts; tables share each and load it once per page, on first need. */
+/** @internal Sheets of the optional table parts; tables share each and load it once per page, on first need. */
 export const TABLE_FEATURE_SHEETS: Readonly<
   Record<TableFeatureStyleKey, { css?: string; readonly load: () => Promise<string> }>
 > = {

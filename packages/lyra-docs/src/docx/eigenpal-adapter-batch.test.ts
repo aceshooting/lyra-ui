@@ -26,12 +26,13 @@ async function batchHarness(options: { readOnly?: boolean; paragraphCount?: numb
     return { mainDocumentPart: part.name, parts: new Map([[part.name, part]]), partBytes: new Map(), relationships: new Map() };
   };
   let pkg = build();
-  const f = { refuseExec: false, brokenUndo: false, commands: [] as string[], groups: 0, flushes: 0, onFlush() {} };
+  const f = { refuseExec: false, brokenUndo: false, commands: [] as string[], groups: 0, flushes: 0, mode: 'edit', onFlush() {} };
   const commit = () => { revision++; pkg = build(); h.emit('change', { revision }); };
   Object.defineProperty(h.engine, 'surface', { configurable: true, value: {
     session: { packageRevision: () => revision, part: () => pkg.parts.get('/word/document.xml'), currentPackage: () => pkg },
     state: () => ({ selection: { anchor: { paragraphId: 'p1', offset: 0 }, head: { paragraphId: 'p1', offset: 0 } }, cellSelection: null }),
     flushPendingInput() { f.flushes++; f.onFlush(); },
+    editingMode: () => f.mode,
   } });
   let caret = 'p1';
   Object.assign(h.engine, {
@@ -227,6 +228,27 @@ test('previewBatch computes targeted paragraph and block-move diffs without flus
 
   assert.deepEqual(h.styles(), ['Normal', 'Normal'], 'package styles untouched');
   assert.deepEqual([h.f.groups, h.f.flushes, h.f.commands.length, h.events.length], [0, 0, 0, 0], 'zero engine mutations or events');
+});
+
+test('a batch whose code cannot be loaded is refused before anything is written, and works on the next call', async () => {
+  const h = await batchHarness(), [first] = h.targets(), { control, trace } = h.control();
+  h.prepareWith(() => Promise.reject(new Error('download failed')));
+  assert.deepEqual(await h.port.executeBatch([{ edit: style('Title'), target: first! }], control), { ok: false, code: 'unsupported', step: null, rolledBack: false });
+  assert.equal(trace.arms, 0); assert.deepEqual(h.styles(), ['Normal', 'Normal']);
+  h.prepareWith(async () => {});
+  assert.equal((await h.port.executeBatch([{ edit: style('Title'), target: first! }], control)).ok, true);
+  assert.deepEqual(h.styles(), ['Title', 'Normal']);
+});
+
+test('previewBatch refuses a move that applying would refuse while changes are tracked', async () => {
+  const h = await batchHarness({ paragraphCount: 3 }), revision = { documentId: 'doc', value: 0 };
+  h.f.mode = 'suggest';
+  const preview = (before: number) => h.port.previewBatch(revision, [{ edit: { type: 'move-blocks', start: 0, end: 1, before } }]);
+  const refused = preview(3);
+  assert.equal(refused.ok, false); assert.equal(!refused.ok && refused.code, 'unsupported');
+  assert.equal(preview(0).ok, true, 'a move to the same place changes nothing');
+  h.f.mode = 'edit';
+  assert.equal(preview(3).ok, true);
 });
 
 test('previewBatch keeps the text of every block when a move spans 64 long paragraphs', async () => {

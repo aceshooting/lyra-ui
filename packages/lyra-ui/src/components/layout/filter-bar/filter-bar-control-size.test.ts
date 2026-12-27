@@ -49,6 +49,22 @@ describe('lr-filter-bar control height and font tokens', () => {
     }
   });
 
+  it('applies to the Lyra controls that a custom filter renders', async () => {
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar
+      style="--lr-filter-bar-control-height: 30px; --lr-filter-bar-control-font-size: 19px"
+      .filters=${[{
+        filterId: 'own', label: 'Own', type: 'custom', custom: {
+          render: () => html`<span><lr-input aria-label="Own"></lr-input></span>`,
+          adapter: { valueFromEvent: () => '', isEmpty: () => true, clearValue: '' },
+        },
+      }] as unknown as LyraFilterBarFilterDefinition[]}
+    ></lr-filter-bar>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-input')?.shadowRoot?.querySelector('[part="input"]') != null, 'the custom control');
+    const root = el.shadowRoot!.querySelector('lr-input')!.shadowRoot!;
+    expect(getComputedStyle(root.querySelector('[part="input"]')!).fontSize).to.equal('19px');
+    expect(root.querySelector('[part~="input-wrapper"]')!.getBoundingClientRect().height).to.be.closeTo(30, 0.5);
+  });
+
   it('spaces the active filter row independently of the controls row', async () => {
     const el = await mount('--lr-filter-bar-row-gap: 2px; --lr-filter-bar-gap: 13px');
     const base = el.shadowRoot!.querySelector('[part="base"]')!;

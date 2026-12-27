@@ -35,14 +35,36 @@ const config = (extra: Record<string, unknown> = {}) => ({
 
 interface Captured { url: string; init: RequestInit }
 
-function setup(chat: () => Response, cfg: Record<string, unknown> | number = config(), catalog: LiveCatalogSource = liveDashboardCatalog) {
+/** A reply that sends each further part only when one more verdict was posted, as a server that waits for them does. */
+function waiting(answered: (count: number) => Promise<void>, ...parts: string[]): Response {
+  let sent = 0;
+  return new Response(new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const part = parts[sent];
+      if (part === undefined) return controller.close();
+      await answered(sent);
+      sent += 1;
+      controller.enqueue(encoder.encode(part));
+    },
+  }), { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+}
+
+function setup(chat: (answered: (count: number) => Promise<void>) => Response, cfg: Record<string, unknown> | number = config(), catalog: LiveCatalogSource = liveDashboardCatalog) {
   const captured: Captured[] = [];
+  let verdicts = 0;
+  const waiters: { count: number; go: () => void }[] = [];
+  const answered = (count: number): Promise<void> => new Promise(go => (count <= verdicts ? go() : void waiters.push({ count, go })));
   const spy = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url);
     captured.push({ url: href, init: init ?? {} });
     if (href === `${BASE}/config`) return typeof cfg === 'number' ? new Response('<html>', { status: cfg }) : Response.json(cfg);
-    if (href === `${BASE}/chat`) return chat();
-    if (href === `${BASE}/dashboard-result`) return Response.json({});
+    if (href === `${BASE}/chat`) return chat(answered);
+    if (href === `${BASE}/dashboard-result`) {
+      verdicts += 1;
+      // The answer goes out first, then the turn goes on.
+      setTimeout(() => { for (const waiter of waiters.filter(entry => entry.count <= verdicts)) waiter.go(); });
+      return Response.json({});
+    }
     return new Response(null, { status: 404 });
   }) as typeof fetch;
   return { transport: serverTransport({ url: `${BASE}/`, fetch: spy, catalog }), captured };
@@ -115,9 +137,9 @@ test('client validation: an accepted candidate is posted back and rendered, a re
     line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Bad', board: { id: 'board', type: 'no-such-role' }, revision: 1 }),
     line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-2', title: ' Weather ', board: goodBoard, revision: 2 }),
     line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
-  ].join('');
+  ];
   let loads = 0;
-  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }), async () => {
+  const { transport, captured } = setup(answered => waiting(answered, body[0]! + body[1]!, body[2]!, body[3]!), config({ dashboardValidation: 'client' }), async () => {
     loads += 1;
     return liveDashboardCatalog;
   });
@@ -236,8 +258,8 @@ test('client validation: verdicts carry warning.blocking and leave isolated word
     line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Row', board: lastRow, revision: 1 }),
     line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-2', title: 'Broken', board: broken, revision: 2 }),
     line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
-  ].join('');
-  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }));
+  ];
+  const { transport, captured } = setup(answered => waiting(answered, body[0]! + body[1]!, body[2]!, body[3]!), config({ dashboardValidation: 'client' }));
   const events = await collect(transport.send(request(), new AbortController().signal));
   const [row, isolated] = captured.filter(entry => entry.url === `${BASE}/dashboard-result`).map(bodyOf);
   assert.equal(row?.['ok'], true);
@@ -536,7 +558,8 @@ test('unexpected stream close aborts pending approval handlers', async () => {
 
 test('client validation: without a catalog the model is told, and a catalog that fails to load is tried again', async () => {
   const candidate = { type: 'dashboard-candidate', turnId: 'turn-1', callId: 'c', title: 'T', board: goodBoard, revision: -1 };
-  const turn = () => chunked(line(candidate), 4096);
+  const failed = line({ type: 'error', code: 'failed' });
+  const turn = (answered: (count: number) => Promise<void>) => waiting(answered, line(candidate), failed);
   const missing = setup(turn, config({ dashboardValidation: 'client' }), (async () => undefined) as unknown as LiveCatalogSource);
   await collect(missing.transport.send(request(), signal()));
   const verdict = bodyOf(missing.captured.find(entry => entry.url.endsWith('/dashboard-result')));
@@ -544,13 +567,51 @@ test('client validation: without a catalog the model is told, and a catalog that
   assert.match(String(verdict['repairMessage']), /no catalog/u);
 
   let loads = 0;
-  const flaky = setup(turn, config({ dashboardValidation: 'client' }), (async () => {
+  // The server gives up on the board of the first turn, which gets no verdict.
+  let turns = 0;
+  const flaky = setup(answered => ((turns += 1) === 1 ? chunked(line(candidate) + failed, 4096) : turn(answered)), config({ dashboardValidation: 'client' }), (async () => {
     loads += 1;
     if (loads <= 2) throw new Error('chunk failed');
     return liveDashboardCatalog;
   }) as LiveCatalogSource);
   const events = [await collect(flaky.transport.send(request(), signal())), await collect(flaky.transport.send(request(), signal()))];
   assert.deepEqual(events.map(list => list.some(event => event.type === 'dashboard')), [false, true]);
+});
+
+test('client validation: a check that never ends holds back neither the reply nor its end', async () => {
+  const { transport, captured } = setup(() => chunked(fixture('client-dashboard-timeout.ndjson'), 64), config({ dashboardValidation: 'client' }), () => new Promise(() => undefined));
+  const events = await collect(transport.send(request(), signal()));
+  assert.deepEqual(events.map(event => event.type), ['start', 'tool', 'status', 'tool', 'text', 'done']);
+  assert.equal(captured.some(entry => entry.url.endsWith('/dashboard-result')), false);
+});
+
+test('client validation: a board is shown when the server took it, not after a refused or expired verdict', async () => {
+  const candidate = (id: string, title = id) => line({ type: 'dashboard-candidate', turnId: 'turn-1', callId: id, title, board: goodBoard, revision: 1 });
+  const closed = (id: string, state: string) => line({ type: 'tool', id, name: 'render_dashboard', state, input: {} });
+  const end = line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' });
+  /** Runs a turn whose verdicts get `answer`; the stream goes on after `parts[n]` once n verdicts are posted. */
+  const shown = async (answer: () => Promise<Response>, ...parts: string[]): Promise<string[]> => {
+    let posted = 0;
+    let go = (): void => undefined;
+    const answered = async (count: number): Promise<void> => { while (posted < count) await new Promise<void>(resolve => { go = resolve; }); };
+    const transport = serverTransport({ url: BASE, catalog: liveDashboardCatalog, fetch: (async (url: string | URL | Request) => {
+      if (String(url).endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
+      if (String(url).endsWith('/chat')) return waiting(answered, ...parts);
+      posted += 1;
+      setTimeout(go, 5);
+      return answer();
+    }) as typeof fetch });
+    return (await collect(transport.send(request(), signal()))).map(event => (event.type === 'dashboard' ? event.title : event.type === 'tool' ? event.state : event.type));
+  };
+  const answer = (status: number) => async () => new Response(null, { status });
+  const never = () => new Promise<Response>(() => undefined);
+  assert.deepEqual(await shown(answer(204), candidate('A'), closed('A', 'done') + end), ['A', 'done', 'done'], 'taken');
+  assert.deepEqual(await shown(answer(404), candidate('A'), closed('A', 'error') + end), ['error', 'done'], 'expired');
+  assert.deepEqual(await shown(never, candidate('A'), closed('A', 'done') + end), ['A', 'done', 'done'], 'the answer is still on the way');
+  assert.deepEqual(await shown(never, candidate('A'), closed('A', 'error') + end), ['error', 'done'], 'expired while the answer is on the way');
+  assert.deepEqual(await shown(async () => { throw new TypeError('lost'); }, candidate('A'), closed('A', 'done') + end), ['A', 'done', 'done'], 'the answer was lost');
+  assert.deepEqual(await shown(never, candidate('A'), end), ['done'], 'an open board ends with the turn');
+  assert.deepEqual(await shown(never, candidate('A') + candidate('B'), '', closed('B', 'done') + closed('A', 'done') + end), ['done', 'A', 'B', 'done', 'done'], 'boards keep the order the server sent them in');
 });
 
 test('a stop while the catalog loads posts no verdict, and an approval without a turn is not answered', async () => {

@@ -88,7 +88,7 @@ export const styles = css`
       --lr-drawer-panel-bg,
       var(
         --lr-dialog-panel-bg,
-        var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
+        var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
       )
     );
     /* Modal layer, one step below lr-dialog's --lr-overlay-shadow-modal default: an edge-anchored

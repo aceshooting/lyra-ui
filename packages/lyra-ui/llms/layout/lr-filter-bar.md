@@ -204,7 +204,7 @@ flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-siz
 `--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
 `end` slot, the reset button, and the loading status in the `controls` row. `--lr-filter-bar-control-height` gives every filter
-type (select, combobox, date, text and checkbox-menu) and the reset button one control height at any
+type (select, combobox, date, text, checkbox-menu and the Lyra controls of a custom filter) and the reset button one control height at any
 `size`, `--lr-filter-bar-control-font-size` sets one field font size, and `--lr-filter-bar-control-start-color` colours `[part="filter-control-start"]` start adornments across built-in filter controls (unset, field controls keep `var(--lr-color-text-quiet)` and `'checkbox-menu'` inherits its trigger button's colour); both sizing tokens are unset by default, so
 each control keeps its own tier and any value set on an ancestor through that control's own token. A
 control's own font token set on an ancestor still wins over `--lr-filter-bar-control-font-size`.

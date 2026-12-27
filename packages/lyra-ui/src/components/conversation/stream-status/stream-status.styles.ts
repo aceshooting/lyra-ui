@@ -127,7 +127,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
-  [part='resume'] {
+  .resume {
     min-inline-size: 0;
     max-inline-size: 100%;
   }

@@ -622,9 +622,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       event?.stopPropagation();
       return false;
     }
+    // Read before the native event, whose listener may replace the value the detail describes.
+    const detail = this.changeDetail(value);
     if (event) relayNativeEvent(this, event);
     else dispatchNativeEvent(this, 'change');
-    this.emit('lr-change', this.changeDetail(value));
+    this.emit('lr-change', detail);
     return true;
   }
 
@@ -1204,10 +1206,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.nativeText.rendered(this.inputEl, this.nativeInputText);
     super.updated(changed);
     if (changed.has('match') && this.match) this.ensureMatchController();
-    // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
-    // reaches the native input only on this render, so validity has to be recomputed after it --
-    // the same reason `min`/`max`/`step` are listed here. `match` joins them so retargeting the
-    // reference re-checks the new target immediately, even before it fires its own input/change.
+    // A constraint that tightens without a value write reaches the native input only on this render,
+    // so validity is recomputed after it. `match` is listed so that a new target is checked at once.
     if (changed.has('title') || changed.has('match') || hasValidityRecheckChange(changed)) {
       this.cleanTextValid = false;
       this.updateValidity();
@@ -1312,8 +1312,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     // Flush BEFORE reassigning `value`: the native input already carries the same string `onInput`
     // last pushed, so this settles that pending value first and the reassignment right after finds
     // nothing left pending to cancel.
-    this.settledDebounce?.flush();
     const text = input.value;
+    const generation = this.inputGeneration;
+    this.settledDebounce?.flush();
+    // An `lr-input-settled` listener that replaced the value or barred the field ended this edit.
+    if (generation !== this.inputGeneration || !this.editableInput(event)) {
+      event.stopPropagation();
+      return;
+    }
     if (this.handledNativeValue === text) {
       this.handledNativeValue = undefined;
       event.stopPropagation();
@@ -1332,13 +1338,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   };
 
   private onBlur = (event: FocusEvent): void => {
-    // A form-associated custom element's own `disabled` state becoming true force-blurs whatever
-    // inside its shadow tree currently holds focus -- a platform reaction, not a user interaction.
-    // That blur can land synchronously nested inside the very property write that disabled this
-    // control (before Lit's own render has even reached the internal native <input>'s `disabled`
-    // attribute), so `effectiveDisabled` already reads true here whenever this is that case.
-    // An ancestor `<fieldset disabled>` force-blurs before `formDisabledCallback()`
-    // updates `effectiveDisabled`, so the live `:disabled` check covers that case too.
+    // Disabling the control blurs its focused field: a platform reaction, not a user interaction. It
+    // can land inside the property write itself, where `effectiveDisabled` already reads true. An
+    // ancestor `<fieldset disabled>` blurs before `formDisabledCallback()`, hence the live check.
     const disabled = isLiveDisabled(this);
     if (!disabled) this.touched = true;
     // Insurance alongside the `change` flush above: a test harness (or an engine) that blurs
@@ -1391,11 +1393,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.clearEditCheckpoint();
     if (this.inputEl) this.inputEl.value = '';
     const value = this.value;
+    const detail = this.changeDetail(value);
     dispatchNativeInputEvent(this, { inputType: 'deleteContentBackward' });
     this.emit('lr-input', { value });
     if (this.isConnected !== wasConnected || this.ownerDocument !== initialDocument) return;
     dispatchNativeEvent(this, 'change');
-    this.emit('lr-change', this.changeDetail(value));
+    this.emit('lr-change', detail);
     if (this.isConnected === wasConnected && this.ownerDocument === initialDocument && this.value === '') {
       this.emit('lr-clear');
     }

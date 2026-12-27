@@ -34,3 +34,12 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - `<lr-live-chat>`: `runTool()` keeps its documented result when an `lr-live-error` listener calls `reset()`; before, the promise was rejected.
 - The scripted quickstart of the README works as written: a choice tree needs at least three steps and two choices per step.
 - `<lr-live-chat>`: a control that cannot be loaded is reported with `lr-live-error` (`failed`) and a message, until it loads.
+- Token counts from OpenAI-compatible and Anthropic providers count as soon as they arrive, so a reply that is stopped or breaks off still reports them (also in the Rust server).
+- `done.turnsLeft` of a server that keeps no transcripts is 0 when the returned history no longer fits in a request of `maxBodyBytes`, so the reader learns that the next question needs a new conversation (also in the Rust server).
+- `serverTransport()` reads the stream on while it checks a dashboard: a slow check no longer holds back the reply, and a dashboard whose verdict the server refused or no longer waits for is not shown.
+- Parallel calls of one tool keep their own `result` when `validate` rewrites their input.
+- `<lr-live-chat>`: another `history` store replaces the list at once, and late answers of the earlier store are ignored.
+- `<lr-live-chat>`: choosing an empty scripted step empties the canvas and focuses the first choice. A prompt picks the scripted choice with that label before one with that id.
+- A public `POST /history` for a hosted conversation whose first turn is not stored yet answers 409 `conflict`.
+- `protocolStreamErrors()` reports a tool that ends with `done` after its call was denied.
+- The Rust file store deletes the oldest conversation only after the new one is written, so a refused one costs no stored conversation.

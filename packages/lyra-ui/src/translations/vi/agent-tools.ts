@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Dòng {line}',
   terminalOutputTruncated: 'Một phần đầu ra đã bị lược bỏ vì vượt quá giới hạn kích thước.',
   schemaViewerIssueError: 'Lỗi:',
-  schemaViewerIssueWarning: 'Cảnh báo:',
-  schemaViewerIssueInfo: 'Ghi chú:',
   schemaViewerAnyValue: 'Cho phép mọi giá trị',
   schemaViewerNoValue: 'Không cho phép giá trị nào',
   schemaViewerDepthLimit: 'Không hiển thị các lược đồ lồng nhau vượt quá độ sâu {depth}: {names}',

@@ -4,6 +4,8 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import type { LyraOrgChart, LyraOrgChartNode, LyraOrgChartNodeRenderer } from './org-chart.class.js';
+import { computeOrgChartLayout } from './org-chart-layout.js';
+import { normalizeOrgChartModel } from './org-chart-model.js';
 import '../../lr-org-chart.js';
 
 const people = (count: number): LyraOrgChartNode[] => [
@@ -201,4 +203,20 @@ describe('<lr-org-chart> custom card content', () => {
       await setForcedColors('none');
     }
   });
+});
+
+it('keeps the branch of an assistant with several reports beside the line from the manager', () => {
+  const nodes = [{ id: 'boss', name: 'Boss', children: [
+    { id: 'aide', name: 'Aide', role: 'assistant' as const, children: ['a', 'b', 'c'].map((id) => ({ id, name: id })) },
+    { id: 'report', name: 'Report' },
+  ] }];
+  const model = normalizeOrgChartModel(nodes, null, 10, 10);
+  for (const orientation of ['vertical', 'horizontal'] as const) {
+    const layout = computeOrgChartLayout(model, new Set(), orientation);
+    const across = orientation === 'vertical' ? { start: 'x', size: 'width' } as const : { start: 'y', size: 'height' } as const;
+    const box = (id: string) => layout.nodes.find((node) => node.entry.id === id)!;
+    const boss = box('boss');
+    const stem = boss[across.start] + boss[across.size] / 2;
+    for (const id of ['aide', 'a', 'b', 'c']) expect(box(id)[across.start], `${orientation} ${id}`).to.be.greaterThan(stem);
+  }
 });

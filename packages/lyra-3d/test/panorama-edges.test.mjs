@@ -220,3 +220,22 @@ test('panorama mount failure releases host and atomic disposal still releases vi
     browser.restore();
   }
 });
+
+test('a camera class is copied into a plain object before the engine turns to it', async (t) => {
+  const browser = installFakeBrowser();
+  const engine = createPanoramaEngine(mediaServices());
+  t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
+  class View { get yaw() { return 1; } get pitch() { return 0.3; } get fieldOfView() { return 47; } }
+  const view = new View();
+  engine.setData({ source: { kind: 'image', image: { width: 4, height: 2 } }, hotspotAngles: new Float32Array([1, 0.3]) }, 1);
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(640, 480);
+  const centered = () => {
+    const point = engine.project(0);
+    return point !== null && Math.abs(point.x - 320) < 1e-3 && Math.abs(point.y - 240) < 1e-3;
+  };
+  engine.setCamera(view);
+  assert.equal(centered(), false, 'getters of a class are not read');
+  engine.setCamera({ yaw: view.yaw, pitch: view.pitch, fieldOfView: view.fieldOfView });
+  assert.equal(centered(), true);
+});

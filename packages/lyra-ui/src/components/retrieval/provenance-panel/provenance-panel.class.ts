@@ -30,6 +30,7 @@ import { styles } from './provenance-panel.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -331,7 +332,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
       chunks.length === 0;
     const groupLabel = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('provenancePanelLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('provenancePanelLabel'))
     );
     const groupRole = retrievalSemanticRole(this, 'group');
 

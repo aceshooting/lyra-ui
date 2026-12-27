@@ -18,6 +18,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { blankNumberConverter, lengthOrNumberConverter } from '../../../internal/converters.js';
+import { createElementFor } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
@@ -61,7 +62,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, isCaptureHandover, isDragDistance, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dashboardCellCollisionRejected, LYRA_DEFAULT_dashboardCellMoved, LYRA_DEFAULT_dashboardCellResized, LYRA_DEFAULT_dashboardGridLabel } from '../../../internal/default-strings/layout.generated.js';
@@ -94,6 +95,7 @@ const UNMATCHED_AUTHORED_CELL_WARNING =
 
 interface CellDragState {
   pointerId: number;
+  captureTried?: boolean;
   cellId: string;
   startClientX: number;
   startClientY: number;
@@ -717,13 +719,12 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   }
 
   private createDefaultCell(cell: LyraDashboardCell): Element {
-    const ownerDocument = this.ownerDocument;
-    const widget = ownerDocument.createElement(tag('widget')) as DefaultCellEl;
+    const widget = createElementFor(this, tag('widget')) as DefaultCellEl;
     widget.setAttribute('data-cell-id', cell.cellId);
     widget.setAttribute('data-dashboard-grid-default-cell', '');
     widget.setAttribute('slot', `cell-${cell.cellId}`);
     this.ownedDefaultCells.add(widget);
-    const renderer = ownerDocument.createElement(tag('widget-renderer'));
+    const renderer = createElementFor(this, tag('widget-renderer'));
     widget.appendChild(renderer);
     this.updateDefaultCell(widget, cell);
     return widget;
@@ -1156,7 +1157,6 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       layout,
       spatialIndex: createDashboardSpatialIndex(layout, this.safeColumns),
     };
-    capturePointer(wrapper, e.pointerId);
     wrapper.setAttribute('data-dragging', '');
 
   }
@@ -1167,6 +1167,11 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (!this.canDragCell(drag.cellId)) {
       this.cancelCellDrag();
       return;
+    }
+    // Not on pointerdown: capture would take the click from the cell's own content.
+    if (!drag.captureTried && isDragDistance(e.clientX - drag.startClientX, e.clientY - drag.startClientY)) {
+      drag.captureTried = true;
+      capturePointer(drag.wrapper, drag.pointerId);
     }
     drag.pendingClientX = e.clientX;
     drag.pendingClientY = e.clientY;
@@ -1228,7 +1233,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   private onCellPointerUp = (e: PointerEvent): void => {
     const drag = this.cellDrag;
-    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag || e.pointerId !== drag.pointerId || isCaptureHandover(e, drag.wrapper)) return;
     if (e.type !== 'pointerup' || !this.canDragCell(drag.cellId)) {
       this.cancelCellDrag();
       return;

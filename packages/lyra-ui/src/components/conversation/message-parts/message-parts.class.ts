@@ -864,7 +864,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     const reason = normalizeLabel(part.interruption?.reason);
     if (part.interruption?.resumable === true) {
       resume = this.rendererReady('button')
-        ? html`<lr-button part="resume" exportparts="base:resume" size="s" variant="neutral" type="button"
+        ? html`<lr-button class="resume" exportparts="base:resume" size="s" variant="neutral" type="button"
             wrap aria-label=${reason
               ? this.localize('conversationActionWithTitle', undefined, { action: this.localize('streamResume'), title: reason })
               : nothing}

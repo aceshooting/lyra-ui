@@ -65,6 +65,7 @@ describe('popups whose positioning code cannot be loaded', () => {
       online = true;
       open(host);
       await waitUntil(() => !closed(host), 'the popup opens again');
+      // wait-reason: the popup must stay open, so there is no event to wait for.
       await new Promise(resolve => setTimeout(resolve, 100));
       expect(closed(host), 'it stays open once it can be placed').to.equal(false);
     });

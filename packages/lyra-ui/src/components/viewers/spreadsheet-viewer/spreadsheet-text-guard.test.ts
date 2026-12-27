@@ -39,7 +39,7 @@ describe('spreadsheet text guard', () => {
     ['a separator past the guessed part', `${'a;b\n'.repeat(300)}${'c,'.repeat(900)}`, 301, 601],
     ['a first column called ID', 'ID,Name\n1,Alice\n', 2, 4],
     ['a first column that starts with ID', 'ID_USER\tName\r\n1\tAlice\r\n', 2, 4],
-    ['a first column called ID before semicolons', 'ID;Name\n\n1;Alice\n;Bob\n', 4, 8],
+    ['a first column called ID before semicolons', 'ID;Name\n\n1;Alice\n;Bob\n', 4, 7],
     ['text behind an angle bracket', '<b,c\nd,e', 2, 4],
   ] as const) {
     it(`counts ${name} as SheetJS reads it, in one-byte text and UTF-16`, async () => {

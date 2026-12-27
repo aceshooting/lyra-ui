@@ -348,7 +348,8 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** External link policy forwarded to link-capable renderers and applied to raw anchors rendered
    *  inside `[part="body"]` (`'event'`, `'off'`, or `'native'`). When unset, each built-in viewer
    *  uses its own default policy and raw anchors default to `'event'`. */
-  @property() links?: LyraViewerLinks;
+  @property({ converter: { fromAttribute: (value) => (value ?? undefined) as LyraViewerLinks | undefined } })
+  links?: LyraViewerLinks;
 
   @state()
   private renderState:

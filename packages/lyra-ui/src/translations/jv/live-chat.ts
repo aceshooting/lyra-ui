@@ -13,7 +13,7 @@ const strings: LyraLocaleStrings = {
   liveCanvasToolsEmpty: 'Lakokake piranti, banjur asile bakal katon ing kene.',
   liveComposerPlaceholder: 'Jaluk digawekake dasbor…',
   liveSend: 'Kirim',
-  liveStop: 'Mandhegake',
+  liveStop: 'Endhegake',
   liveReset: 'Pacelathon anyar',
   liveRetry: 'Coba maneh',
   liveExport: 'Ekspor data',

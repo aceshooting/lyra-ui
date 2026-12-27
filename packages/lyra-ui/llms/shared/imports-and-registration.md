@@ -385,7 +385,7 @@ independent. Importing it has no side effects or registrations.
   group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
   `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
   holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
-  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `chart.js` (`lr-box-plot` also needs `@sgratzl/chartjs-chart-boxplot`), and Markdown tags need only `marked` and `dompurify`. Each component's page in
   `llms/components/` lists its needed peers first and the extra ones after them. The list selects
   tags, not imports: a loaded component still tries an extra peer when its feature is used, and
   falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears

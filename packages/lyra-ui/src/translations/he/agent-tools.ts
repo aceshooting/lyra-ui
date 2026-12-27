@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'שורה {line}',
   terminalOutputTruncated: 'חלק מהפלט הושמט מפני שחרג ממגבלת הגודל.',
   schemaViewerIssueError: 'שגיאה:',
-  schemaViewerIssueWarning: 'אזהרה:',
-  schemaViewerIssueInfo: 'הערה:',
   schemaViewerAnyValue: 'כל ערך מותר',
   schemaViewerNoValue: 'אף ערך אינו מותר',
   schemaViewerDepthLimit: 'סכימות מקוננות מעבר לעומק {depth} אינן מוצגות: {names}',

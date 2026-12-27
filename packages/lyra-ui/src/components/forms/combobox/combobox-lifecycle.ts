@@ -405,7 +405,14 @@ export class ComboboxLifecycleController {
   formReset(): void {
     this.state.touched = false;
     this.catalog.reset();
+    const discardedQuery = this.state.query !== '';
     this.state.query = '';
+    if (discardedQuery) {
+      // The search belongs to the discarded text: neither its rows nor its failure may still arrive.
+      this.state.activeIndex = -1;
+      this.sourceController.abortOnStaleClose()?.abort();
+      if (this.host.open) this.runSource('', true);
+    }
     this.explicitInputValue = false;
     this.textEdited = false;
   }

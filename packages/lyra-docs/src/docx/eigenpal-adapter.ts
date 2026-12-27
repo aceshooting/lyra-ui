@@ -93,6 +93,8 @@ export async function openEigenpalDocument(
   let saving = false;
   let executingGuarded = false;
   let pasteSequence = 0;
+  /** The accepted paste that has not reached the document yet; a save waits for it. */
+  let pendingPaste: Promise<void> | null = null;
   let insertionOwner: object | null = null;
   let releaseInsertion: (() => void) | null = null;
   let nativeSettling = false;
@@ -299,13 +301,16 @@ export async function openEigenpalDocument(
     surface: NonNullable<DocxEditorInstance['surface']>,
     plain: string,
     html: string | null,
-  ): void => {
+  ): unknown => {
     const target = surface as NonNullable<DocxEditorInstance['surface']> & {
       pasteRichPrepared?: (text: string, markup: string | null) => Promise<unknown>;
       pasteRich?: (text: string, markup: string | null) => unknown;
     };
-    if (typeof target.pasteRichPrepared === 'function') void target.pasteRichPrepared(plain, html);
-    else target.pasteRich?.(plain, html);
+    return typeof target.pasteRichPrepared === 'function' ? target.pasteRichPrepared(plain, html) : target.pasteRich?.(plain, html);
+  };
+  const trackPaste = (work: Promise<unknown>): void => {
+    const paste: Promise<void> = work.then(() => undefined, () => undefined).finally(() => { if (pendingPaste === paste) pendingPaste = null; });
+    pendingPaste = paste;
   };
   const dispatchSanitizedHtml = (plain: string, html: string): void => {
     const active = editor;
@@ -313,7 +318,7 @@ export async function openEigenpalDocument(
     if (!active || !surface) return;
     if (!hasDocxFragmentAttribute(html)) {
       const sanitized = sanitizeClipboardHtmlSync(html);
-      if (plain || sanitized) invokeSurfacePaste(surface, plain, sanitized);
+      if (plain || sanitized) trackPaste(Promise.resolve(invokeSurfacePaste(surface, plain, sanitized)));
       return;
     }
     const generation = active.mountGeneration;
@@ -322,7 +327,7 @@ export async function openEigenpalDocument(
     const anchor = { ...currentSelection.anchor };
     const head = { ...currentSelection.head };
     const token = ++pasteSequence;
-    void sanitizeClipboardHtml(html, operation.signal).then(sanitized => {
+    trackPaste(sanitizeClipboardHtml(html, operation.signal).then(async sanitized => {
       if (destroyed || fault || operation.readOnly || saving || executingGuarded || composing || !owned()) return;
       if (token !== pasteSequence || editor !== active || active.surface !== surface || active.mountGeneration !== generation) return;
       if (surface.session.packageRevision() !== revision) return;
@@ -330,8 +335,8 @@ export async function openEigenpalDocument(
       if (now.anchor.paragraphId !== anchor.paragraphId || now.anchor.offset !== anchor.offset ||
           now.head.paragraphId !== head.paragraphId || now.head.offset !== head.offset) return;
       if (!plain && !sanitized) return;
-      invokeSurfacePaste(surface, plain, sanitized);
-    });
+      await invokeSurfacePaste(surface, plain, sanitized);
+    }));
   };
   listen('paste', event => {
     if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
@@ -718,11 +723,16 @@ export async function openEigenpalDocument(
           let ready = unchanged();
           if (!ready.ok) return refuse(ready.code);
           // Every await precedes the first write; the batch itself runs synchronously.
-          for (const step of plan) {
-            await module.prepareCommandFeatures(step.command);
-            ready = unchanged();
-            if (!ready.ok) return refuse(ready.code);
-          }
+          // Nothing is written yet, so a download that fails refuses the batch and leaves the document open.
+          let runEigenpalBatch: typeof import('./eigenpal-batch.js').runEigenpalBatch | undefined;
+          try {
+            for (const step of plan) {
+              await module.prepareCommandFeatures(step.command);
+              ready = unchanged();
+              if (!ready.ok) return refuse(ready.code);
+            }
+            if (!move) ({ runEigenpalBatch } = await import('./eigenpal-batch.js'));
+          } catch { return refuse('unsupported'); }
           if (move?.ok) {
             if (!move.value) return { ok: true };
             if (surface.editingMode() !== 'edit') return refuse('unsupported', 0);
@@ -740,7 +750,7 @@ export async function openEigenpalDocument(
               }
             }
           }
-          const { runEigenpalBatch } = await import('./eigenpal-batch.js');
+          if (!runEigenpalBatch) return refuse('unsupported');
           ready = unchanged();
           if (!ready.ok) return refuse(ready.code);
           const state = surface.state();
@@ -804,6 +814,8 @@ export async function openEigenpalDocument(
           previewMoveBlocks: move => {
             const prepared = blockMoveMod!.prepareBlockMove(pkg, move);
             if (!prepared.ok) return prepared;
+            // The same refusal as applying it: a move cannot be recorded as a suggestion.
+            if (prepared.value && surface.editingMode() !== 'edit') return { ok: false, code: 'unsupported' };
             const left = Math.min(move.start, move.before);
             const right = Math.max(move.end, move.before);
             const span = right - left;
@@ -1273,6 +1285,7 @@ export async function openEigenpalDocument(
         pins.delete(token);
         if (pin && editor && !destroyed) editor.releaseSelection(pin.pin);
       },
+      pendingInput: () => pendingPaste,
       async save(signal) {
         if (signal.aborted || composing || saving || executingGuarded) throw new Error('Save unavailable');
         const document = mount.ownerDocument;

@@ -299,6 +299,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
   private setFromUser(next: boolean): void {
     if (this.liveDisabled) return;
     if (this.checked === next) return;
+    const requestedValue = this.value;
     const initialDocument = this.ownerDocument;
     const wasConnected = this.isConnected;
     // The veto point sits BEFORE the write, not after it: a host that refuses this toggle leaves
@@ -311,9 +312,11 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
         requestFromComposite(this, detail.checked) ?? this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
-        // A listener that disabled, detached or adopted the switch withdrew the toggle it was asked about.
+        // A listener that disabled, detached or adopted the switch, or changed its value, withdrew
+        // the toggle it was asked about.
         if (
           this.liveDisabled ||
+          this.value !== requestedValue ||
           this.isConnected !== wasConnected ||
           this.ownerDocument !== initialDocument
         ) return;
@@ -391,7 +394,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
       (!this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid);
     return html`
       <div part="form-control">
-        <span class="switch-layout" part="row" @click=${this.onClick}>
+        <span class="switch-layout" part="row" data-lr-control-row @click=${this.onClick}>
           <span
             class="switch-owner"
             part="base switch wrapper"

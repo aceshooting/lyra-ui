@@ -67,6 +67,13 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
     await viewer.updateComplete;
     expect(child.links).to.equal('off');
     expect(child.strings?.['download']).to.equal(undefined);
+    viewer.setAttribute('links', 'native');
+    await viewer.updateComplete;
+    expect(child.links).to.equal('native');
+    viewer.removeAttribute('links');
+    await viewer.updateComplete;
+    expect(viewer.links).to.equal(undefined);
+    expect(child.links).to.equal('off');
 
     // Child whose initial links was undefined clears cleanly without writing a bogus value.
     viewer.mimeType = 'text/x-undef-links';

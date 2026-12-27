@@ -45,6 +45,23 @@ for (const property of ['modelCatalog', 'voiceCatalog', 'mentionItems', 'command
   });
 }
 
+it('announces the first loss of a prompt that was mounted with complete lists', async () => {
+  const host = document.createElement('lr-prompt-input');
+  host.strings = { promptInputInputLimit: 'Prompt omitted' };
+  const spoken: string[] = [];
+  const original = AnnouncementSinkController.prototype.announce;
+  AnnouncementSinkController.prototype.announce = function(message, politeness) {
+    if ((this as unknown as { host: HTMLElement }).host === host && message) spoken.push(message);
+    return original.call(this, message, politeness);
+  };
+  try {
+    await fixture(host);
+    host.modelCatalog = Array.from({ length: 1000 }, (_, index) => ({ id: `item${index}`, label: `Item ${index}`, extra: Array.from({ length: 100 }, () => 'x') }));
+    await host.updateComplete;
+    expect(spoken).to.deep.equal(['Prompt omitted']);
+  } finally { AnnouncementSinkController.prototype.announce = original; }
+});
+
 it('keeps original catalog loss visible when no valid child catalog remains', async () => {
   const host = document.createElement('lr-prompt-input');
   host.strings = { promptInputInputLimit: 'No catalog retained' };

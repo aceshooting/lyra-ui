@@ -5,17 +5,17 @@
  * zero edge buffer rebuilds because the edge shader fetches live endpoints from `NodeDataTexture`.
  */
 
+/** @internal */
 export const GL2_TEX_WIDTH = 2048;
+/** @internal */
 export const GL2_ITEMS_PER_ROW = GL2_TEX_WIDTH / 2;
-export const GL2_FLOATS_PER_ITEM = 8;
+const GL2_FLOATS_PER_ITEM = 8;
 
 export const GL2_STATE_SELECTED = 1;
 export const GL2_STATE_DIMMED = 2;
-export const GL2_STATE_HOVER = 4;
-export const GL2_STATE_FOCUS = 8;
 
-export const GL2_EDGE_DIRECTED = 1;
-export const GL2_EDGE_DANGLING = 2;
+const GL2_EDGE_DIRECTED = 1;
+const GL2_EDGE_DANGLING = 2;
 
 const MAX_DISJOINT_DIRTY_RUNS = 8;
 

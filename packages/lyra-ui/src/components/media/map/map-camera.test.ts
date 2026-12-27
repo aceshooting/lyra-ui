@@ -636,6 +636,23 @@ describe('map camera', () => {
       expect(el.center).to.deep.equal([20, 21]);
       expect(engine.setCenterCalls.length, 'the assigned center was pushed first').to.equal(1);
     });
+
+    it('runs before a later command while optional code of the same update still loads', async () => {
+      const { el, engine } = await liveScriptedMap();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      (el as unknown as { session: { trackUiLoad(load: Promise<unknown>): void } }).session.trackUiLoad(held);
+      el.center = [50, 51];
+      expect(el.jumpTo({ center: [2, 2] })).to.equal(true);
+      await waitUntil(() => engine.setCenterCalls.length === 1, 'the assigned center reached the engine');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(el.jumpTo({ center: [3, 3] })).to.equal(true);
+      release();
+      await el.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(engine.commandCalls).to.have.length(2);
+      expect(engine.center, 'the last command wins').to.deep.equal({ lng: 3, lat: 3 });
+    });
   });
 
   describe('fitBounds ordering', () => {

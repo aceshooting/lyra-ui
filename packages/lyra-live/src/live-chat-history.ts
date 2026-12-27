@@ -125,9 +125,30 @@ export class LiveHistoryController implements ReactiveController {
   /** Number the list and read requests, so an answer that a later request overtook is ignored. */
   private lists = 0;
   private reads = 0;
+  /** The store the list came from. */
+  private listed: ConversationStore | undefined;
 
   constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly o: LiveHistoryOptions) {
     host.addController(this);
+  }
+
+  /** Another store: nothing of the earlier one stays on screen, and its answers come too late. */
+  hostUpdate(): void {
+    const store = this.o.store();
+    if (store === this.listed) return;
+    this.listed = store;
+    this.lists += 1;
+    this.reads += 1;
+    this.items = [];
+    this.loading = false;
+    // The host renders in this same update, so the new list is asked for right after it.
+    if (this.open && store) {
+      this.loading = true;
+      void this.host.updateComplete.then(() => {
+        if (this.open && this.listed === store) return this.load();
+        return undefined;
+      });
+    }
   }
 
   hostDisconnected(): void {
@@ -161,7 +182,7 @@ export class LiveHistoryController implements ReactiveController {
     } catch {
       items = undefined;
     }
-    if (request !== this.lists) return;
+    if (request !== this.lists || this.o.store() !== store) return;
     this.items = items ?? [];
     if (!items) this.o.onError('failed');
     this.set({ loading: false });
@@ -175,11 +196,11 @@ export class LiveHistoryController implements ReactiveController {
     try {
       const records = await store.read(conversationId);
       // Another entry was picked, or the conversation on screen went on: this one comes too late.
-      if (request !== this.reads || before !== this.o.conversation()) return;
+      if (request !== this.reads || this.o.store() !== store || before !== this.o.conversation()) return;
       this.o.onRestore(records, conversationId);
       this.set({ open: false });
     } catch {
-      if (request === this.reads) this.o.onError('failed');
+      if (request === this.reads && this.o.store() === store) this.o.onError('failed');
     }
   }
 

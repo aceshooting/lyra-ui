@@ -96,10 +96,13 @@ export class Graph2dActions {
     if (normalized < 0) return;
     this.#options.activateItem(normalized);
     const generation = ++this.#graphFocusGeneration, owner = this.#host.ownerDocument;
+    const origin = activeElementIn(this.#host.shadowRoot);
     void this.#host.updateComplete.then(() => {
       if (generation !== this.#graphFocusGeneration || !this.#host.isConnected || this.#host.ownerDocument !== owner ||
         this.#options.activeItem() !== normalized) return;
-      if (this.focusIsElsewhere()) return;
+      // Focus may also have moved to another control of the graph itself, such as the source search.
+      const active = activeElementIn(this.#host.shadowRoot);
+      if ((active && active !== origin) || this.focusIsElsewhere()) return;
       this.focusGraphItemElement(normalized);
     });
   }

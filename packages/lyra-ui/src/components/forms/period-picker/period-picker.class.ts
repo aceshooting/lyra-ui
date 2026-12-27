@@ -24,7 +24,9 @@ import {
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { outsidePressHandler } from '../../../internal/popup-controller.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { renderLoadNotice } from '../../../internal/load-notice.js';
+import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import { tag } from '../../../internal/prefix.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
@@ -46,7 +48,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_periodPickerAllTime, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_periodPickerCustom, LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerLabel, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerNext, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerPrevious, LYRA_DEFAULT_periodPickerWeek, LYRA_DEFAULT_periodPickerYear, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_calendarWeekLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_calendarWeekLabel, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {
@@ -174,6 +176,8 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * @csspart picker-view-item - Forwarded `view-item` of the composed `<lr-date-picker>`.
  * @csspart picker-view-item-selected - Forwarded `view-item-selected` of the composed `<lr-date-picker>`.
  * @csspart apply - The Apply button of a custom range.
+ * @csspart load-error - Notice that an inner control could not be loaded.
+ * @csspart load-retry - Button that loads the missing control again.
  * @cssprop [--lr-period-picker-gap=var(--lr-space-2xs)] - Gap between the buttons.
  * @cssprop [--lr-period-picker-radius=var(--lr-radius)] - Corner radius of every button.
  * @cssprop [--lr-period-picker-hover-bg=var(--lr-color-brand-quiet)] - Hover background of every
@@ -229,10 +233,11 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     periodPickerYear: LYRA_DEFAULT_periodPickerYear,
     rangeEnd: LYRA_DEFAULT_rangeEnd,
     rangeStart: LYRA_DEFAULT_rangeStart,
+    retry: LYRA_DEFAULT_retry,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, loadNoticeStyles, styles];
 
   private readonly valueGuard = new VetoWriteGuard();
   private _value = '';
@@ -637,7 +642,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.open) ensureLazyChildren(this, 'period-picker');
+    if (this.open) ensureLazyChildren(this, 'period-picker', true);
     if (!changed.has('open')) return;
     setCustomState(this.internals, 'open', this.open);
     if (this.open) this.attachPopup();
@@ -782,6 +787,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     }
     const datePicker = unsafeStatic(tag('date-picker'));
     return staticHtml`<div part="panel">
+      ${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]')) : nothing}
       ${custom ? this.renderEndpoints() : nothing}
       <${datePicker}
         part="date-picker"

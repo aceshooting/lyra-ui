@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Red {line}',
   terminalOutputTruncated: 'Deo izlaza je izostavljen jer premašuje ograničenje veličine.',
   schemaViewerIssueError: 'Greška:',
-  schemaViewerIssueWarning: 'Upozorenje:',
-  schemaViewerIssueInfo: 'Napomena:',
   schemaViewerAnyValue: 'Dozvoljena je bilo koja vrednost',
   schemaViewerNoValue: 'Nijedna vrednost nije dozvoljena',
   schemaViewerDepthLimit: 'Ugnežđene šeme ispod dubine {depth} nisu prikazane: {names}',

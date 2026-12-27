@@ -535,6 +535,7 @@ describe('<lr-tree-select> blocked and degenerate interactions', () => {
   it('accepts nullish and unchanged property writes', async () => {
     const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Org" .nodes=${TREE_NODES}></lr-tree-select>`);
     el.defaultValues = ['ops-it'];
+    expect(el.defaultValue).to.deep.equal(el.multiple ? ['ops-it'] : 'ops-it');
     el.formResetCallback();
     expect(el.value).to.equal('ops-it');
     el.defaultValues = undefined;

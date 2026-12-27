@@ -2,7 +2,8 @@
 export interface AutoloaderIntegration {
   /** The optional peer a scan must allow; without one, every scan may load the entry. */
   readonly peer?: string | undefined;
-  readonly load: () => Promise<void>;
+  /** Loads the entry; `registry` is the one that must define its tag, of a frame for instance. */
+  readonly load: (registry: CustomElementRegistry) => Promise<void>;
 }
 
 type OptionalPeerPolicy = 'all' | ReadonlySet<string>;

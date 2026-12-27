@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} מוסתר',
   jumpToLatest: 'עבור אל העדכנית ביותר',
   schemaViewerIssueLimit: 'מוצגות רק {count} בעיות האימות הראשונות.',
+  schemaViewerIssueWarning: 'אזהרה:',
+  schemaViewerIssueInfo: 'הערה:',
   toolParamBooleanUnset: 'לא מוגדר',
   loadMore: 'טען עוד',
   viewerSearchMatchCount: {

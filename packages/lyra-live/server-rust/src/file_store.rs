@@ -385,12 +385,17 @@ impl FileStore {
         }
     }
 
-    fn evict_if_full(&self, state: &mut FileState) -> Result<(), StoreError> {
-        for (_, _, stale) in self.entries()?.iter().skip(self.max_conversations - 1) {
-            self.remove(stale)?;
-            state.summaries.remove(stale);
+    /// Drops the oldest conversations beyond the limit once the new one, `added`, is written: a
+    /// refused write costs no stored conversation. A file that cannot be removed is tried again
+    /// with the next new conversation.
+    fn evict_excess(&self, state: &mut FileState, added: &str) {
+        let entries = self.entries().unwrap_or_default();
+        let others = entries.iter().filter(|(_, _, id)| id != added);
+        for (_, _, stale) in others.skip(self.max_conversations - 1) {
+            if self.remove(stale).is_ok() {
+                state.summaries.remove(stale);
+            }
         }
-        Ok(())
     }
 
     fn write(&self, id: &str, document: &Document, stored: SystemTime) -> Result<u64, StoreError> {
@@ -433,7 +438,9 @@ impl ConversationStore for FileStore {
     fn append(&self, record: &HistoryRecord, owner: Option<&str>) -> Result<(), StoreError> {
         let mut state = self.lock();
         let id = &record.conversation_id;
-        let (mut records, transcript) = match self.load_doc(id)? {
+        let loaded = self.load_doc(id)?;
+        let added = loaded.is_none();
+        let (mut records, transcript) = match loaded {
             Some(stored) if stored.owner() != owner => return Err(StoreError::Conflict),
             Some(stored) => {
                 let (_, existing, transcript) = stored.into_parts();
@@ -444,10 +451,7 @@ impl ConversationStore for FileStore {
                 }
                 (existing, transcript)
             }
-            None => {
-                self.evict_if_full(&mut state)?;
-                (Vec::new(), None)
-            }
+            None => (Vec::new(), None),
         };
         push_bounded(&mut records, record.clone());
         // Strictly increasing, so two writes within one clock tick keep their order.
@@ -456,6 +460,9 @@ impl ConversationStore for FileStore {
         let cached_entry = summary(&records, None).map(|s| (owner.map(str::to_owned), s));
         let document = Document::new(owner, records, transcript);
         let len = self.write(id, &document, stored)?;
+        if added {
+            self.evict_excess(&mut state, id);
+        }
         state.summaries.insert(
             id.clone(),
             CachedSummary {
@@ -579,7 +586,9 @@ impl TranscriptStore for FileStore {
             return Err(StoreError::Failed);
         }
         let mut state = self.lock();
-        let records = match self.load_doc(conversation_id)? {
+        let loaded = self.load_doc(conversation_id)?;
+        let added = loaded.is_none();
+        let records = match loaded {
             Some(stored) if stored.owner() != owner => return Err(StoreError::Conflict),
             Some(stored) => {
                 let (_, existing, _) = stored.into_parts();
@@ -588,16 +597,16 @@ impl TranscriptStore for FileStore {
                 }
                 existing
             }
-            None => {
-                self.evict_if_full(&mut state)?;
-                Vec::new()
-            }
+            None => Vec::new(),
         };
         state.last_stored = SystemTime::now().max(state.last_stored + Duration::from_millis(1));
         let stored = state.last_stored;
         let cached_entry = summary(&records, None).map(|s| (owner.map(str::to_owned), s));
         let document = Document::new(owner, records, Some(transcript));
         let len = self.write(conversation_id, &document, stored)?;
+        if added {
+            self.evict_excess(&mut state, conversation_id);
+        }
         state.summaries.insert(
             conversation_id.to_owned(),
             CachedSummary {
@@ -734,6 +743,30 @@ mod tests {
         assert_eq!(store.read("conv-big0001", scope), Ok(vec![first]));
         store.delete("conv-big0001", scope).unwrap();
         assert_eq!(store.read("conv-big0001", scope), Ok(Vec::new()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_refused_new_conversation_costs_no_stored_one() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-full-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 1)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
+        let first = sample_record("record-0001", "conv-full001", Mode::Hosted);
+        store.append(&first, None).unwrap();
+        let mut large = sample_record("record-0002", "conv-full002", Mode::Hosted);
+        large.reply = "x".repeat(usize::try_from(SMALL_LIMIT).unwrap());
+        assert_eq!(store.append(&large, None), Err(StoreError::Failed));
+        assert_eq!(store.read("conv-full001", OwnerScope::Any), Ok(vec![first]));
+
+        let next = sample_record("record-0003", "conv-full003", Mode::Hosted);
+        store.append(&next, None).unwrap();
+        assert_eq!(
+            store.read("conv-full001", OwnerScope::Any),
+            Ok(Vec::new()),
+            "a stored one replaces the oldest"
+        );
+        assert_eq!(store.read("conv-full003", OwnerScope::Any), Ok(vec![next]));
         let _ = fs::remove_dir_all(&dir);
     }
 

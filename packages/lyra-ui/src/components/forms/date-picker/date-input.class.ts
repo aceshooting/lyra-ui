@@ -1,6 +1,8 @@
 import { DATE_INPUT_DRAFT } from '../../../internal/date-time-value.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { renderLoadNotice } from '../../../internal/load-notice.js';
+import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import { calendarDayOf, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import {
   firstDayOfWeekConverter,
@@ -93,7 +95,7 @@ import { DateInputDaySlotObserver, renderDateInputHost, type DateInputLocalizeKe
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_openCalendar } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_retry, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraDateInputFormat, LyraDateInputPlacement } from './date-input-format.js';
@@ -236,6 +238,8 @@ class LyraDateInputBase extends LyraElement<LyraDateInputEventMap> {}
  * @csspart expand-button - The calendar popup toggle.
  * @csspart expand-icon - The calendar icon.
  * @csspart popup - The positioned calendar popup.
+ * @csspart load-error - Notice that an inner control could not be loaded.
+ * @csspart load-retry - Button that loads the missing control again.
  * @csspart date-picker - The nested date picker, rendered only while the calendar is open or closing.
  * @csspart presets - The nested picker's quick-range row, forwarded from `<lr-date-picker>`.
  * @csspart preset-button - One quick-range button, forwarded from `<lr-date-picker>`.
@@ -255,6 +259,8 @@ class LyraDateInputBase extends LyraElement<LyraDateInputEventMap> {}
  * @csspart date-picker__footer - The nested picker's `footer` part, forwarded under the Web Awesome name.
  * @csspart date-picker__grid - The nested picker's `grid` part, forwarded under the Web Awesome name.
  * @csspart date-picker__header - The nested picker's `header` part, forwarded under the Web Awesome name.
+ * @csspart date-picker__load-error - The nested picker's `load-error` part.
+ * @csspart date-picker__load-retry - The nested picker's `load-retry` part.
  * @csspart date-picker__month - The nested picker's `month` part, forwarded under the Web Awesome name.
  * @csspart date-picker__month-label - The nested picker's `month-label` part, forwarded under the Web Awesome name.
  * @csspart date-picker__months - The nested picker's `months` part, forwarded under the Web Awesome name.
@@ -372,11 +378,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     durationInputMinimum: LYRA_DEFAULT_durationInputMinimum,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     openCalendar: LYRA_DEFAULT_openCalendar,
+    retry: LYRA_DEFAULT_retry,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, sizes, styles];
+  static override styles = [LyraElement.styles, sizes, loadNoticeStyles, styles];
   // Freeze the detached preset list while preserving each object’s identity for `appliedPreset`.
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['presets']);
@@ -680,6 +687,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private readonly popup = new DateInputPopupManager(this, {
     isDisabled: () => isLiveDisabled(this),
     getOpen: () => this._open,
+    getDirection: () => this.effectiveDirection,
     setOpen: (next) => { this._open = next; },
     setPopupHidden: (hidden) => { this.popupHidden = hidden; },
     setPopupPositioned: (positioned) => { this.popupPositioned = positioned; },
@@ -1232,12 +1240,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (this.isConnected) this.daySlots.connect();
   }
 
-  private pickerRegistration?: Promise<boolean>;
-
   protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
+    const complete = await awaitLazyChildren(this, super.getUpdateComplete());
     if (this.open) {
-      await this.pickerRegistration;
       await this.renderRoot.querySelector<LyraDatePicker>('[part="date-picker"]')?.updateComplete;
     }
     return complete;
@@ -1245,7 +1250,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.open) this.pickerRegistration = loadLazyChildren('date-input', this.renderRoot) ?? this.pickerRegistration;
+    if (this.open) ensureLazyChildren(this, 'date-input', true);
     this.daySlots.syncNestedPicker(this.renderRoot, this.open);
     this.observers.syncExternalDescription();
     if (
@@ -1370,6 +1375,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       popupPositioned: this.popupPositioned,
       renderMessageLocale: this.renderMessageLocale,
       localize: (key: DateInputLocalizeKey) => this.localize(key),
+      loadNotice: hasMissingLazyChildren(this)
+        ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]'))
+        : undefined,
       onInput: this.typedEntry.onInput,
       onInputChange: this.typedEntry.onInputChange,
       onInputKey: this.typedEntry.onInputKey,

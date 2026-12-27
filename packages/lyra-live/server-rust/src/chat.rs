@@ -13,6 +13,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use bytes::Bytes;
 use futures::FutureExt;
+use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -411,13 +412,29 @@ impl RecordTrace {
 
 /// How many more turns the conversation may take: the least of what the limiter reported,
 /// `max_turns` and, for a history the client sends back, the turns that surely fit under
-/// `max_messages`.
-fn turns_left(limits: &Limits, history: &[Message], stateful: bool, limiter: Option<u64>) -> u64 {
+/// `max_messages`; none when the smallest next question with that history is over `max_body_bytes`.
+fn turns_left(
+    limits: &Limits,
+    chat: &ChatBody,
+    history: &[Message],
+    stateful: bool,
+    limiter: Option<u64>,
+) -> u64 {
     let used = history.iter().filter(|m| m.role == Role::User).count() as u64;
     let left = limits.max_turns.saturating_sub(used);
     let left = left.min(limiter.unwrap_or(u64::MAX));
     if stateful {
         return left;
+    }
+    let next = json!({
+        "model": chat.model,
+        "prompt": "?",
+        "conversationId": chat.conversation_id,
+        "provider": chat.provider,
+        "history": history,
+    });
+    if next.to_string().len() > limits.max_body_bytes {
+        return 0;
     }
     // A history of exactly max_messages is accepted once more; each turn before that may take a
     // full turn's messages.
@@ -609,6 +626,7 @@ async fn run(
         cost_usd,
         turns_left: Some(turns_left(
             &settings.limits,
+            &chat.body,
             &turn.history,
             stateful,
             extras.grant.remaining,

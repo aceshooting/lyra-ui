@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Riga {line}',
   terminalOutputTruncated: 'Parte dell\'output è stata omessa perché superava il limite di dimensione.',
   schemaViewerIssueError: 'Errore:',
-  schemaViewerIssueWarning: 'Avviso:',
-  schemaViewerIssueInfo: 'Nota:',
   schemaViewerAnyValue: 'È consentito qualsiasi valore',
   schemaViewerNoValue: 'Nessun valore consentito',
   schemaViewerDepthLimit: 'Gli schemi annidati oltre la profondità {depth} non sono mostrati: {names}',

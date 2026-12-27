@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Γραμμή {line}',
   terminalOutputTruncated: 'Μέρος της εξόδου παραλείφθηκε επειδή υπερέβαινε το όριο μεγέθους.',
   schemaViewerIssueError: 'Σφάλμα:',
-  schemaViewerIssueWarning: 'Προειδοποίηση:',
-  schemaViewerIssueInfo: 'Σημείωση:',
   schemaViewerAnyValue: 'Επιτρέπεται οποιαδήποτε τιμή',
   schemaViewerNoValue: 'Δεν επιτρέπεται καμία τιμή',
   schemaViewerDepthLimit: 'Τα ένθετα σχήματα πέρα από το βάθος {depth} δεν εμφανίζονται: {names}',

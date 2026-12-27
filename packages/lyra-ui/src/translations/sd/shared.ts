@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} لڪايل',
   jumpToLatest: 'تازين ڏانهن وڃو',
   schemaViewerIssueLimit: 'رڳو پهريون {count} تصديق جا مسئلا ڏيکاريل آهن.',
+  schemaViewerIssueWarning: 'خبرداري:',
+  schemaViewerIssueInfo: 'نوٽ:',
   toolParamBooleanUnset: 'سيٽ ناهي',
   loadMore: 'وڌيڪ لوڊ ڪريو',
   viewerSearchMatchCount: {

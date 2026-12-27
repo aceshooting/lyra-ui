@@ -43,7 +43,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `zoom-out` — Zoom-out icon button.
 - `zoom-reset` — Reset-to-100% zoom button showing the localized current percentage.
 - `zoom-in` — Zoom-in icon button.
-- `source-toggle` — Toggle button switching between rendered SVG and raw source code (`aria-pressed`).
+- `source-toggle` — Toggle button switching between rendered SVG and raw source code. Its label names the view that it shows next.
 - `copy-button` — Copy-source button with confirmation feedback.
 - `viewport` — The scrollable diagram canvas viewport (supports pointer-drag panning when overflowing, Ctrl/Meta+wheel zoom, and `+`/`-`/`0` keyboard zoom).
 - `svg` — The transformed container holding the sanitized SVG output.
@@ -57,7 +57,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `--lr-diagram-viewer-min-height` (default `var(--lr-size-10rem)`) — Minimum block size of `[part="viewport"]`.
 - `--lr-diagram-viewer-max-height` (default `none`) — Maximum block size of `[part="viewport"]`.
 - `--lr-diagram-viewer-action-hover-bg` (default `var(--lr-color-brand-quiet)`) — Hover background of toolbar actions.
-- `--lr-diagram-viewer-toggle-active-bg` (default `var(--lr-color-brand-quiet)`) — Pressed background of `[part="source-toggle"]`.
+- `--lr-diagram-viewer-toggle-active-bg` (default `var(--lr-color-brand-quiet)`) — Background of `[part="source-toggle"]` while the source is shown.
 - Shared icon-button hooks: `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
 
 **Optional peer dependencies:** `dompurify` (required for sanitization; fails closed when absent). For full Mermaid syntax beyond built-in flowcharts and sequence diagrams, pass your own `mermaid` module to `registerDiagramRenderer('mermaid', createMermaidDiagramRenderer(mermaid))`.

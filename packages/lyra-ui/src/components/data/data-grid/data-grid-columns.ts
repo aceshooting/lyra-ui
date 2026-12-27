@@ -4,6 +4,7 @@ import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../int
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import { togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { columnId } from './data-grid-processing.js';
 import type { DataGridColumn, DataGridSortingState } from './data-grid-types.js';
 import type {
@@ -39,6 +40,12 @@ const RESIZE_SYNC_KEYS = [
   'columnPinning', 'resizable', 'size', 'selectable',
 ] as const;
 
+/** The width a cell needs, with the part of a cut header label that its scroll width leaves out. */
+function contentWidth(cell: HTMLElement): number {
+  const label = cell.querySelector<HTMLElement>(':scope > .header-label');
+  return cell.scrollWidth + (label ? label.scrollWidth - label.clientWidth : 0);
+}
+
 /** Resolves the shared column tracks and coordinates lazily loaded drag and resize gestures. */
 export class DataGridColumns<Row> {
   constructor(
@@ -54,6 +61,13 @@ export class DataGridColumns<Row> {
   #gestures?: DataGridColumnGestures<Row>;
   #resizeAriaValues?: typeof columnResizeAriaValuesFn;
   pendingGesturesLoad?: Promise<void>;
+  /** A resize pressed before its code arrived; `true` applies it, `false` drops it. */
+  #earlyResize?: (apply: boolean) => void;
+
+  /** Whether a column can be dragged now; a native drag cannot be started later. */
+  get canDrag(): boolean {
+    return this.#gestures !== undefined;
+  }
 
   get dragSession(): ColumnDragSession | undefined {
     return this.#gestures?.dragSession;
@@ -99,9 +113,10 @@ export class DataGridColumns<Row> {
             this,
             GESTURE_UTILS,
           );
+          this.#earlyResize?.(this.host.isConnected);
           if (this.host.isConnected) this.services.requestRender();
         },
-        () => undefined,
+        () => this.#earlyResize?.(false),
       )
       .finally(() => {
         if (this.pendingGesturesLoad === load) this.pendingGesturesLoad = undefined;
@@ -586,7 +601,36 @@ export class DataGridColumns<Row> {
   }
 
   onResizeStart(event: PointerEvent, id: string): void {
-    this.#gestures?.onResizeStart(event, id);
+    if (this.#gestures) this.#gestures.onResizeStart(event, id);
+    else this.#holdResize(event, id);
+  }
+
+  #holdResize(event: PointerEvent, id: string): void {
+    const handle = event.currentTarget as HTMLElement;
+    const owner = handle.ownerDocument.defaultView;
+    if (event.button !== 0 || !owner || !this.pendingGesturesLoad) return;
+    this.#earlyResize?.(false);
+    event.preventDefault();
+    const { button, clientX, pointerId } = event;
+    let moved: PointerEvent | undefined;
+    let ended: PointerEvent | undefined;
+    const own = (next: PointerEvent): boolean => next.pointerId === pointerId;
+    const move = (next: PointerEvent): void => { if (own(next)) moved = next; };
+    const end = (next: PointerEvent): void => { if (own(next)) { ended = next; stop(); } };
+    const cancel = (next: PointerEvent): void => { if (own(next)) this.#earlyResize?.(false); };
+    const stop = (): void => { togglePointerGesture(owner, false, move, end, cancel); };
+    togglePointerGesture(owner, true, move, end, cancel);
+    this.#earlyResize = (apply) => {
+      stop();
+      this.#earlyResize = undefined;
+      const gestures = this.#gestures;
+      if (!apply || !gestures) return;
+      gestures.onResizeStart({ button, clientX, pointerId, currentTarget: handle, preventDefault: () => {} } as unknown as PointerEvent, id);
+      if (moved) gestures.onResizeMove(moved);
+      if (!ended) return;
+      gestures.onResizeEnd(ended);
+      gestures.cancelResize();
+    };
   }
 
   onResizeMove(event: PointerEvent): void {
@@ -598,7 +642,8 @@ export class DataGridColumns<Row> {
   }
 
   onResizeKey(event: KeyboardEvent, id: string, fromHandle = false): void {
-    this.#gestures?.onResizeKey(event, id, fromHandle);
+    if (this.#gestures) this.#gestures.onResizeKey(event, id, fromHandle);
+    else void this.pendingGesturesLoad?.then(() => this.#gestures?.onResizeKey(event, id, fromHandle));
   }
 
   /** The render binds a separator's value from the stored or declared width, or a 7rem estimate.
@@ -610,6 +655,7 @@ export class DataGridColumns<Row> {
   }
 
   cancelResize(): void {
+    this.#earlyResize?.(false);
     this.#gestures?.cancelResize();
   }
 
@@ -622,7 +668,7 @@ export class DataGridColumns<Row> {
     const cells = this.renderedColumnElements(columnIdValue);
     if (cells.length === 0) return;
     let width = 0;
-    for (const cell of cells) width = Math.max(width, cell.scrollWidth);
+    for (const cell of cells) width = Math.max(width, contentWidth(cell));
     const entry = this.model.columnIndex.get(columnIdValue);
     if (!entry) return;
     const { minimum, maximum } = this.boundsFor(entry.column);
@@ -639,7 +685,7 @@ export class DataGridColumns<Row> {
     for (const cell of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]')) {
       const id = cell.getAttribute('data-column-id')!;
       const previous = widths.get(id);
-      widths.set(id, previous === undefined ? cell.scrollWidth : Math.max(previous, cell.scrollWidth));
+      widths.set(id, Math.max(previous ?? 0, contentWidth(cell)));
     }
     if (widths.size === 0) return;
     let next: Map<string, number> | undefined;

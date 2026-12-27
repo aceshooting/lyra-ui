@@ -28,6 +28,24 @@ function createPasteEvent(text: string): ClipboardEvent {
 }
 
 describe('<lr-key-value-input>', () => {
+  it('forwards the editing hints to both inputs and leaves them unset by default', async () => {
+    const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input value='{"A":"1"}'></lr-key-value-input>`);
+    const hints = () => [...el.shadowRoot!.querySelectorAll('[part="key-input"], [part="value-input"]')]
+      .map((input) => ['spellcheck', 'autocapitalize', 'autocorrect'].map((name) => input.getAttribute(name)));
+    expect(hints()).to.deep.equal([[null, null, null], [null, null, null]]);
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('autocorrect', 'off');
+    await el.updateComplete;
+    expect([el.spellcheck, el.autocapitalize, el.autocorrect]).to.deep.equal([false, 'off', false]);
+    expect(hints()).to.deep.equal([['false', 'off', 'off'], ['false', 'off', 'off']]);
+    el.removeAttribute('spellcheck');
+    el.autocorrect = true;
+    el.autocapitalize = '';
+    await el.updateComplete;
+    expect(hints()).to.deep.equal([[null, null, 'on'], [null, null, 'on']]);
+  });
+
   it('renders default empty state with accessible group semantics and static validators', async () => {
     const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input></lr-key-value-input>`);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]');

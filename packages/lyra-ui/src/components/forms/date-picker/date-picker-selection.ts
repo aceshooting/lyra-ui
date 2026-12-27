@@ -100,9 +100,15 @@ export function admitsRangeTimes(
   );
 }
 
-/** The whole weeks a week-granularity selection covers. */
-export function computeWeekSpan(selection: DateSelectionRange, fdow: number): DateSelectionRange {
+/** The whole weeks a week-granularity selection covers. A single week keeps its own seven days when
+ *  the first day of the week changes later; rounding both ends would show two weeks. */
+export function computeWeekSpan(selection: DateSelectionRange, mode: CalendarMode, fdow: number): DateSelectionRange {
   const { from, to } = selection;
+  if (mode === 'single' && from) {
+    const end = to && selectionWeekEnd(from, from.getDay());
+    return end && isSameDay(end, to!) ? selection
+      : { from: selectionWeekStart(from, fdow), to: selectionWeekEnd(from, fdow) };
+  }
   return from
     ? { from: selectionWeekStart(from, fdow), to: selectionWeekEnd(to ?? from, fdow) }
     : { from: null, to: null };

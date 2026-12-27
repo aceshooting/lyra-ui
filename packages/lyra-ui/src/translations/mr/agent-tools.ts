@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'ओळ {line}',
   terminalOutputTruncated: 'आकार मर्यादा ओलांडल्यामुळे आउटपुटचा काही भाग वगळला गेला.',
   schemaViewerIssueError: 'त्रुटी:',
-  schemaViewerIssueWarning: 'इशारा:',
-  schemaViewerIssueInfo: 'टीप:',
   schemaViewerAnyValue: 'कोणतेही मूल्य चालते',
   schemaViewerNoValue: 'कोणतेही मूल्य चालत नाही',
   schemaViewerDepthLimit: 'खोली {depth} पुढील अंतर्गत स्कीमा दाखवलेले नाहीत: {names}',

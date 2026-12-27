@@ -89,6 +89,8 @@ describe('widget renderer reconciliation', () => {
   });
 
   it('reports a bound prop from its own event-detail field before the generic value', async () => {
+    // Events of an element without a definition are ignored.
+    if (!customElements.get('widget-toggle-probe')) customElements.define('widget-toggle-probe', class extends HTMLElement {});
     const registry = createWidgetTypeRegistry([['toggle', {
       tag: 'widget-toggle-probe', interaction: 'control', props: { checked: 'boolean' }, bindings: { checked: { event: 'toggle-change' } },
     }]]);

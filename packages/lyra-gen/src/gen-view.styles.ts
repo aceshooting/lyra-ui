@@ -133,6 +133,7 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
   }
+  /* no-pressed-state: pressing the text field places the caret and raises its focus ring. */
   [part='edit-title-input']:hover {
     border-color: var(--lr-color-border-strong);
   }

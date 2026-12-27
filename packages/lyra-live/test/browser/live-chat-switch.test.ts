@@ -344,6 +344,46 @@ describe('lr-live-chat history reads', () => {
     expect(listed(element)).to.deep.equal(['Question server-key']);
   });
 
+  it('shows only the new store once the host changes it', async () => {
+    const named = (name: string, list: Promise<void> = Promise.resolve(), read: Promise<void> = Promise.resolve()): ConversationStore => ({
+      ...memoryStore(),
+      list: async () => { await list; return [{ ...summary('shared', 'hosted'), firstPrompt: name }]; },
+      read: async id => { await read; if (name === 'broken') throw new Error('gone'); return [{ ...record(id), prompt: name }]; },
+    });
+    const reads = gate();
+    const element = await openHistory(named('first', undefined, reads.opened));
+    const errors: unknown[] = [];
+    element.addEventListener('lr-live-error', event => errors.push((event as CustomEvent).detail));
+    // A read of the earlier store arrives after the change.
+    shadow(element, '[data-conversation="shared"]')?.click();
+    const lists = gate();
+    element.history = named('second', lists.opened);
+    await elementUpdated(element);
+    expect(listed(element), 'nothing of the first store').to.deep.equal([]);
+    reads.open();
+    await settle();
+    expect(transcript(element)).to.deep.equal([]);
+    // A list that is still on its way when the store changes again.
+    element.history = named('broken', undefined, reads.opened);
+    await waitUntil(() => listed(element).join() === 'broken');
+    lists.open();
+    await settle();
+    expect(listed(element)).to.deep.equal(['broken']);
+    // A failed read of an earlier store says nothing.
+    const late = gate();
+    element.history = named('broken', undefined, late.opened);
+    await waitUntil(() => listed(element).join() === 'broken');
+    shadow(element, '[data-conversation="shared"]')?.click();
+    element.history = named('last');
+    late.open();
+    await waitUntil(() => listed(element).join() === 'last');
+    await settle();
+    expect(errors).to.deep.equal([]);
+    shadow(element, '[data-conversation="shared"]')?.click();
+    await waitUntil(() => transcript(element).length === 2);
+    expect(transcript(element)).to.deep.equal(['last', 'Answer shared']);
+  });
+
   it('does not replace a conversation started while a stored one was being read', async () => {
     const slow = gate();
     const store = memoryStore([summary('stored-1', 'hosted')]);

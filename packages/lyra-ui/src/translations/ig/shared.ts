@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Ezola {label}',
   jumpToLatest: 'Gaa na nke kacha ọhụrụ',
   schemaViewerIssueLimit: 'A na-egosi naanị nsogbu nkwenye {count} mbụ.',
+  schemaViewerIssueWarning: 'Ịdọ aka na ntị:',
+  schemaViewerIssueInfo: 'Ihe edetu:',
   toolParamBooleanUnset: 'Edobebeghị',
   loadMore: 'Bulite ndị ọzọ',
   viewerSearchMatchCount: {

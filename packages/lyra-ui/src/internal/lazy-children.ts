@@ -43,6 +43,23 @@ export function defineLazyChildren(owner: string, loaders: LazyChildLoaders): vo
 }
 
 /**
+ * A definition upgrades only the elements in the document of its own registry. A child that was
+ * rendered into another document (a frame or a popup) before its code arrived is upgraded here in
+ * this document and put back, with its content and the properties it was given.
+ */
+function upgradeForeignChildren(root: ParentNode): void {
+  if ((root as Partial<Node>).ownerDocument === document) return;
+  for (const child of root.querySelectorAll(':not(:defined)')) {
+    const { parentNode, nextSibling } = child;
+    // An earlier turn may have upgraded it along with the element around it.
+    if (!parentNode || !customElements.get(child.localName) || child.matches(':defined')) continue;
+    document.adoptNode(child);
+    customElements.upgrade(child);
+    parentNode.insertBefore(child, nextSibling);
+  }
+}
+
+/**
  * Starts the registration of every deferred child that `root` currently contains undefined and
  * returns a promise for those registrations and the upgraded children's first render, or
  * `undefined` when none is outstanding. `owner` is either a name installed by
@@ -94,7 +111,10 @@ export function loadLazyChildren(
   }
   if (loads.length === 0) return undefined;
   // A pending load may have been started by another root, so every caller settles its own children.
-  return Promise.all(loads)
+  return Promise.all(loads.map((load) => load.then((loaded) => {
+    if (loaded) upgradeForeignChildren(root);
+    return loaded;
+  })))
     .then((results) => Promise.all(state.names.flatMap((name) => Array.from(root.querySelectorAll(tag(name)),
       // A child whose own update failed reports that itself; its registration still succeeded.
       (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete).catch(() => undefined))))
@@ -143,18 +163,40 @@ async function announceMissingChild(host: LazyChildHost, owner: string | LazyChi
   }, LIVE_REGION_SETTLE_MS);
 }
 
+/** Hosts that show a notice for a child that could not be loaded. */
+const missingChildren = new WeakSet<object>();
+
+/** Whether the last load for a host that passes `notice` to `ensureLazyChildren()` failed. */
+export function hasMissingLazyChildren(host: object): boolean {
+  return missingChildren.has(host);
+}
+
 /**
  * Triggers lazy child registration for `host`'s render root and records any active load. A child
- * that cannot be loaded is announced once, until it loads.
+ * that cannot be loaded is announced once, until it loads. With `notice`, the host updates when
+ * `hasMissingLazyChildren()` changes; each update asks for the code again.
  */
 export function ensureLazyChildren(
   host: LazyChildHost,
   owner: string | LazyChildLoaders,
+  notice = false,
 ): void {
+  const settle = (loaded: boolean): void => {
+    if (!notice || loaded === !missingChildren.has(host)) return;
+    if (loaded) missingChildren.delete(host);
+    else missingChildren.add(host);
+    // Named: a plain request asks some hosts to read their data again.
+    (host as unknown as { requestUpdate(name?: PropertyKey, oldValue?: unknown): void }).requestUpdate('lazyPartFailures', null);
+  };
   const pending = loadLazyChildren(owner, host.renderRoot);
-  if (!pending) return;
+  if (!pending) {
+    // Another host may have loaded the child. An update cannot be requested while one runs.
+    if (notice && missingChildren.has(host)) queueMicrotask(() => { settle(true); });
+    return;
+  }
   trackLazyChildLoad(host, pending);
   void pending.then((loaded) => {
+    settle(loaded);
     if (loaded) announcedFailures.delete(owner);
     else if (!announcedFailures.has(owner)) return announceMissingChild(host, owner);
     return undefined;

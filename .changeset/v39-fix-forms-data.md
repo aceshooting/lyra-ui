@@ -39,3 +39,47 @@
 - `lr-condition-builder`: the `limit` note also appears at the built-in limits of 200 conditions and 50 groups, where Add is disabled.
 - `lr-code-editor`: a list of more than 50 diagnostics ends with a row that says so (part `diagnostics-limit`).
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker` and `lr-period-picker`: a capturing listener receives one `lr-change-request` for each choice, the picker's own. The inner control's request no longer reaches it first, so a once-only veto works, and drafting a custom range in `lr-period-picker` raises no request.
+- `typeIntoControl()` from `@aceshooting/lyra-ui/testing` stops when a listener refuses or replaces the date of an `lr-date-time-input`, instead of entering the new time beside the old date.
+- `lr-data-grid`: a column resize pressed, dragged or keyed before its code has loaded is applied when it arrives, and columns become draggable only from then on.
+- `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker` and `lr-unit-picker`: `with-clear` (`withClear`) shows the clear button, as on `lr-select`. `clearable` stays as a second name.
+- `lr-key-value-input`: `spellcheck`, `autocapitalize` and `autocorrect` reach the key and value inputs.
+- `lr-code-editor`: a screen reader says the severity of warnings and notes in the diagnostic list, not only of errors.
+- `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select` and `lr-voice-picker`: on a Turkish or Azerbaijani page, a search with a plain `i` finds codes that contain an `I`, such as `INR` and `Europe/Istanbul`.
+- `lr-log-viewer`, `lr-flame-graph` and `lr-search-query-input`: a search reads `I`, `ı`, `İ` and `i` as the same letter, so `istanbul` finds `İstanbul` and `ığdır` finds `Iğdır`.
+- `lr-otp-input`, `lr-phone-input`, `lr-number-input` with `localized` and `lr-time-input` accept the decimal digits of every script in every page language, among them Arabic and Persian digits on a page in plain `ar`.
+- `lr-date-input`, `lr-time-input` and `lr-color-picker`: an open popup moves to the other side of the field when the text direction changes.
+- `lr-data-grid`: a long word in a column header is cut with an ellipsis. Before, it pushed the filter and menu buttons out of the header cell, where they could not be clicked.
+- `lr-input`, `lr-date-input`, `lr-date-picker`, `lr-period-picker` and `lr-rubric-form` show a message and a Retry button (parts `load-error` and `load-retry`) when the keypad, calendar, time fields or category controls cannot be loaded.
+- `lr-tile-map`: in forced colors, where the data table is always shown, its toggle button is hidden.
+- `lr-waterfall-chart`: the compact spacing of narrow charts applies to the whole chart.
+- `lr-data-grid`: a paste no longer writes into new rows when a parser, a validator or a `lr-cell-edit-invalid` listener replaces the data while the pasted text is checked.
+- `lr-data-grid`: in a long grid, a row whose selection could not be applied shows an empty checkbox again, and the next click selects it.
+- `lr-data-grid`: a filter panel or column menu whose code cannot be loaded closes and says so, and its button works again. The filter button reports an open panel only when there is one.
+- `lr-scheduler`: an event that gets a new time while it is moved or resized keeps the change relative to its new time. Before, the request asked for a time based on the old one. The change ends when the event leaves the visible days or becomes an all-day event.
+- `lr-scheduler`: events outside the visible hours no longer use up the limit of 500 drawn events and hide the visible ones.
+- `lr-flow-canvas`: Delete and Backspace in the list presentation no longer ask to delete nodes that are selected on the hidden canvas.
+- `lr-color-picker`: a panel that cannot be placed after `lr-show` closes with `lr-hide` and `lr-after-hide`.
+- `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
+- `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.
+- Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.
+- `lr-code-editor`, `lr-markdown-editor`: an edit that arrives right after `readonly` or `disabled` was set is refused.
+- `lr-otp-input`: a code entered with an input method is accepted in browsers that send no further input event.
+- `lr-date-time-input`: Enter in a date or time field submits the form, and the clock offers the times that `step` allows from `min`, for example 09:30 and 10:30.
+- `lr-model-select`, `lr-voice-picker` and the other pickers with free text: Enter in the closed field submits the form.
+- `lr-input`: with `mask` or `parseValue`, text typed before the formatting code has loaded gives the right value, and text typed into a server-rendered field is kept.
+- `lr-input`, `lr-textarea`: when an `lr-input-settled` listener replaces the value, the replaced edit fires no `change`. `lr-recurrence-input`: `value` and `valid` of `lr-change` always describe the same expression.
+- `lr-prompt-input`: the first message about suggestions or catalog entries left out at an input limit is announced when the lists were complete before.
+- `lr-transfer-list`, `lr-tree-select`: after the list shrank, keys act on the row that is marked. In `lr-transfer-list`, Space and Enter first scroll back to an active row that is out of view.
+- `lr-tree-select`: the rows of a closed tree are not rendered, so a large tree is cheap until it opens.
+- `lr-checkbox-group`, `lr-toggle-group`: a capturing listener on an ancestor gets one `lr-change` for each choice, the group's own.
+- `lr-checkbox`, `lr-switch`, `lr-toggle`, `lr-radio`: a choice is dropped when an `lr-change-request` listener changes the `value` of the control.
+- `lr-combobox`: a form reset also ends the search for the discarded text.
+- `lr-locale-picker`: choosing the current language again cancels one that is still loading.
+- `lr-date-picker`: a selected week stays seven days when `firstDayOfWeek` changes. `lr-period-picker`: a week at the first or last supported date stays inside the supported years.
+- `lr-search-query-input`: terms beyond `max-tokens` are no longer submitted, and Backspace removes a term only when pressed without a modifier and not held down.
+- `lr-search-query-input`, `lr-key-value-input`: the focus stays where a change listener moved it. The checkbox of `lr-key-value-input` fires one `input` event.
+- `lr-rubric-form`: a blank label falls back to the key or value.
+- `lr-time-range`: a form reset reads a blank `start` or `end` attribute as 0 or 100, as the first render does.
+- `lr-combobox` and `lr-duration-input`: an unsupported `size`, `label-display` or `label-placement` attribute reads as the default instead of leaving the field without a size or layout.
+- `lr-combobox`: an option label inside a `<form>` with a control named `parentElement` is read correctly.
+- `lr-org-chart`: the branch of an assistant with several reports no longer covers the line from the manager to the reports.

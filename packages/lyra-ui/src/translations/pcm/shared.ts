@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Dem hide {label}',
   jumpToLatest: 'Go reach di latest one',
   schemaViewerIssueLimit: 'Na only di first {count} validation issues dem show.',
+  schemaViewerIssueWarning: 'Make you watch out:',
+  schemaViewerIssueInfo: 'Make you know:',
   toolParamBooleanUnset: 'Dem never set am',
   loadMore: 'Make am load more',
   viewerSearchMatchCount: {

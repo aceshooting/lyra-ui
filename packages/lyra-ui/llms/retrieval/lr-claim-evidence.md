@@ -22,7 +22,8 @@ rendering, or events. An unrecognized runtime claim status renders as localized 
 the neutral treatment instead of asserting that evidence is unsupported.
 
 At most 500 claims render as `claim` rows; a `claims` array past that length renders a localized
-`limit` notice after the list rather than mounting an unbounded number of rows.
+`limit` notice after the list rather than mounting an unbounded number of rows. A claim shows its first
+20 citations, the selected claim its first 500; when it has more, its evidence ends with a `limit` notice.
 Claim selection buttons share one Tab stop and move with ArrowUp/ArrowDown/Home/End; each claim's
 evidence citation badges keep their own keyboard access.
 

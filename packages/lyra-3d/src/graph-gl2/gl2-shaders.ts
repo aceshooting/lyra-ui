@@ -24,13 +24,14 @@ vec3 encodePickId(int id) {
 #endif
 `;
 
-/** Injects compile-time `#define <NAME> 1` directives directly after `#version 300 es`. */
+/** @internal Injects compile-time `#define <NAME> 1` directives directly after `#version 300 es`. */
 export function specializeGl2Shader(source: string, defines: readonly string[]): string {
   if (defines.length === 0) return source;
   const header = defines.map((name) => `#define ${name} 1`).join('\n');
   return source.replace('#version 300 es\n', `#version 300 es\n${header}\n`);
 }
 
+/** @internal */
 export const NODE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -157,6 +158,7 @@ void main() {
 }
 `;
 
+/** @internal */
 export const NODE_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -244,7 +246,7 @@ void main() {
 }
 `;
 
-export const EDGE_VERTEX_SHADER = `#version 300 es
+const EDGE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -431,7 +433,7 @@ void main() {
 }
 `;
 
-export const EDGE_FRAGMENT_SHADER = `#version 300 es
+const EDGE_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -474,7 +476,7 @@ void main() {
 #endif
 `;
 
-/** Dedicated 1-varying `gl.LINES` vertex shader for straight, undirected, undashed, thin edges. */
+/** @internal Dedicated 1-varying `gl.LINES` vertex shader for straight, undirected, undashed, thin edges. */
 export const EDGE_LINE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -548,6 +550,7 @@ void main() {
 }
 `;
 
+/** @internal */
 export const EDGE_LINE_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
@@ -616,7 +619,7 @@ export interface Gl2EdgeLineUniforms {
   readonly uHoverIndex: WebGLUniformLocation | null;
 }
 
-export interface CompiledGl2Program {
+interface CompiledGl2Program {
   readonly program: WebGLProgram;
   uniform(name: string): WebGLUniformLocation | null;
   dispose(gl: WebGL2RenderingContext | null): void;
@@ -670,6 +673,7 @@ function linkProgram(
   return program;
 }
 
+/** @internal */
 export function compileGl2Program(
   gl: WebGL2RenderingContext,
   vertexSource: string,

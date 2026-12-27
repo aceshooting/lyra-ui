@@ -72,7 +72,7 @@ test('a view with isolated children under a typed parent stays valid and patchab
   const damaged = view(board({ id: 'bad', type: 'panel', props: { nope: 1 }, children: [stat('b')] } as LyraGenNode, { id: 'm', type: 'metrics', children: [stat('m1'), stat('m2')] }));
   const isolated = validateView(damaged, catalog, { recovery: 'isolate' });
   assert.ok(isolated.ok, JSON.stringify(isolated.diagnostics));
-  assert.deepEqual(isolated.isolated?.map(item => item.id), ['bad']);
+  assert.deepEqual(isolated.isolated?.map(item => item.nodeId), ['bad']);
   // The only panel is isolated, and the board needs one: its place still counts.
   const again = validateView(isolated.value, catalog);
   assert.deepEqual([again.ok, again.diagnostics.filter(item => item.severity === 'error')], [true, []]);

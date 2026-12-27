@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Linn {line}',
   terminalOutputTruncated: 'En Deel vun der Ausgab gouf ewechgelooss, well en d’Gréisstlimitt iwwerschratt huet.',
   schemaViewerIssueError: 'Feeler:',
-  schemaViewerIssueWarning: 'Warnung:',
-  schemaViewerIssueInfo: 'Hiweis:',
   schemaViewerAnyValue: 'All Wäert ass erlaabt',
   schemaViewerNoValue: 'Kee Wäert ass erlaabt',
   schemaViewerDepthLimit: 'Verschachtelt Schemaen iwwer d’Déift {depth} eraus ginn net ugewisen: {names}',

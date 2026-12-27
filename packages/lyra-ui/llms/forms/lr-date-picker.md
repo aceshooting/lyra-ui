@@ -304,13 +304,14 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (43):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (45):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
 `month-select` and `year-select` (the `caption-layout` selects), `months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
 `presets` (the quick-range buttons), `preset-button` (one button, marked with `data-active` when
 active), `times` (the time-field group), `start-time` and `end-time` (the localized time fields),
+`load-error` and `load-retry` (message and button when the time fields cannot be loaded),
 `view-item-disabled`, `view-item-selected`, `view-item-today`, `view-row`, `weekday`, `weekdays`,
 `weeknumber`, and `weeknumbers`. Lyra additionally retains the existing `week` part.
 

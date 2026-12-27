@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Líne {line}',
   terminalOutputTruncated: 'Fágadh cuid den aschur ar lár toisc gur sháraigh sé an teorainn mhéide.',
   schemaViewerIssueError: 'Earráid:',
-  schemaViewerIssueWarning: 'Rabhadh:',
-  schemaViewerIssueInfo: 'Nóta:',
   schemaViewerAnyValue: 'Ceadaítear luach ar bith',
   schemaViewerNoValue: 'Ní cheadaítear aon luach',
   schemaViewerDepthLimit: 'Ní thaispeántar scéimrí neadaithe thar dhoimhneacht {depth}: {names}',

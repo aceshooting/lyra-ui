@@ -25,6 +25,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
+import { unicodeDigitValue } from '../../../internal/unicode-digits.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   deferredPlaceReady as place,
@@ -60,6 +61,7 @@ import {
 } from '../../../internal/variants.js';
 import {
   hasTimeStepMismatch,
+  SET_TIME_STEP_ORIGIN,
   isTimeInRange,
   normalizeTimeValue,
   parseTimeValue,
@@ -530,6 +532,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private restoringSegmentFocus = false;
   private restoringPopupFocus = false;
   private cleanupPositioner?: DeferredOperationHandle;
+  private placedDirection?: 'ltr' | 'rtl';
   private overlayHandle?: OverlayHandle;
   private restoreFocusOnClose = true;
   private readonly popupController = new PopupController({
@@ -623,6 +626,20 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (!this.partial) this.syncDraft(committed);
     this.updateValidity();
     this.requestUpdate('step', old);
+  }
+
+  private stepOrigin = '';
+
+  /** @internal The step base a composing date and time field counts from, in place of `defaultValue`. */
+  [SET_TIME_STEP_ORIGIN](origin: string): void {
+    if (origin === this.stepOrigin) return;
+    this.stepOrigin = origin;
+    this.updateValidity();
+    this.requestUpdate();
+  }
+
+  private get stepBase(): string {
+    return this.stepOrigin || this.defaultValue;
   }
 
   override get disabled(): boolean {
@@ -817,15 +834,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return timeNumberFormatter(this.effectiveLocale, minimumIntegerDigits)(value);
   }
 
-  /** Accepts both ASCII digits and the active numbering system's single-key digit glyphs. */
+  /** Accepts decimal digits of any script and the active numbering system's single-key digit glyphs. */
   private inputDigit(key: string): string | undefined {
     if (/^[0-9]$/.test(key)) return key;
     const locale = this.effectiveLocale;
-    if (this.inputDigitMap && this.inputDigitLocale === locale) return this.inputDigitMap.get(key);
-    const digits = buildLocaleDigitMap(locale);
-    this.inputDigitLocale = locale;
-    this.inputDigitMap = digits;
-    return digits.get(key);
+    if (!this.inputDigitMap || this.inputDigitLocale !== locale) {
+      this.inputDigitMap = buildLocaleDigitMap(locale);
+      this.inputDigitLocale = locale;
+    }
+    // An empty map means that the locale has no formatter: its segments show ASCII digits only.
+    const value = this.inputDigitMap.size ? unicodeDigitValue(key) : undefined;
+    return this.inputDigitMap.get(key) ?? (value === undefined ? undefined : String(value));
   }
 
   /** Formats a canonical constraint value through the same locale pattern as the segment UI. Only
@@ -1197,8 +1216,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const popup = this.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
     if (!anchor || !popup) return;
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
+    this.placedDirection = this.effectiveDirection;
     this.cleanupPositioner = place(anchor, popup, {
-      placement: rtlAwarePlacement(this.placement as Placement, this),
+      placement: rtlAwarePlacement(this.placement as Placement, this, this.placedDirection),
       offset: finiteNumber(this.distance, 0),
       ...topLayerPlacement(this.topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
     });
@@ -1375,7 +1395,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         message = () => this.localize('timeInputMaxMessage', undefined, { max: this.displayTime(this.max) });
       }
     }
-    if (parsed && hasTimeStepMismatch(this.value, this.step, this.min, this.defaultValue)) {
+    if (parsed && hasTimeStepMismatch(this.value, this.step, this.min, this.stepBase)) {
       flags.stepMismatch = true;
       message ||= () => this.localize('timeInputStepMessage');
     }
@@ -1456,7 +1476,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (changed.has('open')) {
       if (this.open) this.activatePopup();
       else this.teardownPopup();
-    } else if (this.open && (changed.has('placement') || changed.has('distance') || changed.has('topLayer'))) {
+    } else if (this.open && (
+      changed.has('placement') || changed.has('distance') || changed.has('topLayer') ||
+      this.placedDirection !== this.effectiveDirection
+    )) {
       this.positionPopup();
     }
     if (
@@ -1540,16 +1563,16 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private getPickerGridIndex(): TimePickerGridIndex {
-    const key = `${this.step}|${this.min}|${this.max}|${this.defaultValue}`;
+    const key = `${this.step}|${this.min}|${this.max}|${this.stepBase}`;
     if (this.pickerGridIndex?.key !== key) {
-      this.pickerGridIndex = buildTimePickerGridIndex(this.step, this.min, this.max, this.defaultValue);
+      this.pickerGridIndex = buildTimePickerGridIndex(this.step, this.min, this.max, this.stepBase);
     }
     return this.pickerGridIndex;
   }
 
   private pickerColumns(order: readonly SegmentName[]): ReadonlyMap<SegmentName, (number | DayPeriod)[]> {
     const selection = order.map((name) => name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name));
-    const key = JSON.stringify([this.step, this.min, this.max, this.defaultValue, this.value, order, selection]);
+    const key = JSON.stringify([this.step, this.min, this.max, this.stepBase, this.value, order, selection]);
     if (this.pickerColumnsCache?.key === key) return this.pickerColumnsCache.values;
     const columns = projectTimePickerColumns({
       order,
@@ -1558,7 +1581,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       step: this.step,
       min: this.min,
       max: this.max,
-      defaultValue: this.defaultValue,
+      defaultValue: this.stepBase,
       value: this.value,
       getGridIndex: () => this.getPickerGridIndex(),
     });

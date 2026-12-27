@@ -199,20 +199,22 @@ rather than collapsing the field.
 exposes its validity states. The host carries `data-invalid` while it is invalid after interaction,
 the attribute every Lyra field publishes next to `:state(user-invalid)`.
 
-**CSS parts (21):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
+**CSS parts (23):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
 (forwarded from the nested `lr-date-picker` via `exportparts`, so the quick-range row is styleable
 from outside), `end`, `expand-button`,
 `expand-icon`, `form-control`, `form-control-input`, `form-control-label`, `hint`, `input`,
 `input-wrapper`, `popup`, `range-separator`, `segment`, `segment-literal`, `start`, permanent
 compatibility name `base` (a nested wrapper inside `date-input`), and permanent compatibility name
 `label` (the inner label-content wrapper inside `form-control-label`). Lyra additionally retains
-`error`. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
+`error`, and `load-error` with its `load-retry` button, shown in the popup when the calendar code
+cannot be loaded. Every nested `lr-date-picker` part is also forwarded under a `date-picker__` prefix, the
 names Web Awesome's date input exports, which exist only while the calendar is rendered:
 `date-picker__date-picker`, `date-picker__day`, `date-picker__day-disabled`,
 `date-picker__day-label`, `date-picker__day-outside`, `date-picker__day-placeholder`,
 `date-picker__day-range-end`, `date-picker__day-range-inner`, `date-picker__day-range-preview`,
 `date-picker__day-range-start`, `date-picker__day-selected`, `date-picker__day-today`,
 `date-picker__day-weekend`, `date-picker__footer`, `date-picker__grid`, `date-picker__header`,
+`date-picker__load-error`, `date-picker__load-retry`,
 `date-picker__month`, `date-picker__month-label`, `date-picker__months`, `date-picker__next`,
 `date-picker__previous`, `date-picker__title`, `date-picker__view-cell`, `date-picker__view-grid`,
 `date-picker__view-item`, `date-picker__view-item-disabled`, `date-picker__view-item-selected`,

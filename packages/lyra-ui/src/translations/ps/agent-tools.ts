@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'کرښه {line}',
   terminalOutputTruncated: 'د اندازې د حد له تېرېدو سره د محصول یوه برخه پرېښودل شوه.',
   schemaViewerIssueError: 'تېروتنه:',
-  schemaViewerIssueWarning: 'خبرداری:',
-  schemaViewerIssueInfo: 'یادښت:',
   schemaViewerAnyValue: 'هر ارزښت ته اجازه شته',
   schemaViewerNoValue: 'هېڅ ارزښت ته اجازه نشته',
   schemaViewerDepthLimit: 'له {depth} ژوروالي هاخوا دننني سکیمې نه ښودل کېږي: {names}',

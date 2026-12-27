@@ -227,6 +227,7 @@ const STATIC_READ_ONLY = [
   ['static:workflow-security', 'pnpm check:workflow-security', 15],
   ['static:spelling', 'pnpm check:spelling', 15],
   ['static:push-checks', 'pnpm test:push-checks', 15],
+  ['static:file-sizes', 'pnpm check:file-sizes', 15],
   ['static:links', 'pnpm check:links', 20],
   ['static:shell', 'pnpm check:shell', 15],
   ['static:workspace-deps', 'pnpm check:workspace-deps', 10],
@@ -435,6 +436,7 @@ export async function ciJobs({
   for (const check of ['catalog', 'examples', 'bundles', 'api']) {
     add({ id: `gen-check:${check}`, cost: 30, cores: 2, needs: built, command: `pnpm --filter @aceshooting/lyra-gen check:${check}` });
   }
+  add({ id: 'live-check:bundles', cost: 30, cores: 2, needs: built, command: 'pnpm --filter @aceshooting/lyra-live check:bundles' });
   add({ id: 'gen-profile', cost: 40, cores: 2, needs: built, command: 'pnpm test:gen-profile' });
   add({ id: 'dead-code', cost: 60, cores: 2, needs: built, command: 'pnpm run check:dead-code' });
   add({ id: 'public-api', cost: 130, cores: 2, needs: built,

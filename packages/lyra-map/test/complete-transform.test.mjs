@@ -250,6 +250,57 @@ test('a style diff commits its URL only when that diff was admitted', async () =
   assert.equal(map._localIdeographFontFamily, 'latest');
 });
 
+test('only the last setStyle() call wins when style URLs settle out of order', async () => {
+  const { code } = (await drive()).get('ui/map.ts');
+  const method = (head) => { const start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
+  const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: '];
+  const isAbortError = (error) => error.name === 'AbortError';
+  const setup = () => {
+    const errors = [], transforms = new Map(), fetches = new Map();
+    const Target = new Function('getJSON', 'isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', `return ${strip(`(class {${heads.map(method).join('\n')}})`)}`)(
+      (request, controller) => new Promise((resolve, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
+        fetches.set(request.url, () => resolve({ data: { name: request.url } }));
+      }), isAbortError, () => {}, class { constructor(error) { this.error = error; } }, (error) => error);
+    const style = { applied: [], async setState(next) { if (next.gate) await next.gate; if (next.rebuild) throw new Error('unsupported diff'); this.applied.push(next.name); return true; } };
+    const map = Object.assign(new Target(), {
+      style, _styleUrl: 'start', _localIdeographFontFamily: 'serif', rebuilt: [], _update() {}, fire: (event) => errors.push(event.error),
+      _updateStyle(next) { this._diffStyleRequest?.abort(); this.rebuilt.push(next.name); return this; },
+      _requestManager: { transformRequest: (url) => new Promise((resolve, reject) => transforms.set(url, { resolve: () => resolve({ url }), reject })) },
+    });
+    return { map, style, errors, transforms, fetches };
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  for (const end of ['resolve', 'reject']) {
+    const { map, style, errors, transforms, fetches } = setup();
+    map.setStyle('a'); map.setStyle('b');
+    transforms.get('a')[end](new Error('late')); await settle();
+    map.setStyle({ name: 'c' }); await settle();
+    transforms.get('b').resolve(); await settle();
+    fetches.get('b')?.(); await settle();
+    assert.deepEqual(style.applied, ['c'], `a cancelled request that ${end}s leaves the newer request cancellable`);
+    assert.deepEqual(errors, [], 'a cancelled request reports nothing');
+  }
+
+  // A late response of B must not release the request of C, which a fourth call then cancels.
+  const { map, style, transforms, fetches } = setup();
+  map.setStyle('b'); transforms.get('b').resolve(); await settle();
+  fetches.get('b')(); map.setStyle('c'); await settle();
+  map.setStyle({ name: 'd' }); transforms.get('c').resolve(); await settle();
+  fetches.get('c')?.(); await settle();
+  assert.deepEqual(style.applied, ['d']);
+
+  // A diff that has to rebuild the style after a newer call leaves the request of that call alone.
+  const later = setup();
+  let open; const gate = new Promise((resolve) => { open = resolve; });
+  later.map.setStyle({ name: 'a', gate, rebuild: true });
+  later.map.setStyle('b'); open(); await settle();
+  later.transforms.get('b').resolve(); await settle(); later.fetches.get('b')(); await settle();
+  assert.deepEqual(later.map.rebuilt, []);
+  assert.deepEqual(later.style.applied, ['b']);
+});
+
 test('Style.destroy() and Map._contextLost abort in-flight modular preparations, mutations and replacements', async () => {
   const rewritten = await drive();
   const styleCode = rewritten.get('style/style.ts').code;

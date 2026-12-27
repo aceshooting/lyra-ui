@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'పంక్తి {line}',
   terminalOutputTruncated: 'పరిమాణ పరిమితిని మించినందున అవుట్‌పుట్‌లో కొంత భాగం వదిలివేయబడింది.',
   schemaViewerIssueError: 'లోపం:',
-  schemaViewerIssueWarning: 'హెచ్చరిక:',
-  schemaViewerIssueInfo: 'గమనిక:',
   schemaViewerAnyValue: 'ఏ విలువైనా అనుమతించబడుతుంది',
   schemaViewerNoValue: 'ఏ విలువా అనుమతించబడదు',
   schemaViewerDepthLimit: 'లోతు {depth} దాటిన లోపలి స్కీమాలు చూపబడలేదు: {names}',

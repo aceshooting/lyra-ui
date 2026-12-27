@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { prepareBrowserOutputPaths, resolveBrowserOutputPaths } from './lib/browser-output.mjs';
+import { runBrowserScripts } from './run-browser.mjs';
 
 async function fixture(context) {
   const directory = await mkdtemp(join(tmpdir(), 'lyra-browser-output-'));
@@ -77,4 +78,32 @@ test('canonical parents prevent checkout aliases while prefix neighbors and owne
   const paths = await prepareBrowserOutputPaths({ ...options, environment });
   assert.equal(paths.evidenceDirectory, join(root, 'evidence'));
   assert.throws(() => resolveBrowserOutputPaths({ ...options, environment: { DOCX_BROWSER_RUN_DIR: join(options.directory, 'another'), DOCX_SCREENSHOTS: join(options.directory, 'other-screenshots') } }), /DOCX_SCREENSHOTS/u);
+});
+
+test('one command claims its root once and gives each script its own directories', async context => {
+  const options = await fixture(context), root = join(options.directory, 'run');
+  const claim = new URL('./lib/browser-output.mjs', import.meta.url).href;
+  // Each script claims its output as the real ones do.
+  for (const name of ['first', 'second', 'fails', 'never']) await writeFile(join(options.packageRoot, `${name}.mjs`), `
+    import { writeFile } from 'node:fs/promises';
+    import { prepareBrowserOutputPaths } from '${claim}';
+    const { outputDirectory } = await prepareBrowserOutputPaths(${JSON.stringify({ packageRoot: options.packageRoot, repositoryRoot: options.repositoryRoot })});
+    await writeFile(outputDirectory + '/receipt', process.env.DOCX_SCREENSHOTS ?? '');
+    process.exitCode = ${name === 'fails' ? 3 : 0};`);
+  const environment = { ...process.env, DOCX_BROWSER_RUN_DIR: root, DOCX_SCREENSHOTS: join(root, 'evidence'), DOCX_COVERAGE: '' };
+  const run = scripts => runBrowserScripts(scripts, { ...options, environment });
+  assert.equal(await run(['first.mjs', 'second.mjs']), 0);
+  for (const name of ['first', 'second']) assert.equal(await readFile(join(root, name, 'output/receipt'), 'utf8'), join(root, name, 'evidence'));
+  await assert.rejects(run(['first.mjs']), { code: 'EEXIST' });
+  environment.DOCX_BROWSER_RUN_DIR = join(options.directory, 'failing');
+  environment.DOCX_SCREENSHOTS = '';
+  assert.equal(await run(['fails.mjs', 'never.mjs']), 3);
+  await assert.rejects(readFile(join(options.directory, 'failing/never/output/receipt')), { code: 'ENOENT' });
+});
+
+test('scripts without a requested root keep the environment they were given', async context => {
+  const options = await fixture(context), environment = { DOCX_BROWSERS: 'firefox' }, seen = [];
+  const spawn = (_, [script], { env }) => { seen.push([script, env]); return { status: 0, signal: null }; };
+  assert.equal(await runBrowserScripts(['a.mjs', 'b.mjs'], { ...options, environment, spawn }), 0);
+  assert.deepEqual(seen, [['a.mjs', environment], ['b.mjs', environment]]);
 });

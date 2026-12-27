@@ -90,6 +90,7 @@ export interface KnowledgeGraphSourceHooks {
     id: string,
     rect: { x: number; y: number; width?: number; height?: number },
     onOpened?: () => void,
+    place?: () => { x: number; y: number; width?: number; height?: number } | undefined,
   ) => void;
   readonly closePopoverSilently: () => void;
   readonly popoverOpen: () => boolean;
@@ -378,18 +379,24 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     const focused = await this.hooks.composition.focus(graph, key);
     await graph.updateComplete;
     if (!current() || !focused?.() || this.host.selectedNodeId !== id) return;
-    const target = graph.view === 'list' ? findSourceRow(graph.renderRoot, key) : undefined;
-    const position = graph.view !== 'list' ? graph.getNodeScreenPosition(id) : undefined;
-    const bounds = target?.getBoundingClientRect() ?? graph.getBoundingClientRect();
-    if (!current() || !focused() || (graph.view === 'list' ? !target : !position)) return;
-    this.hooks.openDetailAt(id, {
-      x: bounds.left + (position?.x ?? bounds.width / 2),
-      y: bounds.top + (position?.y ?? bounds.height / 2),
-      width: 0,
-      height: 0,
-    }, () => {
+    const place = (): { x: number; y: number; width: number; height: number } | undefined => {
+      if (!current() || !focused()) return undefined;
+      const target = graph.view === 'list' ? findSourceRow(graph.renderRoot, key) : undefined;
+      const position = graph.view !== 'list' ? graph.getNodeScreenPosition(id) : undefined;
+      if (graph.view === 'list' ? !target : !position) return undefined;
+      const bounds = (target ?? graph).getBoundingClientRect();
+      return {
+        x: bounds.left + (position?.x ?? bounds.width / 2),
+        y: bounds.top + (position?.y ?? bounds.height / 2),
+        width: 0,
+        height: 0,
+      };
+    };
+    const rect = place();
+    if (!rect) return;
+    this.hooks.openDetailAt(id, rect, () => {
       if (current() && focused() && this.hooks.popoverOpen()) this.sourceDetailsOpen = true;
-    });
+    }, place);
   }
 
   clearInspect(): void {

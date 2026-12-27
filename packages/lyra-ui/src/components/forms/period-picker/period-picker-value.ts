@@ -85,10 +85,15 @@ function monthPeriod(year: number, month: number): LyraPeriod | null {
   return freeze('month', formatIsoDate(y, m, 1), formatIsoDate(y, m, last));
 }
 
-/** The week containing day number `days`, starting on `firstDayOfWeek` (0 = Sunday). */
+const FIRST_DAY = utcDate(0, 0, 1).getTime() / DAY_MS;
+const LAST_DAY = utcDate(9999, 11, 31).getTime() / DAY_MS;
+
+/** The week containing day number `days`, starting on `firstDayOfWeek` (0 = Sunday). A week that
+ *  crosses a limit of the supported years keeps its days inside, as the calendar grid selects it. */
 function weekPeriod(days: number, firstDayOfWeek: number): LyraPeriod | null {
   const start = days - ((weekday(days) - firstDayOfWeek + 7) % 7);
-  return freeze('week', isoDayFromNumber(start), isoDayFromNumber(start + 6));
+  if (start > LAST_DAY || start + 6 < FIRST_DAY) return null;
+  return freeze('week', isoDayFromNumber(Math.max(start, FIRST_DAY)), isoDayFromNumber(Math.min(start + 6, LAST_DAY)));
 }
 
 function normalizeFirstDay(value: number): number {

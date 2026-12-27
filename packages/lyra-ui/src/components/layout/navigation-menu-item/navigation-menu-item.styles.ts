@@ -164,7 +164,7 @@ export const styles: CSSResultGroup = [css`
        through style.left; a logical inset would leave the opposite edge active under RTL. */
     left: 0;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     padding: var(--lr-navigation-menu-panel-padding, var(--lr-space-s));

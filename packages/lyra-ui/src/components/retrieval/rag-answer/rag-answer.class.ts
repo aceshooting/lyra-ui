@@ -9,6 +9,15 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  isComposedFocusAvailable,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
+import { tag } from '../../../internal/prefix.js';
 import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
 import {
   getOwnDataDescriptor,
@@ -27,6 +36,7 @@ import { styles } from './rag-answer.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import {
   AnnouncementSinkController,
@@ -67,6 +77,14 @@ function hasAssessmentContent(assessment: object): boolean {
 }
 
 type CitationAction = 'activate' | 'open';
+
+/** The generated citation or source that held focus before an update. */
+interface AnswerFocusRepair {
+  readonly snapshot: ComposedFocusRepairSnapshot;
+  readonly list: 'citation' | 'source' | null;
+  readonly id: string | undefined;
+  readonly index: number;
+}
 
 export interface LyraRagCitationSelectDetail extends CitationSelectEventDetail {
   /** The one presentation owner that produced the action. */
@@ -233,6 +251,8 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.focusRepair = undefined;
+    this.focusRepairGeneration += 1;
     this.isMounting = true;
     this.connectionGeneration += 1;
     super.disconnectedCallback();
@@ -248,9 +268,69 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  private focusRepair?: AnswerFocusRepair;
+  private focusRepairGeneration = 0;
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.focusRepair = this.hasUpdated ? this.captureAnswerFocus() : undefined;
+  }
+
+  private get baseElement(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+  }
+
+  private get groundingElement(): (HTMLElement & { updateComplete?: Promise<unknown> }) | null {
+    return this.renderRoot.querySelector<HTMLElement>('[part="grounding"]');
+  }
+
+  /** The citation badges in their order, here or in the grounding summary that shows them instead. */
+  private citationBadges(): Element[] {
+    return [...(this.groundingElement?.shadowRoot ?? this.renderRoot)
+      .querySelectorAll(`[part="citation-list"] ${tag('citation-badge')}, [part="evidence-list"] ${tag('citation-badge')}`)];
+  }
+
+  private sourceCards(): Element[] {
+    return [...this.renderRoot.querySelectorAll(`[part="source-list"] > ${tag('source-card')}`)];
+  }
+
+  /** Runs before the rows of this update are read, so the caches still describe the rendered ones. */
+  private captureAnswerFocus(): AnswerFocusRepair | undefined {
+    const snapshot = captureComposedFocusRepair(this, () => this.baseElement);
+    const holder = snapshot && shadowFocusTarget(this);
+    if (!snapshot || !holder) return undefined;
+    const focused = holder === this.groundingElement ? shadowFocusTarget(holder) : holder;
+    const citation = focused ? this.citationBadges().indexOf(focused) : -1;
+    if (citation >= 0)
+      return { snapshot, list: 'citation', id: this.citationsCache?.rendered[citation]?.id, index: citation };
+    const source = this.sourceCards().indexOf(holder);
+    return { snapshot, list: source >= 0 ? 'source' : null, id: this.sourcesCache?.rendered[source]?.id, index: source };
+  }
+
+  /** Moves focus that an update removed to the same citation or source, then its neighbor, then the answer. */
+  private async repairAnswerFocus(repair: AnswerFocusRepair, generation: number): Promise<void> {
+    await this.updateComplete;
+    await this.groundingElement?.updateComplete;
+    if (generation !== this.focusRepairGeneration || !this.isConnected) return;
+    const active = deepActiveElementIn(this.ownerDocument);
+    if (active && composedContains(this, active) && isComposedFocusAvailable(active as HTMLElement)) return;
+    applyComposedFocusRepair(repair.snapshot, () => {
+      const rows: readonly { readonly id: string }[] =
+        repair.list === 'citation' ? this.citationRows().rendered : repair.list === 'source' ? this.sourceRows().rendered : [];
+      const elements = repair.list === 'citation' ? this.citationBadges() : this.sourceCards();
+      const same = rows.findIndex((row) => row.id === repair.id);
+      const next = repair.list && elements[same >= 0 ? same : Math.min(repair.index, elements.length - 1)];
+      const target = repair.list === 'citation' && next ? next.shadowRoot?.querySelector('[part="base"]') : next;
+      return [target, this.baseElement].filter((element): element is HTMLElement => !!element);
+    });
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     ensureLazyChildren(this, 'rag-answer');
+    const repair = this.focusRepair;
+    this.focusRepair = undefined;
+    if (repair) void this.repairAnswerFocus(repair, ++this.focusRepairGeneration);
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (
@@ -427,7 +507,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
       this,
       // A JS-set empty label stays an explicit empty name; a whitespace-only one counts as absent.
       (this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel)) ??
-        (this.label == null ? this.localize('ragAnswerLabel') : this.label)
+        retrievalLabelOr(this.label, this.localize('ragAnswerLabel'))
     );
     const articleRole = retrievalSemanticRole(this, 'article');
     const state = this.presentationState();
@@ -437,6 +517,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     const level = resolveHeadingLevel(this.headingLevel);
     return html`<article
       part="base"
+      tabindex="-1"
       role=${articleRole ?? 'presentation'}
       aria-label=${label ?? nothing}
       aria-busy=${String(busy)}

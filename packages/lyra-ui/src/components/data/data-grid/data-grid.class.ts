@@ -1010,6 +1010,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   // @renderController DataGridHeader
   private readonly headerView = new DataGridHeader(this, this.#services,
     this.#settings, this.cursor, this.model, this.viewport, this.tracks, this.selection, this.cells,
+    (text) => this.announce(text),
   );
   // @renderController DataGridBody
   private readonly bodyView = new DataGridBody(this, this.#services,

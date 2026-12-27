@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Baris {line}',
   terminalOutputTruncated: 'Sabagian kaluaran dileungitkeun sabab ngaleuwihan wates ukuran.',
   schemaViewerIssueError: 'Kasalahan:',
-  schemaViewerIssueWarning: 'Pépéling:',
-  schemaViewerIssueInfo: 'Catetan:',
   schemaViewerAnyValue: 'Nilai naon waé diidinan',
   schemaViewerNoValue: 'Euweuh nilai anu diidinan',
   schemaViewerDepthLimit: 'Schema jero anu ngaleuwihan jerona {depth} teu dipintonkeun: {names}',

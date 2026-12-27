@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Layi {line}',
   terminalOutputTruncated: 'An tsallake wani ɓangare na fitarwa saboda ya wuce iyakar girma.',
   schemaViewerIssueError: 'Kuskure:',
-  schemaViewerIssueWarning: 'Gargaɗi:',
-  schemaViewerIssueInfo: 'Bayani:',
   schemaViewerAnyValue: 'An yarda da kowace ƙima',
   schemaViewerNoValue: 'Ba a yarda da kowace ƙima ba',
   schemaViewerDepthLimit: 'Ba a nuna tsare-tsaren ciki da suka wuce zurfin {depth} ba: {names}',

@@ -714,6 +714,27 @@ async fn a_done_event_that_would_not_fit_one_line_ends_the_turn_with_too_large()
     );
 }
 
+#[tokio::test]
+async fn turns_left_is_0_once_the_history_no_longer_fits_in_another_question() {
+    for (results, left, next) in [(2, 9, StatusCode::OK), (3, 0, StatusCode::PAYLOAD_TOO_LARGE)] {
+        let script = || scripted(vec![asks(&vec!["big"; results]), answer(), answer()]);
+        let server = with(script()).tool(tool("big", big)).build().unwrap();
+        let sent = events(ask(&server, None, json!({})).await).await;
+        let done = sent.last().unwrap();
+        assert_eq!(done["turnsLeft"], json!(left), "{results} results");
+        let again = ask(&server, None, json!({ "history": done["history"] })).await;
+        assert_eq!(again.status(), next, "{results} results");
+
+        let stateful = with(script())
+            .tool(tool("big", big))
+            .transcripts(Arc::new(MemoryStore::new(10)))
+            .build()
+            .unwrap();
+        let sent = events(ask(&stateful, None, json!({})).await).await;
+        assert_eq!(sent.last().unwrap()["turnsLeft"], json!(9), "the server keeps the history");
+    }
+}
+
 /// The outputs of the last tool message the model received.
 fn outputs(connector: &ScriptedConnector) -> Vec<Json> {
     let requests = connector.requests();

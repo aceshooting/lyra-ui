@@ -23,6 +23,7 @@ type PlaybackSession = Pick<MapServices, 'trackUiLoad' | 'view'>;
 function adoptPlaybackControlStyles(host: MapHost, session: PlaybackSession): void {
   if (isServer || !host.shadowRoot) return;
   if (playbackStylesText !== undefined) {
+    session.view.lazyParts.forget('playback-styles');
     adoptStyles(host.shadowRoot, playbackStylesText);
     return;
   }
@@ -32,7 +33,7 @@ function adoptPlaybackControlStyles(host: MapHost, session: PlaybackSession): vo
       () => { playbackStylesPromise = undefined; return undefined; },
     );
   }
-  session.trackUiLoad(playbackStylesPromise.then(cssText => {
+  session.trackUiLoad(session.view.lazyPart('playback-styles', playbackStylesPromise, () => host.playbackControls).then(cssText => {
     if (cssText !== undefined && host.isConnected && host.shadowRoot) {
       adoptStyles(host.shadowRoot, cssText);
     }

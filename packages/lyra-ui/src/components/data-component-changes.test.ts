@@ -39,6 +39,10 @@ const USES: ((control: HTMLElement) => void)[] = [
   control => { control.dispatchEvent(pointer('pointermove', 60)); control.dispatchEvent(pointer('lostpointercapture', 60)); },
 ];
 
+/** A browser without a GPU needs seconds to paint 18 open modal panels, so these open a few at a time. */
+const MODALS = new Set(['lr-dialog', 'lr-drawer', 'lr-sheet']);
+const MODALS_AT_ONCE = 6;
+
 describe('chart, data, media and overlay controls used while the application changes their data', () => {
   let errors: string[];
   const onError = (event: ErrorEvent): void => {
@@ -68,28 +72,31 @@ describe('chart, data, media and overlay controls used while the application cha
         const usual = create(tag);
         box.append(usual);
         const expected = await settled(usual);
-        // One copy per use, so that a use never meets the traces of another one.
-        const copies = USES.map(use => ({ use, el: create(tag) }));
-        box.replaceChildren(...copies.map(({ el }) => el));
-        for (const { el } of copies) await el.updateComplete;
-        await settled(copies[0]!.el);
-        for (const { use, el } of copies) {
-          const targets = controls(el.shadowRoot!, controls(el)).slice(0, 40);
-          for (const control of targets) control.dispatchEvent(pointer('pointerdown', 10));
-          targets.at(-1)?.focus();
-          apply(el, tag);
-          for (const control of targets) use(control);
+        const size = MODALS.has(tag) ? MODALS_AT_ONCE : USES.length;
+        for (let first = 0; first < USES.length; first += size) {
+          // One copy per use, so that a use never meets the traces of another one.
+          const copies = USES.slice(first, first + size).map(use => ({ use, el: create(tag) }));
+          box.replaceChildren(...copies.map(({ el }) => el));
+          for (const { el } of copies) await el.updateComplete;
+          await settled(copies[0]!.el);
+          for (const { use, el } of copies) {
+            const targets = controls(el.shadowRoot!, controls(el)).slice(0, 40);
+            for (const control of targets) control.dispatchEvent(pointer('pointerdown', 10));
+            targets.at(-1)?.focus();
+            apply(el, tag);
+            for (const control of targets) use(control);
+          }
+          for (const { el } of copies) await el.updateComplete;
+          await settled(copies[0]!.el);
+          expect(errors).to.deep.equal([]);
+          for (const { el } of copies) {
+            again(el, tag);
+            box.append(el);
+          }
+          for (const { el } of copies) await el.updateComplete;
+          await settled(copies[0]!.el);
+          expect(copies.filter(({ el }) => el.shadowRoot!.querySelectorAll('[part]').length > 0 !== expected > 0).length).to.equal(0);
         }
-        for (const { el } of copies) await el.updateComplete;
-        await settled(copies[0]!.el);
-        expect(errors).to.deep.equal([]);
-        for (const { el } of copies) {
-          again(el, tag);
-          box.append(el);
-        }
-        for (const { el } of copies) await el.updateComplete;
-        await settled(copies[0]!.el);
-        expect(copies.filter(({ el }) => el.shadowRoot!.querySelectorAll('[part]').length > 0 !== expected > 0).length).to.equal(0);
       });
     }
   }

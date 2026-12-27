@@ -171,3 +171,30 @@ it('an optional snapshot property reads a source again once it has been cleared'
   holder.items = invalid;
   expect(reads).to.equal(3);
 });
+
+it('an optional snapshot property keeps a newer value that arrives while the older one is read', () => {
+  class Holder {
+    declare items: Readonly<Record<string, string>> | undefined;
+    requestUpdate(): void { /* Not observed here. */ }
+  }
+  snapshotOptionalProperty<Readonly<Record<string, string>>>((value) =>
+    value ? Object.freeze({ ...(value as Record<string, string>) }) : undefined)(Holder.prototype, 'items');
+  const holder = new Holder();
+  const newer = { grammar: 'newer' };
+  let assigned = false;
+  holder.items = new Proxy({ grammar: 'older' }, {
+    ownKeys(target) {
+      if (!assigned) {
+        assigned = true;
+        holder.items = newer;
+      }
+      return Reflect.ownKeys(target);
+    },
+  });
+  expect(holder.items).to.deep.equal({ grammar: 'newer' });
+  holder.items = newer;
+  expect(holder.items).to.deep.equal({ grammar: 'newer' });
+  holder.items = { grammar: 'last' };
+  expect(holder.items).to.deep.equal({ grammar: 'last' });
+  expect(new Holder().items, 'each host has its own value').to.equal(undefined);
+});

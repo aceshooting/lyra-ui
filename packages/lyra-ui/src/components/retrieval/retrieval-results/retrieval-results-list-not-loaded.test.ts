@@ -23,6 +23,7 @@ it('sets the active result of a source while the virtual list is not registered'
     expect(customElements.get('lr-virtual-list') === undefined, 'precondition').to.equal(true);
     el.activeChunkId = 'c2';
     await el.updateComplete;
+    // wait-reason: no rejection may follow from work the update started.
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(rejections).to.deep.equal([]);
   } finally {

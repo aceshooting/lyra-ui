@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line}. satır',
   terminalOutputTruncated: 'Boyut sınırını aştığı için çıktının bir kısmı atlandı.',
   schemaViewerIssueError: 'Hata:',
-  schemaViewerIssueWarning: 'Uyarı:',
-  schemaViewerIssueInfo: 'Not:',
   schemaViewerAnyValue: 'Her değere izin verilir',
   schemaViewerNoValue: 'Hiçbir değere izin verilmez',
   schemaViewerDepthLimit: '{depth} derinliğinin ötesindeki iç içe şemalar gösterilmiyor: {names}',

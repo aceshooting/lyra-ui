@@ -338,6 +338,9 @@ export class MapUpdates {
         engine.initializationFailedControls = true;
         view.loading = false;
         view.announcements.announceAssertive(engine.failureMessage('webgl-unavailable'));
+      } else {
+        // The stylesheets may still be loading, or have failed before, when the style arrives.
+        engine.admitConstruction();
       }
     }
   }

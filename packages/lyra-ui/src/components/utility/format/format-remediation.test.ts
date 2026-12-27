@@ -154,3 +154,22 @@ describe('formatter engine rejection of the requested and active locale', () => 
     expect((root.children[4] as LyraRelativeTime).shadowRoot!.querySelector('time') !== null).to.equal(true);
   });
 });
+
+it('lr-relative-time with sync shows the current phrase when it returns to the page', async () => {
+  const now = Date.now;
+  const start = now();
+  const el = await fixture<LyraRelativeTime>(html`<lr-relative-time sync unit="hour" numeric="always" locale="en-US"
+    .date=${new Date(start - 3_600_000)}></lr-relative-time>`);
+  const parent = el.parentElement!;
+  try {
+    expect(el.shadowRoot!.textContent).to.contain('1 hour ago');
+    el.remove();
+    Date.now = () => start + 3 * 3_600_000;
+    parent.append(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).to.contain('4 hours ago');
+  } finally {
+    Date.now = now;
+    el.remove();
+  }
+});

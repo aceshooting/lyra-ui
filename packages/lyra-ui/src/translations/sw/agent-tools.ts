@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Mstari {line}',
   terminalOutputTruncated: 'Sehemu ya towe imeachwa kwa sababu ilizidi kikomo cha ukubwa.',
   schemaViewerIssueError: 'Hitilafu:',
-  schemaViewerIssueWarning: 'Onyo:',
-  schemaViewerIssueInfo: 'Kumbuka:',
   schemaViewerAnyValue: 'Thamani yoyote inaruhusiwa',
   schemaViewerNoValue: 'Hakuna thamani inayoruhusiwa',
   schemaViewerDepthLimit: 'Schema za ndani zilizo zaidi ya kina {depth} hazionyeshwi: {names}',

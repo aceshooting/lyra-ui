@@ -30,6 +30,7 @@ import { styles } from './chunk-inspector.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { DEFAULT_SCORE_THRESHOLDS, resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -656,7 +657,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     }
     const label = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('chunkInspectorLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('chunkInspectorLabel'))
     );
     const embedded = this.ordinalIndex !== undefined;
     const groupRole = embedded ? undefined : retrievalSemanticRole(this, 'group');

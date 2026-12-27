@@ -1,3 +1,4 @@
+import { foldCase } from '../../../internal/search-haystack.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { getCollectionDateTime } from '../../../internal/collection-snapshot.js';
 import {
@@ -641,7 +642,7 @@ export function literalFallbackMatcher(search: string): CompiledLogMatcher {
     regexError: true,
     pattern: null,
     testPattern: null,
-    literalLower: search.toLowerCase(),
+    literalLower: foldCase(search),
     active: true,
   });
 }
@@ -659,7 +660,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       active: false,
     });
   }
-  const literalLower = search.toLowerCase();
+  const literalLower = foldCase(search);
   if (!useRegex) {
     return Object.freeze({
       query: search,
@@ -719,7 +720,7 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
   }
 
   const needle = matcher.literalLower;
-  const haystack = bounded.toLowerCase();
+  const haystack = foldCase(bounded);
   let cursor = 0;
   while (cursor < haystack.length && ranges.length < MAX_MATCHES_PER_LINE) {
     const found = haystack.indexOf(needle, cursor);
@@ -760,7 +761,7 @@ export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boo
   if (matcher.testPattern) {
     return matcher.testPattern.test(bounded);
   }
-  return bounded.toLowerCase().includes(matcher.literalLower);
+  return foldCase(bounded).includes(matcher.literalLower);
 }
 
 /** Whether a normalized log record passes both level filtering and search query matching. A record
@@ -780,11 +781,11 @@ export function matchesLogRecord(
   const needle = matcher.literalLower;
   const cache = getDerivedCache(record);
   if (record.message) {
-    const messageLower = (cache.messageLower ??= boundedSearchSlice(record.message).toLowerCase());
+    const messageLower = (cache.messageLower ??= foldCase(boundedSearchSlice(record.message)));
     if (messageLower.includes(needle)) return true;
   }
   if (record.source !== undefined) {
-    const sourceLower = (cache.sourceLower ??= boundedSearchSlice(record.source).toLowerCase());
+    const sourceLower = (cache.sourceLower ??= foldCase(boundedSearchSlice(record.source)));
     return sourceLower.includes(needle);
   }
   return false;

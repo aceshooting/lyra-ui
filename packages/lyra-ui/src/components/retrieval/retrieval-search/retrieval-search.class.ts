@@ -25,6 +25,7 @@ import {
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { formatBoundedRetrievalValue, type BoundedRetrievalValueFormatOptions } from '../retrieval-value-format.js';
 import {
@@ -518,9 +519,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
       this,
       // A JS-set empty label stays an explicit empty name; a whitespace-only one counts as absent.
       (this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel)) ??
-        (this.label == null
-          ? this.localize('retrievalSearchLabel')
-          : this.label)
+        retrievalLabelOr(this.label, this.localize('retrievalSearchLabel'))
     );
     const searchRole = retrievalSemanticRole(this, 'search');
     const filters = this.normalizedFilters;

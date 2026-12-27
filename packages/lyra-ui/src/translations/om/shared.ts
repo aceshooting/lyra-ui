@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} dhokate',
   jumpToLatest: 'Isa dhumaa bira ga\'i',
   schemaViewerIssueLimit: 'Rakkoolee mirkaneessaa jalqabaa {count} qofa agarsiifameera.',
+  schemaViewerIssueWarning: 'Akeekkachiisa:',
+  schemaViewerIssueInfo: 'Yaadannoo:',
   toolParamBooleanUnset: 'Hin qindaa\'in',
   loadMore: 'Dabalataan fe\'i',
   viewerSearchMatchCount: {

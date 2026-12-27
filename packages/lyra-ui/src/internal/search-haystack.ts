@@ -22,6 +22,15 @@ function isAscii(text: string): boolean {
   return true;
 }
 
+/**
+ * Case-insensitive text for searches without a locale, such as logs and code names. All four Turkish
+ * letters (`I`, `ı`, `İ`, `i`) read as `i`, so `istanbul` finds `İstanbul` and `info` still finds
+ * `INFO`. The result keeps the length of `text`, so match offsets stay valid.
+ */
+export function foldCase(text: string): string {
+  return text.replace(/[İı]/g, 'i').toLowerCase();
+}
+
 /** Locale-aware, accent-insensitive search text. */
 export function foldSearchText(text: string, locale: string): string {
   if (text.length === 0) return '';

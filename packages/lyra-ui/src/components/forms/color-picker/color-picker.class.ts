@@ -657,6 +657,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   });
   private keyboardStartValue?: string;
   private cleanupPositioner?: DeferredOperationHandle;
+  private placedDirection?: 'ltr' | 'rtl';
   private overlayHandle?: OverlayHandle;
   private restoreFocusOnClose = true;
   private hadFocusInPanel = false;
@@ -881,7 +882,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       (changed.has('placement') ||
         changed.has('topLayer') ||
         changed.has('size') ||
-        changed.has('positioningStrategy'))
+        changed.has('positioningStrategy') ||
+        this.placedDirection !== this.effectiveDirection)
     ) {
       this.positionPanel();
     }
@@ -1086,8 +1088,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const panel = this.panelEl();
     if (!anchor || !panel) return;
     this.placedTopLayer = syncTopLayerRelease(panel, this.placedTopLayer, this.topLayer);
+    this.placedDirection = this.effectiveDirection;
     const handle = place(anchor, panel, {
-      placement: rtlAwarePlacement(this.placement, this),
+      placement: rtlAwarePlacement(this.placement, this, this.placedDirection),
       ...topLayerPlacement(
         this.topLayer,
         resolveEffectivePositioningStrategy(this, this.strategy.authored, 'absolute'),
@@ -1098,8 +1101,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       if (this.cleanupPositioner !== handle || !this.open || this.inline || !this.isConnected) return;
       if (!positioned) {
         this.pendingPlacementEffects = 0;
-        this.suppressDisconnectedClose = true;
-        this.applyOpenState(false);
+        // lr-show has fired, so the close is reported too. It cannot be vetoed.
+        this.openRequest.begin(false);
+        this.emit('lr-hide', null);
+        this.openRequest.finish();
+        if (this.cleanupPositioner === handle && this.open) this.applyOpenState(false);
         return;
       }
       const effects = this.pendingPlacementEffects;

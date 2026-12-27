@@ -339,7 +339,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.searchable || this.rendersTagFilter) this.lazyParts.children('eval-dataset');
+    if (this.searchable || this.rendersTagFilter) void this.lazyParts.children('eval-dataset');
     if (this.limitAnnouncementInitialized && this.examplesTruncated && !this.previouslyTruncated) {
       const truncation = publicCollectionTruncation(this, 'examples');
       if (truncation) this.limitAnnouncements.announcePolite(this.localize('evalDatasetLimit', undefined, {

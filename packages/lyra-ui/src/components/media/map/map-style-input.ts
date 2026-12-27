@@ -99,7 +99,7 @@ function fontFaces(value: unknown, view?: Window | null): Readonly<Record<string
 }
 
 function warnRefusedFont(name: 'glyphs' | 'font-faces'): void {
-  if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map-style-${name}`, `<lr-map>: the style's \`${name}\` was left out, so labels that need it stay blank. Font addresses must be relative or HTTP(S); custom protocols, \`data:\` and \`blob:\` are not accepted.`);
+  if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map-style-${name}`, `<lr-map>: the style's \`${name}\` was left out, so basemap labels that need it stay blank, and a \`label\` in \`dataLayers\` without another font source stops the whole map. Font addresses must be relative or HTTP(S); custom protocols, \`data:\` and \`blob:\` are not accepted.`);
 }
 
 /** Preserve the general immutable style boundary while admitting font providers by their schema. */

@@ -205,7 +205,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.renderState.kind !== 'rendered') {
-      this.lazyParts.children('tool-result-view');
+      void this.lazyParts.children('tool-result-view');
     } else this.lazyParts.forget('children');
     if (changed.has('status') && changed.get('status') !== undefined && changed.get('status') !== this.status) {
       this.emit('lr-status-change', {status: this.status});

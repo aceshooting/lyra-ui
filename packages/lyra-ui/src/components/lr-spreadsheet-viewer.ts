@@ -8,11 +8,16 @@ export type {} from './lr-tab-group.js';
 export type {} from './lr-tab-panel.js';
 export type {} from './lr-tab.js';
 export type {} from './lr-virtual-list.js';
-import { html } from 'lit';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from '../internal/document-renderer-registry.js';
+import { registerDocumentRenderer, type LyraDocumentRendererDefinition } from '../internal/document-renderer-registry.js';
 import { LyraSpreadsheetViewer } from './viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
+import {
+  matchesSpreadsheetFile,
+  renderSpreadsheetFile,
+  SPREADSHEET_MIME_TYPES,
+  spreadsheetRendererCapabilities,
+} from './viewers/spreadsheet-viewer/spreadsheet-renderer.js';
 
 // Virtualized rows and sheet tabs register only once loaded workbook content renders them.
 defineLazyChildren('spreadsheet-viewer', {
@@ -22,17 +27,9 @@ defineLazyChildren('spreadsheet-viewer', {
   'tab-panel': () => import('./lr-tab-panel.js'),
 });
 defineElement('spreadsheet-viewer', LyraSpreadsheetViewer);
-const matches = (file: LyraDocumentFile): boolean => /\.xlsx?$/i.test(file.name);
 const renderer: LyraDocumentRendererDefinition = {
-  matches,
-  capabilities: { anchors: ['cell-range'], search: true, textSelect: false },
-  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
-  render: (file: LyraDocumentFile) => html`<lr-spreadsheet-viewer
-    src=${file.src}
-    name=${file.name}
-    .anchor=${file.anchor ?? null}
-    .highlights=${file.highlights ?? []}
-  ></lr-spreadsheet-viewer>`,
+  matches: matchesSpreadsheetFile,
+  render: renderSpreadsheetFile,
+  capabilities: spreadsheetRendererCapabilities(),
 };
-registerDocumentRenderer('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', renderer);
-registerDocumentRenderer('application/vnd.ms-excel', renderer);
+for (const mimeType of SPREADSHEET_MIME_TYPES) registerDocumentRenderer(mimeType, renderer);

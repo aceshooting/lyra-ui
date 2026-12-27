@@ -94,6 +94,32 @@ describe('lr-live-chat options', () => {
     expect(errors).to.deep.equal([]);
   });
 
+  it('an empty step empties the canvas and takes the focus, and a full step after it shows again', async () => {
+    const empty = 'sales';
+    const transport = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: `Here is ${path.step}.`, title: path.step, view: path.step === empty ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
+    await transport.restart();
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${transport} .catalog=${initialCatalog}></lr-live-chat>`);
+    const choose = async (label: string): Promise<void> => {
+      const turn = oneEvent(element, 'lr-live-turn');
+      element.shadowRoot?.querySelector('.chips')?.dispatchEvent(new CustomEvent('lr-suggestion-select', { detail: { label } }));
+      await turn;
+      await elementUpdated(element);
+    };
+    await elementUpdated(element);
+    await choose('Show costs');
+    await waitFor(element, '[data-live-view]');
+    shadow(element, '[data-action="restart"]')?.click();
+    await waitUntil(() => transport.conversation.snapshot.step.id === 'start' && transport.conversation.snapshot.status === 'ready');
+    await waitFor(element, '[data-live-view]');
+    await waitUntil(() => element.shadowRoot?.querySelector('.chips')?.hasAttribute('disabled') === false);
+    await choose('Show sales');
+    expect(shadow(element, '[data-live-view]') === null).to.equal(true);
+    expect(shadow(element, '.canvas-empty') === null).to.equal(false);
+    await waitUntil(() => deepActive()?.hasAttribute('data-suggestion-id') === true, 'the first choice has the focus');
+    await choose('By region');
+    await waitFor(element, '[data-live-view]');
+  });
+
   it('forwards effort picker changes, header reset clicks, composer input resets, and ignores no-op mode switches', async () => {
     const transport = fakeTransport({
       config: serverConfig([{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }]),

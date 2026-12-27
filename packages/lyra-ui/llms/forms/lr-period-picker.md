@@ -28,7 +28,8 @@ emits only `lr-change-request`/`lr-change`; persist `value` and restore it by as
 
 Parsing is lenient: the prefix's case and surrounding whitespace are ignored, `yearly`, `monthly`,
 `weekly`, `daily` and `range` are accepted as prefixes, a coarser prefix reads the period containing
-a finer date (`year:2026-11-05`), a week reads the week containing any of its days, reversed custom
+a finer date (`year:2026-11-05`), a week reads the week containing any of its days
+(cut at 0000-01-01 and 9999-12-31), reversed custom
 endpoints are swapped, and a bare `2026`, `2026-11`, `2026-11-30` or `a/b` infers its granularity.
 Anything else (impossible dates included) means no period: the trigger shows "Select period" and
 stepping is unavailable. Commits always write the canonical form.
@@ -99,7 +100,8 @@ granularities in menu order.
 **CSS parts:** `base` (the `role="group"`, named by a host `aria-label`, else "Period"), `previous`,
 `next`, `previous-icon`, `next-icon`, `trigger`, `label`, `caret`, `popup` (the `role="dialog"`),
 `granularities`, `granularity`, `granularity-pressed`, `panel`, `endpoint`, `endpoint-start`,
-`endpoint-end`, `date-picker`, `apply`. The composed `<lr-date-picker>` forwards its primary
+`endpoint-end`, `date-picker`, `apply`, and `load-error` with its `load-retry` button, shown when the
+calendar code cannot be loaded. The composed `<lr-date-picker>` forwards its primary
 surfaces through `exportparts` as `picker-header`, `picker-grid`, `picker-day`,
 `picker-day-selected`, `picker-day-today`, `picker-day-range-start`, `picker-day-range-end`,
 `picker-day-range-inner`, `picker-view-grid`, `picker-view-item`, and `picker-view-item-selected`;

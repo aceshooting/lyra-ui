@@ -117,16 +117,18 @@ it('updates radio-group submission synchronously when its checked radio is disab
   expect(new FormData(form).getAll('pick')).to.deep.equal(['one']);
 });
 
-it('projects a child toggle change with no outstanding request using the current selection', async () => {
+it('does not report an event that the page sends itself as a change of the toggle group', async () => {
   const group = await fixture<HTMLElementTagNameMap['lr-toggle-group']>(html`<lr-toggle-group>
     <lr-toggle value="one" pressed>One</lr-toggle></lr-toggle-group>`);
   const toggle = group.querySelector('lr-toggle')!;
   const details: unknown[] = [];
   group.addEventListener('lr-change', event => {
-    details.push(event.detail.value, event.detail.previousValue, event.detail.option === toggle);
+    if (event.target === group) details.push(event.detail.value, event.detail.previousValue, event.detail.option === toggle);
   });
   toggle.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'one', pressed: true } }));
-  expect(details).to.deep.equal([['one'], ['one'], true]);
+  expect(details).to.deep.equal([]);
+  toggle.click();
+  expect(details).to.deep.equal([[], ['one'], true]);
 });
 
 for (const [name, tag] of [['radio', 'lr-radio'], ['radio button', 'lr-radio-button'], ['checkbox', 'lr-checkbox']] as const) {

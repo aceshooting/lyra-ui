@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'سٽ {line}',
   terminalOutputTruncated: 'سائيز جي حد کان وڌڻ ڪري آئوٽ پٽ جو ڪجهه حصو ڇڏيو ويو.',
   schemaViewerIssueError: 'غلطي:',
-  schemaViewerIssueWarning: 'خبرداري:',
-  schemaViewerIssueInfo: 'نوٽ:',
   schemaViewerAnyValue: 'ڪا به قدر قبول آهي',
   schemaViewerNoValue: 'ڪا به قدر قبول ناهي',
   schemaViewerDepthLimit: 'اونهائي {depth} کان اڳتي وارا اندريان اسڪيما نه ڏيکاريا ويا آهن: {names}',

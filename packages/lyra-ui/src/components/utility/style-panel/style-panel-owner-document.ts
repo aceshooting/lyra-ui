@@ -255,6 +255,17 @@ export function applyOwnerDocumentStyle(
   return detail;
 }
 
+function choiceFields(choices: LyraStyleChoices): LyraStyleField[] {
+  return FOREIGN_STYLE_FIELDS.filter((field) => readOwnDataValue(choices, field) !== undefined
+    || (field === 'accent' && readOwnDataValue(choices, 'accentName') !== undefined));
+}
+
+/** Applies a direct choice, which supersedes every pending selection of the same fields. */
+export function setOwnerDocumentStyle(ownerDocument: Document, choices: LyraStyleChoices): LyraStyleChangeDetail {
+  markOwnerFields(ownerDocument, choiceFields(choices));
+  return applyOwnerDocumentStyle(ownerDocument, choices);
+}
+
 function resetChoicesFor(fields: readonly LyraStyleField[]): LyraStyleChoices {
   const defaults = parseLyraStyleRecord(null);
   const choices: Record<string, unknown> = {};
@@ -270,8 +281,7 @@ export function selectOwnerDocumentStyleChange(
   selection: { choices: LyraStyleChoices } | { fields: readonly LyraStyleField[] },
 ): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   const fields = 'choices' in selection
-    ? FOREIGN_STYLE_FIELDS.filter((field) => readOwnDataValue(selection.choices, field) !== undefined
-        || (field === 'accent' && readOwnDataValue(selection.choices, 'accentName') !== undefined))
+    ? choiceFields(selection.choices)
     : selection.fields.filter((field) => FOREIGN_STYLE_FIELDS.includes(field));
   const versions = markOwnerFields(ownerDocument, fields);
   const commit = (recovered?: ReadonlySet<LyraStyleField>): LyraStyleChangeDetail | null => {

@@ -418,7 +418,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return this.isConnected || this.unmountedHost !== undefined;
   }
 
-  protected override emit<K extends keyof LyraTreeItemEventMap & string>(
+  protected override emit<K extends keyof LyraTreeItemEventMap>(
     name: K,
     ...args: LyraEmitArgs<LyraTreeItemEventMap, K>
   ): LyraEmittedEvent<LyraTreeItemEventMap, K> {

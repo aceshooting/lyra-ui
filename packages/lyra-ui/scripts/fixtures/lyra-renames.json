@@ -9726,6 +9726,11 @@
         },
         {
           "tag": "lr-data-grid",
+          "event": "lr-request",
+          "summary": "detail.page is now 1-based instead of 0-based, also in the mirrored request event. detail.offset is unchanged: the number of rows before the page."
+        },
+        {
+          "tag": "lr-data-grid",
           "event": "lr-row-expand-request",
           "summary": "Read detail.rowKey; detail.key was removed to match lr-table."
         },
@@ -9797,7 +9802,7 @@
         {
           "tag": "lr-sheet",
           "event": "lr-close-request",
-          "summary": "LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' | 'backdrop' | 'close-button' | 'drag') instead of { source } with 'keyboard'/'overlay'."
+          "summary": "LyraSheetRequestCloseDetail carries { reason } instead of { source }: 'escape', 'backdrop', 'close-button' or 'drag' for a user's dismissal, 'api' or the caller's own string for hide(), close(reason) and open = false. A guard that must let the application close the sheet checks the reason first."
         },
         {
           "tag": "lr-sheet",
@@ -9843,6 +9848,11 @@
           "tag": "lr-toast-item",
           "event": "lr-hide",
           "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-tour",
+          "event": "lr-show",
+          "summary": "lr-tour now asks with a cancelable lr-show before it opens. A listener on an ancestor that calls preventDefault() on every lr-show also keeps a tour closed; check the event target there."
         },
         {
           "tag": "lr-tree-select",
@@ -10486,6 +10496,11 @@
         },
         {
           "tag": "lr-data-grid",
+          "property": "dataSource",
+          "summary": "The page of the request that the data source receives is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged."
+        },
+        {
+          "tag": "lr-data-grid",
           "property": "page",
           "attribute": "page",
           "summary": "page is now 1-based (default 1) instead of 0-based, matching lr-table and lr-pagination; DataGridRequest.offset is (page - 1) * pageSize."
@@ -10753,6 +10768,17 @@
           "tag": "lr-openapi-viewer",
           "property": "operationFetcher",
           "summary": "Each OpenapiOperationRequest.parameters entry now has the exported OpenapiOperationParameter shape with schema, style and explode fields."
+        },
+        {
+          "tag": "lr-openapi-viewer",
+          "property": "spec",
+          "summary": "Links in descriptions no longer open by themselves: they dispatch the cancelable lr-link-activate. Set links=\"native\" to open them as before. Images in descriptions are not shown."
+        },
+        {
+          "tag": "lr-openapi-viewer",
+          "property": "src",
+          "attribute": "src",
+          "summary": "Links in descriptions no longer open by themselves: they dispatch the cancelable lr-link-activate. Set links=\"native\" to open them as before. Images in descriptions are not shown."
         },
         {
           "tag": "lr-recurrence-input",
@@ -11268,7 +11294,7 @@
           "replacement": "lr-close-request",
           "direct": true,
           "reportGained": true,
-          "summary": "The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener."
+          "summary": "The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. The replacement also covers hide(), close(reason) and open = false, with 'api' or the caller's own reason. Move preventDefault() to it, and check the reason if the application must still be able to close the sheet."
         },
         {
           "tag": "lr-split-panel",
@@ -11580,28 +11606,28 @@
           "kind": "changed-export",
           "module": ".",
           "from": "LyraSheetCloseSource",
-          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | string; close(reason) forwards any string, so a map of reasons needs a default.",
           "since": "39.0.0"
         },
         {
           "kind": "changed-export",
           "module": "./components/lr-sheet.js",
           "from": "LyraSheetCloseSource",
-          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | string; close(reason) forwards any string, so a map of reasons needs a default.",
           "since": "39.0.0"
         },
         {
           "kind": "changed-export",
           "module": "./components/overlays",
           "from": "LyraSheetCloseSource",
-          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | string; close(reason) forwards any string, so a map of reasons needs a default.",
           "since": "39.0.0"
         },
         {
           "kind": "changed-export",
           "module": "./components/overlays/sheet/sheet.class.js",
           "from": "LyraSheetCloseSource",
-          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | string; close(reason) forwards any string, so a map of reasons needs a default.",
           "since": "39.0.0"
         },
         {

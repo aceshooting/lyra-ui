@@ -622,3 +622,24 @@ describe('RelativeBreakpointUnitObserver lifecycle', () => {
     observer.hostDisconnected();
   });
 });
+
+it('RelativeBreakpointUnitObserver keeps its ResizeObserver while the units stay the same', async () => {
+  const Original = window.ResizeObserver;
+  let constructed = 0;
+  window.ResizeObserver = class extends Original {
+    constructor(callback: ResizeObserverCallback) { super(callback); constructed += 1; }
+  };
+  try {
+    for (const unit of ['40rem', '40em']) {
+      const observer = new RelativeBreakpointUnitObserver(await makeHost(), () => {});
+      observer.configure(unit);
+      const before = constructed;
+      expect(before).to.be.greaterThan(0);
+      for (let index = 0; index < 5; index += 1) observer.configure(unit);
+      expect(constructed, unit).to.equal(before);
+      observer.hostDisconnected();
+    }
+  } finally {
+    window.ResizeObserver = Original;
+  }
+});

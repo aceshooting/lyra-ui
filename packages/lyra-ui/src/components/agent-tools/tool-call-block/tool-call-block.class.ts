@@ -346,7 +346,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.expanded) this.lazyParts.children('tool-call-block');
+    if (this.expanded) void this.lazyParts.children('tool-call-block');
     const view = this.renderRoot.querySelector(tag('tool-result-view'));
     if (view) this.resultOverflow.observeExtra([view]);
     this.syncResultScrollStop();

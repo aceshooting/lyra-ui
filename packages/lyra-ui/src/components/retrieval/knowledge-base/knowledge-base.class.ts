@@ -789,8 +789,29 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.actionMenuRequest += 1;
     this.detached.schedule();
     super.disconnectedCallback();
+  }
+
+  private actionMenuRequest = 0;
+
+  /** Opens a row menu that was asked for before its elements were loaded; a loaded menu opens itself. */
+  private async openActionMenuWhenLoaded(event: Event, current: () => boolean): Promise<void> {
+    const dropdown = (event.currentTarget as HTMLElement).closest<HTMLElement & { updateComplete: Promise<unknown>; show(): Promise<unknown> }>(tag('dropdown'));
+    if (!dropdown || dropdown.matches(':defined')) return;
+    const request = ++this.actionMenuRequest;
+    const wanted = (): boolean => request === this.actionMenuRequest && dropdown.isConnected && current();
+    const load = loadLazyChildren('knowledge-base', dropdown.getRootNode() as ShadowRoot);
+    if (load) trackLazyChildLoad(this, load);
+    await load;
+    if (!wanted()) return;
+    if (!dropdown.matches(':defined')) {
+      this.statusAnnouncements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
+      return;
+    }
+    await dropdown.updateComplete;
+    if (wanted()) await dropdown.show();
   }
 
   /** Stops a row menu's own lifecycle event at the menu. */
@@ -847,6 +868,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           type="button"
           part="actions-trigger"
           aria-label=${label}
+          @click=${(event: Event) => { void this.openActionMenuWhenLoaded(event, current); }}
         >
           ${kebabIcon()}
         </button>

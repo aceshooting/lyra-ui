@@ -153,7 +153,11 @@ export class LyraRecurrenceInput extends LyraInputShared {
 
   protected override changeDetail(value: string): { value: string; valid: boolean } {
     this.updateValidity();
-    return { value, valid: this.validity.valid };
+    // A preset stays the committed value even when an `input` listener wrote another one meanwhile.
+    const valid = this.value === value
+      ? this.validity.valid
+      : Boolean(parseRecurrence(value) && recurrenceZone(this.timeZone));
+    return { value, valid };
   }
 
   /** A preset pick is one complete user edit, like a stepper click: `input`/`lr-input`, then the

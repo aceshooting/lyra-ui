@@ -31,6 +31,12 @@ export type LiveScriptedLike = LiveTransport & {
 export const isScripted = (transport: LiveTransport | undefined): transport is LiveScriptedLike =>
   typeof (transport as Partial<LiveScriptedLike> | undefined)?.choices === 'function';
 
+/** Whether a scripted transport stands at a step without a dashboard, which leaves the canvas empty. */
+export function isEmptyStep(transport: LiveTransport): boolean {
+  const snapshot = isScripted(transport) ? transport.conversation?.snapshot : undefined;
+  return snapshot?.status === 'ready' && !snapshot.document;
+}
+
 /** Whether a navigation succeeded with a view to show, or `null` for an empty canvas. */
 export function isShownNavigation(value: unknown): value is Extract<LiveScriptedNavigation, { ok: true }> {
   const record = value as Partial<Extract<LiveScriptedNavigation, { ok: true }>> | undefined;

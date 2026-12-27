@@ -227,3 +227,15 @@ it('drops the replaced end of a fence when the stream corrects itself', async ()
   }
   expect(root(el).querySelector('code')!.textContent!.trim()).to.equal('a');
 });
+
+it('finds the closing fence of a text that replaced a longer one while streaming', async () => {
+  const el = mount();
+  el.content = `\`\`\`js\n${'a'.repeat(256)}`;
+  await el.updateComplete;
+  el.content = '```js\nx';
+  await el.updateComplete;
+  el.content = '```js\nx\n```\n\n# After';
+  await el.updateComplete;
+  expect(root(el).querySelector('h1')?.textContent).to.equal('After');
+  expect(root(el).querySelector('code')?.textContent?.trim()).to.equal('x');
+});

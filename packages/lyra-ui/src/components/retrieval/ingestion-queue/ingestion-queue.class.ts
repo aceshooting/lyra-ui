@@ -46,6 +46,7 @@ import { styles } from './ingestion-queue.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -1002,7 +1003,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const retrySource = this.dataSource;
     const retryState = this.sourcePages.state;
     const pending = this.sourcePages.state.pending;
-    const label = retrievalSemanticLabel(this, this.label == null ? this.localize('ingestionQueueLabel') : this.label);
+    const label = retrievalSemanticLabel(this, retrievalLabelOr(this.label, this.localize('ingestionQueueLabel')));
     return html`<div part="base" role=${retrievalSemanticRole(this, 'region') ?? nothing} aria-label=${label ?? nothing} aria-busy=${pending ? 'true' : 'false'}>
       ${failed || pending ? html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>` : nothing}
       ${failed ? html`<button type="button" part="source-retry" @click=${() => this.onSourceRetry(retrySource, retryState)}>${this.localize('retry')}</button>` : nothing}
@@ -1019,7 +1020,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const items = this.normalizedItems;
     const ariaLabel = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('ingestionQueueLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('ingestionQueueLabel'))
     );
     const regionRole = retrievalSemanticRole(this, 'region');
 

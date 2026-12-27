@@ -12,6 +12,11 @@ fallbacks with distinct paragraph identifiers and run languages. Each modified
 source file is identified in scripts/engine-source.lock.json and carries a
 modification notice in the distributed patch.
 
+The build changes four more upstream source files while it bundles them:
+src/store/package/sinks.ts, src/editor/clipboard-html-images.ts,
+src/store/store/tree-package-store.ts and src/binding/tree-session.ts. The
+changes are in scripts/build-engine.mjs.
+
 The optional EMF, WMF and TIFF decoders of the upstream engine are not included.
 
 The Apache-2.0 license and upstream notices, including the HarfBuzz license,

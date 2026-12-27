@@ -6,6 +6,7 @@ import {
 } from '../../../internal/option-selection.js';
 import { OccurrenceQueue } from '../../../internal/option-catalog-host.js';
 import { projectFrozenRows } from '../../../internal/data-descriptors.js';
+import { createElementFor } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraOption } from '../combobox/option.class.js';
 
@@ -313,7 +314,7 @@ export function computeAddedCatalogSelection(params: {
 export function syncSelectUnknownOptionCache(
   cache: Map<string, LyraOption>,
   values: readonly string[],
-  ownerDocument: Document,
+  host: Element,
   labelFor: (value: string) => string,
 ): LyraOption[] {
   if (values.length === 0) {
@@ -327,8 +328,7 @@ export function syncSelectUnknownOptionCache(
   return values.map((value) => {
     let option = cache.get(value);
     if (!option) {
-      // createElement (never createElementNS): a namespaced custom element never upgrades.
-      option = ownerDocument.createElement(tag('option')) as LyraOption;
+      option = createElementFor(host, tag('option')) as LyraOption;
       cache.set(value, option);
     }
     option.value = value;

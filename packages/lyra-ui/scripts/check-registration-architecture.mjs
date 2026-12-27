@@ -929,8 +929,8 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   // A supplied path enables the explorer's optional path strip; empty paths need no registration.
   'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-path-strip.ts',
   // Explorer details load on selection.
-  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/retrieval/knowledge-graph-explorer/knowledge-graph-optional-children.ts -> src/components/lr-entity-card.ts',
-  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/retrieval/knowledge-graph-explorer/knowledge-graph-optional-children.ts -> src/components/lr-neighbor-list.ts',
+  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-entity-card.ts',
+  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-neighbor-list.ts',
   // A source-backed mind map loads its virtual list with the hierarchy source runtime.
   'src/components/retrieval/mind-map/mind-map.class.ts -> src/components/lr-virtual-list.ts',
   // Neighbor lists use the pager for centered sources and the virtualizer for long local lists.

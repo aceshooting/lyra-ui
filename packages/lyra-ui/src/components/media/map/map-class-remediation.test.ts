@@ -90,6 +90,17 @@ describe('map controls, overlays and locale updates', () => {
     }
   });
 
+  it('drops the failure of a part that is no longer wanted when its code fails to load', async () => {
+    const { element } = await mount();
+    const { view } = (element as unknown as { session: { view: { lazyPart(part: string, work: Promise<unknown>, wanted?: () => boolean): Promise<unknown> } } }).session;
+    await view.lazyPart('controls', Promise.resolve(undefined));
+    await element.updateComplete;
+    await waitUntil(() => banner(element) !== null, 'a wanted part reports its failure');
+    await view.lazyPart('controls', Promise.resolve(undefined), () => false);
+    await element.updateComplete;
+    await waitUntil(() => banner(element) === null, 'a withdrawn part clears it');
+  });
+
   it('paints a configuration error above the map container where a sighted user can read it', async () => {
     const { element } = await mount();
     await rejects(element.exportImage({ type: 'invalid' } as unknown as Parameters<LyraMap['exportImage']>[0]), 'invalid-options');

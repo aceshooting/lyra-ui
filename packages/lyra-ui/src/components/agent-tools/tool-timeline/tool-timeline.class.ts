@@ -410,6 +410,9 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const request = this.emit('lr-approval-decision-request', Object.freeze(detail), { cancelable: true });
     return request;
   }
+  private emitReviewClose(entry: CanonicalToolTimelineEntry, reason: ToolTimelineApprovalCloseReason): void {
+    if (!approvalRequestsAreForwarded(this)) this.emit('lr-approval-close', { ...entryCorrelation(entry), reason });
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['entries']);
@@ -542,7 +545,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
         if (previous && this.isConnected) {
-          this.emit('lr-approval-close', { ...entryCorrelation(previous), reason: 'load-error' });
+          this.emitReviewClose(previous, 'load-error');
         }
       }
       if (!this.isConnected) return;
@@ -582,9 +585,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       if (!still || !(still.needsApproval && still.approved === undefined)) {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
-        if (previousReview) this.emit('lr-approval-close', {
-          ...entryCorrelation(previousReview), reason: 'request-invalidated',
-        });
+        if (previousReview) this.emitReviewClose(previousReview, 'request-invalidated');
       }
     }
     const opened = new Set([...this.openedEntryIds].filter((key) => identities.has(key)));
@@ -669,14 +670,14 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       if (previous) {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
-        this.emit('lr-approval-close', { ...entryCorrelation(previous), reason: 'superseded' });
+        this.emitReviewClose(previous, 'superseded');
         if (this.disabled || !this.isConnected || this.reviewingEntryKey !== undefined || !this.entryStillNeedsApproval(key)) {
           return;
         }
       }
       this.reviewingEntryKey = key;
       this.reviewedArgs = undefined;
-      this.emit('lr-approval-open', entryCorrelation(entry));
+      if (!approvalRequestsAreForwarded(this)) this.emit('lr-approval-open', entryCorrelation(entry));
       return;
     }
     this.emit('lr-tool-activate', entryCorrelation(entry));
@@ -740,7 +741,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const entry = this.reviewingEntry;
     this.reviewingEntryKey = undefined;
     this.reviewedArgs = undefined;
-    if (entry) this.emit('lr-approval-close', {...entryCorrelation(entry), reason: event.detail.reason});
+    if (entry) this.emitReviewClose(entry, event.detail.reason);
   };
 
   /** Completes a vetoed approval/denial after the host has persisted the controlled entry. Closes

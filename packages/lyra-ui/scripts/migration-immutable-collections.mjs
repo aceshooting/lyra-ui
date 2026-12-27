@@ -27,7 +27,7 @@ export const IMMUTABLE_COLLECTION_RULE = 'immutable-collections';
 const IMMUTABLE_COLLECTION_CODE = 'IMMUTABLE_COLLECTION_REVIEW';
 const MAP_CENTER_CODE = 'MAP_CENTER_REVIEW';
 
-/** Every component property whose same-array assignment is ignored since Lyra 30. */
+/** Every component property whose same-array assignment is ignored, some since Lyra 30 and some since Lyra 39. */
 export const IMMUTABLE_COLLECTION_PAIRS = Object.freeze([
   { tag: 'lr-activity-feed', className: 'LyraActivityFeed', properties: ['entries'] },
   { tag: 'lr-agent-trace', className: 'LyraAgentTrace', properties: ['spans'] },
@@ -141,14 +141,14 @@ function analyzeImmutableCollections(source, { file = 'input' } = {}) {
     const tags = owners(source, match[1], mentioned);
     if (!tags.length) continue;
     warn(match.index, match[1], tags,
-      `${match[1]}.${match[2]}() changes ${describe(tags, match[1])} in place; assigning the same array again is ignored since Lyra 30, so the view does not update. Assign a new array (for example [...${match[1]}, item]) instead. ${acknowledgement(match[1])}`);
+      `${match[1]}.${match[2]}() changes ${describe(tags, match[1])} in place; assigning the same array again is ignored, so the view does not update. Assign a new array (for example [...${match[1]}, item]) instead. ${acknowledgement(match[1])}`);
   }
 
   for (const match of text.matchAll(new RegExp(String.raw`(${RECEIVER})\.(${PROPERTY_PATTERN})\s*=(?!=)\s*\1\.\2(?![\w$.(\[?])`, 'g'))) {
     const tags = owners(source, match[2], mentioned);
     if (!tags.length) continue;
     warn(match.index, match[2], tags,
-      `${match[1]}.${match[2]} = ${match[1]}.${match[2]} assigns the array the property already holds, which is ignored since Lyra 30 (${describe(tags, match[2])}). Assign a new array. ${acknowledgement(match[2])}`);
+      `${match[1]}.${match[2]} = ${match[1]}.${match[2]} assigns the array the property already holds, which is ignored (${describe(tags, match[2])}). Assign a new array. ${acknowledgement(match[2])}`);
   }
 
   const alias = new RegExp(String.raw`(${RECEIVER})\.(${PROPERTY_PATTERN})\s*=(?!=)\s*([A-Za-z_$][\w$]*)\s*(?:as\s+[^;\n]+)?(?=[;\n,)]|$)`, 'g');
@@ -164,7 +164,7 @@ function analyzeImmutableCollections(source, { file = 'input' } = {}) {
     const between = before.slice(declared.index + declared[0].length);
     if (!new RegExp(String.raw`\b${escapeRegExp(name)}\s*\.\s*(?:${MUTATOR_PATTERN})\s*\(|\b${escapeRegExp(name)}\s*\[[^\]\n]+\]\s*=(?!=)`).test(between)) continue;
     warn(match.index, property, tags,
-      `${name} is the array ${receiver}.${property} already holds and is changed in place before being assigned back; that assignment is ignored since Lyra 30 (${describe(tags, property)}). Copy it first (const ${name} = [...${receiver}.${property}]). ${acknowledgement(property)}`);
+      `${name} is the array ${receiver}.${property} already holds and is changed in place before being assigned back; that assignment is ignored (${describe(tags, property)}). Copy it first (const ${name} = [...${receiver}.${property}]). ${acknowledgement(property)}`);
   }
 
   analyzeMapCenter(source, text, file, warnings);

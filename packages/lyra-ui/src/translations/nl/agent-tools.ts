@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Regel {line}',
   terminalOutputTruncated: 'Een deel van de uitvoer is weggelaten omdat het de groottelimiet overschreed.',
   schemaViewerIssueError: 'Fout:',
-  schemaViewerIssueWarning: 'Waarschuwing:',
-  schemaViewerIssueInfo: 'Opmerking:',
   schemaViewerAnyValue: 'Elke waarde toegestaan',
   schemaViewerNoValue: 'Geen waarde toegestaan',
   schemaViewerDepthLimit: 'Geneste schema’s voorbij diepte {depth} worden niet weergegeven: {names}',

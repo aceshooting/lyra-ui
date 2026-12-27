@@ -396,3 +396,8 @@ test('all.js and ssr/all.js re-export the package root, so its retired and depre
     for (const silent of [`import '${from}';`, `await import('${from}');`, `import { LyraButton } from '${from}';`]) assert.deepEqual(codes(silent), [], silent);
   }
 });
+
+test('a removed part is reported at its own place in a selector that names several parts', () => {
+  const result = migrateText('lr-log-viewer::part(arrow row) { color: red; }', checkedV26(), { file: 'a.css', origin: 'lyra-v38' });
+  assert.deepEqual(result.warnings.filter((warning) => warning.upstreamMember === 'row').map((warning) => [warning.line, warning.column]), [[1, 27]]);
+});

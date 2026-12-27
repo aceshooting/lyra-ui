@@ -21,7 +21,7 @@ function openableEditor() {
     currentSnapshot: { status: 'ready', revision: activeRevision, dirty: false, selection: { kind: 'caret', version: 1 } },
   });
   stub('reportError', (code: DocxRefusalCode) => { reported.push(code); });
-  return { i, liveSession, reported, disposed: () => disposed };
+  return { i, stub, liveSession, reported, disposed: () => disposed };
 }
 
 test('newDocument and open refuse invalid signals and hostile options without destroying a ready document', async () => {
@@ -314,4 +314,26 @@ test('blank aria-label falls back to localized editor label, error banners have 
   i['filename'] = 'report.docx';
   const rendered = JSON.stringify(i.render());
   assert.equal(rendered.includes('<bdi>'), true, 'non-empty filename is wrapped in <bdi>');
+});
+
+test('a file requested by an lr-before-open listener is not replaced by the request that asked', async () => {
+  const h = openableEditor();
+  h.stub('hasUnsavedContent', () => true);
+  h.stub('emit', () => { h.i.sourceReadSequence++; return { defaultPrevented: false }; });
+  const newer = h.i.sourceReadSequence + 1;
+  const result = await (h.i['open'] as (input: unknown) => Promise<DocxResult<DocxRevision>>).call(h.i, new Uint8Array([1, 2]));
+  assert.deepEqual(result, { ok: false, code: 'aborted' });
+  assert.equal(h.i.sourceReadSequence, newer, 'the newer request still owns the source');
+  assert.equal(h.i.session, h.liveSession);
+});
+
+test('readonly and the locale are read when a document is opened, not after the editor code loaded', () => {
+  const { i, stub } = editor({ mount: {}, controllers: { ensureToolbar: () => new Promise(() => {}) } });
+  stub('disposeSession', () => {});
+  const read: string[] = [];
+  for (const [name, state] of [['readonly', true], ['effectiveLocale', 'de']] as const) {
+    Object.defineProperty(i, name, { configurable: true, get() { read.push(name); return state; } });
+  }
+  void (i['load'] as (source: unknown, filename: string) => Promise<unknown>).call(i, { kind: 'blank' }, '');
+  assert.deepEqual(read, ['readonly', 'effectiveLocale']);
 });

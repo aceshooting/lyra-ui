@@ -73,6 +73,19 @@ it('does not call a loader when the precommit request is vetoed', async () => {
   expect(el.value).to.equal('en');
 });
 
+it('stays on the current language when it is chosen while another one loads', async () => {
+  const el = await create();
+  const french = pending();
+  el.localeLoader = () => french.promise;
+  pick(el, 'fr');
+  await Promise.resolve();
+  pick(el, 'en');
+  french.resolve();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  expect(el.value).to.equal('en');
+  expect(getLyraLocale()).to.equal('en');
+});
+
 it('keeps the latest request when imports finish out of order', async () => {
   const el = await create();
   const french = pending();

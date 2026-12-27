@@ -71,6 +71,10 @@ export interface PdfPages {
   readonly loadState: PdfLoadState;
   currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined;
   locale(): string;
+  /** Changes when the reader or the application moves to a page, never through a jump or a search. */
+  pageRevision(): number;
+  /** Shows a page for a jump or a search; resolves whether it mounted. */
+  showPage(page: number): Promise<boolean>;
   readonly canvases: Map<number, HTMLCanvasElement>;
   readonly layers: Map<number, HTMLElement>;
   readonly ready: Map<number, Promise<void>>;

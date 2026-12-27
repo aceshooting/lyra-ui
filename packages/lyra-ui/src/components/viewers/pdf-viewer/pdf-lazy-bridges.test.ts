@@ -62,6 +62,8 @@ async function createSearchHarness() {
     loadState,
     currentDocument: () => loadState,
     locale: () => 'en',
+    pageRevision: () => 0,
+    showPage: async () => true,
   };
   const state = new ViewerSearchState<PdfSearchMatch[]>(() => [], () => {}, () => {});
   let bridge!: PdfSearchBridge;
@@ -71,7 +73,6 @@ async function createSearchHarness() {
     activeHighlightId: null as string | null,
     updateComplete: Promise.resolve(true),
     getPageText: (pageNumber: number) => bridge.getPageText(pageNumber),
-    goToPage: async () => true,
   }) as PdfSearchBridgeHost & { highlights: readonly LyraHighlight[]; activeHighlightId: string | null };
   let mountedCallbacks = 0;
   bridge = new PdfSearchBridge(host, pages, state, () => {}, () => { mountedCallbacks++; });
@@ -232,6 +233,24 @@ describe('PDF lazy bridges', () => {
     third.bridge.textLayerReady(1);
     await waitUntil(() => third.bridge.searchController !== undefined);
     third.bridge.clearResources();
+  });
+
+  it('rejects a page text request when another document opened while the text code loaded', async () => {
+    let release!: (mod: typeof import('./pdf-search.js')) => void;
+    setPdfLazyBridgeLoadersForTest({ search: () => new Promise((resolve) => { release = resolve; }) });
+    const { pages, bridge } = await createSearchHarness();
+    let current: PdfLoadState = pages.loadState;
+    Object.defineProperty(pages, 'currentDocument', { value: () => (current.kind === 'ready' ? current : undefined) });
+    const request = bridge.getPageText(1).then(() => 'resolved', (error: Error) => error.name);
+    current = { kind: 'ready', doc: createMockDoc().doc, pageCount: 1 };
+    release(await import('./pdf-search.js'));
+    expect(await request).to.equal('AbortError');
+
+    current = { kind: 'idle' } as PdfLoadState;
+    setPdfLazyBridgeLoadersForTest();
+    const { pages: empty, bridge: unused } = await createSearchHarness();
+    Object.defineProperty(empty, 'currentDocument', { value: () => undefined });
+    expect(await unused.getPageText(1).then(() => '', (error: Error) => error.message)).to.equal('No PDF document is loaded.');
   });
 
   it('drops a search that was cleared before the search code answered', async () => {

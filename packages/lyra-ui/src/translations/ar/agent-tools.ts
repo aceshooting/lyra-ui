@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'السطر {line}',
   terminalOutputTruncated: 'تم حذف جزء من المخرجات لأنه تجاوز حد الحجم.',
   schemaViewerIssueError: 'خطأ:',
-  schemaViewerIssueWarning: 'تحذير:',
-  schemaViewerIssueInfo: 'ملاحظة:',
   schemaViewerAnyValue: 'أي قيمة مسموح بها',
   schemaViewerNoValue: 'لا يُسمح بأي قيمة',
   schemaViewerDepthLimit: 'لا تظهر المخططات المتداخلة بعد العمق {depth}: {names}',

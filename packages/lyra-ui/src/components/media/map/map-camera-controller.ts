@@ -145,7 +145,7 @@ export class MapCameraController {
         );
       }
       const connection = session.connection;
-      session.trackUiLoad(session.view.lazyPart('canvas-target', canvasTargetPromise).then(mod => {
+      session.trackUiLoad(session.view.lazyPart('canvas-target', canvasTargetPromise, () => host.canvasTarget !== undefined).then(mod => {
         if (mod && host.isConnected && session.connection === connection) this.syncCanvasAllocation();
       }));
       return;
@@ -461,7 +461,15 @@ export class MapCameraController {
   /** Defer commands until pending center and zoom assignments reach the peer, or they would undo the
    * newer command. */
   #deferUntilSettled(run: () => void): boolean {
-    if (!this.updatePending) return false;
+    if (!this.updatePending) {
+      if (this.deferredWork.length === 0) return false;
+      // The assignments have reached the peer, but the queue still waits, for example for optional code
+      // of the same update. It runs now, so an older command cannot land on top of this one.
+      if (!this.session.updating) {
+        this.#runDeferred(this.deferredWork);
+        return false;
+      }
+    }
     // A disconnect retires the queue, and a `center`/`zoom` assigned after the call is the newer
     // intent, exactly as for a command queued before construction.
     const epoch = this.deferredEpoch, revision = this.authoredRevision;
@@ -471,13 +479,16 @@ export class MapCameraController {
     if (this.deferredWork.length === 1) {
       const batch = this.deferredWork;
       // A rejected update still drains, so the queue (and `cameraSessionReady()`) never wedges.
-      const drain = (): void => {
-        if (this.deferredWork === batch) this.deferredWork = [];
-        for (const task of batch) task();
-      };
+      const drain = (): void => { this.#runDeferred(batch); };
       void this.host.updateComplete.then(drain, drain);
     }
     return true;
+  }
+
+  #runDeferred(batch: Array<() => void>): void {
+    if (this.deferredWork !== batch) return;
+    this.deferredWork = [];
+    for (const task of batch) task();
   }
 
   runCommand(kind: MapCommandKind, options: LyraMapCameraOptions): boolean {

@@ -443,7 +443,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {',
-        'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};'
+        'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;this._modularStyleIntent=(this._modularStyleIntent??0)+1;this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};'
       );
       code = replace(
         code,
@@ -464,7 +464,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
             if(!state||this.style!==target||this._removed)return;
             if(prevMeta){this._styleUrl=nextUrl;this._localIdeographFontFamily=nextFont;}
             this._commitStyle(state,{...options,transformStyle:undefined,modularPrepared:true});
-        }catch(error){if(!isAbortError(error))this.fire(new ErrorEvent(ensureError(error)));}})();return this;
+        }catch(error){if(!controller.signal.aborted&&!isAbortError(error))this.fire(new ErrorEvent(ensureError(error)));}})();return this;
     }
     _commitStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {`
       );
@@ -502,6 +502,24 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
         'async _diffStyle(style: StyleSpecification | string, options?: StyleSwapOptions & StyleOptions): Promise<void> {',
         'async _diffStyle(style: StyleSpecification | string, options?: StyleSwapOptions & StyleOptions): Promise<void> {\n        const prevMeta=this._modularPendingMeta;this._modularPendingMeta=undefined;\n        const nextUrl=this._styleUrl,nextFont=this._localIdeographFontFamily;\n        if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}'
       );
+      // A request that a newer setStyle() replaced clears only its own slot, never the newer request,
+      // and stops after every step it waited for.
+      const releaseDiff = 'if(this._diffStyleRequest===abortController)this._diffStyleRequest=null;';
+      code = replace(
+        code,
+        'if (abortController.signal.aborted) {\n                    this._diffStyleRequest = null;\n                    return;',
+        'if (abortController.signal.aborted) {\n                    return;'
+      );
+      code = replace(
+        code,
+        '                this._diffStyleRequest = null;\n                this._updateDiff(response.data, options);',
+        `                if(abortController.signal.aborted)return;\n                ${releaseDiff}\n                this._updateDiff(response.data, options);`
+      );
+      code = replace(
+        code,
+        '                this._diffStyleRequest = null;\n                if (!isAbortError(error)) {',
+        `                ${releaseDiff}\n                if (!abortController.signal.aborted && !isAbortError(error)) {`
+      );
       code = replace(
         code,
         'this._updateDiff(response.data, options);',
@@ -515,7 +533,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         '_updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): void {',
-        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style,diffMeta=this._modularDiffMeta;this._modularDiffMeta=undefined;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
+        'async _updateDiff(style: StyleSpecification, options?: StyleSwapOptions & StyleOptions): Promise<void> { const targetStyle=this.style,intent=this._modularStyleIntent,diffMeta=this._modularDiffMeta;this._modularDiffMeta=undefined;\n        if(options?.transformStyle){const transform=options.transformStyle;let called=false,result;options={...options,transformStyle:(previous,next)=>{if(!called){result=transform(previous,next);called=true;}return result;}};}'
       );
       code = replace(
         code,
@@ -525,7 +543,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         '        } catch (e) {\n            warnOnce(\n                `Unable to perform style diff:',
-        '        } catch (e) {\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
+        '        } catch (e) {\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            // Rebuilding would abort the request of a newer setStyle().\n            if(this._modularStyleIntent!==intent)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
       );
     }
     if (rel === 'tile/tile.ts') {

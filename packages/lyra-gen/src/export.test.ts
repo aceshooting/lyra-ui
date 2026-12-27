@@ -136,7 +136,7 @@ test('a role that always sets extra properties exports them, or says what the ho
   const { isLiteralAdapter } = await import('./literal-adapter.js');
   const overlay = dashboardCatalog();
   const adapted = Object.entries(overlay.components).filter(([, component]) => isLiteralAdapter(component.prepareProperties));
-  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'comment-thread', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'period-picker', 'rating', 'stream-status']);
+  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'comment-thread', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'period-picker', 'rating', 'stream-status', 'tree-select']);
   const mapping = (without?: string): DashboardExportPolicy['components'] => Object.fromEntries(Object.entries(overlay.components).map(([role, component]) => [role, {
     tag: component.tag, ...(component.tag.startsWith('lr-') ? { import: `@aceshooting/lyra-ui/components/${component.tag}.js` } : {}),
     properties: [...Object.keys(component.properties), ...(component.hostProperties ?? [])].filter(name => name !== without),
@@ -447,7 +447,7 @@ test('a name that a component takes from its panel is exported, unless the polic
   const result = exportLyraTemplate(nested, inherits, createCatalogExportPolicy(inherits));
   assert.ok(result.ok, JSON.stringify(result.diagnostics));
   assert.match(result.value.code, /<lr-heatmap[^>]*\.label=\$\{"Load"\}/u);
-  const withheld = exportLyraTemplate(nested, { ...inherits, components: { ...inherits.components, panel: { ...inherits.components['panel']!, accessibleName: { properties: ['heading'] } } } }, createCatalogExportPolicy(inherits, { allowProperty: (_node, name) => name !== 'heading' }));
+  const withheld = exportLyraTemplate(nested, { ...inherits, components: { ...inherits.components, panel: { ...inherits.components['panel']!, accessibleName: { required: true, properties: ['heading'] } } } }, createCatalogExportPolicy(inherits, { allowProperty: (_node, name) => name !== 'heading' }));
   assert.equal(withheld.ok, false);
   assert.ok(!JSON.stringify(withheld).includes('Load'));
 });

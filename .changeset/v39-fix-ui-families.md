@@ -29,3 +29,15 @@
 - `lr-trace-tree`: colour and indent tokens set through a part work again.
 - `lr-voice-picker`: a value that an `lr-preview-change` listener sets while another value is being written stays.
 - `lr-model-select` and `lr-voice-picker`: without a highlighted option there is no empty `aria-activedescendant` attribute.
+- A press outside a popover, select, dropdown or other popup that is open above a dialog, sheet, drawer, command palette or lightbox closes only the popup. Before, it also closed the surface below. Press again to close that one.
+- `lr-dialog`, `lr-drawer`: when they close above an `lr-sheet` or a native modal dialog, that surface takes focus, clicks and Escape again at once, not only after the exit animation.
+- `lr-dialog`, `lr-drawer`, `lr-lightbox`: when an `lr-show` listener removes them from the page, they stay closed and are not open when they come back.
+- `lr-dialog`, `lr-drawer`, `lr-sheet`, `lr-lightbox`, `lr-command-palette`, `lr-action-bar`, `lr-alert`: when an `lr-hide` listener opens them again, the old close reports nothing more, also when the listener closes them again or the overlay had been removed from the page.
+- `lr-flow-canvas` with `nodes-draggable` and `lr-dashboard-grid` with `cells-draggable`: a click on a label, a Lyra checkbox or switch, or an element with a click listener inside a card works. A drag starts after 4 pixels of movement in the canvas.
+- `lr-sheet`: a `label` of only spaces no longer leaves the dialog without a name, and close snap points such as 50.1 % and 50.4 % have their own slider value and announcement.
+- `lr-tab-group`: when an `lr-tab-group-select-request` listener removes or renames the requested tab, the current panel stays. Before, the group reported `lr-tab-hide` for it.
+- `lr-filter-bar` and other components that load parts on demand: `updateComplete` waits only for parts that this element contains, not for those of another instance.
+- `lr-known-date`, `lr-json-viewer`: an arrow key or Backspace that the page or an input method has already taken no longer moves the focus.
+- `lr-icon`: when its loading code cannot be downloaded, a named icon announces the error, as it does for a failed file.
+- `lr-relative-time`: with `sync`, it shows the current phrase at once when it returns to the page.
+- `lr-tab-group`, `lr-page`, `lr-responsive-panel`: a breakpoint in only `rem` or only `em` no longer rebuilds its observer on every update.

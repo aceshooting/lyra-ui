@@ -201,7 +201,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.withoutChart && this.activeMetric && this.normalizedRuns.length > 0) {
-      this.lazyParts.children('agent-eval-dashboard');
+      void this.lazyParts.children('agent-eval-dashboard');
     }
   }
   private slicedFor?: { source: readonly AgentEvaluationDashboardRun[]; limit: number; runs: AgentEvaluationDashboardRun[] };

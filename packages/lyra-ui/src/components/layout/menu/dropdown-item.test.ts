@@ -198,6 +198,8 @@ describe('<lr-dropdown-item>', () => {
       >
     `);
     await expect(menu).to.be.accessible();
+    const row = menu.querySelector('lr-dropdown-item')!;
+    await expect(row).to.be.accessible();
   });
 
   it('inherits decorative display-slot isolation without losing its host label or action', async () => {

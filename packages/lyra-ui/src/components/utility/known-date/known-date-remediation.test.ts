@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-known-date.js';
 import type { LyraKnownDate } from '../../lr-known-date.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
 function descriptionIds(owner: HTMLElement): string[] {
@@ -209,4 +210,35 @@ describe('lr-known-date validity presentation, composition and lifecycle boundar
     expect(box.width).to.be.at.most(1);
     expect(box.height).to.be.at.most(1);
   });
+});
+
+it('leaves a key alone that the page or an input method has taken', async () => {
+  const el = await fixture<LyraKnownDate>(html`<lr-known-date locale="en-GB" value="2007-03-27"></lr-known-date>`);
+  const month = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-field="month"]')!;
+  const press = (key: string, init: KeyboardEventInit = {}): boolean => {
+    month.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init }));
+    return el.shadowRoot!.activeElement === month;
+  };
+  await focusByKeyboard(month);
+  month.setSelectionRange(0, 0);
+  expect(press('ArrowLeft', { isComposing: true }), 'composition').to.equal(true);
+  const claim = (event: Event): void => { event.preventDefault(); };
+  document.addEventListener('keydown', claim, true);
+  try {
+    expect(press('ArrowLeft'), 'a key the page has taken').to.equal(true);
+  } finally {
+    document.removeEventListener('keydown', claim, true);
+  }
+  expect(press('ArrowLeft'), 'the ordinary key still moves').to.equal(false);
+});
+
+it('shows slotted error text instead of the browser message', async () => {
+  const el = await fixture<LyraKnownDate>(html`<lr-known-date required><span slot="error">Year must match your passport</span></lr-known-date>`);
+  el.reportValidity();
+  await el.updateComplete;
+  const error = el.shadowRoot!.querySelector('[part="error"]')!;
+  expect(el.validationMessage).to.not.equal('');
+  expect(error.textContent!.trim()).to.equal('');
+  expect(error.hasAttribute('hidden')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('input[data-field="month"]')!.getAttribute('aria-invalid')).to.equal('true');
 });

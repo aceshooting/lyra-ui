@@ -4,6 +4,7 @@ import { nextId } from './a11y.js';
 import { OwnedTimeout } from './owned-timer.js';
 import { authoredOverlayInert } from './overlay-manager.js';
 import { composedContains } from './composed-tree.js';
+import { nativePopoverSupported } from './native-popover.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
 import { localNameOf, matchesOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
 
@@ -29,6 +30,8 @@ export class NativeModalCarrier {
   private readonly helperSlot = nextId('native-modal-content');
   private helperMountElement?: HTMLElement;
   private inheritedInert = false;
+  private exiting = false;
+  private inertBeforeExit = false;
   private predecessorDocument?: Document;
   private predecessors?: WeakSet<HTMLDialogElement>;
   private predecessorObserver?: MutationObserver;
@@ -93,6 +96,7 @@ export class NativeModalCarrier {
    * Returns false only when the owner should use its ordinary non-carrier presentation. */
   show(): boolean {
     const carrier = this.element;
+    this.endExit();
     if (!this.requested || !carrier || !this.host.isConnected) {
       this.stopRecovery();
       this.host.removeAttribute('data-native-modal-active');
@@ -144,8 +148,46 @@ export class NativeModalCarrier {
     return true;
   }
 
+  /** Ends native modality for the length of an exit animation, so that the page and the modal below
+   *  take focus, clicks and Escape again at once. The surface stays painted above them. */
+  beginExit(): void {
+    const carrier = this.element;
+    if (!carrier?.matches(':modal')) return;
+    this.stopRecovery();
+    this.releaseContext?.();
+    this.releaseContext = undefined;
+    carrier.close();
+    this.exiting = true;
+    this.inertBeforeExit = carrier.inert && !this.inheritedInert;
+    this.inheritedInert = false;
+    carrier.inert = true;
+    carrier.setAttribute('data-exiting', '');
+    if (nativePopoverSupported()) {
+      carrier.setAttribute('popover', 'manual');
+      try {
+        carrier.showPopover();
+        return;
+      } catch {
+        carrier.removeAttribute('popover');
+      }
+    }
+    // Without a popover the surface can be painted below the modal it covered, but it still fades.
+    carrier.show();
+  }
+
+  private endExit(): void {
+    const carrier = this.element;
+    if (!this.exiting || !carrier) return;
+    this.exiting = false;
+    // Removing the attribute also ends the popover.
+    carrier.removeAttribute('popover');
+    carrier.removeAttribute('data-exiting');
+    carrier.inert = this.inertBeforeExit;
+  }
+
   /** Call after any exit animation, and on disconnect. This leaves the render mode intact. */
   hide(): void {
+    this.endExit();
     this.stopRecovery();
     this.host.removeAttribute('data-native-modal-active');
     this.releaseContext?.();

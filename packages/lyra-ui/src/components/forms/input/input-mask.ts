@@ -128,6 +128,12 @@ export function projectCaretAfterFormat(
   if (clampedCaret === 0 || formattedText.length === 0) return 0;
   const targetLogicalLength = toLogical(editedText.slice(0, clampedCaret)).length;
   if (targetLogicalLength === 0) return 0;
+  // Typing or pasting at the end is the common case: the caret is near the end of the result too.
+  if (clampedCaret === editedText.length) {
+    let end = formattedText.length;
+    while (end > prefixLength + 1 && toLogical(formattedText.slice(0, end - 1)).length >= targetLogicalLength) end -= 1;
+    return end;
+  }
   for (let index = prefixLength + 1; index <= formattedText.length; index += 1) {
     if (toLogical(formattedText.slice(0, index)).length >= targetLogicalLength) {
       return index;

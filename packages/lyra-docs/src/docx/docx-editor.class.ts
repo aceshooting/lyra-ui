@@ -667,6 +667,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const priorSession = this.session;
     const priorSnapshot = this.currentSnapshot;
     const priorMount = this.mount;
+    const sequence = this.sourceReadSequence;
     const event = this.emit('lr-before-open', {
       kind,
       currentRevision: this.currentSnapshot?.revision ?? null,
@@ -675,6 +676,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (!this.isConnected || this.mount !== priorMount) return refused('destroyed');
     if (this.session !== priorSession || this.currentSnapshot !== priorSnapshot || this.openInProgress)
       return refused('busy');
+    // A listener asked for another file, which is still being read: the newer request wins.
+    if (this.sourceReadSequence !== sequence) return refused('aborted');
     return { ok: true, value: undefined };
   }
 
@@ -707,6 +710,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.currentSnapshot = null;
     this.filename = '';
     const sequence = this.sourceReadSequence, mount = this.mount;
+    // As they are for this request; a change while the editor code loads is for the next document.
+    const readOnly = this.readonly, locale = this.effectiveLocale;
     let createDocxSession: typeof import('./create-session.js').createDocxSession;
     try {
       const [sessionMod, paintMod, , controlsLoaded] = await Promise.all([
@@ -737,8 +742,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     }
     const created = createDocxSession({
       mount: this.mount,
-      readOnly: this.readonly,
-      locale: this.effectiveLocale,
+      readOnly,
+      locale,
     });
     if (!created.ok) {
       this.openInProgress = false;

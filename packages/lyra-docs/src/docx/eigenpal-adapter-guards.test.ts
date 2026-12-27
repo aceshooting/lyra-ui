@@ -567,7 +567,8 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     const fragPaste = makeClipboardEvent('paste', { 'text/plain': 'frag', 'text/html': fragHtml });
     h.child.dispatchEvent(fragPaste);
     assert.equal(fragPaste.defaultPrevented, true);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(port.pendingInput!(), 'a save can wait for the paste');
+    while (port.pendingInput!()) await port.pendingInput!();
     assert.equal(pasted.length, 4);
 
     // A dropped fragment is inserted at its drop point too, after the async admission.

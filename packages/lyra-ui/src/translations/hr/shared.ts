@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Skriveno: {label}',
   jumpToLatest: 'Idi na najnovije',
   schemaViewerIssueLimit: 'Prikazuje se samo prvih {count} problema s provjerom valjanosti.',
+  schemaViewerIssueWarning: 'Upozorenje:',
+  schemaViewerIssueInfo: 'Napomena:',
   toolParamBooleanUnset: 'Nije postavljeno',
   loadMore: 'Učitaj više',
   viewerSearchMatchCount: {

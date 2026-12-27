@@ -217,7 +217,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.resumeFocused = shadowFocusTarget(this)?.getAttribute('part') === 'resume';
+    this.resumeFocused = Boolean(shadowFocusTarget(this)?.classList.contains('resume'));
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -247,7 +247,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
     }
 
     this.onPhaseChanged(previous, current);
-    if (this.resumeFocused && !this.renderRoot.querySelector('[part="resume"]')) {
+    if (this.resumeFocused && !this.renderRoot.querySelector('.resume')) {
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
     }
   }
@@ -410,7 +410,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
             </div>`
           : nothing}
         ${this.phase === 'interrupted' && this.resumable
-          ? html`<lr-button .strings=${this.strings} part="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
+          ? html`<lr-button .strings=${this.strings} class="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
               @click=${this.requestResume}>${this.localize('streamResume')}</lr-button>`
           : nothing}
         <div part="actions" ?hidden=${!this.slots.has('actions')}>

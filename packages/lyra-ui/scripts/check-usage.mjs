@@ -550,6 +550,19 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   }
 
   const pkg = readJsonIfExists(join(packageRoot, 'package.json'));
+  for (const specifier of Object.keys(pkg?.exports ?? {})) {
+    const family = /^\.\/components\/([a-z][a-z-]*)$/u.exec(specifier)?.[1];
+    if (!family) continue;
+    // A family entry registers what its barrel re-exports, which is not every tag of the directory.
+    const barrel = [join(packageRoot, 'dist', 'components', family, 'index.js'), join(packageRoot, 'src', 'components', family, 'index.ts')].find(existsSync);
+    if (!barrel) continue;
+    const registers = new Set();
+    for (const [, entry, name] of readFileSync(barrel, 'utf8').matchAll(/\bfrom\s*['"](?:\.\.\/(lr-[a-z0-9-]+)|\.\/[a-z0-9-]+\/([a-z0-9-]+)-register)\.js['"]/gu)) {
+      const tag = entry ?? `lr-${name}`;
+      for (const registered of specifierRegisters.get(`components/${tag}`) ?? [tag]) registers.add(registered);
+    }
+    specifierRegisters.set(`components/${family}`, [...registers]);
+  }
   const optionalPeers = new Set(
     Object.entries(pkg?.peerDependenciesMeta ?? {})
       .filter(([, meta]) => meta?.optional)
@@ -1023,15 +1036,20 @@ function extractRuntimeModuleSpecifiers(content) {
 function collectRegisteredTagsFromSource(text, file, catalog) {
   const content = blankCommentsPreservingMarkup(text, file);
   const covered = new Set();
-  let coversAll = false;
+  // Whole packages whose elements this source registers. Only the CDN build brings the companions.
+  const coveredPackages = new Set();
+  const coverUi = () => coveredPackages.add('@aceshooting/lyra-ui');
+  const coverAll = () => coveredPackages.add('*');
 
   const handleSpecifier = (specifier) => {
-    if (/^@aceshooting\/lyra-ui\/(?:all|autoloader|autoloader-cdn)(?:\.js)?$/u.test(specifier)) {
-      coversAll = true;
+    if (/^@aceshooting\/lyra-ui\/(?:all|autoloader-cdn)(?:\.js)?$/u.test(specifier)) {
+      coverUi();
       return;
     }
+    // The plain autoloader does nothing until it is started; see startsAutoloader().
+    if (/^@aceshooting\/lyra-ui\/autoloader(?:\.js)?$/u.test(specifier)) return;
     if (/^@aceshooting\/lyra-cdn(?:\/|$)/u.test(specifier)) {
-      coversAll = true;
+      coverAll();
       return;
     }
     const lyraMatch = /^@aceshooting\/lyra-ui\/(.+)$/u.exec(specifier);
@@ -1056,11 +1074,26 @@ function collectRegisteredTagsFromSource(text, file, catalog) {
     handleSpecifier(specifier);
   }
   for (const match of content.matchAll(/<script\b[^>]*\bsrc\s*=\s*(['"])([^'"]+)\1/giu)) {
-    if (/lyra-ui|lyra-cdn|autoloader/iu.test(match[2])) coversAll = true;
+    const source = match[2];
+    const single = /\/components\/(lr-[a-z0-9-]+)\.js(?:[?#]|$)/iu.exec(source)?.[1];
+    if (single) handleSpecifier(`@aceshooting/lyra-ui/components/${single.toLowerCase()}.js`);
+    else if (/\/autoloader\.js(?:[?#]|$)/iu.test(source)) continue;
+    else if (/lyra-cdn|lyra-ui\.loader/iu.test(source)) coverAll();
+    else if (/lyra-ui|autoloader/iu.test(source)) coverUi();
   }
-  if (/\bstartLyraAutoloader\s*\(/u.test(content)) coversAll = true;
+  if (startsAutoloader(content)) coverUi();
 
-  return { covered, coversAll };
+  return { covered, coveredPackages };
+}
+
+/** Whether a source takes `start` or `discover` from the autoloader, or its whole namespace. */
+function startsAutoloader(content) {
+  const specifier = String.raw`(?<quote>['"])@aceshooting\/lyra-ui\/autoloader(?:\.js)?\k<quote>`;
+  if (new RegExp(String.raw`\b(?:import|require)\s*\(\s*${specifier}\s*\)`, 'u').test(content)) return true;
+  for (const match of content.matchAll(new RegExp(String.raw`\b(?:import|export)\s+(?!type\b)([^;'"]*?)\bfrom\s*${specifier}`, 'gu'))) {
+    if (/\*|(?<!\btype\s+)\b(?:start|discover)\b/u.test(match[1])) return true;
+  }
+  return false;
 }
 
 function findNearestPackageJson(startDir) {
@@ -1105,7 +1138,7 @@ export function checkUsage(targets, options = {}) {
   const advisories = [];
   const firstTagOccurrence = new Map();
   const registeredTags = new Set();
-  let hasGlobalRegistration = false;
+  const registeredPackages = new Set();
 
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
@@ -1115,7 +1148,7 @@ export function checkUsage(targets, options = {}) {
 
     if (checkImports) {
       const imports = collectRegisteredTagsFromSource(text, file, catalog);
-      if (imports.coversAll) hasGlobalRegistration = true;
+      for (const name of imports.coveredPackages) registeredPackages.add(name);
       for (const tag of imports.covered) registeredTags.add(tag);
     }
 
@@ -1254,9 +1287,9 @@ export function checkUsage(targets, options = {}) {
     }
   }
 
-  if (checkImports && !hasGlobalRegistration) {
+  if (checkImports && !registeredPackages.has('*')) {
     for (const [tag, location] of firstTagOccurrence) {
-      if (registeredTags.has(tag)) continue;
+      if (registeredTags.has(tag) || registeredPackages.has(location.ownerPackage)) continue;
       const hint = location.ownerPackage === '@aceshooting/lyra-ui'
         ? `import '@aceshooting/lyra-ui/components/${tag}.js';`
         : location.importHint ?? `import '${location.ownerPackage}';`;

@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line}-qator',
   terminalOutputTruncated: 'Hajm chegarasidan oshgani uchun chiqishning bir qismi tashlab ketildi.',
   schemaViewerIssueError: 'Xato:',
-  schemaViewerIssueWarning: 'Ogohlantirish:',
-  schemaViewerIssueInfo: 'Eslatma:',
   schemaViewerAnyValue: 'Istalgan qiymatga ruxsat beriladi',
   schemaViewerNoValue: 'Hech qanday qiymatga ruxsat berilmaydi',
   schemaViewerDepthLimit: '{depth} chuqurlikdan keyingi ichki sxemalar koʻrsatilmaydi: {names}',

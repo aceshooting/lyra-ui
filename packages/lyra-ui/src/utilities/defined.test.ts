@@ -16,6 +16,12 @@ describe('allDefined', () => {
     expect(resolved).to.equal(true);
   });
 
+  it('does not wait for an SVG element with the name of a component', async () => {
+    const root = await fixture<HTMLElement>(html`<div></div>`);
+    root.append(document.createElementNS('http://www.w3.org/2000/svg', 'lr-never-an-element'), document.createElementNS('http://www.w3.org/2000/svg', 'lr-barcode-scanner'));
+    await allDefined(root);
+  });
+
   it('traverses open shadow roots and honors their scoped registry when present', async () => {
     const host = await fixture<HTMLElement>(html`<div></div>`);
     const shadow = host.attachShadow({ mode: 'open' });

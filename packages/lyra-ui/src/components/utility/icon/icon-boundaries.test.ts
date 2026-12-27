@@ -3,6 +3,7 @@ import { registerIconLibrary, unregisterIconLibrary } from './icon-library.js';
 import type { IconRemoteHost } from './icon-remote-runtime.js';
 import { __clearIconResourceCacheForTesting } from './icon-resource.js';
 import { __setIconChunkLoadersForTesting, LyraIcon } from './icon.class.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-icon.js';
 
 type RemoteRuntimeModule = typeof import('./icon-remote-runtime.js');
@@ -257,4 +258,26 @@ describe('lr-icon boundary guards and remote runtime failures', () => {
       staleIcon.remove();
     }
   });
+});
+
+it('announces a failed remote runtime once for a named visible icon only', async () => {
+  const icons = ['Alert', '', 'Gone'].map((label) => {
+    const icon = document.createElement('lr-probe-icon-boundary') as ProbeIcon;
+    icon.setLoader(() => Promise.reject(new Error('chunk failed')));
+    icon.strings = { iconLoadError: `Failed ${label || 'unnamed'}` };
+    icon.label = label;
+    icon.src = 'https://icons.test/runtime.svg';
+    return icon;
+  });
+  document.body.append(...icons);
+  const spoken = (): string[] => sinkTexts('assertive').filter((text) => text.startsWith('Failed '));
+  try {
+    await oneEvent(icons[2]!, 'lr-error');
+    icons[2]!.remove();
+    await waitUntil(() => spoken().length > 0, 'the failure is announced');
+    await aTimeout(200);
+    expect(spoken()).to.deep.equal(['Failed Alert']);
+  } finally {
+    for (const icon of icons) icon.remove();
+  }
 });

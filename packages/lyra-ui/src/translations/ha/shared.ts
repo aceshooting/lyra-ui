@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'An ɓoye {label}',
   jumpToLatest: 'Je zuwa na baya-bayan nan',
   schemaViewerIssueLimit: 'Ana nuna matsalolin tabbatarwa {count} na farko kawai.',
+  schemaViewerIssueWarning: 'Gargaɗi:',
+  schemaViewerIssueInfo: 'Bayani:',
   toolParamBooleanUnset: 'Ba a saita ba',
   loadMore: 'Loda ƙari',
   viewerSearchMatchCount: {

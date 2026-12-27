@@ -226,6 +226,18 @@ describe('lr-map external data layers and labels: footprint, source', () => {
     expect(element.shadowRoot?.querySelector('[part="error"]')?.textContent).to.include('Labels unavailable');
   });
 
+  it('fails initialization when the only glyph provider of a requested label has a refused address', async () => {
+    expectDevWarning('lyra-map-style-glyphs');
+    const { element, peer } = await mount(el => {
+      el.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, glyphs: 'fonts://local/{fontstack}/{range}.pbf' };
+      el.dataLayers = [{ sourceId: 'points', geojson: POINTS, label: { field: 'name' } }];
+    });
+    peer.ready = true; peer.fire('load');
+    await waitUntil(() => element.map === undefined); await element.updateComplete;
+    expect(peer.layers.size).to.equal(0);
+    expect(element.shadowRoot?.querySelector('[part="error"]') !== null).to.equal(true);
+  });
+
   for (const [name, declaration] of [
     ['URL shorthand', '/fonts/test.ttf'],
     ['font face array', [{ url: '/fonts/test.ttf' }]],

@@ -206,7 +206,6 @@ test('shadow live-region policy requires nested skeletons to disable their host 
 test('unsafe Intl locale policy accepts only a proven safe boundary', () => {
   for (const expression of [
     'this.effectiveLocale',
-    'this.effectiveIntlLocale',
     'resolveIntlLocale(authorLocale)',
     '(this.effectiveLocale)',
     'this.effectiveLocale || undefined',

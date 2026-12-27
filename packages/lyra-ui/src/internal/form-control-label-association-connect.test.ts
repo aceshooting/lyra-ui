@@ -40,6 +40,14 @@ describe('external labels associated before the indexed observer loads', () => {
       expect(failedLoads).to.be.greaterThan(0);
       expect(isExternalLabelAssociationIndexed()).to.equal(false);
 
+      // A mutation that can give no control a label does not ask for the chunk again.
+      const failedBefore = failedLoads;
+      for (let index = 0; index < 3; index += 1) {
+        container.append(document.createElement('p'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      expect(failedLoads).to.equal(failedBefore);
+
       // Mutate a label-content attribute while the indexed chunk is still unloaded:
       // migrating the lean root must refresh active labelled subscriptions so it is never dropped.
       const marker = label.querySelector<HTMLSpanElement>('.marker')!;

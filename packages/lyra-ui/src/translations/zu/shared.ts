@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} kufihliwe',
   jumpToLatest: 'Yeqela kokwakamuva',
   schemaViewerIssueLimit: 'Kuboniswa kuphela izinkinga zokuqinisekisa eziyi-{count} zokuqala.',
+  schemaViewerIssueWarning: 'Isexwayiso:',
+  schemaViewerIssueInfo: 'Qaphela:',
   toolParamBooleanUnset: 'Akusethiwe',
   loadMore: 'Layisha okwengeziwe',
   viewerSearchMatchCount: {

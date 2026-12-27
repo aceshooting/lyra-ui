@@ -110,3 +110,33 @@ it('shows a failed source chunk with a retry button and settles pending lookups'
     'focus moves from the removed button to the navigator');
   await graph.updateComplete;
 });
+
+for (const action of ['page', 'size', 'none'] as const) {
+  it(`a reveal that waits for the source code yields to a later paging assignment (${action})`, async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    graphChunks.source = async () => { await held; return original.source(); };
+    const record = (index: number) => ({ key: `node:${index}`, order: index, value: { kind: 'node' as const, value: { id: String(index), label: `Node ${index}` } } });
+    const summary = { nodes: 4, edges: 0 };
+    const parent = await fixture<HTMLElement>(html`<div></div>`);
+    const graph = document.createElement('lr-graph');
+    graph.view = 'list';
+    graph.sourcePageSize = 1;
+    graph.graphSource = { revision: 1, records: { revision: 1,
+      query: async ({ pageNumber, pageSize }) => ({ rows: [0, 1, 2, 3].slice((pageNumber - 1) * pageSize, pageNumber * pageSize).map(record), total: 4, summary }),
+      lookup: async keys => keys.map(key => record(Number(key.slice(5)))), locate: async key => Number(key.slice(5)) },
+      scene: async () => ({ nodes: [], edges: [], total: summary, coverage: 'complete', worldBounds: null }) };
+    parent.append(graph);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const revealed = graph.revealSourceKey('node:3');
+    if (action === 'page') graph.sourcePageNumber = 2;
+    else if (action === 'size') graph.sourcePageSize = 2;
+    release();
+    expect(await revealed).to.equal(action === 'none');
+    const shown = action === 'none' ? 'node:3' : action === 'page' ? 'node:1' : 'node:0';
+    await waitUntil(() => graph.shadowRoot!.querySelector(`[data-source-key="${shown}"]`), 'the requested page is shown');
+    await graph.updateComplete;
+    expect(graph.sourcePageNumber).to.equal(action === 'none' ? 4 : action === 'page' ? 2 : 1);
+    expect(graph.shadowRoot!.activeElement?.getAttribute('data-source-key') ?? null).to.equal(action === 'none' ? 'node:3' : null);
+  });
+}

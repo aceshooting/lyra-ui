@@ -1095,7 +1095,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       return Promise.all([tokenPending, prefPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
-        else if (needsHydration) dropServerRender(this);
+        else if (needsHydration) {
+          // The markup is replaced, so what the visitor entered into it is read first.
+          if (this.shadowRoot) this.heldServerControls ??= serverControlsHook?.(this.shadowRoot);
+          dropServerRender(this);
+        }
         return super.scheduleUpdate();
       });
     }

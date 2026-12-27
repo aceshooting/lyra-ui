@@ -28,6 +28,7 @@ const mammothLoader = /* @__PURE__ */ createOptionalPeerLoader<MammothApi>({
   warning: '<lr-docx-viewer> could not load its optional mammoth peer.',
 });
 
+/** @internal */
 export async function loadMammothAndSanitizer(
   importMammoth?: () => Promise<unknown>,
   importDompurify?: () => Promise<unknown>,
@@ -49,10 +50,12 @@ export async function loadDocxDeps(): Promise<DocxDeps> {
   return resolvedDeps ?? deps;
 }
 
+/** @internal */
 export function getDocxDepsIfLoaded(): DocxDeps | undefined {
   return resolvedDeps;
 }
 
+/** @internal */
 export function clearDocxDepsCache(): void {
   cacheGeneration++;
   resolvedDeps = undefined;

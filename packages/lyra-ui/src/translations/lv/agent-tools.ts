@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Rinda {line}',
   terminalOutputTruncated: 'Daļa izvades tika izlaista, jo pārsniedza izmēra ierobežojumu.',
   schemaViewerIssueError: 'Kļūda:',
-  schemaViewerIssueWarning: 'Brīdinājums:',
-  schemaViewerIssueInfo: 'Piezīme:',
   schemaViewerAnyValue: 'Atļauta jebkura vērtība',
   schemaViewerNoValue: 'Neviena vērtība nav atļauta',
   schemaViewerDepthLimit: 'Ligzdotās shēmas dziļāk par {depth} netiek rādītas: {names}',

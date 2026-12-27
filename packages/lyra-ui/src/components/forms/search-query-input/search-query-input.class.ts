@@ -2,7 +2,7 @@ import type { PropertyValues, TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
   deferredPlaceReady,
@@ -29,7 +29,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
-import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
+import { isHandledOrComposingKey, isModifiedOrComposingKey } from '../../../internal/key-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -542,6 +542,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     if (changed.has('maxTokens') && !this.internalValueSync && super.value) {
       this.syncFromExternalValue(super.value);
     }
+    if (changed.has('value') || changed.has('maxTokens')) this.dropValueBeyondLimit();
     if ((this.effectiveDisabled || this.readonly) && this.popupOpen) {
       this.closePopup(false);
     }
@@ -663,6 +664,17 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this._tokens = parsed;
     this._committedTokens = split.committed;
     this.draft = split.draft;
+  }
+
+  /** Terms past `max-tokens` are neither shown nor searched, so the value does not submit them. Runs
+   *  with the update, after a `max-tokens` written in the same task. Not an edit: a pristine control
+   *  keeps following its default. */
+  private dropValueBeyondLimit(): void {
+    const max = this.resolvedMaxTokens;
+    if (this._tokens.length < max || parseSearchQuery(super.value, this._facets, max + 1).length <= max) return;
+    const { dirty } = this.captureLiveValueCheckpoint();
+    this.lastCommittedValue = serializeSearchQuery(this._tokens);
+    this.restoreLiveValueCheckpoint({ value: this.lastCommittedValue, dirty });
   }
 
   private recomputeTokensFromParts(): void {
@@ -824,6 +836,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   private removeCommittedToken(index: number, focusTarget: 'input' | 'adjacent'): void {
     if (isLiveDisabled(this) || this.readonly) return;
     if (index < 0 || index >= this._committedTokens.length) return;
+    const keepsFocus = captureFocusContinuity(this);
     const removed = this._committedTokens[index]!;
     const next = [
       ...this._committedTokens.slice(0, index),
@@ -838,7 +851,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.emitCommitChange();
 
     void this.updateComplete.then(() => {
-      if (!this.isConnected || isLiveDisabled(this)) return;
+      // A listener that moved the focus, or the update that repaired it, has the last word.
+      if (isLiveDisabled(this) || !keepsFocus()) return;
       if (focusTarget === 'adjacent' && this._committedTokens.length > 0) {
         const nextIndex = Math.min(index, this._committedTokens.length - 1);
         const button = this.renderRoot.querySelector<HTMLButtonElement>(
@@ -874,10 +888,11 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   };
 
   private onTokenRemoveKeyDown = (event: KeyboardEvent, index: number): void => {
-    if (isHandledOrComposingKey(event)) return;
+    if (event.defaultPrevented || isModifiedOrComposingKey(event)) return;
     if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
-      this.removeCommittedToken(index, 'adjacent');
+      // A held key removes one filter, not the whole row.
+      if (!event.repeat) this.removeCommittedToken(index, 'adjacent');
       return;
     }
     if (
@@ -928,6 +943,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   private onInputKeyDown = (event: KeyboardEvent): void => {
     if (isHandledOrComposingKey(event) || isLiveDisabled(this)) return;
+    if (event.key !== 'Enter' && isModifiedOrComposingKey(event)) return;
     const suggestions = this.currentSuggestions;
 
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -978,7 +994,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       this._committedTokens.length > 0
     ) {
       event.preventDefault();
-      this.removeCommittedToken(this._committedTokens.length - 1, 'input');
+      if (!event.repeat) this.removeCommittedToken(this._committedTokens.length - 1, 'input');
       return;
     }
 
@@ -1076,6 +1092,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   private onClearClick = (): void => {
     if (isLiveDisabled(this) || this.readonly) return;
     if (this._committedTokens.length === 0 && this.draft.length === 0) return;
+    const keepsFocus = captureFocusContinuity(this);
     this._committedTokens = EMPTY_CHIPS;
     this._tokens = EMPTY_TOKENS;
     this.draft = '';
@@ -1084,7 +1101,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.emitLiveInput();
     this.emitCommitChange();
     this.emit('lr-clear', null);
-    this.inputEl?.focus();
+    if (keepsFocus()) this.inputEl?.focus();
   };
 
   private onSubmitClick = (): void => {

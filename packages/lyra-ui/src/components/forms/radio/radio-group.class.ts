@@ -353,6 +353,9 @@ export class LyraRadioGroup extends FormAssociated(
     this.selectValue(next ?? null);
   }
 
+  /** @internal What a server-rendered radio follows: `null` clears, `undefined` leaves its own state. */
+  get serverSelection(): string | null | undefined { return this.pendingSelection; }
+
   /** Reflected current reset default; changing it never overwrites a dirty live selection. An
    *  authored `value=""` attribute is an empty-string default that selects (and on `form.reset()`
    *  restores) a `<lr-radio value="">`; an absent attribute, or a property write of `''` without

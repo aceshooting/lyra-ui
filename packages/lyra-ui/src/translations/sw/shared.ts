@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} imefichwa',
   jumpToLatest: 'Nenda kwenye kipya zaidi',
   schemaViewerIssueLimit: 'Masuala {count} ya kwanza ya uthibitishaji pekee ndiyo yanayoonyeshwa.',
+  schemaViewerIssueWarning: 'Onyo:',
+  schemaViewerIssueInfo: 'Kumbuka:',
   toolParamBooleanUnset: 'Haijawekwa',
   loadMore: 'Pakia zaidi',
   viewerSearchMatchCount: {

@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Nakatago ang {label}',
   jumpToLatest: 'Pumunta sa pinakabago',
   schemaViewerIssueLimit: 'Ang unang {count} isyu lang sa beripikasyon ang ipinapakita.',
+  schemaViewerIssueWarning: 'Babala:',
+  schemaViewerIssueInfo: 'Tala:',
   toolParamBooleanUnset: 'Hindi itinakda',
   loadMore: 'Mag-load pa',
   viewerSearchMatchCount: {

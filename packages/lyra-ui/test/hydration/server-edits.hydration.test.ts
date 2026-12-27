@@ -116,6 +116,18 @@ describe('text entered before hydration', () => {
     });
   }
 
+  for (const text of ['654321', '']) {
+    it(`lr-input with a mask keeps ${text ? 'the text' : 'an emptied field'}, whose code loads later`, async () => {
+      const form = await upgradeServed(
+        html`<form><lr-input name="f" label="F" mask="999-999" value="123456"></lr-input></form>`,
+        (page) => { native(page, 'lr-input').value = text; },
+      );
+      expect(form.querySelector<Host>('lr-input')!.value).to.equal(text);
+      expect(new FormData(form).get('f')).to.equal(text);
+      expect(native(form, 'lr-input').value.replace('-', '')).to.equal(text);
+    });
+  }
+
   it('reports only the control that was edited', async () => {
     const events: string[] = [];
     const form = await upgradeServed(
@@ -389,6 +401,26 @@ describe('server-rendered radios', () => {
     expect(state(form)).to.deep.equal(['false -1 null 0', 'true 0 null 1']);
     expect(state(form, 'lr-radio-button')).to.deep.equal(['true -1 null 0', 'false -1 null 0']);
   });
+});
+
+describe('server-rendered radios with a bound group value', () => {
+  const checked = (root: ParentNode) => [...root.querySelectorAll('lr-radio')].map((radio) =>
+    radio.shadowRoot!.querySelector('[role="radio"]')!.getAttribute('aria-checked'));
+
+  for (const [name, value, expected, submitted] of [
+    ['an empty string', '', ['true', 'false'], ''],
+    ['null', null, ['false', 'false'], null],
+  ] as const) {
+    it(`serves the selection of ${name} instead of an authored checked radio`, async () => {
+      const template = html`<form><lr-radio-group name="plan" label="Plan" .value=${value}>
+        <lr-radio value="">None</lr-radio><lr-radio value="pro" checked>Pro</lr-radio>
+      </lr-radio-group></form>`;
+      expect(checked(await ssrStaticDocument(template))).to.deep.equal(expected);
+      const form = await ssrFixture<HTMLFormElement>(template);
+      expect(checked(form)).to.deep.equal(expected);
+      expect(new FormData(form).get('plan')).to.equal(submitted);
+    });
+  }
 });
 
 describe('server-rendered parent-child hydration', () => {

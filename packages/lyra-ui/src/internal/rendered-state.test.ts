@@ -594,3 +594,35 @@ it('reuses its document mutation hub across same-turn stop/start churn and dispo
     window.MutationObserver = NativeMutationObserver;
   }
 });
+
+it('keeps nothing of a document that its host left while it was stopped', async () => {
+  const { wrapper, host } = createRenderedHost();
+  const frame = document.createElement('iframe');
+  wrapper.append(frame);
+  const doc = frame.contentDocument!;
+  doc.body.append(host);
+  const controller = new RenderedStateController(host, () => undefined);
+  controller.start();
+  expect(controller.rendered).to.equal(true);
+  controller.stop();
+  wrapper.append(host);
+
+  // Everything the stopped controller can reach through its own fields, without entering the page.
+  const seen = new Set<unknown>();
+  const visit = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null || seen.has(value)) return;
+    seen.add(value);
+    if (value instanceof Node) return;
+    for (const key of Object.keys(value)) visit((value as Record<string, unknown>)[key]);
+  };
+  visit(controller);
+  expect(seen.has(doc), 'the former document').to.equal(false);
+  const FrameObserver = (frame.contentWindow as unknown as typeof globalThis).ResizeObserver;
+  expect([...seen].some((value) => value instanceof FrameObserver), 'an observer of the former document').to.equal(false);
+
+  const states: boolean[] = [];
+  const again = new RenderedStateController(host, (rendered) => states.push(rendered));
+  again.start();
+  again.stop();
+  expect(states).to.deep.equal([true]);
+});

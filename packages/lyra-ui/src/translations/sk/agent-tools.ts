@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Riadok {line}',
   terminalOutputTruncated: 'Časť výstupu bola vynechaná, pretože prekročila limit veľkosti.',
   schemaViewerIssueError: 'Chyba:',
-  schemaViewerIssueWarning: 'Upozornenie:',
-  schemaViewerIssueInfo: 'Poznámka:',
   schemaViewerAnyValue: 'Povolená je ľubovoľná hodnota',
   schemaViewerNoValue: 'Nie je povolená žiadna hodnota',
   schemaViewerDepthLimit: 'Vnorené schémy za hĺbkou {depth} sa nezobrazujú: {names}',

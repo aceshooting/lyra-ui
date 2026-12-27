@@ -43,4 +43,4 @@ Clearer values and events in the form controls.
   field.min = '09:00';
   ```
 
-- **`lr-known-date`: the native `input` and `change` events have a `detail`.** It is the same `{ value, day, month, year, field }` as on `lr-input` and `lr-change`; before, it was missing although it was documented.
+- **`lr-known-date`: `hint` and `error-text` are shown together with content in the `hint` and `error` slots.** Before, slotted content replaced them. A field that fills a slot must leave the matching property unset. The browser's own validation message still gives way to slotted error text.

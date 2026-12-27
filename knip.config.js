@@ -136,6 +136,8 @@ export default {
       // Bundler receives these entry paths in scripts/build.mjs.
       entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-docs-xlsx.entry,lyra-gen.entry,lyra-live.entry,phone-numbers.entry}.mjs!'],
       project: ['scripts/**/*.mjs'],
+      // The smoke test's page imports the loader from the server root that the test sets up.
+      ignoreUnresolved: ['/lyra-ui.loader.js'],
       // The build reads these workspace outputs by relative path. Their devDependencies also
       // order recursive builds. Flags are copied as vendor files.
       ignoreDependencies: [

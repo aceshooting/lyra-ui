@@ -30,6 +30,8 @@ import {
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { LyraDateInput } from '../date-picker/date-input.class.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
+import { SET_TIME_STEP_ORIGIN, timeValueFromMilliseconds } from '../input/time-input-shared.js';
+import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import { styles } from './date-time-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -349,6 +351,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.syncEditors) this.syncEditors = !this.syncEditorValues();
+    this.timeField?.[SET_TIME_STEP_ORIGIN]?.(this.stepOriginOfDay());
   }
 
   private reconcileDateDraft(event: Event): void {
@@ -412,6 +415,32 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     }
   }
 
+  /** Enter in an editor submits the form, which the editors inside this shadow root do not belong to.
+   *  Capturing sees an open popup before the editor closes it; the submission itself runs after the
+   *  key event, so the editor has committed its text by then. */
+  private readonly submitListener = {
+    capture: true,
+    handleEvent: (event: KeyboardEvent): void => {
+      const origin = event.composedPath()[0] as Element;
+      if (isLiveDisabled(this) || this.readonly || this.dateField?.open || this.timeField?.open ||
+          !(origin.localName === 'input' || origin.hasAttribute('data-segment'))) return;
+      submitOnEnter(this, event);
+    },
+  };
+
+  /** The first allowed clock time of the edited day. Steps count from one date and time, so an
+   *  offset such as 09:30 with an hourly step is unknown to a clock that sees only its own day. */
+  private stepOriginOfDay(): string {
+    if (this.step === 'any') return '';
+    const wall = (value: { date: string; time: string }): number => Date.parse(`${value.date}T${value.time}Z`);
+    const base = readDateTime(this.min, this.timeZone) ?? readDateTime(this.defaultValue, this.timeZone);
+    const day = this.dateField?.value || base?.date;
+    if (!day) return '';
+    const step = this.step * 1000;
+    const offset = (base ? wall(base) : 0) - wall({ date: day, time: '00:00' });
+    return timeValueFromMilliseconds(((offset % step) + step) % step) || (base?.time ?? '');
+  }
+
   protected override interactionChanged(): void {
     this.requestUpdate();
   }
@@ -446,7 +475,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       aria-label=${hostLabel ?? nothing}
       aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
-      <div part="base" @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}
+      <div part="base" @keydown=${this.submitListener} @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}
         @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>
         <${dateTag} part="date"
           exportparts="input-wrapper:date-input-wrapper,input:date-input,clear-button:date-clear-button,expand-button:date-expand-button,popup:date-popup,date-picker:date-picker"

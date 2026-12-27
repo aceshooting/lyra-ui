@@ -130,7 +130,7 @@ const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|lavapipe|software|micro
 
 const FOCAL_LENGTH = 1 / Math.tan(LYRA_3D_FIELD_OF_VIEW * 0.5);
 
-/** Builds the exact column-major 4x4 projection*view matrix matching `projectOrbitPoint()`. */
+/** @internal Builds the exact column-major 4x4 projection*view matrix matching `projectOrbitPoint()`. */
 export function buildOrbitViewProj(
   camera: Lyra3dOrbitCamera,
   width: number,
@@ -1510,7 +1510,13 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       style = resolveLyra3dStyle(snapshot);
       syncCanvasBackingSize();
       if (graph && styleAffectsTextures(previous, style)) populateTextures(graph, false);
-      requestRedraw(false, true);
+      // Point and line sizes are the pick shapes too.
+      const resized = previous.pointSize !== style.pointSize || previous.lineWidth !== style.lineWidth;
+      if (resized) {
+        picker.cancelAsyncHover(gl);
+        pendingHoverCoords = null;
+      }
+      requestRedraw(resized, true);
     },
 
     setState(next) {

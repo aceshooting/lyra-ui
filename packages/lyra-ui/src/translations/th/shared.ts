@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'ซ่อน {label} แล้ว',
   jumpToLatest: 'ไปยังรายการล่าสุด',
   schemaViewerIssueLimit: 'แสดงเฉพาะปัญหาการตรวจสอบ {count} รายการแรก',
+  schemaViewerIssueWarning: 'คำเตือน:',
+  schemaViewerIssueInfo: 'หมายเหตุ:',
   toolParamBooleanUnset: 'ยังไม่ได้ตั้งค่า',
   loadMore: 'โหลดเพิ่มเติม',
   viewerSearchMatchCount: {

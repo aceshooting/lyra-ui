@@ -1,5 +1,6 @@
-import { expect, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { columns, dataGrid, rows, type Person } from '../../../../test/data-grid.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { DataGridClipboardController, DataGridSelectionBridge } from './data-grid-io.js';
 import type { GridHost, GridServices } from './data-grid-projection.js';
 
@@ -10,6 +11,7 @@ const plain = () => dataGrid<Person>(html`<lr-data-grid label="People" row-key="
 interface Loads {
   bodyView: { pendingErrorLoad?: Promise<void>; pendingGroupingLoad?: Promise<void> };
   selection: { loadSelection: () => Promise<typeof import('./data-grid-selection.js')> };
+  headerView: { loadPanels: () => Promise<typeof import('./data-grid-header-panels.js')> };
 }
 const loads = (element: Element) => element as unknown as Loads;
 const never = new Promise<void>(() => {});
@@ -57,9 +59,172 @@ describe('data-grid before an on-demand module arrives', () => {
     await waitUntil(() => selections === 1, 'the change applies');
     expect(element.selectedKeys.length).to.equal(1);
   });
+
+  describe('column gestures', () => {
+    type Tracks = { tracks: { pendingGesturesLoad?: Promise<void>; ensureGestures(): void } };
+    const pointer = (type: string, clientX: number, extra: PointerEventInit = {}) => new PointerEvent(type, {
+      bubbles: true, composed: true, cancelable: true, button: 0, pointerId: 7, clientX, ...extra,
+    });
+    const handleOf = (element: Element) => element.shadowRoot!.querySelector<HTMLElement>('[data-column-id="name"] [part="resize-handle"]')!;
+
+    /** A grid whose handles are on screen while the code of the gestures still loads. */
+    async function early() {
+      const element = await plain();
+      const tracks = (element as unknown as Tracks).tracks;
+      const load = tracks.ensureGestures;
+      tracks.ensureGestures = () => {};
+      const widths: Array<readonly [number, boolean]> = [];
+      element.addEventListener('lr-column-resize', (event) => {
+        const { width, finished } = (event as CustomEvent<{ width: number; finished: boolean }>).detail;
+        widths.push([width, finished]);
+      });
+      element.reorderable = true;
+      element.resizable = true;
+      await waitUntil(() => handleOf(element) !== null);
+      const width = handleOf(element).closest('[data-column-id]')!.getBoundingClientRect().width;
+      const arrive = async (): Promise<void> => {
+        await tracks.pendingGesturesLoad;
+        await element.updateComplete;
+      };
+      tracks.ensureGestures = load;
+      // Starts the import; nothing of it can arrive within this task.
+      tracks.ensureGestures();
+      return { element, widths, width, arrive };
+    }
+
+    it('applies a resize pressed, moved and released before', async () => {
+      const { element, widths, width, arrive } = await early();
+      const handle = handleOf(element);
+      handle.dispatchEvent(pointer('pointerdown', 100));
+      handle.dispatchEvent(pointer('pointermove', 140));
+      handle.dispatchEvent(pointer('pointermove', 900, { pointerId: 8 }));
+      handle.dispatchEvent(pointer('pointerup', 140));
+      expect(widths.length).to.equal(0);
+      await arrive();
+      const last = widths[widths.length - 1]!;
+      expect(last[0]).to.be.closeTo(width + 40, 1);
+      expect(last[1]).to.equal(true);
+      handle.dispatchEvent(pointer('pointermove', 300));
+      expect(widths[widths.length - 1]).to.equal(last);
+    });
+
+    it('goes on with a resize that is still held', async () => {
+      const { element, widths, width, arrive } = await early();
+      const handle = handleOf(element);
+      handle.dispatchEvent(pointer('pointerdown', 100));
+      await arrive();
+      handle.dispatchEvent(pointer('pointermove', 130));
+      handle.dispatchEvent(pointer('pointerup', 130));
+      expect(widths[widths.length - 1]![0]).to.be.closeTo(width + 30, 1);
+    });
+
+    it('drops a resize that is cancelled or whose grid leaves', async () => {
+      const { element, widths, arrive } = await early();
+      const handle = handleOf(element);
+      handle.dispatchEvent(pointer('pointerdown', 100));
+      handle.dispatchEvent(pointer('pointermove', 140));
+      handle.dispatchEvent(pointer('pointercancel', 140));
+      await arrive();
+      expect(widths.length).to.equal(0);
+      const second = await early();
+      handleOf(second.element).dispatchEvent(pointer('pointerdown', 100));
+      handleOf(second.element).dispatchEvent(pointer('pointermove', 140));
+      second.element.remove();
+      await second.arrive();
+      expect(second.widths.length).to.equal(0);
+    });
+
+    it('applies a resize key and offers the column drag only when both can work', async () => {
+      const { element, widths, width, arrive } = await early();
+      const header = () => element.shadowRoot!.querySelector<HTMLElement>('[data-column-id="name"]')!;
+      expect(header().draggable, 'a native drag cannot wait for code').to.equal(false);
+      handleOf(element).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+      await arrive();
+      expect(widths[0]![0]).to.be.greaterThan(width);
+      expect(header().draggable).to.equal(true);
+    });
+  });
 });
 
 describe('data-grid when an on-demand module fails', () => {
+  const unavailable = 'This component could not be loaded.';
+  const filterButton = (element: Element) => element.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-button"]')!;
+  const filterPanel = (element: Element) => element.shadowRoot!.querySelector<HTMLElement>('[part="filter-panel"]');
+
+  it('unchecks a windowed row whose selection could not be applied, and selects it on the next click', async () => {
+    const many: Person[] = Array.from({ length: 300 }, (_, index) => ({ id: index, name: `P${index}`, team: 'T', score: index }));
+    const element = await dataGrid<Person>(html`<lr-data-grid label="People" row-key="id" style="block-size:300px" .columns=${columns} .data=${many}></lr-data-grid>`);
+    let online = false;
+    let attempts = 0;
+    loads(element).selection.loadSelection = () => {
+      attempts += 1;
+      return online ? import('./data-grid-selection.js') : Promise.reject(new Error('chunk failed'));
+    };
+    element.selectionMode = 'multiple';
+    await waitUntil(() => attempts > 0 && element.shadowRoot!.querySelector('[data-virtual-pooled] input') !== null);
+    const box = () => element.shadowRoot!.querySelector<HTMLInputElement>('[data-virtual-pooled][data-visible-index="0"] input')!;
+    box().click();
+    await waitUntil(() => !box().checked, 'the checkbox shows the real selection');
+    expect(element.selectedKeys).to.deep.equal([]);
+    online = true;
+    box().click();
+    await waitUntil(() => element.selectedKeys.length === 1, 'the next click selects');
+    expect(box().checked).to.equal(true);
+  });
+
+  it('closes a filter panel that cannot be loaded, says so, and opens it on the next click', async () => {
+    const element = document.createElement('lr-data-grid') as unknown as Awaited<ReturnType<typeof plain>>;
+    let online = false;
+    let settle: Array<() => void> = [];
+    loads(element).headerView.loadPanels = () => online ? import('./data-grid-header-panels.js')
+      : new Promise((_, reject) => { settle.push(() => reject(new Error('chunk failed'))); });
+    element.setAttribute('label', 'People');
+    element.columns = columns;
+    element.data = rows;
+    await fixture(html`<div>${element}</div>`);
+    await nextFrame();
+    filterButton(element).click();
+    await nextFrame();
+    expect(filterButton(element).getAttribute('aria-expanded'), 'no panel exists yet').to.equal('false');
+    expect(filterButton(element).hasAttribute('aria-controls')).to.equal(false);
+    for (const reject of settle) reject();
+    await waitUntil(() => sinkTexts().includes(unavailable), 'the failure is announced');
+    online = true;
+    for (const reject of settle) reject();
+    settle = [];
+    await nextFrame();
+    filterButton(element).click();
+    await waitUntil(() => filterPanel(element) !== null, 'the panel opens');
+    expect(filterButton(element).getAttribute('aria-expanded')).to.equal('true');
+    expect(element.shadowRoot!.getElementById(filterButton(element).getAttribute('aria-controls')!) === filterPanel(element)).to.equal(true);
+  });
+
+  it('closes a filter panel that Escape could not close, and returns focus to its button', async () => {
+    const element = document.createElement('lr-data-grid') as unknown as Awaited<ReturnType<typeof plain>>;
+    let fail!: () => void;
+    loads(element).headerView.loadPanels = async () => {
+      const panels = await import('./data-grid-header-panels.js');
+      class Unmanaged<Row> extends panels.HeaderOverlayController<Row> {
+        constructor(owner: ConstructorParameters<typeof panels.HeaderOverlayController<Row>>[0]) {
+          super(owner, () => new Promise((_, reject) => { fail = () => reject(new Error('chunk failed')); }));
+        }
+      }
+      return { ...panels, HeaderOverlayController: Unmanaged };
+    };
+    element.setAttribute('label', 'People');
+    element.columns = columns;
+    element.data = rows;
+    await fixture(html`<div>${element}</div>`);
+    await element.updateComplete;
+    filterButton(element).click();
+    await waitUntil(() => filterPanel(element) !== null && fail !== undefined, 'the panel opens');
+    filterPanel(element)!.querySelector('input')!.focus();
+    fail();
+    await waitUntil(() => filterPanel(element) === null, 'the panel closes');
+    expect(element.shadowRoot!.activeElement === filterButton(element)).to.equal(true);
+    await waitUntil(() => sinkTexts().includes(unavailable), 'the failure is announced');
+  });
+
   function clipboard(writeText: () => Promise<void>) {
     const calls: Array<readonly [string, unknown]> = [];
     const said: string[] = [];

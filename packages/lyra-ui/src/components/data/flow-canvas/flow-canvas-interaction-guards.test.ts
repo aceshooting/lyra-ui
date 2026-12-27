@@ -257,8 +257,10 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
       target.hasPointerCapture = id => captured === id;
       target.releasePointerCapture = () => { captured = undefined; };
       target.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 61, bubbles: true }));
-      expect(captured).to.equal(61);
+      // A press on a node can still end as a click, so its capture starts with the drag.
+      expect(captured).to.equal(kind === 'node' ? undefined : 61);
       window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 61, clientX: 40 }));
+      expect(captured).to.equal(61);
       canvas.readonly = true;
       await canvas.updateComplete;
       expect(captured).to.equal(undefined);
@@ -267,6 +269,28 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
       expect([position.e, position.f]).to.deep.equal([0, 0]);
     });
   }
+
+  it('ends a node press that has not become a drag when the canvas becomes readonly', async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas nodes-draggable style="width:400px;height:300px" .nodes=${pair}></lr-flow-canvas>
+    `);
+    const moves = countEvents(canvas, 'lr-node-move');
+    const node = wrapper(canvas, 'a');
+    let captures = 0;
+    node.setPointerCapture = () => { captures++; };
+    node.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 63, bubbles: true }));
+    canvas.readonly = true;
+    await canvas.updateComplete;
+    // Editable again before the pointer moves: the ended press must not come back as a drag.
+    canvas.readonly = false;
+    await canvas.updateComplete;
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 63, clientX: 40 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 63, clientX: 40 }));
+    expect(captures).to.equal(0);
+    expect(moves.count).to.equal(0);
+    const position = new DOMMatrix(getComputedStyle(node).transform);
+    expect([position.e, position.f]).to.deep.equal([0, 0]);
+  });
 
   it('ignores a second pointer while a background pan is in progress', async () => {
     const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:300px" .nodes=${pair}></lr-flow-canvas>`);

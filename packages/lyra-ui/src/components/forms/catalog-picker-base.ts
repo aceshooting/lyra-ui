@@ -3,6 +3,7 @@ import { guard } from 'lit/directives/guard.js';
 import { noChange, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { property } from 'lit/decorators.js';
+import { registryForRoot } from '../../internal/definition-registry.js';
 import { LyraElement } from '../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, type FormSubmissionValue, isLiveDisabled } from '../../internal/form-associated.js';
 import { resolveValidityAnchor, SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
@@ -113,8 +114,17 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
   size: LyraSize = 'm';
-  /** Show the supported clear action for a committed value. */
-  @property({ type: Boolean }) clearable = false;
+  /** Show the supported clear action for a committed value. Same name as on `lr-select`. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Second name of {@link withClear}, kept in sync and not reflected. Prefer `with-clear` in new code.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   /** Enable an editable filter. If loading fails, the compact control stays usable and offers a retry. */
   @property({ type: Boolean, reflect: true }) searchable = false;
   /**
@@ -200,7 +210,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private static readonly emptyRows: readonly SelectionCatalogRow[] = Object.freeze([]);
   private static readonly nonPresentationProps = new Set([
     'value', 'defaultValue', 'label', 'hint', 'errorText', 'placeholder',
-    'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name', 'labelDisplay',
+    'accessibleLabel', 'required', 'disabled', 'size', 'withClear', 'clearable', 'topLayer', 'name', 'labelDisplay',
     'labelPlacement', 'positioningStrategy', 'autocomplete', 'inputMode', 'enterKeyHint', 'spellcheck',
     'autocapitalize', 'autocorrect', 'customError', 'searchable', 'optionsMounted',
     'projectedAnchor', 'compactValidation', 'form', 'controlDefinition', 'changeVeto', 'comboboxState', 'connected', 'adopted',
@@ -275,9 +285,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private readonly validationController: ReactiveController = { hostUpdated: () => this.projectValidation() };
 
   private get customElementsRegistry(): CustomElementRegistry | undefined {
-    const doc = this.ownerDocument;
-    if (doc) return doc.defaultView?.customElements;
-    return globalThis.customElements;
+    if (!this.ownerDocument) return globalThis.customElements;
+    // A scoped picker renders with the definitions of its scope.
+    return registryForRoot(this.renderRoot instanceof Node ? this.renderRoot : this);
   }
 
   /** The rendered control once it has upgraded. A lean registration can render it before its
@@ -643,7 +653,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
       aria-describedby=${unavailable && !this.usingCombobox ? 'unavailable' : nothing}
       .required=${this.required} .disabled=${this.effectiveDisabled} .size=${this.size}
-      .clearable=${this.clearable} .topLayer=${this.topLayer}
+      .withClear=${this.withClear} .topLayer=${this.topLayer}
       .maxRender=${Math.min((this.optionsMounted ? optionRows.length : this.entries.length) || 1, MAX_RENDERED_OPTION_ROWS)}
       .autocomplete=${this.usingCombobox ? this.autocomplete : noChange}
       .inputMode=${this.usingCombobox ? this.inputMode : noChange} .enterKeyHint=${this.usingCombobox ? this.enterKeyHint : noChange}

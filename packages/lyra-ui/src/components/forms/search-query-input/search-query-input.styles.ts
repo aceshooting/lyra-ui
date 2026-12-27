@@ -253,7 +253,7 @@ export const styles: CSSResultGroup = [formControlTextDirection,
   listboxPopupBase,
   css`  [part='listbox'] {
     position: fixed;
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     box-shadow: var(--lr-search-query-input-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
     visibility: hidden;
     transition: var(--_lr-motion-animation, initial);

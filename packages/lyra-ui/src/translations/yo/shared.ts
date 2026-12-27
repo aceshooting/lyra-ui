@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'A ti fi {label} pamọ́',
   jumpToLatest: 'Lọ sí èyí tó ṣẹ̀ṣẹ̀ dé',
   schemaViewerIssueLimit: 'Àwọn ìṣòro ìmúdájú àkọ́kọ́ {count} nìkan ni a fi hàn.',
+  schemaViewerIssueWarning: 'Ìkìlọ̀:',
+  schemaViewerIssueInfo: 'Àkíyèsí:',
   toolParamBooleanUnset: 'A kò ṣètò',
   loadMore: 'Gbé sí i',
   viewerSearchMatchCount: {

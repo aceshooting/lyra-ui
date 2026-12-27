@@ -68,8 +68,8 @@ describe('agent action interaction states', () => {
     const message = await fixture<HTMLElement>(html`<lr-message-parts .parts=${[part]}></lr-message-parts>`);
     const stream = await fixture<HTMLElement>(html`<lr-stream-status connection-state="interrupted" resumable></lr-stream-status>`);
 
-    await assertComposedButtonHoverAndPress(message.shadowRoot!.querySelector<HTMLElement>('[part~="resume"]')!);
-    await assertComposedButtonHoverAndPress(stream.shadowRoot!.querySelector<HTMLElement>('[part="resume"]')!);
+    await assertComposedButtonHoverAndPress(message.shadowRoot!.querySelector<HTMLElement>('.resume')!);
+    await assertComposedButtonHoverAndPress(stream.shadowRoot!.querySelector<HTMLElement>('.resume')!);
   });
 });
 

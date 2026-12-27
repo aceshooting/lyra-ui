@@ -121,6 +121,9 @@ const TREE_SELECT_CASCADE = literalSetConverter<LyraTreeSelectCascade>(
 );
 const TREE_SELECT_APPEARANCE = appearanceConverter('outlined');
 
+const NO_ROWS: { readonly rows: readonly VisibleTreeSelectRow[] } = { rows: [] };
+const NO_CHECK_STATES: ReturnType<typeof computeTreeSelectCheckStates> = new Map();
+
 class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
 
 const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
@@ -1246,7 +1249,8 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       isRtl: this.effectiveDirection === 'rtl',
       searchQuery: this._searchQuery,
       hasSelection: this._values.length > 0,
-      activeIndex: this._activeIndex,
+      // The row the last render marked: the stored index can lie past the end of rows that shrank.
+      activeIndex: Math.min(this._activeIndex, rows.length - 1),
       rows,
       show: () => void this.show(),
       hide: () => {
@@ -1357,16 +1361,15 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       !this.effectiveDisabled &&
       !this._readonly;
 
-    const { rows } = this.currentVisibleProjection();
+    // A closed popup renders no rows, so a large tree costs nothing until it opens.
+    const showsRows = this._open || !this._popupHidden;
+    const { rows } = showsRows ? this.currentVisibleProjection() : NO_ROWS;
     const clampedActive =
       rows.length === 0 ? -1 : this._activeIndex >= rows.length ? rows.length - 1 : this._activeIndex;
     const activeRowId = clampedActive >= 0 ? `${this.rowIdPrefix}-${clampedActive}` : undefined;
-    const checkStates = computeTreeSelectCheckStates(
-      this._index,
-      this._values,
-      this.cascade,
-      this._multiple,
-    );
+    const checkStates = showsRows
+      ? computeTreeSelectCheckStates(this._index, this._values, this.cascade, this._multiple)
+      : NO_CHECK_STATES;
 
     const invalid =
       supporting.hasError ||

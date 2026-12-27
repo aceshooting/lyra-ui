@@ -9,16 +9,20 @@ import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { announceLoadNotice, renderLoadNotice } from '../../../internal/load-notice.js';
+import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 /** @renderController StagedKeypadController */
 import type { StagedKeypadController, StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
-import type {
-  LyraInputFormatValue,
-  LyraInputParseValue,
+import {
+  invokeInputAdapter,
+  parseMaskedValue,
+  type LyraInputFormatValue,
+  type LyraInputParseValue,
 } from './input-mask.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_retry, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraInputDirection, LyraInputType, LyraInputEventMap } from './input-shared.js';
@@ -145,6 +149,8 @@ function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
  * @csspart keypad - Optional on-screen digit keypad (`keypad`).
  * @csspart keypad-output - Live draft readout inside the keypad while `keypad-commit="staged"`.
  * @csspart keypad-key - Each digit, backspace, or staged action key on the keypad.
+ * @csspart load-error - Message in place of the keypad when its code could not be loaded.
+ * @csspart load-retry - Button beside `load-error` that loads the keypad again.
  * @cssprop [--lr-keypad-key-min-size=var(--lr-icon-button-size)] - Minimum inline and block size
  *   for each on-screen keypad button.
  * @status stable
@@ -155,6 +161,7 @@ export class LyraInput extends LyraInputShared {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     hidePassword: LYRA_DEFAULT_hidePassword,
@@ -162,13 +169,14 @@ export class LyraInput extends LyraInputShared {
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
     periodPickerApply: LYRA_DEFAULT_periodPickerApply,
+    retry: LYRA_DEFAULT_retry,
     showPassword: LYRA_DEFAULT_showPassword,
     timeInputEmptySegment: LYRA_DEFAULT_timeInputEmptySegment,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [...LyraInputShared.styles, passwordToggleStyles];
+  static override styles = [...LyraInputShared.styles, passwordToggleStyles, loadNoticeStyles];
 
   private _type: LyraInputType = 'text';
   /** Native input type. Unsupported runtime strings normalize to `text` at the public boundary so
@@ -291,7 +299,9 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override get nativeInputText(): string {
-    if (!this.hasFormattingHook || !stagedKeypadModule) return super.nativeInputText;
+    // The server renders the unformatted value, so the hydrating render does too: any other text
+    // would count as a newer application value and replace what the visitor has typed.
+    if (!this.hasFormattingHook || !stagedKeypadModule || this.hydratingRender) return super.nativeInputText;
     const base = this.mask ? stagedKeypadModule.formatMaskedValue(this.value, this.mask) : this.value;
     return typeof this.formatValue === 'function'
       ? stagedKeypadModule.invokeInputAdapter(this.formatValue, base, base)
@@ -299,15 +309,14 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override valueFromNativeText(text: string): string {
-    if (!this.hasFormattingHook || !stagedKeypadModule) return super.valueFromNativeText(text);
-    const parsed = typeof this.parseValue === 'function'
-      ? stagedKeypadModule.invokeInputAdapter(this.parseValue, text, text)
-      : text;
-    return this.mask ? stagedKeypadModule.parseMaskedValue(parsed, this.mask) : parsed;
+    if (!this.hasFormattingHook) return super.valueFromNativeText(text);
+    // Parsing never waits for the on-demand code: the submitted value has to be right without it.
+    const parsed = invokeInputAdapter(this.parseValue, text, text);
+    return this.mask ? parseMaskedValue(parsed, this.mask) : parsed;
   }
 
   protected override get rewritesNativeText(): boolean {
-    return this.hasFormattingHook && stagedKeypadModule !== undefined;
+    return this.hasFormattingHook;
   }
 
   protected override afterNativeInput(editedText: string, editedCaret: number | null): void {
@@ -346,7 +355,7 @@ export class LyraInput extends LyraInputShared {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hydratingRender && this.keypad) this.seedFirstRenderState(() => this.requestUpdate());
+    if (this.hydratingRender && (this.keypad || this.hasFormattingHook)) this.seedFirstRenderState(() => this.requestUpdate());
     const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
     if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }
@@ -361,6 +370,10 @@ export class LyraInput extends LyraInputShared {
    *  formatting until it takes focus or connects again. */
   private stagedKeypadFailed = false;
   private loadStagedKeypad = loadStagedKeypadModule;
+  /** Formatting that is missing changes no control, so only the keypad has a notice. */
+  private get keypadMissing(): boolean {
+    return this.stagedKeypadFailed && !stagedKeypadModule && this.keypad && TEXT_KEYPAD_TYPES.has(this.type) && !this.hydratingRender;
+  }
   private readonly retryStagedKeypad = (): void => {
     this.removeEventListener('focus', this.retryStagedKeypad);
     if (!this.stagedKeypadFailed) return;
@@ -375,6 +388,7 @@ export class LyraInput extends LyraInputShared {
         if (!mod) {
           this.stagedKeypadFailed = true;
           this.addEventListener('focus', this.retryStagedKeypad);
+          void announceLoadNotice(this, () => this.localize('agentQuestionFormLoadFailed'), () => this.isConnected && this.keypadMissing);
         }
         return super.scheduleUpdate();
       });
@@ -463,6 +477,7 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override renderAfterControl(): unknown {
+    if (this.keypadMissing) return renderLoadNotice((key) => this.localize(key), this.retryStagedKeypad, () => this.input);
     return this.keypad ? this.renderKeypad() : nothing;
   }
 

@@ -29,7 +29,7 @@ export const styles: CSSResultGroup = [css`
     padding: max(var(--lr-space-2xs), ${focusRingRoom});
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): a floating surface
        retints with every other popup, not with the page behind it. */
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
     /* Anchored overlay: a floating toolbar pinned to the current selection, not a modal layer. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));

@@ -58,6 +58,7 @@ export interface HeaderPanelOwner<Row> {
   toggleColumnPanel(id: string): void;
   applySearchTermChange(value: string | Event): void;
   filterPanelId(id: string): string;
+  dismissUnavailablePanel(): void;
 }
 
 /** Manages the active non-modal header disclosure overlay (filter panel or per-column menu). */
@@ -67,7 +68,11 @@ export class HeaderOverlayController<Row> {
   #activateOverlay?: typeof activateNonmodalOverlayFn;
   pendingOverlayLoad?: Promise<void>;
 
-  constructor(private readonly owner: HeaderPanelOwner<Row>) {}
+  constructor(
+    private readonly owner: HeaderPanelOwner<Row>,
+    private readonly loadOverlay = (): Promise<{ readonly activateNonmodalOverlay: typeof activateNonmodalOverlayFn }> =>
+      import('../../../internal/nonmodal-overlay-manager.js'),
+  ) {}
 
   /** The all-columns dropdown owns Escape, light dismiss and focus return. Registering it here would
    * activate two overlays for one panel. */
@@ -108,6 +113,16 @@ export class HeaderOverlayController<Row> {
     }
   }
 
+  /** Without the overlay code, Escape and an outside press could not close the panel. */
+  #dismissUnmanagedPanel(): void {
+    const ownerKey = this.#currentPanel;
+    if (ownerKey === null) return;
+    const { panel, trigger } = this.#overlayElements(ownerKey);
+    const active = shadowFocusTarget(this.owner.host);
+    if (active && panel?.contains(active)) trigger?.focus();
+    this.owner.dismissUnavailablePanel();
+  }
+
   syncManagedOverlay(): void {
     const ownerKey = this.#currentPanel;
     if (
@@ -124,7 +139,7 @@ export class HeaderOverlayController<Row> {
     if (!panel) return;
     if (!this.#activateOverlay) {
       if (!this.pendingOverlayLoad) {
-        const load: Promise<void> = import('../../../internal/nonmodal-overlay-manager.js')
+        const load: Promise<void> = this.loadOverlay()
           .then(
             ({ activateNonmodalOverlay }) => {
               this.#activateOverlay = activateNonmodalOverlay;
@@ -132,7 +147,7 @@ export class HeaderOverlayController<Row> {
                 this.syncManagedOverlay();
               }
             },
-            () => undefined,
+            () => this.#dismissUnmanagedPanel(),
           )
           .finally(() => {
             if (this.pendingOverlayLoad === load) this.pendingOverlayLoad = undefined;

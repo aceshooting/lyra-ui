@@ -503,7 +503,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.lazyParts.children('eval-run');
+    void this.lazyParts.children('eval-run');
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (changed.has('examples')) this.diffAndAnnounce(wasMounting);

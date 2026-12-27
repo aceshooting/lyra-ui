@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { compileSchemaPattern } from '@aceshooting/lyra-gen/schema.js';
 import { fakeConnector } from '../test/fake-connector.js';
 import { runAgentTurn } from './loop.js';
 import { mcpTools, type McpClientLike, type McpToolCallResult, type McpToolDefinition } from './mcp-tools.js';
@@ -298,6 +299,7 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
 
 test('mcpTools checks a pattern of a remote schema that would backtrack for hours at once', async () => {
   const hostile = [`^${'(?:a|aa)?'.repeat(20)}$`, `${'a+'.repeat(6)}!`];
+  for (const pattern of hostile) assert.ok(compileSchemaPattern(pattern), 'lyra-gen checks this pattern and does not leave it to the server');
   const { client, calls } = fakeMcpClient(
     hostile.map((pattern, index) => ({
       name: `tool_${index}`,
@@ -307,9 +309,11 @@ test('mcpTools checks a pattern of a remote schema that would backtrack for hour
   );
   const ctx = { signal: new AbortController().signal, conversation: [] };
   for (const tool of await mcpTools(client)) {
-    const start = performance.now();
+    // Processor time of this process: a busy machine does not count, a backtracking match does.
+    const start = process.cpuUsage();
     assert.equal((await runTool(tool, { code: `${'a'.repeat(400)}?` }, ctx, 2000)).isError, true, tool.name);
-    assert.ok(performance.now() - start < 1000, tool.name);
+    const { user, system } = process.cpuUsage(start);
+    assert.ok(user + system < 1_000_000, tool.name);
   }
   assert.equal(calls.length, 0);
 });

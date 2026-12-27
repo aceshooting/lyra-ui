@@ -93,6 +93,8 @@ export function acquireSanitizedIconResource(target: OwnerFetchTarget): Resource
       throw new IconResourceError('load', error);
     }
     if (!response.ok) {
+      // The error page is never read: let the browser drop it.
+      void response.body?.cancel().catch(() => undefined);
       throw new IconResourceError('load', new Error(`${response.status} ${response.statusText}`));
     }
 

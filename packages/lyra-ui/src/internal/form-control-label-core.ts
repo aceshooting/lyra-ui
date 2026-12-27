@@ -197,14 +197,20 @@ function mayAssociateLabel(entry: LeanAssociationRoot, records: readonly Mutatio
 }
 
 function queueLeanAssociationRecords(entry: LeanAssociationRoot, records: readonly MutationRecord[]): void {
+  const retry = !indexedLabelAssociationLoad && mayAssociateLabel(entry, records);
   if (!entry.pending) {
-    if (!mayAssociateLabel(entry, records)) return;
+    if (!retry && !mayAssociateLabel(entry, records)) return;
     entry.hasAnyLabel = true;
     entry.pending = [];
   }
-  if (entry.pending.length + records.length > MAX_LEAN_ASSOCIATION_RECORDS) entry.overflow = true;
-  else entry.pending.push(...records);
-  void loadExternalLabelAssociation();
+  const { pending } = entry;
+  // The replay of an overflowed root refreshes every control, so its records are not needed.
+  if (entry.overflow || pending.length + records.length > MAX_LEAN_ASSOCIATION_RECORDS) {
+    entry.overflow = true;
+    pending.length = 0;
+  } else pending.push(...records);
+  // After a failed load only a mutation that can matter asks again, not every one in the root.
+  if (retry) void loadExternalLabelAssociation();
 }
 
 function migrateLeanAssociationRoot(entry: LeanAssociationRoot, indexed: IndexedLabelAssociation): void {

@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
 import { flattenedParentElement } from './composed-tree.js';
-import { isHtmlElement, isShadowRoot } from './dom-guards.js';
+import { isHtmlElement } from './dom-guards.js';
 import { requestLayoutPass } from './layout-pass.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
@@ -14,19 +14,6 @@ interface ScrollRegionInternalControls {
 
 /** Internal handle hooks for in-place metadata updates. */
 const regionControls = new WeakMap<ScrollRegionHandle, ScrollRegionInternalControls>();
-
-function overflowStyleSignature(el: HTMLElement): string {
-  const root = el.getRootNode();
-  let hostKey = '';
-  if (isShadowRoot(root)) {
-    const attrs = root.host.attributes;
-    for (let index = 0; index < attrs.length; index += 1) {
-      const attr = attrs[index]!;
-      hostKey += `\u001f${attr.name}=${attr.value}`;
-    }
-  }
-  return `${el.getAttribute('style') ?? ''}\u001e${el.getAttribute('class') ?? ''}${hostKey}`;
-}
 
 /** Disposer returned by `makeScrollRegionFocusable()`; `refresh()` re-reads the content to observe
  *  and re-measures, for a host whose render replaced the body's children. */
@@ -57,10 +44,6 @@ export function makeScrollRegionFocusable(
   let withRole = options.role !== false;
   let label = normalizeLabel(name);
   let active = false;
-  let cachedDoc: Document | undefined;
-  let cachedSignature: string | undefined;
-  let cachedScrollableX = false;
-  let cachedScrollableY = false;
   // The value last written per attribute. An attribute whose value no longer matches was
   // rewritten by its author since, so it is theirs: never overwritten or removed again.
   const added = new Map<string, string>();
@@ -88,17 +71,10 @@ export function makeScrollRegionFocusable(
     const overflowY = el.scrollHeight - el.clientHeight > OVERFLOW_TOLERANCE_PX;
     const overflowX = el.scrollWidth - el.clientWidth > OVERFLOW_TOLERANCE_PX;
     if (!overflowY && !overflowX) return false;
-    const doc = el.ownerDocument;
-    const signature = overflowStyleSignature(el);
-    if (cachedDoc !== doc || cachedSignature !== signature) {
-      const style = doc.defaultView?.getComputedStyle(el);
-      if (!style) return false;
-      cachedDoc = doc;
-      cachedSignature = signature;
-      cachedScrollableY = isScrollableOverflow(style.overflowY);
-      cachedScrollableX = isScrollableOverflow(style.overflowX);
-    }
-    return (overflowY && cachedScrollableY) || (overflowX && cachedScrollableX);
+    // Read every time: a token, a media or container query or a part rule changes it from outside.
+    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+    if (!style) return false;
+    return (overflowY && isScrollableOverflow(style.overflowY)) || (overflowX && isScrollableOverflow(style.overflowX));
   };
   let disposed = false;
   // A stop kept only for the focused body is re-checked once focus leaves it, batched with other

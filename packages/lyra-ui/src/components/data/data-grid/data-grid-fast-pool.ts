@@ -755,7 +755,8 @@ export class DataGridFastPool<Row> {
   ): void {
     this.#setY(slot, vy);
     if (focusChanged) this.#syncFocus(slot, slot.rp);
-    if (selOn && (selChanged || canSel !== null)) this.#syncSel(slot, item, keys, canSel);
+    // A click whose selection was not applied leaves the native control ahead of unchanged keys.
+    if (selOn && (selChanged || canSel !== null || (slot.cb && slot.cb.checked !== slot.se))) this.#syncSel(slot, item, keys, canSel);
   }
 
   #bindCellData(cell: PoolCell, col: PoolCol<Row>, row: Row): void {

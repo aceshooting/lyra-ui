@@ -77,7 +77,7 @@ export function hasHydratedLitAncestor(host: Element): boolean {
   return false;
 }
 
-/** Reports a deferred seed's failure like any task error, without stopping remaining seeds. */
+/** @internal Reports a deferred seed's failure like any task error, without stopping remaining seeds. */
 export function reportSeedError(error: unknown): void {
   if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
   else setTimeout(() => { throw error; }, 0);

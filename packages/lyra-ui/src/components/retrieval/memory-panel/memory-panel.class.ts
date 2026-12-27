@@ -35,6 +35,7 @@ import { styles } from './memory-panel.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -1060,7 +1061,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     const allEmpty = shortTerm.length === 0 && longTerm.length === 0;
     const groupLabel = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('memoryPanelLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('memoryPanelLabel'))
     );
     const groupRole = retrievalSemanticRole(this, 'group');
 

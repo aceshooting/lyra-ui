@@ -117,7 +117,8 @@ export class MapControlInstallation {
       );
     }
     const generation = session.styleGeneration, connection = session.connection;
-    session.trackFeatureLoad(view.lazyPart('scene-configuration', sceneConfigPromise).then(mod => {
+    session.trackFeatureLoad(view.lazyPart('scene-configuration', sceneConfigPromise,
+      () => host.projection !== undefined || host.terrain !== undefined || this.terrainInvalid).then(mod => {
       if (!mod || !host.isConnected || session.map !== map || session.styleGeneration !== generation || session.connection !== connection) return;
       apply(mod);
     }));
@@ -149,7 +150,7 @@ export class MapControlInstallation {
     if (controlOptionsModule) {
       return [...controlOptionsModule.normalizeMapControlOptions(input).controls.values()].sort((a, b) => a.order - b.order);
     }
-    const load = this.session.view.lazyPart('controls', loadControlOptions()).then(mod => {
+    const load = this.session.view.lazyPart('controls', loadControlOptions(), () => !isTrivialControlsInput(this.host.controls).trivial).then(mod => {
       if (mod && this.host.isConnected) this.host.requestUpdate('controlOutlinesRevision', null);
     });
     this.session.trackUiLoad(load);
@@ -283,7 +284,7 @@ export class MapControlInstallation {
       const ready = session.controlsReadiness.begin();
       const connection = session.connection;
       const current = () => ready.isCurrent() && host.isConnected && session.map === map && host.controls === input && session.connection === connection;
-      const load = session.view.lazyPart('controls', loadControlOptions()).then(mod => {
+      const load = session.view.lazyPart('controls', loadControlOptions(), () => !isTrivialControlsInput(this.host.controls).trivial).then(mod => {
         if (!current()) return;
         if (mod) this.#syncControlsWithProjected(map, input, connection, ready, layersLoad, mod.normalizeMapControlOptions(input));
         else ready.fail();

@@ -107,16 +107,16 @@ async fn openai_fragments_keyed_by_index_become_parsed_calls_and_cached_tokens_s
         vec![
             text("Checking "),
             text("two cities."),
+            StreamEvent::Usage(Usage {
+                cache_read: Some(100),
+                ..usage(20, 45)
+            }),
             call("call_abc", "get_weather", json!({ "city": "Beirut" })),
             call(
                 "call_def",
                 "get_weather",
                 json!({ "city": "Tripoli", "days": 2 })
             ),
-            StreamEvent::Usage(Usage {
-                cache_read: Some(100),
-                ..usage(20, 45)
-            }),
             stop(StopReason::ToolUse),
         ]
     );
@@ -128,8 +128,8 @@ async fn mistral_whole_call_in_one_chunk_and_thinking_never_shown() {
         ok_events(fixture("mistral-tool")).await,
         vec![
             text("Looking it up."),
-            call("D681PevKs", "get_weather", json!({ "city": "Paris" })),
             StreamEvent::Usage(usage(80, 21)),
+            call("D681PevKs", "get_weather", json!({ "city": "Paris" })),
             stop(StopReason::ToolUse),
         ]
     );
@@ -141,13 +141,13 @@ async fn gemini_parallel_calls_get_ids_keep_their_signature_and_stop_means_tool_
         ok_events(fixture("gemini-openai-parallel")).await,
         vec![
             text("Comparing both."),
+            StreamEvent::Usage(usage(60, 30)),
             StreamEvent::ProviderBlock(json!({
                 "type": "tool-call-extra", "callId": "call_0",
                 "extraContent": { "google": { "thought_signature": "Y2FsbC1zaWc=" } },
             })),
             call("call_0", "get_weather", json!({ "city": "Beirut" })),
             call("call_1", "get_weather", json!({ "city": "Tripoli" })),
-            StreamEvent::Usage(usage(60, 30)),
             stop(StopReason::ToolUse),
         ]
     );
@@ -172,11 +172,19 @@ async fn missing_or_malformed_usage_is_estimated() {
     assert_eq!(
         ok_events(fixture("ollama-tool")).await,
         vec![
-            call("call_k3x9", "get_weather", json!({ "city": "Byblos" })),
             estimated(0, 18),
+            call("call_k3x9", "get_weather", json!({ "city": "Byblos" })),
             stop(StopReason::ToolUse),
         ]
     );
+}
+
+#[tokio::test]
+async fn usage_is_reported_once_even_when_the_reply_breaks_off() {
+    let spent = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5}}\n\n";
+    let (code, seen) = failure(&spent.repeat(2)).await;
+    assert_eq!(code, ErrorCode::ProviderStream);
+    assert_eq!(seen, vec![StreamEvent::Usage(usage(12, 5))]);
 }
 
 #[tokio::test]
@@ -185,12 +193,12 @@ async fn vllm_index_keyed_fragments_with_a_trailing_usage_chunk() {
         ok_events(fixture("vllm-tool")).await,
         vec![
             text("On it."),
+            StreamEvent::Usage(usage(95, 25)),
             call(
                 "chatcmpl-tool-7f2",
                 "get_weather",
                 json!({ "city": "Sidon", "days": 1 })
             ),
-            StreamEvent::Usage(usage(95, 25)),
             stop(StopReason::ToolUse),
         ]
     );

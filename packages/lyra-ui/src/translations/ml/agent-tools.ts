@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'വരി {line}',
   terminalOutputTruncated: 'വലുപ്പ പരിധി കവിഞ്ഞതിനാൽ ഔട്ട്പുട്ടിന്റെ ഒരു ഭാഗം ഒഴിവാക്കി.',
   schemaViewerIssueError: 'പിശക്:',
-  schemaViewerIssueWarning: 'മുന്നറിയിപ്പ്:',
-  schemaViewerIssueInfo: 'കുറിപ്പ്:',
   schemaViewerAnyValue: 'ഏത് മൂല്യവും അനുവദനീയമാണ്',
   schemaViewerNoValue: 'ഒരു മൂല്യവും അനുവദനീയമല്ല',
   schemaViewerDepthLimit: '{depth} ആഴത്തിനപ്പുറമുള്ള ഉൾസ്കീമകൾ കാണിക്കുന്നില്ല: {names}',

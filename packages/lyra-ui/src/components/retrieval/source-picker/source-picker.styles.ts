@@ -6,6 +6,10 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     ${blockHost}
+  }
+  /* On the parts, so that a token set with ::part() on one of them applies. */
+  [part="select-all-control"],
+  [part="checkbox"] {
     --_lr-source-picker-checked-border: var(--lr-source-picker-checked-border-color, var(--lr-color-brand));
     --_lr-source-picker-mixed-bg: var(--lr-source-picker-mixed-bg, color-mix(in srgb, var(--lr-color-brand) 50%, var(--lr-color-surface)));
   }

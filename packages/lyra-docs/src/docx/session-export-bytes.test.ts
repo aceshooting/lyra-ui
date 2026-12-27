@@ -61,3 +61,25 @@ test('a host can acknowledge its persisted save while a byte export is pending',
   assert.deepEqual(value(await pending), f.output);
   assert.equal(session.snapshot().dirty, false);
 });
+
+test('a save waits for an accepted paste and contains it', async () => {
+  const { f, engine, session, revision } = await opened();
+  let paste: ReturnType<typeof deferred<void>> | null = deferred<void>();
+  engine.pendingInput = () => paste?.promise ?? null;
+  const saving = session.save();
+  f.emit('change');
+  const { resolve } = paste; paste = null; resolve();
+  const receipt = value(await saving);
+  assert.equal(receipt.revision.value, revision.value + 1);
+  value(session.acknowledgeSaved(receipt));
+  assert.equal(session.snapshot().dirty, false);
+
+  paste = deferred<void>();
+  const aborted = new AbortController(), canceled = session.save({ signal: aborted.signal });
+  aborted.abort(); paste.resolve(); paste = null;
+  refusal(await canceled, 'aborted');
+  paste = deferred<void>();
+  const destroyed = session.save();
+  session.destroy(); paste.resolve(); paste = null;
+  refusal(await destroyed, 'destroyed');
+});

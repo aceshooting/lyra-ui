@@ -500,7 +500,7 @@ test('effort, view context and limits reach the model, and a refusal without a c
   assert.match(records[0]!.conversationId, /^[0-9a-f-]{36}$/u);
 });
 
-test('a tool that returns nothing reports null; one whose result is no JSON, or cannot be told apart, reports none', async () => {
+test('a tool that returns nothing reports null; one whose result is no JSON reports none', async () => {
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
   const inputSchema = { type: 'object', properties: {} } as const;
@@ -512,8 +512,15 @@ test('a tool that returns nothing reports null; one whose result is no JSON, or 
   const calls = [{ name: 'quiet', args: {} }, { name: 'circular', args: {} }, { name: 'rewritten', args: { a: 1 } }, { name: 'rewritten', args: { a: 2 } }];
   const events = finished(await collect(toolTurn(tools, calls).send(request(), new AbortController().signal)));
   assert.deepEqual(events.map(event => [event.name, event.state, 'result' in event ? event.result : 'none']), [
-    ['quiet', 'done', null], ['circular', 'error', 'none'], ['rewritten', 'done', 'none'], ['rewritten', 'done', 'none'],
+    ['quiet', 'done', null], ['circular', 'error', 'none'], ['rewritten', 'done', 'ok'], ['rewritten', 'done', 'ok'],
   ]);
+});
+
+test('parallel calls keep their own result when validate turns the input of one into that of another', async () => {
+  const page = (value: unknown): number => (value as { page: number }).page;
+  const list: LiveTool = { name: 'list', description: 'd', inputSchema: { type: 'object' }, validate: input => ({ ok: true, value: { page: page(input) - 1 } }), run: async input => `index ${page(input)}` };
+  const events = finished(await collect(toolTurn([list], [{ name: 'list', args: { page: 2 } }, { name: 'list', args: { page: 1 } }]).send(request(), new AbortController().signal)));
+  assert.deepEqual(Object.fromEntries(events.map(event => [page(event.input), event.result])), { 1: 'index 0', 2: 'index 1' });
 });
 
 test('a caller that stops while the first catalog loads gets no reply', async () => {

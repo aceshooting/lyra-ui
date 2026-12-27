@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} paslēpts',
   jumpToLatest: 'Pāriet uz jaunāko',
   schemaViewerIssueLimit: 'Tiek rādītas tikai pirmās {count} validācijas problēmas.',
+  schemaViewerIssueWarning: 'Brīdinājums:',
+  schemaViewerIssueInfo: 'Piezīme:',
   toolParamBooleanUnset: 'Nav iestatīts',
   loadMore: 'Ielādēt vairāk',
   viewerSearchMatchCount: {

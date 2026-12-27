@@ -91,6 +91,20 @@ test('turnsLeft never promises a turn the message bound would refuse', async () 
   assert.equal(await at(6), 0);
 });
 
+test('turnsLeft is 0 once the history no longer fits in the body of another question', async () => {
+  const big = defineTool({ name: 'big', description: 'Many rows.', inputSchema: anyInput, run: async () => 'x'.repeat(120_000) });
+  const after = async (results: number, options: Parameters<typeof harness>[1] = {}) => {
+    const calls = Array.from({ length: results }, (_, i) => ({ id: `c${i}`, name: 'big', input: {} }));
+    const h = harness([toolRound(calls), textRound('Here.'), textRound('Again.')], { tools: [big], ...options });
+    const done = (await lines(await h.handler(post('/chat', chat()))) as { type: string; turnsLeft: number; history: LiveMessage[] }[]).at(-1)!;
+    const next = await h.handler(post('/chat', chat({ history: options.transcripts ? [] : done.history })));
+    return [done.type, done.turnsLeft, next.status];
+  };
+  assert.deepEqual(await after(2), ['done', 9, 200]);
+  assert.deepEqual(await after(3), ['done', 0, 413]);
+  assert.deepEqual((await after(3, { transcripts: transcripts() })).slice(0, 2), ['done', 9], 'a server that keeps the history has room');
+});
+
 test('a done event that would not fit one line ends the turn with too-large instead', async () => {
   const big = defineTool({ name: 'big', description: 'Many rows.', inputSchema: anyInput, run: async () => 'x'.repeat(120_000) });
   const calls = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, name: 'big', input: {} }));

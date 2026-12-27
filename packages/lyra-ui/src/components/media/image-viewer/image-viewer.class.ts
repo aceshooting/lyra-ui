@@ -703,8 +703,11 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         return;
       }
       const response = await target.view.fetch(target.url, controller ? { signal: controller.signal } : undefined);
-      if (isStale()) return;
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (isStale() || !response.ok) {
+        void response.body?.cancel().catch(() => undefined);
+        if (isStale()) return;
+        throw new Error(`HTTP ${response.status}`);
+      }
       const buffer = await readResponseArrayBuffer(response, MAX_TIFF_FETCH_BYTES);
       if (isStale()) return;
       if (requireMagic && !hasTiffHeaderBytes(buffer)) {

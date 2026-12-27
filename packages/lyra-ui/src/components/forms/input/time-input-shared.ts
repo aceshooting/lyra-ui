@@ -109,6 +109,9 @@ export function isTimeInRange(value: string, min: string, max: string): boolean 
   return true;
 }
 
+/** Key of the method with which a date and time field tells its clock where steps start. */
+export const SET_TIME_STEP_ORIGIN: unique symbol = Symbol('lr-time-step-origin');
+
 /** HTML time's step base: valid `min`, otherwise the valid content/reset value, otherwise midnight. */
 export function timeStepBaseMilliseconds(min: string, defaultValue = ''): number {
   return parseTimeValue(min)?.milliseconds ?? parseTimeValue(defaultValue)?.milliseconds ?? 0;

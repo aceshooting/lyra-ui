@@ -230,10 +230,13 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   // reached only through a lazy `import()` (a composed child registered on first use, a document
   // format's viewer loaded once a matching file appears). Everything else in `registers` is
   // defined by the time the import settles.
+  function reachableFrom(registrationModule) {
+    return new Set(registeredTagsFrom(registrationModule, { files, registrationByModule, knownTags, scans }));
+  }
   function lazyRegistersFrom(registrationModule, registers) {
     const context = { files, registrationByModule, knownTags, scans };
     const eager = new Set(registeredTagsFrom(registrationModule, { ...context, eagerOnly: true }));
-    const reachable = new Set(registeredTagsFrom(registrationModule, context));
+    const reachable = reachableFrom(registrationModule);
     return registers.filter((tag) => reachable.has(tag) && !eager.has(tag));
   }
 
@@ -245,9 +248,14 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
     aliases.map(async (alias) => {
       const component = byTag.get(alias.tag);
       invariant(component, `${alias.tag}: missing from the component-dependency graph`);
-      const registers = [
+      const reachable = reachableFrom(alias.registrationModule);
+      const composed = [
         ...new Set([alias.tag, ...component.directComponents, ...component.transitiveComponents]),
       ].sort(compareCodeUnits);
+      // An entry may leave a rendered tag to its host on purpose (`lr-menu-item` renders `lr-menu`):
+      // it needs that tag, but importing it does not define it.
+      const registers = composed.filter((tag) => reachable.has(tag));
+      const unregistered = composed.filter((tag) => !reachable.has(tag));
       assertPublished(alias.exportPath);
       const distModule = alias.exportPath;
       const localeKeys = await localeKeysForRegisters(registers);
@@ -259,6 +267,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
         distModule,
         registers,
         lazyRegisters,
+        ...(unregistered.length > 0 ? { unregistered } : {}),
         localeKeys,
       };
     }),

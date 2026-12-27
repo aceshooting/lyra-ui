@@ -124,6 +124,8 @@ function createDirectPages(
     get loadState() { return active ?? { kind: 'idle' }; },
     currentDocument: currentDocumentOverride ?? (() => active),
     locale: () => 'en',
+    pageRevision: () => 0,
+    showPage: async () => true,
   };
   return {
     pages,

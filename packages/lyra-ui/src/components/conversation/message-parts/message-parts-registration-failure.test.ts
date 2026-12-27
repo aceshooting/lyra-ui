@@ -1,4 +1,7 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { defineLazyChildren } from '../../../internal/lazy-children.js';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import type { LyraMessageParts } from './message-parts.class.js';
 import '../../lr-message-parts.js';
 
@@ -59,7 +62,7 @@ it('loads the shared resume button when the first interrupted part arrives', asy
   expect(Boolean(customElements.get('lr-button'))).to.equal(false);
   el.parts = [{ id: 'draft', type: 'text', text: 'Draft', state: 'interrupted', interruption: { resumable: true } }];
   await el.updateComplete;
-  const button = el.shadowRoot!.querySelector('[part="resume"]')?.shadowRoot?.querySelector('button');
+  const button = el.shadowRoot!.querySelector('.resume')?.shadowRoot?.querySelector('button');
   expect(Boolean(button)).to.equal(true);
   const resumed = oneEvent(el, 'lr-part-resume');
   button!.click();
@@ -160,4 +163,24 @@ it('retries a renderer for a new part, not for each token of a part that is alre
   el.parts = [{ ...answer, text: 'AB' }, source];
   await el.updateComplete;
   expect([...failed]).to.deep.equal(['json-viewer']);
+});
+
+it('shows the source of text and reasoning while the Markdown element cannot be loaded', async function () {
+  oncePerPage(this);
+  let attempts = 0;
+  defineLazyChildren('message-parts', { markdown: () => { attempts += 1; return Promise.reject(new Error('chunk unavailable')); } });
+  await captureConsoleWarnings(async () => {
+    const el = await fixture<LyraMessageParts>(html`<lr-message-parts .parts=${[
+      { id: 'thought', type: 'reasoning', text: 'Checking **both**' }, { id: 'answer', type: 'text', text: 'It is **42**' },
+    ]}></lr-message-parts>`);
+    await el.updateComplete;
+    const sources = () => [...el.shadowRoot!.querySelectorAll('.source')].map((node) => node.textContent!.replace(/[\u2066-\u2069]/g, ''));
+    expect(sources()).to.deep.equal(['Checking **both**', 'It is **42**']);
+    expect(attempts).to.equal(1);
+    defineLazyChildren('message-parts', { markdown: () => import('../../lr-markdown.js') });
+    el.requestUpdate();
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('lr-markdown:defined').length === 2, 'a later update tries again');
+    await el.updateComplete;
+    expect(sources()).to.deep.equal([]);
+  });
 });

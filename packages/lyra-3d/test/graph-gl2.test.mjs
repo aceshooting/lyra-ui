@@ -505,7 +505,7 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
 });
 
 test('a lost context draws no labels, is reported once and draws them again when restored', async (t) => {
-  const browser = installFakeBrowser();
+  const browser = installFakeBrowser({ context2d: true });
   t.after(() => browser.restore());
   const lost = [];
   const engine = createEngine();
@@ -1266,4 +1266,30 @@ test('EDGE_LINE_VERTEX_SHADER clips behind-camera endpoints cleanly and reentran
     focus: -1,
   });
   assert.equal(e4.positionOf(0), null);
+});
+
+test('graph-gl2 hit shapes follow new point and line sizes, and other style changes keep them', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 1, 255], context2d: true });
+  t.after(() => browser.restore());
+  const engine = createEngine();
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(640, 480);
+  engine.setData({ nodeCount: 2, positions: new Float32Array([0, 0, 0, 5, 0, 0]), source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  browser.flushFrames();
+  const pickDraws = () => {
+    const before = browser.gl.callsOf('drawElementsInstanced').length;
+    engine.pick(320, 240);
+    return browser.gl.callsOf('drawElementsInstanced').length - before;
+  };
+  assert.ok(pickDraws() > 0);
+  assert.equal(pickDraws(), 0, 'an unchanged scene reuses its hit shapes');
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#222222' });
+  browser.flushFrames();
+  assert.equal(pickDraws(), 0);
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#222222', pointSize: 30 });
+  assert.ok(pickDraws() > 0, 'a new point size is hit before the next frame');
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#222222', pointSize: 30, lineWidth: 9 });
+  browser.flushFrames();
+  assert.ok(pickDraws() > 0);
+  engine.dispose();
 });

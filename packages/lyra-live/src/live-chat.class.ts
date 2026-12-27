@@ -15,7 +15,7 @@ import { LiveFocusKeeper } from './live-chat-focus.js';
 import { LiveSettingsController } from './live-chat-settings.js';
 import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadAhead, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
-import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
+import { choiceTarget, isEmptyStep, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
 import { HeaderSize, renderHeader } from './live-chat-header.js';
 import { listKeeper, readTurn } from './live-chat-stream.js';
 import { buttonTag, chatViewportTag, splitPanelTag } from './live-chat-tags.js';
@@ -435,10 +435,14 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.data = undefined;
     const view = navigationView(outcome.view);
     this.showView(view || undefined, outcome.title);
-    if (view) return;
-    // An empty step reports no render for the focus link; its first choice takes the focus.
+    if (!view) await this.focusChips();
+  }
+
+  /** An empty scripted step reports no render for the focus link; its first choice takes the focus. */
+  private async focusChips(): Promise<void> {
+    const { generation } = this;
     await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>('.chips')?.focus();
+    if (generation === this.generation) this.renderRoot.querySelector<HTMLElement>('.chips')?.focus();
   }
 
   /**
@@ -939,13 +943,17 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const started = performance.now();
     let conversationId = '';
     let components = 0;
+    let boards = 0;
     await readTurn(() => ready.transport.send(request, signal), {
       signal,
       view: this.ownerDocument.defaultView ?? window,
       onEvent: event => {
         if (generation !== this.generation || !this.isConnected) return;
         if (event.type === 'start') conversationId = event.conversationId;
-        else components = this.applyEvent(id, event) ?? components;
+        else {
+          if (event.type === 'dashboard') boards += 1;
+          components = this.applyEvent(id, event) ?? components;
+        }
       },
       onEnd: event => {
         if (generation !== this.generation) return;
@@ -956,7 +964,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         }
         // Only now: a server keeps no conversation for a first turn that failed or was stopped.
         if (isConversationId(conversationId)) this.conversationId = conversationId;
+        const emptied = !boards && isEmptyStep(ready.transport);
+        if (emptied) this.showView(undefined, '');
         this.finishTurn(id, text, event, performance.now() - started, components);
+        if (emptied) void this.focusChips();
       },
       onLate: event => {
         // The next question may already be running; only the latest answer gets the notice.

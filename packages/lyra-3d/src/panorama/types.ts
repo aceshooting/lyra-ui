@@ -13,6 +13,10 @@ export interface PanoramaData {
   readonly hotspotSizes?: Float32Array;
   readonly hotspotCategories?: Uint16Array;
 }
+/**
+ * A plain object. The engine reads only own data properties: a missing, inherited or getter value counts as
+ * the default (0, 0 and 75), so copy the three values of a camera class into an object first.
+ */
 export interface PanoramaCamera {
   /** Radians, positive toward image right. */
   readonly yaw: number;

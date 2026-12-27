@@ -43,7 +43,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorRefused: 'ई बदलाव इहाँ संभव नइखे।',
   xlsxEditorReadOnly: 'ई वर्कबुक खाली पढ़े खातिर बा।',
   xlsxEditorSigned: 'एह वर्कबुक पर डिजिटल दस्तखत बा आ ई खाली पढ़े खातिर बा। बदलाव से दस्तखत अमान्य हो जाई।',
-  xlsxEditorStrictFormat: 'ई वर्कबुक Strict Open XML प्रारूप के इस्तेमाल करेले आ खाली पढ़े खातिर बा।',
+  xlsxEditorStrictFormat: 'ई वर्कबुक Strict Open XML प्रारूप के इस्तेमाल करेला आ खाली पढ़े खातिर बा।',
   xlsxEditorUnsupportedMarkup: 'एह शीट में अइसन सामग्री बा जवना के सुरक्षित ढंग से ना बदलल जा सके, आ ई खाली पढ़े खातिर बा।',
   xlsxEditorMergedCell: 'ई खाना एगो मिलावल इलाका के हिस्सा ह। इलाका के पहिला खाना बदलीं।',
   xlsxEditorArrayFormula: 'ई खाना कवनो एरे सूत्र भा डेटा तालिका के हिस्सा ह।',

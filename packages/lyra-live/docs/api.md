@@ -196,7 +196,8 @@ Routes under `basePath`: `GET /config`, `POST /chat` (NDJSON stream), `POST /too
 origin (403), `x-lyra-live: 1` on `DELETE` (403), `authorize` (401), `identify` (401 on a throw),
 `rateLimit` (429), content type (415), bounded body (413), validation (400); on `POST /chat` the rate
 limit runs after validation. `done` carries `turnsLeft` (the least of the conversation's remaining
-turns, the turns that fit under `maxMessages` and the limiter's `remaining`) and, with a `store`,
+turns, the turns that fit under `maxMessages` and the limiter's `remaining`; 0 when the history no
+longer fits in a request of `maxBodyBytes`) and, with a `store`,
 `saved` (whether the turn's record was stored, written before `done`). A turn whose `done` would not
 fit in one 512 KiB line ends with the error `too-large`. A browser-mode append naming a hosted
 conversation answers 409 `conflict`. While a turn is silent the stream carries an empty line every
@@ -247,8 +248,8 @@ with the first turn that needs it.
   its canvas with lyra-gen's `connectScriptedConversation`, so focus returns to the matching
   choice chip after each navigation renders. A custom scripted transport needs only `choices()`;
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
-  `view: null` for an empty step (choices over an empty canvas); Back and Start over then empty the
-  canvas and focus the first choice, and the next step must return a full view, not a patch.
+  `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
+  the canvas and focus the first choice, and the next step must return a full view, not a patch.
 - `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, onToolError?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
   provider without a stored key fails with `provider-auth`. A provider that refuses to list its

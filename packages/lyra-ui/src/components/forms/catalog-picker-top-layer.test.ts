@@ -59,3 +59,27 @@ for (const [name, template] of cases) {
     });
   });
 }
+
+for (const [name] of cases) {
+  it(`accepts with-clear and clearable on ${name}`, async () => {
+    const el = document.createElement(name) as LyraCatalogPickerBase;
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      const state = () => [el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')];
+      const inner = () => el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!.withClear;
+      expect([...state(), inner()]).to.deep.equal([false, false, false, false, false]);
+      el.setAttribute('with-clear', '');
+      await el.updateComplete;
+      expect([...state(), inner()]).to.deep.equal([true, true, true, false, true]);
+      el.clearable = false;
+      await el.updateComplete;
+      expect([...state(), inner()]).to.deep.equal([false, false, false, false, false]);
+      el.setAttribute('clearable', '');
+      await el.updateComplete;
+      expect([el.withClear, inner()]).to.deep.equal([true, true]);
+    } finally {
+      el.remove();
+    }
+  });
+}

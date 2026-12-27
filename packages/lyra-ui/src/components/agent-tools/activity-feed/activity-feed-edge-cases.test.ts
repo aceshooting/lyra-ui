@@ -148,3 +148,8 @@ describe('lr-activity-feed edge cases', () => {
     expect(feed.isConnected).to.equal(false);
   });
 });
+
+it('leaves out entries whose id is only Unicode white space', async () => {
+  const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed .entries=${['\u00a0', '\u2003', 'a'].map((id) => ({ id, text: `Entry ${id.trim()}` }))}></lr-activity-feed>`);
+  expect(el.shadowRoot!.querySelectorAll('[part="entry"]').length).to.equal(1);
+});

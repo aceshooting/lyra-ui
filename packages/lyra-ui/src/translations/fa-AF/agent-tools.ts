@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'خط {line}',
   terminalOutputTruncated: 'بخشی از خروجی حذف شد، زیرا از حد مجاز اندازه فراتر رفت.',
   schemaViewerIssueError: 'خطا:',
-  schemaViewerIssueWarning: 'هشدار:',
-  schemaViewerIssueInfo: 'یادداشت:',
   schemaViewerAnyValue: 'هر مقدار مجاز است',
   schemaViewerNoValue: 'هیچ مقدار مجاز نیست',
   schemaViewerDepthLimit: 'طرح‌های تودرتوی فراتر از عمق {depth} نمایش داده نمی‌شوند: {names}',

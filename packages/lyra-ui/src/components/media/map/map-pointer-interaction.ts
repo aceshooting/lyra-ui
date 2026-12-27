@@ -270,7 +270,7 @@ export class MapPointerInteraction {
   }
 
   async #openCoordinateMenu(target: LyraMapInteractionDetail): Promise<void> {
-    const mod = await this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule(), true);
+    const mod = await this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule(), () => this.host.coordinateMenu, true);
     if (!mod) {
       if (this.session.view.coordinateTarget === target) this.dismissCoordinateMenu();
       return;

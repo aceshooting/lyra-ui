@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Rivi {line}',
   terminalOutputTruncated: 'Osa tulosteesta jätettiin pois, koska se ylitti kokorajan.',
   schemaViewerIssueError: 'Virhe:',
-  schemaViewerIssueWarning: 'Varoitus:',
-  schemaViewerIssueInfo: 'Huomautus:',
   schemaViewerAnyValue: 'Mikä tahansa arvo sallitaan',
   schemaViewerNoValue: 'Mitään arvoa ei sallita',
   schemaViewerDepthLimit: 'Sisäkkäisiä skeemoja syvyyden {depth} jälkeen ei näytetä: {names}',

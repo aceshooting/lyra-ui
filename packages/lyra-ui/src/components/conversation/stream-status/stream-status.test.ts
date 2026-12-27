@@ -881,7 +881,7 @@ it('shows interrupted state and requests controlled resume only when enabled and
   const el = (await fixture(html`<lr-stream-status connection-state="interrupted" resumable></lr-stream-status>`)) as LyraStreamStatus;
   expect(el.phase).to.equal('interrupted');
   expect(el.shadowRoot!.querySelector('[part="phase"]')?.textContent).to.equal('Stream interrupted');
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   expect(Boolean(button)).to.equal(true);
   const requested = oneEvent(el, 'lr-resume');
   await focusByKeyboard(button);
@@ -899,14 +899,14 @@ it('shows interrupted state and requests controlled resume only when enabled and
   await el.updateComplete;
   el.resumable = false;
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll('[part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('.resume').length).to.equal(0);
 });
 
 it('stops stall detection during interruption and localizes resume without changing defaults', async () => {
   const el = (await fixture(html`<lr-stream-status></lr-stream-status>`)) as LyraStreamStatus;
   expect(el.resumable).to.equal(false);
   expect(el.disabled).to.equal(false);
-  expect(el.shadowRoot!.querySelectorAll('[part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('.resume').length).to.equal(0);
   el.stallThresholdMs = 20;
   el.connectionState = 'streaming';
   await el.updateComplete;
@@ -920,7 +920,7 @@ it('stops stall detection during interruption and localizes resume without chang
   await aTimeout(80);
   expect(el.phase).to.equal('interrupted');
   expect(el.shadowRoot!.querySelector('[part="phase"]')?.textContent).to.equal('Interrompu');
-  expect(el.shadowRoot!.querySelector('[part="resume"]')?.textContent).to.equal('Reprendre');
+  expect(el.shadowRoot!.querySelector('.resume')?.textContent).to.equal('Reprendre');
 });
 
 it('keeps interrupted resume copy within a narrow RTL allocation and rejects stale activation', async () => {
@@ -929,19 +929,19 @@ it('keeps interrupted resume copy within a narrow RTL allocation and rejects sta
   const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
   expect(base.scrollWidth).to.be.at.most(el.clientWidth + 1);
   expect(getComputedStyle(base).direction).to.equal('rtl');
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   let calls = 0;
   el.addEventListener('lr-resume', () => calls++);
   el.connectionState = 'idle';
   button.click();
   expect(calls).to.equal(0);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll('[part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('.resume').length).to.equal(0);
 });
 
 it('prevents synchronous resume reentry while permitting later host retries', async () => {
   const el = await fixture(html`<lr-stream-status connection-state="interrupted" resumable></lr-stream-status>`) as LyraStreamStatus;
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   let calls = 0;
   el.addEventListener('lr-resume', () => {
     calls++;
@@ -961,7 +961,7 @@ it('moves focus from Resume to the status with the themed focus ring when the st
       style="--lr-focus-ring-width: 5px; --lr-focus-ring-color: rgb(4, 5, 6); --lr-focus-ring-offset: 2px;"
     ></lr-stream-status>
   `)) as LyraStreamStatus;
-  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="resume"]')!);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('.resume')!);
   el.connectionState = 'connecting';
   await el.updateComplete;
   const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
@@ -1007,10 +1007,11 @@ it('applies the shared button radius and external resume part to the operable co
   </div>`);
   const host = wrapper.querySelector('lr-stream-status')!;
   await host.updateComplete;
-  const resume = host.shadowRoot!.querySelector<HTMLElement>('[part="resume"]')!;
+  const resume = host.shadowRoot!.querySelector<HTMLElement>('.resume')!;
   const control = resume.shadowRoot?.querySelector('button') ?? resume;
   const style = getComputedStyle(control);
   expect([style.borderTopLeftRadius, style.borderTopColor]).to.deep.equal(['13px', 'rgb(12, 34, 56)']);
+  expect(getComputedStyle(resume).borderTopColor, 'the part names one box').to.not.equal('rgb(12, 34, 56)');
 });
 
 it('keeps the indicator in place when a stall begins', async () => {

@@ -933,7 +933,7 @@ it('preserves interrupted content and emits a controlled owned resume request', 
   expect(el.shadowRoot!.textContent).to.include('Stream interrupted');
   expect(el.shadowRoot!.textContent).to.include('Connection lost');
   expect(el.shadowRoot!.querySelectorAll('[part~="part-interrupted"]').length).to.equal(1);
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   expect(Boolean(button)).to.equal(true);
   const requested = oneEvent(el, 'lr-part-resume');
   await focusByKeyboard(button);
@@ -958,15 +958,15 @@ it('preserves interrupted content and emits a controlled owned resume request', 
 it('renders no resume by default or for non-resumable parts and honors strings overrides', async () => {
   const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain" .parts=${[{ id: 'text', type: 'text', text: 'Normal' }]}></lr-message-parts>`);
   expect(el.disabled).to.equal(false);
-  expect(el.shadowRoot!.querySelectorAll('[part="interruption"], [part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('[part="interruption"], .resume').length).to.equal(0);
   el.parts = [{ id: 'text', type: 'text', text: 'Retained', state: 'interrupted' }];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll('[part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('.resume').length).to.equal(0);
   el.strings = { streamInterrupted: 'Interrompu', streamResume: 'Reprendre' };
   el.parts = [{ ...el.parts[0]!, interruption: { resumable: true } }];
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).to.include('Interrompu');
-  expect(el.shadowRoot!.querySelector('[part="resume"]')?.textContent).to.equal('Reprendre');
+  expect(el.shadowRoot!.querySelector('.resume')?.textContent).to.equal('Reprendre');
 });
 
 it('keeps interrupted tool results visible in block display and wraps long reasons in RTL', async () => {
@@ -980,7 +980,7 @@ it('keeps interrupted tool results visible in block display and wraps long reaso
   expect(Boolean(status)).to.equal(true);
   expect(status.scrollWidth).to.be.at.most(el.clientWidth + 1);
   expect(getComputedStyle(status).direction).to.equal('rtl');
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   const oldPart = el.parts[1]!;
   el.parts = [el.parts[0]!, { ...oldPart, interruption: { resumable: false } }];
   let calls = 0;
@@ -988,12 +988,12 @@ it('keeps interrupted tool results visible in block display and wraps long reaso
   button.click();
   expect(calls).to.equal(0);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll('[part="resume"]').length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('.resume').length).to.equal(0);
 });
 
 it('prevents synchronous resume reentry while permitting later host retries', async () => {
   const el = await fixture(html`<lr-message-parts .parts=${[{ type: 'text', id: 'part', text: 'preserved', state: 'interrupted', interruption: { resumable: true } }]}></lr-message-parts>`) as LyraMessageParts;
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]')!;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.resume')!;
   let calls = 0;
   el.addEventListener('lr-part-resume', () => {
     calls++;
@@ -1109,10 +1109,11 @@ it('applies the shared button radius and external resume part to the operable co
   </div>`);
   const host = wrapper.querySelector('lr-message-parts')!;
   await host.updateComplete;
-  const resume = host.shadowRoot!.querySelector<HTMLElement>('[part="resume"]')!;
+  const resume = host.shadowRoot!.querySelector<HTMLElement>('.resume')!;
   const control = resume.shadowRoot?.querySelector('button') ?? resume;
   const style = getComputedStyle(control);
   expect([style.borderTopLeftRadius, style.borderTopColor]).to.deep.equal(['13px', 'rgb(12, 34, 56)']);
+  expect(getComputedStyle(resume).borderTopColor, 'the part names one box').to.not.equal('rgb(12, 34, 56)');
 });
 
 it("names each part-level retry by its own failure text", async () => {

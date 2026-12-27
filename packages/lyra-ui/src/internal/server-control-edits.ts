@@ -91,6 +91,7 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
   const valueEntries: HeldValueEntry[] = [];
   const deferredReleases: ((rendered: boolean) => void)[] = [];
   const signatureCounts = new Map<string, number>();
+  const active = activeElementIn(root);
 
   for (const node of root.querySelectorAll<NativeControl>('input, textarea, select')) {
     if (node.type === 'hidden') continue;
@@ -208,6 +209,8 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
         } else if (radioOverridden) {
           continue;
         }
+        // A replaced control lost the focus; the hydration module, when there is one, moved it already.
+        if (rendered && node === active && target !== node && !activeElementIn(root)) target.focus({ preventScroll: true });
         if (!rendered || edited === shown) continue;
         pendingReplays.push({ ...item, target });
       }

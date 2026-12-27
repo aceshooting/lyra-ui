@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Molɔngɔ {line}',
   terminalOutputTruncated: 'Ndambo ya sortie emonisami te mpo eleki ndelo ya bonene.',
   schemaViewerIssueError: 'Libunga:',
-  schemaViewerIssueWarning: 'Likebisi:',
-  schemaViewerIssueInfo: 'Liyebisi:',
   schemaViewerAnyValue: 'Motuya nyonso endimami',
   schemaViewerNoValue: 'Motuya moko te endimami',
   schemaViewerDepthLimit: 'Ba schéma ya kati oyo eleki bozindo {depth} emonisami te: {names}',

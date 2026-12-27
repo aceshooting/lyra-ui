@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Linia {line}',
   terminalOutputTruncated: 'O parte din ieșire a fost omisă deoarece a depășit limita de dimensiune.',
   schemaViewerIssueError: 'Eroare:',
-  schemaViewerIssueWarning: 'Avertisment:',
-  schemaViewerIssueInfo: 'Notă:',
   schemaViewerAnyValue: 'Este permisă orice valoare',
   schemaViewerNoValue: 'Nu este permisă nicio valoare',
   schemaViewerDepthLimit: 'Schemele imbricate dincolo de adâncimea {depth} nu sunt afișate: {names}',

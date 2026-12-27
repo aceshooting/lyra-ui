@@ -800,11 +800,13 @@ describe('lr-image-viewer TIFF and multi-page navigation', () => {
       await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'bogus blob error');
 
       // HTTP non-OK status on a .tif URL fails closed with lr-render-error
-      window.fetch = async () => new Response('', { status: 404 });
+      let dropped = false;
+      window.fetch = async () => new Response(new ReadableStream({ cancel() { dropped = true; } }), { status: 404 });
       const httpErr = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<{ error: unknown }>>;
       el.src = 'https://example.test/missing.tif?v=1';
       const httpEv = await httpErr;
       expect((httpEv.detail.error as Error).message).to.match(/HTTP 404/);
+      expect(dropped, 'the refused answer is not downloaded').to.equal(true);
 
       // Relative .tif URL inside an iframe with an unresolvable about:blank base cannot resolve an owner fetch target -> fails closed.
       const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);

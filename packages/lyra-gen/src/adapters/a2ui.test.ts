@@ -242,8 +242,8 @@ test('array deletion preserves length, undefined slots and surviving instance id
   accepted(p.process({ version: 'v0.9.1', updateDataModel: { surfaceId: 'main', path: '/items/1' } }, owner));
   const items = (p.getSurface('main')!.data as { items: unknown[] }).items;
   assert.equal(items.length, 3); assert.equal(items[1], undefined); assert.equal(Object.hasOwn(items, 1), true);
-  assert.deepEqual(root(p).children.map(node => node.id), ids);
-  assert.deepEqual(root(p).children.map(node => node.props['text']), ['First', '', 'Third']);
+  assert.deepEqual(root(p).children.map(node => node.id), [ids[0], ids[2]]);
+  assert.deepEqual(root(p).children.map(node => node.props['text']), ['First', 'Third']);
   components(p, [{ id: 'submit', component: 'Button', child: 'label', action: { event: { name: 'save', context: { items: { path: '/items' } } } } }, { id: 'label', component: 'Text', text: 'Save' }, { id: 'root', component: 'Column', children: ['submit'] }]);
   const action = accepted(p.createAction('main', root(p).children[0]!.id, { ...owner, expectedRevision: p.getSurface('main')!.revision }));
   assert.deepEqual(action.message.action.context['items'], [{ name: 'First' }, null, { name: 'Third' }]);

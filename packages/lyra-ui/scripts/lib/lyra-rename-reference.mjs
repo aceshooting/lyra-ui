@@ -15,6 +15,8 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
     const from = `Lyra ${profile.fromMajor}`;
     const to = `Lyra ${profile.toMajor}`;
     const hasRetired = [...profile.reviews, ...profile.moduleReviews].some(entry => entry.removedIn) || Object.values(compatibilityContext?.records ?? {}).some(entry => entry.state === 'retired' && Number(entry.policy.removalNotBefore.split('.')[0]) === profile.aliasRemovalMajor);
+    // Names that the major removed without a deprecation cycle; its aliases still work.
+    const removesDirectly = !hasRetired && Boolean(profile.retiredEvents?.length || profile.globals?.length);
     const structuralOnly = Boolean(profile.globals?.length) && [profile.renames, profile.defaults, profile.detailChanges, profile.propertyChanges ?? [], profile.retiredEvents ?? [], profile.reviews, profile.slotContent, profile.moduleReviews]
       .every((entries) => entries.length === 0);
     if (structuralOnly) {
@@ -39,9 +41,9 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       `## Migrating from ${from} to ${to} (\`--origin=${profile.origin}\`)`,
       '',
       `${from} minor releases and ${to} rename some Lyra-only attributes, properties, events, CSS parts,`,
-      hasRetired ? 'custom properties and slots. Published names retired in this installed release remain migration inputs.' : 'custom properties and slots. Previous names still supported by the installed release are deprecated aliases.',
-      `${hasRetired ? 'Removed aliases no longer work at runtime.' : 'A removal floor is not an automatic removal date.'} Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.`,
-      hasRetired ? 'Run the CLI of the installed package after upgrading; historical profiles remain available. It' : `Run the CLI of the installed package after upgrading, within ${from} or to ${to}. It`,
+      hasRetired ? 'custom properties and slots. Published names retired in this installed release remain migration inputs.' : removesDirectly ? `custom properties and slots. Old names that ${to} replaced with an alias still work and are deprecated.` : 'custom properties and slots. Previous names still supported by the installed release are deprecated aliases.',
+      `${hasRetired ? 'Removed aliases no longer work at runtime.' : removesDirectly ? `Removed events, exports and keys, listed below, do not work in ${to}.` : 'A removal floor is not an automatic removal date.'} Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.`,
+      hasRetired ? 'Run the CLI of the installed package after upgrading; historical profiles remain available. It' : removesDirectly ? `Run the CLI of ${to} after upgrading; an earlier version may not know this origin. It` : `Run the CLI of the installed package after upgrading, within ${from} or to ${to}. It`,
       'applies only the entries the installed release ships, so running it again after a later upgrade',
       'picks up the rest:',
       '',
@@ -58,7 +60,7 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       'other component already dispatches the new name, and an unowned listener or any custom-property',
       'use only when, in addition, every component with the old name renamed it the same way and the',
       'scanned code never dispatches the old name itself. Everything else is reported with a location;',
-      hasRetired ? 'review removed names before running the migrated application.' : 'the old name keeps working meanwhile.',
+      hasRetired ? 'review removed names before running the migrated application.' : removesDirectly ? 'an alias keeps working meanwhile, a removed event or export does not.' : 'the old name keeps working meanwhile.',
       '',
       '| Code | Reported when |',
       '|---|---|',

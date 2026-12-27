@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'ଧାଡ଼ି {line}',
   terminalOutputTruncated: 'ଆକାର ସୀମା ଅତିକ୍ରମ କରିଥିବାରୁ ଆଉଟପୁଟ୍‌ର କିଛି ଅଂଶ ଛାଡ଼ି ଦିଆଗଲା।',
   schemaViewerIssueError: 'ତ୍ରୁଟି:',
-  schemaViewerIssueWarning: 'ଚେତାବନୀ:',
-  schemaViewerIssueInfo: 'ଟିପ୍ପଣୀ:',
   schemaViewerAnyValue: 'ଯେକୌଣସି ମୂଲ୍ୟ ଅନୁମୋଦିତ',
   schemaViewerNoValue: 'କୌଣସି ମୂଲ୍ୟ ଅନୁମୋଦିତ ନୁହେଁ',
   schemaViewerDepthLimit: '{depth} ଗଭୀରତା ପରେ ଥିବା ଭିତର ସ୍କିମା ଦେଖାଯାଇନାହିଁ: {names}',

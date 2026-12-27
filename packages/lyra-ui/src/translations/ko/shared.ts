@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} 숨김',
   jumpToLatest: '최신 항목으로 이동',
   schemaViewerIssueLimit: '처음 {count}개의 유효성 검사 문제만 표시됩니다.',
+  schemaViewerIssueWarning: '경고:',
+  schemaViewerIssueInfo: '참고:',
   toolParamBooleanUnset: '설정되지 않음',
   loadMore: '더 보기',
   viewerSearchMatchCount: {

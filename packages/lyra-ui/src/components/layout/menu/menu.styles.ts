@@ -42,7 +42,7 @@ export const styles: CSSResultGroup = [css`
     );
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): a standalone menu is
        a floating surface, and it now retints with every other popup instead of with the page. */
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
   }
   /* A dropdown supplies the visible surface; a submenu supplies the private surface below. */
@@ -82,7 +82,7 @@ export const styles: CSSResultGroup = [css`
       var(--_lr-menu-max-b),
       var(--lr-positioner-available-block-size, var(--_lr-menu-max-b))
     );
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
     /* Anchored overlay: a positioner-placed submenu floating over page content, on the same
        elevation tier as every other anchored popup. */

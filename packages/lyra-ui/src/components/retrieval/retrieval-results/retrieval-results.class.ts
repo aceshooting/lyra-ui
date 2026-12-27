@@ -29,6 +29,7 @@ import { styles } from './retrieval-results.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 import { renderRetrievalMetadata } from '../retrieval-metadata.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -1377,7 +1378,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const rows = this.sourceRows;
     const context = this.rowContext();
     return html`<div part="base" tabindex="-1" role=${retrievalSemanticRole(this, 'group') ?? nothing}
-      aria-label=${retrievalSemanticLabel(this, this.label ?? this.localize('chunkInspectorLabel')) ?? nothing}>
+      aria-label=${retrievalSemanticLabel(this, retrievalLabelOr(this.label, this.localize('chunkInspectorLabel'))) ?? nothing}>
       ${this.errorText ? html`<div part="error">${this.errorText}</div>` : state.pending ? html`<p part="source-status">${this.localize('loading')}</p>`
         : !state.result ? html`<p part="source-status">${this.localize('tableLoadFailed')} <button type="button" part="source-retry" @click=${() => {
           if (current()) { this.syncSource(true); this.requestUpdate('sourceStateVersion', null); }
@@ -1410,7 +1411,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (this.sourceMode) return this.renderSource();
     const label = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('chunkInspectorLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('chunkInspectorLabel'))
     );
     const groupRole = retrievalSemanticRole(this, 'group');
 

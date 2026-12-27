@@ -267,10 +267,9 @@ export class RenderedStateController {
   private observedDocument?: Document;
   private observedTarget?: HTMLElement;
   private resizeObserver?: ResizeObserver;
-  private resizeObserverDocument?: Document;
-  private resizeObserverCtor?: typeof ResizeObserver;
+  /** Weak: a stopped controller must not keep a document alive that its host has left. */
+  private readonly resizeObservers = new WeakMap<Document, { observer: ResizeObserver; ctor: typeof ResizeObserver }>();
   private mutationHub?: RenderedStateMutationHub;
-  private lastMutationHub?: RenderedStateMutationHub;
   private observedVisibilityElements = new Set<Element>();
   private observedHostParent: Node | null = null;
   private observedHostSlot: HTMLSlotElement | null = null;
@@ -330,16 +329,12 @@ export class RenderedStateController {
     // Disconnect without discarding the ResizeObserver so repeated start/stop cycles in the same
     // document reuse it while leaving zero observed targets when stopped.
     this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     const hub = this.mutationHub;
     this.mutationHub = undefined;
     if (hub) {
       hub.delete(this.mutationSubscription);
-      if (hub.isIdle && (!this.host.isConnected || this.host.ownerDocument !== hub.ownerDoc)) {
-        hub.dispose();
-        this.lastMutationHub = undefined;
-      } else {
-        this.lastMutationHub = hub;
-      }
+      if (hub.isIdle && (!this.host.isConnected || this.host.ownerDocument !== hub.ownerDoc)) hub.dispose();
     }
     this.observedDocument = undefined;
     this.observedTarget = undefined;
@@ -408,10 +403,6 @@ export class RenderedStateController {
     if (doc !== this.observedDocument) {
       this.cancelFrame();
       this.resizeObserver?.disconnect();
-      if (this.lastMutationHub && this.lastMutationHub.ownerDoc !== doc && this.lastMutationHub.isIdle) {
-        this.lastMutationHub.dispose();
-        this.lastMutationHub = undefined;
-      }
       const prevHub = this.mutationHub;
       this.mutationHub = undefined;
       if (prevHub) {
@@ -425,17 +416,12 @@ export class RenderedStateController {
       const ResizeObserverConstructor =
         doc.defaultView?.ResizeObserver ??
         (typeof globalThis.ResizeObserver === 'function' ? globalThis.ResizeObserver : undefined);
-      if (ResizeObserverConstructor) {
-        if (!this.resizeObserver || this.resizeObserverDocument !== doc || this.resizeObserverCtor !== ResizeObserverConstructor) {
-          this.resizeObserver = new ResizeObserverConstructor(() => this.evaluate(false));
-          this.resizeObserverDocument = doc;
-          this.resizeObserverCtor = ResizeObserverConstructor;
-        }
-      } else {
-        this.resizeObserver = undefined;
-        this.resizeObserverDocument = undefined;
-        this.resizeObserverCtor = undefined;
+      let entry = this.resizeObservers.get(doc);
+      if (ResizeObserverConstructor && entry?.ctor !== ResizeObserverConstructor) {
+        entry = { observer: new ResizeObserverConstructor(() => this.evaluate(false)), ctor: ResizeObserverConstructor };
+        this.resizeObservers.set(doc, entry);
       }
+      this.resizeObserver = ResizeObserverConstructor && entry?.observer;
       this.mutationHub = mutationHubFor(doc);
     }
 

@@ -348,6 +348,38 @@ it('handles custom and cleared accents plus superseded optional sheet loads in a
   expect(frameDoc.documentElement.getAttribute('data-lr-accent')).to.equal('sapphire');
 });
 
+for (const [name, act, expected] of [
+  ['No accent', (panel: LyraStylePanel) => panel.shadowRoot!.querySelector<HTMLElement>('[part="clear-accent"]')!.click(), 'none'],
+  ['a custom color', (panel: LyraStylePanel) => panel.shadowRoot!.querySelector<HTMLElement>('[part="custom-accent"]')!
+    .dispatchEvent(new CustomEvent('lr-change', { detail: { value: '#ef4444' }, bubbles: true, composed: true })), 'custom'],
+] as const) {
+  it(`keeps ${name} when a named accent chosen before it finishes loading in a frame`, async () => {
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 400px; block-size: 200px"></iframe>`);
+    const doc = iframe.contentDocument!;
+    adoptThemeSheets(doc);
+    doc.documentElement.setAttribute('data-lr-accent', 'ruby');
+    let load!: (loaded: boolean) => void;
+    (doc as unknown as Record<symbol, unknown>)[OPTIONAL_LOOK_LOADER_KEY] = {
+      failed: '', pending: '', ensure: () => Promise.resolve(true),
+      ensureField: () => new Promise<boolean>((resolve) => { load = resolve; }),
+    };
+    const panel = document.createElement('lr-style-panel') as LyraStylePanel;
+    panel.axes = 'accent custom-accent';
+    doc.body.append(panel);
+    await settled(panel);
+    const finals: (string | null)[] = [];
+    panel.addEventListener('lr-change', (event) => { if ('style' in event.detail) finals.push(event.detail.style.accentName); });
+    const swatches = panel.shadowRoot!.querySelector<LyraSwatchPicker>('[part="accent-picker"]')!;
+    swatches.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'sapphire' }, bubbles: true, composed: true }));
+    act(panel);
+    load(true);
+    await new Promise((resolve) => { setTimeout(resolve); });
+    await settled(panel);
+    expect(doc.documentElement.getAttribute('data-lr-accent')).to.equal(expected);
+    expect(finals).to.deep.equal([null]);
+  });
+}
+
 describe('style-panel-owner-document helpers', () => {
   it('reads defaults from documents without documentElement, honors data-lr-look, and resolves system mode across views', () => {
     expect(isForeignStyleDocument(document)).to.equal(false);

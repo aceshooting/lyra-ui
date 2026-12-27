@@ -36,6 +36,7 @@ const sheetJs = /* @__PURE__ */ createOptionalPeerLoader<SheetJsApi>({
   sharedDiagnostics: false,
 });
 
+/** @internal */
 export function loadSheetJs(importXlsx?: () => Promise<unknown>): Promise<SheetJsApi | null> {
   return sheetJs.loadWith(importXlsx);
 }
@@ -44,4 +45,5 @@ export function loadSheetJsCached(): Promise<SheetJsApi | null> {
   return sheetJs.get();
 }
 
+/** @internal */
 export function clearSheetJsCache(): void { sheetJs.clear(); }

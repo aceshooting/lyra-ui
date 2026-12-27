@@ -611,6 +611,9 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       this,
       normalizeLabel(this.name) ?? this.localize('csvViewerLabel')
     );
+    // Cleared, empty and failed documents never ask for the list, so they must not keep the old rows.
+    if (this.fetchState.kind !== 'loaded' || this.fetchState.rows !== this.virtualListInputsCache?.rows)
+      this.virtualListInputsCache = undefined;
     let content: TemplateResult;
     if (this.dataSource !== undefined) content = this.provider.render();
     else if (this.fetchState.kind === 'loaded') {

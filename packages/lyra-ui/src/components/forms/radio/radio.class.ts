@@ -305,7 +305,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   private _buttonRunPosition: RadioButtonRunPosition = 'standalone';
   private groupOwner: RadioGroupController | null = null;
   /** The group this radio is rendered inside on the server, where no light-DOM query exists. */
-  private serverGroup: (HTMLElement & RadioGroupController & { value: string; required: boolean }) | null = null;
+  private serverGroup: (HTMLElement & RadioGroupController & { serverSelection?: string | null; required: boolean }) | null = null;
   private standaloneRoot?: Document | ShadowRoot;
   private standaloneForm: HTMLFormElement | null = null;
   private standaloneName = '';
@@ -651,19 +651,19 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this[VALIDITY_ANCHOR]()?.blur();
   }
   /** The server has no slot changes or group sync, so a radio reads its group's state itself. The
-   *  group's `value` decides; without one, the radio's own `checked` attribute stands. */
+   *  group's selection decides, an empty string or `null` too; without one, the radio's own `checked` attribute stands. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (typeof Node !== 'undefined') return;
     const group = serverSlotOwner(this, tag('radio-group')) as typeof this.serverGroup;
     if (!group) return;
     this.serverGroup = group;
-    const selects = group.value !== '' || group.getAttribute('value') === '';
-    if (selects) this.checked = group.value === this.value;
+    const selection = group.serverSelection;
+    if (selection !== undefined) this.checked = selection === this.value;
     this.setGroupDisabled(group.disabled);
     this.setGroupRequired(group.required && !group.disabled);
     this.setGroupSize(group.size ?? null);
-    this.setGroupTabbable(this.checked || !selects);
+    this.setGroupTabbable(this.checked || selection == null);
   }
 
   private currentGroup(): RadioGroupController | null {
@@ -704,16 +704,17 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       return selected;
     }
     if (!this.checked) {
-      const { isConnected, ownerDocument } = this;
+      const { isConnected, ownerDocument, value } = this;
       requestThenCommit({
-        requestDetail: { checked: true, value: this.value },
+        requestDetail: { checked: true, value },
         emitRequest: (detail, init: { cancelable: true }) =>
           this.emit('lr-change-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
           // A listener that detached the radio, moved it to another document or handed it to a
-          // group took it out of the set the request was made in, so nothing commits.
-          if (isLiveDisabled(this) || this.checked || this.isConnected !== isConnected ||
+          // group took it out of the set the request was made in, and one that changed its value
+          // changed the proposal itself, so nothing commits.
+          if (isLiveDisabled(this) || this.checked || this.value !== value || this.isConnected !== isConnected ||
               this.ownerDocument !== ownerDocument || this.currentGroup()) return;
           this.setInteracted(true);
           this.checked = true;

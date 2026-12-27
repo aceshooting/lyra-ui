@@ -27,7 +27,7 @@ import {
 } from '../../../internal/option-selection.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { getRootNodeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { getRootNodeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 
 /** Removing one of these string attributes restores `''`, never Lit's `null` fallback. */
 const EMPTY_STRING_DEFAULT = declaredDefaultConverter('');
@@ -413,8 +413,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   /** Walk the authored tree without following assignedSlot into the picker’s hidden data slot. */
   #sourceParentForLabelNode(node: Node): Element | null {
-    if (node.parentElement) return node.parentElement;
-    const root = node.getRootNode() as Document | ShadowRoot;
+    const parent = parentElementOf(node);
+    if (parent) return parent;
+    const root = getRootNodeOf(node) as Document | ShadowRoot;
     return 'host' in root && root.host.nodeType === 1 ? root.host : null;
   }
 

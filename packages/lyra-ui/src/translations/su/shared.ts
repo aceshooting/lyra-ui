@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} disumputkeun',
   jumpToLatest: 'Lompat ka nu panganyarna',
   schemaViewerIssueLimit: 'Ngan {count} masalah validasi munggaran nu dipintonkeun.',
+  schemaViewerIssueWarning: 'Pépéling:',
+  schemaViewerIssueInfo: 'Catetan:',
   toolParamBooleanUnset: 'Teu disetél',
   loadMore: 'Muat leuwih loba',
   viewerSearchMatchCount: {

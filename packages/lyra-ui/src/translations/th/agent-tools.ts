@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'บรรทัด {line}',
   terminalOutputTruncated: 'ข้ามเอาต์พุตบางส่วนเนื่องจากเกินขีดจำกัดขนาด',
   schemaViewerIssueError: 'ข้อผิดพลาด:',
-  schemaViewerIssueWarning: 'คำเตือน:',
-  schemaViewerIssueInfo: 'หมายเหตุ:',
   schemaViewerAnyValue: 'อนุญาตทุกค่า',
   schemaViewerNoValue: 'ไม่อนุญาตค่าใดเลย',
   schemaViewerDepthLimit: 'ไม่แสดงสคีมาที่ซ้อนกันเกินระดับความลึก {depth}: {names}',

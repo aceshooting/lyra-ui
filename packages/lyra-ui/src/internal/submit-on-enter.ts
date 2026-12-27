@@ -190,7 +190,7 @@ function isSubmitControl(element: Element): boolean {
 }
 
 /** Native single-line fields that participate in implicit submission, including adopted inputs. */
-export function isImplicitSubmissionInput(target: EventTarget | null): target is HTMLInputElement {
+function isImplicitSubmissionInput(target: EventTarget | null): target is HTMLInputElement {
   const element = target as Element | null;
   return element !== null && nativeButtonKind(element) === 'input'
     && BLOCKING_INPUT_TYPES.has((element as HTMLInputElement).type);
@@ -227,6 +227,7 @@ export function isImplicitSubmission(event: KeyboardEvent): boolean {
 /**
  * The form's default button: the first submit control in `form.elements` (tree order), native or
  * custom, whether or not it is disabled. `null` when the form has none.
+ * @internal
  */
 export function findDefaultButton(form: HTMLFormElement): HTMLElement | null {
   for (const element of Array.from(formElementsOf(form))) {

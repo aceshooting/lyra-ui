@@ -538,6 +538,27 @@ describe('document token layer: provider identity', () => {
     }
   }
 
+  it('uses an adopted token sheet only while its media applies', async () => {
+    const { frame, doc } = await frameWith();
+    try {
+      const view = frame.contentWindow as unknown as typeof globalThis & Window;
+      const sheet = new view.CSSStyleSheet({ media: 'print' });
+      sheet.replaceSync(DOCUMENT_TOKEN_CSS);
+      doc.adoptedStyleSheets = [sheet];
+      const space = (el: Element): string => view.getComputedStyle(el).getPropertyValue('--lr-space-m').trim();
+      const probe = await connectProbe(doc);
+      expect(space(probe), 'a print sheet supplies nothing on screen').to.equal('0.75rem');
+      sheet.media.mediaText = 'all';
+      adoptLyraTokens(doc);
+      expect(constructedCopies(doc), 'the active sheet replaces the copy').to.equal(1);
+      sheet.media.mediaText = 'print';
+      adoptLyraTokens(doc);
+      expect(space(probe), 'the copy returns with the inactive sheet').to.equal('0.75rem');
+    } finally {
+      frame.remove();
+    }
+  });
+
   for (const disabledInitially of [false, true]) {
     it(`keeps tokens available for an import disabled ${disabledInitially ? 'before' : 'after'} connection and reuses it after recovery`, async () => {
       const { frame, doc } = await frameWith();

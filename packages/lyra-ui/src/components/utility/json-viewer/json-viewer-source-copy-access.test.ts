@@ -123,3 +123,27 @@ describe('lr-json-viewer copy affordance over a provider source', () => {
     }
   });
 });
+
+it('lr-json-viewer leaves the forward arrow and F2 alone when the page has taken them', async () => {
+  for (const [dir, forward] of [['ltr', 'ArrowRight'], ['rtl', 'ArrowLeft']] as const) {
+    const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer dir=${dir} copyable .treeSource=${sourceWith('function')}></lr-json-viewer>`);
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part~="source-row"] [part="copy-button"]')), 'row copy mounts');
+    const rowEl = el.shadowRoot!.querySelector<HTMLElement>('[part~="source-row"]')!;
+    const copy = rowEl.querySelector('[part="copy-button"]')!;
+    const press = (key: string): boolean => {
+      rowEl.focus();
+      rowEl.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      return el.shadowRoot!.activeElement === copy;
+    };
+    const claim = (event: Event): void => { event.preventDefault(); };
+    document.addEventListener('keydown', claim, true);
+    try {
+      expect(press(forward), `${dir} ${forward} taken`).to.equal(false);
+      expect(press('F2'), `${dir} F2 taken`).to.equal(false);
+    } finally {
+      document.removeEventListener('keydown', claim, true);
+    }
+    expect(press(forward), `${dir} ${forward}`).to.equal(true);
+    expect(press('F2'), `${dir} F2`).to.equal(true);
+  }
+});

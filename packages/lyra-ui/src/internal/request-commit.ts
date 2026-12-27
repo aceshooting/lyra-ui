@@ -138,7 +138,7 @@ export function requestThenCommit<D, E extends Event>(
 export const REQUEST_OWNED_CHANGE: unique symbol = Symbol('lr-request-owned-change');
 
 /** A composite that raises one request of its own for a change of a control it renders. */
-export interface OwnedChangeHost {
+interface OwnedChangeHost {
   /** Whether `control` may take `proposed`; `undefined` when the composite does not own it. */
   [REQUEST_OWNED_CHANGE](control: Element, proposed: unknown): boolean | undefined;
 }

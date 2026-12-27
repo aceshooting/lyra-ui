@@ -37,8 +37,11 @@ describe('icon resource loading', () => {
   });
 
   it('fails a non-ok response', async () => {
-    const lease = acquireSanitizedIconResource(target('/c.svg', () => Promise.resolve(new Response('no', { status: 404, statusText: 'Not Found' }))));
+    let dropped = false;
+    const body = new ReadableStream({ cancel() { dropped = true; } });
+    const lease = acquireSanitizedIconResource(target('/c.svg', () => Promise.resolve(new Response(body, { status: 404, statusText: 'Not Found' }))));
     expect(await reasonOf(lease.promise)).to.equal('load');
+    expect(dropped, 'the error page is not downloaded').to.equal(true);
     lease.release();
   });
 

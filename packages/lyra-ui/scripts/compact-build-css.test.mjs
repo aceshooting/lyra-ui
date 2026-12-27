@@ -188,3 +188,19 @@ for (const [label, declaration, droppable] of [
 }
 
 console.log('published CSS compaction test passed.');
+
+// A module that only uses `unsafeCSS` is compacted like one that also names `css`.
+{
+  const directory = await mkdtemp(path.join(tmpdir(), 'lyra-unsafe-css-'));
+  try {
+    const file = path.join(directory, 'only-unsafe.js');
+    const input = "import{unsafeCSS}from'lit';const a=unsafeCSS('x');export{a};";
+    await writeFile(file, input);
+    await compactBuildCss(directory);
+    const expected = compactCssModule(input, 'only-unsafe.js').code;
+    assert.notEqual(expected, input);
+    assert.equal(await readFile(file, 'utf8'), expected);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}

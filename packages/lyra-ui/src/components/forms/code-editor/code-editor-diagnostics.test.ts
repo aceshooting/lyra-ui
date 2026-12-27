@@ -149,3 +149,13 @@ it('drops diagnostics that are not plain records with a string message', async (
   el.diagnostics = [null, 'x', [], { line: 1, severity: 'error', message: 4 }, { line: 1, severity: 'error', message: 'kept' }];
   expect((el.diagnostics as readonly { message: string }[]).map((entry) => entry.message)).to.deep.equal(['kept']);
 });
+
+it('says the severity of every diagnostic', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Code" value="a" .diagnostics=${[
+    { line: 1, severity: 'error', message: 'one' },
+    { line: 1, severity: 'warning', message: 'two' },
+    { line: 1, severity: 'info', message: 'three' },
+  ]}></lr-code-editor>`);
+  const spoken = [...el.shadowRoot!.querySelectorAll('[part~="diagnostic"] > .sr-only')].map((node) => node.textContent);
+  expect(spoken).to.deep.equal(['Error', 'Warning:', 'Note:']);
+});

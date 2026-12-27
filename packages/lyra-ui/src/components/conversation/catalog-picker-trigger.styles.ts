@@ -94,7 +94,7 @@ const catalogPickerSharedChrome = css`
     min-inline-size: min(var(--lr-size-12rem), var(--lr-positioner-available-inline-size, var(--lr-size-12rem)));
     max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-size-28rem), var(--lr-positioner-available-inline-size, 100vw));
     padding: var(--lr-space-xs);
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
     border-radius: var(--lr-overlay-radius, var(--lr-radius-container));

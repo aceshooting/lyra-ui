@@ -156,9 +156,8 @@ function update(data: A2uiDataValue, parts: readonly string[], value: JsonValue 
       const slot = arrayIndex(key, limit);
       const next = current.slice();
       if (last) {
-        // Deleting leaves a hole: the other items keep their index, and so their scope and identity.
-        if (value === undefined) delete next[slot];
-        else next[slot] = value;
+        // A deleted item stays as `undefined`: the others keep their index, and so their scope and identity.
+        next[slot] = value;
         return next;
       }
       const existing = own(current, key) ? current[slot] : undefined;

@@ -397,6 +397,31 @@ function expressionEvidence(expression, testCase, fileSource, tag) {
   return null;
 }
 
+/** Whether a query inside `markup` selects a `<tag>` element, not a neighbour or an ancestor of one. */
+function querySelectsTag(query, markup, tag) {
+  const selector = /\.querySelector(?:<[^(]*>)?\(\s*(['"`])([\s\S]*?)\1/.exec(query)?.[2]?.trim();
+  const masked = evidenceMask(markup);
+  if (selector === undefined) {
+    // `wrapper.firstElementChild`: what follows the first start tag, or starts the assigned markup.
+    if (!/\.firstElementChild\b/.test(query)) return false;
+    const first = /<[a-z][^>]*>/.exec(masked);
+    const assigned = /\.innerHTML\s*=[^<]*/.exec(masked);
+    const child = new RegExp(`^\\s*<${tag}(?:[\\s/>])`);
+    return [first, assigned].some((match) => match && child.test(masked.slice(match.index + match[0].length)));
+  }
+  // The last compound of each alternative names the element that the query returns.
+  return selector.split(',').every((alternative) => {
+    const subject = alternative.trim().split(/[\s>+~]+(?![^[]*\])/).at(-1) ?? '';
+    const type = /^[a-z][a-z0-9-]*/i.exec(subject)?.[0];
+    if (type) return type.toLowerCase() === tag;
+    const marker = /^[#.]([\w-]+)|^\[([\w-]+)(?:[~|^$*]?=\s*["']?([^"'\]]*)["']?)?/.exec(subject);
+    if (!marker) return false;
+    const value = marker[1] ?? marker[3] ?? marker[2];
+    const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`<${tag}\\s[^<]*?["'\\s=]${escaped}(?=["'\\s>/=])`).test(masked);
+  });
+}
+
 function targetEvidence(expectation, testCase, fileSource, tag) {
   const stripped = expectation
     .replace(/^\(+/, '')
@@ -411,13 +436,13 @@ function targetEvidence(expectation, testCase, fileSource, tag) {
   const owner = /\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\.(?:querySelector|firstElementChild)/.exec(initializer)?.[1];
   if (owner) {
     const ownerInitializer = initializerFor(testCase.raw, owner);
-    const ownerMarkupAssignment = new RegExp(`\\b${owner}\\.(?:innerHTML|outerHTML)\\s*=([\\s\\S]*?)<${tag}(?:[\\s/>])`).test(evidenceMask(testCase.raw));
-    if (
-      (exactTagPattern(tag).test(evidenceMask(ownerInitializer)) || ownerMarkupAssignment) &&
-      exactTagPattern(tag).test(evidenceMask(testCase.raw))
-    ) {
-      return { expression: initializer, supportingSource: `${ownerInitializer}\n${testCase.raw}`, target: stripped };
-    }
+    const helpers = [...ownerInitializer.matchAll(/\b[A-Za-z_$][\w$]*/g)]
+      .filter(([name]) => !['await', 'as', 'fixture', 'html', 'const', 'let', 'var'].includes(name))
+      .map(([name]) => helperSnippet(fileSource, name));
+    const markup = [ownerInitializer, ...helpers, testCase.raw].filter(Boolean).join('\n');
+    return querySelectsTag(initializer, markup, tag)
+      ? { expression: initializer, supportingSource: markup, target: stripped }
+      : null;
   }
   const direct = expressionEvidence(initializer, testCase, fileSource, tag);
   if (direct) return { ...direct, target: stripped };

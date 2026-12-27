@@ -73,6 +73,13 @@ test('metadata stripping walks standalone markers and 0xFF fill bytes like the i
   }
 });
 
+test('metadata stripping keeps stuffed bytes and restart markers inside a scan', () => {
+  const data = Uint8Array.of(1, 0xff, 0, 0xe1, 0xff, 0xd0, 7, 0xff, 0xff, 0xd7, 9);
+  const first = concat(segment(0xda, [1, 1, 0, 0, 63, 0]), data);
+  const result = inspectDocxImageForInsertion(concat(soi, frameHeader, first, exif, scan, eoi));
+  assert(result.ok); assert.deepEqual(result.value.bytes, concat(soi, frameHeader, first, scan, eoi));
+});
+
 test('metadata stripping steps over a padded reserved marker by its declared length', () => {
   // After the EXIF segment, a padded reserved marker (0xFF 0xFF 0x02 with one payload byte) is legal framing. A comment
   // follows that hides bytes resembling an EXIF segment and a scan marker; a misaligned walk would land on them.

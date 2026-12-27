@@ -36,3 +36,16 @@ describe('lr-context-menu min inline size', () => {
     expect([Math.round(own), Math.round(shared), Math.round(both)]).to.deep.equal([280, 260, 290]);
   });
 });
+
+it('keeps the menu floor away from a popup opened inside the menu', async () => {
+  const el = await fixture<LyraContextMenu>(html`<lr-context-menu style="--lr-context-menu-min-inline-size: 280px">
+    <button slot="trigger">Region</button>
+    <lr-dropdown-item>Copy</lr-dropdown-item>
+  </lr-context-menu>`);
+  await el.updateComplete;
+  const shell = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('.shell')!;
+  await shell.updateComplete;
+  const floor = (target: Element) => getComputedStyle(target).getPropertyValue('--_lr-popup-min-inline-size').trim();
+  expect(floor(shell.shadowRoot!.querySelector('[part~="popup"]')!)).to.equal('280px');
+  expect(floor(el.querySelector('lr-dropdown-item')!)).to.equal('');
+});

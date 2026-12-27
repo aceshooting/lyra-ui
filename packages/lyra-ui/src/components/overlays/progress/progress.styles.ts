@@ -47,6 +47,13 @@ export const styles = css`
   :host([size='xl']) {
     --_lr-progress-track-height: var(--lr-size-1-5rem);
   }
+  /* Served markup already has the track, so the room reservations.css keeps for it would come on top. */
+  :host(:not(:defined)) {
+    display: block !important;
+  }
+  :host(:not(:defined))::after {
+    content: none !important;
+  }
   [part~="base"] {
     display: block;
   }

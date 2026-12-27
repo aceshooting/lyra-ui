@@ -29,9 +29,9 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     max-inline-size: 100%;
     block-size: min(var(--lr-size-38rem), 100%);
-    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     ${overlaySurface}
+    background: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
     overflow: hidden;
   }

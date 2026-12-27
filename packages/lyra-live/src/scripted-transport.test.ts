@@ -226,3 +226,16 @@ test('the scripted quickstart of the README runs as written', async () => {
   assert.deepEqual(events[0], { type: 'text', text: 'Here is sales.' });
   assert.deepEqual(quickstart.choices(), []);
 });
+
+test('a prompt picks the choice with that label before one with that id', async () => {
+  const swapped: LyraGenScriptedTree<string> = {
+    start: 'start',
+    steps: { ...tree.steps, start: { id: 'start', choices: [{ id: 'sales', next: 'sales', copy: 'Costs' }, { id: 'costs', next: 'costs', copy: 'Sales' }] } },
+  };
+  const reply = async (prompt: string) => {
+    const t = scriptedTransport({ tree: swapped, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: path.step, title: path.step, view: null }), label: choice => (choice.id === 'region' ? 'By area' : String(choice.copy)) });
+    return (await send(t, prompt))[0];
+  };
+  assert.deepEqual(await reply('Costs'), { type: 'text', text: 'sales' });
+  assert.deepEqual(await reply('sales'), { type: 'text', text: 'costs' });
+});

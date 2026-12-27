@@ -567,7 +567,7 @@ test('standalone release assets come from immutable source and reject incomplete
 
 test('every public package has the reference files that its release attaches', async () => {
   const { releaseReferenceFiles } = await import('./release-artifacts.mjs');
-  const directories = readdirSync(path.join(root, 'packages')).filter(name => /^lyra-/u.test(name));
+  const directories = readdirSync(path.join(root, 'packages')).filter(name => name.startsWith('lyra-'));
   assert.ok(directories.includes('lyra-ui') && directories.includes('lyra-live'));
   for (const directory of directories) {
     for (const file of ['CHANGELOG.md', ...releaseReferenceFiles(directory)]) {

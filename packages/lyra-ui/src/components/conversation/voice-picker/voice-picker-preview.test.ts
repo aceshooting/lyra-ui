@@ -729,3 +729,28 @@ it('restores the declared default value on form.reset()', async () => {
 });
 
 customElements.define('test-voice-picker-disabled-probe', DisabledProbe);
+
+it('keeps the voice that a preview listener chooses while another one is being written', async () => {
+  const restore = stubMediaPlay(() => Promise.resolve());
+  try {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-voice-picker name="voice" .catalog=${PREVIEW_CATALOG} value="aria"></lr-voice-picker></form>`);
+    const el = form.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+    const started = oneEvent(el, 'lr-preview-change');
+    previewButton(el).click();
+    await started;
+    const stopped: Array<string | null> = [];
+    el.addEventListener('lr-preview-change', (event) => {
+      stopped.push(event.detail.voiceId);
+      el.value = 'nova';
+    });
+    el.value = 'sage';
+    await el.updateComplete;
+    expect(stopped).to.deep.equal([null]);
+    expect(el.value).to.equal('nova');
+    expect(new FormData(form).get('voice')).to.equal('nova');
+    el.value = 'sage';
+    expect(el.value).to.equal('sage');
+  } finally {
+    restore();
+  }
+});

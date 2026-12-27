@@ -145,6 +145,17 @@ describe('node typing', () => {
     expect(item.getAttribute('style')).to.include('--lr-graph-cat-1');
   });
 
+  it('counts only labeled types for the palette, and gives a type without a label the slot of its position', async () => {
+    const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
+    el.nodeTypes = [{ id: 'a', label: 'A' }, { id: 'blank', label: ' ' }, { id: 'b', label: 'B' }, { id: 'none' } as never, { id: 'c', label: 'C' }];
+    el.nodes = ['a', 'blank', 'b', 'c'].map((type) => ({ id: type, type }));
+    el.edges = [];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 4, undefined, { timeout: NODE_COUNT_TIMEOUT });
+    const slots = [...el.shadowRoot!.querySelectorAll('[part="node"]')].map((item) => /--lr-graph-cat-(\d)/.exec(item.getAttribute('style') ?? '')?.[1]);
+    expect(slots).to.deep.equal(['1', '2', '2', '3']);
+  });
+
   it('reads selection ring widths from the --lr-border-width-* ladder, not the generic --lr-size-* scale (regression: theming purpose)', async () => {
     const el = (await fixture(html`
       <lr-graph data-lr-theme-scope

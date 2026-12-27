@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { createHaystackMemo, foldCodeSearchText, foldSearchText, prepareNeedle } from './search-haystack.js';
+import { createHaystackMemo, foldCase, foldCodeSearchText, foldSearchText, prepareNeedle } from './search-haystack.js';
 
 describe('search haystacks', () => {
   it('folds once per identity and locale across needle changes', () => {
@@ -23,6 +23,12 @@ describe('search haystacks', () => {
     expect(foldSearchText('Service Node 42', 'en')).to.equal('service node 42');
     expect(foldSearchText('', 'en')).to.equal('');
     expect(foldSearchText('ABC', 'not_a_locale@')).to.equal('abc');
+  });
+  it('folds case without a locale, reads the Turkish i letters as one and keeps the length', () => {
+    for (const [text, query] of [['İstanbul', 'istanbul'], ['Iğdır', 'ığdır'], ['INFO', 'info'], ['info', 'INFO'], ['Ankara', 'ankara']] as const) {
+      expect(foldCase(text), text).to.equal(foldCase(query));
+      expect(foldCase(text).length, text).to.equal(text.length);
+    }
   });
   it('keeps codes with an I searchable by a plain i in Turkish and Azerbaijani', () => {
     for (const locale of ['tr', 'az', 'tr-TR']) {

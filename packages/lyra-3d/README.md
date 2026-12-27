@@ -23,6 +23,11 @@ one copy across minor releases without duplicate bundling. Public boundaries ins
 objects using their structural brand flags (`isObject3D`, `isBufferGeometry`, `isMaterial`,
 `isBufferAttribute`, and friends) rather than same-copy `instanceof` checks.
 
+`<lr-graph>` and `<lr-knowledge-graph-explorer>` choose between `/graph-gl2` and `/graph` at run time, so a
+bundler follows both. Without `three`, mark it as external, or the build fails to resolve it: esbuild
+`external: ['three']`, webpack and Rspack `externals: { three: 'three' }`. The import then runs
+only for custom node meshes or glow, which fall back to the built-in drawing.
+
 ## Entry points
 
 | Entry point | Contents |
@@ -116,6 +121,9 @@ their elements. Accepted numeric columns are copied for the engine revision; app
 and native media objects remain caller-owned integrations. Points label, axis and tick arrays are
 read by index as own data elements, never through their iterators, and each axis or tick field is
 read once; holes and accessor elements are rejected with a `RangeError`.
+
+A panorama camera is a plain object too. A class instance with getters counts as the default view, so
+copy its values: `engine.setCamera({ yaw: view.yaw, pitch: view.pitch, fieldOfView: view.fieldOfView })`.
 
 Spatial graph presentation accepts `spatialAppearance.edgeCurvatures`, a `Float32Array` with one
 finite signed value per edge. Admission owns a copy and clamps values to `[-1, 1]`; omitted or

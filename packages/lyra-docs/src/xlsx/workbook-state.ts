@@ -33,6 +33,12 @@ export class WorkbookState {
   private addedCells = 0;
   private formulas = 0;
   private sheetList: readonly XlsxSheet[] | null = null;
+  /** The visible sheets as last described. Only their size can change. */
+  private readonly described: XlsxSheet[];
+  /** The size of each sheet of the model, with the edits. */
+  private readonly extents: { rowCount: number; columnCount: number }[];
+  /** Visible sheets that lost a cell at their edge, so that their size has to be found again. */
+  private readonly shrunk = new Set<number>();
   private input: InputContext;
 
   constructor(readonly model: WorkbookModel, private readonly limits: SessionLimits, locale: string) {
@@ -40,6 +46,15 @@ export class WorkbookState {
     this.visible = model.sheets.flatMap((sheet, index) => sheet.visible ? [index] : []);
     this.publicIndex = new Map(this.visible.map((sheet, index) => [sheet, index]));
     this.sheetNames = new Set(model.sheets.map(sheet => sheet.name.toLowerCase()));
+    this.extents = model.sheets.map(({ rowCount, columnCount }) => ({ rowCount, columnCount }));
+    this.described = this.visible.map((position, index) => {
+      const sheet = model.sheets[position]!;
+      return Object.freeze({ index, name: sheet.name, rowCount: sheet.rowCount, columnCount: sheet.columnCount, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
+        protected: sheet.protected, readOnlyReason: model.readOnlyReason ?? sheet.reason,
+        columns: Object.freeze(sheet.columns.map(({ start, end, width, hidden }) => Object.freeze({ start, end, width, hidden }))),
+        hiddenRows: Object.freeze(sheet.hiddenRows.map(span => Object.freeze(span))),
+        merges: Object.freeze(sheet.merges.map(area => Object.freeze({ sheet: index, ...area }))) });
+    });
     this.input = this.inputFor(locale);
   }
   get hiddenSheets(): number { return this.model.sheets.length - this.visible.length; }
@@ -49,19 +64,29 @@ export class WorkbookState {
   }
 
   sheets(): readonly XlsxSheet[] {
-    return this.sheetList ??= Object.freeze(this.visible.map((position, index) => {
-      const sheet = this.model.sheets[position]!;
-      let { rowCount, columnCount } = sheet;
-      for (const write of this.writes[position]!.values()) {
-        if (write.value.kind === 'blank') continue;
-        rowCount = Math.max(rowCount, write.row + 1); columnCount = Math.max(columnCount, write.column + 1);
-      }
-      return Object.freeze({ index, name: sheet.name, rowCount, columnCount, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
-        protected: sheet.protected, readOnlyReason: this.model.readOnlyReason ?? sheet.reason,
-        columns: Object.freeze(sheet.columns.map(({ start, end, width, hidden }) => Object.freeze({ start, end, width, hidden }))),
-        hiddenRows: Object.freeze(sheet.hiddenRows.map(span => Object.freeze(span))),
-        merges: Object.freeze(sheet.merges.map(area => Object.freeze({ sheet: index, ...area }))) });
-    }));
+    if (this.sheetList) return this.sheetList;
+    for (const position of this.shrunk) {
+      const { rowCount, columnCount } = this.model.sheets[position]!, extent = this.extents[position] = { rowCount, columnCount };
+      for (const { row, column, value } of this.writes[position]!.values()) if (value.kind !== 'blank') grow(extent, row, column);
+    }
+    this.shrunk.clear();
+    for (const [index, position] of this.visible.entries()) {
+      const { rowCount, columnCount } = this.extents[position]!, sheet = this.described[index]!;
+      if (sheet.rowCount !== rowCount || sheet.columnCount !== columnCount) this.described[index] = Object.freeze({ ...sheet, rowCount, columnCount });
+    }
+    return this.sheetList = Object.freeze([...this.described]);
+  }
+  /** Keeps the size of a sheet right after one of its cells changed. */
+  private resize(position: number, row: number, column: number, before: PendingWrite | null | undefined, after: PendingWrite | null): void {
+    if (!this.publicIndex.has(position)) return;
+    const extent = this.extents[position]!, own = this.model.sheets[position]!;
+    if (after && after.value.kind !== 'blank') {
+      if (grow(extent, row, column)) this.sheetList = null;
+    } else if (before && before.value.kind !== 'blank' &&
+      ((row + 1 === extent.rowCount && row >= own.rowCount) || (column + 1 === extent.columnCount && column >= own.columnCount))) {
+      this.shrunk.add(position);
+      this.sheetList = null;
+    }
   }
 
   /** The model's sheet number for a public position within the session's grid, or -1. */
@@ -290,9 +315,9 @@ export class WorkbookState {
       if (next) writes.set(key, next); else { writes.delete(key); removed = true; }
       if (!findCell(this.model.sheets[sheet]!.rowIndex.get(row), column)) this.addedCells += Number(!!next) - Number(!!previous);
       this.formulas += Number(next?.value.kind === 'formula') - Number(previous?.value.kind === 'formula');
+      this.resize(sheet, row, column, previous, next);
       touched.push({ sheet, row, column });
     }
-    this.sheetList = null;
     let affected: Iterable<number>;
     if (removed) {
       // A result that was lost may be current again, so follow the remaining changes from the start.
@@ -328,6 +353,13 @@ export class WorkbookState {
     }
     return { writes: this.writes.map(writes => [...writes.values()]), stale };
   }
+}
+
+/** Widens a size to a cell. False when the cell was inside. */
+function grow(extent: { rowCount: number; columnCount: number }, row: number, column: number): boolean {
+  if (row < extent.rowCount && column < extent.columnCount) return false;
+  extent.rowCount = Math.max(extent.rowCount, row + 1); extent.columnCount = Math.max(extent.columnCount, column + 1);
+  return true;
 }
 
 function sameValue(a: StoredValue, b: StoredValue): boolean {

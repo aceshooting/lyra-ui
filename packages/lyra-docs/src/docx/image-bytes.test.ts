@@ -106,7 +106,7 @@ test('copies GIF logical screen dimensions without APP1 metadata', () => {
     pixelWidth: 3, pixelHeight: 2, pixels: 6, hasJpegApp1: false } });
 });
 
-test('insertion inspection strips early APP1 and refuses metadata after a scan', () => {
+test('insertion inspection strips APP1 before, between and after scans', () => {
   const plain = markerJpeg('none');
   const plainResult = inspectDocxImageForInsertion(plain);
   assert.equal(plainResult.ok, true);
@@ -117,7 +117,12 @@ test('insertion inspection strips early APP1 and refuses metadata after a scan',
     assert.deepEqual(early.value.bytes, markerJpeg('none'));
     assert.equal(early.value.metadata.hasJpegApp1, false);
   }
-  assert.deepEqual(inspectDocxImageForInsertion(markerJpeg('between')), { ok: false, code: 'unsupported' });
+  for (const placement of ['between', 'after'] as const) {
+    const bytes = markerJpeg(placement), result = inspectDocxImageForInsertion(bytes);
+    assert(result.ok, placement);
+    assert.equal(result.value.metadata.hasJpegApp1, false);
+    assert.equal(result.value.bytes.length, bytes.length - 10, `${placement}: only the metadata is removed`);
+  }
   for (const malformed of [Uint8Array.of(1, 2, 3), Uint8Array.of(255, 216, 255, 225, 0, 99), Uint8Array.of(255, 216, 0, 0, 0, 0)]) {
     assert.equal(inspectDocxImageForInsertion(malformed).ok, false);
   }

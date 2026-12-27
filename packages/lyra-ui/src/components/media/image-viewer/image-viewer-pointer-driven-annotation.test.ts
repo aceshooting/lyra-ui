@@ -861,7 +861,7 @@ describe("pressing a highlight while annotating", () => {
     const box = highlight.getBoundingClientRect();
     try {
       await sendMouse({ type: "click", position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
-      await waitUntil(() => clicks === 1, `the highlight receives its click ${JSON.stringify(box)} ${innerWidth}x${innerHeight} ${el.shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.getAttribute("part")} same ${highlight.isConnected}`);
+      await waitUntil(() => clicks === 1, "the highlight receives its click");
       expect(el.shadowRoot!.querySelector('[part="annotation-box"]') === null).to.equal(true);
     } finally {
       await resetMouse();

@@ -45,7 +45,7 @@ import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.c
 import type { LyraLocaleChangeDetail } from '../../forms/locale-picker/locale-picker.class.js';
 import { styles } from './style-panel.styles.js';
 import {
-  applyOwnerDocumentStyle,
+  setOwnerDocumentStyle,
   isForeignStyleDocument,
   readOwnerDocumentStyle,
   rememberOwnerDocumentStyle,
@@ -524,6 +524,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private readonly onSystemSchemeChange = (): void => {
     if (this.current.resolvedMode === null) this.requestUpdate();
+    // No style event follows in another document: the runtime that sends it serves its own only.
+    else if (isForeignStyleDocument(this.ownerDocument)) this.current = this.readCurrentStyle();
   };
 
   private readCurrentStyle(): Readonly<LyraStyle> {
@@ -754,7 +756,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     // A direct write (the custom accent controls) is a newer pick of the failure axes it names.
     this.forgetFailures(Object.keys(choices));
     if (isForeignStyleDocument(this.ownerDocument)) {
-      const detail = applyOwnerDocumentStyle(this.ownerDocument, choices);
+      const detail = setOwnerDocumentStyle(this.ownerDocument, choices);
       this.current = detail.style;
       if (detail.changed.length > 0 && this.isConnected) this.emit('lr-change', detail);
       return;

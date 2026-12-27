@@ -83,7 +83,7 @@ import { css } from 'lit';
  * stays readable in one file.
  */
 export const overlaySurfaceFill = css`
-  background: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+  background: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
   border: var(--lr-border-width-thin) solid
     var(--lr-overlay-border, var(--_lr-overlay-edge, var(--lr-color-border-subtle)));
   white-space: normal;

@@ -5,7 +5,9 @@ import type * as HierarchySourceSearchModule from './hierarchy-source-search.js'
 import type * as HierarchySourceViewModule from './hierarchy-source-view.js';
 import type * as HierarchySummarySourceModule from './hierarchy-summary-source.js';
 import { requestContextUpdate } from './context-update.js';
+import { scopedRegistryWith } from './definition-registry.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+import { tag } from './prefix.js';
 
 /** The provider controller, virtualized view, summary adapter and search/copy helpers a source-mode host renders with. */
 export interface HierarchySourceRuntime {
@@ -15,16 +17,19 @@ export interface HierarchySourceRuntime {
   readonly search: typeof HierarchySourceSearchModule;
 }
 
-let shared: Promise<HierarchySourceRuntime> | undefined;
+/** The attempt that also registers the view's elements for the page, and the one of scoped hosts, which have them. */
+const shared: { page?: Promise<HierarchySourceRuntime>; scope?: Promise<HierarchySourceRuntime> } = {};
 
 /**
  * Loads the hierarchy source runtime together with the elements its view renders, once per page.
  * Concurrent callers share one attempt; a rejected attempt is forgotten, so the next call retries.
- * `registerElements` registers the virtualized list from the calling component's own graph.
+ * `registerElements` registers the virtualized list from the calling component's own graph. A host in
+ * a scoped registry passes none: its scope defines the list, and the page must not get it.
  * @internal
  */
-export function loadHierarchySourceRuntime(registerElements: () => Promise<unknown>): Promise<HierarchySourceRuntime> {
-  if (shared) return shared;
+export function loadHierarchySourceRuntime(registerElements?: () => Promise<unknown>): Promise<HierarchySourceRuntime> {
+  const kind = registerElements ? 'page' : 'scope';
+  if (shared[kind]) return shared[kind];
   const attempt = Promise.all([
     import('./hierarchy-source-controller.js'),
     import('./hierarchy-source-view.js'),
@@ -32,16 +37,17 @@ export function loadHierarchySourceRuntime(registerElements: () => Promise<unkno
     import('./hierarchy-source-search.js'),
     Promise.resolve().then(registerElements),
   ]).then(([controller, view, summary, search]): HierarchySourceRuntime => Object.freeze({ controller, view, summary, search }));
-  shared = attempt;
+  shared[kind] = attempt;
   void attempt.catch(() => {
-    if (shared === attempt) shared = undefined;
+    if (shared[kind] === attempt) delete shared[kind];
   });
   return attempt;
 }
 
 /** @internal Forgets the loaded runtime so a test can observe a first load again. */
 export function __resetHierarchySourceRuntimeForTesting(): void {
-  shared = undefined;
+  delete shared.page;
+  delete shared.scope;
 }
 
 export interface HierarchySourceRuntimeHost {
@@ -124,7 +130,7 @@ export class HierarchySourceRuntimeGate {
     const owner = host.ownerDocument;
     let runtime: HierarchySourceRuntime;
     try {
-      runtime = await loadHierarchySourceRuntime(this.registerElements);
+      runtime = await loadHierarchySourceRuntime(scopedRegistryWith(host as Partial<Element> as Element, tag('virtual-list')) ? undefined : this.registerElements);
     } catch (error) {
       if (DEV_DIAGNOSTICS) devWarn(`Lyra: the source runtime for <${(host as Partial<Element>).localName ?? 'host'}> could not be loaded; the next request retries it. ${String(error)}`);
       return undefined;

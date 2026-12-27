@@ -1,6 +1,8 @@
 import { requestFromComposite } from '../../../internal/request-commit.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { renderLoadNotice } from '../../../internal/load-notice.js';
+import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import {
   firstDayOfWeekConverter,
@@ -120,7 +122,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface DateRange {
@@ -314,6 +316,8 @@ export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
  * @csspart day-placeholder - A non-day grid placeholder.
  * @csspart presets - The quick-range buttons above or at the inline start of the day-range calendar.
  * @csspart times - The time field group in day-range mode with `withTime`.
+ * @csspart load-error - Message beside the time fields when their code could not be loaded.
+ * @csspart load-retry - Button beside `load-error` that loads the time fields again.
  * @csspart start-time - The localized start-time field.
  * @csspart end-time - The localized end-time field.
  * @csspart preset-button - One quick-range button; carries `data-active` while its range is the
@@ -399,6 +403,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     previousMonth: LYRA_DEFAULT_previousMonth,
     rangeEnd: LYRA_DEFAULT_rangeEnd,
     rangeStart: LYRA_DEFAULT_rangeStart,
+    retry: LYRA_DEFAULT_retry,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -406,7 +411,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     installServerControlSupport();
   }
 
-  static override styles = [LyraElement.styles, srOnly, scrollOverflowFadeStyles, styles];
+  static override styles = [LyraElement.styles, srOnly, scrollOverflowFadeStyles, loadNoticeStyles, styles];
 
   /** The sequence is bounded/detached/frozen while applying a preset still reports its exact
    * caller-owned source identity through `appliedPreset`. */
@@ -1224,12 +1229,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     handleDayGridKey(this.navigationHost(), e);
   };
 
-  private timeRegistration?: Promise<boolean>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.timeRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1251,7 +1252,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       }
     }
     if (this.timeEnabled) {
-      this.timeRegistration = loadLazyChildren('date-picker', this.renderRoot) ?? this.timeRegistration;
+      ensureLazyChildren(this, 'date-picker', true);
     }
     if (this.announcePage) {
       this.announcePage = false;
@@ -1415,7 +1416,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   private renderTimes(selection: DateRange): TemplateResult | typeof nothing {
     if (!this.timeEnabled) return nothing;
-    return renderDatePickerTimes({
+    const times = renderDatePickerTimes({
       rangeTimes: this.rangeTimes,
       disabled: this.disabled || !selection.from,
       readonly: this.readonly,
@@ -1425,6 +1426,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       localize: (key) => this.localize(key),
       onEditTime: (event, field) => editDatePickerTime(this.selectionHost(), event, field),
     });
+    return html`${times}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="times"] [part~="start-time"]')) : nothing}`;
   }
 
   override render(): TemplateResult {
@@ -1457,7 +1459,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         ? computeWeekPreviewSpan(this.rangePreview, selection, this.effectiveMode, fdow)
         : null,
     };
-    const shown = week ? computeWeekSpan(selection, fdow) : selection;
+    const shown = week ? computeWeekSpan(selection, this.effectiveMode, fdow) : selection;
     const monthEls: TemplateResult[] = [];
     if (this.effectiveView === 'days') {
       for (let i = 0; i < this.visibleMonths; i++) {

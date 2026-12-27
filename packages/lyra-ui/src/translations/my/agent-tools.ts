@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'စာကြောင်း {line}',
   terminalOutputTruncated: 'အရွယ်အစားကန့်သတ်ချက် ကျော်လွန်သဖြင့် ထွက်ရှိမှုအချို့ကို ကျော်ထားသည်။',
   schemaViewerIssueError: 'အမှား:',
-  schemaViewerIssueWarning: 'သတိပေးချက်:',
-  schemaViewerIssueInfo: 'မှတ်ချက်:',
   schemaViewerAnyValue: 'မည်သည့်တန်ဖိုးကိုမဆို ခွင့်ပြုသည်',
   schemaViewerNoValue: 'မည်သည့်တန်ဖိုးကိုမျှ ခွင့်မပြုပါ',
   schemaViewerDepthLimit: 'အနက် {depth} ထက်ကျော်သော အတွင်းပိုင်း schema များကို မပြထားပါ: {names}',

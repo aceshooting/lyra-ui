@@ -17,6 +17,7 @@ import { turnMessages, type HandlerSettings, type LiveTurnReport } from './serve
 import { askStore, invokeSafe } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
+import { utf8Bytes } from './utf8.js';
 
 const MAX_RECORD_PROMPT = 4000;
 const MAX_RECORD_REPLY = 65536;
@@ -147,10 +148,15 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
 
 /**
  * How many more turns this conversation may take: the least of what the limiter reported, `maxTurns`
- * and, for a history the client sends back, the turns that surely fit under `maxMessages`.
+ * and, for a history the client sends back, the turns that surely fit under `maxMessages`; none when
+ * the smallest next question with that history is over `maxBodyBytes`.
  */
-function remainingTurns(settings: HandlerSettings, history: readonly LiveMessage[], limiter: number | undefined): number {
+function remainingTurns(settings: HandlerSettings, chat: ChatRequest, history: readonly LiveMessage[], limiter: number | undefined): number {
   const { limits } = settings;
+  if (!settings.options.transcripts) {
+    const next = { model: chat.model, prompt: '?', conversationId: chat.conversationId, provider: chat.provider.id, history };
+    if (utf8Bytes(JSON.stringify(next)) > limits.maxBodyBytes) return 0;
+  }
   const used = history.filter(message => message.role === 'user').length;
   const room = limits.maxMessages - history.length;
   // A history of exactly maxMessages is accepted once more; each turn before that may take a full turn's messages.
@@ -314,7 +320,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...held.done,
           provider: chat.provider.id,
           ...(transcripts ? { history: [] } : {}),
-          turnsLeft: remainingTurns(settings, result.history, extras.turnsLeft),
+          turnsLeft: remainingTurns(settings, chat, result.history, extras.turnsLeft),
           ...(store ? { saved: false } : {}),
         } : undefined;
         const fail = (code: LiveErrorCode) => {

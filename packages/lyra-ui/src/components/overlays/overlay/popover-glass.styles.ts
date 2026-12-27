@@ -7,7 +7,7 @@ import { glassIndependentRootStyles } from '../../../internal/glass-independent-
 export const glassPopoverStyles: CSSResultGroup = [
   css`
     [part~="popup"] {
-      --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+      --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     }
   `,
   glassIndependentRootStyles,

@@ -391,7 +391,7 @@ custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-paginat
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
-`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }],
+`{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, unregistered?, localeKeys }],
 integrations: [{ entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }] }`. Every
 `entries` row describes the stable per-tag alias above and always carries `tag`. `integrations`
 lists the published integration-bridge specifiers, which install an integration — an optional-peer
@@ -408,7 +408,9 @@ importing `entry` defines, direct or transitive, derived from the same transitiv
 `scripts/check-component-dependencies.mjs` already performs against the real registration graph
 (not a second hand-maintained list). `lazyRegisters` is the subset of `registers` reached only
 through a lazy `import()`, defined on first use rather than when the import settles; every other
-`registers` tag is defined by then. `localeKeys` is every `LyraMessageKey` the registered tags can
+`registers` tag is defined by then. An `entries` row has `unregistered` when the element can render a
+tag that its entry never defines: `lr-menu-item` names `lr-menu`, which the menu around it registers.
+Import such a tag yourself if nothing else does. `localeKeys` is every `LyraMessageKey` the registered tags can
 reach — including a key reached only through an indirect lookup table (e.g. `lr-attachment-trigger`'s
 `{ triggerKey: 'attachmentTriggerFiles' }`-shaped map), because it reuses
 `generate-default-string-slices.mjs`'s own reachability walk rather than a literal-`localize()`-only

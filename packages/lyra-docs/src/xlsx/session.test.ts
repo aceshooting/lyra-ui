@@ -297,3 +297,39 @@ test('an empty stored result of a formula is no result, except where the formula
   assert.deepEqual([cellAt(session, 'E1')!.display, cellAt(session, 'E1')!.stale], ['', false]);
   assert.deepEqual([cellAt(session, 'F1')!.display, cellAt(session, 'F1')!.stale], ['2', false]);
 });
+
+test('single edits do not go through the earlier ones to describe the sheets', async () => {
+  const session = await openSession(workbook({ sheets: [{ before: '<cols><col min="1" max="1" width="9"/></cols>', rows: row(2, number('B2', 1)) }, row(1, number('A1', 1)), { state: 'hidden', rows: row(1, number('A1', 1)) }] }));
+  const { state } = session as unknown as { state: { writes: Map<number, unknown>[] } };
+  // Taking a value back also follows the formulas from the start, which is not counted.
+  let visits = 0, describing = false;
+  for (const writes of state.writes) {
+    const values = writes.values.bind(writes);
+    writes.values = () => { visits += Number(describing); return values(); };
+  }
+  const sheets = () => { describing = true; const read = session.sheets(); describing = false; assert(read.ok); return read.value; }, sizes = () => sheets().map(({ rowCount, columnCount }) => [rowCount, columnCount]);
+  const [first, second] = sheets();
+  for (let index = 0; index < 200; index++) { commit(session, edit(`A${index + 1}`, index)); sheets(); }
+  assert.equal(visits, 0);
+  assert.deepEqual(sizes(), [[200, 2], [1, 1]]);
+  assert.deepEqual([sheets()[0]!.columns === first!.columns, sheets()[1] === second], [true, true], 'what did not change is the same object');
+  commit(session, edit('C1', 5, 1));
+  assert.deepEqual(sizes(), [[200, 2], [1, 3]]);
+  // A cell inside the area can go without a new count, one at its edge cannot.
+  commit(session, edit('A100', null));
+  assert.deepEqual([sizes()[0], visits], [[200, 2], 0]);
+  commit(session, edit('A200', null), edit('A199', null));
+  assert.deepEqual([sizes(), visits], [[[198, 2], [1, 3]], 1]);
+  assert(session.undo().ok);
+  assert.deepEqual(sizes()[0], [200, 2]);
+  assert(session.undo().ok && session.undo().ok);
+  assert.deepEqual(sizes(), [[200, 2], [1, 1]]);
+  while (session.can('undo').enabled) session.undo();
+  assert.deepEqual(sizes()[0], [103, 2], 'the last 100 steps');
+  // One step that removes the edge and sets another one.
+  commit(session, edit('A103', null), edit('D50', 1));
+  assert.deepEqual(sizes()[0], [102, 4]);
+  // The cells of the file keep their place.
+  commit(session, edit('B2', null));
+  assert.deepEqual(sizes()[0], [102, 4]);
+});

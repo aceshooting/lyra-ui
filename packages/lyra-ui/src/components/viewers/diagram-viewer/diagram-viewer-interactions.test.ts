@@ -214,13 +214,14 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
     await waitLoaded(el);
 
     const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-toggle"]')!;
-    expect(toggle.getAttribute('aria-pressed')).to.equal('false');
+    // The label names the view that the button shows next, so it has no pressed state beside it.
+    expect(toggle.hasAttribute('aria-pressed')).to.equal(false);
     expect(toggle.textContent?.trim()).to.equal('Source');
 
     toggle.click();
     await el.updateComplete;
     expect(el.withSource).to.equal(true);
-    expect(toggle.getAttribute('aria-pressed')).to.equal('true');
+    expect(toggle.hasAttribute('aria-pressed')).to.equal(false);
     expect(toggle.textContent?.trim()).to.equal('Diagram');
     expect(el.shadowRoot!.querySelector('[part="source"]')?.textContent).to.equal(FLOW_CODE);
     expect(el.shadowRoot!.querySelector('[part="svg"]') === null).to.equal(true);

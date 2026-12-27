@@ -247,10 +247,12 @@ export class MapViewState {
     this.followTrackHead = capabilities.followTrackHead;
   }
 
-  /** Passes on a loader's result, `undefined` for a failure, and records it for the user. */
-  lazyPart<T>(name: string, work: Promise<T | undefined>, requested = false): Promise<T | undefined> {
+  /** Passes on a loader's result, `undefined` for a failure, and records it for the user unless the
+   *  part is not `wanted` any more by then. */
+  lazyPart<T>(name: string, work: Promise<T | undefined>, wanted: () => boolean = () => true, requested = false): Promise<T | undefined> {
     return work.then((loaded) => {
-      this.lazyParts.settle(name, loaded !== undefined, requested);
+      if (loaded === undefined && !wanted()) this.lazyParts.forget(name);
+      else this.lazyParts.settle(name, loaded !== undefined, requested);
       return loaded;
     });
   }
@@ -510,7 +512,7 @@ export function attachMapHoverReadout(
     setReadout(new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
     return;
   }
-  session.trackUiLoad(session.view.lazyPart('hover-readout', loadHoverReadoutModule()).then((mod) => {
+  session.trackUiLoad(session.view.lazyPart('hover-readout', loadHoverReadoutModule(), hasFormatter).then((mod) => {
     if (!mod || !hasFormatter() || getReadout()) return;
     setReadout(new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
   }));

@@ -350,6 +350,20 @@ describe('graph component hardening', () => {
     expect(document.activeElement === outside).to.equal(true);
   });
 
+  it('leaves focus on another control of the graph after a pending arrow move', async () => {
+    const graph = await readyGraph();
+    const nodes = graph.shadowRoot!.querySelectorAll<SVGElement>('[part="node"]');
+    await focusByKeyboard(nodes[0]!);
+    // A control of the graph itself, like the search field of its source navigator.
+    const search = document.createElement('input');
+    graph.shadowRoot!.append(search);
+    nodes[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+    search.focus();
+    await graph.updateComplete; await nextFrame();
+    expect(graph.shadowRoot!.activeElement === search).to.equal(true);
+    search.remove();
+  });
+
   it('keys the double-activation expand gesture by node id', async () => {
     const graph = await readyGraph();
     const expanded: string[] = [];

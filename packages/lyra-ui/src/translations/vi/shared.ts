@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Đã ẩn {label}',
   jumpToLatest: 'Đi đến mục mới nhất',
   schemaViewerIssueLimit: 'Chỉ hiển thị {count} vấn đề xác thực đầu tiên.',
+  schemaViewerIssueWarning: 'Cảnh báo:',
+  schemaViewerIssueInfo: 'Ghi chú:',
   toolParamBooleanUnset: 'Chưa đặt',
   loadMore: 'Tải thêm',
   viewerSearchMatchCount: {

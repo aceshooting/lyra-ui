@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line} 行目',
   terminalOutputTruncated: 'サイズ制限を超えたため、出力の一部を省略しました。',
   schemaViewerIssueError: 'エラー：',
-  schemaViewerIssueWarning: '警告：',
-  schemaViewerIssueInfo: '注記：',
   schemaViewerAnyValue: '任意の値を使用できます',
   schemaViewerNoValue: '使用できる値はありません',
   schemaViewerDepthLimit: '深さ {depth} を超える入れ子のスキーマは表示されません：{names}',

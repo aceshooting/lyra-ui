@@ -179,6 +179,11 @@ export class ModalSurfaceController {
 
   /** Keeps a closing surface visible until its owner finishes the exit animation. */
   beginClose(): void {
+    this.deactivate();
+    this.carrier.beginExit();
+  }
+
+  private deactivate(): void {
     this.active = false;
     this.closing = this.presentedSurface !== undefined && this.surfaceIsShowing();
     this.stopObservation();
@@ -313,7 +318,7 @@ export class ModalSurfaceController {
   }
 
   hide(): void {
-    this.beginClose();
+    this.deactivate();
     this.carrier.hide();
     this.releaseSurface();
     this.releasePresentation();

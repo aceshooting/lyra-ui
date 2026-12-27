@@ -484,7 +484,7 @@ function isSafeDirectLocale(expression, source, beforeIndex, seen = new Set()) {
   if (expression === undefined) return false;
   let locale = expression.trim();
   while (locale.startsWith('(') && closesAtEnd(locale, 0)) locale = locale.slice(1, -1).trim();
-  if (/^this\s*\.\s*(?:effectiveLocale|effectiveIntlLocale)$/u.test(locale)) return true;
+  if (/^this\s*\.\s*effectiveLocale$/u.test(locale)) return true;
   const resolved = /^resolveIntlLocale\s*\(/u.exec(locale);
   if (resolved && closesAtEnd(locale, resolved[0].length - 1)) return true;
 
@@ -518,7 +518,6 @@ function assertUnsafeIntlLocaleRule() {
   `;
   for (const expression of [
     'this.effectiveLocale',
-    'this.effectiveIntlLocale',
     'resolveIntlLocale(rawLocale)',
     'safeAlias',
     'safeResolved',
@@ -553,7 +552,7 @@ function checkUnsafeIntlLocale(file, stripped, findings) {
     if (isSafeDirectLocale(localeArg, stripped, match.index)) continue;
     findings.push(
       `${rel(file)}:${lineOf(stripped, match.index)} [unsafe-intl-locale] .${match[1]}() must receive ` +
-        `this.effectiveLocale/effectiveIntlLocale or a locale derived from resolveIntlLocale(); ` +
+        `this.effectiveLocale or a locale derived from resolveIntlLocale(); ` +
         `do not use the runtime default, a hardcoded tag, this.locale, or resolveLyraLocale() directly`,
     );
   }

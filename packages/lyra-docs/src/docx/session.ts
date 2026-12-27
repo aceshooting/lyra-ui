@@ -1252,6 +1252,13 @@ class InternalDocxSession implements DocxSession {
     if (signal?.aborted()) return refused('aborted');
     const regate = this.gate();
     if (regate) return refused(regate);
+    // An accepted paste that is still being checked belongs to the document that is saved.
+    for (let pending = this.engine!.pendingInput?.(); pending; pending = this.engine!.pendingInput?.()) {
+      await pending;
+      this.owned();
+      const changed = this.completionFailure() ?? this.gate() ?? (this.composing ? 'composing' : null) ?? (signal?.aborted() ? 'aborted' : null);
+      if (changed) return refused(changed);
+    }
     if (expectedRevision && !equalRevision(expectedRevision, this.revision)) return refused('stale-revision');
     if (purpose === 'save') this.receipt = null;
     const revision = this.revision!;

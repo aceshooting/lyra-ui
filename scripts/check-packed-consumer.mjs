@@ -234,6 +234,16 @@ async function verifyPackedMigrationCli(fixtureDir) {
     fixtureDir,
     'packed migration CLI Lyra rename profile check',
   );
+  // The newest profile must also be packed, and still rewrite a name the next major renamed.
+  const renamedFixture = join(fixtureDir, 'migration-cli-v38');
+  await mkdir(renamedFixture, { recursive: true });
+  const renamed = join(renamedFixture, 'component.html');
+  await writeFile(renamed, '<lr-app-rail without-close-button></lr-app-rail>\n');
+  await run(executable, ['--origin=lyra-v38', renamedFixture], fixtureDir, 'packed migration CLI lyra-v38 profile apply check');
+  const renamedMarkup = await readFile(renamed, 'utf8');
+  if (renamedMarkup !== '<lr-app-rail without-close></lr-app-rail>\n') {
+    throw new Error(`Packed lyra-v38 migration profile left an old name: ${renamedMarkup}`);
+  }
 
   const migrated = await Promise.all([
     readFile(registration, 'utf8'),

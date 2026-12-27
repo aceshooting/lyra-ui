@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'መስመር {line}',
   terminalOutputTruncated: 'ከመጠን ገደብ በላይ በመሆኑ የውጤቱ አንድ ክፍል ተዘሏል።',
   schemaViewerIssueError: 'ስህተት፦',
-  schemaViewerIssueWarning: 'ማስጠንቀቂያ፦',
-  schemaViewerIssueInfo: 'ማስታወሻ፦',
   schemaViewerAnyValue: 'ማንኛውም እሴት ይፈቀዳል',
   schemaViewerNoValue: 'ምንም እሴት አይፈቀድም',
   schemaViewerDepthLimit: 'ከጥልቀት {depth} በላይ ያሉ የውስጥ ስኪማዎች አይታዩም፦ {names}',

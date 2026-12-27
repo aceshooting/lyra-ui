@@ -1,7 +1,7 @@
 import { escapeHtml } from '../../../internal/escape-html.js';
 
 /** @internal At most this many characters of pasted text are read. */
-export const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
+const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
 /** @internal At most this many pasted cells are read. */
 export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
 
@@ -10,6 +10,7 @@ export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
  * rows end at CRLF or LF, fields split at tabs, and a field that starts with a double quote is quoted
  * -- it may then hold tabs and line breaks, and `""` is one literal quote. One trailing line break is
  * the clipboard's row terminator, not an empty row.
+ * @internal
  */
 export function parseTsv(text: string, maxCells = DATA_GRID_PASTE_CELL_LIMIT): string[][] {
   const source = text.length > DATA_GRID_PASTE_TEXT_LIMIT ? text.slice(0, DATA_GRID_PASTE_TEXT_LIMIT) : text;
@@ -89,6 +90,7 @@ export function serializeHtmlTable(rows: readonly (readonly string[])[]): string
 /**
  * Reads the first table of pasted HTML as a text matrix. The markup is parsed into an inert document
  * (no scripts run and no resources load) and only each cell's text is read.
+ * @internal
  */
 export function parseHtmlTable(html: string, owner: Document, maxCells = DATA_GRID_PASTE_CELL_LIMIT): string[][] {
   const view = owner.defaultView;

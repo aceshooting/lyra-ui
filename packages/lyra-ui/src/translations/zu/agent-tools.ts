@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Umugqa {line}',
   terminalOutputTruncated: 'Ingxenye yokuphumayo yeqiwe ngoba idlule umkhawulo wosayizi.',
   schemaViewerIssueError: 'Iphutha:',
-  schemaViewerIssueWarning: 'Isexwayiso:',
-  schemaViewerIssueInfo: 'Qaphela:',
   schemaViewerAnyValue: 'Noma yiliphi inani livunyelwe',
   schemaViewerNoValue: 'Alikho inani elivunyelwe',
   schemaViewerDepthLimit: 'Ama-schema angaphakathi adlula ukujula {depth} awaboniswa: {names}',

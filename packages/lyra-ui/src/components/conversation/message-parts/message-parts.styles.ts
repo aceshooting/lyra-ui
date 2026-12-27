@@ -123,7 +123,7 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  [part='resume'] {
+  .resume {
     min-inline-size: 0;
     max-inline-size: 100%;
   }

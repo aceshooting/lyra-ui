@@ -236,17 +236,18 @@ export class GraphScene implements GraphSceneCore {
   #nodeTypeEntry(node: LyraGraphNode): [LyraNodeTypeStyle, number] | undefined {
     const types = this.catalog.graphModel.nodeTypes;
     if (this.#nodeTypeIndex?.[0] !== types) {
-      const labeled = types.filter(
-        (candidate) => typeof candidate?.label === 'string' && candidate.label.trim().length > 0
-      );
+      // The palette counts labeled types; the others keep the slot of their position. One entry object
+      // listed twice keeps its first slot.
+      const slots = new Map<unknown, number>();
+      let labeled = 0;
+      for (const type of types) {
+        if (typeof type?.label !== 'string' || type.label.trim().length === 0) continue;
+        if (!slots.has(type)) slots.set(type, labeled);
+        labeled++;
+      }
       this.#nodeTypeIndex = [
         types,
-        new Map(
-          types.map((type, index): [string, [LyraNodeTypeStyle, number]] => {
-            const slot = labeled.indexOf(type);
-            return [type.id, [type, slot < 0 ? index : slot]];
-          })
-        ),
+        new Map(types.map((type, index): [string, [LyraNodeTypeStyle, number]] => [type.id, [type, slots.get(type) ?? index]])),
       ];
     }
     return node.type == null ? undefined : this.#nodeTypeIndex[1].get(node.type);

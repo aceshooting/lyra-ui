@@ -34,6 +34,7 @@ test('the immutable-collections rule reports in-place changes and same-array rea
     [6, 'IMMUTABLE_COLLECTION_REVIEW', 'lr-activity-feed', 'entries', 'manual-review'],
   ]);
   assert.match(result.warnings[0].message, /lyra-migrate-reviewed: IMMUTABLE_COLLECTION_REVIEW:entries/);
+  assert.doesNotMatch(result.warnings[0].message, /Lyra 30/, 'the collections did not all change in one version');
 });
 
 test('the immutable-collections rule covers every method and ignores files that name no owning component', () => {

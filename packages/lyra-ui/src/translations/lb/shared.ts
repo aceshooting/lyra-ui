@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} verstoppt',
   jumpToLatest: 'Bei dat Neiste sprangen',
   schemaViewerIssueLimit: 'Nëmmen déi éischt {count} Validatiounsproblemer ginn ugewisen.',
+  schemaViewerIssueWarning: 'Warnung:',
+  schemaViewerIssueInfo: 'Hiweis:',
   toolParamBooleanUnset: 'Net festgeluecht',
   loadMore: 'Méi lueden',
   viewerSearchMatchCount: {

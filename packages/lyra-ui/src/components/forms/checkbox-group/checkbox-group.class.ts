@@ -557,23 +557,19 @@ export class LyraCheckboxGroup extends FormAssociated(
     );
   }
 
-  private onChildEvent = (event: Event): void => {
-    // Only the public events emitted by a directly-owned checkbox are translated. In particular,
-    // leave nested groups and interactive content slotted inside a checkbox untouched.
-    if (!this.isOwnedCheckbox(event.target)) return;
-    event.stopImmediatePropagation();
-    if (event.type !== 'change' || isLiveDisabled(this)) return;
+  /** @internal Reports the change of `option` that {@link requestCheckboxToggle} allowed. */
+  commitCheckboxToggle(option: LyraCheckbox): void {
+    if (isLiveDisabled(this)) return;
     this.setInteracted(true);
     this.pendingValues = undefined;
     this.sync();
     const value = this.value;
-    const option = event.target;
     const previousValue = this.previousValues.get(option) ?? value;
     this.previousValues.delete(option);
     const detail = Object.freeze({ value: Object.freeze([...value]), previousValue, option });
     emitValueEvents(this, 'input', { value: detail.value }, detail => this.emit('lr-input', detail));
     emitValueEvents(this, 'change', detail, detail => this.emit('lr-change', detail));
-  };
+  }
 
   /** The group value that would result if `option` took `proposed`, in DOM order. */
   private projectedValue(option: LyraCheckbox, proposed: boolean): readonly string[] {
@@ -748,20 +744,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   override connectedCallback(): void {
     super.connectedCallback();
     this.hasConnected = true;
-    // Capture phase, not the default bubble phase: a bubble-phase listener here would only
-    // out-race a *bubble-phase* listener a consumer registers on this same node, and same-
-    // node/same-phase listeners fire in registration order -- a Lit `@lr-change=${...}`
-    // template binding attaches its listener while the element is still a disconnected
-    // fragment, i.e. before this connectedCallback ever runs, so it would see the checkbox's
-    // own raw (unstopped) event first. Capture always runs before any bubble-phase listener
-    // on the same node regardless of registration order, so onChildEvent's
-    // stopImmediatePropagation() reliably intercepts the child's event before it can ever
-    // reach an ancestor listener -- this group's own, or one further up the tree.
     this.cachedBoxes = undefined;
-    this.addEventListener('input', this.onChildEvent, { capture: true });
-    this.addEventListener('lr-input', this.onChildEvent, { capture: true });
-    this.addEventListener('change', this.onChildEvent, { capture: true });
-    this.addEventListener('lr-change', this.onChildEvent, { capture: true });
     // Initialize light-DOM-derived state before the first render. Doing this in firstUpdated()
     // schedules a redundant follow-up update and triggers Lit's change-in-update warning.
     if (this.hasUpdated) {
@@ -783,10 +766,6 @@ export class LyraCheckboxGroup extends FormAssociated(
   override disconnectedCallback(): void {
     this.optionUpgrades.disconnect();
     this.cachedBoxes = undefined;
-    this.removeEventListener('input', this.onChildEvent, { capture: true });
-    this.removeEventListener('lr-input', this.onChildEvent, { capture: true });
-    this.removeEventListener('change', this.onChildEvent, { capture: true });
-    this.removeEventListener('lr-change', this.onChildEvent, { capture: true });
     for (const [box, controller] of this.childControllers) {
       box.removeController(controller);
       box.setGroupDisabled?.(false);

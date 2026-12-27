@@ -413,10 +413,11 @@ function isMsgHint(response: Response, src: string, name: string): boolean {
  * Parses `.eml` messages with the optional `postal-mime` peer and Outlook `.msg` (OLE2/CFBF)
  * messages with a built-in lazy parser, rendering their HTML body only after DOMPurify
  * sanitization and inside a paint-contained surface.
- * Sanitized HTML uses the passive-document profile: anchors, form controls, and custom elements
- * are unwrapped to ordinary text/children where safe, remote navigation/resource attributes are
- * removed, and an `<a>` itself never remains. Images render only inline base64 GIF, JPEG, PNG, or
- * WebP data; same-document SVG fragment references may remain.
+ * Sanitized HTML uses the passive-document profile: form controls, custom elements and, with
+ * `links="off"`, links are unwrapped to ordinary text/children where safe, remote
+ * navigation/resource attributes are removed, and a kept link has no `href` and follows `links`.
+ * Images render only inline base64 GIF, JPEG, PNG, or WebP data; same-document SVG fragment
+ * references may remain.
  * Plain-text messages remain useful without DOMPurify. Attachment rows are real buttons that emit
  * `lr-attachment-open` with an immutable Blob snapshot of the decoded bytes -- this component
  * never opens, downloads, or object-URLs the content; a host routes the Blob into e.g.

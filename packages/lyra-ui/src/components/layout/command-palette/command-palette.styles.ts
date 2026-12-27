@@ -64,9 +64,9 @@ export const styles: CSSResultGroup = [css`
     overflow: hidden;
     /* Modal-panel surface, not the page surface -- in dark mode the two are the same near-black
        and the palette would read as a scrim with a floating list on it. */
-    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     ${overlaySurface}
+    background: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     /* Modal layer, top step: the palette floats free on all four edges over its own scrim,
        exactly like a centered lr-dialog. */
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));

@@ -1,3 +1,4 @@
+import { createScopedElement } from '../internal/definition-registry.js';
 import type { LyraElement } from '../internal/lyra-element.js';
 
 /** Read by `isRegisteredLyraElement()` (internal/prefix.ts), which tells library roots from application ones. */
@@ -68,8 +69,6 @@ export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
   const registry = nativeRegistry();
   const scopeDocument = owner.implementation.createHTMLDocument('');
   registry.initialize(scopeDocument);
-  // A registry-free document: its createElement() never runs a constructor synchronously.
-  let detachedDocument: Document | undefined;
   const sources = new Map<string, LyraScopedElementConstructor>();
 
   const creationScope: LyraScopedCreationScope = Object.freeze({
@@ -121,14 +120,7 @@ export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
     createElement(name: string): LyraElement<any> {
       const Definition = registry.get(name);
       if (!Definition) throw new Error(`Missing scoped definition for ${name}.`);
-      // Upgrade rather than construct synchronously: a synchronous constructor creates its element
-      // in the constructor realm's document, so engines that follow that rule fail for any other
-      // owner document. The upgrade path keeps the owner document and this registry.
-      detachedDocument ??= owner.implementation.createHTMLDocument('');
-      const element = detachedDocument.createElement(name);
-      registry.initialize(element);
-      owner.adoptNode(element);
-      registry.upgrade(element);
+      const element = createScopedElement(owner, registry, name);
       if (!(element instanceof Definition)) throw new Error(`The scoped definition for ${name} failed to construct.`);
       return element as unknown as LyraElement<any>;
     },

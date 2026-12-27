@@ -7,7 +7,7 @@ import { isObjectLike as isPeerObject } from './object-guards.js';
  * package entry point each.
  * @internal
  */
-export type Engine3dEntryPoint = 'graph' | 'points' | 'panorama' | 'model';
+export type Engine3dEntryPoint = 'graph' | 'graph-gl2' | 'points' | 'panorama' | 'model';
 
 /** The engine contract version this library speaks. */
 export const ENGINE_3D_CONTRACT = 1;
@@ -138,7 +138,7 @@ export function createEngine3dLoader(options: Engine3dLoaderOptions): Engine3dLo
     warningKey: `lyra-3d-${options.entry}-unavailable`,
     warning:
       `<${options.tag}> could not load its optional \`${specifier}\` engine — install it with ` +
-      '`pnpm add @aceshooting/lyra-3d three`.',
+      `\`pnpm add @aceshooting/lyra-3d${options.entry === 'graph-gl2' ? '' : ' three'}\`.`,
   });
   const incompatible = () =>
     devWarnOnce(

@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Linya {line}',
   terminalOutputTruncated: 'May bahagi ng output na inalis dahil lumampas ito sa limitasyon ng laki.',
   schemaViewerIssueError: 'Error:',
-  schemaViewerIssueWarning: 'Babala:',
-  schemaViewerIssueInfo: 'Tala:',
   schemaViewerAnyValue: 'Pinapayagan ang anumang value',
   schemaViewerNoValue: 'Walang value na pinapayagan',
   schemaViewerDepthLimit: 'Hindi ipinapakita ang mga nested na schema na lampas sa lalim na {depth}: {names}',

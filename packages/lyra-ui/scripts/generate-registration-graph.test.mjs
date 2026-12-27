@@ -110,6 +110,11 @@ for (const entry of entries) {
   assert.deepEqual(entry.localeKeys, [...new Set(entry.localeKeys)], `${label}: localeKeys must not repeat a key`);
 }
 
+// Importing the item does not define the menu it renders for a submenu; the row says so.
+const menuItem = entries.find((entry) => entry.tag === 'lr-menu-item');
+assert.deepEqual([menuItem.registers, menuItem.unregistered], [['lr-menu-item'], ['lr-menu']]);
+assert.deepEqual(table.unregistered, undefined, 'the field is present only when it names a tag');
+
 // A component with no composed children registers exactly itself -- not the whole family.
 const badge = entries.find((entry) => entry.tag === 'lr-badge');
 assert.ok(badge, 'lr-badge must have a registration-graph entry');

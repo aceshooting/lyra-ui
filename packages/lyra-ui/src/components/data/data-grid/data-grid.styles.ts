@@ -203,6 +203,17 @@ export const styles = css`
     user-select: none;
   }
 
+  /* A word wider than the column is cut, not pushed over the controls behind it. */
+  .header-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [part~="header-cell"] > :where(button, [part^="sort-"]) {
+    flex: none;
+  }
+
   [part~="header-cell"][data-sortable] {
     cursor: pointer;
   }

@@ -1,3 +1,4 @@
+import { foldCase } from '../../../internal/search-haystack.js';
 import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 
@@ -759,7 +760,7 @@ export function buildSearchSuggestions(
 
     if (operator !== null) {
       const suggestions: LyraSearchSuggestion[] = [];
-      const cleanNeedle = (valueDraft.startsWith('"') ? valueDraft.slice(1) : valueDraft).toLowerCase();
+      const cleanNeedle = foldCase(valueDraft.startsWith('"') ? valueDraft.slice(1) : valueDraft);
       const prefix = negated ? '-' : '';
 
       // Offer configured comparison operators when positioned right after `key:`.
@@ -786,9 +787,9 @@ export function buildSearchSuggestions(
           const label = option.label ?? option.value;
           const matches =
             cleanNeedle.length === 0 ||
-            option.value.toLowerCase().includes(cleanNeedle) ||
-            label.toLowerCase().includes(cleanNeedle) ||
-            (option.description?.toLowerCase().includes(cleanNeedle) ?? false);
+            foldCase(option.value).includes(cleanNeedle) ||
+            foldCase(label).includes(cleanNeedle) ||
+            foldCase(option.description ?? '').includes(cleanNeedle);
           if (!matches) continue;
           suggestions.push({
             id: `${idPrefix}-opt-${suggestions.length}`,
@@ -814,15 +815,15 @@ export function buildSearchSuggestions(
   }
 
   // Otherwise suggest matching facets for a new term.
-  const needle = (negated ? active.slice(1) : active).toLowerCase();
+  const needle = foldCase(negated ? active.slice(1) : active);
   const prefixMatches: LyraSearchFacet[] = [];
   const substringMatches: LyraSearchFacet[] = [];
 
   for (const facet of facets) {
     if (negated && facet.negated === false) continue;
-    const keyLower = facet.key.toLowerCase();
-    const labelLower = (facet.label ?? '').toLowerCase();
-    const descLower = (facet.description ?? '').toLowerCase();
+    const keyLower = foldCase(facet.key);
+    const labelLower = foldCase(facet.label ?? '');
+    const descLower = foldCase(facet.description ?? '');
     if (needle.length === 0 || keyLower.startsWith(needle) || labelLower.startsWith(needle)) {
       prefixMatches.push(facet);
     } else if (

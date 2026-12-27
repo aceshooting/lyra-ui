@@ -37,7 +37,7 @@ export function resolveBrowserOutputPaths({ packageRoot, repositoryRoot, environ
 }
 
 /** Claim only a previously absent root; never remove a caller's existing directory. */
-export async function prepareBrowserOutputPaths(options) {
+export async function claimBrowserRun(options) {
   const paths = resolveBrowserOutputPaths(options);
   if (!paths.isolated) return paths;
   const parent = await realpath(dirname(paths.runDirectory));
@@ -48,6 +48,21 @@ export async function prepareBrowserOutputPaths(options) {
     throw new Error('DOCX_BROWSER_RUN_DIR must use its canonical parent path.');
   }
   await mkdir(runDirectory, { mode: 0o700 });
+  return paths;
+}
+
+/** The environment of one script of a claimed run: its own directory in the root, which the script claims itself. */
+export function childBrowserRun(run, script, environment = process.env) {
+  if (!run.isolated) return environment;
+  const runDirectory = join(run.runDirectory, basename(script, '.mjs'));
+  return { ...environment, DOCX_BROWSER_RUN_DIR: runDirectory,
+    ...(environment.DOCX_SCREENSHOTS ? { DOCX_SCREENSHOTS: join(runDirectory, 'evidence') } : {}) };
+}
+
+/** Claim the output of one script and create its directories. */
+export async function prepareBrowserOutputPaths(options) {
+  const paths = await claimBrowserRun(options);
+  if (!paths.isolated) return paths;
   await mkdir(paths.outputDirectory);
   await mkdir(paths.evidenceDirectory);
   return paths;

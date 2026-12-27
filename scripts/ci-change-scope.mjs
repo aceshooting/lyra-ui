@@ -7,6 +7,8 @@ const isRootMarkdown = (path) => !path.includes('/') && path.endsWith('.md');
 // Nothing in lyra-ui's lanes reads lyra-docs; its manifest still runs everything.
 const isDocsPackageSource = (path) =>
   path.startsWith('packages/lyra-docs/') && path !== 'packages/lyra-docs/package.json';
+// The docs site shows the document editors: their stories, the files these build, and the sources.
+const isDocsPackageStoryInput = (path) => /^packages\/lyra-docs\/(?:src|test)\//u.test(path) && !path.endsWith('.test.ts');
 // Read only by lint, static checks and the docs-site freshness check.
 const isContributorText = (path) =>
   path.startsWith('docs/') ||
@@ -23,7 +25,7 @@ export function changeScope(paths) {
   return {
     runtime,
     packages: paths.some((path) => !isContributorText(path)),
-    docsSite: paths.some((path) => !isDocsPackageSource(path) && !path.startsWith('.changeset/')),
+    docsSite: paths.some((path) => isDocsPackageStoryInput(path) || (!isDocsPackageSource(path) && !path.startsWith('.changeset/'))),
     // The public API check compares the change with the version bump that the changesets ask for.
     publicApi: runtime || paths.some((path) => path.startsWith('.changeset/')),
   };

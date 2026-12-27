@@ -197,3 +197,13 @@ it('handles detached entry updates and a stale jump-button click safely', async 
   await feed.updateComplete;
   expect(feed.entries).to.have.length(2);
 });
+
+it('leaves out entries whose id is only Unicode white space, initially and when appended', async () => {
+  const kept = { id: 'a', text: 'Kept' };
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed .entries=${[{ id: '\u00a0', text: 'No-break' }, kept]}></lr-transcript-feed>`);
+  const texts = () => [...feed.shadowRoot!.querySelectorAll('[part="text"]')].map((node) => node.textContent);
+  expect(texts()).to.deep.equal(['Kept']);
+  feed.entries = [...feed.entries, { id: '\u2003', text: 'Em space' }];
+  await feed.updateComplete;
+  expect(texts()).to.deep.equal(['Kept']);
+});

@@ -41,3 +41,32 @@ export function registryForRoot(root: LyraDefinitionRoot): CustomElementRegistry
     return undefined;
   }
 }
+
+/** Documents without a registry: creating an element there never runs a constructor. */
+const detachedDocuments = new WeakMap<Document, Document>();
+
+/** Creates an instance of a scoped definition through its upgrade. A constructor that runs
+ *  directly makes its element in the document of its own realm, not in `owner`. */
+export function createScopedElement(owner: Document, registry: CustomElementRegistry, name: string): HTMLElement {
+  let detached = detachedDocuments.get(owner);
+  if (!detached) detachedDocuments.set(owner, detached = owner.implementation.createHTMLDocument(''));
+  const element = detached.createElement(name);
+  registry.initialize(element);
+  owner.adoptNode(element);
+  registry.upgrade(element);
+  return element;
+}
+
+/** The scoped registry that `host` was created with, when it defines `name`. */
+export function scopedRegistryWith(host: Element, name: string): CustomElementRegistry | undefined {
+  const registry = registryForRoot(host);
+  const scoped = registry && registry !== globalThis.customElements && registry !== host.ownerDocument.defaultView?.customElements
+    && typeof registry.initialize === 'function' && registry.get(name) !== undefined;
+  return scoped ? registry : undefined;
+}
+
+/** `document.createElement()` with the definitions that `host` itself was created with. */
+export function createElementFor(host: Element, name: string): HTMLElement {
+  const registry = scopedRegistryWith(host, name);
+  return registry ? createScopedElement(host.ownerDocument, registry, name) : host.ownerDocument.createElement(name);
+}

@@ -137,7 +137,7 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
           ?legacy=${o.replay || viewOptions.legacy === true} .enabledActions=${viewOptions.enabledActions}
           .locale=${viewOptions.locale ?? ''} .strings=${o.strings} .viewStyles=${viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></${genViewTag}>`)
       : nothing}
-    ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas'), o.t('liveTableRowLimit')], () => renderTable(data, o.locale, o.t)) : nothing}
+    ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas'), o.t('liveTableRowLimit'), o.t('liveTableColumnLimit')], () => renderTable(data, o.locale, o.t)) : nothing}
   </section>`;
 }
 

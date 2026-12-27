@@ -51,11 +51,13 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { renderLoadNotice } from '../../../internal/load-notice.js';
+import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rubricKeysLimit, LYRA_DEFAULT_rubricSkip, LYRA_DEFAULT_rubricSubmit, LYRA_DEFAULT_rubricSubmitAndNext } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Category criteria register their controls the first time a criterion of that kind renders.
@@ -195,7 +197,7 @@ function projectRubricOptions(value: unknown): readonly RubricKeyOption[] {
           : icon.value;
       options.push(Object.freeze({
         value: optionValue.value,
-        ...(labelValue === undefined ? {} : { label: labelValue }),
+        ...(typeof labelValue === 'string' && !labelValue.trim() || labelValue === undefined ? {} : { label: labelValue }),
         ...(descriptionValue === undefined ? {} : { description: descriptionValue }),
         ...(iconValue === undefined ? {} : { icon: iconValue }),
       }));
@@ -232,7 +234,7 @@ function projectRubricKey(candidate: unknown): RubricKey | undefined {
     const requiredValue = required === MISSING_OWN_DATA_DESCRIPTOR ? undefined : required.value;
     const common = {
       key: key.value,
-      ...(typeof labelValue === 'string' ? { label: labelValue } : {}),
+      ...(typeof labelValue === 'string' && labelValue.trim() ? { label: labelValue } : {}),
       ...(typeof descriptionValue === 'string' ? { description: descriptionValue } : {}),
       ...(typeof requiredValue === 'boolean' ? { required: requiredValue } : {}),
     };
@@ -531,6 +533,8 @@ const rubricFormValueAdapter: FormValueAdapter<RubricValue> = {
  * @csspart submit - The Submit button.
  * @csspart skip - The Skip button (only rendered when `skippable`).
  * @csspart empty - The message shown when `keys` has no entries.
+ * @csspart load-error - Notice that an inner control could not be loaded.
+ * @csspart load-retry - Button that loads the missing control again.
  * @csspart limit - Localized notice shown when `keys` holds more than the 500 admitted fields.
  * @csspart unsupported - The fallback note for a key whose `type` is outside the three supported ones.
  * @cssprop [--lr-rubric-form-submit-bg=var(--lr-color-brand)] - Submit-button background.
@@ -583,6 +587,7 @@ export class LyraRubricForm extends FormAssociated(
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     noData: LYRA_DEFAULT_noData,
+    retry: LYRA_DEFAULT_retry,
     rubricKeysLimit: LYRA_DEFAULT_rubricKeysLimit,
     rubricSkip: LYRA_DEFAULT_rubricSkip,
     rubricSubmit: LYRA_DEFAULT_rubricSubmit,
@@ -593,7 +598,7 @@ export class LyraRubricForm extends FormAssociated(
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
+  static override styles = [LyraElement.styles, agentActionButtonStyles, loadNoticeStyles, styles];
 
   static override properties = {
     keys: { attribute: false, noAccessor: true },
@@ -1151,7 +1156,7 @@ export class LyraRubricForm extends FormAssociated(
     this.defaultBindingPending = false;
     this.valueBindingPending = false;
     super.updated(changed);
-    if (this._keys.some((key) => key.type === 'category')) ensureLazyChildren(this, RUBRIC_CHILDREN);
+    if (this._keys.some((key) => key.type === 'category')) ensureLazyChildren(this, RUBRIC_CHILDREN, true);
     this.structuredValidity.publish();
     if (this.pendingFocusFirst) {
       this.pendingFocusFirst = false;
@@ -1385,7 +1390,7 @@ export class LyraRubricForm extends FormAssociated(
               : html`<p part="limit" role="note">${this.localize('rubricKeysLimit', undefined, {
                   count: this.formatLocaleNumber(this._keys.length),
                   total: this.formatLocaleNumber(this._keysTruncatedFrom),
-                })}</p>`}</div>
+                })}</p>`}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this) : nothing}</div>
           ${renderFormControlHintError({
             idPrefix: this.baseId,
             hint: this.hint,

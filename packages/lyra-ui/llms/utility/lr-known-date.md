@@ -94,7 +94,7 @@ the canonical ISO date or `''`, `day`/`month`/`year` are the live raw typed text
 detail right after their respective native events.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed alias when native validity fails.
 
-**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome).
+**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome; leave the matching property unset to show only the slotted text. Slotted `error` content replaces the browser's own validation message).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —

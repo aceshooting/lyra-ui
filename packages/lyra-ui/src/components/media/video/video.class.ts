@@ -580,12 +580,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   private readonly mediaController = new NativeMediaController(this, {
     selectedTrackMode: 'hidden',
-    // 'timeupdate' is deliberately excluded from the generic auto-relay: seek() fires an
-    // immediate, synchronous host 'timeupdate' of its own (below), and letting the controller's
-    // generic relay ALSO fire once the real native 'timeupdate' the HTML seeking algorithm queues
-    // for the same seek arrives would double-fire it. onNativeMediaEvent()'s own 'timeupdate' case
-    // dispatches the real-native-triggered host event instead, with the same event shape, guarded
-    // by `pendingNativeEcho.timeupdate` so a genuine seek-completion echo isn't relayed twice.
+    // No generic relay for 'timeupdate': seek() already dispatches one at once, and the native event
+    // of the same seek would be a second. onNativeMediaEvent() relays the others, guarded by
+    // `pendingNativeEcho.timeupdate`.
     relayEvents: NATIVE_MEDIA_RELAY_EVENTS.filter((type) => type !== 'timeupdate'),
     onEvent: (event) => this.onNativeMediaEvent(event),
   });
@@ -1121,18 +1118,14 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         break;
       case 'timeupdate':
         this.synchronizeCurrentTime();
-        // Consume a pending seek()'s own echo instead of relaying this real native event too --
-        // see seek()/the mediaController construction above. A 'timeupdate' arriving with nothing
-        // pending is a genuine, externally-driven update and is relayed as usual.
+        // The echo of a pending seek() was already dispatched; any other 'timeupdate' is relayed.
         if (this.pendingNativeEcho.timeupdate) this.pendingNativeEcho.timeupdate = false;
         else this.dispatchHostTimeupdate();
         break;
       case 'seeked':
         this.synchronizeCurrentTime();
-        // The HTML seeking algorithm always queues 'timeupdate' before 'seeked' for the same
-        // completed seek, so 'seeked' arriving is this seek's final confirmation -- clear any
-        // still-pending echo guard rather than leaving it armed indefinitely (e.g. a seek issued
-        // before metadata loaded, where no native 'timeupdate' ever followed it).
+        // 'seeked' follows the seek's own 'timeupdate', so a guard still armed here would never be
+        // consumed (a seek issued before metadata loaded gets no native 'timeupdate').
         this.pendingNativeEcho.timeupdate = false;
         this.mediaSessionController.syncPositionState();
         break;

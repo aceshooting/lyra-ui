@@ -102,3 +102,30 @@ for (const name of ['csv', 'dataset'] as const) {
     });
   }
 }
+
+it('releases the rows of the previous file when the viewer is cleared, empty or failed', async () => {
+  await loadPapaParseCached();
+  const viewer = await fixture<LyraCsvViewer>(html`<lr-csv-viewer></lr-csv-viewer>`);
+  const originalFetch = window.fetch;
+  window.fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith('/rows.csv')) return new Response('Name\nAda');
+    if (url.endsWith('/empty.csv')) return new Response('');
+    if (url.endsWith('/failed.csv')) return new Response('', { status: 500 });
+    return originalFetch.call(window, input, init);
+  };
+  const cached = () => (viewer as unknown as { virtualListInputsCache?: object }).virtualListInputsCache !== undefined;
+  try {
+    for (const next of ['', '/empty.csv', '/failed.csv']) {
+      viewer.src = '/rows.csv';
+      await waitUntil(() => viewer.shadowRoot!.querySelector('[role="table"]') !== null, 'rows');
+      expect(cached()).to.equal(true);
+      viewer.src = next;
+      await waitUntil(() => viewer.shadowRoot!.querySelector('[role="table"]') === null, next);
+      await viewer.updateComplete;
+      expect(cached(), next || 'cleared').to.equal(false);
+    }
+  } finally {
+    window.fetch = originalFetch;
+  }
+});

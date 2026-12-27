@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Zeile {line}',
   terminalOutputTruncated: 'Ein Teil der Ausgabe wurde ausgelassen, weil er das Größenlimit überschritten hat.',
   schemaViewerIssueError: 'Fehler:',
-  schemaViewerIssueWarning: 'Warnung:',
-  schemaViewerIssueInfo: 'Hinweis:',
   schemaViewerAnyValue: 'Jeder Wert zulässig',
   schemaViewerNoValue: 'Kein Wert zulässig',
   schemaViewerDepthLimit: 'Verschachtelte Schemas unterhalb von Tiefe {depth} werden nicht angezeigt: {names}',

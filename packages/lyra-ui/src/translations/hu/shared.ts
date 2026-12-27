@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Elrejtve: {label}',
   jumpToLatest: 'Ugrás a legújabbra',
   schemaViewerIssueLimit: 'Csak az első {count} érvényesítési hiba látható.',
+  schemaViewerIssueWarning: 'Figyelmeztetés:',
+  schemaViewerIssueInfo: 'Megjegyzés:',
   toolParamBooleanUnset: 'Nincs beállítva',
   loadMore: 'Továbbiak betöltése',
   viewerSearchMatchCount: {

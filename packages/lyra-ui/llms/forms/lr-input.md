@@ -37,7 +37,7 @@ field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
 `lr-number-input keypad` instead. Server-rendered markup holds the field without its pad and with the
 unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated. If their on-demand code cannot
-load, the field works as plain text and tries again when it takes focus or reconnects.
+load, the field shows unformatted text, still removes the mask from what is typed, and tries again when it takes focus or reconnects.
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
@@ -278,7 +278,8 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 `prefix` (alias of `start`), `suffix` (alias of `end`),
 `clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
 `hint`/`form-control-help-text` (compatibility names on the same hint node), `error`, and
-`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`).
+`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`). When the keypad code cannot be loaded,
+`load-error` (the message) and `load-retry` (its button) take the place of the keypad.
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment
 is shown the field keeps a four-character floor; only then do the adornments shrink: each is

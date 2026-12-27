@@ -57,6 +57,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
 - `reorderable: boolean = false` (attribute `reorderable`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
+- `spellcheck: boolean = true`, `autocapitalize: string = ''` and `autocorrect: boolean = true` — Editing hints for the key and value inputs. Set `spellcheck="false" autocapitalize="off" autocorrect="off"` for environment variables and other identifiers.
 - `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
 - `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
 - `keyPattern?: string` (attribute `key-pattern`) — Full-string ECMA-262 regular expression validated against each enabled entry's key, raising `patternMismatch` on failure.

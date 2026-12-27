@@ -203,7 +203,7 @@ describe('scroll region ownership and scrollport', () => {
     expect(rect.bottom <= port.top + box.clientTop + box.clientHeight + 0.5).to.equal(true);
   });
 
-  it('caches overflow style and skips unchanged children re-observation on repeated refresh()', async () => {
+  it('reads the overflow style once per layout pass and skips unchanged children on repeated refresh()', async () => {
     const body = await fixture<HTMLElement>(html`
       <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
     const originalGetComputedStyle = window.getComputedStyle;
@@ -227,15 +227,16 @@ describe('scroll region ownership and scrollport', () => {
       expect(styleReads).to.equal(1);
       const initialObserves = observeCalls;
 
-      // Repeated refreshes without style or child-list changes skip getComputedStyle and observe().
+      // Several refreshes in one pass read the style once; unchanged children are not observed again.
+      dispose.refresh();
       dispose.refresh();
       await layoutPassDone();
       dispose.refresh();
       await layoutPassDone();
-      expect(styleReads, 'unchanged overflow style reuses cached result').to.equal(1);
+      expect(styleReads, 'one read per pass').to.equal(3);
       expect(observeCalls, 'unchanged children are not re-observed').to.equal(initialObserves);
 
-      // Adding a child observes the new child; changing inline overflow invalidates the style cache.
+      // Adding a child observes the new child; a changed inline overflow is seen.
       const extra = document.createElement('div');
       extra.style.blockSize = '50px';
       body.append(extra);
@@ -243,12 +244,31 @@ describe('scroll region ownership and scrollport', () => {
       dispose.refresh();
       await layoutPassDone();
       expect(observeCalls).to.equal(initialObserves + 1);
-      expect(styleReads).to.equal(2);
+      expect(styleReads).to.equal(4);
       expect(body.hasAttribute('tabindex')).to.equal(false);
     } finally {
       dispose?.();
       window.getComputedStyle = originalGetComputedStyle;
       window.ResizeObserver = originalResizeObserver;
+    }
+  });
+
+  it('follows an overflow value that changes outside the element, through an inherited token', async () => {
+    const outer = await fixture<HTMLElement>(html`
+      <div style="--box-overflow: hidden">
+        <div style="block-size:40px;overflow:var(--box-overflow)"><div style="block-size:200px"></div></div>
+      </div>`);
+    const body = outer.firstElementChild as HTMLElement;
+    const region = makeScrollRegionFocusable(body, 'Result');
+    try {
+      await layoutPassDone();
+      expect(body.hasAttribute('tabindex')).to.equal(false);
+      outer.style.setProperty('--box-overflow', 'auto');
+      region.refresh();
+      await layoutPassDone();
+      expect(body.getAttribute('tabindex')).to.equal('0');
+    } finally {
+      region();
     }
   });
 

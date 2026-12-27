@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} ebombami',
   jumpToLatest: 'Kende na oyo ya sika koleka',
   schemaViewerIssueLimit: 'Ba problème ya validation {count} ya liboso nde emonisami.',
+  schemaViewerIssueWarning: 'Likebisi:',
+  schemaViewerIssueInfo: 'Liyebisi:',
   toolParamBooleanUnset: 'Etie naino te',
   loadMore: 'Lakisa mosusu',
   viewerSearchMatchCount: {

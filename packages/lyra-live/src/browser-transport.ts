@@ -110,56 +110,6 @@ function resultText(output: unknown): string | undefined {
 
 type ToolEvent = Extract<LiveWireEvent, { type: 'tool' }>;
 
-/** A call of a host tool between its `running` event and its last one. */
-interface RunningCall {
-  id: string;
-  name: string;
-  input: string;
-  started?: boolean;
-  result?: string | undefined;
-}
-
-/**
- * Wraps the host's tools for one turn, so a step that finished well also reports what its tool
- * returned. The loop announces a call and then runs the tool; a run belongs to the announced call
- * with the same input, or to the only one waiting when `validate` rewrote the input.
- */
-function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complete(event: ToolEvent): ToolEvent } {
-  const calls: RunningCall[] = [];
-  const start = (name: string, input: JsonValue): RunningCall | undefined => {
-    const waiting = calls.filter(call => call.name === name && !call.started);
-    const text = JSON.stringify(input);
-    const call = waiting.find(entry => entry.input === text) ?? (waiting.length === 1 ? waiting[0] : undefined);
-    if (call) call.started = true;
-    return call;
-  };
-  return {
-    tools: tools.map((tool): LiveTool => ({
-      name: tool.name,
-      description: tool.description,
-      inputSchema: tool.inputSchema,
-      ...(tool.validate ? { validate: input => tool.validate!(input) } : {}),
-      ...(tool.requiresApproval !== undefined ? { requiresApproval: tool.requiresApproval } : {}),
-      run: async (input, ctx) => {
-        const call = start(tool.name, input);
-        const output = await tool.run(input, ctx);
-        if (call) call.result = resultText(output);
-        return output;
-      },
-    })),
-    complete(event) {
-      if (event.state === 'running') {
-        calls.push({ id: event.id, name: event.name, input: JSON.stringify(event.input ?? null) });
-        return event;
-      }
-      const at = calls.findIndex(call => call.id === event.id);
-      const result = at < 0 ? undefined : calls.splice(at, 1)[0]?.result;
-      // A copy: the page may change what it is shown, while the model still reads the original.
-      return event.state === 'done' && result !== undefined ? { ...event, result: JSON.parse(result) as JsonValue } : event;
-    },
-  };
-}
-
 /**
  * Create a browser transport. Each turn: an unknown provider or a missing model is `request`; a
  * hosted provider without a stored key is `provider-auth` (self-hosted presets run without one, and
@@ -293,12 +243,21 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
       const boards: HistoryRecord['dashboards'] = [];
       const toolCalls: HistoryRecord['toolCalls'] = [];
       let reply = '';
-      const host = reportResults(o.tools ?? []);
-      const tools: LiveTool[] = [
+      /** What each host tool returned, by call, from its end to its last event. */
+      const results = new Map<string, string>();
+      const own: LiveTool[] = [
         renderDashboardTool(catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; boards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
         readElementDocsTool(catalog),
-        ...host.tools,
       ];
+      const ownNames = new Set(own.map(tool => tool.name));
+      const complete = (event: ToolEvent): ToolEvent => {
+        const result = results.get(event.id);
+        // A built-in tool reports none.
+        if (result === undefined || ownNames.has(event.name)) return event;
+        results.delete(event.id);
+        // A copy: the page may change what it is shown, while the model still reads the original.
+        return { ...event, result: JSON.parse(result) as JsonValue };
+      };
       const turn = runAgentTurn({
         connector,
         model: r.model,
@@ -309,17 +268,21 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         ...(r.viewContext ? { viewContext: r.viewContext } : {}),
         ...(r.locale ? { locale: r.locale } : {}),
         ...(context === undefined ? {} : { context }),
-        tools,
+        tools: [...own, ...(o.tools ?? [])],
         ...(o.limits ? { limits: o.limits } : {}),
         signal: controller.signal,
         usageSource: 'browser',
         ...(o.price ? { price: o.price } : {}),
         ...(o.onToolError ? { onToolError: o.onToolError.bind(o) } : {}),
         ...(o.approveTool ? { approveTool: o.approveTool } : {}),
+        onToolOutput: (callId, output) => {
+          const text = resultText(output);
+          if (text !== undefined) results.set(callId, text);
+        },
         onEvent: event => {
           if (event.type === 'text') reply += event.text;
           if (event.type === 'tool' && event.state !== 'running') toolCalls.push({ name: event.name, input: event.input ?? null, isError: event.state === 'error' });
-          queue.push(event.type === 'tool' ? host.complete(event) : event);
+          queue.push(event.type === 'tool' ? complete(event) : event);
         },
       }).finally(() => queue.close());
       try {

@@ -4,13 +4,13 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -38,6 +38,7 @@ import {
   dispatchNativeInputEvent,
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
+import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -112,7 +113,7 @@ const SELECTOR_BY_SURFACE: Readonly<Record<FocusSurface, string>> = Object.freez
 });
 
 type PendingFocusRepair =
-  | { readonly kind: 'add'; readonly index: number }
+  | { readonly kind: 'add'; readonly index: number; readonly rowId: string; readonly keepsFocus: () => boolean }
   | {
       readonly kind: 'reorder';
       readonly repair: ComposedFocusRepairSnapshot | null;
@@ -441,6 +442,24 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   /** Full-string ECMA-262 regular expression validated against each enabled entry's key. */
   @property({ attribute: 'key-pattern' }) keyPattern?: string;
 
+  /** Spelling checks in the key and value inputs; set `spellcheck="false"` for identifiers. */
+  @property({ converter: trueDefaultSpellcheckConverter }) override spellcheck = true;
+
+  /** Forwarded to the key and value inputs. Empty string leaves the browser default. */
+  @property() override autocapitalize = '';
+
+  private readonly autocorrectState = new AutocorrectState(this, true);
+  /** Forwarded to the key and value inputs as `autocorrect="on"|"off"`. Writes accept a boolean or
+   *  `'on'`/`'off'`.
+   *  @default true */
+  @property({ converter: autocorrectConverter })
+  override get autocorrect(): boolean {
+    return this.autocorrectState.value;
+  }
+  override set autocorrect(next: boolean | string) {
+    this.autocorrectState.set(next);
+  }
+
   /** Prevents user edits while keeping inputs focusable, selectable, and submitted with the form. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
@@ -692,7 +711,9 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this.pendingFocus = undefined;
 
     if (pending.kind === 'add') {
-      this.rowControlFor(pending.index, 'key')?.focus();
+      if (pending.keepsFocus() && this._rows[pending.index]?.id === pending.rowId) {
+        this.rowControlFor(pending.index, 'key')?.focus();
+      }
       return;
     }
 
@@ -1025,7 +1046,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     const row = createKeyValueRow(this.allocateRowId());
     const nextIndex = this._rows.length;
     const nextRows = Object.freeze([...this._rows, row]);
-    this.pendingFocus = { kind: 'add', index: nextIndex };
+    this.pendingFocus = { kind: 'add', index: nextIndex, rowId: row.id, keepsFocus: captureFocusContinuity(this) };
     this.applyRows(nextRows, { markDirty: true });
     this.emit('lr-entry-add', this.entryEventDetail(row, nextIndex));
     this.emitMutationEvents({ commit: true });
@@ -1103,6 +1124,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
                     : this.localize('keyValueInputEnableRow', undefined, { index: rowNum })}
                   .checked=${liveBooleanProperty(row.enabled)}
                   ?disabled=${disabled || rowReadonly}
+                  @input=${(event: Event) => event.stopPropagation()}
                   @change=${(event: Event) => this.onToggleEnabled(index, event)}
                   @focus=${this.onControlFocus}
                   @blur=${this.onControlBlur}
@@ -1115,6 +1137,9 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
           type="text"
           dir=${row.key ? 'auto' : nothing}
           placeholder=${keyPlaceholder}
+          spellcheck=${this.spellcheck ? nothing : 'false'}
+          autocapitalize=${this.autocapitalize || nothing}
+          autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
           aria-label=${this.localize('keyValueInputKeyLabel', undefined, { index: rowNum })}
           aria-invalid=${rowErrorMessage ? 'true' : 'false'}
           aria-describedby=${keyDescribedBy ?? nothing}
@@ -1132,6 +1157,9 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
           type=${isMasked ? 'password' : 'text'}
           dir=${row.value ? 'auto' : nothing}
           placeholder=${valuePlaceholder}
+          spellcheck=${this.spellcheck ? nothing : 'false'}
+          autocapitalize=${this.autocapitalize || nothing}
+          autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
           aria-label=${trimmedKey
             ? this.localize('keyValueInputValueForKey', undefined, { key: trimmedKey })
             : this.localize('keyValueInputValueLabel', undefined, { index: rowNum })}

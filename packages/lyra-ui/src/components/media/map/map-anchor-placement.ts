@@ -36,6 +36,16 @@ type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleG
 export class MapAnchorPlacement {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
 
+  readonly #avoidanceWanted = (): boolean => {
+    const { host } = this;
+    return [host.controlsAvoid, host.legendAvoidElements, host.anchorAvoid, host.anchorAvoidSides].some(ownListLength);
+  };
+
+  /** Forgets a failed load of the avoidance module that no property needs any more. */
+  #avoidanceUnused(): void {
+    if (!this.#avoidanceWanted()) this.session.view.lazyParts.forget('anchor-avoid');
+  }
+
   /** Whether the shared avoidance module is loaded; otherwise loads it and calls `sync` again. */
   #avoidanceReady(sync: () => void): boolean {
     const { session } = this;
@@ -44,7 +54,7 @@ export class MapAnchorPlacement {
       return true;
     }
     const { connection } = session;
-    session.trackUiLoad(session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
+    session.trackUiLoad(session.view.lazyPart('anchor-avoid', loadAnchorAvoid(), this.#avoidanceWanted).then(mod => {
       if (mod && this.host.isConnected && session.connection === connection) sync();
     }));
     return false;
@@ -52,7 +62,7 @@ export class MapAnchorPlacement {
 
   controlsAvoidance?: MapAnchorAvoidance;
   syncControlsAvoidance(): void {
-    if (!ownListLength(this.host.controlsAvoid) && !this.controlsAvoidance) return;
+    if (!ownListLength(this.host.controlsAvoid) && !this.controlsAvoidance) { this.#avoidanceUnused(); return; }
     if (!this.controlsAvoidance && !this.#avoidanceReady(() => { this.syncControlsAvoidance(); })) return;
     this.controlsAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
     this.controlsAvoidance.observe(this.host.isConnected ? this.host.controlsAvoid : undefined);
@@ -60,7 +70,7 @@ export class MapAnchorPlacement {
   }
   legendAvoidance?: MapAnchorAvoidance;
   syncLegendAvoidance(): void {
-    if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) return;
+    if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) { this.#avoidanceUnused(); return; }
     if (!this.legendAvoidance && !this.#avoidanceReady(() => { this.syncLegendAvoidance(); })) return;
     this.legendAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyLegendAvoid(); } });
     this.legendAvoidance.observeTargets(this.host.isConnected ? this.host.legendAvoidElements : undefined);
@@ -79,7 +89,7 @@ export class MapAnchorPlacement {
   syncAnchorAvoidance(): void {
     const host = this.host;
     const { view } = this.session;
-    if (!ownListLength(host.anchorAvoid) && !ownListLength(host.anchorAvoidSides) && !this.anchorAvoidance) return;
+    if (!ownListLength(host.anchorAvoid) && !ownListLength(host.anchorAvoidSides) && !this.anchorAvoidance) { this.#avoidanceUnused(); return; }
     if (!this.anchorAvoidance && !this.#avoidanceReady(() => { this.syncAnchorAvoidance(); })) return;
     this.anchorAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: host, direction: () => view.effectiveDirection, changed: () => { this.scheduleSync(); }, gap: () => view.safeAnchorGap });
     if (host.isConnected) this.anchorAvoidance.observe(host.anchorAvoid, host.anchorAvoidSides);

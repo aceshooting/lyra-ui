@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} moħbi',
   jumpToLatest: 'Aqbeż għall-aħħar',
   schemaViewerIssueLimit: 'Qed jintwerew biss l-ewwel {count} problemi ta’ validazzjoni.',
+  schemaViewerIssueWarning: 'Twissija:',
+  schemaViewerIssueInfo: 'Nota:',
   toolParamBooleanUnset: 'Mhux issettjat',
   loadMore: 'Għabbi aktar',
   viewerSearchMatchCount: {

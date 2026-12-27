@@ -275,7 +275,7 @@ it('blurs its search field after moving into another document', async () => {
 
 for (const [running, request, after] of [['hide', 'lr-show', 'lr-after-hide'], ['show', 'lr-hide', 'lr-after-show']] as const) {
   it(`finishes a running ${running}() when an ${request} listener reverses the opposite request`, async () => {
-    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select data-lr-theme-scope label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
     const opposite = running === 'hide' ? 'show' : 'hide';
     if (running === 'hide') await el.show();
     const events: string[] = [];
@@ -295,7 +295,7 @@ for (const [running, request, after] of [['hide', 'lr-show', 'lr-after-hide'], [
 }
 
 it('settles hide() after disabling the control interrupted an opening', async () => {
-  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
+  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select data-lr-theme-scope label="Team" style="--lr-transition-fast: 300ms" .nodes=${TREE}></lr-tree-select>`);
   void el.show();
   await el.updateComplete;
   el.disabled = true;

@@ -51,7 +51,7 @@ export const postalMime = /* @__PURE__ */ createOptionalPeerLoader<PostalMimeApi
 let depsPromise: Promise<EmailDeps> | undefined;
 let resolvedDeps: EmailDeps | undefined;
 
-/** Loads both peers in parallel; a missing one resolves `undefined`. */
+/** @internal Loads both peers in parallel; a missing one resolves `undefined`. */
 export async function loadEmailAndSanitizer(
   importPostalMime?: () => Promise<unknown>,
   importDompurify?: () => Promise<unknown>,
@@ -90,10 +90,12 @@ export async function loadEmailSanitizer(): Promise<HtmlSanitizer | undefined> {
   return (await loadDompurify()) ?? undefined;
 }
 
+/** @internal */
 export function getEmailDepsIfLoaded(): EmailDeps | undefined {
   return resolvedDeps;
 }
 
+/** @internal */
 export function clearEmailDepsCache(): void {
   depsPromise = undefined;
   resolvedDeps = undefined;

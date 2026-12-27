@@ -19,3 +19,12 @@
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
 - `moveChatSurface()` and `restoreGenSnapshotElement()` no longer freeze the page near a form that has a control named `parentNode`.
 - No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time. Nested repetition is still refused.
+- An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container.
+- `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
+- `exportDisplayedView()` keeps `slot` and `a11y`, and gives repeated nodes ids that `validateView()` accepts (`row:a` instead of `row@a`).
+- `exportLyraTemplate()` accepts a view whose component takes its accessible name from an ancestor, such as a heatmap in a panel.
+- A2UI: deleting an array item no longer leaves an empty component, and a surface id that no view can have is refused with `a2ui-surface-id`. AG-UI: a patch that removes the whole state container clears the state.
+- A `tree-select` that becomes `multiple` in an update keeps every selected value.
+- `DashboardStore` saves a draft as it was at the call, also when the host changes the object while the save runs.
+- A line of exactly `maxLineLength` is accepted when its CRLF ending arrives in two pieces.
+- A2UI: a component that takes its accessible name from an ancestor is accepted while that name is a data binding without a value yet.

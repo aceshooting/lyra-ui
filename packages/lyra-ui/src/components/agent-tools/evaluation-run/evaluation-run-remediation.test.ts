@@ -134,3 +134,25 @@ it('shows an example whose input text is not a string as empty', async () => {
   await waitUntil(() => el.shadowRoot!.querySelector('[part~="output"]') !== null, 'the example never opened');
   expect(el.shadowRoot!.textContent).not.to.include('42');
 });
+
+it('shows no listener of the page that a review in the tool trace opened or closed', async () => {
+  const traced: EvalExampleResult[] = [{ ...examples[0]!, toolTrace: [{ id: 'call', name: 'search', args: {}, status: 'pending', needsApproval: true }] }];
+  const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${traced}></lr-eval-run>`);
+  const seen: string[] = [];
+  const record = (event: Event): void => { seen.push(event.type); };
+  const types = ['lr-approval-open', 'lr-approval-close'];
+  for (const type of types) document.addEventListener(type, record, true);
+  try {
+    toggle(el, true);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="tool-trace"]')?.shadowRoot?.querySelector('lr-tool-call-chip'));
+    const trace = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="tool-trace"]')!;
+    const dialog = () => trace.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-tool-approval-dialog');
+    trace.shadowRoot!.querySelector('lr-tool-call-chip')!.dispatchEvent(new CustomEvent('lr-tool-call-chip-select', { bubbles: true, composed: true }));
+    await waitUntil(() => dialog()?.open === true, 'the review opens');
+    dialog()!.dispatchEvent(new CustomEvent('lr-close', { detail: { reason: 'escape' } }));
+    await trace.updateComplete;
+    expect(seen).to.deep.equal([]);
+  } finally {
+    for (const type of types) document.removeEventListener(type, record, true);
+  }
+});

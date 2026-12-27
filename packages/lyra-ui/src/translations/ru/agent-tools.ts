@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Строка {line}',
   terminalOutputTruncated: 'Часть вывода пропущена, так как превышен лимит размера.',
   schemaViewerIssueError: 'Ошибка:',
-  schemaViewerIssueWarning: 'Предупреждение:',
-  schemaViewerIssueInfo: 'Примечание:',
   schemaViewerAnyValue: 'Допускается любое значение',
   schemaViewerNoValue: 'Никакое значение не допускается',
   schemaViewerDepthLimit: 'Вложенные схемы глубже уровня {depth} не показаны: {names}',

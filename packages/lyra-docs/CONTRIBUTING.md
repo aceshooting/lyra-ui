@@ -65,8 +65,10 @@ guarantees.
 Separate ordinary browser invocations can share a completed, unchanged build by
 setting `DOCX_BROWSER_RUN_DIR` to a distinct new absolute directory for each run.
 Its parent must already exist outside the checkout and use its canonical path.
-The runner claims the directory exclusively and retains `output/` (the bundle and
-browser/engine-source evidence) and `evidence/` (screenshots), including on failure.
+The command claims the directory exclusively. Each of its scripts gets a directory
+of its own inside, such as `browser-test/` and `xlsx-browser/`, and retains `output/`
+(the bundle and browser/engine-source evidence) and `evidence/` (screenshots) there,
+including on failure.
 It prints the artifact locations; collect them before removing the directory.
 Existing directories are rejected rather than cleared. With this option unset,
 the existing `.browser-output/` and `.browser-evidence/` behavior is unchanged.
@@ -82,7 +84,7 @@ DOCX_BROWSERS=webkit DOCX_BROWSER_RUN_DIR="$ARTIFACT_PARENT/webkit" pnpm --filte
 Those two commands may run concurrently with distinct roots. Neither may overlap
 a build or coverage command that rewrites their inputs. Browser selection, suite
 contents and assertions are unchanged. `DOCX_SCREENSHOTS`, when set, must name the
-isolated root's `evidence/` directory; leaving it unset keeps optional screenshots
-disabled. Coverage requires its canonical source-map paths and rejects
+isolated root's `evidence/` directory, and each script then writes to its own
+`evidence/`; leaving it unset keeps optional screenshots disabled. Coverage requires its canonical source-map paths and rejects
 `DOCX_BROWSER_RUN_DIR` before changing outputs. This option does not isolate
 coverage or the separate performance command.

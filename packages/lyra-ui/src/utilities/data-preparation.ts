@@ -303,9 +303,9 @@ function observation(value: LyraSeriesObservation): { readonly x: number; readon
 interface Candidate { readonly x: number; readonly y: number; readonly sourceIndex: number; readonly gaps: number; }
 
 /**
- * Counts the rendered entry footprint of prepared series data, matching `lr-lite-chart`'s
- * `max-records` accounting (one entry per sample plus one separator entry for every interior
- * `breakBefore` gap).
+ * Counts the rendered entry footprint of prepared series data: one entry per sample plus one
+ * separator entry for every interior `breakBefore` gap. A line `lr-lite-chart` shows the data when
+ * this count plus two reserved entries fits `max-records`; bars need no separator entries.
  */
 export function countPreparedSeriesEntries(data: Pick<LyraPreparedSeriesData, 'series'>): number {
   let total = 0;
@@ -325,14 +325,22 @@ function seriesEntryCount(samples: readonly LyraSeriesSample[]): number {
   return total;
 }
 
+/** Drops every second sample. The endpoints always stay; the lowest and highest sample stay as long as the budget allows. */
 function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntries: number): readonly LyraSeriesSample[] {
   let current = samples;
+  let low = samples[0], high = samples[0];
+  for (const sample of samples) {
+    if (sample.y === null) continue;
+    if (low!.y === null || sample.y < low!.y) low = sample;
+    if (high!.y === null || sample.y > high!.y) high = sample;
+  }
+  let extremes = new Set<number | undefined>([low?.sourceIndex, high?.sourceIndex]);
   while (current.length > 2 && seriesEntryCount(current) > targetEntries) {
     const next: LyraSeriesSample[] = [];
     let pendingBreak = false;
     for (let i = 0; i < current.length; i++) {
       const sample = current[i]!;
-      const keep = i === 0 || i === current.length - 1 || i % 2 === 0;
+      const keep = i === 0 || i === current.length - 1 || i % 2 === 0 || extremes.has(sample.sourceIndex);
       if (keep) {
         const breakBefore = sample.breakBefore || pendingBreak;
         next.push(breakBefore === sample.breakBefore ? sample : Object.freeze({ ...sample, breakBefore }));
@@ -341,6 +349,7 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
         pendingBreak = true;
       }
     }
+    if (next.length === current.length) extremes = new Set();
     current = next;
   }
   return Object.freeze(current);
@@ -351,8 +360,11 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
  * inspected in bounded, yielding chunks. Invalid positions remain gaps; x is never renumbered.
  * Budgets default to 500 points per series, require at least 4, and clamp to 1,000. Optional
  * `maxTotalEntries` caps the combined sample + interior gap-separator entry count across all
- * series to fit `lr-lite-chart`'s `max-records` limit. Requested aggregate capacity must fit
- * 9,000 samples (45,000 snapshot nodes at five nodes per sample).
+ * series. Each series keeps its endpoints, so a cap below two samples per series is exceeded, and its
+ * lowest and highest sample while the cap has room for them. `lr-lite-chart` reserves two entries for
+ * an exact point: pass `maxRecords - 2` and check the result with `countPreparedSeriesEntries()`.
+ * Requested aggregate capacity must fit 9,000 samples (45,000 snapshot nodes at five nodes per
+ * sample); the chart admits 8,999.
  * IDs are nonblank and at most 256 code units; labels at most 1,024, with 65,536 combined units.
  * Inputs must share one immutable revision. The returned handle intentionally retains their
  * readers/backing storage for exact one-position getPoint reads; it does not implement queryRange.

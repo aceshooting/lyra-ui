@@ -20,11 +20,18 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import { styles } from './combobox.styles.js';
 import type { LyraOption } from './option.class.js';
 import {
-  declaredDefaultConverter,
   autocorrectConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
@@ -561,7 +568,7 @@ export class LyraCombobox<
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true, converter: declaredDefaultConverter<LyraLabelDisplay>('visible') })
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
@@ -570,7 +577,7 @@ export class LyraCombobox<
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: declaredDefaultConverter<LyraLabelPlacement>('top') })
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Supporting text used when the hint property is empty. */
@@ -736,7 +743,7 @@ export class LyraCombobox<
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`/`lr-select`. The
    *  Web Awesome / Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a
    *  migration is a tag rename with no attribute rewrite. Removing the attribute restores `m`. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Rounds the trigger row's corners to a full pill, mirroring `lr-input`'s own `pill`. It is a
    *  single override of `--lr-combobox-radius`, so a consumer setting that property directly still
    *  wins for a bespoke shape. */

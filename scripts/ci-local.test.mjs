@@ -144,3 +144,10 @@ test('no job command embeds the checkout path, which may contain shell metachara
   assert.match(companions.command, /cp -a "\$CI_LOCAL_REPOSITORY\/packages\/lyra-ui\/dist"/u);
   for (const { id, command } of jobs) assert.equal(command.includes(repositoryRoot), false, id);
 });
+
+test('the local run includes the file-size and live-chat bundle checks of the workflow', async () => {
+  const commands = (await ciJobs({ includeLint: false })).map((entry) => entry.command);
+  for (const command of ['pnpm check:file-sizes', 'pnpm --filter @aceshooting/lyra-live check:bundles']) {
+    assert.ok(commands.includes(command), command);
+  }
+});

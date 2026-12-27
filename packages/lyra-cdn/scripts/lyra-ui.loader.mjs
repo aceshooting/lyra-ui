@@ -73,8 +73,13 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
   const peers = optionalPeers(script);
   installAutoloaderIntegrations(doc, new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
-    const discover = () => {
-      if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
+    // The entry registers for this window; a frame gets the same class in its own registry.
+    const define = (registry) => {
+      const constructor = customElements.get(tagName);
+      if (name !== 'flag' && registry && registry !== customElements && constructor && !registry.get(tagName)) registry.define(tagName, constructor);
+    };
+    const discover = (registry) => {
+      if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve().then(() => define(registry));
       // The flag entry only installs the bundled artwork resolver; a resolver the page registered
       // first is kept.
       if (name === 'flag' && !pendingIntegrations.has(name) && getFlagResolverGeneration() > 0) return Promise.resolve();
@@ -84,7 +89,7 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
           console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
         }));
       }
-      return pendingIntegrations.get(name);
+      return pendingIntegrations.get(name).then(() => define(registry));
     };
     return [tagName, { peer, load: discover }];
   })), peers === 'all' ? 'all' : new Set(peers));

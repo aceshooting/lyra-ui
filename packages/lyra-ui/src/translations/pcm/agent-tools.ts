@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Line number {line}',
   terminalOutputTruncated: 'Part of di output no show because e pass di size limit.',
   schemaViewerIssueError: 'Wahala:',
-  schemaViewerIssueWarning: 'Make you watch out:',
-  schemaViewerIssueInfo: 'Make you know:',
   schemaViewerAnyValue: 'Any value dey okay',
   schemaViewerNoValue: 'No value dey okay',
   schemaViewerDepthLimit: 'Inside schemas wey pass depth {depth} no show: {names}',

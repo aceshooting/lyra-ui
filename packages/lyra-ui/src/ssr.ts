@@ -3,6 +3,7 @@ import {
   ROOT_BARREL_TAGS,
 } from './internal/root-registration-allowlist.js';
 import { registryForRoot } from './internal/definition-registry.js';
+import { isHtmlNamespace } from './internal/rendered-tree-traversal.js';
 import { escapeHtml } from './internal/escape-html.js';
 import { tag } from './internal/prefix.js';
 import { SERVER_TEXTAREA_TEXT, withServerTextareaText } from './internal/server-textarea.js';
@@ -1109,7 +1110,7 @@ function collectLyraHosts(root: ParentNode): Element[] {
     ];
 
     for (const element of elements) {
-      if (getLyraSsrMode(element.localName) !== undefined && !seenHosts.has(element)) {
+      if (isHtmlNamespace(element.namespaceURI) && getLyraSsrMode(element.localName) !== undefined && !seenHosts.has(element)) {
         seenHosts.add(element);
         hosts.push(element);
       }

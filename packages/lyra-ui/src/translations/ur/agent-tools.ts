@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'لائن {line}',
   terminalOutputTruncated: 'سائز کی حد سے تجاوز کرنے کی وجہ سے آؤٹ پٹ کا کچھ حصہ چھوڑ دیا گیا۔',
   schemaViewerIssueError: 'خرابی:',
-  schemaViewerIssueWarning: 'انتباہ:',
-  schemaViewerIssueInfo: 'نوٹ:',
   schemaViewerAnyValue: 'کوئی بھی قدر قابل قبول ہے',
   schemaViewerNoValue: 'کوئی قدر قابل قبول نہیں',
   schemaViewerDepthLimit: 'گہرائی {depth} سے آگے کے اندرونی اسکیمے نہیں دکھائے گئے: {names}',

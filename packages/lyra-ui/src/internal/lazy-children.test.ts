@@ -165,6 +165,7 @@ it('announces once that a child of a visible host cannot be loaded', async () =>
   const attempt = async (): Promise<void> => {
     ensureLazyChildren(host, loaders);
     await awaitLazyChildren(host, Promise.resolve(true));
+    // wait-reason: an unwanted announcement would arrive late, on a timer.
     await new Promise((resolve) => setTimeout(resolve, 200));
   };
   try {
@@ -182,5 +183,39 @@ it('announces once that a child of a visible host cannot be loaded', async () =>
     expect(customElements.get(tag(name)) !== undefined).to.equal(true);
   } finally {
     host.remove();
+  }
+});
+
+it('does not make a root wait for a child that only another root contains', async () => {
+  const suffix = Math.random().toString(36).slice(2);
+  const [slow, other] = [`lazy-child-slow-${suffix}`, `lazy-child-other-${suffix}`];
+  let release!: () => void;
+  let loads = 0;
+  const loaders: LazyChildLoaders = {
+    [slow]: () => {
+      loads += 1;
+      return new Promise<void>((resolve) => {
+        release = () => { customElements.define(tag(slow), class extends LazyChildFixture {}); resolve(); };
+      });
+    },
+    [other]: () => { customElements.define(tag(other), class extends LazyChildFixture {}); return Promise.resolve(); },
+  };
+  const roots = [[slow], [], [other], [slow]].map((names) => {
+    const root = document.createElement('div');
+    root.append(...names.map((name) => document.createElement(tag(name))));
+    document.body.append(root);
+    return root;
+  });
+  try {
+    const first = loadLazyChildren(loaders, roots[0]);
+    expect(loadLazyChildren(loaders, roots[1]), 'an empty root has nothing to wait for').to.equal(undefined);
+    expect(await loadLazyChildren(loaders, roots[2]), 'a root with another child settles on its own').to.equal(true);
+    const second = loadLazyChildren(loaders, roots[3]);
+    await Promise.resolve();
+    release();
+    expect(await Promise.all([first, second])).to.deep.equal([true, true]);
+    expect(loads, 'one import for both').to.equal(1);
+  } finally {
+    for (const root of roots) root.remove();
   }
 });

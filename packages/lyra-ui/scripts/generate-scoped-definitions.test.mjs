@@ -12,4 +12,5 @@ assert.doesNotMatch(output, /from '\.\.\/components\//);
 assert.equal(generateScopedDefinitions({ modules: [...manifest.modules].reverse() }, { entries: [...graph.entries].reverse() }), output);
 assert.throws(() => generateScopedDefinitions(manifest, { entries: [{ tag: 'lr-example', registers: ['lr-missing'] }] }), /lr-missing/);
 assert.throws(() => generateScopedDefinitions({ modules: [{ path: '../escape.ts', declarations: manifest.modules[0].declarations }] }, graph), /class module/);
+assert.match(generateScopedDefinitions(manifest, { entries: [{ tag: 'lr-example', registers: ['lr-example'], unregistered: ['lr-child'] }, graph.entries[1]] }), /'lr-example': \['lr-child', 'lr-example'\]/);
 console.log('scoped definitions generator tests passed');

@@ -66,13 +66,24 @@ function withoutJpegApp1(bytes: Uint8Array): Uint8Array | null {
     while (bytes[next] === 255) next++;
     const marker = bytes[next];
     if (marker === undefined) return null;
-    if (marker === 0xda || marker === 0xd9) { kept.push(bytes.subarray(at)); at = bytes.length; break; }
+    if (marker === 0xd9) { kept.push(bytes.subarray(at)); at = bytes.length; break; }
     if (marker === 0x01) { kept.push(bytes.subarray(at, next + 1)); at = next + 1; continue; }
     if (next + 3 > bytes.length) return null;
     const length = (bytes[next + 1]! << 8) | bytes[next + 2]!;
     if (length < 2 || next + 1 + length > bytes.length) return null;
-    if (marker !== 0xe1) kept.push(bytes.subarray(at, next + 1 + length));
-    at = next + 1 + length;
+    let end = next + 1 + length;
+    // A scan runs to the next marker; stuffed zeros and restart markers belong to its data.
+    if (marker === 0xda) while (end < bytes.length) {
+      if (bytes[end] !== 255) { end++; continue; }
+      let code = end + 1;
+      while (bytes[code] === 255) code++;
+      const following = bytes[code];
+      if (following === undefined) end = bytes.length;
+      else if (following === 0 || (following >= 0xd0 && following <= 0xd7)) end = code + 1;
+      else break;
+    }
+    if (marker !== 0xe1) kept.push(bytes.subarray(at, end));
+    at = end;
   }
   if (at !== bytes.length) return null;
   const output = new Uint8Array(kept.reduce((total, part) => total + part.length, 0));

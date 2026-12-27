@@ -522,7 +522,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.lazyParts.children('activity-feed');
+    void this.lazyParts.children('activity-feed');
     const explicitRefresh = this.explicitRowRefresh;
     this.explicitRowRefresh = false;
     if (

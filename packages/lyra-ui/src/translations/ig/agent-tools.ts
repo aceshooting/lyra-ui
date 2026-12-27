@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Ahịrị {line}',
   terminalOutputTruncated: 'A hapụrụ ụfọdụ mmepụta n’ihi na ọ gafere oke nha.',
   schemaViewerIssueError: 'Njehie:',
-  schemaViewerIssueWarning: 'Ịdọ aka na ntị:',
-  schemaViewerIssueInfo: 'Ihe edetu:',
   schemaViewerAnyValue: 'A na-anabata uru ọ bụla',
   schemaViewerNoValue: 'A naghị anabata uru ọ bụla',
   schemaViewerDepthLimit: 'A naghị egosi atụmatụ dị n’ime karịrị omimi {depth}: {names}',

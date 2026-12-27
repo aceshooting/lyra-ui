@@ -1,3 +1,5 @@
+import { normalizeLabel } from '../../internal/accessible-name.js';
+
 /**
  * The host's authored `aria-label` attribute: the only host name assistive technology reads, so
  * the only one that makes the custom-element host the named owner. A whitespace-only attribute
@@ -27,6 +29,11 @@ export function retrievalSemanticLabel(
   const authored = authoredHostLabel(host);
   if (authored === null) return fallback;
   return authored === '' ? '' : null;
+}
+
+/** The name from a `label` property: `''` stays an explicit empty name, blank text counts as absent. */
+export function retrievalLabelOr(label: unknown, fallback: string): string {
+  return label === '' ? '' : normalizeLabel(label) ?? fallback;
 }
 
 /** Omits a redundant overall shadow role when a non-empty host label attribute owns the component. */

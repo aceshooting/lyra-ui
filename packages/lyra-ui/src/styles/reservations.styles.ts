@@ -77,6 +77,9 @@ export const reservationStyles: CSSResult = css`
         block-size: 0;
       }
     }
+    lr-tree:empty:not(:defined) {
+      min-block-size: calc(1lh + 2 * var(--lr-empty-padding, var(--lr-space-l, 1rem)));
+    }
     lr-dock-panel:not(:defined) {
       display: block;
       box-sizing: border-box;

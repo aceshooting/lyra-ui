@@ -63,7 +63,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeEditorLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCodeEditorEventMap {
@@ -314,7 +314,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    schemaViewerIssueInfo: LYRA_DEFAULT_schemaViewerIssueInfo,
     schemaViewerIssueLimit: LYRA_DEFAULT_schemaViewerIssueLimit,
+    schemaViewerIssueWarning: LYRA_DEFAULT_schemaViewerIssueWarning,
     statusError: LYRA_DEFAULT_statusError,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -1417,9 +1419,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         ><span class="diagnostic-icon" aria-hidden="true">${diagnosticGlyph(entry.severity)}</span><span
           part="diagnostic-line"
           >${format.format(entry.line)}</span
-        >${entry.severity === 'error'
-          ? html`<span class="sr-only">${this.localize('statusError')}</span>`
-          : nothing}<span part="diagnostic-message">${entry.message}</span></li>`,
+        ><span class="sr-only">${entry.severity === 'error'
+          ? this.localize('statusError')
+          : entry.severity === 'warning'
+            ? this.localize('schemaViewerIssueWarning')
+            : this.localize('schemaViewerIssueInfo')}</span><span part="diagnostic-message">${entry.message}</span></li>`,
       )}
       ${this._diagnostics.length > MAX_RENDERED_DIAGNOSTICS
         ? html`<li part="diagnostics-limit">${this.localize('schemaViewerIssueLimit', undefined, {

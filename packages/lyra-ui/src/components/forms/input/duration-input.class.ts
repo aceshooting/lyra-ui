@@ -5,7 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, declaredDefaultConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
+import { blankNumberConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -16,7 +16,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
-import type { LyraAppearance, LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import { labelPlacementConverter, requiredSizeConverter, type LyraAppearance, type LyraLabelDisplay, type LyraLabelPlacement, type LyraSize } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { durationMatchesStep, durationWholeSeconds, formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
@@ -182,7 +182,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Accessible name forwarded to the input. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Placement of the caption. */
-  @property({ attribute: 'label-placement', reflect: true, converter: declaredDefaultConverter<LyraLabelPlacement>('top') })
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   labelPlacement: LyraLabelPlacement = 'top';
   /** Whether the caption renders visibly or only as an accessible name (`'hidden'`).
    *  Unsupported values, and a removed attribute, read as `'visible'`.
@@ -200,7 +200,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Rounds the field frame to a full pill by swapping `--lr-input-radius` to `--lr-radius-pill`. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Shared field size. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Native virtual keyboard, editing assistance and autofill hints. */
   @property({ attribute: 'inputmode' }) override inputMode = '';
   /** Native virtual keyboard action hint. */

@@ -61,3 +61,11 @@ describe('serializeFormData properties', () => {
     expect(serialize(form)).to.deep.equal({ note: 'kept' });
   });
 });
+
+it('serializes a form with a control named ownerDocument', () => {
+  const form = document.createElement('form');
+  form.innerHTML = '<input name="ownerDocument" value="yes">';
+  const control = form.querySelector('input')!;
+  Object.defineProperty(control, 'defaultView', { value: { FormData: class { constructor() { throw new Error('read from the control'); } } } });
+  expect(serialize(form)).to.deep.equal({ ownerDocument: 'yes' });
+});

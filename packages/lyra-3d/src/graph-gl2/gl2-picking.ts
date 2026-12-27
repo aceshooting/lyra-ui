@@ -17,6 +17,7 @@ interface AsyncPickSlot {
   waitFrames: number;
 }
 
+/** @internal */
 export function decodeGl2PickPixel(rgba: Uint8Array): number | null {
   const encoded = ((rgba[0] ?? 0) << 16) | ((rgba[1] ?? 0) << 8) | (rgba[2] ?? 0);
   return encoded > 0 ? encoded - 1 : null;

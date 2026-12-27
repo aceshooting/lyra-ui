@@ -3,6 +3,7 @@ import { AUTOLOADER_MINIMUM_PEERS, AUTOLOADER_OPTIONAL_PEERS } from './internal/
 import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
 import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
 import { registryForRoot } from './internal/definition-registry.js';
+import { createLyraEvent } from './internal/lyra-event.js';
 import {
   collectRenderedTree,
   isElement,
@@ -185,11 +186,7 @@ function emit<Name extends keyof AutoloaderEventMap>(
   const EventConstructor = eventConstructor(context.root);
   if (!EventConstructor) return;
   context.root.dispatchEvent(
-    new EventConstructor(name, {
-      bubbles: true,
-      composed: true,
-      detail,
-    }),
+    createLyraEvent(EventConstructor, name, detail),
   );
 }
 
@@ -590,7 +587,7 @@ interface ElementFinishWork {
   readonly depth: number;
   readonly markerClaim?: PendingMarkerClaim;
   readonly definition?: DefinitionWork;
-  readonly integration?: () => Promise<void>;
+  readonly integration?: (registry: CustomElementRegistry) => Promise<void>;
 }
 
 interface PreparedDiscoveryBatch {
@@ -728,7 +725,7 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
       try {
         if (work.definition && failedDefinitions.has(work.definition)) return;
         const shadowRoot = await withWorkSlot(context, async () => {
-          await work.integration?.();
+          if (work.integration) await work.integration(registryForRoot(work.element) ?? customElements);
           return finishDiscoveredElement(context, work.element);
         });
         if (shadowRoot) postUpdateRoots.set(shadowRoot, work.depth + 1);

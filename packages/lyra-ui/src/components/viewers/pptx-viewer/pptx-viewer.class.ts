@@ -525,15 +525,13 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (anchor.kind === 'page') {
       const index = anchor.page - 1;
       if (!Number.isInteger(anchor.page) || index < 0 || index >= this.slideCount) return false;
-      await this.goToSlide(index);
-      return this.isCurrentViewer(viewer) && this.currentSlideIndex === index;
+      return await this.navigateToSlide(index) && this.isCurrentViewer(viewer) && this.currentSlideIndex === index;
     }
     if (anchor.kind === 'text-quote') {
       // Only nearby slides are mounted: show the cited slide before resolving the quote.
       const slideIndex = this.slideForTextQuote(viewer, anchor);
       if (slideIndex >= 0 && slideIndex !== this.currentSlideIndex) {
-        await this.goToSlide(slideIndex);
-        if (!this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
+        if (!await this.navigateToSlide(slideIndex) || !this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
         if (!this.isCurrentViewer(viewer)) return false;
       }
@@ -546,9 +544,16 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   private async applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.textContentRoot();
     if (!root) return false;
+    const viewer = this.currentViewer();
+    const intent = this.slideIntent;
+    const anchorGeneration = this.anchorGeneration;
     const runtime = await this.ensureTextRuntime(true);
     const liveRoot = this.textContentRoot();
-    if (!runtime || !liveRoot || !this.isConnected) return false;
+    // A newer slide, jump or deck may have taken over while the text code was loading.
+    if (
+      !runtime || !liveRoot || !this.isConnected || viewer !== this.currentViewer()
+      || intent !== this.slideIntent || anchorGeneration !== this.anchorGeneration
+    ) return false;
     runtime.syncRoot(liveRoot);
     return runtime.applyMountedAnchor(liveRoot, anchor);
   }
@@ -618,7 +623,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (changed.has('page') && this.viewer && this.page - 1 !== this.currentSlideIndex) {
       const page = this.page;
       this.scheduleAfterUpdate(() => {
-        if (this.page === page) void this.goToSlide(page - 1);
+        if (this.page === page) void this.navigateToSlide(page - 1);
       }, 'page-navigation');
     }
     const retryNotes = changed.has('currentSlideIndex') && this.notesStatus === 'unavailable' && !this.notesTask && this.notesSource;
@@ -663,6 +668,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
       || (this.data == null && changed.has('src') && changed.get('src'))
     ) this.cancelPendingAnchor();
+    // A page the application assigns is newer than a pending jump; an anchor assigned with it stays.
+    if (changed.has('page') && this.viewer && this.page - 1 !== this.currentSlideIndex) {
+      this.slideIntent++;
+      this.cancelPendingAnchor();
+    }
     super.willUpdate(changed);
     this.focusedPagerPart = captureFocusedButtonPart(this);
     if (changed.has('zoom')) this.zoom = finiteRange(this.zoom, 1, MIN_PPTX_ZOOM, MAX_PPTX_ZOOM);
@@ -813,13 +823,49 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   async goToSlide(index: number): Promise<void> {
     const viewer = this.currentViewer();
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return;
+    this.cancelPendingAnchor();
+    await this.navigateToSlide(index);
+  }
+
+  /** Changes with every requested slide, whoever asks for it. */
+  private slideIntent = 0;
+  /** The last requested slide the renderer has already shown. */
+  private settledSlide?: { readonly intent: number; readonly index: number };
+
+  /** Asks the renderer for a slide. Resolves `false` when a newer request came in the meantime; a
+   *  renderer that shows the older slide last is sent back to the newer one. */
+  private async driveSlide(viewer: PptxViewerAdapter, index: number): Promise<boolean> {
+    const intent = ++this.slideIntent;
+    await viewer.goToSlide(index, this.slideScrollOptions());
+    if (intent === this.slideIntent) {
+      this.settledSlide = { intent, index };
+      return true;
+    }
+    let newer = this.settledSlide;
+    while (
+      newer?.intent === this.slideIntent && newer.index !== viewer.currentSlideIndex
+      && this.isCurrentViewer(viewer)
+    ) {
+      const restored = newer;
+      await viewer.goToSlide(restored.index, this.slideScrollOptions());
+      newer = this.settledSlide;
+      if (newer === restored) break;
+    }
+    return false;
+  }
+
+  /** `goToSlide()` for a jump or a page assignment. Resolves whether it is still the newest request. */
+  private async navigateToSlide(index: number): Promise<boolean> {
+    const viewer = this.currentViewer();
+    if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return false;
     const generation = this.generation;
+    let newest: boolean;
     try {
-      await viewer.goToSlide(index, this.slideScrollOptions());
+      newest = await this.driveSlide(viewer, index);
     } catch (error) {
       // Superseded work is recognised by ownership alone: an AbortError from the current renderer
       // is a failure like any other rejection.
-      if (!this.isConnected || generation !== this.generation || viewer !== this.viewer) return;
+      if (!this.isConnected || generation !== this.generation || viewer !== this.viewer) return false;
       this.teardown();
       this.phase = 'error';
       this.slideCount = 0;
@@ -828,7 +874,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.errorMessage = this.renderErrorMessage;
       this.publishPageViewerSnapshot('error', 0);
       this.emit('lr-render-error', { error });
-      return;
+      return false;
     }
     if (
       this.isConnected
@@ -838,6 +884,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     ) {
       this.commitSlide(viewer.currentSlideIndex);
     }
+    return newest;
   }
 
   /** How a list layout scrolls to a slide: animated, or instantly under reduced motion. */
@@ -1260,10 +1307,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.disposeSearchHighlight();
     try {
       viewer.clearSearchHighlights();
-      await viewer.goToSlide(match.slideIndex, this.slideScrollOptions());
+      const newest = await this.driveSlide(viewer, match.slideIndex);
       if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
       // A peer that navigates without a slidechange still moves the viewer's own slide state.
       if (viewer.currentSlideIndex !== this.currentSlideIndex) this.commitSlide(viewer.currentSlideIndex);
+      if (!newest) return;
       const highlight = await viewer.highlightSearchResult(match, { scrollIntoView: false });
       if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
         highlight?.dispose();

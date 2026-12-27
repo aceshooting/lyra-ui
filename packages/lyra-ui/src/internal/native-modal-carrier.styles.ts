@@ -20,7 +20,7 @@ export const modalHostStyles = css`
 
 /** Transparent viewport frame; adapters retain their existing backdrop and panel styling. */
 export const nativeModalCarrierStyles = css`
-  dialog[data-native-modal-carrier]:modal {
+  dialog[data-native-modal-carrier]:is(:modal, [data-exiting]) {
     display: flex;
     position: fixed;
     inset: 0;

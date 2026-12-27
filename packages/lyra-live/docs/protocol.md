@@ -282,8 +282,8 @@ not run and its closing `tool` event reports `state: "error"`.
 `usage` sums every model call of the turn; `usageSource` is `provider` for server turns. `history` is
 the whole appended conversation for stateless servers and `[]` for stateful ones. `costUsd` appears
 when the host prices turns. `turnsLeft` is the smaller of the conversation's remaining user turns
-(`maxTurns` minus the turns so far) and what the host's rate limiter reports; the reference handler
-always sends it. `saved` (servers with a conversation store) is `true` when the turn's record was
+(`maxTurns` minus the turns so far) and what the host's rate limiter reports, and 0 when the returned
+`history` leaves no room for another question under `maxBodyBytes`; the reference handler always sends it. `saved` (servers with a conversation store) is `true` when the turn's record was
 stored and `false` when storing failed, so the element can say the conversation was not saved; the
 record is stored before `done` is sent.
 

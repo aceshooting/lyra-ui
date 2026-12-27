@@ -541,7 +541,7 @@ export async function compactBuildCss(directory) {
 
   await mapLimit(modules, COMPACT_CONCURRENCY, async (file) => {
     const source = await readFile(file, 'utf8');
-    if (!source.includes('css') && !source.includes('Object.freeze')) return;
+    if (!/css/iu.test(source) && !source.includes('Object.freeze')) return;
     const relative = path.relative(directory, file);
     const expanded = forcedColors ? expandForcedColors(source, forcedColors, relative) : source;
     const result = compactCssModule(expanded, relative);

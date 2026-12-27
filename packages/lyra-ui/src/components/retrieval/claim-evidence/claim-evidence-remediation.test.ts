@@ -71,3 +71,16 @@ describe('lr-claim-evidence remediation', () => {
     expect(parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)).to.be.at.most(0);
   });
 });
+
+it('shows 20 citations of a claim, and all of the selected one, with a note', async () => {
+  const citations: Citation[] = Array.from({ length: 30 }, (_, index) => ({ id: `c${index}`, sourceId: `s${index}`, label: `C${index}` }));
+  const ids = citations.map(({ id }) => id);
+  const el = await fixture<LyraClaimEvidence>(html`<lr-claim-evidence .citations=${citations}
+    .claims=${[claim('a', { citationIds: ids }), claim('b', { citationIds: ids.slice(0, 20) })]}></lr-claim-evidence>`);
+  const counts = () => [...el.shadowRoot!.querySelectorAll('[part="evidence"]')]
+    .map((evidence) => [evidence.querySelectorAll('lr-citation-badge').length, evidence.querySelector('[part="limit"]')?.textContent ?? null]);
+  expect(counts()).to.deep.equal([[20, 'Only the first 20 citations are shown.'], [20, null]]);
+  el.selectedClaimId = 'a';
+  await el.updateComplete;
+  expect(counts()).to.deep.equal([[30, null], [20, null]]);
+});

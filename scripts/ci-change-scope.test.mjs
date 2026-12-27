@@ -2,11 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FULL_SCOPE, changeScope, changedPaths } from './ci-change-scope.mjs';
 
-test('lyra-docs sources skip only the lyra-ui runtime lanes and the docs site', () => {
+test('lyra-docs sources skip the lyra-ui runtime lanes, and the docs site unless its editor stories change', () => {
   assert.deepEqual(
-    changeScope(['packages/lyra-docs/src/docx/session.ts', 'packages/lyra-docs/scripts/browser-test.mjs', '.changeset/x.md']),
+    changeScope(['packages/lyra-docs/src/docx/session.test.ts', 'packages/lyra-docs/scripts/browser-test.mjs', '.changeset/x.md']),
     { runtime: false, packages: true, docsSite: false, publicApi: true },
   );
+  for (const path of [
+    'packages/lyra-docs/test/xlsx-editor.stories.js',
+    'packages/lyra-docs/test/editor.stories.js',
+    'packages/lyra-docs/test/xlsx-editor-fixtures.js',
+    'packages/lyra-docs/test/corpus.js',
+    'packages/lyra-docs/src/xlsx/editor.ts',
+    'packages/lyra-docs/src/docx/editor.css',
+  ]) {
+    assert.deepEqual(changeScope([path, '.changeset/x.md']), { runtime: false, packages: true, docsSite: true, publicApi: true }, path);
+  }
 });
 
 test('contributor text skips the runtime and packed lanes but keeps the docs site', () => {

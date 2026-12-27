@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label}已隱藏',
   jumpToLatest: '跳到最新',
   schemaViewerIssueLimit: '僅顯示前{count}個驗證問題。',
+  schemaViewerIssueWarning: '警告：',
+  schemaViewerIssueInfo: '注意：',
   toolParamBooleanUnset: '未設定',
   loadMore: '載入更多',
   viewerSearchMatchCount: {

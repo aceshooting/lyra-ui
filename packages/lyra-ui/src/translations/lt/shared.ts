@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} paslėpta',
   jumpToLatest: 'Pereiti prie naujausių',
   schemaViewerIssueLimit: 'Rodomos tik pirmosios tikrinimo problemos: {count}.',
+  schemaViewerIssueWarning: 'Įspėjimas:',
+  schemaViewerIssueInfo: 'Pastaba:',
   toolParamBooleanUnset: 'Nenustatyta',
   loadMore: 'Įkelti daugiau',
   viewerSearchMatchCount: {

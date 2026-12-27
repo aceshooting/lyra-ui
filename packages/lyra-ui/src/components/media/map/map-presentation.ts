@@ -8,9 +8,11 @@ type ActionBarsStylesModule = typeof import('./map-action-bars.styles.js');
 let actionBarsStylesModule: ActionBarsStylesModule | undefined;
 let actionBarsStylesPromise: Promise<ActionBarsStylesModule | undefined> | undefined;
 
-function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackUiLoad'>): void {
+function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackUiLoad' | 'view'>, wanted: boolean): void {
   const root = host.shadowRoot;
   if (!root) return;
+  if (!wanted || actionBarsStylesModule) session.view.lazyParts.forget('action-bar-styles');
+  if (!wanted) return;
   if (actionBarsStylesModule) {
     actionBarsStylesModule.adoptMapActionBarStyles(root);
     return;
@@ -21,7 +23,7 @@ function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackU
       () => { actionBarsStylesPromise = undefined; return undefined; },
     );
   }
-  session.trackUiLoad(actionBarsStylesPromise.then(mod => {
+  session.trackUiLoad(session.view.lazyPart('action-bar-styles', actionBarsStylesPromise).then(mod => {
     if (mod && host.isConnected && host.shadowRoot) mod.adoptMapActionBarStyles(host.shadowRoot);
   }));
 }
@@ -127,7 +129,7 @@ export class MapPresentation {
       : nothing;
     const showPickBar = host.pickMode && !view.failure && !view.loading;
     const showDrawingBar = (host.drawMode === 'line' || host.drawMode === 'polygon' || drawing?.editing) && !host.pickMode && !view.failure && !view.loading;
-    if (showPickBar || showDrawingBar) ensureActionBarStyles(host, session);
+    ensureActionBarStyles(host, session, Boolean(showPickBar || showDrawingBar));
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
         view.failure
           ? html`<div part="error">${engine.failureMessage()}</div>`
@@ -170,7 +172,7 @@ export class MapPresentation {
   #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult | typeof nothing {
     const mod = coordinateMenuModule;
     if (!mod) {
-      const load = this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule()).then(loaded => {
+      const load = this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule(), () => this.host.coordinateMenu).then(loaded => {
         if (loaded && this.host.isConnected && this.session.view.coordinateTarget === target) {
           this.host.requestUpdate('coordinateMenuRevision', null);
         }

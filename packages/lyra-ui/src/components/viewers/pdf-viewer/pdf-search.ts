@@ -45,7 +45,6 @@ interface SearchHost extends HTMLElement {
   readonly activeHighlightId: string | null;
   readonly updateComplete: Promise<boolean>;
   getPageText(page: number): Promise<string>;
-  goToPage(page: number): Promise<boolean>;
 }
 
 /** Coordinates navigation and painting against the same normalized text and mounted page surfaces. */
@@ -96,7 +95,9 @@ export class PdfSearch {
 
   #isCurrentAnchor(operation: number, doc: PdfDocumentApi): boolean {
     // The current source, not merely a ready state: a source assigned in this task has retired
-    // `doc` before the update that starts its replacement runs.
+    // `doc` before the update that starts its replacement runs. Likewise a page changed since the
+    // last update: reading its revision retires the anchor.
+    this.pages.pageRevision();
     return (
       operation === this.anchorGeneration
       && this.host.isConnected
@@ -234,7 +235,8 @@ export class PdfSearch {
     });
   }
 
-  async search(query: string): Promise<number> {
+  /** `pageRevision` is the page state the search started from: a newer page stays on screen. */
+  async search(query: string, pageRevision = this.pages.pageRevision()): Promise<number> {
     // `lang` can change without a Lit property update; validate against a fresh effective locale
     // before the unloaded/empty branches so locale-fold expansion still reports inexact rejection.
     invalidateLyraLocaleCache(this.host);
@@ -333,7 +335,10 @@ export class PdfSearch {
     if (generation !== this.#generation) return this.state.matches.length;
     if (stale()) return 0;
     if (!this.state.publish(matches, matchCountExact)) return 0;
-    if (this.state.activeIndex >= 0) await this.focusSearchMatch(this.state.activeIndex);
+    if (this.state.activeIndex >= 0) {
+      if (pageRevision === this.pages.pageRevision()) await this.focusSearchMatch(this.state.activeIndex);
+      else this.#repaintMountedSearchPages(this.state.matches[this.state.activeIndex]!.page);
+    }
     return matches.length;
   }
 
@@ -363,7 +368,7 @@ export class PdfSearch {
     const generation = this.#generation;
     const ready = this.pages.currentDocument();
     const current = (): boolean => generation === this.#generation && this.pages.currentDocument() === ready;
-    if (!(await this.host.goToPage(match.page)) || !current()) return;
+    if (!(await this.pages.showPage(match.page)) || !current()) return;
     // Avoid painting an empty layer before its content arrives.
     await this.pages.ready.get(match.page);
     if (current()) this.#repaintMountedSearchPages(match.page);

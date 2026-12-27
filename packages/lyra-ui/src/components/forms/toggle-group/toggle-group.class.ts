@@ -338,11 +338,6 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       attributeFilter: OBSERVED_ATTRIBUTES,
       onChange: () => this.updateBrowserDerivedState(this.syncNow),
     });
-    // Capture phase on the host: it runs before any bubble-phase listener on this node and before
-    // any listener on the toggle itself, so consuming the toggle's own `lr-change` here is reliable
-    // whatever order a consumer registered theirs in. An outer group's capture runs before an
-    // inner one, so ownership -- not phase -- is what keeps nested groups apart.
-    this.addEventListener('lr-change', this.onToggleChange, { capture: true });
     this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('focusin', this.onFocusIn);
     this.addEventListener('focusout', this.onFocusOut);
@@ -766,15 +761,13 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     return allowed;
   }
 
-  private onToggleChange = (event: Event): void => {
-    if (!this.isOwnedToggle(event.target)) return;
-    event.stopImmediatePropagation();
-    const option = event.target;
+  /** @internal Reports the change of `option` that {@link requestToggle} allowed. */
+  commitToggle(option: LyraToggle): void {
     const value = this.value;
-    const previousValue = this.previousValues.get(option) ?? value;
+    const previousValue = this.previousValues.get(option)!;
     this.previousValues.delete(option);
     this.emit('lr-change', { value, previousValue, option });
-  };
+  }
 
   /** The group value that would result if `option` took `pressed`, in DOM order. */
   private projectedValue(option: LyraToggle, pressed: boolean): readonly string[] {

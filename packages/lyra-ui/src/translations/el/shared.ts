@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: 'Το {label} είναι κρυφό',
   jumpToLatest: 'Μετάβαση στο πιο πρόσφατο',
   schemaViewerIssueLimit: 'Εμφανίζονται μόνο τα πρώτα {count} ζητήματα επικύρωσης.',
+  schemaViewerIssueWarning: 'Προειδοποίηση:',
+  schemaViewerIssueInfo: 'Σημείωση:',
   toolParamBooleanUnset: 'Δεν έχει οριστεί',
   loadMore: 'Φόρτωση περισσότερων',
   viewerSearchMatchCount: {

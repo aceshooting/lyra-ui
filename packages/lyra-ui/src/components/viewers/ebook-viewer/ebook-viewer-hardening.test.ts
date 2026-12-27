@@ -239,8 +239,9 @@ describe('lr-ebook-viewer hardening', () => {
       + '<math xmlns="http://www.w3.org/1998/Math/MathML" href="https://example.test/m"><mi x:href="https://example.test/i">x</mi><mo>+</mo></math>'
       + '</body></html>', 'application/xhtml+xml');
     for (const hook of fake.hooks.content) hook(chapter, { href: 'Text/ch1.xhtml' } as never);
+    // The namespace declaration in the source of the chapter is an attribute too, and stays.
     expect([...chapter.querySelectorAll('set, animate')].map((node) => node.getAttribute('attributeName'))).to.deep.equal(['r']);
-    expect(chapter.querySelector('math')!.getAttributeNames()).to.deep.equal(['data-viewer-href']);
+    expect(chapter.querySelector('math')!.getAttributeNames()).to.deep.equal(['xmlns', 'data-viewer-href']);
     expect(chapter.querySelector('mi')!.getAttributeNames()).to.deep.equal(['data-viewer-href']);
     expect(chapter.querySelector('mo')!.getAttributeNames()).to.deep.equal([]);
   });

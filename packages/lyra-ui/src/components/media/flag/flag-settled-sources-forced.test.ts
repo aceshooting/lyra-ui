@@ -324,6 +324,20 @@ describe('resolver generation races', () => {
     expect((await img(el)).getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);
   });
 
+  it('does not reuse the pending answer of the same resolver from before it was installed again', async () => {
+    const answers: ((url: string) => void)[] = [];
+    const resolver = (): Promise<string> => new Promise((resolve) => { answers.push(resolve); });
+    setFlagUrlResolver(resolver);
+    const el = await fixture<LyraFlag>(html`<lr-flag country="fr"></lr-flag>`);
+    await waitUntil(() => answers.length === 1);
+    setFlagUrlResolver(null);
+    setFlagUrlResolver(resolver);
+    await waitUntil(() => answers.length === 2, 'the new registration asks again');
+    answers[0]!(TEST_FLAG_SRC);
+    answers[1]!(TEST_FLAG_SRC_REPLACEMENT);
+    expect((await img(el)).getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);
+  });
+
   it('does not report a missing resolver for a generation that has already been replaced', async () => {
     let settle!: (resolver: null) => void;
     setFlagUrlResolver(new Promise((resolve) => { settle = resolve; }));

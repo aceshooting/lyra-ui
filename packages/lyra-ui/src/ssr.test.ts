@@ -295,6 +295,12 @@ describe('diagnoseLyraHydration', () => {
     }
   });
 
+  it('reports no element of another namespace', async () => {
+    const root = document.createElement('div');
+    root.append(document.createElementNS('http://www.w3.org/2000/svg', 'lr-button'));
+    expect(await diagnoseLyraHydration(root)).to.deep.equal([]);
+  });
+
   it('reads a form whose control is named like a query method', async () => {
     const form = document.createElement('form');
     form.innerHTML = '<input name="querySelectorAll"><lr-button>Save</lr-button>';

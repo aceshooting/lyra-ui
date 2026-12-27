@@ -52,6 +52,7 @@ export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -604,7 +605,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   override render(): TemplateResult {
     const groupLabel = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('groundingSummaryLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('groundingSummaryLabel'))
     );
     const groupRole = retrievalSemanticRole(this, 'group');
     const a = this.normalizedAssessment;

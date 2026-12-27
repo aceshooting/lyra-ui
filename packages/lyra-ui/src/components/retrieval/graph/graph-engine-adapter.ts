@@ -4,7 +4,7 @@ import { engine3dFailureReason, webgl2Available, type Engine3dFallbackReason } f
 import { tag } from '../../../internal/prefix.js';
 
 const loader = createEngine3dLoader({ entry: 'graph', tag: tag('graph'), load: () => import('@aceshooting/lyra-3d/graph') });
-const gl2Loader = createEngine3dLoader({ entry: 'graph', tag: tag('graph'), load: () => import('@aceshooting/lyra-3d/graph-gl2') });
+const gl2Loader = createEngine3dLoader({ entry: 'graph-gl2', tag: tag('graph'), load: () => import('@aceshooting/lyra-3d/graph-gl2') });
 export interface GraphComponentEngine extends Engine3dInstance { setAppearance(appearance: unknown): void; setNodeMeshes?(meshes: readonly (LyraGraphNodeMesh | null)[] | undefined): void; setGlow?(enabled: boolean): Promise<void>; }
 export interface GraphEngineRequest {
   readonly preference: unknown;

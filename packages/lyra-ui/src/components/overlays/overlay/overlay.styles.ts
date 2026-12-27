@@ -101,6 +101,8 @@ export const styles: CSSResultGroup = [
 `,
   anchoredPopupSettle,
   css`  [part~='content'] {
+    /* The composing component's floor is for this popup, not for one opened inside it. */
+    --_lr-popup-min-inline-size: initial;
     min-block-size: 0;
     padding: var(--lr-overlay-content-padding, var(--lr-space-m));
     max-block-size: var(--lr-overlay-content-max-block-size, none);

@@ -111,7 +111,6 @@ export interface PdfSearchBridgeHost extends HTMLElement {
   readonly activeHighlightId: string | null;
   readonly updateComplete: Promise<boolean>;
   getPageText(page: number): Promise<string>;
-  goToPage(page: number): Promise<boolean>;
 }
 
 /** Lazy host bridge for `PdfPageText` and `PdfSearch` (text-quote indexing, highlights, search). */
@@ -217,8 +216,14 @@ export class PdfSearchBridge {
   getPageText(page: number): Promise<string> {
     const ready = this.#attachSync();
     if (ready) return ready.text.getPageText(page);
+    // The request belongs to the document of this call, also when another one opens during the load.
+    const doc = this.pages.currentDocument()?.doc;
+    if (!doc) return Promise.reject(new Error('No PDF document is loaded.'));
     return this.#ensureLoaded().then(() => {
       if (!this.#text) throw new Error('PDF text engine is unavailable.');
+      if (this.pages.currentDocument()?.doc !== doc) {
+        throw new (this.host.ownerDocument.defaultView?.DOMException ?? DOMException)('Superseded', 'AbortError');
+      }
       return this.#text.getPageText(page);
     });
   }
@@ -231,14 +236,16 @@ export class PdfSearchBridge {
   async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const generation = this.#anchorGeneration;
     await this.#ensureLoaded(true);
+    this.pages.pageRevision(); // a page changed since the last update retires the anchor here
     if (generation !== this.#anchorGeneration || !this.#search) return false;
     return this.#search.applyAnchor(anchor);
   }
 
   async search(query: string): Promise<number> {
     const generation = this.#searchGeneration;
+    const pageRevision = this.pages.pageRevision();
     await this.#ensureLoaded(true);
-    return this.#search && generation === this.#searchGeneration ? this.#search.search(query) : 0;
+    return this.#search && generation === this.#searchGeneration ? this.#search.search(query, pageRevision) : 0;
   }
 
   async stepSearch(direction: 1 | -1): Promise<boolean> {

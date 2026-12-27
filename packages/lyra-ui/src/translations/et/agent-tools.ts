@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Rida {line}',
   terminalOutputTruncated: 'Osa väljundist jäeti välja, kuna see ületas suuruspiiri.',
   schemaViewerIssueError: 'Viga:',
-  schemaViewerIssueWarning: 'Hoiatus:',
-  schemaViewerIssueInfo: 'Märkus:',
   schemaViewerAnyValue: 'Lubatud on mis tahes väärtus',
   schemaViewerNoValue: 'Ükski väärtus pole lubatud',
   schemaViewerDepthLimit: 'Pesastatud skeeme sügavamal kui {depth} ei kuvata: {names}',

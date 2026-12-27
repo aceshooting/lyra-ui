@@ -443,3 +443,17 @@ describe('<lr-audio-player> playlist, synchronous auto-advance, keyboard & local
     expect(part(el, 'error')!.textContent!.trim()).to.equal('STR_ERR_LOAD');
   });
 });
+
+it('moves keyboard focus to another button when Next or Previous is disabled at an end of the list', async () => {
+  const items = ['One', 'Two'].map((title, i) => ({ id: `${i}`, src: createWavUrl(), title })) as unknown as LyraAudioPlayerItem[];
+  const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player .items=${items}></lr-audio-player>`);
+  for (const name of ['next', 'previous']) {
+    const button = part<HTMLButtonElement>(el, `${name}-button`)!;
+    button.focus();
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(button.disabled, name).to.equal(true);
+    const focused = el.shadowRoot!.activeElement as HTMLButtonElement | null;
+    expect(focused !== null && !focused.disabled, `focus stays in the player after ${name}`).to.equal(true);
+  }
+});

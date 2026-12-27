@@ -208,6 +208,17 @@ test('strings, comments and ignored declarations never hide a reference from the
     assert.equal(refused(`<g fill="url(#p)" style='${style}'>${shapes}</g>`), false, style);
 });
 
+test('a mask, clip or filter from a style sheet counts for containers as for shapes', () => {
+  const refused = (tag: string, rects: number): boolean => {
+    const { root, styleIds } = parseSvg(`<style>.c{mask:url(#m)}</style><mask id="m">${'<rect/>'.repeat(rects)}</mask>${`<${tag} class="c"/>`.repeat(500)}`);
+    return !withinSvgReferenceLimits(root, styleIds);
+  };
+  for (const tag of ['rect', 'g', 'a', 'svg', 'switch', 'image']) {
+    assert.equal(refused(tag, 500), true, tag);
+    assert.equal(refused(tag, 5), false, tag);
+  }
+});
+
 test('reading references takes linear time on text without any closing bracket or quote', () => {
   for (const unit of ['url(#', 'url("#', 'url(\'#', 'url(#a"', '/*url(']) {
     const start = performance.now();

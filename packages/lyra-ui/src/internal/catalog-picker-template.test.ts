@@ -54,7 +54,7 @@ describe('catalog picker templates', () => {
     const names = ['role', 'aria-label', 'aria-expanded', 'aria-controls', 'aria-activedescendant', 'aria-autocomplete',
       'aria-describedby', 'aria-required', 'aria-readonly', 'aria-invalid', 'autocomplete', 'spellcheck', 'autocapitalize',
       'autocorrect', 'inputmode', 'enterkeyhint', 'placeholder'];
-    expect(attrs(el, names)).to.deep.equal(['combobox', 'Model', 'false', 'list', '', 'list', null, 'false', 'false', 'false',
+    expect(attrs(el, names)).to.deep.equal(['combobox', 'Model', 'false', 'list', null, 'list', null, 'false', 'false', 'false',
       'off', 'true', null, null, null, null, '']);
     expect([input(el).value, input(el).readOnly, input(el).disabled]).to.deep.equal(['Committed', false, false]);
     expect(el.renderRoot.querySelector('label')!.hidden).to.equal(true);

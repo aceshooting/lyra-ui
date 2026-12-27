@@ -2,7 +2,7 @@
  * The scripted transport: a branching choice tree answers every turn, with no model and no key.
  * It wraps lyra-gen's `createScriptedConversation`, so revisions, supersession of stale builds,
  * back/restart and scenario controls behave exactly as in a lyra-gen scripted surface. A prompt
- * picks one of the current step's choices by label or id; the host's `step` function supplies the
+ * picks one of the current step's choices by label, else by id; the host's `step` function supplies the
  * (already localized) reply, the dashboard title and the view of each step.
  */
 import {
@@ -42,7 +42,7 @@ export interface ScriptedTransportOptions<TCopy = unknown> {
   catalog: LyraGenCatalog;
   /** Build one step. Aborted (`ctx.signal`) when a later navigation supersedes it. */
   step(path: LyraGenScriptedPath, controls: LyraGenScriptedControls, ctx: ScriptedStepContext): Promise<ScriptedStepResult> | ScriptedStepResult;
-  /** A choice's chip label. Default: the choice's `copy` when it is a string, else `copy.label`, else its id. */
+  /** A choice's chip label, different for each choice of a step. Default: the choice's `copy` when it is a string, else `copy.label`, else its id. */
   label?(choice: LyraGenScriptedChoice<TCopy>, step: LyraGenScriptedStep<TCopy>): string;
   /** Simulated thinking time before a reply, in milliseconds; default 650. */
   thinkMs?: number;
@@ -179,7 +179,9 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
         return;
       }
       const prompt = typeof r.prompt === 'string' ? normalize(r.prompt) : '';
-      const choice = prompt ? conversation.snapshot.choices.find(c => normalize(c.id) === prompt || normalize(label(c)) === prompt) : undefined;
+      const { choices } = conversation.snapshot;
+      // The label first: it is what the reader saw, and the id of another choice may read the same.
+      const choice = prompt ? choices.find(c => normalize(label(c)) === prompt) ?? choices.find(c => normalize(c.id) === prompt) : undefined;
       if (!choice) {
         yield { type: 'error', code: 'request' };
         return;

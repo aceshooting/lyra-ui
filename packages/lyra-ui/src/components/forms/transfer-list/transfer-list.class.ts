@@ -849,6 +849,18 @@ export class LyraTransferList extends FormAssociated(
     this.revealIndexInPane(pane, next, totalCount);
   }
 
+  /** Scrolls back to an active row that wheel scrolling moved out of the rendered window. The key
+   *  that asked for it acts on the next press, when the user can see and hear the row. */
+  private revealUnrenderedRow(pane: TransferPaneId, index: number, totalCount: number): boolean {
+    const [scrollTop, viewport] = pane === 'available'
+      ? [this._availableScrollTop, this._availableViewportHeight]
+      : [this._selectedScrollTop, this._selectedViewportHeight];
+    const range = computeVirtualWindow(totalCount, scrollTop, viewport, this._virtualRowHeight);
+    if (!range.virtualized || (index >= range.startIndex && index < range.endIndex)) return false;
+    this.setPaneActive(pane, index, totalCount);
+    return true;
+  }
+
   private revealIndexInPane(pane: TransferPaneId, index: number, totalCount: number): void {
     const viewportEl = this.viewportElementFor(pane);
     const viewport =
@@ -1055,7 +1067,8 @@ export class LyraTransferList extends FormAssociated(
     if (visible.length === 0) return;
 
     const rawActive = pane === 'available' ? this._availableActiveIndex : this._selectedActiveIndex;
-    const activeIndex = rawActive >= 0 && rawActive < visible.length ? rawActive : 0;
+    // The row the last render marked: the stored index can lie past the end of a list that shrank.
+    const activeIndex = Math.min(Math.max(0, rawActive), visible.length - 1);
 
     if (event.altKey && pane === 'selected' && this.reorderable && !this._readonly) {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -1100,7 +1113,7 @@ export class LyraTransferList extends FormAssociated(
     }
     if (event.key === ' ') {
       event.preventDefault();
-      if (this._readonly) return;
+      if (this._readonly || this.revealUnrenderedRow(pane, activeIndex, visible.length)) return;
       const item = visible[activeIndex];
       if (!item || item.disabled) return;
       const currentChecked = pane === 'available' ? this._availableChecked : this._selectedChecked;
@@ -1119,7 +1132,7 @@ export class LyraTransferList extends FormAssociated(
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (this._readonly) return;
+      if (this._readonly || this.revealUnrenderedRow(pane, activeIndex, visible.length)) return;
       const item = visible[activeIndex];
       if (!item || item.disabled) return;
       this.performTransfer(pane === 'available' ? 'to-selected' : 'to-available', [item.value]);

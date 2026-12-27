@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} ተደብቋል',
   jumpToLatest: 'ወደ አዲሱ ዝለል',
   schemaViewerIssueLimit: 'የመጀመሪያዎቹ {count} የማረጋገጫ ችግሮች ብቻ ይታያሉ።',
+  schemaViewerIssueWarning: 'ማስጠንቀቂያ፦',
+  schemaViewerIssueInfo: 'ማስታወሻ፦',
   toolParamBooleanUnset: 'አልተዘጋጀም',
   loadMore: 'ተጨማሪ ጫን',
   viewerSearchMatchCount: {

@@ -101,7 +101,7 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
       const specifier = `${regexEscape(exportSpecifier(entry))}${entry.module === '.' ? '(?:\\/(?:ssr\\/)?all\\.js)?' : ''}`;
       const aliases = [...text.matchAll(new RegExp(`import\\s+(?:type\\s+)?\\*\\s+as\\s+(${IDENTIFIER})\\s+from\\s*(['"])${specifier}\\2`, 'g'))].map((match) => match[1]);
       const receivers = [...aliases.map(regexEscape), `import\\(\\s*['"]${specifier}['"]\\s*\\)`];
-      for (const match of text.matchAll(new RegExp(`(?<![$\\w.])(?:${receivers.join('|')})\\s*\\.\\s*${entry.from}(?![$\\w])`, 'g'))) {
+      for (const match of text.matchAll(new RegExp(`(?<![$\\w.])(?:${receivers.join('|')})\\s*\\.\\s*${regexEscape(entry.from)}(?![$\\w])`, 'g'))) {
         if (!inComment(match.index)) review(match.index + match[0].lastIndexOf(entry.from), entry, entry.from, `${entry.from} no longer exists: ${entry.summary} Use ${entry.to}.`);
       }
     }
@@ -169,11 +169,12 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
   if (parts.length) {
     for (const match of text.matchAll(/::part\(([^)]*)\)/g)) {
       if (inComment(match.index)) continue;
-      const names = match[1].trim().split(/\s+/);
+      const names = [...match[1].matchAll(/\S+/g)];
       const type = compoundTypeBefore(text, match.index);
       for (const entry of parts) {
-        if (!names.includes(entry.from) || !(type === entry.tag || (!type && text.includes(entry.tag)))) continue;
-        review(match.index + match[0].indexOf(entry.from), entry, entry.from, `The ${entry.tag} part ${entry.from} changed: ${entry.summary} ${entry.to}`);
+        const name = names.find((candidate) => candidate[0] === entry.from);
+        if (!name || !(type === entry.tag || (!type && text.includes(entry.tag)))) continue;
+        review(match.index + '::part('.length + name.index, entry, entry.from, `The ${entry.tag} part ${entry.from} changed: ${entry.summary} ${entry.to}`);
       }
     }
   }
@@ -186,7 +187,7 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
       const message = entry.tag
         ? `${entry.tag} no longer reads the localization key ${entry.from}; ${instead}: ${entry.summary}`
         : `The localization key ${entry.from} was removed; ${instead}: ${entry.summary}`;
-      for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${entry.from}(?![$\\w-])`, 'g'))) {
+      for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${regexEscape(entry.from)}(?![$\\w-])`, 'g'))) {
         const before = text[match.index - 1] ?? '';
         const after = text.slice(match.index + entry.from.length, match.index + entry.from.length + 12);
         const quoted = /['"`]/.test(before) && /^['"`]/.test(after);

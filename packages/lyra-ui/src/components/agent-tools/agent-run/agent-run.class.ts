@@ -424,7 +424,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.lazyParts.children('agent-run');
+    void this.lazyParts.children('agent-run');
     if (this.focusWasInside) {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="cancel-button"], [part="retry-button"]'));
     }

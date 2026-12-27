@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Rad {line}',
   terminalOutputTruncated: 'Delar av utdata utelämnades eftersom den översteg storleksgränsen.',
   schemaViewerIssueError: 'Fel:',
-  schemaViewerIssueWarning: 'Varning:',
-  schemaViewerIssueInfo: 'Obs:',
   schemaViewerAnyValue: 'Alla värden är tillåtna',
   schemaViewerNoValue: 'Inga värden är tillåtna',
   schemaViewerDepthLimit: 'Kapslade scheman bortom djup {depth} visas inte: {names}',

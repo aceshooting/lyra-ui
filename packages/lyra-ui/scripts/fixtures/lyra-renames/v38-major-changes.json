@@ -2294,6 +2294,14 @@
     ]
   },
   {
+    "entry": "detailChanges lr-data-grid lr-request",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-request=${this.onRequest}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-request"
+    ]
+  },
+  {
     "entry": "detailChanges lr-data-grid lr-row-expand-request",
     "syntax": "lit",
     "input": "html`<lr-data-grid @lr-row-expand-request=${this.onExpand}></lr-data-grid>`;",
@@ -2398,6 +2406,14 @@
     ]
   },
   {
+    "entry": "propertyChanges lr-data-grid dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid .dataSource=${this.source}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
     "entry": "propertyChanges lr-data-grid page",
     "syntax": "html",
     "input": "<lr-data-grid page=\"0\"></lr-data-grid>",
@@ -2467,6 +2483,22 @@
     "input": "html`<lr-openapi-viewer .operationFetcher=${this.fetcher}></lr-openapi-viewer>`;",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:operationFetcher"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-openapi-viewer spec",
+    "syntax": "lit",
+    "input": "html`<lr-openapi-viewer .spec=${this.value}></lr-openapi-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:spec"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-openapi-viewer src",
+    "syntax": "lit",
+    "input": "html`<lr-openapi-viewer .src=${this.value}></lr-openapi-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:src"
     ]
   },
   {
@@ -6247,6 +6279,22 @@
     ]
   },
   {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "ts",
+    "input": "document.addEventListener('lr-show', guard);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "lit",
+    "input": "html`<lr-tour @lr-show=${guard}></lr-tour>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
     "entry": "defaults lr-agent-workspace without-images",
     "syntax": "html",
     "input": "<lr-agent-workspace></lr-agent-workspace>",
@@ -6270,7 +6318,7 @@
   {
     "entry": "defaults lr-agent-workspace without-images",
     "syntax": "react",
-    "input": "const el = <lr-agent-workspace streamingRender=\"plain\" withoutImages={false} />;",
+    "input": "const el = <lr-agent-workspace streaming-render=\"plain\" withoutImages={false} />;",
     "reports": []
   },
   {

@@ -38,10 +38,11 @@ import { styles } from './claim-evidence.styles.js';
 import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
+  retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_claimEvidenceClaimsLimit, LYRA_DEFAULT_claimEvidenceConfidence, LYRA_DEFAULT_claimEvidenceContradicted, LYRA_DEFAULT_claimEvidenceEmpty, LYRA_DEFAULT_claimEvidenceLabel, LYRA_DEFAULT_claimEvidencePartiallySupported, LYRA_DEFAULT_claimEvidenceSupported, LYRA_DEFAULT_claimEvidenceUnsupported } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_claimEvidenceClaimsLimit, LYRA_DEFAULT_claimEvidenceConfidence, LYRA_DEFAULT_claimEvidenceContradicted, LYRA_DEFAULT_claimEvidenceEmpty, LYRA_DEFAULT_claimEvidenceLabel, LYRA_DEFAULT_claimEvidencePartiallySupported, LYRA_DEFAULT_claimEvidenceSupported, LYRA_DEFAULT_claimEvidenceUnsupported, LYRA_DEFAULT_groundingSummaryCitationsLimit } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -72,6 +73,11 @@ const STATUS_VARIANT: Record<DisplayClaimStatus, BadgeVariant> = {
 /** Caps how many claims mount as `[part="claim"]` rows. This is a rendering budget, distinct from
  *  and much smaller than the descriptor-read ceiling on the raw input. */
 const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = 500;
+
+/** Caps the badges of one claim, so that many claims with many citations stay usable. The selected
+ *  claim shows up to the second number. */
+const MAX_RENDERED_CLAIM_CITATIONS = 20;
+const MAX_RENDERED_SELECTED_CLAIM_CITATIONS = 500;
 
 /** The shared descriptor-safe claim projection; its `source` is retained only for the public
  *  selection-event identity. */
@@ -118,6 +124,8 @@ function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
  *
  * At most 500 claims render as `[part="claim"]` rows; a `claims` array past that length renders a
  * localized `[part="limit"]` notice after the list rather than mounting an unbounded number of rows.
+ * A claim shows its first 20 citations, the selected claim its first 500; a claim with more ends its
+ * evidence with a localized `[part="limit"]` notice.
  * A nested badge's `lr-citation-activate` and `lr-citation-open` (double-click, or Space) are
  * contained and translated to `lr-citation-select` and `lr-citation-open`, each with the complete
  * citation record.
@@ -140,7 +148,8 @@ function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
  * @csspart confidence - The optional localized confidence.
  * @csspart explanation - Caller-supplied assessment explanation.
  * @csspart evidence - Resolved evidence citations for one claim.
- * @csspart limit - Localized notice shown when `claims` exceeds the 500-claim render ceiling.
+ * @csspart limit - Localized notice shown when `claims` exceeds the 500-claim render ceiling,
+ *   and inside `evidence` when a claim has more citations than it shows.
  * @csspart empty - The empty state.
  * @cssprop [--lr-claim-evidence-compact-padding=var(--lr-space-xs)] - `[part="claim-trigger"]`
  * padding while `size` is `s` or smaller.
@@ -162,6 +171,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
     claimEvidencePartiallySupported: LYRA_DEFAULT_claimEvidencePartiallySupported,
     claimEvidenceSupported: LYRA_DEFAULT_claimEvidenceSupported,
     claimEvidenceUnsupported: LYRA_DEFAULT_claimEvidenceUnsupported,
+    groundingSummaryCitationsLimit: LYRA_DEFAULT_groundingSummaryCitationsLimit,
     statusUnknown: LYRA_DEFAULT_statusUnknown,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -341,6 +351,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   ): TemplateResult {
     const selected = claim.id === this.selectedClaimId;
     const citations = this.resolvedCitations(claim, byId);
+    const citationLimit = selected ? MAX_RENDERED_SELECTED_CLAIM_CITATIONS : MAX_RENDERED_CLAIM_CITATIONS;
     const status = normalizedClaimStatus(claim.status);
     if (status === 'unknown') devWarnOnce(
       'lr-claim-evidence:unknown-status',
@@ -372,7 +383,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
           ? html`
               <div part="evidence">
                 ${repeat(
-                  citations,
+                  citations.length > citationLimit ? citations.slice(0, citationLimit) : citations,
                   ({ citation }) => citation.id,
                   ({ citation, index }) => html`
                     <lr-citation-badge
@@ -388,6 +399,11 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
                     ${citation.quote ? html`<q>${citation.quote}</q>` : nothing}
                   `
                 )}
+                ${citations.length > citationLimit
+                  ? html`<p part="limit" role="note">${this.localize('groundingSummaryCitationsLimit', undefined, {
+                      count: this.formatLocaleNumber(citationLimit),
+                    })}</p>`
+                  : nothing}
               </div>
             `
           : nothing}
@@ -427,7 +443,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
     const percentFormat = getNumberFormat(this.effectiveLocale, PERCENT_FORMAT);
     const label = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('claimEvidenceLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('claimEvidenceLabel'))
     );
     const role = retrievalSemanticRole(this, 'region');
     return html`

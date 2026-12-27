@@ -410,3 +410,32 @@ it('opens details from the source navigator with Enter and restores legacy navig
   expect((await activated).detail.nodeId).to.equal('legacy');
   await waitUntil(() => card()?.entity?.id === 'legacy');
 });
+
+for (const search of [true, false]) {
+  it(`${search ? 'does not open' : 'opens'} details whose popover code arrives ${search ? 'after a search replaced the record' : 'late'}`, async () => {
+    const data = provider();
+    const el = await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source}></lr-knowledge-graph-explorer>`);
+    await ready(el);
+    const popover = el.shadowRoot!.querySelector<LyraPopover>('[part="detail-popover"]')!;
+    const showAt = popover.showAt;
+    let release!: () => void, asked = false, shown = 0;
+    const held = new Promise<boolean>(resolve => { release = () => { resolve(true); }; });
+    // The popover element is not upgraded yet: it has no methods until its code arrives.
+    Object.defineProperty(popover, 'showAt', { value: undefined, configurable: true });
+    const { detailController } = el as unknown as { detailController: { hooks: { ensurePopover: () => Promise<boolean> } } };
+    detailController.hooks.ensurePopover = () => { asked = true; return held; };
+    const row = graph(el).shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key="node:9"]')!;
+    await focusByKeyboard(row);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => asked, 'the popover code is requested');
+    if (search) {
+      el.query = 'other';
+      await el.updateComplete;
+      await waitUntil(() => data.queries.some(request => request.query.search === 'other'));
+    }
+    Object.defineProperty(popover, 'showAt', { value: (...args: Parameters<typeof showAt>) => { shown++; showAt.apply(popover, args); }, configurable: true });
+    release();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(shown).to.equal(search ? 0 : 1);
+  });
+}

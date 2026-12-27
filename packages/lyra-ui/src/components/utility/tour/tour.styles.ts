@@ -62,9 +62,9 @@ export const styles: CSSResultGroup = [css`
       var(--lr-positioner-available-inline-size, 100vw)
     );
     max-block-size: var(--lr-positioner-available-block-size, 90vh);
-    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     ${overlaySurface}
+    background: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     color: var(--lr-color-text);
     /* Modal tier, not the anchored-panel tier the popover name suggests: it sits on the modal
        layer above a full-viewport backdrop scrim, and centers itself like a dialog when

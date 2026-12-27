@@ -95,24 +95,20 @@ export function snapshotOptionalProperty<T>(
   project: (value: unknown) => T | undefined,
 ): PropertyDecorator {
   return (prototype: object, propertyKey: string | symbol): void => {
-    const valueKey = Symbol(String(propertyKey));
-    const sourceKey = Symbol(`${String(propertyKey)}Source`);
+    const key = Symbol(String(propertyKey));
     Object.defineProperty(prototype, propertyKey, {
       configurable: true,
       enumerable: true,
-      get(this: Record<symbol, T | undefined>): T | undefined {
-        return this[valueKey];
+      get(this: Record<symbol, SnapshotProperty<T | undefined> | undefined>): T | undefined {
+        return this[key]?.read();
       },
       set(
-        this: { requestUpdate(name?: PropertyKey, oldValue?: unknown): void } & Record<symbol, unknown>,
+        this: SnapshotPropertyHost & Record<symbol, SnapshotProperty<T | undefined> | undefined>,
         value: T | undefined,
       ): void {
-        const current = this[valueKey] as T | undefined;
-        if (value === undefined && current === undefined) this[sourceKey] = undefined;
-        if (value === this[sourceKey] || value === current) return;
-        this[sourceKey] = value;
-        this[valueKey] = project(value);
-        this.requestUpdate(propertyKey, current);
+        const property = this[key] ??= new SnapshotProperty<T | undefined>(undefined, project);
+        if (value === undefined && property.read() === undefined) property.forgetSource();
+        else property.assign(this, propertyKey, value);
       },
     });
   };

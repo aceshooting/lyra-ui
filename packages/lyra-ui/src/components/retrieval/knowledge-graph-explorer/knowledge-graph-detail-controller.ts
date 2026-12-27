@@ -190,21 +190,28 @@ export class KnowledgeGraphDetailController implements ReactiveController {
     ) {
       return;
     }
-    const rect = graph?.getBoundingClientRect();
-    if (!rect) return;
-    const projected = graph?.view === '3d' ? graph.getNodeScreenPosition(id) : undefined;
-    this.openDetailAt(id, {
-      x: rect.left + (projected?.x ?? rect.width / 2),
-      y: rect.top + (projected?.y ?? rect.height / 2),
-      width: 0,
-      height: 0,
-    });
+    if (!graph) return;
+    const place = (): { x: number; y: number; width: number; height: number } | undefined => {
+      if (this.host.selectedNodeId !== id || !this.hooks.isVisibleNode(id)) return undefined;
+      const rect = graph.getBoundingClientRect();
+      const projected = graph.view === '3d' ? graph.getNodeScreenPosition(id) : undefined;
+      return {
+        x: rect.left + (projected?.x ?? rect.width / 2),
+        y: rect.top + (projected?.y ?? rect.height / 2),
+        width: 0,
+        height: 0,
+      };
+    };
+    const rect = place();
+    if (rect) this.openDetailAt(id, rect, undefined, place);
   }
 
   openDetailAt(
     id: string,
     rect: { x: number; y: number; width?: number; height?: number },
     onOpened?: () => void,
+    /** Reads the place again once the popover code has arrived; nothing when the record is gone from it. */
+    place?: () => { x: number; y: number; width?: number; height?: number } | undefined,
   ): void {
     const popover = this.hooks.popoverEl();
     if (!popover) return;
@@ -221,8 +228,10 @@ export class KnowledgeGraphDetailController implements ReactiveController {
       if (generation !== this.activationGeneration || !this.host.isConnected) return;
       const current = this.hooks.popoverEl();
       if (!current || typeof current.showAt !== 'function') return;
+      const position = place ? place() : rect;
+      if (!position) return;
       current.accessibleLabel = this.hooks.entityLabel(id);
-      current.showAt(rect);
+      current.showAt(position);
       onOpened?.();
     });
   }

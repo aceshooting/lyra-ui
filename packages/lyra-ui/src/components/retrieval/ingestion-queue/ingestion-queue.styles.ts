@@ -7,8 +7,6 @@ export const styles = css`
   :host {
     ${blockHost}
     --_lr-ingestion-queue-max-height: none;
-    --_lr-ingestion-queue-action-hover: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
-    --_lr-ingestion-queue-cancel-hover: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
   }
   [part="base"] {
     display: block;
@@ -117,6 +115,9 @@ export const styles = css`
   lr-virtual-list::part(cancel-button),
   [part='item-action-button'],
   lr-virtual-list::part(item-action-button) {
+    /* On the parts, so that a token set with ::part() on one of them applies. */
+    --_lr-ingestion-queue-action-hover: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
+    --_lr-ingestion-queue-cancel-hover: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
     display: inline-flex;
     align-items: center;
     gap: var(--lr-size-0-35em);

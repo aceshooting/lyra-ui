@@ -638,5 +638,23 @@ describe('lr-combobox closed-set attribute normalization', () => {
     await el.updateComplete;
     expect(el.placement).to.equal('bottom');
     expect(el.staleResults).to.equal('keep');
+    for (const name of ['size', 'label-display', 'label-placement']) el.setAttribute(name, 'bogus');
+    await el.updateComplete;
+    expect([el.size, el.labelDisplay, el.labelPlacement]).to.deep.equal(['m', 'visible', 'top']);
   });
+});
+
+it('reads a forwarded option label below a form with a control named parentElement', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><input name="parentElement" hidden></form>`);
+  const wrapper = document.createElement('div');
+  wrapper.append('Paris');
+  const picker = document.createElement('lr-combobox') as LyraCombobox;
+  const option = document.createElement('lr-option') as LyraOption;
+  option.value = 'a';
+  option.append(document.createElement('slot'));
+  picker.append(option);
+  wrapper.attachShadow({ mode: 'open' }).append(picker);
+  form.append(wrapper);
+  await picker.updateComplete;
+  expect(option.defaultLabel).to.equal('Paris');
 });

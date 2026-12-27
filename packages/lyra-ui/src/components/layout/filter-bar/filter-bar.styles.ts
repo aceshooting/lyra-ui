@@ -17,8 +17,10 @@ export const styles = css`
   }
   /* One height and font size for every filter type and the reset button. The height replaces each
      size tier's floor on the composed control's own ladder, whose unset fallback is the tier's own
-     theme-chained value, so an unset token changes nothing. */
+     theme-chained value, so an unset token changes nothing. The div is the wrapper of a custom
+     filter: a Lyra control sets its own defaults on its host, so the values must be set there. */
   [part='filter-control'],
+  div[part='filter-control'] *,
   .checkbox-menu lr-button,
   [part='reset-button'] {
     --lr-form-control-height-2xs: var(--lr-filter-bar-control-height, var(--lr-theme-form-control-height-2xs, var(--lr-size-1-25rem)));
@@ -32,7 +34,8 @@ export const styles = css`
        back to the same shared form-control size the control reads itself. */
     --_lr-button-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
   }
-  [part='filter-control'] {
+  [part='filter-control'],
+  div[part='filter-control'] * {
     --_lr-input-font-size-default: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
     --_lr-select-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));
     --_lr-combobox-font-size: var(--lr-filter-bar-control-font-size, var(--lr-form-control-font-size));

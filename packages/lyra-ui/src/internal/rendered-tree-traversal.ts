@@ -135,14 +135,23 @@ export function ownerDocumentFor(node: Node): Document | undefined {
   }
 }
 
-/** Uses the owner realm's native accessor so an own consumer getter cannot abort sibling work. */
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/** Whether an element can be a custom element at all: one in SVG or MathML never upgrades. Minimal
+ *  DOM implementations leave the namespace out. */
+export function isHtmlNamespace(namespace: unknown): boolean {
+  return namespace === undefined || namespace === HTML_NAMESPACE;
+}
+
+/** The local name of an HTML element, `undefined` in any other namespace. Uses the owner realm's
+ *  native accessor so an own consumer getter cannot abort sibling work. */
 export function nativeElementLocalName(element: Element): string | undefined {
   try {
     const ownerWindow = ownerDocumentFor(element)?.defaultView;
     const ElementConstructor = ownerWindow?.Element ?? (typeof Element === 'undefined' ? undefined : Element);
-    const getter =
-      ElementConstructor && nativeGetter(ElementConstructor.prototype, 'localName');
-    const localName = getter?.call(element) as unknown;
+    const read = (name: string): unknown => ElementConstructor && nativeGetter(ElementConstructor.prototype, name)?.call(element);
+    if (!isHtmlNamespace(read('namespaceURI'))) return undefined;
+    const localName = read('localName');
     return typeof localName === 'string' ? localName : undefined;
   } catch {
     return undefined;

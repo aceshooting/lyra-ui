@@ -264,7 +264,8 @@ export function computeOrgChartLayout(
 
     for (const assistant of assistants) {
       const subA = layoutSubtree(assistant);
-      const targetB = rootCenterB + metrics.assistantGap - subA.rootB;
+      // The whole branch stays beside the stem, also where its reports reach further out than its root.
+      const targetB = rootCenterB + metrics.assistantGap - subA.minB;
       shiftBox(subA, targetB, cursorD);
       assistantPlacements.push(...subA.placements);
       assistantSlices.push(...subA.slices);

@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} i bhfolach',
   jumpToLatest: 'Léim go dtí an ceann is déanaí',
   schemaViewerIssueLimit: 'Ní thaispeántar ach an chéad {count} fadhb bhailíochtaithe.',
+  schemaViewerIssueWarning: 'Rabhadh:',
+  schemaViewerIssueInfo: 'Nóta:',
   toolParamBooleanUnset: 'Gan socrú',
   loadMore: 'Lódáil tuilleadh',
   viewerSearchMatchCount: {

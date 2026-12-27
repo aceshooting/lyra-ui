@@ -222,7 +222,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.lazyParts.children('context-inspector');
+    void this.lazyParts.children('context-inspector');
     const text = this.limitText();
     this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
   }

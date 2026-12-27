@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Línea {line}',
   terminalOutputTruncated: 'Se omitió parte de la salida porque superaba el límite de tamaño.',
   schemaViewerIssueError: 'Error:',
-  schemaViewerIssueWarning: 'Advertencia:',
-  schemaViewerIssueInfo: 'Nota:',
   schemaViewerAnyValue: 'Se admite cualquier valor',
   schemaViewerNoValue: 'No se admite ningún valor',
   schemaViewerDepthLimit: 'No se muestran los esquemas anidados más allá de la profundidad {depth}: {names}',

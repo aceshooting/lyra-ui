@@ -442,9 +442,14 @@ assert.doesNotMatch(
   'catalog-picker must not load modal inerting or scroll-lock machinery eagerly',
 );
 assert.match(
-  anchoredPopoverControllerSource,
-  /from\s+['"]\.\/anchored-overlay-runtime\.js['"]/u,
+  catalogPickerSource,
+  /new AnchoredPopoverController\(\([^)]*\)\s*=>\s*deferredPlace\(/u,
   'catalog-picker routes must retain deferred positioning through their anchored controller',
+);
+assert.equal(
+  runtimePositionerImports(catalogPickerSource).length,
+  0,
+  'catalog-picker must not eagerly import the Floating UI-backed positioner',
 );
 assert.doesNotMatch(
   anchoredPopoverControllerSource,

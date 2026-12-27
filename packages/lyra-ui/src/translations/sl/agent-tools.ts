@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Vrstica {line}',
   terminalOutputTruncated: 'Del izpisa je bil izpuščen, ker presega omejitev velikosti.',
   schemaViewerIssueError: 'Napaka:',
-  schemaViewerIssueWarning: 'Opozorilo:',
-  schemaViewerIssueInfo: 'Opomba:',
   schemaViewerAnyValue: 'Dovoljena je katera koli vrednost',
   schemaViewerNoValue: 'Nobena vrednost ni dovoljena',
   schemaViewerDepthLimit: 'Ugnezdene sheme pod globino {depth} niso prikazane: {names}',

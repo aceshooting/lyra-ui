@@ -98,7 +98,7 @@ const CASES: readonly AdoptionCase[] = [
     expect(detail).to.deep.equal({ action: 'ask', text: 'Adoption selection', anchor: null });
   } },
   { tag: 'lr-stream-status', properties: { connectionState: 'interrupted', resumable: true }, verify: (element, locale) => {
-    const button = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="resume"]');
+    const button = element.shadowRoot!.querySelector<HTMLButtonElement>('.resume');
     expect(button?.textContent).to.equal(locale === DESTINATION_LOCALE ? 'Destination resume' : LYRA_DEFAULT_STRINGS.streamResume);
     let resumed = 0;
     const listener = () => { resumed += 1; };

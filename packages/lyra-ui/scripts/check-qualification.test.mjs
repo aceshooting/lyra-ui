@@ -234,6 +234,25 @@ test('a wrapper query proves the exact child instance instead of qualifying the 
   assert.deepEqual(evaluate([component('lr-a')], [], source).failures, []);
 });
 
+test('a wrapper query for another element does not qualify a tag beside or below it', () => {
+  const evidence = (query, markup) => axeEvidenceForTag({
+    source: `it('is accessible', async () => {
+      const wrapper = await fixture(html\`<div>${markup}</div>\`);
+      const target = wrapper.${query};
+      await expect(target).to.be.accessible();
+    });`, file: 'x.test.ts', tag: 'lr-dropdown-item',
+  }).length;
+  const menu = '<lr-menu id="menu"><lr-dropdown-item id="first" class="row">Edit</lr-dropdown-item></lr-menu>';
+  assert.equal(evidence("querySelector('lr-menu')", menu), 0);
+  assert.equal(evidence("querySelector('#menu')", menu), 0);
+  assert.equal(evidence('firstElementChild', menu), 0);
+  assert.equal(evidence("querySelector('lr-dropdown-item lr-icon')", menu), 0);
+  assert.equal(evidence("querySelector('#first')", menu), 1);
+  assert.equal(evidence("querySelector('lr-menu .row')", menu), 1);
+  assert.equal(evidence("querySelector<LyraDropdownItem>('lr-menu > lr-dropdown-item')", menu), 1);
+  assert.equal(evidence('firstElementChild', '<lr-dropdown-item>Edit</lr-dropdown-item>'), 1);
+});
+
 test('a named fixture helper is followed to its exact populated tag', () => {
   const source = `
     const populated = () => html\`<lr-a><span>Content</span></lr-a>\`;

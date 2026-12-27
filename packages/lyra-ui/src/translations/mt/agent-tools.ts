@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Linja {line}',
   terminalOutputTruncated: 'Parti mill-output ġiet maqbuża għax qabżet il-limitu tad-daqs.',
   schemaViewerIssueError: 'Żball:',
-  schemaViewerIssueWarning: 'Twissija:',
-  schemaViewerIssueInfo: 'Nota:',
   schemaViewerAnyValue: 'Kull valur huwa permess',
   schemaViewerNoValue: 'L-ebda valur mhu permess',
   schemaViewerDepthLimit: 'L-iskemi mdaħħla lil hinn mill-fond {depth} mhumiex murija: {names}',

@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
+import { createElementFor } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import { setVirtualListCompositionProfile, type VirtualListRenderDemand } from '../../../internal/virtual-list-composition.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -360,7 +361,7 @@ export class TreeWindow {
   elementFor(row: TreeWindowRow): LyraTreeItem {
     if (row.element) return row.element;
     const { selected, indeterminate } = row;
-    const element = this.host.ownerDocument.createElement(tag('tree-item')) as LyraTreeItem;
+    const element = createElementFor(this.host, tag('tree-item')) as LyraTreeItem;
     this.deps.created(element);
     this.byElement.set(element, row);
     element.item = row.item;

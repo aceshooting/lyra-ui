@@ -396,3 +396,20 @@ it('virtualizes legacy traces past 1000 rows while revealing deep active spans a
 
   await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
 });
+
+it('answers status and active-row tokens set through a part', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <style>
+      .tokens::part(status-text) { --lr-trace-tree-pending-color: rgb(1, 2, 3); }
+      .tokens::part(row) { --lr-trace-tree-row-active-bg: rgb(4, 5, 6); }
+    </style>
+    <lr-trace-tree class="tokens" active-span-id="a" .spans=${[
+      { id: 'a', name: 'Active', kind: 'tool', status: 'success', startMs: 0, endMs: 5 },
+      { id: 'b', name: 'Waiting', kind: 'tool', status: 'pending', startMs: 0, endMs: 5 },
+    ]}></lr-trace-tree>
+  </div>`);
+  const el = wrapper.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  await el.updateComplete;
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="status-text"][data-status="pending"]')!).color).to.equal('rgb(1, 2, 3)');
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="row"][data-id="a"]')!).backgroundColor).to.equal('rgb(4, 5, 6)');
+});

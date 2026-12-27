@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} amagat',
   jumpToLatest: 'Ves al més recent',
   schemaViewerIssueLimit: 'Només es mostren els primers {count} problemes de validació.',
+  schemaViewerIssueWarning: 'Advertència:',
+  schemaViewerIssueInfo: 'Nota:',
   toolParamBooleanUnset: 'No definit',
   loadMore: 'Carrega’n més',
   viewerSearchMatchCount: {

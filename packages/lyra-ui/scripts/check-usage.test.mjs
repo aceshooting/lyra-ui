@@ -161,6 +161,11 @@ test('--check-imports verifies direct, transitive, autoloader, and all.js regist
     join(cwd, 'src', 'register.ts'),
     "import '@aceshooting/lyra-ui/autoloader.js';\n",
   );
+  assert.equal(runCli(cwd, '--check-imports', 'src').status, 1, 'the autoloader does nothing until it is started');
+  writeFileSync(
+    join(cwd, 'src', 'register.ts'),
+    "import { start } from '@aceshooting/lyra-ui/autoloader.js';\nvoid start(document);\n",
+  );
   const autoloaderOk = runCli(cwd, '--check-imports', 'src');
   assert.equal(autoloaderOk.status, 0, autoloaderOk.stderr);
 
@@ -766,4 +771,32 @@ test('--check-peers distinguishes feature-only advisories (exit 0) from missing 
     requiredSanitizerReport.findings.map((f) => f.tag).sort(),
     ['lr-diagram-viewer', 'lr-html-viewer', 'lr-include', 'lr-svg-viewer'],
   );
+});
+
+test('--check-imports knows what a family entry, a script URL and all.js register', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-coverage-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+  mkdirSync(join(cwd, 'node_modules', '@aceshooting'), { recursive: true });
+  symlinkSync(join(dirname(packageDir), 'lyra-live'), join(cwd, 'node_modules', '@aceshooting', 'lyra-live'), 'dir');
+  const missing = (source, extension = 'ts') => {
+    rmSync(join(cwd, 'src'), { recursive: true });
+    mkdirSync(join(cwd, 'src'));
+    const markup = '<lr-input></lr-input><lr-badge></lr-badge><lr-live-chat></lr-live-chat>';
+    writeFileSync(join(cwd, 'src', `app.${extension}`), extension === 'html' ? source + markup : `${source}\nexport const view = html\`${markup}\`;\n`);
+    return checkUsage(['src'], { cwd, checkImports: true }).findings.filter((f) => f.rule === 'missing-import').map((f) => f.tag);
+  };
+  const all = ['lr-input', 'lr-badge', 'lr-live-chat'];
+  assert.deepEqual(missing(''), all);
+  assert.deepEqual(missing("import '@aceshooting/lyra-ui/components/forms';"), ['lr-badge', 'lr-live-chat']);
+  assert.deepEqual(missing("import '@aceshooting/lyra-ui';"), all);
+  assert.deepEqual(missing("import '@aceshooting/lyra-ui/all.js';"), ['lr-live-chat']);
+  assert.deepEqual(missing("import '@aceshooting/lyra-ui/autoloader-cdn.js';"), ['lr-live-chat']);
+  assert.deepEqual(missing("import { AUTOLOADER_TAGS } from '@aceshooting/lyra-ui/autoloader.js';"), all);
+  assert.deepEqual(missing("import { discover as scan } from '@aceshooting/lyra-ui/autoloader.js';"), ['lr-live-chat']);
+  assert.deepEqual(missing("const loader = await import('@aceshooting/lyra-ui/autoloader.js');"), ['lr-live-chat']);
+  assert.deepEqual(missing("import '@aceshooting/lyra-cdn';"), []);
+  assert.deepEqual(missing('<script type="module" src="/lyra-ui/components/lr-badge.js"></script>', 'html'), ['lr-input', 'lr-live-chat']);
+  assert.deepEqual(missing('<script type="module" src="/lyra-ui/autoloader.js"></script>', 'html'), all);
+  assert.deepEqual(missing('<script type="module" src="/lyra-ui.loader.js"></script>', 'html'), []);
 });

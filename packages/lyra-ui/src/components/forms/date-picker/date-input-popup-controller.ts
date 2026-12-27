@@ -31,6 +31,7 @@ export interface DateInputPopupElement extends HTMLElement {
 export interface DateInputPopupHooks {
   isDisabled(): boolean;
   getOpen(): boolean;
+  getDirection(): 'ltr' | 'rtl';
   setOpen(next: boolean): void;
   setPopupHidden(hidden: boolean): void;
   setPopupPositioned(positioned: boolean): void;
@@ -46,6 +47,7 @@ export class DateInputPopupManager {
   cleanupFn?: DeferredOperationHandle;
   overlayHandle?: OverlayHandle;
   private placedTopLayer?: boolean;
+  private placedDirection?: 'ltr' | 'rtl';
   private notifyPopupSettlement = false;
   private requestingOpen = false;
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
@@ -146,7 +148,10 @@ export class DateInputPopupManager {
     const open = this.hooks.getOpen();
     if (
       changed.has('open') ||
-      (open && (changed.has('placement') || changed.has('distance') || changed.has('topLayer')))
+      (open && (
+        changed.has('placement') || changed.has('distance') || changed.has('topLayer') ||
+        this.placedDirection !== this.hooks.getDirection()
+      ))
     ) {
       this.cleanupFn?.();
       this.cleanupFn = undefined;
@@ -219,8 +224,9 @@ export class DateInputPopupManager {
     const popup = this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
     if (!anchor || !popup) return false;
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.host.topLayer);
+    const direction = this.placedDirection = this.hooks.getDirection();
     this.cleanupFn = place(anchor, popup, {
-      placement: rtlAwarePlacement(normalizeDateInputPlacement(this.host.placement), this.host),
+      placement: rtlAwarePlacement(normalizeDateInputPlacement(this.host.placement), this.host, direction),
       offset: finiteNumber(this.host.distance, 0),
       ...topLayerPlacement(
         this.host.topLayer,

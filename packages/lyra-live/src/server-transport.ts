@@ -52,6 +52,20 @@ const MAX_ERROR_BYTES = 65_536;
 
 type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
 
+/** What this side found about one `dashboard-candidate`: the verdict for the server and the event to show, if accepted. */
+interface CheckedBoard {
+  verdict: Record<string, JsonValue>;
+  shown?: LiveWireEvent;
+}
+
+/** A `dashboard-candidate` of the running turn. It is shown once the server took the verdict, or closed the call as `done`. */
+interface Candidate {
+  callId: string;
+  checked: Promise<CheckedBoard | undefined>;
+  state: 'open' | 'settled';
+  shown?: LiveWireEvent | undefined;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
@@ -207,8 +221,8 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     return cached;
   };
 
-  /** Validate a candidate, report the verdict to the server, and return the event to show, if any. */
-  const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
+  /** Validate a candidate. */
+  const check = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<CheckedBoard | undefined> => {
     const [{ describeDashboardInputOutcome, validateDashboardInput }, catalog] = await loadValidation();
     if (signal.aborted) return undefined;
     const result = catalog
@@ -223,16 +237,16 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       if (result.isolated.length) verdict['isolated'] = result.isolated.slice(0, MAX_LIST).map(entry => ({ nodeId: entry.nodeId.slice(0, 200), repair: entry.repair.slice(0, 1000) }));
       if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: w.code.slice(0, 64), message: w.message.slice(0, 1000), blocking: w.blocking }));
     } else verdict['repairMessage'] = result.repairMessage.slice(0, 4000) || 'Not rendered.';
-    try {
-      const response = await send(`${base}/dashboard-result`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(verdict), credentials, signal });
-      void response.body?.cancel().catch(() => undefined);
-    } catch {
-      // The server times the candidate out and tells the model; the stream reports the outcome.
-    }
-    if (signal.aborted) return undefined;
     return accepted && result.ok
-      ? { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) }
-      : undefined;
+      ? { verdict, shown: { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) } }
+      : { verdict };
+  };
+
+  /** Report a verdict; whether the server took it. It refuses one that comes too late. */
+  const report = async (verdict: CheckedBoard['verdict'], signal: AbortSignal): Promise<boolean> => {
+    const response = await send(`${base}/dashboard-result`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(verdict), credentials, signal });
+    void response.body?.cancel().catch(() => undefined);
+    return response.ok;
   };
 
   const respondApproval = async (event: Extract<LiveWireEvent, { type: 'approval-request' }> & { turnId: string }, signal: AbortSignal): Promise<void> => {
@@ -327,16 +341,66 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         for (const controller of pendingApprovals.values()) controller.abort();
         pendingApprovals.clear();
       };
+      // Ends the body and everything still running for this turn, however the turn ends.
+      const turn = new AbortController();
+      const stopTurn = (): void => turn.abort();
+      if (signal.aborted) stopTurn();
+      else signal.addEventListener('abort', stopTurn, { once: true });
+      const lines = readNdjson(abortable(response.body, turn.signal), { maxLineBytes: o.maxLineBytes })[Symbol.asyncIterator]();
+      // Candidates are checked while the stream is read on: the server may give up on one and finish the turn.
+      const candidates: Candidate[] = [];
+      let wake = (): void => undefined;
+      const settle = (entry: Candidate, shown?: LiveWireEvent): void => {
+        if (entry.state === 'settled') return;
+        entry.state = 'settled';
+        entry.shown = shown;
+        wake();
+      };
+      const open = (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>): void => {
+        const entry: Candidate = { callId: event.callId, checked: check(event, turn.signal), state: 'open' };
+        candidates.push(entry);
+        void entry.checked
+          .then(async board => {
+            const taken = board && await report(board.verdict, turn.signal);
+            if (taken || !board?.shown) settle(entry, board?.shown);
+          })
+          // A refused or lost verdict leaves the outcome to the stream, as does a check that failed.
+          .catch(() => undefined);
+      };
+      /** The boards to show, in the order the server sent them. */
+      const boards = function* (): Generator<LiveWireEvent> {
+        while (candidates[0]?.state === 'settled') {
+          const { shown } = candidates.shift()!;
+          if (shown && !signal.aborted) yield shown;
+        }
+      };
       try {
-        for await (const line of readNdjson(abortable(response.body, signal), { maxLineBytes: o.maxLineBytes })) {
-          if (signal.aborted) break;
-          const event = admitEvent(line);
+        let next: Promise<IteratorResult<unknown>> | undefined;
+        for (;;) {
+          const settled = new Promise<undefined>(resolve => { wake = () => resolve(undefined); });
+          yield* boards();
+          if (!next) {
+            next = lines.next();
+            // The reader of this turn may be busy when the connection breaks; the race below reports it.
+            void next.catch(() => undefined);
+          }
+          const step = await Promise.race([next, settled]);
+          if (!step) continue;
+          next = undefined;
+          if (step.done || signal.aborted) break;
+          const event = admitEvent(step.value);
           if (!event) continue;
           if (event.type === 'dashboard-candidate') {
-            const shown = await candidate(event, signal);
-            if (shown) yield shown;
+            open(event);
             continue;
           }
+          if (event.type === 'tool' && event.state !== 'running') {
+            const closed = candidates.find(entry => entry.callId === event.id && entry.state === 'open');
+            // `done` says that the server took the verdict, also when its answer is still on the way.
+            if (closed) settle(closed, event.state === 'done' ? (await orAborted(closed.checked, signal).catch(() => undefined))?.shown : undefined);
+          }
+          if (event.type === 'done' || event.type === 'error') for (const entry of candidates) settle(entry);
+          yield* boards();
           if (event.type === 'start' && isString(event.turnId)) turnId = event.turnId;
           if (event.type === 'approval-decision') abortApproval(event.callId);
           yield event;
@@ -361,6 +425,9 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       } catch {
         // A dropped connection; reported below.
       } finally {
+        signal.removeEventListener('abort', stopTurn);
+        turn.abort();
+        void lines.return?.()?.catch(() => undefined);
         abortAllApprovals();
       }
       yield { type: 'error', code: signal.aborted ? 'aborted' : 'network' };

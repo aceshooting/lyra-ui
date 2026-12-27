@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line}. sor',
   terminalOutputTruncated: 'A kimenet egy része kimaradt, mert túllépte a méretkorlátot.',
   schemaViewerIssueError: 'Hiba:',
-  schemaViewerIssueWarning: 'Figyelmeztetés:',
-  schemaViewerIssueInfo: 'Megjegyzés:',
   schemaViewerAnyValue: 'Bármilyen érték megengedett',
   schemaViewerNoValue: 'Semmilyen érték nem megengedett',
   schemaViewerDepthLimit: 'A(z) {depth}. szintnél mélyebb beágyazott sémák nem láthatók: {names}',

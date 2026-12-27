@@ -41,6 +41,8 @@ export class DataGridHeader<Row> {
     readonly tracks: DataGridColumns<Row>,
     private readonly selection: DataGridSelectionAccess<Row>,
     readonly cells: DataGridCells<Row>,
+    private readonly announce: (text: string) => void,
+    private readonly loadPanels = (): Promise<HeaderPanelsModule> => import('./data-grid-header-panels.js'),
   ) {
     this.#toolbarSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.toolbar, () => this.#needsToolbar, () => services.requestRender());
   }
@@ -93,7 +95,7 @@ export class DataGridHeader<Row> {
       return;
     }
     if (this.pendingPanelsLoad) return;
-    const load: Promise<void> = import('./data-grid-header-panels.js')
+    const load: Promise<void> = this.loadPanels()
       .then(
         (mod) => {
           this.#panels = mod;
@@ -103,12 +105,20 @@ export class DataGridHeader<Row> {
             this.services.requestRender();
           }
         },
-        () => undefined,
+        () => this.dismissUnavailablePanel(),
       )
       .finally(() => {
         if (this.pendingPanelsLoad === load) this.pendingPanelsLoad = undefined;
       });
     this.pendingPanelsLoad = load;
+  }
+
+  /** Closes a panel whose code could not be loaded and says so. Its button tries again. */
+  dismissUnavailablePanel(): void {
+    if (this.settings.filterId === null && this.settings.menuId === null) return;
+    this.settings.filterId = null;
+    this.settings.menuId = null;
+    if (this.host.isConnected) this.announce(this.services.localize('agentQuestionFormLoadFailed'));
   }
 
   syncManagedOverlay(): void {
@@ -297,6 +307,8 @@ export class DataGridHeader<Row> {
           const canResize = this.host.resizable || column.resizable;
           const canMove = this.host.reorderable || column.movable;
           const filterOpen = this.settings.filterId === id;
+          // The state of the button describes a panel that exists, not one still loading.
+          const filterShown = filterOpen && this.#panels !== undefined;
           let resizeValue = 0;
           let resizeAria: { readonly min: number; readonly max: number; readonly now: number } | undefined;
           if (canResize) {
@@ -321,7 +333,7 @@ export class DataGridHeader<Row> {
               data-filter-open=${filterOpen ? '' : nothing}
               data-pin=${normalizePinSide(this.host.getColumnPin(id)) || nothing}
               style=${styleMap(this.tracks.columnStyle(column, id))}
-              .draggable=${Boolean(canMove)}
+              .draggable=${Boolean(canMove) && this.tracks.canDrag}
               @focus=${() => {
                 this.cursor.row = -1;
                 this.cursor.column = position;
@@ -345,7 +357,7 @@ export class DataGridHeader<Row> {
               }}
               @drop=${(event: DragEvent) => this.tracks.onDrop(event, id)}
             >
-              <span>${this.tracks.labelFor(column, id)}</span>
+              <span class="header-label">${this.tracks.labelFor(column, id)}</span>
               ${sorting.state
                 ? html`
                     <span part="sort-indicator" data-direction=${direction}
@@ -366,8 +378,8 @@ export class DataGridHeader<Row> {
                       part="filter-button"
                       type="button"
                       aria-label=${this.services.localize('dataGridFilterColumn', undefined, { column: this.tracks.labelFor(column, id) })}
-                      aria-expanded=${filterOpen ? 'true' : 'false'}
-                      aria-controls=${filterOpen ? this.filterPanelId(id) : nothing}
+                      aria-expanded=${filterShown ? 'true' : 'false'}
+                      aria-controls=${filterShown ? this.filterPanelId(id) : nothing}
                       @click=${() => this.#toggleFilterPanel(id)}
                     >
                       <span aria-hidden="true">⌕</span>

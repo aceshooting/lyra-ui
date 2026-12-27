@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line}번째 줄',
   terminalOutputTruncated: '크기 제한을 초과하여 출력의 일부가 생략되었습니다.',
   schemaViewerIssueError: '오류:',
-  schemaViewerIssueWarning: '경고:',
-  schemaViewerIssueInfo: '참고:',
   schemaViewerAnyValue: '모든 값 허용',
   schemaViewerNoValue: '허용되는 값 없음',
   schemaViewerDepthLimit: '깊이 {depth}을(를) 넘는 중첩 스키마는 표시되지 않습니다: {names}',

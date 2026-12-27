@@ -104,19 +104,19 @@ function observeFlagVisibility(host: Element, callback: FlagVisibilityCallback):
 }
 
 /**
- * In-flight resolutions, deduplicated per resolver: a request started by a superseded resolver
- * can never be handed to a flag resolving through its replacement, whatever order the two
- * resolutions settle in. Each map holds at most 256 entries and releases them as they settle.
+ * In-flight resolutions, deduplicated per resolver and registration: a request started by a
+ * superseded registration can never be handed to a flag resolving through its replacement, also
+ * when the same function is installed again, whatever order the two resolutions settle in. Each map holds at most 256 entries and releases them as they settle.
  */
 const pendingFlagUrls = new WeakMap<LyraFlagUrlResolver, Map<string, Promise<string | undefined>>>();
 
-function sharedFlagUrl(resolve: LyraFlagUrlResolver, code: string, fidelity: LyraFlagFidelity): Promise<string | undefined> {
+function sharedFlagUrl(resolve: LyraFlagUrlResolver, code: string, fidelity: LyraFlagFidelity, generation: number): Promise<string | undefined> {
   let pending = pendingFlagUrls.get(resolve);
   if (!pending) {
     pending = new Map();
     pendingFlagUrls.set(resolve, pending);
   }
-  const key = `${code}:${fidelity}`;
+  const key = `${generation}:${code}:${fidelity}`;
   const cached = pending.get(key);
   if (cached) return cached;
   let request: Promise<string | undefined>;
@@ -568,7 +568,7 @@ export class LyraFlag extends LyraElement {
           this.failSource(identity);
           return;
         }
-        const candidate = await sharedFlagUrl(resolve, code, fidelity);
+        const candidate = await sharedFlagUrl(resolve, code, fidelity, generation);
         if (superseded()) return;
         if (candidate === undefined) {
           this.setSourceState({ status: 'unresolved', identity });

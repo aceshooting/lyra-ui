@@ -26,6 +26,8 @@ const INHERITED_REFERENCE_SET: ReadonlySet<string> = new Set(INHERITED_REFERENCE
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
 const PAINTED_ELEMENTS = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
+/** Elements that paint nothing themselves, but whose own clip, mask or filter is painted for each of them. */
+const EFFECT_CONTAINERS = new Set(['a', 'g', 'image', 'svg', 'switch']);
 const MARKED_ELEMENTS = new Set(['line', 'path', 'polygon', 'polyline']);
 
 const ANY_PAINT_SERVER = '\u0000paint';
@@ -356,7 +358,7 @@ export function evaluateSvgReferenceCost(
   const references = new Map<SvgNodeRecord, readonly SvgReference[]>();
   const passed = new Map<SvgNodeRecord, readonly PassedReference[]>();
   const renderedNodes: SvgNodeRecord[] = [];
-  let renderedPaintedCount = 0;
+  let styledElementCount = 0;
 
   const walkStack: Array<{ node: SvgNodeRecord; inDefs: boolean; context: InheritedContext | undefined }> = [
     { node: root, inDefs: false, context: undefined },
@@ -379,7 +381,7 @@ export function evaluateSvgReferenceCost(
       if (outgoing.length > 0) references.set(node, outgoing);
       if (forwarded.length > 0) passed.set(node, forwarded);
       if (!inDefs) {
-        if (PAINTED_ELEMENTS.has(node.localName) || node.localName === 'use') renderedPaintedCount++;
+        if (PAINTED_ELEMENTS.has(node.localName) || EFFECT_CONTAINERS.has(node.localName) || node.localName === 'use') styledElementCount++;
         if (outgoing.length > 0 || forwarded.length > 0) renderedNodes.push(node);
       }
     }
@@ -543,7 +545,7 @@ export function evaluateSvgReferenceCost(
     if (!measure(id)) return Infinity;
     const summary = summaries.get(id);
     if (!summary) continue;
-    total += summary.paint * Math.max(1, renderedPaintedCount);
+    total += summary.paint * Math.max(1, styledElementCount);
     if (!(total <= MAX_SVG_USE_CLONES)) return Infinity;
   }
   return total;

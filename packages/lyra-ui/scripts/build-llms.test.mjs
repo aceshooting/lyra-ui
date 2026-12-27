@@ -175,6 +175,7 @@ const companionFixture = buildComponentFile(
         status: 'experimental',
         since: '0.1.0',
         deprecations: [],
+        deprecatedMembers: [{ kind: 'attribute', name: 'old-name', deprecated: 'Use `new-name`.' }],
         cssParts: [{ name: 'surface' }],
         cssProperties: [],
       },
@@ -182,6 +183,17 @@ const companionFixture = buildComponentFile(
   ]),
   new Map(),
 );
+assert.match(companionFixture, /- \*\*Deprecated attribute\*\* `old-name` — Use `new-name`\./u);
+assert.doesNotMatch(companionFixture, /\*\*Deprecations\*\* none/u);
+{
+  const member = { name: 'oldName', deprecated: 'Use `newName`.' };
+  const facts = readTagFacts({ modules: [{ path: 'lyra-docs/src/docx/docx-editor.class.ts', declarations: [{
+    kind: 'class', name: 'LyraDocxEditor', tagName: 'lr-docx-editor', customElement: true,
+    attributes: [{ name: 'old-name', deprecated: 'Use `new-name`.' }, { name: 'new-name' }],
+    members: [{ ...member, kind: 'field' }, { ...member, kind: 'field', name: 'hidden', privacy: 'private' }],
+  }] }] }).get('lr-docx-editor');
+  assert.deepEqual(facts.deprecatedMembers.map(({ kind, name }) => `${kind} ${name}`), ['attribute old-name', 'property oldName']);
+}
 assert.match(companionFixture, /- \*\*Import\*\* `import '@aceshooting\/lyra-example\/fixture';`/u);
 assert.match(companionFixture, /unregistered from `@aceshooting\/lyra-example\/fixture\.class`/u);
 assert.doesNotMatch(companionFixture, /@aceshooting\/lyra-ui\/components\/lr-companion-fixture/u);
@@ -668,7 +680,7 @@ const viewerSection = (tag) => viewersReference
   ?.split('\n## `')[0] ?? '';
 for (const [tag, contract] of [
   ['lr-docx-viewer', /passive-document[\s\S]*form controls, custom elements and,\s+with `links="off"`, links are unwrapped[\s\S]*remote navigation\/resource\s+attributes\s+are removed, and a kept link has no `href`/u],
-  ['lr-email-viewer', /passive-document[\s\S]*anchors, form controls, and custom elements are\s+unwrapped[\s\S]*remote navigation\/resource attributes are removed/u],
+  ['lr-email-viewer', /passive-document[\s\S]*form controls, custom elements and,\s+with `links="off"`, links are\s+unwrapped[\s\S]*remote navigation\/resource attributes are removed,\s+and a kept link has no `href`/u],
   ['lr-html-viewer', /passive-document[\s\S]*links, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation and resource\s+attributes are removed/u],
   ['lr-include', /network-silent and non-interactive[\s\S]*only resolvable same-document `#fragment` links[^.]{0,40}survive[\s\S]*Form controls and custom elements[\s\S]*unwrapped/u],
   ['lr-notebook-viewer', /passive-document[\s\S]*Form controls and custom\s+elements are unwrapped[\s\S]*removes remote navigation\/resource attributes[\s\S]*`image\/svg\+xml` output is network-silent[\s\S]*HTML and SVG anchors have no live `href`/u],

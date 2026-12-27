@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { prepareChartModel } from '../components/charts/chart/chart-prepared-data.js';
 import { countPreparedSeriesEntries, prepareLyraSeriesData, type LyraSeriesObservation } from './data-preparation.js';
 
 const input = (count: number, value: (i: number) => number | null) => ({
@@ -26,4 +27,31 @@ it('keeps two points per series when the budget cannot be met', async () => {
   const series = Array.from({ length: 3 }, (_, i) => ({ id: `s${i}`, label: `S${i}`, input: input(4, () => i) }));
   const result = await prepareLyraSeriesData(series, { maxTotalEntries: 3 });
   expect(result.series.map(s => s.samples.length)).to.deep.equal([2, 2, 2]);
+});
+
+it('keeps the global peak and low while thinning when they fit the budget', async () => {
+  const y = [0, 100, -1, 2, null, 4, 0, 1];
+  const prepare = (maxTotalEntries: number) =>
+    prepareLyraSeriesData([{ id: 's', label: 'S', input: input(y.length, i => y[i]!) }], { maxTotalEntries });
+  const result = await prepare(6);
+  const samples = result.series[0]!.samples;
+  expect(countPreparedSeriesEntries(result)).to.be.at.most(6);
+  expect(samples.map(sample => sample.y)).to.include.members([0, 100, -1, 1]);
+  expect(samples.filter(sample => sample.breakBefore).length).to.equal(2);
+  const tight = (await prepare(3)).series[0]!.samples;
+  expect([tight[0]!.sourceIndex, tight.at(-1)!.sourceIndex]).to.deep.equal([0, 7]);
+  expect(tight.length).to.equal(2);
+});
+
+it('fits a line chart when the budget leaves the two reserved entries free', async () => {
+  const prepare = (count: number, maxTotalEntries: number) =>
+    prepareLyraSeriesData([{ id: 's', label: 'S', input: input(count, i => i) }], { maxTotalEntries });
+  for (const count of [8, 9, 10]) {
+    const fitting = await prepare(count, 8);
+    expect(countPreparedSeriesEntries(fitting)).to.be.at.most(8);
+    expect(prepareChartModel(fitting, 'line', 10).displayedCount).to.equal(fitting.series[0]!.samples.length);
+  }
+  const full = await prepare(10, 10);
+  expect(countPreparedSeriesEntries(full)).to.equal(10);
+  expect(() => prepareChartModel(full, 'line', 10)).to.throw(RangeError);
 });

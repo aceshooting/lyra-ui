@@ -336,6 +336,6 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
     >
       ${props.rows.map((row, index) => renderTreeRow(row, index, props))}
     </div>
-    ${props.rows.length === 0 ? html`<div part="empty">${props.emptyText}</div>` : nothing}
+    ${props.rows.length === 0 && !props.hidden ? html`<div part="empty">${props.emptyText}</div>` : nothing}
   </div>`;
 }

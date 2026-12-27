@@ -16,3 +16,12 @@
 - `<lr-xlsx-editor>`: a paste at the edge of the grid writes every cell. A paste past the last possible row or column is refused as a whole.
 - `<lr-xlsx-editor>`: `readonly` applies to the next call and to a request that `lr-cell-edit-request` is about to allow, not only after the next render.
 - `<lr-xlsx-editor>`: `selectRange()` scrolls to a cell just below or above the visible rows, and selects every cell of the spare columns.
+- `<lr-xlsx-editor>` and `createXlsxSession()`: many single edits one after the other no longer become slower with each edit.
+- `<lr-docx-editor>` and `createDocxSession()`: when the code for a batch of edits cannot be loaded, `applyEdits()` returns `unsupported` and the document stays open; before, it was lost.
+- `<lr-docx-editor>`: `save()` right after a paste waits for the pasted text.
+- `<lr-docx-editor>`: a file that an `lr-before-open` listener opens is no longer replaced by the file that was asked for first.
+- `<lr-docx-editor>`: `readonly` and the locale apply as they were when a document was opened, not when the editor code arrived.
+- `previewEdits()` refuses to move blocks while changes are tracked, as `applyEdits()` does.
+- A photo whose metadata stands between or after its scans can be inserted; the metadata is removed.
+- An SVG image can no longer hide the cost of masks, clips and filters that a style sheet applies to groups.
+- The notice of the package lists the four engine files that the build changes.

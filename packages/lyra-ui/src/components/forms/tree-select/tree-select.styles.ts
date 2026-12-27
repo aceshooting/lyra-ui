@@ -427,7 +427,7 @@ export const styles: CSSResultGroup = [
         var(--lr-tree-select-popup-max-height, var(--lr-size-20rem)),
         var(--lr-positioner-available-block-size, var(--lr-size-20rem))
       );
-      --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
+      --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
       ${overlaySurface}
       ${overlaySurfaceControlEdge}
       box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));

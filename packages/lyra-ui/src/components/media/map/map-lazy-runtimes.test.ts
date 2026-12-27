@@ -5,6 +5,7 @@ import {
   FakeGeolocateControl as Geolocate,
   installMapTestEnv,
 } from '../../../../test/map-test-harness.js';
+import { loadMapEngineChromeStyles, loadMapMarkerRuntimeStyles } from './map-engine-connection.js';
 import * as anchorRuntime from './map-anchor-controller.js';
 import * as controlRuntime from './map-controls-lifecycle.js';
 import * as drawingRuntime from './map-drawing-controller.js';
@@ -103,6 +104,7 @@ describe('lr-map on-demand runtimes', () => {
   afterEach(() => {
     fixtureCleanup();
     for (const loader of loaders) setMapFeatureImporter(loader);
+    setMapFeatureImporter(loadMapEngineChromeStyles); setMapFeatureImporter(loadMapMarkerRuntimeStyles);
     restoreEnv?.(); restoreEnv = undefined;
   });
 
@@ -122,6 +124,37 @@ describe('lr-map on-demand runtimes', () => {
     expect(element.getFeatureState({ source: 'points', id: 1 })).to.equal(undefined);
     expect(peer.sources.size).to.equal(1); await tick();
     expect(counters.map(counter => counter.imports)).to.deep.equal([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('builds the map when the style arrives after the stylesheets', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const chrome = await import('./map-engine-chrome.styles.js');
+    const gate = hold(loadMapEngineChromeStyles, chrome);
+    const element = create(el => { el.mapStyle = '' as never; });
+    wrapper.append(element);
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="error"]') !== null, 'the missing style is reported');
+    gate.release(); await tick();
+    element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+    await waitUntil(() => element.map !== undefined, 'the late style builds the map');
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
+  it('fails visibly without the engine stylesheet and recovers with a new style', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    setMapFeatureImporter(loadMapEngineChromeStyles, async () => { throw new Error('offline'); });
+    const element = create(); wrapper.append(element);
+    let failed = false;
+    void element.whenControlsReady().catch(() => { failed = true; });
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="error"]') !== null, 'the failure is shown');
+    await tick();
+    expect(failed, 'controls never count as ready').to.equal(true);
+    expect(element.map === undefined).to.equal(true);
+    setMapFeatureImporter(loadMapEngineChromeStyles);
+    element.mapStyle = { ...LYRA_MAP_EMPTY_STYLE };
+    await waitUntil(() => element.map !== undefined, 'a new style loads the stylesheet again');
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
   });
 
   it('never imports the data-layer runtime for a map without data layers or a choropleth', async () => {

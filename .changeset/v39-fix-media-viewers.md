@@ -28,3 +28,19 @@
 - `lr-notebook-viewer` and `lr-xml-viewer`: `clearSearch()` right after `search()` also stops the scroll to the match.
 - `lr-attachment-trigger`: its menu opens in a scoped element registry.
 - `lr-audio-player`: at the first or last track, keyboard focus moves from the disabled Previous or Next button to another button of the player.
+- `lr-map`: a `mapStyle` that arrives after the stylesheets of the map have loaded builds the map. When the stylesheet of the map engine cannot load, the map shows its error and `whenControlsReady()` rejects; a new style tries again.
+- `lr-map`: the message about a part that could not load goes away when that part is no longer used.
+- `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
+- `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter.
+- `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
+- `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.
+- `lr-contact-viewer`: vCard 2.1 values marked `QUOTED-PRINTABLE` without `ENCODING=` are decoded.
+- `lr-dataset-viewer`: unsigned Parquet integers are no longer shown as negative numbers, and times before 1970 are no longer rounded up.
+- `lr-email-viewer`: names that contain a comma in quotes stay one recipient in Outlook messages.
+- EMF pictures: text with negative character spacing keeps its width. Bitmaps with their own alpha mask keep their transparency.
+- `lr-pdf-viewer`: `getPageText()` rejects with `AbortError` when another document replaces the requested one while the text code loads; before, it returned the text of the new document.
+- `lr-document-viewer`: removing the `links` attribute gives the viewer inside its own default back.
+- `lr-csv-viewer`: a cleared, empty or failed document releases the rows of the previous one.
+- `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
+- `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.
+- `lr-icon` and `lr-image-viewer`: the error page of a failed request is no longer downloaded.

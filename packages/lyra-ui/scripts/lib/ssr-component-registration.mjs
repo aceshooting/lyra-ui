@@ -45,7 +45,7 @@ function sourceOf(packageDir, module) {
 }
 
 /** The tags whose registration `tag`'s browser entry defers, in source order. */
-export function deferredChildTags(tag, packageDir = defaultPackageDir) {
+function deferredChildTags(tag, packageDir = defaultPackageDir) {
   const entry = sourceOf(packageDir, `${COMPONENTS}/${tag}.ts`);
   const start = entry.indexOf('defineLazyChildren(');
   const records = [...(CHILD_RECORD_MODULES[tag] ?? []), ...(entry.includes('registerChartLazyChildren()') ? [CHART_RECORDS] : [])];
@@ -70,7 +70,7 @@ function staticImportsOf(packageDir, module) {
 
 /** The other entries that `tag`'s browser entry loads statically and that defer children of their own.
  *  A relative import gets their browser entry in Node too, so the wrapper has to add their wrappers. */
-export function staticDeferringTags(tag, packageDir = defaultPackageDir) {
+function staticDeferringTags(tag, packageDir = defaultPackageDir) {
   const entry = `${COMPONENTS}/${tag}.ts`;
   const visited = new Set([entry]);
   for (const module of visited) for (const imported of staticImportsOf(packageDir, module)) visited.add(imported);
@@ -94,7 +94,7 @@ function wrapperImports(tag, packageDir) {
 const wrapperPath = (tag) => `src/ssr/${tag.slice(3)}.ts`;
 
 /** A hand-written wrapper also installs modules other than child registrations. */
-export function hasAuthoredServerWrapper(tag, packageDir = defaultPackageDir) {
+function hasAuthoredServerWrapper(tag, packageDir = defaultPackageDir) {
   const source = sourceOf(packageDir, wrapperPath(tag));
   return source !== '' && !source.startsWith(GENERATED_MARK) && sourceOf(packageDir, `${COMPONENTS}/${tag}.ts`) !== '';
 }
@@ -114,7 +114,7 @@ export function ssrRegistrationSpecifier(component, packageDir = defaultPackageD
 }
 
 /** Path -> source of every wrapper that only registers deferred children. Hand-written wrappers are checked. */
-export function renderServerWrappers(tags, packageDir = defaultPackageDir) {
+function renderServerWrappers(tags, packageDir = defaultPackageDir) {
   const wrappers = new Map();
   for (const tag of tags) {
     const wrapper = ssrComponentRegistration(tag, packageDir);

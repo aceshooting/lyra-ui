@@ -1,0 +1,58 @@
+import { html, ssrStaticDocument } from '../wtr-ssr-fixture.js';
+import { expect } from '@open-wc/testing';
+import { inNewPage } from '../new-page.js';
+
+const EDITS = 'internal/server-control-edits';
+const HYDRATION = 'internal/lyra-element-hydration';
+const template = html`<form>
+  <lr-input name="text" label="Text" value="server" required></lr-input>
+  <lr-input name="cleared" label="Cleared" value="server"></lr-input>
+  <lr-input name="own" label="Own" value="server"></lr-input>
+  <lr-input name="untouched" label="Untouched" value="server"></lr-input>
+  <lr-textarea name="area" label="Area" value="server"></lr-textarea>
+</form>`;
+
+// A chunk can be missing after a deploy or offline while the component itself still arrives.
+describe('text entered before hydration when a module cannot be loaded', () => {
+  for (const blocked of [[], [EDITS], [HYDRATION], [EDITS, HYDRATION]]) {
+    it(`is kept without ${blocked.length ? blocked.map((path) => path.split('/')[1]).join(' and ') : 'a missing module'}`, async () => {
+      const served = await ssrStaticDocument(template);
+      const markup = served.body.getHTML({
+        serializableShadowRoots: true,
+        shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
+      });
+      const result = await inNewPage<Record<string, unknown>>(`
+        const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
+        const form = document.adoptNode(page.querySelector('form'));
+        document.body.append(form);
+        const host = (name) => form.querySelector('[name="' + name + '"]');
+        const native = (name) => host(name).shadowRoot.querySelector('input, textarea');
+        native('text').value = 'typed';
+        native('text').focus();
+        native('text').setSelectionRange(2, 2);
+        native('cleared').value = '';
+        native('own').value = 'typed';
+        native('area').value = 'typed';
+        host('own').value = 'application';
+        await load('hydration.ts');
+        await Promise.all([load('components/lr-input.ts'), load('components/lr-textarea.ts')]);
+        for (const field of form.children) await settle(field);
+        const focused = document.activeElement === host('text') && host('text').shadowRoot.activeElement === native('text');
+        const caret = native('text').selectionStart;
+        const before = Object.fromEntries(new FormData(form));
+        const shown = [...form.children].map((field) => native(field.getAttribute('name')).value);
+        host('text').value = 'later';
+        await settle(host('text'));
+        return { before, shown, focused, caret, valid: form.checkValidity(), later: native('text').value };
+      `, { blocked });
+      expect(result).to.deep.equal({
+        before: { text: 'typed', cleared: '', own: 'application', untouched: 'server', area: 'typed' },
+        shown: ['typed', '', 'application', 'server', 'typed'],
+        focused: true,
+        caret: 2,
+        valid: true,
+        later: 'later',
+      });
+    });
+  }
+});

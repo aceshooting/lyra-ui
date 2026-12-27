@@ -551,14 +551,23 @@ export class DataGridEditingController<Row> {
   private commitCellTexts(
     targets: ReadonlyArray<CellTarget<Row> & { readonly text?: string; readonly value?: unknown }>,
     source: DataGridEditSource,
-    isCurrent?: () => boolean,
+    isCutCurrent?: () => boolean,
   ): { readonly count: number; readonly rejected: readonly DataGridRejectedCellValue[] } {
+    const { data, columns, rowKey, editable } = this.host;
+    // Parsers, validators and `lr-cell-edit-invalid` listeners can replace the rows. The values
+    // were checked against these, so they never reach a replacement that reuses a key.
+    const isCurrent = (): boolean =>
+      this.host.data === data &&
+      this.host.columns === columns &&
+      this.host.rowKey === rowKey &&
+      this.host.editable === editable &&
+      isCutCurrent?.() !== false;
     const proposals: Proposal[] = [];
     const rejected: DataGridRejectedCellValue[] = [];
     const locale = this.access.locale();
     const decimal = source === 'paste' || source === 'editor' ? this.kit.localeDecimalMark(locale) : undefined;
     for (const { item, id, column, text, value: given } of targets) {
-      if (isCurrent?.() === false) return { count: 0, rejected: [] };
+      if (!isCurrent()) return { count: 0, rejected: [] };
       if (!this.cellEditable(item.row, item.key, column)) continue;
       const previous = this.kit.columnValue(column, item.row);
       const value = text === undefined ? given : this.textToValue(column, text, item.row, previous, locale, decimal);
@@ -567,12 +576,12 @@ export class DataGridEditingController<Row> {
         rejected.push(Object.freeze({ rowKey: item.key, columnId: id, value: value === INVALID_CELL_VALUE ? text : value, message }));
       } else proposals.push({ rowKey: item.key, columnId: id, value });
     }
-    if (isCurrent?.() === false) return { count: 0, rejected: [] };
+    if (!isCurrent()) return { count: 0, rejected: [] };
     if (rejected.length > 0) {
       this.access.emitEditInvalid(Object.freeze({ source, rejected: this.kit.freezeSnapshot(rejected) }));
       if (!this.access.isMounting()) this.access.announce(rejected[0]!.message);
     }
-    const count = proposals.length > 0 && this.host.isConnected && isCurrent?.() !== false
+    const count = proposals.length > 0 && this.host.isConnected && isCurrent()
       ? this.commitCellValues(proposals, source, isCurrent).count : 0;
     return { count, rejected };
   }

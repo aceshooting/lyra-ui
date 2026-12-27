@@ -388,6 +388,9 @@ describe('lr-duration-input readonly and size attributes', () => {
     field.removeAttribute('label-placement');
     await field.updateComplete;
     expect([field.size, field.labelPlacement]).to.deep.equal(['m', 'top']);
+    field.setAttribute('size', 'huge');
+    field.setAttribute('label-placement', 'sideways');
+    expect([field.size, field.labelPlacement]).to.deep.equal(['m', 'top']);
   });
 });
 

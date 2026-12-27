@@ -1,10 +1,12 @@
+import { ownerDocumentOf } from '../internal/safe-dom-read.js';
+
 /**
  * Serializes a form to a plain object. A name that occurs once maps to its value (a string or a
  * `File`); a name that occurs more than once maps to an array of every value in document order.
  * Only successful controls take part, exactly as `new FormData(form)` decides.
  */
 export function serialize(form: HTMLFormElement): Record<string, FormDataEntryValue | FormDataEntryValue[]> {
-  const OwnerFormData = form.ownerDocument?.defaultView?.FormData ?? FormData;
+  const OwnerFormData = ownerDocumentOf(form)?.defaultView?.FormData ?? FormData;
   return serializeFormData(new OwnerFormData(form));
 }
 

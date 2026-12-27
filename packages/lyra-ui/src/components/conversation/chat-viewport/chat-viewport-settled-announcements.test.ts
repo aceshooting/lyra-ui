@@ -112,6 +112,21 @@ describe('lr-chat-viewport live-settle', () => {
     });
   }).timeout(12000);
 
+  it('holds a streaming message however long it pauses, and announces it once at the end', async () => {
+    const viewport = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite" live-settle="50"></lr-chat-viewport>`);
+    const message = document.createElement('div');
+    message.setAttribute('status', 'streaming');
+    message.textContent = 'Half';
+    viewport.append(message);
+    // wait-reason: longer than the bounded wait for stuck aria-busy markup, 60 samples of 50 ms
+    await aTimeout(4500);
+    expect(sinkTexts('polite')).to.deep.equal([]);
+    message.textContent = 'Half and the rest';
+    message.setAttribute('status', 'sent');
+    await waitUntil(() => sinkTexts('polite').length > 0, 'the finished message is announced', { timeout: 3000 });
+    expect(sinkTexts('polite')).to.deep.equal(['Half and the rest']);
+  }).timeout(12000);
+
   it('drops pending announcements for removed children, live="off", and disconnect', async () => {
     const viewport = await fixture<LyraChatViewport>(
       html`<lr-chat-viewport live="polite" live-settle=${SETTLE}></lr-chat-viewport>`,

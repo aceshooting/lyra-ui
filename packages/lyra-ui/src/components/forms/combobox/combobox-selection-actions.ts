@@ -1,3 +1,4 @@
+import { createElementFor } from '../../../internal/definition-registry.js';
 import { isCatalogOptionAvailable } from '../../../internal/list-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -131,7 +132,7 @@ export class ComboboxSelectionActions {
     if (this.bindings.interactionBarred()) return;
     const event = this.bindings.emitCreate(inputValue);
     if (event.defaultPrevented || this.bindings.interactionBarred() || !this.bindings.allowCreate()) return;
-    const option = this.host.ownerDocument.createElement(tag('option')) as LyraOption;
+    const option = createElementFor(this.host, tag('option')) as LyraOption;
     option.setAttribute('value', inputValue);
     option.textContent = inputValue;
     this.pickRow({ value: inputValue, label: inputValue }, option);

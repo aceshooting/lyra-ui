@@ -245,6 +245,26 @@ describe('data-grid editing', () => {
     expect(element.canUndo).to.equal(false);
   });
 
+  for (const when of ['a rejected cell is reported', 'a value is parsed']) {
+    it(`does not paste into rows that replace the target rows while ${when}`, async () => {
+      let parsing: (() => void) | undefined;
+      const element = await editableGrid({ columns: columns.map((column) => column.field === 'qty'
+        ? { ...column, parseValue: (text: string) => { parsing?.(); return Number(text); }, validate: (value: unknown) => Number.isFinite(value) || 'Number needed' }
+        : column) });
+      await focusByKeyboard(cell(element, 0, 0));
+      const replacement = items().map((row) => ({ ...row, name: `New ${row.id}` }));
+      const replace = (): void => { parsing = undefined; element.data = replacement; };
+      if (when === 'a value is parsed') parsing = replace;
+      else element.addEventListener('lr-cell-edit-invalid', replace, { once: true });
+      const edits: string[] = [];
+      for (const type of ['lr-cell-edit-request', 'lr-cell-edit'] as const) element.addEventListener(type, () => edits.push(type));
+      expect(element.pasteText('Stale\tnot a number')).to.equal(0);
+      expect(edits).to.deep.equal([]);
+      expect(element.data.map((row) => row.name)).to.deep.equal(['New 1', 'New 2', 'New 3']);
+      expect(element.canUndo).to.equal(false);
+    });
+  }
+
   it('keeps row identity without rowKey so selection survives an edit', async () => {
     const element = await dataGrid<Item>(html`
       <lr-data-grid label="Parts" editable selectable="multiple" .columns=${columns} .data=${items()}></lr-data-grid>

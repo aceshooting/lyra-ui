@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '第{line}行',
   terminalOutputTruncated: '由于超出大小限制，部分输出已省略。',
   schemaViewerIssueError: '错误：',
-  schemaViewerIssueWarning: '警告：',
-  schemaViewerIssueInfo: '注意：',
   schemaViewerAnyValue: '允许任意值',
   schemaViewerNoValue: '不允许任何值',
   schemaViewerDepthLimit: '深度超过{depth}的嵌套 schema 未显示：{names}',

@@ -25,8 +25,9 @@ import { FIT_EVENT_KEY, COMMAND_EVENT_KEY, ZERO_CAMERA_PADDING } from './map-cam
 import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
 
-const loadMapMarkerRuntimeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-marker-runtime.styles.js'));
-const loadMapEngineChromeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-engine-chrome.styles.js'));
+/** Loaders of the sheets that construction waits for; exported for tests. */
+export const loadMapMarkerRuntimeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-marker-runtime.styles.js'));
+export const loadMapEngineChromeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-engine-chrome.styles.js'));
 
 /** Probes for a real WebGL2 context without ever touching maplibre-gl's own (unreliable) failure
  *  path -- see the call site in `tryConstructMap()`. */
@@ -227,47 +228,62 @@ export class MapEngineConnection {
           return;
         }
         this.webglReady = true;
-        // `[part="container"]` only exists once `loading` flips to `false` and
-        // Lit re-renders — wait for that render to land before querying it.
-        const finishReady = (
-          markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } },
-          engineChromeStyles?: { readonly mapEngineChromeStyles: { readonly cssText: string } },
-        ): void => {
-          if (
-            generation !== session.connection ||
-            !view.containerEl ||
-            !host.isConnected ||
-            view.failure ||
-            this.initializationFailedControls
-          ) return;
-          this.#loadedMarkerStyles = markerStyles;
-          this.#loadedEngineChromeStyles = engineChromeStyles;
-          this.engineStylesSettled = true;
-          this.constructionScheduler?.setReady(
-            !!view.containerEl && this.webglReady && !!session.library && hasMapStyle(view.activeMapStyle),
-          );
-          if (this.visible && !session.map && !view.failure && !this.initializationFailedControls) this.tryConstructMap();
-        };
-        session.pendingLoads.observe(host.updateComplete, () => {
-          if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
-          const loadedMarker = loadMapMarkerRuntimeStyles.loaded;
-          const loadedChrome = loadMapEngineChromeStyles.loaded;
-          if (loadedMarker && loadedChrome) {
-            finishReady(loadedMarker, loadedChrome);
-            return;
-          }
-          session.pendingLoads.observe(
-            Promise.all([
-              loadedMarker ? Promise.resolve(loadedMarker) : loadMapMarkerRuntimeStyles().catch(() => undefined),
-              loadedChrome ? Promise.resolve(loadedChrome) : loadMapEngineChromeStyles().catch(() => undefined),
-            ]),
-            ([marker, chrome]) => finishReady(marker, chrome),
-            () => finishReady(undefined, undefined),
-          );
-        });
+        this.admitConstruction();
       }),
       failMissingPeer,
     );
+  }
+
+  /** Admits construction once the container is rendered and both stylesheets have settled. Without the
+   *  engine sheet the canvas and its controls have no layout, so its failure fails the map; a new style
+   *  or a reconnect tries again. Markers have their own fallback for theirs. */
+  admitConstruction(): void {
+    const { host, session } = this;
+    const { view } = session;
+    const generation = session.connection;
+    const finishReady = (
+      markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } },
+      engineChromeStyles?: { readonly mapEngineChromeStyles: { readonly cssText: string } },
+    ): void => {
+      if (
+        generation !== session.connection ||
+        !view.containerEl ||
+        !host.isConnected ||
+        session.map ||
+        view.failure ||
+        this.initializationFailedControls
+      ) return;
+      if (!engineChromeStyles) {
+        this.failInitialization('initialization-failed');
+        return;
+      }
+      this.#loadedMarkerStyles = markerStyles;
+      this.#loadedEngineChromeStyles = engineChromeStyles;
+      this.engineStylesSettled = true;
+      this.constructionScheduler?.setReady(
+        !!view.containerEl && this.webglReady && !!session.library && hasMapStyle(view.activeMapStyle),
+      );
+      if (this.visible && !session.map && !view.failure && !this.initializationFailedControls) this.tryConstructMap();
+    };
+    // `[part="container"]` only exists once `loading` flips to `false` and
+    // Lit re-renders — wait for that render to land before querying it.
+    session.pendingLoads.observe(host.updateComplete, () => {
+      if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
+      const loadedMarker = loadMapMarkerRuntimeStyles.loaded;
+      const loadedChrome = loadMapEngineChromeStyles.loaded;
+      if (loadedMarker && loadedChrome) {
+        finishReady(loadedMarker, loadedChrome);
+        return;
+      }
+      session.pendingLoads.observe(
+        Promise.all([
+          loadedMarker ? Promise.resolve(loadedMarker) : loadMapMarkerRuntimeStyles().catch(() => undefined),
+          loadedChrome ? Promise.resolve(loadedChrome) : loadMapEngineChromeStyles().catch(() => undefined),
+        ]),
+        ([marker, chrome]) => finishReady(marker, chrome),
+        () => finishReady(undefined, undefined),
+      );
+    });
   }
 
   readonly detached = new DeferredTeardown(() => this.#releaseConnection());

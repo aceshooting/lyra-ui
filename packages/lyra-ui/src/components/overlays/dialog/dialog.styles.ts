@@ -113,12 +113,11 @@ export const styles: CSSResultGroup = [css`
        still the modal-panel surface this rule read directly before, NOT the page surface: in dark
        mode --lr-color-surface is the same near-black as the page behind the scrim, so a dialog
        painted with it reads as a scrim with floating text and no panel. In light mode it still
-       resolves to the page surface. Anchored popups now share that default, so one family retints
-       every floating surface. */
-    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+       resolves to the page surface. A popup opened inside keeps its own level below this one, and
+       the family token retints both. */
     --_lr-dialog-overlay-surface: var(
       --lr-overlay-surface,
-      var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))
+      var(--lr-color-surface-container-highest)
     );
     /* The panel's own fill: --lr-dialog-panel-bg retints this panel alone, while
        --lr-overlay-surface keeps retinting it together with every popup opened inside it. Read by
@@ -127,6 +126,7 @@ export const styles: CSSResultGroup = [css`
     --_lr-dialog-panel-fill: var(--lr-dialog-panel-bg, var(--_lr-dialog-overlay-surface));
     --_lr-glass-surface-fill: var(--_lr-dialog-panel-fill, var(--_lr-dialog-overlay-surface));
     ${overlaySurface}
+    background: var(--_lr-dialog-panel-fill);
     color: var(--lr-dialog-color, var(--lr-overlay-color, inherit));
     /* Top step of the elevation scale: a centered dialog floats free on all four edges over a
        scrim. A tier of its own rather than the anchored one, so raising popups never raises

@@ -55,8 +55,8 @@ URL sinks and accessible names.
 | Bounds | Input and cumulative state budgets, surface/component/expanded-instance limits, pointer index limits, and bounded nesting. Updates resolve successfully before committing. |
 
 Protocol state uses `A2uiDataValue`, separately from `JsonValue`. A deleted array
-entry remains an owned `undefined` entry without changing length; a sparse write
-preserves gaps. `getSurface` retains both distinctions. JSON views, action context
+entry remains an owned `undefined` entry without changing length, and a template
+renders nothing for it; a sparse write preserves gaps. `getSurface` retains both distinctions. JSON views, action context
 and transport metadata use a separate projection: undefined array entries and
 gaps serialize as null, and undefined object members are omitted, as with native
 JSON serialization. The projection never replaces the retained protocol state.

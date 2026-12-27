@@ -33,6 +33,20 @@ import {
   type MarkdownCodeBlockRecord,
 } from './markdown-fence.js';
 import type { MarkdownFenceController } from './markdown-fence-controller.js';
+import {
+  codeHeaderModule,
+  fenceControllerModule,
+  loadCodeHeaderModule,
+  loadFenceControllerModule,
+  loadProgressiveRuntime,
+  loadQuoteRuntime,
+  progressiveRuntime,
+  quoteRuntime,
+  type MarkdownCodeHeaderModule,
+  type MarkdownFenceControllerModule,
+  type MarkdownProgressiveRuntime,
+  type MarkdownQuoteRuntime,
+} from './markdown-lazy-modules.js';
 import type { MarkdownFenceRenderers, MarkdownMathFilter } from '../../../internal/markdown-render-types.js';
 import type {
   LyraAnchor,
@@ -43,6 +57,7 @@ import type {
   MarkdownDeps,
   MarkedModule,
 } from './markdown-loader.js';
+import { getMarkdownDepsIfLoaded } from './markdown-loader.js';
 import type { MarkdownProgressiveSession, MarkdownProgressiveStats, MarkdownTail } from './markdown-progressive.js';
 import type { MarkdownLiveView } from './markdown-live-blocks.js';
 import {
@@ -53,7 +68,6 @@ import {
   getCachedHighlight,
   HIGHLIGHT_CACHE_MAX,
   internalLinkHrefFrom,
-  markdownAnchorFromTarget,
   markdownTableRegionLabel,
   markdownHasTableWrappers,
   markdownHasUnlabeledTable,
@@ -88,40 +102,6 @@ import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_c
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_markdownTableRegion } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-type MarkdownProgressiveRuntime = typeof import('./markdown-progressive-runtime.js');
-type MarkdownQuoteRuntime = typeof import('./markdown-quote-runtime.js');
-type MarkdownCodeHeaderModule = typeof import('./markdown-code-header.js');
-type MarkdownFenceControllerModule = typeof import('./markdown-fence-controller.js');
-
-const defaultRuntimeLoaders = {
-  progressive: (): Promise<MarkdownProgressiveRuntime> => import('./markdown-progressive-runtime.js'),
-  quote: (): Promise<MarkdownQuoteRuntime> => import('./markdown-quote-runtime.js'),
-  codeHeader: (): Promise<MarkdownCodeHeaderModule> => import('./markdown-code-header.js'),
-  fenceController: (): Promise<MarkdownFenceControllerModule> => import('./markdown-fence-controller.js'),
-};
-let runtimeLoaders = defaultRuntimeLoaders;
-let progressiveRuntime: MarkdownProgressiveRuntime | undefined;
-let progressiveRuntimeLoad: Promise<MarkdownProgressiveRuntime> | undefined;
-let quoteRuntime: MarkdownQuoteRuntime | undefined;
-let quoteRuntimeLoad: Promise<MarkdownQuoteRuntime> | undefined;
-let codeHeaderModule: MarkdownCodeHeaderModule | undefined;
-let codeHeaderModuleLoad: Promise<MarkdownCodeHeaderModule> | undefined;
-let fenceControllerModule: MarkdownFenceControllerModule | undefined;
-let fenceControllerModuleLoad: Promise<MarkdownFenceControllerModule> | undefined;
-
-/** @internal Resets cached lazy runtime modules and optionally overrides dynamic loaders for tests. */
-export function setMarkdownRuntimeLoadersForTest(overrides?: Partial<typeof defaultRuntimeLoaders>): void {
-  progressiveRuntime = undefined;
-  progressiveRuntimeLoad = undefined;
-  quoteRuntime = undefined;
-  quoteRuntimeLoad = undefined;
-  codeHeaderModule = undefined;
-  codeHeaderModuleLoad = undefined;
-  fenceControllerModule = undefined;
-  fenceControllerModuleLoad = undefined;
-  runtimeLoaders = overrides ? { ...defaultRuntimeLoaders, ...overrides } : defaultRuntimeLoaders;
-}
-
 interface MarkdownTextQuoteEntry {
   readonly root: Element;
   readonly locale: string;
@@ -129,39 +109,6 @@ interface MarkdownTextQuoteEntry {
   index?: TextQuoteIndex;
   mappingDirty: boolean;
 }
-
-function loadProgressiveRuntime(): Promise<MarkdownProgressiveRuntime> {
-  progressiveRuntimeLoad ??= runtimeLoaders.progressive().then(
-    (module) => (progressiveRuntime = module),
-    (error: unknown) => { progressiveRuntimeLoad = undefined; throw error; },
-  );
-  return progressiveRuntimeLoad;
-}
-
-function loadQuoteRuntime(): Promise<MarkdownQuoteRuntime> {
-  quoteRuntimeLoad ??= runtimeLoaders.quote().then(
-    (module) => (quoteRuntime = module),
-    (error: unknown) => { quoteRuntimeLoad = undefined; throw error; },
-  );
-  return quoteRuntimeLoad;
-}
-
-function loadCodeHeaderModule(): Promise<MarkdownCodeHeaderModule> {
-  codeHeaderModuleLoad ??= runtimeLoaders.codeHeader().then(
-    (module) => (codeHeaderModule = module),
-    (error: unknown) => { codeHeaderModuleLoad = undefined; throw error; },
-  );
-  return codeHeaderModuleLoad;
-}
-
-function loadFenceControllerModule(): Promise<MarkdownFenceControllerModule> {
-  fenceControllerModuleLoad ??= runtimeLoaders.fenceController().then(
-    (module) => (fenceControllerModule = module),
-    (error: unknown) => { fenceControllerModuleLoad = undefined; throw error; },
-  );
-  return fenceControllerModuleLoad;
-}
-
 
 /** Per-tag parser state shared by the full and core Markdown elements. */
 export interface MarkdownVariantContext {
@@ -189,30 +136,6 @@ const PREVIEW_WAIT_MAX = 60;
 const HIGHLIGHT_FAILURE_WARNING_KEY = 'lyra-markdown-highlight-failed';
 const HIGHLIGHT_FAILURE_WARNING =
   '<lr-markdown>/<lr-markdown-core>: Syntax highlighting could not complete. Code is rendered as plain text.';
-
-function keyboardHighlightIdFrom(
-  ranges: readonly ResolvedHighlightRange[],
-  event: MouseEvent
-): string | null {
-  const coordinateLess =
-    event.clientX === 0 &&
-    event.clientY === 0 &&
-    event.screenX === 0 &&
-    event.screenY === 0;
-  // A keyboard-originated activation carries no pointing-device coordinates. Some engines retain
-  // a nonzero click count for it, so recognize both the conventional detail=0 and coordinate-less
-  // forms rather than treating keyboard activation as an ordinary off-highlight click.
-  if (event.detail !== 0 && !coordinateLess) return null;
-  const anchor = event.composedPath().find(
-    (target): target is HTMLAnchorElement => markdownAnchorFromTarget(target) !== undefined,
-  );
-  if (!anchor) return null;
-  for (let index = ranges.length - 1; index >= 0; index--) {
-    const range = ranges[index]!;
-    if (range.range.intersectsNode(anchor)) return range.id;
-  }
-  return null;
-}
 
 // Deliberately not tagged internal. This is the event
 // map of LyraMarkdownRuntimeElement, the un-exported base the public MarkdownRuntimeBase extends;
@@ -492,6 +415,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   private codeHeaderPending?: Promise<unknown>;
   private fencesPending?: Promise<unknown>;
   private fencesLoadFailed = false;
+  private progressiveLoadFailed = false;
   private markdownSelectionCleanup?: () => void;
   private instanceNonce?: string;
   private untypedUpdateGeneration = 0;
@@ -641,13 +565,18 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   private ensureProgressiveRuntime(): MarkdownProgressiveRuntime | undefined {
     if (progressiveRuntime) return progressiveRuntime;
+    if (this.progressiveLoadFailed) return undefined;
     this.progressiveRuntimePending ??= loadProgressiveRuntime().then(() => {
       this.progressiveRuntimePending = undefined;
       if (this.isConnected && this.deps && this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
         this.scheduleStreamingRender();
       }
-    }, () => {
+    }, (error: unknown) => {
       this.progressiveRuntimePending = undefined;
+      this.progressiveLoadFailed = true;
+      if (!this.isConnected) return;
+      this.reportRenderError(error);
+      if (this.streaming) this.scheduleStreamingRender();
     });
     return undefined;
   }
@@ -725,25 +654,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     }
     const moved = this.teardown.cancel();
     this.fencesLoadFailed = false;
+    this.progressiveLoadFailed = false;
     // willUpdate() finds no difference any more, so carry the change to it.
     if (this.syncFenceRenderers()) this.fenceLanguagesPending = true;
     if (this.codeBlockHeader) this.ensureCodeHeader();
     if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
       this.ensureProgressiveRuntime();
     }
-    beginMarkdownDepsLoad(this, (resolved) => {
-      const retained = moved && this.deps === resolved;
-      this.deps = resolved;
-      if (retained) {
-        if (this.progressiveSession && this.streaming) this.scheduleStreamingRender();
-        return;
-      }
-      this.renderMarkdown();
-      if (!this.hasUpdated) this.connectedRenderInputs = this.renderInputSnapshot();
-      // A failed/missing peer can leave renderedHtml at the same fallback value. The dependency
-      // settlement still changes aria-busy, so it must independently schedule an update.
-      this.requestUpdate();
-    });
+    this.loadDeps(moved);
   }
 
   override disconnectedCallback(): void {
@@ -816,9 +734,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
           return;
         }
         const snapshot = range.cloneRange();
+        const source = snapshot.toString();
         void loadQuoteRuntime().then(
           () => {
-            if (!this.isConnected || this.contentRoot() !== contentRoot) return;
+            // Replaced content collapses the live range: the selection is gone with its text.
+            if (!this.isConnected || this.contentRoot() !== contentRoot || snapshot.toString() !== source) return;
             const anchor = this.computeSelectionAnchor(snapshot, text);
             this.emit('lr-text-select', { text, anchor, rects });
           },
@@ -848,6 +768,32 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     return changed;
   }
 
+  /** A parser or sanitizer that could not be loaded at first is adopted once another view has it,
+   *  and asked for again with settled content, not with every streamed token. */
+  private recoverMissingDeps(): void {
+    const { deps } = this;
+    if (!deps || (deps.marked && (deps.DOMPurify || normalizeMarkdownHtmlMode(this.htmlMode) === 'trusted'))) return;
+    const loaded = getMarkdownDepsIfLoaded();
+    if (loaded) this.deps = loaded;
+    else if (!this.streaming && this.isConnected) this.loadDeps(false);
+  }
+
+  private loadDeps(moved: boolean): void {
+    beginMarkdownDepsLoad(this, (resolved) => {
+      const retained = moved && this.deps === resolved;
+      this.deps = resolved;
+      if (retained) {
+        if (this.progressiveSession && this.streaming) this.scheduleStreamingRender();
+        return;
+      }
+      this.renderMarkdown();
+      if (!this.hasUpdated) this.connectedRenderInputs = this.renderInputSnapshot();
+      // A failed/missing peer can leave renderedHtml at the same fallback value. The dependency
+      // settlement still changes aria-busy, so it must independently schedule an update.
+      this.requestUpdate();
+    });
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => this.refreshTheme());
@@ -859,6 +805,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     }
     if (this.hasUpdated && changed.has('math')) this.mathFailureReported = false;
     // Not for every streamed token: a missing chunk would be requested again for each.
+    if (changed.has('streamingRender') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.progressiveLoadFailed = false;
     if (changed.has('fenceRenderers') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.fencesLoadFailed = false;
     const fenceLanguagesChanged = (changed.has('fenceRenderers') && this.syncFenceRenderers()) || this.fenceLanguagesPending;
     this.fenceLanguagesPending = false;
@@ -866,6 +813,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     this.connectedRenderInputs = undefined;
     if (!this.hasUpdated && connectedInputs && this.matchesConnectedRenderInputs(connectedInputs)) return;
     if (!this.deps || (!fenceLanguagesChanged && !markdownNeedsReparse(changed))) return;
+    this.recoverMissingDeps();
     const progressive = normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive';
     const configurationChanged = fenceLanguagesChanged || [...changed.keys()].some((key) =>
       key !== 'content' && key !== 'streaming' && markdownNeedsReparse(new Map([[key, undefined]])));
@@ -884,7 +832,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.progressiveSession?.update(this.content ?? '');
       if (this.progressiveSession) this.syncProgressiveMarkdown(this.progressiveSession);
       if (progressive) {
-        this.ensureProgressiveRuntime();
+        const runtime = this.ensureProgressiveRuntime();
+        // Nothing paints the new source until the missing code arrives: show its text, not the former answer.
+        if (changed.has('content') && !this.progressiveSession &&
+            (!runtime || this.fenceLanguages && !this.fences && !this.fencesLoadFailed)) {
+          this.renderedHtml = null;
+          this.headingTree = [];
+          this.codeHeader?.setBlocks([]);
+        }
         this.scheduleStreamingRender();
       } else {
         this.cancelStreamingRender();
@@ -1227,9 +1182,21 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     return session;
   }
 
+  /** Plain streaming, for a stream that cannot be rendered block by block. */
+  private showStreamedSource(): void {
+    this.renderedHtml = null;
+    this.renderedBlocks = [];
+    this.clearTail();
+    this.headingTree = [];
+    this.codeHeader?.setBlocks([]);
+  }
+
   private renderProgressiveMarkdown(): void {
     const runtime = this.ensureProgressiveRuntime();
-    if (!runtime) return;
+    if (!runtime) {
+      if (this.progressiveLoadFailed) this.showStreamedSource();
+      return;
+    }
     if (this.fenceLanguages && !this.fences && !this.fencesLoadFailed) {
       this.ensureFences();
       if (!this.fences) return;
@@ -1243,11 +1210,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     }
     const session = this.progressiveSession;
     if (!session) {
-      this.renderedHtml = null;
-      this.renderedBlocks = [];
-      this.clearTail();
-      this.headingTree = [];
-      this.codeHeader?.setBlocks([]);
+      this.showStreamedSource();
       return;
     }
     session.update(this.content ?? '');
@@ -1433,25 +1396,12 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     try {
       await processPendingHighlights(work, tokenizeOne);
     } catch {
-      // tokenizePendingHighlight()'s own layers (loadShikiHighlighter()/loadShikiHighlighterCore()'s
-      // load-time capability validation, shikiHasLoadedLanguage()'s tolerant check,
-      // tokenizeMarkdownHighlight()'s own try/catch) already absorb every failure mode they know
-      // about into a `null`/`false` result, not a throw -- this is the last-resort backstop for
-      // anything unexpected that still escapes that pipeline. Swallowed here rather than surfaced
-      // as an `lr-render-error` because a single pending block's tokenization failure isn't a
-      // document-level render failure; the block simply keeps (or falls through to) its plain-text
-      // fallback. Without this catch, `void this.highlightPending(...)`'s fire-and-forget call in
-      // `renderMarkdown()` would leave an unhandled rejection AND skip the `renderMarkdown()` call
-      // below, silently withholding every other already-tokenized block's highlighted output too.
-      //
-      // The batch's keys are recorded as failed here as well. `tokenizeOne` only records a failure
-      // it observed as a `null`/`false` result, so a rejection that escapes it leaves its key
-      // neither cached nor failed -- and the `renderMarkdown()` below would then re-queue that key
-      // into the very same rejection on every render. With a memoized loader failure
-      // (ensureShikiLanguageLoaded() caches each key's settled promise) that re-queue never waits
-      // on anything, so the component spun in a microtask-tight loop that never yielded to the
-      // page. A key that did tokenize before the batch rejected keeps its cached HTML: the cache
-      // is consulted before the failed set.
+      // Last-resort backstop: the tokenizer already turns every failure it knows into a `null` result.
+      // One fence that cannot be highlighted is no document-level failure, so it keeps its plain text
+      // and nothing is emitted; without this catch the render below, and with it every other fence's
+      // finished highlighting, would be skipped. The keys are recorded as failed because a memoized
+      // loader failure would otherwise be queued again by each render without ever yielding. A key
+      // that did finish keeps its cached output, which is read before the failed set.
       for (const { key } of work) addFailedHighlightKey(this.failedHighlightKeys, key);
       devWarnOnce(HIGHLIGHT_FAILURE_WARNING_KEY, HIGHLIGHT_FAILURE_WARNING);
     } finally {
@@ -1526,14 +1476,17 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.contentRoot();
     if (!root) return false;
+    const generation = this.anchorGeneration;
+    // A newer request, a new source or a disconnect ended this one while its code loaded.
+    const superseded = (): boolean => generation !== this.anchorGeneration || this.contentRoot() !== root;
     if (anchor.kind === 'fragment') {
       const runtime = quoteRuntime ?? await loadQuoteRuntime();
-      if (this.contentRoot() !== root) return false;
+      if (superseded()) return false;
       return runtime.applyMarkdownFragmentAnchor(root, anchor, this.headingTree);
     }
     if (anchor.kind === 'text-quote') {
       const runtime = quoteRuntime ?? await loadQuoteRuntime();
-      if (this.contentRoot() !== root) return false;
+      if (superseded()) return false;
       const index = this.markdownTextIndex(root, runtime);
       return runtime.applyMarkdownTextQuoteAnchor(root, anchor, index);
     }
@@ -1673,7 +1626,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
           this.resolvedHighlightRanges,
           event.clientX,
           event.clientY,
-        ) ?? keyboardHighlightIdFrom(this.resolvedHighlightRanges, event)
+        ) ?? quoteRuntime.keyboardHighlightIdFrom(this.resolvedHighlightRanges, event)
       : null;
     if (highlightId) this.emit('lr-highlight-activate', { highlightId });
     if (href !== null) {

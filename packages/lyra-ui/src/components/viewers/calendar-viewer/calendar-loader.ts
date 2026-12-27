@@ -42,6 +42,7 @@ const ical = /* @__PURE__ */ createOptionalPeerLoader<IcalApi>({
   warning: CALENDAR_ICAL_WARNING,
 });
 
+/** @internal */
 export function loadIcalDeps(importIcal?: () => Promise<unknown>): Promise<IcalApi | null> {
   return ical.loadWith(importIcal);
 }
@@ -50,4 +51,5 @@ export function loadIcal(): Promise<IcalApi | null> {
   return ical.get();
 }
 
+/** @internal */
 export function clearIcalCache(): void { ical.clear(); }

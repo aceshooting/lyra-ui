@@ -25,3 +25,13 @@
 - `lr-heatmap` and `lr-sequence-strip`: when the code for a source cannot load, other updates no longer wait for another download. A new source, a reveal, a reconnection or Retry asks again.
 - `lr-chart` and its typed charts: from the assignment of `preparedData` on, `exportData()` no longer returns the preceding `labels` and `datasets`, also while the code for prepared data loads or after it failed to load. `snapshotPng()` rejects in that failure instead of returning the preceding picture.
 - `lr-heatmap`: when a `matrixSource` or its code cannot load, the message has a Retry button (`part="source-retry"`).
+- `lr-lite-chart`: on the canvas renderer, a missing value or a hidden series is no longer hovered or activated, and the arrow keys announce a missing value as "No data". Points are announced with the text of the value formatter, as on the SVG chart.
+- `lr-lite-chart`: the percentages in the legend of a pie or doughnut chart that shows a sample are shares of the whole data.
+- `prepareLyraSeriesData()` keeps the lowest and highest sample of a series when a total budget thins it, as long as the budget allows.
+- `lr-graph`: an arrow-key move that is still pending no longer takes the focus back from another control of the graph, such as the source search. A `revealSourceKey()` that waits for the source code yields to a later `sourcePageNumber` or `sourcePageSize`.
+- `lr-knowledge-graph-explorer`: details whose popover code arrives late do not open when a search has replaced their record.
+- `lr-knowledge-base`: a click on the actions of a row opens the menu also when its code is still loading, and a failed download is announced.
+- `lr-rag-answer`: when the focused citation or source disappears, keyboard focus moves to the same citation in the grounding summary, to its neighbor, or to the answer.
+- `lr-claim-evidence`: a claim shows its first 20 citations, the selected claim its first 500, with a note when it has more.
+- `lr-source-picker` and `lr-ingestion-queue`: color tokens set with `::part()` apply again.
+- Retrieval components: a `label` that holds only spaces keeps the default name.

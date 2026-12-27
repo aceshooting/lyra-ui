@@ -30,12 +30,14 @@ export function assertMarkdownTextSelection(tag: 'lr-markdown' | 'lr-markdown-co
       const range = document.createRange();
       range.setStart(textNode, 10);
       range.setEnd(textNode, 15);
-      await withSelectedRange(window.getSelection()!, range, () => {
+      await withSelectedRange(window.getSelection()!, range, async () => {
         const events: Array<CustomEvent<{ text: string; anchor: { kind: string } }>> = [];
         el.addEventListener('lr-text-select', event => events.push(event as CustomEvent<{ text: string; anchor: { kind: string } }>));
         (paragraph as HTMLElement).dispatchEvent(
           new MouseEvent("pointerup", { bubbles: true, composed: true })
         );
+        // The first selection of a page loads its code first.
+        await waitUntil(() => events.length > 0, 'the selection is reported');
         expect(events.map(event => event.detail.text)).to.deep.equal(['brown']);
         expect(events[0]!.detail.anchor.kind).to.equal('text-quote');
       });

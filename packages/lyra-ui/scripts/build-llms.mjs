@@ -197,6 +197,12 @@ export function readTagFacts(manifest) {
           since: decl.since,
           maturity: decl.maturity,
           deprecations: decl.deprecations ?? [],
+          // The central deprecation records do not cover companion packages; their `@deprecated` members do.
+          deprecatedMembers: [
+            ...(decl.attributes ?? []).map((attribute) => ({ ...attribute, kind: 'attribute' })),
+            ...(decl.members ?? []).filter((member) => member.privacy !== 'private' && member.privacy !== 'protected')
+              .map((member) => ({ ...member, kind: member.kind === 'method' ? 'method' : 'property' })),
+          ].filter((entry) => entry.deprecated),
           cssParts: decl.cssParts ?? [],
           cssProperties: decl.cssProperties ?? [],
         });
@@ -1254,6 +1260,9 @@ export function buildComponentFile(
       `${entry.replacement?.kind ?? 'API'} \`${replacement}\`; removal not before ` +
       `\`${entry.removalNotBefore}\` — ${entry.rationale}`;
   });
+  for (const { kind, name, deprecated } of facts.deprecatedMembers ?? []) {
+    deprecationLines.push(`- **Deprecated ${kind}** \`${name}\`${typeof deprecated === 'string' ? ` — ${deprecated}` : ''}`);
+  }
   // A section shared by several tags publishes its full body only once, in the primary tag's file
   // (the first tag named in the section's own title) -- every sibling gets its own generated facts
   // above plus this one-line pointer instead of a duplicated copy of the shared prose.

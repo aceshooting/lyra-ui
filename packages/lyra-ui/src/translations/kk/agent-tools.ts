@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Жол {line}',
   terminalOutputTruncated: 'Өлшем шегінен асқандықтан, шығыстың бір бөлігі өткізіліп жіберілді.',
   schemaViewerIssueError: 'Қате:',
-  schemaViewerIssueWarning: 'Ескерту:',
-  schemaViewerIssueInfo: 'Ескертпе:',
   schemaViewerAnyValue: 'Кез келген мәнге рұқсат етіледі',
   schemaViewerNoValue: 'Ешқандай мәнге рұқсат етілмейді',
   schemaViewerDepthLimit: '{depth} тереңдігінен кейінгі кірістірілген схемалар көрсетілмейді: {names}',

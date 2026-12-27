@@ -14,6 +14,8 @@ const strings: LyraLocaleStrings = {
   legendTypeHidden: '{label} gizlendi',
   jumpToLatest: 'En yeniye git',
   schemaViewerIssueLimit: 'Yalnızca ilk {count} doğrulama sorunu gösteriliyor.',
+  schemaViewerIssueWarning: 'Uyarı:',
+  schemaViewerIssueInfo: 'Not:',
   toolParamBooleanUnset: 'Ayarlanmadı',
   loadMore: 'Daha fazla yükle',
   viewerSearchMatchCount: {

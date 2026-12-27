@@ -269,7 +269,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.lazyParts.children('eval-result');
+    void this.lazyParts.children('eval-result');
     const state = this.sourcePages.state;
     const failed = this.sourceMode && !!(this.pairFailure || state.selectionError);
     if (this.failureInitialized && failed && !this.previousFailure) this.announcements.announcePolite(this.localize('sourceSelectionFailed'));

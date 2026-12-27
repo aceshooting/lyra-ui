@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Sarara {line}',
   terminalOutputTruncated: 'Kutaan ba\'aa tokko daangaa hammamtaa waan darbeef dhiifameera.',
   schemaViewerIssueError: 'Dogoggora:',
-  schemaViewerIssueWarning: 'Akeekkachiisa:',
-  schemaViewerIssueInfo: 'Yaadannoo:',
   schemaViewerAnyValue: 'Gatiin kamiyyuu ni eeyyamama',
   schemaViewerNoValue: 'Gatiin tokkollee hin eeyyamamu',
   schemaViewerDepthLimit: 'Iskimaawwan keessaa gadi fageenya {depth} darban hin agarsiifamne: {names}',

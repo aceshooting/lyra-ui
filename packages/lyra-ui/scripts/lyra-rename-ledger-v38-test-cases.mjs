@@ -86,6 +86,17 @@ test('every checked-in lyra-v38 entry has a migration witness', () => {
   }));
 });
 
+test('the reference tells removed names from aliases and names the CLI that knows the origin', () => {
+  const text = buildLyraRenameReference(readRenameLedger(), checkedInventory, {
+    exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  }).join('\n');
+  const section = text.slice(text.indexOf('(`--origin=lyra-v38`)'));
+  assert.match(section, /Removed events, exports and keys, listed below, do not work in Lyra 39\./);
+  assert.match(section, /Run the CLI of Lyra 39 after upgrading; an earlier version may not know this origin\./);
+  assert.match(section, /an alias keeps working meanwhile, a removed event or export does not\./);
+  assert.doesNotMatch(section, /within Lyra 38|the old name keeps working/);
+});
+
 test('an empty lyra-v38 profile passes the CLI, the validators and the reference builder', () => {
   const header = profileOf(readRenameLedger());
   assert.deepEqual([header?.fromMajor, header?.toMajor, header?.aliasRemovalMajor], [38, 39, 41]);

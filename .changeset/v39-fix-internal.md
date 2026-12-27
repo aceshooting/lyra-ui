@@ -20,3 +20,13 @@ Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `
 - `lr-json-viewer`, `lr-xml-viewer` and `lr-diff-view` render all rows when their virtual list cannot load. Before, the content stayed empty.
 - A component whose inner element cannot be loaded announces it once. Before, that part stayed empty without a word.
 - Server rendering: `lr-lite-chart` with `preparedData` and `lr-histogram-core` draw their marks on the server.
+
+In a scoped registry, a data tree, an unknown or created option, default dashboard cells and toasts now use the elements of the scope. Before, `<lr-tree>` failed there with a `data` array. A scoped hierarchy source and a scoped searchable picker no longer register `<lr-virtual-list>` or `<lr-combobox>` for the page.
+
+The autoloader, `allDefined()` and `diagnoseLyraHydration()` ignore SVG and MathML elements with the name of a component. The events of the autoloader are instances of `LyraEvent` and of their event classes, such as `LyraAutoloadLoadedEvent`.
+
+Published components no longer carry the selector code of their forced-colors rules or the development warnings of deprecated names. The first load of `lr-button`, `lr-input`, `lr-select` and `lr-combobox` is 0.5 to 0.7 KB smaller (gzip).
+
+- `serialize()` works for a form that has a control named `ownerDocument`.
+- Scrollable areas inside components become keyboard-reachable also when their `overflow` changes through an inherited token, a media or container query or a `::part()` rule.
+- When the code that follows external labels could not be loaded, only a change that can matter for a label asks for it again, not every change of the page.

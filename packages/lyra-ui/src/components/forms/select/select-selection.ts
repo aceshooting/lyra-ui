@@ -169,7 +169,7 @@ export class SelectSelectionController {
     return syncSelectUnknownOptionCache(
       this.unknownOptionCache,
       unknownValues,
-      this.host.ownerDocument,
+      this.host,
       (value) => this.labelFor(value),
     );
   }

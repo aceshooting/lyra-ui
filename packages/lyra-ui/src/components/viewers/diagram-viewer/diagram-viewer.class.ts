@@ -171,7 +171,7 @@ function renderContextSignature(
  * @cssprop [--lr-diagram-viewer-min-height=var(--lr-size-10rem)] - Minimum block size of `[part="viewport"]`.
  * @cssprop [--lr-diagram-viewer-max-height=none] - Maximum block size of `[part="viewport"]`.
  * @cssprop [--lr-diagram-viewer-action-hover-bg=var(--lr-color-brand-quiet)] - Hover background of toolbar actions.
- * @cssprop [--lr-diagram-viewer-toggle-active-bg=var(--lr-color-brand-quiet)] - Pressed background of `[part="source-toggle"]`.
+ * @cssprop [--lr-diagram-viewer-toggle-active-bg=var(--lr-color-brand-quiet)] - Background of `[part="source-toggle"]` while the source is shown.
  * @cssprop --lr-icon-button-bg - Resting background of toolbar icon buttons.
  * @cssprop --lr-icon-button-hover-bg - Hover background of toolbar icon buttons.
  * @cssprop --lr-icon-button-active-bg - Pressed background of toolbar icon buttons.
@@ -762,7 +762,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
           part="source-toggle"
           type="button"
           tabindex=${this.toolbarTabIndex(3, activeIndex, !hasSource)}
-          aria-pressed=${this.withSource ? 'true' : 'false'}
+          ?data-active=${this.withSource}
           ?disabled=${!hasSource}
           @focus=${() => { this.activeToolbarIndex = 3; }}
           @click=${() => this.toggleSource()}

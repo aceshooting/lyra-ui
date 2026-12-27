@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'પંક્તિ {line}',
   terminalOutputTruncated: 'કદ મર્યાદા ઓળંગવાથી આઉટપુટનો કેટલોક ભાગ છોડી દેવાયો છે.',
   schemaViewerIssueError: 'ભૂલ:',
-  schemaViewerIssueWarning: 'ચેતવણી:',
-  schemaViewerIssueInfo: 'નોંધ:',
   schemaViewerAnyValue: 'કોઈપણ મૂલ્ય માન્ય છે',
   schemaViewerNoValue: 'કોઈ મૂલ્ય માન્ય નથી',
   schemaViewerDepthLimit: 'ઊંડાઈ {depth} પછીના અંદરના સ્કીમા બતાવ્યા નથી: {names}',

@@ -312,6 +312,7 @@ describe('lr-barcode-scanner listeners that end the scan', () => {
       const { el, seen } = await mountWithCodes(end);
       await el.start();
       await waitUntil(() => seen.length > 0);
+      // wait-reason: an ended session must read no further frame, and frames arrive on a timer.
       await pause(150);
       expect(seen).to.deep.equal(['first']);
       expect(el.state).to.equal(state);
@@ -338,6 +339,7 @@ describe('lr-barcode-scanner listeners that end the scan', () => {
       el.addEventListener('lr-camera-change', () => events.push('camera'));
       el.addEventListener(type, () => { if (el.state === 'scanning') el.stop(); });
       expect(await el.start()).to.equal(false);
+      // wait-reason: a stopped session must stay silent after the camera opened.
       await pause(100);
       expect(events.length).to.equal(type === 'lr-camera-change' ? 1 : 0);
       expect([el.state, seen.length, cameras.tracks[0]!.readyState]).to.deep.equal(['idle', 0, 'ended']);

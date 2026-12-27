@@ -192,12 +192,21 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       this.sourceNavigation === navigation;
   }
 
+  #page = '';
+  #pageIntent = 0;
+  #pageKey(): string {
+    return `${this.host.sourcePageNumber}/${this.host.sourcePageSize}`;
+  }
+
   revealSourceRecord(key: string, focus: boolean): Promise<boolean> {
     if (!this.sourceMode) return Promise.resolve(false);
     if (this.#runtime) return this.#runtime.revealSourceRecord(key, focus);
     const current = this.sourceAuthority();
+    // The loaded runtime counts a page assignment as newer navigation; until then it is counted here.
+    this.#page = this.#pageKey();
+    const intent = this.#pageIntent;
     return this.#ensureRuntime().then((runtime) =>
-      runtime && current() ? runtime.revealSourceRecord(key, focus) : false,
+      runtime && current() && intent === this.#pageIntent ? runtime.revealSourceRecord(key, focus) : false,
     );
   }
 
@@ -276,6 +285,11 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       return;
     }
     if (this.sourceMode && (name === undefined || ['graphSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(name)))) {
+      const page = this.#pageKey();
+      if (page !== this.#page) {
+        this.#page = page;
+        this.#pageIntent++;
+      }
       this.#preBindCurrentSource();
       void this.#ensureRuntime();
     } else if (!this.sourceMode) {

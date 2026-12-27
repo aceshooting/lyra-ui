@@ -118,6 +118,8 @@ export interface DocxEnginePort {
    * A revision check alone cannot supply this guarantee.
    */
   save(signal: AbortSignal): Promise<Uint8Array>;
+  /** Input that was accepted but has not reached the document yet; settles without a rejection. */
+  pendingInput?(): Promise<void> | null;
   /** Terminal, releases engine-owned resources even if the facade is retained. */
   destroy(): void;
 }

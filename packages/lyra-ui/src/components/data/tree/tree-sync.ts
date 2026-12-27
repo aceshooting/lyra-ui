@@ -1,5 +1,6 @@
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
+import { createElementFor } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeItem } from './tree-item.class.js';
@@ -138,7 +139,7 @@ export function syncTreeDataNodes(host: TreeSyncHost): void {
     const matches = existingById.get(item.id);
     let node = matches?.shift();
     if (!node) {
-      node = host.element.ownerDocument.createElement(tag('tree-item')) as LyraTreeItem;
+      node = createElementFor(host.element, tag('tree-item')) as LyraTreeItem;
       host.generatedNodes.add(node);
     }
     node.item = item;

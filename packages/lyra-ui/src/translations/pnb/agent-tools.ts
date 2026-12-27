@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'لائن {line}',
   terminalOutputTruncated: 'سائز دی حد توں ودھ ہون پاروں آؤٹ پٹ دا کجھ حصہ چھڈ دتا گیا۔',
   schemaViewerIssueError: 'خرابی:',
-  schemaViewerIssueWarning: 'چتاؤنی:',
-  schemaViewerIssueInfo: 'نوٹ:',
   schemaViewerAnyValue: 'کوئی وی قدر منظور اے',
   schemaViewerNoValue: 'کوئی قدر منظور نئیں',
   schemaViewerDepthLimit: 'ڈونگھائی {depth} توں اگے دے اندرلے سکیمے نئیں وکھائے گئے: {names}',

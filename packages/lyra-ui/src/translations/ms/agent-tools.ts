@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Baris {line}',
   terminalOutputTruncated: 'Sebahagian output diabaikan kerana melebihi had saiz.',
   schemaViewerIssueError: 'Ralat:',
-  schemaViewerIssueWarning: 'Amaran:',
-  schemaViewerIssueInfo: 'Nota:',
   schemaViewerAnyValue: 'Sebarang nilai dibenarkan',
   schemaViewerNoValue: 'Tiada nilai dibenarkan',
   schemaViewerDepthLimit: 'Skema bersarang melepasi kedalaman {depth} tidak dipaparkan: {names}',

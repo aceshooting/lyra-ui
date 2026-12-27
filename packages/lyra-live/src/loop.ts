@@ -59,6 +59,8 @@ export interface AgentTurnOptions {
   approveTool?: LiveToolApprovalHandler;
   /** Receives what a tool threw when the model and the browser only see `tool failed`, with the tool's name; errors it throws are ignored. */
   onToolError?(error: unknown, tool: string): void;
+  /** @internal What a call that succeeded returned, right before its `done` event. */
+  onToolOutput?(callId: string, output: unknown): void;
   /** Who counted the usage; defaults to `'provider'`. */
   usageSource?: LiveUsageSource;
   /** Host price function; a finite, non-negative result becomes `done.costUsd`. The package ships no price table. */
@@ -283,6 +285,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         }
       }
     }
+    if (!result.isError) o.onToolOutput?.(call.id, result.output);
     const summary = result.isError && typeof result.output === 'string' ? { summary: result.output.slice(0, MAX_SUMMARY_LENGTH) } : {};
     o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
     return result;

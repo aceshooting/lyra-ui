@@ -8,10 +8,8 @@ import '../../lr-markdown-core.js';
 import { preloadMarkdown, type LyraMarkdown } from '../../lr-markdown.js';
 import type { LyraMarkdownCore } from '../../lr-markdown-core.js';
 import { getKatex } from './katex-loader.js';
-import {
-  setMarkdownRuntimeLoadersForTest,
-  type MarkdownRuntimeBase,
-} from './markdown-base.class.js';
+import type { MarkdownRuntimeBase } from './markdown-base.class.js';
+import { setMarkdownRuntimeLoadersForTest } from './markdown-lazy-modules.js';
 import type { MarkdownProgressiveStats } from './markdown-progressive.js';
 import type { MarkdownDeps } from './markdown-loader.js';
 
@@ -666,5 +664,33 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     // Verify MarkdownRuntimeBase prototype reference stays live.
     const baseCheck: MarkdownRuntimeBase = markEl;
     expect(baseCheck.streaming).to.equal(true);
+  });
+});
+
+describe('requests that wait for Markdown code', () => {
+  afterEach(() => setMarkdownRuntimeLoadersForTest());
+
+  it('shows the text of a new answer, not the former one, until the streaming code has loaded', async () => {
+    const el = await mountCore({ content: '# Former answer' });
+    expect(rootOf(el).textContent).to.contain('Former answer');
+    setMarkdownRuntimeLoadersForTest({ progressive: () => Promise.reject(new Error('unavailable')) });
+    el.streaming = true;
+    el.content = 'New answer';
+    await el.updateComplete;
+    expect(rootOf(el).textContent).to.contain('New answer').and.not.contain('Former');
+  });
+
+  it('does not scroll for a jump that a newer one replaced while its code loaded', async () => {
+    const el = await mountCore({ content: '# One\n\nfirst words\n\nsecond words' });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    setMarkdownRuntimeLoadersForTest({ quote: () => held.then(() => import('./markdown-quote-runtime.js')) });
+    const scrolled: string[] = [];
+    for (const paragraph of rootOf(el).querySelectorAll('p')) paragraph.scrollIntoView = () => { scrolled.push(paragraph.textContent!); };
+    const former = el.scrollToAnchor({ kind: 'text-quote', quote: 'first words' });
+    const newer = el.scrollToAnchor({ kind: 'text-quote', quote: 'second words' });
+    release();
+    expect(await Promise.all([former, newer])).to.deep.equal([false, true]);
+    expect(scrolled).to.deep.equal(['second words']);
   });
 });

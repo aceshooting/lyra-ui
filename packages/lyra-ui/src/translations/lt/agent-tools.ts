@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: '{line} eilutė',
   terminalOutputTruncated: 'Dalis išvesties praleista, nes viršijo dydžio apribojimą.',
   schemaViewerIssueError: 'Klaida:',
-  schemaViewerIssueWarning: 'Įspėjimas:',
-  schemaViewerIssueInfo: 'Pastaba:',
   schemaViewerAnyValue: 'Leidžiama bet kokia reikšmė',
   schemaViewerNoValue: 'Jokia reikšmė neleidžiama',
   schemaViewerDepthLimit: 'Įdėtosios schemos, esančios giliau nei {depth}, nerodomos: {names}',

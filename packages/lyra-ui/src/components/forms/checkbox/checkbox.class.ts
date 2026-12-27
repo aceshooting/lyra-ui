@@ -349,10 +349,14 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
 
   /** Lets an owning group raise the one request for this toggle. `undefined` means no group owns it. */
   private requestFromOwningGroup(proposed: boolean): boolean | undefined {
-    const group = this.closest?.(tag('checkbox-group')) as (HTMLElement & {
-      requestCheckboxToggle?: (checkbox: LyraCheckbox, proposed: boolean) => boolean | undefined;
-    }) | null;
-    return group?.requestCheckboxToggle?.(this, proposed);
+    return this.owningGroup?.requestCheckboxToggle?.(this, proposed);
+  }
+
+  private get owningGroup(): (HTMLElement & {
+    requestCheckboxToggle?: (checkbox: LyraCheckbox, proposed: boolean) => boolean | undefined;
+    commitCheckboxToggle?: (checkbox: LyraCheckbox) => void;
+  }) | null {
+    return this.closest?.(tag('checkbox-group')) ?? null;
   }
 
   /** @internal */
@@ -428,6 +432,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   private toggle(): void {
     if (this.liveDisabled) return;
     const proposed = !this.checked;
+    const requestedValue = this.value;
     const initialDocument = this.ownerDocument;
     const wasConnected = this.isConnected;
     // The veto point sits BEFORE the write, not after it: a host that refuses this toggle (the
@@ -435,10 +440,12 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     // cleared) leaves the control exactly as the user found it, instead of letting it flip and
     // snapping it back a frame later. `requestThenCommit()` also suppresses the commit when a
     // listener resolved the request by writing `checked` itself.
-    const commit = (): void => {
-      // A listener that disabled, detached or adopted the box withdrew the toggle it was asked about.
+    const commit = (grouped = false): void => {
+      // A listener that disabled, detached or adopted the box withdrew the toggle it was asked
+      // about; one that changed its value withdrew the option it was asked about.
       if (
         this.liveDisabled ||
+        this.value !== requestedValue ||
         this.isConnected !== wasConnected ||
         this.ownerDocument !== initialDocument
       ) return;
@@ -449,6 +456,11 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
       this.setInteracted(true);
       this.checked = proposed;
       this.indeterminate = false;
+      // The group reports the change: own events would give a capturing listener outside it two.
+      if (grouped) {
+        this.owningGroup?.commitCheckboxToggle?.(this);
+        return;
+      }
       const detail = { checked: this.checked, value: this.value };
       emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
       emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
@@ -458,7 +470,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     const mark = this.toggleGuard.open();
     const groupAnswer = this.requestFromOwningGroup(proposed);
     if (groupAnswer !== undefined) {
-      if (groupAnswer && !this.toggleGuard.touchedSince(mark)) commit();
+      if (groupAnswer && !this.toggleGuard.touchedSince(mark)) commit(true);
       return;
     }
     requestThenCommit({
@@ -542,6 +554,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
         <span
           class="checkbox-layout"
           part="row"
+          data-lr-control-row
           ?data-disabled=${state(disabled)}
           @click=${this.onClick}
         >

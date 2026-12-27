@@ -1266,6 +1266,38 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     }
   });
 
+  it('follows the operating system in another document whose mode is system', async () => {
+    const host = await fixture<HTMLElement>(html`<div><iframe></iframe></div>`);
+    const frame = host.querySelector('iframe')!;
+    const view = frame.contentWindow!;
+    const doc = frame.contentDocument!;
+    const original = view.matchMedia;
+    const listeners = new Set<() => void>();
+    let dark = false;
+    view.matchMedia = (query: string) => query !== '(prefers-color-scheme: dark)' ? original.call(view, query) : {
+      get matches() { return dark; }, media: query, onchange: null, dispatchEvent: () => true,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    } as unknown as MediaQueryList;
+    doc.documentElement.setAttribute('data-lr-mode', 'system');
+    const panel = document.createElement('lr-style-panel') as LyraStylePanel;
+    panel.layout = 'launcher';
+    panel.axes = 'mode';
+    panel.withoutLanguage = panel.withoutReset = true;
+    doc.body.append(panel);
+    await settled(panel);
+    const button = panel.shadowRoot!.querySelector<HTMLElement>('[part="base"] > lr-icon-button')!;
+    expect(button.getAttribute('label')).to.equal('Dark');
+    for (const [scheme, label] of [[true, 'Light'], [false, 'Dark'], [true, 'Light']] as const) {
+      dark = scheme;
+      for (const listener of [...listeners]) listener();
+      await settled(panel);
+      expect(button.getAttribute('label')).to.equal(label);
+    }
+    button.click();
+    expect(doc.documentElement.getAttribute('data-lr-mode'), 'the first click switches the page').to.equal('light');
+  });
+
   it('watches the scheme only while connected and in its current document', async () => {
     const watch = (view: Window): { listeners: Set<() => void>; dark: boolean; restore: () => void } => {
       const original = view.matchMedia;

@@ -1,3 +1,4 @@
+import { foldCase } from '../../../internal/search-haystack.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
@@ -390,9 +391,9 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
       subtreeSize: draft.subtreeSize,
       start,
       end,
-      nameLower: draft.name.toLowerCase(),
-      categoryLower: draft.category ? draft.category.toLowerCase() : '',
-      detailLower: draft.detail ? draft.detail.toLowerCase() : '',
+      nameLower: foldCase(draft.name),
+      categoryLower: draft.category ? foldCase(draft.category) : '',
+      detailLower: draft.detail ? foldCase(draft.detail) : '',
     };
     frames.push(frame);
 
@@ -467,7 +468,7 @@ export function buildFlameZoomView(
   ancestors.reverse();
   const ancestorSet = new Set<number>(ancestors.slice(0, -1));
 
-  const query = search.trim().toLowerCase();
+  const query = foldCase(search.trim());
   const matches = new Set<number>();
   let matchedFraction = 0;
   let matchCount = 0;

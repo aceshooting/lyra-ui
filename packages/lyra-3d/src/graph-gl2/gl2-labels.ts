@@ -44,7 +44,7 @@ export interface Gl2LabelDrawInput {
   readonly maxBackingAxis?: number | undefined;
 }
 
-/** Bounded LRU text-width cache keyed on `${font}\0${text}` (cap 4096). */
+/** @internal Bounded LRU text-width cache keyed on `${font}\0${text}` (cap 4096). */
 export class Gl2TextWidthCache {
   private readonly cache = new Map<string, number>();
   private readonly maxEntries: number;

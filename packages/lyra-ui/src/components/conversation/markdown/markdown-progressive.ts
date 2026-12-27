@@ -452,7 +452,9 @@ export class MarkdownProgressiveSession {
       this.memo.clear();
       this.lastPreview = undefined;
       this.frozen = false;
-      this.lastLexEnd = this.lastCompleteEnd = -1;
+      // What was scanned of the former source says nothing about this one, even at the same offsets.
+      this.lastLexStart = this.lastLexEnd = this.lastCompleteEnd = -1;
+      this.fenceScan = undefined;
       this.normalized.append(source);
       for (const block of this.blocks) for (const [label, value] of Object.entries(block.definitions)) {
         const ownedLabel = ownText(label);

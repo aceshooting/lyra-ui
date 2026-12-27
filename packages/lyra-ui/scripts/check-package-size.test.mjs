@@ -366,7 +366,11 @@ test('checks the 3D companion archive against its own required files and budget'
     'dist/graph/index.js', 'dist/graph/index.d.ts',
     'dist/points/index.js', 'dist/points/index.d.ts',
     'dist/panorama/index.js', 'dist/panorama/index.d.ts',
-    'dist/model/index.js', 'dist/model/index.d.ts',
+    'dist/model/index.js', 'dist/model/index.d.ts', 'dist/model/model.worker.js',
+    'dist/graph-gl2/index.js', 'dist/graph-gl2/index.d.ts',
+    'dist/graph-layout/index.js', 'dist/graph-layout/index.d.ts',
+    'dist/map/index.js', 'dist/map/index.d.ts',
+    'dist/xr/index.js', 'dist/xr/index.d.ts',
     'dist/graph/layout.worker.js',
   ];
   const contents = {

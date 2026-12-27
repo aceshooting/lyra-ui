@@ -112,31 +112,31 @@ export const styles: CSSResultGroup = [
     activeBackground: activeFill('var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))').cssText,
   })}
 
-  [part='source-toggle'][aria-pressed='true'] {
+  [part='source-toggle'][data-active] {
     --_lr-diagram-toggle-bg: var(--lr-diagram-viewer-toggle-active-bg, var(--lr-color-brand-quiet));
     background: var(--_lr-diagram-toggle-bg);
     border-color: var(--lr-color-brand);
     color: var(--lr-color-text);
   }
 
-  [part='source-toggle'][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])):hover {
+  [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):hover {
     background: ${hoverFill('var(--_lr-diagram-toggle-bg)')};
     border-color: var(--lr-color-brand);
   }
 
-  [part='source-toggle'][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])):active {
+  [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):active {
     background: ${activeFill('var(--_lr-diagram-toggle-bg)')};
     border-color: var(--lr-color-brand);
   }
 
   @media (forced-colors: active) {
-    [part='source-toggle'][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])):hover {
+    [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):hover {
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
     }
 
-    [part='source-toggle'][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])):active {
+    [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):active {
       background: Highlight;
       color: HighlightText;
       border-color: HighlightText;

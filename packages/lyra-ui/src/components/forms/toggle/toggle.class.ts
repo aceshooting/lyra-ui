@@ -399,20 +399,24 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   private onClick = (): void => {
     if (this.effectiveDisabled) return;
     const next = !this.pressed;
+    const requestedValue = this.value;
     const connected = this.isConnected;
     const ownerDocument = this.ownerDocument;
-    const commit = (): void => {
-      // A request listener that disabled, removed or adopted the toggle retired this activation.
-      if (this.effectiveDisabled || this.isConnected !== connected || this.ownerDocument !== ownerDocument) return;
+    const commit = (grouped = false): void => {
+      // A request listener that disabled, removed or adopted the toggle, or changed its value,
+      // retired this activation.
+      if (this.effectiveDisabled || this.value !== requestedValue || this.isConnected !== connected || this.ownerDocument !== ownerDocument) return;
       this.pressed = next;
-      this.emit('lr-change', { pressed: this.pressed, value: this.value });
+      // The group reports the change: an own event would give a capturing listener outside it two.
+      if (grouped) this.owningGroup?.commitToggle?.(this);
+      else this.emit('lr-change', { pressed: this.pressed, value: this.value });
     };
     // An owning group raises the request itself: dispatching here too would give a capture-phase
     // listener outside the group two requests with one name for one activation.
     const mark = this.pressGuard.open();
     const groupAnswer = this.requestFromOwningGroup(next);
     if (groupAnswer !== undefined) {
-      if (groupAnswer && !this.pressGuard.touchedSince(mark)) commit();
+      if (groupAnswer && !this.pressGuard.touchedSince(mark)) commit(true);
       return;
     }
     requestThenCommit({
@@ -427,10 +431,14 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   /** Asks the nearest group rather than `groupLink`: a toggle added in this task is owned before the
    *  group has linked it. `undefined` means no group owns this toggle. */
   private requestFromOwningGroup(pressed: boolean): boolean | undefined {
-    const group = this.closest(tag('toggle-group')) as (HTMLElement & {
-      requestToggle?: (toggle: LyraToggle, pressed: boolean) => boolean | undefined;
-    }) | null;
-    return group?.requestToggle?.(this, pressed);
+    return this.owningGroup?.requestToggle?.(this, pressed);
+  }
+
+  private get owningGroup(): (HTMLElement & {
+    requestToggle?: (toggle: LyraToggle, pressed: boolean) => boolean | undefined;
+    commitToggle?: (toggle: LyraToggle) => void;
+  }) | null {
+    return this.closest(tag('toggle-group'));
   }
 
   private onFocus = (event: FocusEvent): void => {

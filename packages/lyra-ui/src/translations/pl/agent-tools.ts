@@ -74,8 +74,6 @@ const strings: LyraLocaleStrings = {
   terminalHighlightLine: 'Wiersz {line}',
   terminalOutputTruncated: 'Część danych wyjściowych pominięto, ponieważ przekroczyła limit rozmiaru.',
   schemaViewerIssueError: 'Błąd:',
-  schemaViewerIssueWarning: 'Ostrzeżenie:',
-  schemaViewerIssueInfo: 'Uwaga:',
   schemaViewerAnyValue: 'Dozwolona dowolna wartość',
   schemaViewerNoValue: 'Żadna wartość nie jest dozwolona',
   schemaViewerDepthLimit: 'Zagnieżdżone schematy poniżej głębokości {depth} nie są wyświetlane: {names}',

@@ -57,7 +57,7 @@ export const styles: CSSResultGroup = [
       );
       --_lr-locale-picker-listbox-fill: var(
         --lr-locale-picker-listbox-bg,
-        var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))
+        var(--lr-overlay-surface, var(--lr-color-surface-container-high))
       );
     }
     :host([size='2xs']) {
