@@ -1,5 +1,5 @@
 import { createScopedRegistry, supportsScopedRegistries } from '../utilities/scoped-registry.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { createElementFor, missingInScope, ownRegistry, registryForRoot, scopeOf, type LyraDefinitionRoot } from './definition-registry.js';
 
 /** Overrides an element's `getRootNode()` for one test: an own, configurable property shadows
@@ -133,6 +133,54 @@ describe('registryForRoot', () => {
     frame.remove();
     expect(registryForRoot(el) === undefined).to.equal(true);
     expect(registryForRoot(removed) === undefined).to.equal(true);
+  });
+
+  it('finds the scoped registry of another window on a document without a window', function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const view = frame.contentWindow! as Window & typeof globalThis;
+    const scoped = new view.CustomElementRegistry() as CustomElementRegistry & { initialize(root: Node): void };
+    const detached = frame.contentDocument!.implementation.createHTMLDocument('');
+    scoped.initialize(detached);
+    const check = (when: string): void => {
+      expect(registryForRoot(detached) === scoped, `the document ${when}`).to.equal(true);
+      expect(registryForRoot(detached.createElement('div')) === scoped, `an element ${when}`).to.equal(true);
+    };
+    check('with the frame');
+    frame.remove();
+    check('after its removal');
+  });
+
+  it('ignores that registry also for a copy of this module that runs inside the removed frame', async () => {
+    const frame = (await fixture(html`<iframe title="Removed"></iframe>`)) as HTMLIFrameElement;
+    const removed = frame.contentDocument!;
+    const view = frame.contentWindow! as Window & typeof globalThis & { lookup?: typeof registryForRoot };
+    const el = removed.body.appendChild(removed.createElement('div'));
+    const script = removed.createElement('script');
+    script.type = 'module';
+    // Chromium creates the constructor on first use, which must come before the removal.
+    script.textContent = `import { registryForRoot } from ${JSON.stringify(new URL('./definition-registry.ts', import.meta.url).href)};
+      void CustomElementRegistry; window.lookup = registryForRoot;`;
+    removed.head.append(script);
+    await waitUntil(() => view.lookup, 'the module runs in the frame');
+    const lookup = view.lookup!;
+    const registry = view.customElements;
+    expect(lookup(el) === registry, 'before the removal').to.equal(true);
+
+    const parsed = new view.DOMParser().parseFromString('<p></p>', 'text/html');
+    const scoped = supportsScopedRegistries() ? new view.CustomElementRegistry() : undefined;
+    const scopedHost = removed.createElement('div');
+    const scopedRoot = scoped && scopedHost.attachShadow({ mode: 'open', customElementRegistry: scoped } as ShadowRootInit);
+    const detached = removed.implementation.createHTMLDocument('');
+    if (scoped) (scoped as CustomElementRegistry & { initialize(root: Node): void }).initialize(detached);
+    frame.remove();
+    expect(lookup(el) === undefined, 'an element').to.equal(true);
+    expect(lookup(removed) === undefined, 'the document').to.equal(true);
+    expect(lookup(parsed.body) === undefined, 'a parsed document').to.equal(true);
+    if (!scoped) return;
+    expect(lookup(scopedRoot!) === scoped, 'a scoped root').to.equal(true);
+    expect(lookup(detached) === scoped, 'a scoped document without a window').to.equal(true);
   });
 
   it('prefers an element own scoped registry over its containing root registry', async () => {

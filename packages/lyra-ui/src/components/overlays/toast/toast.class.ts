@@ -327,7 +327,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     for (const child of children) {
       if (!isToastRegionEntry(child)) {
         // An item not yet upgraded admits itself once its tag is defined.
-        if (child.localName === tag('toast-item') && this.ownerDocument.defaultView?.customElements.get(child.localName))
+        if (child.localName === tag('toast-item') && ownRegistry(child)?.get(child.localName))
           child.remove();
         continue;
       }

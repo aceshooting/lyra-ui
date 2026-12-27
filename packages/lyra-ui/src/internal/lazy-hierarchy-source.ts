@@ -56,6 +56,17 @@ export interface HierarchySourceRuntimeHost {
   requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
 }
 
+/** What the host renders into. Its registry decides, not the one of the host: a host from a plain
+ *  `CustomElementRegistry` renders global elements. */
+function contentRoot(host: HierarchySourceRuntimeHost): Element | ShadowRoot {
+  return (host as { renderRoot?: Element | ShadowRoot }).renderRoot ?? (host as Partial<Element> as Element);
+}
+
+/** Whether nothing tells yet which registry the content of `host` gets. Its first update asks again. */
+function isUndecided(host: HierarchySourceRuntimeHost): boolean {
+  return !(host as { renderRoot?: unknown }).renderRoot && scopeOf(host as Partial<Element> as Element) !== undefined;
+}
+
 /**
  * One host's access to the shared runtime: synchronous through {@link runtime} once loaded, and a
  * guarded load before that. A load that settles after its binding was invalidated, the host
@@ -83,7 +94,7 @@ export class HierarchySourceRuntimeGate {
    *  The latest request decides at that moment: the host renders when its `bound()` holds, and
    *  `failed` runs when the runtime could not be loaded while it does. */
   request(bound: () => boolean, failed?: () => void): void {
-    if (this.loaded) return;
+    if (this.loaded || isUndecided(this.host)) return;
     this.demand = { bound, failed };
     if (this.loading) return;
     const load = this.ensure(() => this.demand?.bound() ?? false);
@@ -130,7 +141,10 @@ export class HierarchySourceRuntimeGate {
     const owner = host.ownerDocument;
     let runtime: HierarchySourceRuntime;
     try {
-      const root = host as Partial<Element> as Element;
+      // The host may render while the code loads, which registers nothing for a scope.
+      if (isUndecided(host)) await loadHierarchySourceRuntime();
+      if (isUndecided(host)) return undefined;
+      const root = contentRoot(host);
       if (scopeOf(root)) await registerForRoot(root, [tag('virtual-list')], this.registerElements);
       runtime = await loadHierarchySourceRuntime(scopeOf(root) ? undefined : this.registerElements);
     } catch (error) {

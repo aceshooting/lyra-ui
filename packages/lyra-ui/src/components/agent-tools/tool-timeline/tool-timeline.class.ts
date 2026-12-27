@@ -10,6 +10,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sameApprovalArgs } from '../../../internal/approval-args.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { registerForRoot, scopeOf } from '../../../internal/definition-registry.js';
 import { formatTimeOfDay, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { eyeOffIcon } from '../../../internal/icons.js';
@@ -148,6 +149,7 @@ interface CanonicalToolTimelineEntry {
   readonly approved?: boolean;
 }
 
+const SURFACE_TAGS = { result: 'tool-result-view', approval: 'tool-approval-dialog' } as const;
 type ToolSurface = 'result' | 'approval';
 
 const MAX_RENDERED_ENTRIES = 500;
@@ -532,9 +534,11 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   private ensureSurface(kind: ToolSurface, retry = false): void {
     if (!this.isConnected) return;
     const state = this.loadingSurfaces.get(kind);
-    if (state && !(retry && state === 'failed')) return;
+    const name = tag(SURFACE_TAGS[kind]);
+    // A class added to the scope after the failure ends it.
+    if (state && !(state === 'failed' && (retry || scopeOf(this.renderRoot)?.get(name)))) return;
     this.loadingSurfaces.set(kind, 'loading');
-    const load = this.loadSurface(kind).then(() => {
+    const load = registerForRoot(this.renderRoot, [name], () => this.loadSurface(kind)).then(() => {
       this.loadingSurfaces.set(kind, 'ready');
       if (!this.isConnected) return;
       this.requestUpdate();

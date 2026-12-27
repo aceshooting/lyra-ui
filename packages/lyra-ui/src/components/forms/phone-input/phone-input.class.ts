@@ -19,6 +19,7 @@ import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } fr
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabilities.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { scopeOf } from '../../../internal/definition-registry.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
   appearanceConverter,
@@ -715,7 +716,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.flags) void LyraPhoneInput.flagRegistration.load();
+    if (this.flags && !scopeOf(this.renderRoot as ShadowRoot)) void LyraPhoneInput.flagRegistration.load();
     if (
       !this.hasUpdated ||
       changed.has('countries') ||

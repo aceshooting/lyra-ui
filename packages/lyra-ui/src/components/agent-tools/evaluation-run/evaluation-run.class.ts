@@ -11,6 +11,7 @@ import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { forwardApprovalRequests } from '../../../internal/approval-request-scope.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { registerForRoot, scopeOf } from '../../../internal/definition-registry.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AGENT_STATUS_VARIANTS } from '../../../internal/agent-status-variants.js';
@@ -152,6 +153,7 @@ const expandedContentLoaders = {
   toolTrace: () => import('../../lr-tool-timeline.js'),
 };
 type ExpandedContentBranch = keyof typeof expandedContentLoaders;
+const EXPANDED_CONTENT_TAGS = { markdown: 'markdown', code: 'code-block', grounding: 'grounding-summary', toolTrace: 'tool-timeline' } as const;
 
 function readSafeProperty(target: unknown, key: PropertyKey): unknown {
   if (target === null || (typeof target !== 'object' && typeof target !== 'function')) return undefined;
@@ -414,9 +416,17 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   static expandedContentRegistrations = new Map<ExpandedContentBranch, Promise<unknown>>();
 
   private loadExpandedContent(branch: ExpandedContentBranch): void {
-    if (this.observedBranches.has(branch) || this.failedBranches.has(branch)) return;
+    if (this.observedBranches.has(branch)) return;
+    if (this.failedBranches.has(branch)) {
+      // A class added to the scope after the failure ends it.
+      if (!scopeOf(this.renderRoot)?.get(tag(EXPANDED_CONTENT_TAGS[branch]))) return;
+      this.failedBranches = new Set([...this.failedBranches].filter((failed) => failed !== branch));
+    }
     const registrations = LyraEvalRun.expandedContentRegistrations;
-    let request = registrations.get(branch);
+    // A scope brings its own definitions, so the page's shared registration is not for it.
+    let request = scopeOf(this.renderRoot)
+      ? registerForRoot(this.renderRoot, [tag(EXPANDED_CONTENT_TAGS[branch])], expandedContentLoaders[branch])
+      : registrations.get(branch);
     if (!request) {
       request = Promise.resolve().then(() => LyraEvalRun.expandedContentLoader(branch));
       registrations.set(branch, request);

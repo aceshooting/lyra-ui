@@ -26,6 +26,7 @@ import { property, state, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { missingInScope, registerForRoot } from '../../../internal/definition-registry.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -602,11 +603,12 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   }
 
   private async loadOptionalPath(): Promise<void> {
-    await import('../../lr-path-strip.js');
+    await registerForRoot(this.renderRoot, [tag('path-strip')], () => import('../../lr-path-strip.js'));
   }
 
   private async loadOptionalDetails(): Promise<void> {
-    await Promise.all([import('../../lr-entity-card.js'), import('../../lr-neighbor-list.js')]);
+    await registerForRoot(this.renderRoot, [tag('entity-card'), tag('neighbor-list')],
+      () => Promise.all([import('../../lr-entity-card.js'), import('../../lr-neighbor-list.js')]));
   }
 
   private ensureOptionalChildren(): void {
@@ -614,7 +616,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     const details = this.graphSource !== undefined
       ? !!this.sourceController.sourceEntity
       : !!this.selectedNodeId && this.index.nodeById.has(this.selectedNodeId);
-    this.optionalChildren.ensure(path, details, [this.path, this.selectedNodeId]);
+    // A class added to the scope after a failure asks again.
+    const missing = missingInScope(this.renderRoot, [tag('path-strip'), tag('entity-card'), tag('neighbor-list')]).length;
+    this.optionalChildren.ensure(path, details, [this.path, this.selectedNodeId, missing]);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {

@@ -57,3 +57,4 @@
 - `lr-activity-feed`: when a new `renderText`, a new `virtualizeAt` or `requestUpdate()` removes the focused link or button of an entry, focus moves to the header instead of leaving the feed.
 - `lr-message-parts`: Retry and Resume buttons that would have the same accessible name also get their position, such as "(1 of 2)".
 - `lr-number-ticker`: a ticker that starts with `value` equal to `start-value` announces the next change. A `value` that changes together with `restart()` is announced too.
+- `lr-toast` in a scoped registry no longer removes a toast from its markup because the page, but not yet the scope, defines `lr-toast-item`.

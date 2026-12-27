@@ -67,11 +67,13 @@ export function missingInScope(root: LyraDefinitionRoot | null | undefined, name
 }
 
 /** Whether `registry` is the global one of a removed frame. Its document keeps it, but Chromium ignores
- *  `define()` there and `whenDefined()` never settles. A document without a window that was given a
- *  registry has one of this window. */
+ *  `define()` there and `whenDefined()` never settles. A document without a window can also have been
+ *  given a scoped registry, of this window or another. This module can run in the removed frame itself,
+ *  where `isScopedRegistry()` cannot always tell. */
 function isAbandoned(registry: CustomElementRegistry, ownerDocument: Document | null | undefined): boolean {
   if (!ownerDocument || ownerDocument.defaultView) return false;
-  return registry === (ownerDocument as RegistryBearingRoot).customElementRegistry && !(registry instanceof CustomElementRegistry);
+  if (registry !== (ownerDocument as RegistryBearingRoot).customElementRegistry) return false;
+  return registry === globalThis.customElements || (!(registry instanceof CustomElementRegistry) && !isScopedRegistry(registry));
 }
 
 /** Runs `register`, which registers `names` for the page. A scope never gets there: it has them, or

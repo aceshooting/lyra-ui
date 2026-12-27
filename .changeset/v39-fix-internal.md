@@ -57,3 +57,5 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - `lr-input` with `keypad`: a mouse click on the retry button asks for the keypad once instead of twice, and a keypad that is switched on after the formatting code could not load asks for it and announces a failure.
 - A message about an element that could not load is announced also when details open just before it.
 - A part that could not load is requested once instead of twice when it fails, for example in `lr-document-viewer` and `lr-agent-run`.
+- `lr-knowledge-graph-explorer`, `lr-tool-timeline`, `lr-eval-run` and `lr-phone-input` with `flags` take their parts from the scoped registry they are in and no longer register them for the whole page.
+- Code that runs inside a frame no longer takes the registry of that frame for a working one after the frame was removed.
