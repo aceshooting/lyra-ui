@@ -8,14 +8,15 @@ import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/vi
 import {
   PDF_ANNOTATION_LIMITS,
   pdfRectToViewportBox,
-  pdfViewportTransform,
+  pdfPageGeometry,
+  type PdfPageGeometry,
   snapshotPdfFormValues,
   snapshotPdfRect,
   type LyraPdfFormValue,
   type LyraPdfFormValues,
   type LyraPdfRect,
 } from './pdf-annotation-model.js';
-import type { PdfFormField, PdfFormFieldRead, PdfPageGeometry } from './pdf-annotation-runtime.js';
+import type { PdfFormField, PdfFormFieldRead } from './pdf-annotation-runtime.js';
 import type { PdfDocumentApi, PdfPageApi, PdfViewportApi } from './pdf-loader.js';
 import type { PdfLoadState } from './pdf-page-renderer.js';
 
@@ -184,15 +185,9 @@ export class PdfFormsController implements ReactiveController {
 
   prepareAnnotations(pageNumber: number, page: PdfPageApi, doc: PdfDocumentApi, viewport: PdfViewportApi): void {
     this.#mountedPages.set(pageNumber, { page, doc });
-    const geometry = this.#pageGeometries.get(pageNumber);
-    const transform = pdfViewportTransform(viewport);
-    if (
-      !geometry
-      || geometry.width !== viewport.width
-      || geometry.height !== viewport.height
-      || geometry.transform.some((value, index) => value !== transform[index])
-    ) {
-      this.#pageGeometries.set(pageNumber, Object.freeze({ transform, width: viewport.width, height: viewport.height }));
+    const geometry = pdfPageGeometry(viewport, this.#pageGeometries.get(pageNumber));
+    if (geometry !== this.#pageGeometries.get(pageNumber)) {
+      this.#pageGeometries.set(pageNumber, geometry);
       if (this.hooks.annotationRuntime() || (this.#pageLinks.get(pageNumber)?.length ?? 0) > 0) {
         this.hooks.refreshPageRows();
       }

@@ -47,3 +47,16 @@ export function summarizeSceneRender(counts: SceneMemberCounts, markers: SceneDr
   if (drawn === 0) return Object.freeze({ state: 'unavailable', code: code ?? 'engine' });
   return Object.freeze(code === undefined ? { state: 'ready' } : { state: 'partial', code });
 }
+
+/** The words for one scene status, in its panel and in its announcement. */
+export function sceneStatusMessage(
+  view: { localize(key: string): string },
+  status: { readonly state: 'empty' | 'error' | SceneRenderStatus['state']; readonly code?: LyraMapSceneErrorCode },
+): string {
+  if (status.state === 'empty') return view.localize('mapSceneEmpty');
+  if (status.state === 'loading') return view.localize('loading');
+  if (status.state === 'partial') return view.localize('mapScenePartial');
+  if (status.code === 'limit') return view.localize('mapSceneLimit');
+  if (status.code === 'invalid') return view.localize('mapSceneInvalid');
+  return view.localize('mapSceneUnavailable');
+}

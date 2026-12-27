@@ -221,6 +221,22 @@ export function pdfViewportTransform(viewport: { width: number; height: number; 
   return Object.freeze([scale, 0, 0, -scale, 0, height]) as PdfTransform;
 }
 
+/** One rendered page's mapping from PDF user space to its CSS pixel box. */
+export interface PdfPageGeometry {
+  readonly transform: PdfTransform;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The geometry of a viewport, or `known` itself while nothing changed. */
+export function pdfPageGeometry(viewport: Parameters<typeof pdfViewportTransform>[0], known: PdfPageGeometry | undefined): PdfPageGeometry {
+  const { width, height } = viewport;
+  const transform = pdfViewportTransform(viewport);
+  return known?.width === width && known.height === height && known.transform.every((value, index) => value === transform[index])
+    ? known
+    : Object.freeze({ transform, width, height });
+}
+
 export function pdfToViewportPoint(transform: PdfTransform, point: LyraPdfPoint): LyraPdfPoint {
   const [a, b, c, d, e, f] = transform;
   return [a * point[0] + c * point[1] + e, b * point[0] + d * point[1] + f];

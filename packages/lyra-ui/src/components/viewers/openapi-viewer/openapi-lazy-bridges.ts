@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { OpenapiViewContext } from './openapi-context.js';
 import type { SchemaParts } from './openapi-detail.js';
 import type { ExecutionOutcome, OperationExecution } from './openapi-execution.js';
@@ -17,71 +18,23 @@ type OpenapiDetailModule = typeof import('./openapi-detail.js');
 type OpenapiSamplesModule = typeof import('./openapi-samples.js');
 type OpenapiTryItModule = typeof import('./openapi-try-it.js');
 
-const defaultLoaders = {
+const importers = {
   navigation: (): Promise<OpenapiNavigationModule> => import('./openapi-navigation.js'),
   detail: (): Promise<OpenapiDetailModule> => import('./openapi-detail.js'),
   samples: (): Promise<OpenapiSamplesModule> => import('./openapi-samples.js'),
   tryIt: (): Promise<OpenapiTryItModule> => import('./openapi-try-it.js'),
 };
-let loaders = defaultLoaders;
-let navigationModule: OpenapiNavigationModule | undefined;
-let navigationPromise: Promise<OpenapiNavigationModule> | undefined;
-let detailModules: { readonly detail: OpenapiDetailModule; readonly samples: OpenapiSamplesModule } | undefined;
-let detailPromise: Promise<{ readonly detail: OpenapiDetailModule; readonly samples: OpenapiSamplesModule }> | undefined;
-let tryItModule: OpenapiTryItModule | undefined;
-let tryItPromise: Promise<OpenapiTryItModule> | undefined;
+
+const createLoaders = ({ navigation, detail, samples, tryIt }: typeof importers) => ({
+  navigation: mapFeatureLoader(navigation),
+  detail: mapFeatureLoader(() => Promise.all([detail(), samples()])),
+  tryIt: mapFeatureLoader(tryIt),
+});
+let loaders = /* @__PURE__ */ createLoaders(importers);
 
 /** @internal Resets cached lazy modules and optionally overrides dynamic loaders for tests. */
-export function setOpenapiLazyBridgeLoadersForTest(overrides?: Partial<typeof defaultLoaders>): void {
-  navigationModule = undefined;
-  navigationPromise = undefined;
-  detailModules = undefined;
-  detailPromise = undefined;
-  tryItModule = undefined;
-  tryItPromise = undefined;
-  loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
-}
-
-function loadNavigationModule(): Promise<OpenapiNavigationModule> {
-  return (navigationPromise ??= loaders.navigation().then(
-    (mod) => {
-      navigationModule = mod;
-      return mod;
-    },
-    (error: unknown) => {
-      navigationPromise = undefined;
-      throw error;
-    },
-  ));
-}
-
-function loadDetailModules(): Promise<{ readonly detail: OpenapiDetailModule; readonly samples: OpenapiSamplesModule }> {
-  return (detailPromise ??= Promise.all([
-    loaders.detail(),
-    loaders.samples(),
-  ]).then(
-    ([detail, samples]) => {
-      detailModules = { detail, samples };
-      return detailModules;
-    },
-    (error: unknown) => {
-      detailPromise = undefined;
-      throw error;
-    },
-  ));
-}
-
-function loadTryItModule(): Promise<OpenapiTryItModule> {
-  return (tryItPromise ??= loaders.tryIt().then(
-    (mod) => {
-      tryItModule = mod;
-      return mod;
-    },
-    (error: unknown) => {
-      tryItPromise = undefined;
-      throw error;
-    },
-  ));
+export function setOpenapiLazyBridgeLoadersForTest(overrides?: Partial<typeof importers>): void {
+  loaders = createLoaders({ ...importers, ...overrides });
 }
 
 /** Lazy host bridge for `openapi-navigation.ts` (sidebar navigation + scroll spy); loads only when `withNavigation` is set. */
@@ -99,20 +52,21 @@ export class OpenapiNavigationBridge {
 
   #ensureSpy(): OperationScrollSpy | undefined {
     if (this.#spy) return this.#spy;
-    if (!navigationModule) return undefined;
-    this.#spy = new navigationModule.OperationScrollSpy(this.host, this.onActive);
+    const module = loaders.navigation.loaded;
+    if (!module) return undefined;
+    this.#spy = new module.OperationScrollSpy(this.host, this.onActive);
     return this.#spy;
   }
 
   ensureLoaded(): boolean {
-    if (navigationModule) {
+    if (loaders.navigation.loaded) {
       this.failures?.forget('navigation');
       return true;
     }
     if (this.#pending) return false;
-    const work = loadNavigationModule().then(
+    const work = loaders.navigation().then(
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('navigation', true);
         if (!this.host.isConnected) return;
         const spy = this.#ensureSpy()!;
@@ -123,7 +77,7 @@ export class OpenapiNavigationBridge {
         return this.onLoaded();
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('navigation', false);
       },
     );
@@ -154,15 +108,16 @@ export class OpenapiNavigationBridge {
   }
 
   revealCurrentEntry(root: ParentNode): void {
-    navigationModule?.revealCurrentEntry(root);
+    loaders.navigation.loaded?.revealCurrentEntry(root);
   }
 
   render(context: OpenapiViewContext, model: NavigationModel): TemplateResult | typeof nothing {
-    if (!navigationModule) {
+    const module = loaders.navigation.loaded;
+    if (!module) {
       this.ensureLoaded();
       return nothing;
     }
-    return navigationModule.renderNavigation(context, model);
+    return module.renderNavigation(context, model);
   }
 }
 
@@ -196,20 +151,20 @@ export class OpenapiDetailBridge {
   }
 
   ensureLoaded(): boolean {
-    if (detailModules) {
+    if (loaders.detail.loaded) {
       this.failures?.forget('operation');
       return true;
     }
     if (this.#pending) return false;
-    const work = loadDetailModules().then(
+    const work = loaders.detail().then(
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('operation', true);
         if (!this.host.isConnected) return;
         return this.onLoaded();
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('operation', false);
       },
     );
@@ -219,11 +174,12 @@ export class OpenapiDetailBridge {
   }
 
   renderOperation(options: OpenapiOperationRenderOptions): TemplateResult | typeof nothing {
-    if (!detailModules) {
+    const modules = loaders.detail.loaded;
+    if (!modules) {
       this.ensureLoaded();
       return nothing;
     }
-    const { detail: detailMod, samples: samplesMod } = detailModules;
+    const [detailMod, samplesMod] = modules;
     let resolved = this.#resolvedOperations.get(options.item);
     if (!resolved) {
       resolved = detailMod.resolveOperationDetail(options.doc, options.item);
@@ -299,21 +255,21 @@ export class OpenapiTryItBridge {
   get running(): boolean { return this.#execution?.running === true; }
 
   ensureLoaded(): boolean {
-    if (tryItModule) {
+    if (loaders.tryIt.loaded) {
       this.failures?.forget('try-it');
       return true;
     }
     if (this.#pending) return false;
-    const work = loadTryItModule().then(
+    const work = loaders.tryIt().then(
       (mod) => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('try-it', true);
         if (!this.host.isConnected) return;
         this.#ensureExecution(mod);
         return this.onLoaded();
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('try-it', false);
       },
     );
@@ -331,11 +287,11 @@ export class OpenapiTryItBridge {
   }
 
   formatHttpStatus(status: number, locale: string | undefined): string {
-    return tryItModule ? tryItModule.formatHttpStatus(status, locale) : String(status);
+    return loaders.tryIt.loaded?.formatHttpStatus(status, locale) ?? String(status);
   }
 
   async submit(options: OpenapiTryItSubmitOptions): Promise<void> {
-    const mod = tryItModule ?? await loadTryItModule();
+    const mod = loaders.tryIt.loaded ?? await loaders.tryIt();
     const execution = this.#ensureExecution(mod);
     if (execution.running || !options.isCurrent()) return;
     if (!mod.checkJsonFields(options.form, options.invalidJsonMessage)) return;
@@ -359,7 +315,7 @@ export class OpenapiTryItBridge {
   }
 
   saveAnswer(answer: OperationAnswer, ownerDocument: Document): void {
-    tryItModule?.saveAnswer(answer, ownerDocument);
+    loaders.tryIt.loaded?.saveAnswer(answer, ownerDocument);
   }
 
   clearServerTextareaTexts(): void {
@@ -372,13 +328,14 @@ export class OpenapiTryItBridge {
   }
 
   render(context: OpenapiViewContext, model: TryItModel): TemplateResult | typeof nothing {
-    if (!tryItModule) {
+    const module = loaders.tryIt.loaded;
+    if (!module) {
       this.#serverTextareaTexts = [];
       this.ensureLoaded();
       return nothing;
     }
-    this.#ensureExecution(tryItModule);
-    this.#serverTextareaTexts = tryItModule.tryItTextareaTexts(model);
-    return tryItModule.renderTryIt(context, model);
+    this.#ensureExecution(module);
+    this.#serverTextareaTexts = module.tryItTextareaTexts(model);
+    return module.renderTryIt(context, model);
   }
 }

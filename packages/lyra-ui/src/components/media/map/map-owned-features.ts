@@ -8,8 +8,8 @@ import { admitMapImages, MAP_IMAGE_LIMITS, type LyraMapImage } from './map-image
 import type { prepareMapImages, PreparedMapImage } from './map-images.js';
 import type { MapLibreMapCapability } from './map-loader.js';
 import { failMapResources as failed, type MapOwnedFeatureInput } from './map-owned-feature-input.js';
-import { admitMapOverlays, isIdentityGeoJsonData, type MapOwnedOverlaySnapshot } from './map-overlay-admission.js';
-import { MapOwnedResources, type MapOwnedResourcePeer, type MapOwnedSourceChange } from './map-owned-resources.js';
+import { admitMapOverlays, type MapOwnedOverlaySnapshot } from './map-overlay-admission.js';
+import { MapOwnedResources, sameSnapshot, type MapOwnedResourcePeer, type MapOwnedSourceChange } from './map-owned-resources.js';
 import { expandMapStyleOverrides, projectMapStyleOverrides, type LyraMapStyleValue } from './map-style-override-admission.js';
 import type { LyraMapStyleLayer } from './map-interaction-options.js';
 import type { MapStyleOverridePeer, MapStyleOverrides } from './map-style-overrides.js';
@@ -38,18 +38,6 @@ function sameImage(left: LyraMapImage, right: LyraMapImage): boolean {
   return left.id === right.id && left.width === right.width && left.height === right.height &&
     left.pixelRatio === right.pixelRatio && (left.sdf === true) === (right.sdf === true) &&
     (a.kind === 'svg' ? b.kind === 'svg' && a.markup === b.markup : b.kind === 'url' && a.url === b.url);
-}
-
-/** Compare admitted data only; native canvas handles match by identity. */
-function sameSnapshot(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (isIdentityGeoJsonData(left) || isIdentityGeoJsonData(right)) return false;
-  if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length &&
-    left.every((entry, index) => sameSnapshot(entry, right[index]));
-  if (!isPlainDataRecord(left) || !isPlainDataRecord(right)) return false;
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every(key =>
-    Object.hasOwn(right, key) && sameSnapshot(left[key], right[key]));
 }
 
 /**

@@ -55,7 +55,7 @@ function nextRenderRevision(value: number): number | undefined {
   return Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER ? value + 1 : undefined;
 }
 
-function emptyRenderInput(
+export function emptyRenderInput(
   acceptedSceneRevision: number,
   presentationRevision: number,
   viewport: SceneViewportNotice | undefined,

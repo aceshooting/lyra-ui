@@ -35,6 +35,7 @@ import {
   normalizeMapLegendGradient,
   optionalDescriptorValue,
   projectIconPaint,
+  readNumberedStops,
 } from './map-descriptor-values.js';
 
 // On-demand projection for `dataLayers` and `choropleth`. A map that sets neither never loads this
@@ -139,33 +140,9 @@ function normalizedSteps<T>(
   isOutput: (candidate: unknown) => candidate is T,
   clampThreshold: (threshold: number) => number = (threshold) => threshold,
 ): readonly (readonly [number, T])[] {
-  const scanCount = boundedOwnArrayLength(value, MAX_MAP_STEP_STOPS);
-  if (scanCount === undefined) return Object.freeze([]);
-  const usable: [number, T][] = [];
-  for (let index = 0; index < scanCount; index += 1) {
-    const stopDescriptor = getOwnDataDescriptor(value as object, String(index));
-    if (
-      stopDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(stopDescriptor)
-    )
-      continue;
-    const stop = stopDescriptor.value;
-    const stopLength = boundedOwnArrayLength(stop, 2);
-    if (stopLength === undefined || stopLength < 2) continue;
-    const thresholdDescriptor = getOwnDataDescriptor(stop as object, '0');
-    const outputDescriptor = getOwnDataDescriptor(stop as object, '1');
-    if (
-      thresholdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      outputDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(thresholdDescriptor) ||
-      isUnsafeDescriptor(outputDescriptor) ||
-      typeof thresholdDescriptor.value !== 'number' ||
-      !Number.isFinite(thresholdDescriptor.value) ||
-      !isOutput(outputDescriptor.value)
-    )
-      continue;
-    usable.push([clampThreshold(thresholdDescriptor.value), outputDescriptor.value]);
-  }
+  const usable = readNumberedStops(value, MAX_MAP_STEP_STOPS, isOutput);
+  if (!usable) return Object.freeze([]);
+  for (const stop of usable) stop[0] = clampThreshold(stop[0]);
   usable.sort((a, b) => a[0] - b[0]);
   const deduplicated = usable.filter(
     (stop, index) => index === 0 || stop[0] > usable[index - 1]![0],

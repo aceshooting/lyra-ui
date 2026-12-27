@@ -27,6 +27,8 @@ export function isRuntimeArray(value: unknown): value is readonly unknown[] {
   }
 }
 
+const isString = (value: unknown): value is string => typeof value === 'string';
+
 export function boundedOwnArrayLength(value: unknown, limit: number): number | undefined {
   if (!isRuntimeArray(value)) return undefined;
   const length = readOwnArrayLength(value);
@@ -42,6 +44,42 @@ export function isUnsafeDescriptor(
 /** A descriptor's value, or `undefined` when it is missing or unsafe. */
 export const optionalDescriptorValue = ownDataDescriptorValue;
 
+/** The usable `[number, output]` rows of a bounded list, in the order given, or `undefined` for no list. */
+export function readNumberedStops<T>(
+  value: unknown,
+  limit: number,
+  isOutput: (candidate: unknown) => candidate is T,
+): [number, T][] | undefined {
+  const scanCount = boundedOwnArrayLength(value, limit);
+  if (scanCount === undefined) return undefined;
+  const usable: [number, T][] = [];
+  for (let index = 0; index < scanCount; index += 1) {
+    const stopDescriptor = getOwnDataDescriptor(value as object, String(index));
+    if (
+      stopDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      isUnsafeDescriptor(stopDescriptor)
+    )
+      continue;
+    const stop = stopDescriptor.value;
+    const stopLength = boundedOwnArrayLength(stop, 2);
+    if (stopLength === undefined || stopLength < 2) continue;
+    const numberDescriptor = getOwnDataDescriptor(stop as object, '0');
+    const outputDescriptor = getOwnDataDescriptor(stop as object, '1');
+    if (
+      numberDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      outputDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      isUnsafeDescriptor(numberDescriptor) ||
+      isUnsafeDescriptor(outputDescriptor) ||
+      typeof numberDescriptor.value !== 'number' ||
+      !Number.isFinite(numberDescriptor.value) ||
+      !isOutput(outputDescriptor.value)
+    )
+      continue;
+    usable.push([numberDescriptor.value, outputDescriptor.value]);
+  }
+  return usable;
+}
+
 /**
  * Keeps only finite-value stops carrying a color CSS actually accepts, sorted ascending by value
  * and bounded. Returns an empty array when fewer than two usable stops survive: a one-stop
@@ -52,39 +90,12 @@ export function normalizeMapLegendGradient(
   value: unknown,
 ): readonly (readonly [number, string])[] {
   try {
-    const scanCount = boundedOwnArrayLength(value, MAX_MAP_LEGEND_GRADIENT_STOPS);
-    if (scanCount === undefined) return [];
     const usable: (readonly [number, string])[] = [];
-    for (let index = 0; index < scanCount; index += 1) {
-      const stopDescriptor = getOwnDataDescriptor(value as object, String(index));
-      if (
-        stopDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        isUnsafeDescriptor(stopDescriptor)
-      )
-        continue;
-      const stop = stopDescriptor.value;
-      const stopLength = boundedOwnArrayLength(stop, 2);
-      if (stopLength === undefined || stopLength < 2) continue;
-      const valueDescriptor = getOwnDataDescriptor(stop as object, '0');
-      const colorDescriptor = getOwnDataDescriptor(stop as object, '1');
-      if (
-        valueDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        colorDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        isUnsafeDescriptor(valueDescriptor) ||
-        isUnsafeDescriptor(colorDescriptor) ||
-        typeof valueDescriptor.value !== 'number' ||
-        !Number.isFinite(valueDescriptor.value) ||
-        typeof colorDescriptor.value !== 'string'
-      )
-        continue;
-      const color = sanitizeCssColor(colorDescriptor.value);
-      if (!color) continue;
-      usable.push([valueDescriptor.value, color] as const);
+    for (const [number, output] of readNumberedStops(value, MAX_MAP_LEGEND_GRADIENT_STOPS, isString) ?? []) {
+      const color = sanitizeCssColor(output);
+      if (color) usable.push([number, color]);
     }
-    if (usable.length < 2) return [];
-    return Object.freeze(
-      [...usable].sort((a, b) => a[0] - b[0]),
-    ) as readonly (readonly [number, string])[];
+    return usable.length < 2 ? [] : Object.freeze(usable.sort((a, b) => a[0] - b[0]));
   } catch {
     return [];
   }

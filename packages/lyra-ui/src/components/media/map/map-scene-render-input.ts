@@ -1,9 +1,9 @@
 import { isPlainDataRecord, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { SceneSessionStateSnapshot, SceneTargetFact, SceneViewportNotice } from '../../../internal/map-scene-contract.js';
 import type { SceneAcceptedSnapshot, ScenePresentationPhase, SceneRenderInput, SceneRenderMarker, SceneResolvedPresentation, SceneViewportInput } from './map-scene-render-contract.js';
+import { emptyRenderInput } from './map-scene-owner-core.js';
 
 const MAX_MARKERS = 2000;
-const EMPTY_MARKERS: readonly SceneRenderMarker[] = Object.freeze([]);
 
 /** @internal Revision exhaustion is a refusal, never a wrapped or imprecise counter. */
 export function nextSceneRenderRevision(value: number): number | undefined {
@@ -56,21 +56,6 @@ export function snapshotSceneViewport(value: unknown): SceneViewportInput | unde
   } catch { return undefined; }
 }
 
-function allocation(viewport: SceneViewportNotice | undefined): SceneRenderInput['allocation'] {
-  return viewport === undefined ? undefined : Object.freeze({ revision: viewport.allocationRevision,
-    width: viewport.width, height: viewport.height, pixelRatio: viewport.pixelRatio,
-    padding: Object.freeze({ top: viewport.padding.top, right: viewport.padding.right,
-      bottom: viewport.padding.bottom, left: viewport.padding.left }) });
-}
-
-/** Callback-free composition from an owner's already validated scalar snapshots. */
-function emptySceneRenderInput(
-  acceptedSceneRevision: number, presentationRevision: number, viewport: SceneViewportNotice | undefined,
-): SceneRenderInput {
-  return Object.freeze({ acceptedSceneRevision, presentationRevision, allocation: allocation(viewport),
-    reducedMotion: true, markers: EMPTY_MARKERS });
-}
-
 /** Projects existing admitted/registry snapshots; it does not admit source data or read DOM. */
 export function buildSceneRenderInput(options: {
   readonly accepted: SceneAcceptedSnapshot;
@@ -91,10 +76,10 @@ export function buildSceneRenderInput(options: {
       if (!copied || !Number.isSafeInteger(revision) || revision <= 0) return undefined;
       viewport = Object.freeze({ ...copied, allocationRevision: revision });
     }
-    if (phase !== 'resolved') return emptySceneRenderInput(accepted.acceptedSceneRevision, presentationRevision, viewport);
+    if (phase !== 'resolved') return emptyRenderInput(accepted.acceptedSceneRevision, presentationRevision, viewport);
     const objects = accepted.objects.filter(object => object.kind === 'marker');
     if (objects.length === 0 && options.presentation === undefined) {
-      return emptySceneRenderInput(accepted.acceptedSceneRevision, presentationRevision, viewport);
+      return emptyRenderInput(accepted.acceptedSceneRevision, presentationRevision, viewport);
     }
     const presentation = snapshotScenePresentation(options.presentation);
     if (!presentation || presentation.markers.length !== objects.length) return undefined;
@@ -121,7 +106,7 @@ export function buildSceneRenderInput(options: {
         acceptedPositionRevision: target.acceptedPositionRevision, radiusCss: object.radius,
         rgba: Object.freeze([color[0], color[1], color[2], color[3] * object.opacity] as const) }));
     }
-    return Object.freeze({ acceptedSceneRevision: accepted.acceptedSceneRevision, presentationRevision,
-      allocation: allocation(viewport), reducedMotion: presentation.reducedMotion, markers: Object.freeze(markers) });
+    return Object.freeze({ ...emptyRenderInput(accepted.acceptedSceneRevision, presentationRevision, viewport),
+      reducedMotion: presentation.reducedMotion, markers: Object.freeze(markers) });
   } catch { return undefined; }
 }

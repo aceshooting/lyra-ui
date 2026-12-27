@@ -1,7 +1,7 @@
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { KeyedCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { guard } from 'lit/directives/guard.js';
-import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
+import { combineShikiLanguageSources, projectLanguages } from '../../../internal/shiki-language-sources.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
@@ -19,7 +19,8 @@ import { AnnouncementSinkController, Announcer } from '../../../internal/announc
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { advanceViewerSearchIndex, announceSearchResult, viewerSearchDetail } from '../../../internal/viewer-search.js';
-import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { isAsciiLowerSafeLocale, isAsciiText } from '../../../internal/ascii-text.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -88,23 +89,7 @@ const splitLines = (text: string): string[] => (text === '' ? [] : splitTextLine
 const MAX_DIFF_RENDERED_LINES = 10_000;
 const MAX_DIFF_CHARACTERS = 1_000_000;
 const MAX_DIFF_COMPARISONS = 4_000_000;
-const MAX_DIFF_LANGUAGES = 10_000;
-const MAX_DIFF_LANGUAGE_INSPECTIONS = MAX_DIFF_LANGUAGES * 2;
 const DIFF_VIRTUAL_THRESHOLD = 200;
-
-function isAsciiText(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) > 0x7f) return false;
-  }
-  return true;
-}
-
-function isAsciiLowerSafeLocale(locale: string): boolean {
-  const resolved = resolveIntlLocale(locale);
-  const primary = resolved.slice(0, 2).toLowerCase();
-  const third = resolved.charCodeAt(2);
-  return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
-}
 
 type DiffVirtualUnifiedRow =
   | { readonly kind: 'fold'; readonly count: number; readonly key: string }
@@ -162,44 +147,6 @@ function readLineRangeAnchor(
       : start;
   const end = Math.max(start, Math.min(rawEnd, length - 1));
   return { start, end };
-}
-
-/** Copies grammar-map entries through data descriptors so optional loading never invokes a
- * consumer accessor while it discovers the requested language. Grammar values stay opaque. */
-function projectLanguages<Value extends ShikiLanguageSource = ShikiLanguageSource>(value: unknown): Record<string, Value> | undefined {
-  if (value === null || typeof value !== 'object') return undefined;
-  try {
-    if (Array.isArray(value)) return undefined;
-    const projected = Object.create(null) as Record<string, Value>;
-    // Own-name discovery avoids Object.keys()/for-in's implicit enumerable-descriptor probe, so
-    // one hostile Proxy descriptor cannot hide a later valid grammar. Structural reflection and
-    // admitted enumerable grammars have separate limits: opaque/non-enumerable names never spend
-    // an admission slot, while the total descriptor walk remains bounded.
-    const keys = Object.getOwnPropertyNames(value);
-    let inspected = 0;
-    let admitted = 0;
-    for (const key of keys) {
-      if (inspected >= MAX_DIFF_LANGUAGE_INSPECTIONS || admitted >= MAX_DIFF_LANGUAGES) break;
-      inspected += 1;
-      const descriptor = getOwnDataDescriptor(value, key);
-      if (
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        !descriptor.enumerable
-      )
-        continue;
-      Object.defineProperty(projected, key, {
-        value: descriptor.value as Value,
-        enumerable: true,
-        configurable: false,
-        writable: false,
-      });
-      admitted += 1;
-    }
-    return Object.freeze(projected);
-  } catch {
-    return undefined;
-  }
 }
 
 export interface LyraDiffViewEventMap {

@@ -2,10 +2,11 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { adoptMapActionBarStyles } from './map-action-bars.styles.js';
-import type { createMapSceneOwner, SceneOwnerView } from './map-scene-owner.js';
+import type { createMapSceneOwner } from './map-scene-owner.js';
 import type { AdmittedSceneObject } from './map-scene-admission.js';
 import type { LyraMapSceneActivateDetail } from './map-scene-types.js';
 import { mapScenePanelStyles } from './map-scene-panel.styles.js';
+import { sceneStatusMessage } from './map-scene-status.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 interface MapScenePanelOwner {
@@ -13,16 +14,6 @@ interface MapScenePanelOwner {
 }
 
 type SceneSession = Pick<MapServices, 'pointer' | 'view'>;
-
-export function sceneStatusMessage(session: SceneSession, status: NonNullable<SceneOwnerView['status']>): string {
-  const { view } = session;
-  if (status.state === 'empty') return view.localize('mapSceneEmpty');
-  if (status.state === 'loading') return view.localize('loading');
-  if (status.state === 'partial') return view.localize('mapScenePartial');
-  if (status.code === 'limit') return view.localize('mapSceneLimit');
-  if (status.code === 'invalid') return view.localize('mapSceneInvalid');
-  return view.localize('mapSceneUnavailable');
-}
 
 export function renderScenePanel(
   scene: MapScenePanelOwner,
@@ -61,7 +52,7 @@ export function renderScenePanel(
     <button type="button" part="scene-toggle" aria-expanded=${String(session.view.scenePanelOpen)} aria-controls="scene-objects-list"
       ?disabled=${blocked}
       @click=${() => { if (interactionAllowed()) session.view.scenePanelOpen = !session.view.scenePanelOpen; }}>${session.view.localize('mapScene')}</button>
-    ${view.status && view.status.state !== 'ready' ? html`<div part="scene-status">${sceneStatusMessage(session, view.status)}</div>` : nothing}
+    ${view.status && view.status.state !== 'ready' ? html`<div part="scene-status">${sceneStatusMessage(session.view, view.status)}</div>` : nothing}
     <div id="scene-objects-list" ?hidden=${!session.view.scenePanelOpen}>
       <ul part="scene-list">${repeat(objects.slice(page * 100, (page + 1) * 100), object => object.id, object => html`<li>
         ${object.interactive ? html`<button type="button" part="scene-item" data-scene-id=${object.id} ?disabled=${blocked}

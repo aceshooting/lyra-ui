@@ -11,9 +11,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescription } from '../../../internal/host-description.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
-import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { composedContains } from '../../../internal/composed-tree.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { appearanceConverter, requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
@@ -641,20 +639,10 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     this.announcements.adopted();
   }
   private onControlFocus = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
   private onControlBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
   private stopInternalEvent = (event: Event): void => {
     event.stopPropagation();

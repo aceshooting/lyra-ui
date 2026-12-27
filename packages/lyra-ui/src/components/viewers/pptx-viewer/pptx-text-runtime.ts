@@ -7,20 +7,8 @@ import {
   type HighlightHandle,
 } from '../../../internal/text-highlights.js';
 import { buildQuoteAnchor, rangeFromTextQuoteMatch, scopeFromElement, type TextQuoteScope } from '../../../internal/text-quote.js';
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
+import { fragmentTarget, revealElement, revealTextRange } from '../../../internal/text-reveal.js';
 import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
-
-function boundedFragmentTarget(root: Element, id: string): Element | null {
-  if (root.id === id) return root;
-  const walker = root.ownerDocument.createTreeWalker(root, 0x1 /* NodeFilter.SHOW_ELEMENT */);
-  let inspected = 0;
-  while (inspected < TEXT_QUOTE_LIMITS.maxTraversalNodes && walker.nextNode()) {
-    inspected++;
-    const candidate = walker.currentNode as Element;
-    if (candidate.id === id) return candidate;
-  }
-  return null;
-}
 
 export interface PptxTextRuntimeHost extends HTMLElement {
   readonly highlights: readonly LyraHighlight[];
@@ -88,10 +76,9 @@ export class PptxTextRuntime {
 
   applyMountedAnchor(root: Element, anchor: LyraAnchor): boolean {
     if (anchor.kind === 'fragment') {
-      const target = boundedFragmentTarget(root, anchor.id);
-      if (!target) return false;
-      target.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
-      return true;
+      const target = fragmentTarget(root, anchor.id);
+      revealElement(target);
+      return target !== null;
     }
     if (anchor.kind !== 'text-quote') return false;
     if (this.highlightHandle?.clearFlash()) this.discardFallbackNodeCache(root);
@@ -99,10 +86,7 @@ export class PptxTextRuntime {
     const match = index.resolve(anchor, index.createWorkBudget());
     const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
     if (!range) return false;
-    const target = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-      ? range.commonAncestorContainer as Element
-      : range.commonAncestorContainer.parentElement;
-    target?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+    revealTextRange(range);
     // A quote is marked even while no highlight is set.
     this.acquireHandle().flash(range);
     this.discardFallbackNodeCache(root);

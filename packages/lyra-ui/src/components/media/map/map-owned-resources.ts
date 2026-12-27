@@ -60,13 +60,14 @@ const failure = (code: MapOwnedResourceError, rollbackFailed = false): MapOwnedR
 class ResourceFailure extends Error {
   constructor(readonly code: MapOwnedResourceError) { super(code); }
 }
-function equal(left: unknown, right: unknown): boolean {
+/** Compares admitted data only; native canvas handles match by identity. */
+export function sameSnapshot(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (isIdentityGeoJsonData(left) || isIdentityGeoJsonData(right)) return false;
-  if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((entry, index) => equal(entry, right[index]));
+  if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((entry, index) => sameSnapshot(entry, right[index]));
   if (!isPlainDataRecord(left) || !isPlainDataRecord(right)) return false;
   const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && equal(left[key], right[key]));
+  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && sameSnapshot(left[key], right[key]));
 }
 interface LayerMutation { apply(): void; restore(): void; }
 const MUTABLE_LAYER_KEYS = new Set(['paint', 'layout', 'filter', 'minzoom', 'maxzoom']);
@@ -76,12 +77,12 @@ function planLayerUpdate(peer: MapOwnedResourcePeer, previous: LyraMapOverlayLay
   const structural = (layer: LyraMapOverlayLayer['layer']) => Object.fromEntries(
     Object.entries(layer).filter(([key]) => !MUTABLE_LAYER_KEYS.has(key)),
   );
-  if (!equal(structural(previous), structural(next))) return undefined;
+  if (!sameSnapshot(structural(previous), structural(next))) return undefined;
   const id = next.id, mutations: LayerMutation[] = [];
   for (const kind of ['paint', 'layout'] as const) {
     const before = previous[kind] === undefined ? {} : previous[kind], after = next[kind] === undefined ? {} : next[kind];
     if (!isPlainDataRecord(before) || !isPlainDataRecord(after)) return undefined;
-    const names = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(key => !equal(before[key], after[key]));
+    const names = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(key => !sameSnapshot(before[key], after[key]));
     if (!names.length) continue;
     const write = kind === 'paint' ? peer.setPaintProperty : peer.setLayoutProperty;
     if (typeof write !== 'function') return undefined;
@@ -90,13 +91,13 @@ function planLayerUpdate(peer: MapOwnedResourcePeer, previous: LyraMapOverlayLay
       restore: () => { write.call(peer, id, name, Object.hasOwn(before, name) ? before[name] : null); },
     });
   }
-  if (!equal(previous['filter'], next['filter'])) {
+  if (!sameSnapshot(previous['filter'], next['filter'])) {
     const write = peer.setFilter;
     if (typeof write !== 'function') return undefined;
     mutations.push({ apply: () => { write.call(peer, id, next['filter'] ?? null); },
       restore: () => { write.call(peer, id, previous['filter'] ?? null); } });
   }
-  if (!equal(previous['minzoom'], next['minzoom']) || !equal(previous['maxzoom'], next['maxzoom'])) {
+  if (!sameSnapshot(previous['minzoom'], next['minzoom']) || !sameSnapshot(previous['maxzoom'], next['maxzoom'])) {
     const beforeMin = previous['minzoom'] === undefined ? 0 : previous['minzoom'], beforeMax = previous['maxzoom'] === undefined ? 24 : previous['maxzoom'];
     const afterMin = next['minzoom'] === undefined ? 0 : next['minzoom'], afterMax = next['maxzoom'] === undefined ? 24 : next['maxzoom'];
     const write = peer.setLayerZoomRange;
@@ -228,7 +229,7 @@ export class MapOwnedResources {
         guard();
       }
       const changedSources = new Set([...original.sources].filter(([id, entry]) =>
-        this.#interruptedSourceUpdates.has(id) || !equal(entry.source, desired.sources.get(id)?.source)).map(([id]) => id));
+        this.#interruptedSourceUpdates.has(id) || !sameSnapshot(entry.source, desired.sources.get(id)?.source)).map(([id]) => id));
       const sourceUpdates = new Map<string, () => void>();
       for (const id of changedSources) {
         const next = desired.sources.get(id);
@@ -248,7 +249,7 @@ export class MapOwnedResources {
           typeof entry.layer['source'] === 'string' && changedSources.has(entry.layer['source'])) {
           removedLayers.add(id); continue;
         }
-        if (equal(entry.layer, next.layer)) continue;
+        if (sameSnapshot(entry.layer, next.layer)) continue;
         guard(); const update = planLayerUpdate(peer, entry.layer, next.layer); guard();
         if (update) layerUpdates.set(id, update); else removedLayers.add(id);
       }

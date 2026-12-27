@@ -1,6 +1,6 @@
 import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
-import { resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { isAsciiLowerSafeLocale, isAsciiText } from '../../../internal/ascii-text.js';
 import {
   boundedViewerSearchQuery,
   VIEWER_PAINTED_HIGHLIGHT_LIMIT,
@@ -8,20 +8,6 @@ import {
   ViewerSearchWorkBudget,
 } from '../viewer-search-limits.js';
 import { resolvePath, sourcePathKey, type PathResolutionBudget } from './xml-document-parser.js';
-
-function isAsciiText(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) > 0x7f) return false;
-  }
-  return true;
-}
-
-function isAsciiLowerSafeLocale(locale: string): boolean {
-  const resolved = resolveIntlLocale(locale);
-  const primary = resolved.slice(0, 2).toLowerCase();
-  const third = resolved.charCodeAt(2);
-  return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
-}
 
 function budgetIncludesFast(
   budget: ViewerSearchWorkBudget,

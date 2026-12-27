@@ -10,7 +10,7 @@ import type {
 } from '../../../internal/map-custom-layer-attachment.js';
 import { createMapSceneOwnerCore, type SceneOwnerView } from './map-scene-owner-core.js';
 import type { MapSceneRenderController } from './map-scene-render-controller.js';
-import { countSceneMembers, summarizeSceneRender, type SceneDrawOutcome } from './map-scene-status.js';
+import { countSceneMembers, sceneStatusMessage, summarizeSceneRender, type SceneDrawOutcome } from './map-scene-status.js';
 import type { LyraMapScene, LyraMapSceneActivateDetail } from './map-scene-types.js';
 import { loadMapSceneRenderRuntime, loadMapSceneBridge } from './map-feature-loader.js';
 import { activeElementIn } from '../../../internal/active-element.js';
@@ -113,8 +113,8 @@ export class MapGeographicScene {
       if (!host.isConnected || this.geographicSceneOwner !== currentOwner || currentOwner.captureView() !== latest) return;
       // Progress and success are visible state, not interruptions.
       if (!latest.active || status.state === 'loading' || status.state === 'ready') return;
-      if (status.state === 'partial') session.view.announcements.announcePolite(this.#statusMessage(status));
-      else session.view.announcements.announceAssertive(this.#statusMessage(status));
+      if (status.state === 'partial') session.view.announcements.announcePolite(sceneStatusMessage(this.session.view, status));
+      else session.view.announcements.announceAssertive(sceneStatusMessage(this.session.view, status));
     }, 'map-geographic-scene-status');
   }
 
@@ -220,17 +220,6 @@ export class MapGeographicScene {
       },
       release: () => { this.customLayerCallbacks.delete(callbacks); },
     };
-  }
-
-  #statusMessage(status: NonNullable<SceneOwnerView['status']>): string {
-    if (scenePanelModule) return scenePanelModule.sceneStatusMessage(this.session, status);
-    const { view } = this.session;
-    if (status.state === 'empty') return view.localize('mapSceneEmpty');
-    if (status.state === 'loading') return view.localize('loading');
-    if (status.state === 'partial') return view.localize('mapScenePartial');
-    if (status.code === 'limit') return view.localize('mapSceneLimit');
-    if (status.code === 'invalid') return view.localize('mapSceneInvalid');
-    return view.localize('mapSceneUnavailable');
   }
 
   render(): TemplateResult | typeof nothing {

@@ -8,7 +8,7 @@ import {
   type LyraAnchorTargetEventMap,
 } from './anchor-target.js';
 import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from './text-quote.js';
-import { TEXT_QUOTE_LIMITS } from './text-selection.js';
+import { fragmentTarget, revealElement, revealTextRange } from './text-reveal.js';
 import { createTextQuoteIndex, emptyTextQuoteMatches, type TextQuoteIndex } from './text-quote-index.js';
 import {
   acquireHighlightHandle,
@@ -84,17 +84,6 @@ export type { TextViewerTargetHooks };
  *  bounds painting independently of the quote engine's 10,000 retained-match ceiling;
  *  `matchCountExact=false` makes a capped `matchCount` an explicit lower bound. */
 const SEARCH_PAINT_WINDOW = 200;
-function boundedFragmentTarget(root: Element, id: string): Element | null {
-  if (root.id === id) return root;
-  const walker = root.ownerDocument.createTreeWalker(root, 0x1 /* NodeFilter.SHOW_ELEMENT */);
-  let inspected = 0;
-  while (inspected < TEXT_QUOTE_LIMITS.maxTraversalNodes && walker.nextNode()) {
-    inspected++;
-    const candidate = walker.currentNode as Element;
-    if (candidate.id === id) return candidate;
-  }
-  return null;
-}
 /** @internal Source-only overload preserving subclass statics and protected members. */
 export function TextViewerTarget<
   T extends InternalMixinConstructor<LyraElement<LyraTextViewerTargetEventMap>>,
@@ -341,9 +330,9 @@ export function TextViewerTarget(
       const root = this.textContentRoot();
       if (!root) return false;
       if (anchor.kind === 'fragment') {
-        const target = boundedFragmentTarget(root, anchor.id);
+        const target = fragmentTarget(root, anchor.id);
         if (!target || !this.claimForAnchor(this.anchorGeneration)) return false;
-        target.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+        revealElement(target);
         return true;
       }
       if (anchor.kind !== 'text-quote') return false;
@@ -354,10 +343,7 @@ export function TextViewerTarget(
       const match = index.resolve(anchor, index.createWorkBudget());
       const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
       if (!range || !this.claimForAnchor(this.anchorGeneration)) return false;
-      const target = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-        ? range.commonAncestorContainer as Element
-        : range.commonAncestorContainer.parentElement;
-      target?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+      revealTextRange(range);
       this.searchHandle?.flash(range);
       this.discardFallbackNodeCache();
       return true;
@@ -381,12 +367,7 @@ export function TextViewerTarget(
       this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
       this.paintRanges();
       const matchCount = this.searchMatches.length;
-      this.emit('lr-search-change', {
-        query: this.searchQuery,
-        matchCount,
-        matchCountExact: this.searchMatchCountExact,
-        activeIndex: this.searchActiveIndex,
-      });
+      this.emitSearchChange();
       if (!this.isConnected || request !== this.searchRequest) return 0;
       await this.scrollSearchMatch(mark);
       return this.isConnected && request === this.searchRequest ? matchCount : 0;
@@ -434,7 +415,7 @@ export function TextViewerTarget(
       this.searchMatchCountExact = true;
       this.searchActiveIndex = -1;
       this.paintRanges();
-      this.emit('lr-search-change', { query: '', matchCount: 0, matchCountExact: true, activeIndex: -1 });
+      this.emitSearchChange();
     }
 
     private updateSearchRanges(): void {
@@ -450,6 +431,10 @@ export function TextViewerTarget(
 
     private recomputeSearchSynchronouslyIfStale(): boolean {
       this.drainTextMutations();
+      return this.recomputeSearchIfStale();
+    }
+
+    private recomputeSearchIfStale(): boolean {
       if (
         !this.searchQuery ||
         (this.lastSearchGeneration === this.observedContentGeneration &&
@@ -471,18 +456,7 @@ export function TextViewerTarget(
       this.searchRecomputePending = true;
       queueMicrotask(() => {
         this.searchRecomputePending = false;
-        if (!this.isConnected || !this.searchQuery) return;
-        if (
-          this.lastSearchGeneration === this.observedContentGeneration &&
-          this.lastSearchLocale === this.effectiveLocale
-        ) return;
-        const previousIndex = this.searchActiveIndex;
-        this.updateSearchRanges();
-        this.searchActiveIndex = this.searchMatches.length > 0
-          ? Math.min(Math.max(previousIndex, 0), this.searchMatches.length - 1)
-          : -1;
-        this.paintRanges();
-        this.emitSearchChange();
+        if (this.isConnected && this.recomputeSearchIfStale()) this.emitSearchChange();
       });
     }
 
@@ -497,11 +471,7 @@ export function TextViewerTarget(
 
     private async scrollSearchMatch(mark: number): Promise<void> {
       const range = this.activeSearchRange();
-      if (!range || !this.claimFromAnchors(mark)) return;
-      const target = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-        ? range.commonAncestorContainer as Element
-        : range.commonAncestorContainer.parentElement;
-      target?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+      if (range && this.claimFromAnchors(mark)) revealTextRange(range);
     }
 
     private async waitForUpdateOrDisconnect(): Promise<boolean> {

@@ -16,6 +16,7 @@ import type {
 } from '../../../internal/document-anchors.js';
 import type { LyraDocumentPreview } from '../document-preview/document-preview.class.js';
 import type { ShikiLanguageInput } from '../../../internal/shiki/core.js';
+import { projectLanguages } from '../../../internal/shiki-language-sources.js';
 import type { LyraDiffView, LyraDiffViewLayout } from '../../utility/diff-view/diff-view.class.js';
 import type { LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -151,43 +152,6 @@ function projectDocumentCompareVersion(value: unknown): DocumentCompareVersion |
       ...(typeof text === 'string' ? { text } : {}),
       ...(highlights === undefined ? {} : { highlights: snapshotLyraHighlights(highlights) }),
     });
-  } catch {
-    return undefined;
-  }
-}
-
-const MAX_COMPARE_LANGUAGES = 10_000;
-const MAX_COMPARE_LANGUAGE_INSPECTIONS = MAX_COMPARE_LANGUAGES * 2;
-
-function projectDocumentCompareLanguages(
-  value: unknown,
-): Readonly<Record<string, ShikiLanguageInput>> | undefined {
-  if (value === null || typeof value !== 'object') return undefined;
-  try {
-    if (Array.isArray(value)) return undefined;
-    const projected = Object.create(null) as Record<string, ShikiLanguageInput>;
-    const keys = Object.getOwnPropertyNames(value);
-    let inspected = 0;
-    let admitted = 0;
-    for (const key of keys) {
-      if (inspected >= MAX_COMPARE_LANGUAGE_INSPECTIONS || admitted >= MAX_COMPARE_LANGUAGES) break;
-      inspected += 1;
-      const descriptor = getOwnDataDescriptor(value, key);
-      if (
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        !descriptor.enumerable
-      )
-        continue;
-      Object.defineProperty(projected, key, {
-        value: descriptor.value as ShikiLanguageInput,
-        enumerable: true,
-        configurable: false,
-        writable: false,
-      });
-      admitted += 1;
-    }
-    return Object.freeze(projected);
   } catch {
     return undefined;
   }
@@ -349,7 +313,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
    *  Own enumerable data entries are copied at assignment so hostile or revoked proxies cannot
    *  throw during rendering. */
   @property({ attribute: false, noAccessor: true })
-  @snapshotOptionalProperty(projectDocumentCompareLanguages)
+  @snapshotOptionalProperty(projectLanguages<ShikiLanguageInput>)
   languages?: Readonly<Record<string, ShikiLanguageInput>>;
 
   /** Stops scrolling one `view="side-by-side"` pane from proportionally scrolling the other. See

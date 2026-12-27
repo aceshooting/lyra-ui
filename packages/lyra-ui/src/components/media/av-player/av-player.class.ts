@@ -48,9 +48,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { composedContains } from '../../../internal/composed-tree.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
-import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { styles } from './av-player.styles.js';
@@ -673,21 +671,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   private onMediaFocus = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
 
   private onMediaBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
 
   /** Live playback position: the media element's own `currentTime` once mounted, else the last

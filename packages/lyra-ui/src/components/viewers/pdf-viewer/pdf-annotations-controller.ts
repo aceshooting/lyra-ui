@@ -27,8 +27,9 @@ import {
   type LyraPdfAnnotationTool,
   type LyraPdfPoint,
   type LyraPdfRect,
+  type PdfPageGeometry,
 } from './pdf-annotation-model.js';
-import type { PdfDrawingController, PdfPageGeometry } from './pdf-annotation-runtime.js';
+import type { PdfDrawingController } from './pdf-annotation-runtime.js';
 import type { PdfLoadState } from './pdf-page-renderer.js';
 
 /** What produced an annotation request: a user gesture, `undo()` or `redo()`. */

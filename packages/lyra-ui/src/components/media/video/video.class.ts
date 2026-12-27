@@ -50,9 +50,7 @@ import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { composedContains } from '../../../internal/composed-tree.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { discardBody, readResponseText, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
@@ -651,21 +649,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private onControlFocus = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
 
   private onControlBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+    relayFocusEvent(this, event);
   };
 
   override connectedCallback(): void {

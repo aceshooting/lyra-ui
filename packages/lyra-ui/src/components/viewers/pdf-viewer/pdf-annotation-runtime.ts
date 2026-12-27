@@ -28,15 +28,8 @@ import {
   type LyraPdfFormValues,
   type LyraPdfPoint,
   type LyraPdfRect,
-  type PdfTransform,
+  type PdfPageGeometry,
 } from './pdf-annotation-model.js';
-
-/** One rendered page's mapping from PDF user space to its CSS pixel box. */
-export interface PdfPageGeometry {
-  readonly transform: PdfTransform;
-  readonly width: number;
-  readonly height: number;
-}
 
 /** CSS for a layer box that sits exactly over the page canvas (the canvas is centred in its row). */
 function layerBox(geometry: PdfPageGeometry): Readonly<Record<string, string>> {

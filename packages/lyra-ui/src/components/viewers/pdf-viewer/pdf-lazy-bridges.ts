@@ -2,17 +2,19 @@ import { nothing, type TemplateResult } from 'lit';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
 import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { ViewerSearchState } from '../../../internal/viewer-search.js';
 import type { HighlightLayerItem, LyraHighlightLayer } from '../highlight-layer/highlight-layer.class.js';
 import {
-  pdfViewportTransform,
+  pdfPageGeometry,
+  type PdfPageGeometry,
   snapshotPdfAnnotations,
   snapshotPdfFormValues,
   type LyraPdfAnnotation,
   type LyraPdfFormValues,
   type LyraPdfRect,
 } from './pdf-annotation-model.js';
-import type { PdfDrawingController, PdfPageGeometry } from './pdf-annotation-runtime.js';
+import type { PdfDrawingController } from './pdf-annotation-runtime.js';
 import type {
   PdfAnnotationRuntime,
   PdfAnnotationsController,
@@ -28,10 +30,6 @@ import type { PdfPageText } from './pdf-page-text.js';
 import type { PdfSearch, PdfSearchMatch } from './pdf-search.js';
 import { PdfPageRefs } from './pdf-page-refs.js';
 
-type PdfSearchModules = {
-  readonly text: typeof import('./pdf-page-text.js');
-  readonly search: typeof import('./pdf-search.js');
-};
 type PdfFormsModule = typeof import('./pdf-forms-controller.js');
 type PdfAnnotationsModule = typeof import('./pdf-annotations-controller.js');
 
@@ -39,71 +37,23 @@ const EMPTY_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
 const EMPTY_FORM_VALUES: LyraPdfFormValues = Object.freeze(Object.create(null) as Record<string, never>);
 const EMPTY_HIGHLIGHT_MAP = new Map<number, HighlightLayerItem[]>();
 
-const defaultLoaders = {
+const importers = {
   text: (): Promise<typeof import('./pdf-page-text.js')> => import('./pdf-page-text.js'),
   search: (): Promise<typeof import('./pdf-search.js')> => import('./pdf-search.js'),
   forms: (): Promise<PdfFormsModule> => import('./pdf-forms-controller.js'),
   annotations: (): Promise<PdfAnnotationsModule> => import('./pdf-annotations-controller.js'),
 };
-let loaders = defaultLoaders;
-let searchModules: PdfSearchModules | undefined;
-let searchModulesPromise: Promise<PdfSearchModules> | undefined;
-let formsModule: PdfFormsModule | undefined;
-let formsModulePromise: Promise<PdfFormsModule> | undefined;
-let annotationsModule: PdfAnnotationsModule | undefined;
-let annotationsModulePromise: Promise<PdfAnnotationsModule> | undefined;
+
+const createLoaders = ({ text, search, forms, annotations }: typeof importers) => ({
+  search: mapFeatureLoader(() => Promise.all([text(), search()])),
+  forms: mapFeatureLoader(forms),
+  annotations: mapFeatureLoader(annotations),
+});
+let loaders = /* @__PURE__ */ createLoaders(importers);
 
 /** @internal Resets cached lazy modules and optionally overrides dynamic loaders for tests. */
-export function setPdfLazyBridgeLoadersForTest(overrides?: Partial<typeof defaultLoaders>): void {
-  searchModules = undefined;
-  searchModulesPromise = undefined;
-  formsModule = undefined;
-  formsModulePromise = undefined;
-  annotationsModule = undefined;
-  annotationsModulePromise = undefined;
-  loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
-}
-
-function loadPdfSearchModules(): Promise<PdfSearchModules> {
-  return (searchModulesPromise ??= Promise.all([
-    loaders.text(),
-    loaders.search(),
-  ]).then(
-    ([text, search]) => {
-      searchModules = { text, search };
-      return searchModules;
-    },
-    (error: unknown) => {
-      searchModulesPromise = undefined;
-      throw error;
-    },
-  ));
-}
-
-function loadPdfFormsModule(): Promise<PdfFormsModule> {
-  return (formsModulePromise ??= loaders.forms().then(
-    (mod) => {
-      formsModule = mod;
-      return mod;
-    },
-    (error: unknown) => {
-      formsModulePromise = undefined;
-      throw error;
-    },
-  ));
-}
-
-function loadPdfAnnotationsModule(): Promise<PdfAnnotationsModule> {
-  return (annotationsModulePromise ??= loaders.annotations().then(
-    (mod) => {
-      annotationsModule = mod;
-      return mod;
-    },
-    (error: unknown) => {
-      annotationsModulePromise = undefined;
-      throw error;
-    },
-  ));
+export function setPdfLazyBridgeLoadersForTest(overrides?: Partial<typeof importers>): void {
+  loaders = createLoaders({ ...importers, ...overrides });
 }
 
 export interface PdfSearchBridgeHost extends HTMLElement {
@@ -135,9 +85,10 @@ export class PdfSearchBridge {
 
   #attachSync(): { readonly text: PdfPageText; readonly search: PdfSearch } | undefined {
     if (this.#text && this.#search) return { text: this.#text, search: this.#search };
-    if (!searchModules) return undefined;
-    const text = new searchModules.text.PdfPageText(this.host, this.pages);
-    const search = new searchModules.search.PdfSearch(this.host, this.pages, text, this.state, this.navigate);
+    const modules = loaders.search.loaded;
+    if (!modules) return undefined;
+    const text = new modules[0].PdfPageText(this.host, this.pages);
+    const search = new modules[1].PdfSearch(this.host, this.pages, text, this.state, this.navigate);
     this.#text = text;
     this.#search = search;
     // Another viewer may have loaded the module after this one failed to; the same holds below.
@@ -153,9 +104,9 @@ export class PdfSearchBridge {
     if (this.#attachSync()) return Promise.resolve();
     if (requested) this.#requested = true;
     if (this.#pending) return this.#pending;
-    const work = loadPdfSearchModules().then(
+    const work = loaders.search().then(
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.#settle(true);
         const attached = this.#attachSync()!;
         if (this.host.isConnected && this.host.highlights.length > 0) {
@@ -163,7 +114,7 @@ export class PdfSearchBridge {
         }
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.#settle(false);
       },
     );
@@ -384,8 +335,9 @@ export class PdfFormsBridge {
 
   #attachSync(): PdfFormsController | undefined {
     if (this.#controller) return this.#controller;
-    if (!formsModule) return undefined;
-    const controller = new formsModule.PdfFormsController(this.host, this.hooks);
+    const module = loaders.forms.loaded;
+    if (!module) return undefined;
+    const controller = new module.PdfFormsController(this.host, this.hooks);
     controller.syncInitialState({
       formValues: this.#formValues,
       source: this.#formValuesSource,
@@ -401,9 +353,9 @@ export class PdfFormsBridge {
 
   ensureLoaded(): void {
     if (this.#attachSync() || this.#pending) return;
-    const work = loadPdfFormsModule().then(
+    const work = loaders.forms().then(
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('forms', true);
         const pages = [...this.#mountedPages.keys()];
         this.#attachSync();
@@ -414,7 +366,7 @@ export class PdfFormsBridge {
         }
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('forms', false);
       },
     );
@@ -471,15 +423,9 @@ export class PdfFormsBridge {
       return;
     }
     this.#mountedPages.set(pageNumber, { page, doc });
-    const geometry = this.#pageGeometries.get(pageNumber);
-    const transform = pdfViewportTransform(viewport);
-    if (
-      !geometry
-      || geometry.width !== viewport.width
-      || geometry.height !== viewport.height
-      || geometry.transform.some((value, index) => value !== transform[index])
-    ) {
-      this.#pageGeometries.set(pageNumber, Object.freeze({ transform, width: viewport.width, height: viewport.height }));
+    const geometry = pdfPageGeometry(viewport, this.#pageGeometries.get(pageNumber));
+    if (geometry !== this.#pageGeometries.get(pageNumber)) {
+      this.#pageGeometries.set(pageNumber, geometry);
       if (this.hooks.annotationRuntime()) this.hooks.refreshPageRows();
     }
     if (this.host.forms || (this.host.links !== 'off' && typeof page.getAnnotations === 'function')) {
@@ -546,8 +492,9 @@ export class PdfAnnotationsBridge {
 
   #attachSync(): PdfAnnotationsController | undefined {
     if (this.#controller) return this.#controller;
-    if (!annotationsModule) return undefined;
-    const controller = new annotationsModule.PdfAnnotationsController(this.host, this.hooks);
+    const module = loaders.annotations.loaded;
+    if (!module) return undefined;
+    const controller = new module.PdfAnnotationsController(this.host, this.hooks);
     controller.syncInitialState({
       annotations: this.#annotations,
       source: this.#annotationsSource,
@@ -580,9 +527,9 @@ export class PdfAnnotationsBridge {
       return;
     }
     if (this.#pending) return;
-    const work = loadPdfAnnotationsModule().then(
+    const work = loaders.annotations().then(
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('annotations', true);
         const hadAnnotationsChanged = this.#pendingAnnotationsChanged;
         this.#pendingAnnotationsChanged = false;
@@ -595,7 +542,7 @@ export class PdfAnnotationsBridge {
         }
       },
       () => {
-        if (this.#pending === work) this.#pending = undefined;
+        this.#pending = undefined;
         this.failures?.settle('annotations', false);
       },
     );

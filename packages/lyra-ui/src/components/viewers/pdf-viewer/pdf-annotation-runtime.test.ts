@@ -2,9 +2,9 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { render } from 'lit';
 import {
   hitTestAnnotations, PdfDrawingController, readPdfFormFields, renderAnnotationLayer, renderFormLayer, selectionBoxes,
-  type PdfDrawingHost, type PdfPageGeometry,
+  type PdfDrawingHost,
 } from './pdf-annotation-runtime.js';
-import { PDF_ANNOTATION_LIMITS, type LyraPdfAnnotation, type LyraPdfAnnotationTool, type LyraPdfFormValue } from './pdf-annotation-model.js';
+import { PDF_ANNOTATION_LIMITS, type LyraPdfAnnotation, type LyraPdfAnnotationTool, type LyraPdfFormValue, type PdfPageGeometry } from './pdf-annotation-model.js';
 
 // An unrotated 200×100 page at scale 1: PDF y grows upwards, viewport y downwards.
 const geometry: PdfPageGeometry = { width: 200, height: 100, transform: [1, 0, 0, -1, 0, 100] };
