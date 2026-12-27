@@ -356,18 +356,34 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   // built-in commit runs; the guard records that it wrote at all.
   private readonly selectGuard = new VetoWriteGuard();
 
+  private readingAttribute = false;
+  /** @internal Whether the last write to `checked` came from the attribute. */
+  checkedByAttribute = false;
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    this.readingAttribute = name === 'checked';
+    try {
+      super.attributeChangedCallback(name, old, value);
+    } finally {
+      this.readingAttribute = false;
+    }
+  }
+
   /** A write that changes nothing is not a state change (and never notifies the group). */
   protected override acceptsCheckedWrite(previous: boolean, next: boolean): boolean {
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.selectGuard);
+    this.checkedByAttribute = this.readingAttribute;
     return previous !== next;
   }
 
   protected override checkedWritten(previous: boolean): void {
-    void previous;
     if (!this.isConnected) return;
     const group = this.group();
-    if (group) group.radioCheckedChanged?.(this);
+    if (group) {
+      // Unchanged when the group kept its own selection over this radio.
+      if (this.checked !== previous) group.radioCheckedChanged?.(this);
+    }
     else if (!uncheckingStandalonePeers) this.syncStandaloneRadios();
   }
 
