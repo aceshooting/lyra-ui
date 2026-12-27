@@ -342,7 +342,7 @@ export class FlowEditing {
         if (event.type === 'pointerup') this.onConnectPointerUp(event);
         else this.cancelConnect();
       }, {
-        capture: true,
+        capture: 'end',
         lostCapture: true,
         extra: {
           pointermove: this.#moveConnect,

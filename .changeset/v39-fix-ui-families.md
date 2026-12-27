@@ -47,6 +47,7 @@
 - Lingala: the messages for a cleared selection in `lr-action-bar`, `lr-flow-canvas` and `lr-tree-select` use the same word for the selection as the button that clears it.
 - `lr-dashboard-grid`: a cell no longer follows the pointer after the mouse button was released over content that stops the release event.
 - `lr-responsive-panel`: a server-rendered panel that gets wider while it hydrates no longer stays modal.
-- `lr-tab-group`: when a listener removes a link tab while it is being selected, its link is not followed.
-- `lr-flow-canvas`: a node or connection drag ends when the content of a node stops the release event, or when the mouse moves with no button pressed.
+- `lr-tab-group`: when a listener, also one of `lr-activate`, removes, hides, disables or deselects a link tab while it is being selected, its link is not followed.
+- `lr-flow-canvas`: a pan, node drag or connection drag ends when the content of a node stops the release event, or when the mouse moves with no button pressed.
+- `lr-dashboard-grid`: a cell press or resize that does not hold the pointer ends when the window loses focus.
 - Rows with a `NaN` key keep their elements when the list around them renders again.

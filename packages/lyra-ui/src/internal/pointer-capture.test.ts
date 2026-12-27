@@ -103,6 +103,22 @@ describe('listenUntilPointerEnd', () => {
     expect(calls).to.deep.equal(['pointerup', 'pointercancel', 'lostpointercapture']);
     expect(moves).to.deep.equal(['pointermove']);
   });
+
+  it('sees a stopped end but leaves a stopped move to its content when only the end is captured', async () => {
+    const content = await fixture<HTMLElement>(html`<div></div>`);
+    const seen: string[] = [];
+    const record = (event: Event): void => { seen.push(event.type); };
+    const types = ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'];
+    for (const type of types) content.addEventListener(type, (event) => event.stopPropagation());
+    const release = listenUntilPointerEnd(window, record, { capture: 'end', lostCapture: true, extra: { pointermove: record } });
+    const send = (): void => { for (const type of types) content.dispatchEvent(new Event(type, { bubbles: true, composed: true })); };
+    send();
+    window.dispatchEvent(new Event('pointermove'));
+    release();
+    send();
+    window.dispatchEvent(new Event('pointermove'));
+    expect(seen).to.deep.equal(['pointerup', 'pointercancel', 'lostpointercapture', 'pointermove']);
+  });
 });
 
 it('keeps one gesture suppressed after another one is disposed or consumed', async () => {

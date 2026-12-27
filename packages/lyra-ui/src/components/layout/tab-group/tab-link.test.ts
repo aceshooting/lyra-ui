@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraTabGroup } from '../../lr-tab-group.js';
+import type { LyraTab } from '../../lr-tab.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 
@@ -167,4 +168,36 @@ it('does not follow the link of a tab that a listener removed during the selecti
   group.addEventListener('lr-tab-hide', () => group.querySelector('lr-tab[panel="b"]')!.remove(), { once: true });
   expect(click().defaultPrevented).to.equal(true);
   expect(activated).to.deep.equal([]);
+});
+
+describe('an lr-activate listener that takes the link tab away', () => {
+  const mountLinks = (): Promise<LyraTabGroup> => fixture<LyraTabGroup>(html`<lr-tab-group>
+    <lr-tab panel="a">A</lr-tab><lr-tab panel="b" href="#taken-tab">B</lr-tab>
+    <div slot="a">A</div><div slot="b">B</div></lr-tab-group>`);
+  const control = (group: LyraTabGroup, slot: string): HTMLElement =>
+    group.shadowRoot!.querySelector<HTMLElement>(`[part~="tab"][data-slot="${slot}"]`)!;
+  const changes: Record<string, (group: LyraTabGroup, tab: LyraTab) => void> = {
+    removes: (_group, tab) => tab.remove(),
+    hides: (_group, tab) => { tab.hidden = true; },
+    disables: (_group, tab) => { tab.disabled = true; },
+    deselects: (group) => { group.active = 'a'; },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    it(`does not follow or focus a tab it ${name}`, async () => {
+      for (const selected of [false, true]) {
+        const group = await mountLinks();
+        if (selected) group.show('b');
+        await group.updateComplete;
+        group.addEventListener('lr-activate', () => change(group, group.querySelector<LyraTab>('lr-tab[panel="b"]')!), { once: true });
+        const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+        control(group, 'b').dispatchEvent(click);
+        expect(click.defaultPrevented, `selected before: ${selected}`).to.equal(true);
+      }
+      const group = await mountLinks();
+      control(group, 'a').focus();
+      group.addEventListener('lr-activate', () => change(group, group.querySelector<LyraTab>('lr-tab[panel="b"]')!), { once: true });
+      control(group, 'a').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+      expect((group.shadowRoot!.activeElement as HTMLElement | null)?.dataset['slot']).to.equal('a');
+    });
+  }
 });

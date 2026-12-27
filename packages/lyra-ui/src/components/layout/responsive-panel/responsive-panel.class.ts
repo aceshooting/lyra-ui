@@ -506,7 +506,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   private onBreakpointUnitChange(): void {
     if (this.mode !== 'auto') return;
     this.allocationFrame.schedule(() => {
-      this.updateBrowserDerivedState(() => this.applyMeasuredInlineSize(this.allocationInlineSize ?? this.offsetWidth));
+      // Zero is the size of a hidden panel, which may be shown again by now.
+      this.updateBrowserDerivedState(() => this.applyMeasuredInlineSize(this.allocationInlineSize || this.offsetWidth));
     });
   }
 

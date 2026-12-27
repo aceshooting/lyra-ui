@@ -54,3 +54,19 @@ it('drops a measurement that a newer one replaced while hydration held it back',
   await el.updateComplete;
   expect(el.effectiveMode).to.equal('inline');
 });
+
+it('measures a panel that is shown again before its new size is reported', async () => {
+  const wrapper = await mount('400px');
+  const el = panel(wrapper);
+  el.style.width = '320px';
+  await waitUntil(() => el.effectiveMode === 'overlay', 'the narrow panel is an overlay');
+  const internals = el as unknown as { allocationInlineSize?: number; onBreakpointUnitChange(): void };
+  wrapper.style.display = 'none';
+  await waitUntil(() => internals.allocationInlineSize === 0, 'the hidden size arrives');
+  el.style.width = '600px';
+  wrapper.style.display = '';
+  internals.onBreakpointUnitChange();
+  // Runs after the scheduled measurement and before the observer of the same frame.
+  const mode = await new Promise<string>((resolve) => { requestAnimationFrame(() => resolve(el.effectiveMode)); });
+  expect(mode).to.equal('inline');
+});

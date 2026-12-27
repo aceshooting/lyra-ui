@@ -688,6 +688,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return this.active === tab.slotName && this.isLiveTab(tab);
   }
 
+  /** Whether `tab` is still the selected tab a user can reach, after listeners have run. */
+  private isActivatable(tab: TabDef): boolean {
+    return this.projection.isNavigable(tab) && this.isCurrentTab(tab);
+  }
+
   /** Activates `tab` (no-op for a disabled or inert tab or one that's already active), emitting
    *  `lr-tab-hide` for the outgoing tab before `lr-tab-show` for the incoming one, so a listener
    *  that tears down the old panel always runs before the one that builds the new one. */
@@ -721,7 +726,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       if (request.defaultPrevented || this.active !== tab.slotName) return false;
     }
     // A listener may have removed the tab since: its click must not follow its link either.
-    if (!this.projection.isNavigable(tab) || !this.isCurrentTab(tab)) return false;
+    if (!this.isActivatable(tab)) return false;
     this.emit('lr-activate', { value: tab.slotName });
     return true;
   }
@@ -920,7 +925,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.focusOnly(target);
       return;
     }
-    if (this.activateTab(target)) this.focusTabButton(target.slotName);
+    if (this.activateTab(target) && this.isActivatable(target)) this.focusTabButton(target.slotName);
   };
 
   private tabId(slotName: string): string {
@@ -947,9 +952,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       return;
     }
     if (tab.href && isModifiedLinkClick(event)) return;
-    if (!this.activateTab(tab)) event.preventDefault();
+    const activated = this.activateTab(tab);
+    // An `lr-activate` listener can still remove, disable or deselect the tab. The menu or drawer
+    // closes all the same, but the link is not followed.
+    if (!activated || !this.isActivatable(tab)) event.preventDefault();
+    if (!activated) return;
     // Focus returns to More only from the menu itself: a selection listener may have moved it on.
-    else if (inMenu) {
+    if (inMenu) {
       this.overflowController.closeOverflow(
         !!this.overflowController.menuPanel()?.contains(shadowFocusTarget(this)),
       );

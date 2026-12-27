@@ -5,7 +5,7 @@ import { isRtl } from '../../../internal/rtl.js';
 import { isNativeTopLayerElement } from '../../../internal/fixed-containing-block.js';
 import { wheelPanDelta, wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { capturePointer, isReleasedMouse, releasePointer } from '../../../internal/pointer-capture.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { clamp, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import type { LyraSourceBounds } from '../../../data-sources.js';
@@ -289,7 +289,7 @@ export class FlowViewport {
     const captured = capture && capturePointer(target, pointerId);
     return this.view && listenUntilPointerEnd(this.view, onEnd, {
       // Slotted content may stop the release from bubbling.
-      capture: true,
+      capture: 'end',
       lostCapture: true,
       extra: { pointermove: onMove, ...(captured ? {} : { blur: this.#onUncapturedBlur }) },
     });
@@ -327,7 +327,7 @@ export class FlowViewport {
     const e = event as PointerEvent;
     const drag = this.#pan;
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (this.#panLocked) {
+    if (this.#panLocked || isReleasedMouse(e)) {
       this.endPan(true);
       return;
     }

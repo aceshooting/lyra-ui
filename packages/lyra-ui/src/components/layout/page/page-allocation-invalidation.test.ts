@@ -158,3 +158,19 @@ it('releases document font measurements when the breakpoint changes or the page 
   page.remove();
   expect(owners.map((element) => element.children.length)).to.deep.equal(childCounts);
 });
+
+it('measures a page that is shown again before its new size is reported', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <lr-page mobile-breakpoint="400px" style="inline-size: 320px">Content</lr-page></div>`);
+  const page = wrapper.querySelector<LyraPage>('lr-page')!;
+  await waitUntil(() => page.view === 'mobile', 'the narrow page is mobile');
+  const internals = page as unknown as { allocationInlineSize?: number; onBreakpointUnitChange(): void };
+  wrapper.style.display = 'none';
+  await waitUntil(() => internals.allocationInlineSize === 0, 'the hidden size arrives');
+  page.style.inlineSize = '600px';
+  wrapper.style.display = '';
+  internals.onBreakpointUnitChange();
+  // Runs after the scheduled measurement and before the observer of the same frame.
+  const view = await new Promise<string>((resolve) => { requestAnimationFrame(() => resolve(page.view)); });
+  expect(view).to.equal('desktop');
+});

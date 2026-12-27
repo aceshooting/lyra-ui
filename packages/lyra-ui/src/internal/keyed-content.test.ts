@@ -39,6 +39,16 @@ describe('keyedContent', () => {
     expect(host.querySelector('p') === first).to.equal(true);
   });
 
+  it('keeps the elements when a zero key changes its sign', () => {
+    const show = (key: number) => render(html`${keyedContent(key, html`<p>row</p>`)}`, host);
+    show(0);
+    const first = host.querySelector('p')!;
+    show(-0);
+    expect(host.querySelector('p') === first).to.equal(true);
+    show(1);
+    expect(host.querySelector('p') === first).to.equal(false);
+  });
+
   it('tells refs and async directives of the old content that it is gone, once', () => {
     const refs = new Map(['a', 'b'].map(key => [key, (element?: Element) => { log.push(`${key} ${element ? 'set' : 'unset'}`); }]));
     const show = (key: string) => render(html`${keyedContent(key, html`<p ${ref(refs.get(key))}>${tracked(key)}</p>`)}`, host);

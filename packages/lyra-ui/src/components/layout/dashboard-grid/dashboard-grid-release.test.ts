@@ -47,3 +47,61 @@ it('ends a cell press at the first mouse move with no button down', async () => 
   await nextFrame();
   expect(moves()).to.equal(0);
 });
+
+it('leaves a drag to cell content that handles and stops its own pointer moves', async () => {
+  const { grid, cell, body, moves } = await mount();
+  body.style.blockSize = '80px';
+  let handled = 0;
+  body.addEventListener('pointermove', (event) => { handled += event.buttons; event.stopPropagation(); });
+  try {
+    await hoverUntilMatched(body, 'The cell content receives the pointer');
+    const { left, top, width, height } = body.getBoundingClientRect();
+    const at = (part: number): [number, number] => [Math.round(left + width * part), Math.round(top + height * part)];
+    await sendMouse({ type: 'move', position: at(0.1) });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: at(0.5) });
+    await sendMouse({ type: 'move', position: at(0.9) });
+    await waitUntil(() => handled > 1, 'the content receives both moves');
+    await nextFrame();
+    expect(cell.style.gridColumn).to.equal('1 / span 2');
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => !cell.hasAttribute('data-dragging'), 'the release ends the press');
+    expect(moves()).to.equal(0);
+    expect(grid.layout[0]!.x).to.equal(0);
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('ends an uncaptured cell press or resize when the window loses focus', async () => {
+  const { grid, cell, body } = await mount();
+  grid.cellsResizable = true;
+  await grid.updateComplete;
+  const handle = grid.shadowRoot!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+  for (const [target, state] of [[body, 'data-dragging'], [handle, 'data-resizing']] as const) {
+    target.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 73, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: 10, bubbles: true, composed: true,
+    }));
+    expect(cell.hasAttribute(state)).to.equal(true);
+    window.dispatchEvent(new Event('blur'));
+    expect(cell.hasAttribute(state)).to.equal(false);
+  }
+});
+
+it('keeps a captured cell drag when the window loses focus', async () => {
+  const { cell, body, moves } = await mount();
+  try {
+    await hoverUntilMatched(body, 'The cell content receives the pointer');
+    const { left, top, width } = cell.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(left + 10), Math.round(top + 10)] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [Math.round(left + 10 + width / 2), Math.round(top + 10)] });
+    await waitUntil(() => cell.style.gridColumn !== '1 / span 2', 'the drag moves the cell');
+    window.dispatchEvent(new Event('blur'));
+    expect(cell.hasAttribute('data-dragging')).to.equal(true);
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => moves() === 1, 'the release places the cell');
+  } finally {
+    await resetMouse();
+  }
+});

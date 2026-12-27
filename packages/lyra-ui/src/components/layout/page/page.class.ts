@@ -591,7 +591,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       return;
     }
     this.allocationFrame.schedule(() => {
-      const width = this.allocationInlineSize ?? this.offsetWidth;
+      // Zero is the size of a hidden page, which may be shown again by now.
+      const width = this.allocationInlineSize || this.offsetWidth;
       if (width > 0) this.applyMeasuredInlineSize(width);
     });
   }

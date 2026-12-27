@@ -1084,6 +1084,14 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     drag.releaseListeners();
   }
 
+  /** Without capture the release may never arrive once the window loses focus, so the gesture ends
+   *  there instead of following the pointer after it returns. */
+  private onWindowBlur(): void {
+    const { cellDrag: drag, cellResize: resize } = this;
+    if (drag && !drag.wrapper.hasPointerCapture?.(drag.pointerId)) this.cancelCellDrag();
+    if (resize && !resize.captureTarget.hasPointerCapture?.(resize.pointerId)) this.cancelCellResize();
+  }
+
   private cancelCellResize(): void {
     const resize = this.cellResize;
     if (!resize) return;
@@ -1150,9 +1158,12 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       previewFrame: new OwnedFrame(this),
       releaseListeners: listenUntilPointerEnd(ownerWindow, this.onCellPointerUp, {
         // Slotted content may stop the release from bubbling.
-        capture: true,
+        capture: 'end',
         lostCapture: true,
-        extra: { pointermove: (event) => this.onCellPointerMove(event as PointerEvent) },
+        extra: {
+          pointermove: (event) => this.onCellPointerMove(event as PointerEvent),
+          blur: () => this.onWindowBlur(),
+        },
       }),
       ownerWindow,
       rtlFlip: this.effectiveDirection === 'rtl' ? -1 : 1,
@@ -1298,9 +1309,12 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       previewFrame: new OwnedFrame(this),
       releaseListeners: listenUntilPointerEnd(ownerWindow, this.onResizeHandlePointerUp, {
         // Slotted content may stop the release from bubbling.
-        capture: true,
+        capture: 'end',
         lostCapture: true,
-        extra: { pointermove: (event) => this.onResizeHandlePointerMove(event as PointerEvent) },
+        extra: {
+          pointermove: (event) => this.onResizeHandlePointerMove(event as PointerEvent),
+          blur: () => this.onWindowBlur(),
+        },
       }),
       ownerWindow,
       rtlFlip: this.effectiveDirection === 'rtl' ? -1 : 1,

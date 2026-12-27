@@ -31,7 +31,9 @@ export class DocumentPointerListener {
 
 /** Options for {@link listenUntilPointerEnd}. */
 export interface PointerEndListenOptions {
-  capture?: boolean;
+  /** `true` captures every listener. `'end'` captures only the end of the press, so content that stops
+   *  the release cannot hide it, while a move that content handles and stops stays with that content. */
+  capture?: boolean | 'end';
   passive?: boolean;
   /** Also treats `lostpointercapture` as an end of the press. */
   lostCapture?: boolean;
@@ -49,19 +51,20 @@ export function listenUntilPointerEnd(
   onEnd: (event: PointerEvent) => void,
   options: PointerEndListenOptions = {},
 ): () => void {
-  const listenerOptions = { capture: options.capture ?? false, passive: options.passive ?? false };
+  const passive = options.passive ?? false;
+  const endOptions = { capture: !!options.capture, passive };
+  const extraOptions = { capture: options.capture === true, passive };
   const end = (event: Event): void => onEnd(event as PointerEvent);
-  const bound: Array<[string, (event: Event) => void]> = [
-    ['pointerup', end],
-    ['pointercancel', end],
-    ...(options.lostCapture ? [['lostpointercapture', end] as [string, (event: Event) => void]] : []),
-    ...Object.entries(options.extra ?? {}),
-  ];
-  for (const [type, listener] of bound) target.addEventListener(type, listener, listenerOptions);
+  const bound: Array<[string, (event: Event) => void, AddEventListenerOptions]> = [];
+  for (const type of ['pointerup', 'pointercancel', ...(options.lostCapture ? ['lostpointercapture'] : [])]) {
+    bound.push([type, end, endOptions]);
+  }
+  for (const [type, listener] of Object.entries(options.extra ?? {})) bound.push([type, listener, extraOptions]);
+  for (const args of bound) target.addEventListener(...args);
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    for (const [type, listener] of bound) target.removeEventListener(type, listener, listenerOptions);
+    for (const args of bound) target.removeEventListener(...args);
   };
 }
