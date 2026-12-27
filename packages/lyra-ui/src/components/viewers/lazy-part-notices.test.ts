@@ -13,11 +13,31 @@ import { setPdfLazyBridgeLoadersForTest } from './pdf-viewer/pdf-lazy-bridges.js
 import { defineLazyChildren } from '../../internal/lazy-children.js';
 import { sinkTexts } from '../../../test/announcements.js';
 import { captureConsoleWarnings } from '../../../test/expected-dev-warnings.js';
+import { BUFFER, useLibrary } from '../../../test/docx-viewer-fixtures.js';
+import { twoFrames } from '../../../test/frames.js';
+import { fakeDocument, installFakeLoader } from '../../../test/pdf-viewer-fixtures.js';
 
 type Host = HTMLElement & { requestUpdate(): void; updateComplete: Promise<boolean> };
 const offline = (): Promise<never> => Promise.reject(new Error('chunk unavailable'));
 const notice = (host: HTMLElement, part = 'error'): string | undefined =>
   host.shadowRoot!.querySelector(`[part="${part}"]`)?.textContent ?? undefined;
+
+/** Gives both viewers a document; an empty one has nothing to search. */
+async function openDocuments(wrapper: HTMLElement): Promise<{ docx: LyraDocxViewer; pdf: LyraPdfViewer }> {
+  const docx = wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!;
+  const pdf = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+  useLibrary(docx, {
+    mammoth: { convertToHtml: () => Promise.resolve({ value: '<p>needle</p>', messages: [] }) },
+    DOMPurify: { sanitize: (value: string) => value },
+  });
+  installFakeLoader(pdf, fakeDocument(1));
+  docx.data = BUFFER.slice(0);
+  pdf.data = new ArrayBuffer(8);
+  await waitUntil(() => docx.shadowRoot!.querySelector('[part="content"]'), 'the docx document');
+  await waitUntil(() => pdf.shadowRoot!.querySelector('[part="toolbar"]'), 'the pdf document');
+  await twoFrames();
+  return { docx, pdf };
+}
 
 const spec = { openapi: '3.1.0', paths: { '/pets': { get: { tags: ['Pets'], responses: {} } } } };
 
@@ -53,8 +73,7 @@ describe('a part of a viewer that cannot be loaded', () => {
     setDocxTextRuntimeLoaderForTest(offline);
     setPdfLazyBridgeLoadersForTest({ search: offline });
     const wrapper = await fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer></div>`);
-    const docx = wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!;
-    const pdf = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+    const { docx, pdf } = await openDocuments(wrapper);
     for (const host of [docx, pdf]) {
       const before = sinkTexts('assertive').length;
       await host.search('needle');
@@ -73,6 +92,22 @@ describe('a part of a viewer that cannot be loaded', () => {
     }
   });
 
+  it('docx-viewer and pdf-viewer without a document settle a search in silence, and try again on the next call', async () => {
+    let docxLoads = 0;
+    let pdfLoads = 0;
+    setDocxTextRuntimeLoaderForTest(() => { docxLoads++; return offline(); });
+    setPdfLazyBridgeLoadersForTest({ search: () => { pdfLoads++; return offline(); } });
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer></div>`);
+    const before = sinkTexts('assertive').length;
+    for (const host of [wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!, wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!]) {
+      for (let call = 0; call < 2; call++) expect(await host.search('needle'), host.localName).to.equal(0);
+      await twoFrames();
+      expect(notice(host), host.localName).to.equal(undefined);
+    }
+    expect([docxLoads, pdfLoads]).to.deep.equal([2, 2]);
+    expect(sinkTexts('assertive').length).to.equal(before);
+  });
+
   it('pdf-viewer names the form tools that could not be loaded', async () => {
     setPdfLazyBridgeLoadersForTest({ forms: offline });
     const pdf = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer forms></lr-pdf-viewer>`);
@@ -86,6 +121,11 @@ describe('a part of a viewer that cannot be loaded', () => {
     setOpenapiLazyBridgeLoadersForTest({ navigation: offline });
     const viewers = () => fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer>
       <lr-openapi-viewer with-navigation .spec=${spec}></lr-openapi-viewer></div>`);
+    const open = async (): Promise<HTMLElement> => {
+      const wrapper = await viewers();
+      await openDocuments(wrapper);
+      return wrapper;
+    };
     const use = async (wrapper: HTMLElement): Promise<Host[]> => {
       const docx = wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!;
       const pdf = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
@@ -96,14 +136,14 @@ describe('a part of a viewer that cannot be loaded', () => {
       for (const host of [docx, pdf, openapi]) await host.updateComplete;
       return [docx, pdf, openapi];
     };
-    const first = await viewers();
+    const first = await open();
     for (const host of await use(first)) {
       await waitUntil(() => notice(host) !== undefined, `${host.localName} shows the notice`);
     }
     setDocxTextRuntimeLoaderForTest();
     setPdfLazyBridgeLoadersForTest();
     setOpenapiLazyBridgeLoadersForTest();
-    const second = await use(await viewers());
+    const second = await use(await open());
     await waitUntil(() => second[2]!.shadowRoot!.querySelector('[part~="navigation"]') !== null, 'the navigation');
     for (const host of await use(first)) expect(notice(host), host.localName).to.equal(undefined);
   });
