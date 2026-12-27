@@ -1,5 +1,6 @@
-import { expect, waitUntil } from '@open-wc/testing';
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LitElement } from 'lit';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
 import { tag } from './prefix.js';
 import { sinkTexts } from '../../test/announcements.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
@@ -218,4 +219,126 @@ it('does not make a root wait for a child that only another root contains', asyn
   } finally {
     for (const root of roots) root.remove();
   }
+});
+
+describe('a detached root', () => {
+  const settled = (work: Promise<boolean> | undefined): Promise<boolean | undefined | 'waiting'> =>
+    // wait-reason: a hang never resolves, so race it against a bound.
+    Promise.race([work, new Promise<'waiting'>((resolve) => { setTimeout(() => { resolve('waiting'); }, 1000); })]);
+
+  it('does not wait for a defined child that cannot render before it is connected', async () => {
+    const suffix = Math.random().toString(36).slice(2);
+    const [known, late] = [`lazy-child-known-${suffix}`, `lazy-child-late-${suffix}`];
+    customElements.define(tag(known), class extends LitElement {});
+    const root = document.createElement('div');
+    root.append(document.createElement(tag(known)), document.createElement(tag(late)));
+    expect(await settled(loadLazyChildren({
+      [known]: () => Promise.resolve(),
+      [late]: () => { customElements.define(tag(late), class extends LitElement {}); return Promise.resolve(); },
+    }, root))).to.equal(true);
+  });
+
+  it('registers and upgrades the children of another document without waiting for their render', async () => {
+    const name = `lazy-child-frame-${Math.random().toString(36).slice(2)}`;
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const root = frame.contentDocument!.createElement('div');
+      root.append(frame.contentDocument!.createElement(tag(name)));
+      expect(await settled(loadLazyChildren({
+        [name]: () => { customElements.define(tag(name), class extends LitElement {}); return Promise.resolve(); },
+      }, root))).to.equal(true);
+      expect(root.firstElementChild!.matches(':defined')).to.equal(true);
+    } finally {
+      frame.remove();
+    }
+  });
+});
+
+it('does not miss a child that the host dropped while it loaded', async () => {
+  const name = `lazy-child-dropped-${Math.random().toString(36).slice(2)}`;
+  let fail!: (error: Error) => void;
+  const loaders: LazyChildLoaders = { [name]: () => new Promise((_, reject) => { fail = reject; }) };
+  const root = document.createElement('div');
+  root.append(document.createElement(tag(name)));
+  const host = Object.assign(document.createElement('div'), { renderRoot: root, requestUpdate: () => undefined });
+  host.append(root);
+  document.body.append(host);
+  try {
+    await captureConsoleWarnings(async () => {
+      ensureLazyChildren(host, loaders, true);
+      await Promise.resolve();
+      root.replaceChildren();
+      fail(new Error('chunk failed'));
+      await awaitLazyChildren(host, Promise.resolve(true));
+    });
+    expect(hasMissingLazyChildren(host)).to.equal(false);
+  } finally {
+    host.remove();
+  }
+});
+
+class NoticeHost extends LitElement {
+  child = '';
+  inner?: HTMLElement;
+  protected override render(): unknown { return [this.child ? document.createElement(this.child) : undefined, this.inner]; }
+}
+customElements.define('test-notice-host', NoticeHost);
+
+it('does not call a child missing while its first load runs after another one failed', async () => {
+  await captureConsoleWarnings(async () => {
+    const id = Math.random().toString(36).slice(2);
+    const refuse: (() => void)[] = [];
+    const loaders: LazyChildLoaders = {
+      [`notice-first-${id}`]: () => Promise.reject(new Error('offline')),
+      [`notice-next-${id}`]: () => new Promise((_, reject) => { refuse.push(() => { reject(new Error('offline')); }); }),
+    };
+    const host = await fixture<NoticeHost>(html`<test-notice-host></test-notice-host>`);
+    const show = async (child: string): Promise<void> => {
+      host.child = child;
+      host.requestUpdate();
+      await host.updateComplete;
+      ensureLazyChildren(host, loaders, true);
+    };
+    await show(`lr-notice-first-${id}`);
+    await waitUntil(() => hasMissingLazyChildren(host), 'the first child is missing');
+    await show('');
+    await waitUntil(() => !hasMissingLazyChildren(host), 'nothing is missing');
+    await show(`lr-notice-next-${id}`);
+    await waitUntil(() => refuse.length === 1, 'the next child is requested');
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(hasMissingLazyChildren(host), 'while it loads').to.equal(false);
+    refuse[0]!();
+    await waitUntil(() => hasMissingLazyChildren(host), 'the next child is missing');
+  });
+});
+
+it('drops the failure of an inner root that was replaced, and keeps the one of a root beside it', async () => {
+  await captureConsoleWarnings(async () => {
+    const id = Math.random().toString(36).slice(2);
+    const loaders: LazyChildLoaders = { [`notice-inner-${id}`]: () => Promise.reject(new Error('offline')) };
+    const inner = (filled: boolean): HTMLElement & { root: ShadowRoot } => {
+      const element = document.createElement('div');
+      const root = element.attachShadow({ mode: 'open' });
+      if (filled) root.append(document.createElement(`lr-notice-inner-${id}`));
+      return Object.assign(element, { root });
+    };
+    const host = await fixture<NoticeHost>(html`<test-notice-host></test-notice-host>`);
+    const [first, beside, empty] = [inner(true), inner(true), inner(false)];
+    host.shadowRoot!.append(first, beside);
+    ensureLazyChildren(host, loaders, true, first.root);
+    ensureLazyChildren(host, loaders, true, beside.root);
+    await waitUntil(() => hasMissingLazyChildren(host), 'both are missing');
+    first.replaceWith(empty);
+    ensureLazyChildren(host, loaders, true, empty.root);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(hasMissingLazyChildren(host), 'the one beside it is still missing').to.equal(true);
+    let updates = 0;
+    const { requestUpdate } = host;
+    host.requestUpdate = (...args) => { updates += 1; requestUpdate.apply(host, args); };
+    beside.remove();
+    ensureLazyChildren(host, loaders, true, empty.root);
+    await waitUntil(() => !hasMissingLazyChildren(host), 'nothing is missing');
+    expect(updates, 'the host is told').to.equal(1);
+  });
 });

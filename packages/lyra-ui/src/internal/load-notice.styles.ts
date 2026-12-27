@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
-import { activeFillTowardText, focusRing, hoverFillTowardText, iconHitTarget } from './interactive-control.styles.js';
+import { activeFillTowardText, disabledControl, focusRing, hoverFillTowardText, iconHitTarget } from './interactive-control.styles.js';
 
 /** Styles of `renderLoadNotice()`: the message beside a quiet bordered action. */
 export const loadNoticeStyles = css`
@@ -31,14 +31,17 @@ export const loadNoticeStyles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
-  [part='load-retry']:hover {
+  [part='load-retry']:where(:hover:not(:disabled)) {
     background: ${hoverFillTowardText('var(--lr-color-surface)')};
   }
-  [part='load-retry']:active {
+  [part='load-retry']:where(:active:not(:disabled)) {
     background: ${activeFillTowardText('var(--lr-color-surface)')};
   }
   [part='load-retry']:focus-visible {
     ${focusRing}
+  }
+  [part='load-retry']:where(:disabled) {
+    ${disabledControl}
   }
   ${forcedColorsInteractiveOutline("[part='load-retry']")}
 `;

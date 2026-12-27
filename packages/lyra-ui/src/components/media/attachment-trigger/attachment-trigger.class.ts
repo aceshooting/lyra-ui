@@ -675,7 +675,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   /** Loads the menu elements before the working trigger is replaced; after a failure it stays, so the next use retries. */
   private async buildMenu(): Promise<boolean> {
     const probe = this.ownerDocument.createElement('div');
-    // Only missing elements: a defined one that is never connected would never finish its first update.
+    // Only missing elements: whether any is left tells an entry without loaders from a finished load.
     for (const name of ['dropdown', 'menu-item']) {
       if (!isDefinedForRoot(this.renderRoot, tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
     }

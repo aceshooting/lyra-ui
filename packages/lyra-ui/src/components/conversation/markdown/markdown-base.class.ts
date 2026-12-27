@@ -735,15 +735,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
         }
         const snapshot = range.cloneRange();
         const source = snapshot.toString();
+        // Replaced content collapses the live range: the selection is gone with its text.
+        const current = (): boolean => this.isConnected && this.contentRoot() === contentRoot && snapshot.toString() === source;
         void loadQuoteRuntime().then(
           () => {
-            // Replaced content collapses the live range: the selection is gone with its text.
-            if (!this.isConnected || this.contentRoot() !== contentRoot || snapshot.toString() !== source) return;
+            if (!current()) return;
             const anchor = this.computeSelectionAnchor(snapshot, text);
             this.emit('lr-text-select', { text, anchor, rects });
           },
           () => {
-            if (this.isConnected) this.emit('lr-text-select', { text, anchor: null, rects });
+            if (current()) this.emit('lr-text-select', { text, anchor: null, rects });
           },
         );
       },

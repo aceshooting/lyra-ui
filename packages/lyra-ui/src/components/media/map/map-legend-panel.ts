@@ -94,7 +94,9 @@ export class MapLegendPanel {
     return derived.rows.length > 0 || derived.gradient.length >= 2;
   }
 
-  renderRegion(hasLegendCard: boolean, hasLegendStack: boolean): TemplateResult | typeof nothing {
+  /** Both are asked again when the code cannot be loaded: the map may not need a legend any more. */
+  renderRegion(hasCard: () => boolean, hasStack: () => boolean): TemplateResult | typeof nothing {
+    const hasLegendCard = hasCard(), hasLegendStack = hasStack();
     const unused = !hasLegendCard && !hasLegendStack;
     if (unused || legendRendererModule) this.session.view.lazyParts.forget('legend');
     if (isServer || unused) return nothing;
@@ -107,7 +109,7 @@ export class MapLegendPanel {
         () => { legendRendererPromise = undefined; return undefined; },
       );
     }
-    const load = this.session.view.lazyPart('legend', legendRendererPromise).then(mod => {
+    const load = this.session.view.lazyPart('legend', legendRendererPromise, () => hasCard() || hasStack()).then(mod => {
       if (mod && this.host.isConnected) this.host.requestUpdate('legendUiRevision', null);
     });
     this.session.trackUiLoad(load);

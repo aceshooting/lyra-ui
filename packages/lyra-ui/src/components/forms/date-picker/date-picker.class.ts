@@ -1426,7 +1426,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       localize: (key) => this.localize(key),
       onEditTime: (event, field) => editDatePickerTime(this.selectionHost(), event, field),
     });
-    return html`${times}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="times"] [part~="start-time"]')) : nothing}`;
+    return html`${times}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="times"] [part~="start-time"]'), () => this.disabled) : nothing}`;
   }
 
   override render(): TemplateResult {

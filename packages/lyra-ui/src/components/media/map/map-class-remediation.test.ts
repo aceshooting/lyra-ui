@@ -80,10 +80,10 @@ describe('map controls, overlays and locale updates', () => {
     expect(banner(element) === null).to.equal(true);
   });
 
-  it('drops the notice of a placeholder or a legend that the loaded map no longer needs', async () => {
+  it('drops the notice of a placeholder, a legend or playback controls that the loaded map no longer needs', async () => {
     const { element } = await mount();
     const { view } = (element as unknown as { session: { view: { lazyParts: { settle(part: string, loaded: boolean): void } } } }).session;
-    for (const part of ['children', 'legend']) {
+    for (const part of ['children', 'legend', 'playback-styles']) {
       view.lazyParts.settle(part, false);
       await element.updateComplete;
       await waitUntil(() => banner(element) === null, part);
@@ -99,6 +99,45 @@ describe('map controls, overlays and locale updates', () => {
     await view.lazyPart('controls', Promise.resolve(undefined), () => false);
     await element.updateComplete;
     await waitUntil(() => banner(element) === null, 'a withdrawn part clears it');
+  });
+
+  for (const when of ['an update before', 'in the same turn as']) it(`says nothing about parts of the map that were turned off ${when} their code fails to load`, async () => {
+    const { element } = await mount();
+    const { view } = (element as unknown as { session: { view: { lazyPart(part: string, work: Promise<unknown>, wanted?: () => boolean): Promise<unknown> } } }).session;
+    const settled: string[] = [];
+    const lazyParts = (view as unknown as { lazyParts: { settle(part: string, loaded: boolean): void } }).lazyParts;
+    const settle = lazyParts.settle.bind(lazyParts);
+    lazyParts.settle = (part, loaded) => { if (!loaded) settled.push(part); settle(part, loaded); };
+    const fails: Array<() => void> = [];
+    const asked: string[] = [];
+    const original = view.lazyPart.bind(view);
+    view.lazyPart = (part, _work, wanted) => {
+      asked.push(part);
+      return original(part, new Promise((resolve) => { fails.push(() => { resolve(undefined); }); }), wanted);
+    };
+    element.pickMode = true;
+    element.controls = { layers: { overlays: [] } } as never;
+    element.legend = [{ color: '#ff0000', label: 'Row', pattern: 'solid', value: 'row' }];
+    element.scene = { objects: [] };
+    // Each part loads once per page, so the second case may only find some of them left to ask for.
+    await waitUntil(() => when.startsWith('in') || ['action-bar-styles', 'layers-control', 'legend', 'scene-panel'].every((part) => asked.includes(part)), 'the parts are requested');
+    const turnOff = (): void => {
+      element.pickMode = false;
+      element.controls = {};
+      element.legend = [];
+      element.scene = undefined;
+    };
+    if (when.startsWith('an')) {
+      turnOff();
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
+      for (const fail of fails) fail();
+    } else {
+      for (const fail of fails) fail();
+      turnOff();
+    }
+    await element.updateComplete;
+    expect(settled).to.deep.equal([]);
+    expect(banner(element) === null).to.equal(true);
   });
 
   it('drops the failure of the coordinate menu when the menu is turned off', async () => {

@@ -252,7 +252,7 @@ export class MapViewState {
   lazyPart<T>(name: string, work: Promise<T | undefined>, wanted: () => boolean = () => true, requested = false): Promise<T | undefined> {
     return work.then((loaded) => {
       if (loaded === undefined && !wanted()) this.lazyParts.forget(name);
-      else this.lazyParts.settle(name, loaded !== undefined, requested);
+      else this.lazyParts.settle(name, loaded !== undefined, requested, wanted);
       return loaded;
     });
   }

@@ -798,11 +798,15 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   /** Opens a row menu that was asked for before its elements were loaded; a loaded menu opens itself. */
   private async openActionMenuWhenLoaded(event: Event, current: () => boolean): Promise<void> {
-    const dropdown = (event.currentTarget as HTMLElement).closest<HTMLElement & { updateComplete: Promise<unknown>; show(): Promise<unknown> }>(tag('dropdown'));
-    if (!dropdown || dropdown.matches(':defined')) return;
+    const dropdown = (event.currentTarget as HTMLElement).closest<HTMLElement & { hasUpdated?: boolean; updateComplete: Promise<unknown>; show(): Promise<unknown> }>(tag('dropdown'));
+    if (!dropdown) return;
+    // Any later click retires the earlier request, also one on a menu that opens itself.
     const request = ++this.actionMenuRequest;
+    // Defined is not enough: a menu listens to its button only from its first update on.
+    if (dropdown.hasUpdated) return;
     const wanted = (): boolean => request === this.actionMenuRequest && dropdown.isConnected && current();
-    const load = loadLazyChildren('knowledge-base', dropdown.getRootNode() as ShadowRoot);
+    const load = loadLazyChildren('knowledge-base', dropdown.parentNode);
+    // Only this cell: the row's other elements load on their own and must not hold the menu up.
     if (load) trackLazyChildLoad(this, load);
     await load;
     if (!wanted()) return;

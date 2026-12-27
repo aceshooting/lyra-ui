@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { AnnouncementSinkController } from './announcer.js';
-import { loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
+import { belongsTo, FailedParts, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
 
 /** Time a live region is given between mounting and its first text; without it, readers can miss the text. */
 const LIVE_REGION_SETTLE_MS = 100;
@@ -25,44 +25,56 @@ type LazyPartHost = HTMLElement & {
 };
 
 /**
- * Shows and announces that a lazily loaded part of a component could not be loaded, until a later
- * attempt succeeds. The loaders themselves forget a failed import, so the next use tries again.
+ * Shows and announces that a lazily loaded part of a component is missing: its code failed to load,
+ * and the component needs it now. The loaders themselves forget a failed import, so the next use
+ * tries again.
  */
 export class LazyPartFailures {
-  readonly #failed = new Set<string>();
+  readonly #failed: FailedParts;
 
   constructor(
     private readonly host: LazyPartHost,
     private readonly announcements: () => LazyPartAnnouncements,
     private readonly message: () => string,
-  ) {}
+    /** Whether the component needs its parts at all, for example only while a document shows. */
+    private readonly needed: () => boolean = () => true,
+  ) {
+    this.#failed = new FailedParts(host, ({ id }) => { this.#announce(id as string); });
+  }
 
   /**
-   * Records the result of one attempt. Only the first failure requests an update, so a host that
+   * Records the result of one attempt. Only a change of the notice requests an update, so a host that
    * retries whenever it updates does not loop; `requested` announces a repeated failure as well,
-   * for an attempt the user asked for.
+   * for an attempt the user asked for. The notice shows while `needed` says so.
    */
-  settle(part: string, loaded: boolean, requested = false): void {
+  settle(part: string, loaded: boolean, requested = false, needed: () => boolean = () => true): void {
+    this.#settle(part, loaded, requested, needed);
+  }
+
+  #settle(part: string, loaded: boolean, requested: boolean, needed: () => boolean, children?: { owner: string | LazyChildLoaders; root: ParentNode }): void {
+    const known = this.#failed.has(part);
     if (loaded) {
-      if (this.#failed.delete(part)) this.#changed();
+      this.#failed.forget(part);
       return;
     }
-    if (!this.host.isConnected) return;
-    const known = this.#failed.has(part);
-    this.#failed.add(part);
-    if (!known || requested) announceAfterMount(this.host, this.announcements(), this.message, () => this.#failed.has(part));
-    if (!known) this.#changed();
+    // A part has one state, whichever root asked last.
+    if (children) this.#failed.replace(part, children.root);
+    this.#failed.record(part, () => this.needed() && needed(), children);
+    if (known && requested && this.#failed.has(part)) this.#announce(part);
+  }
+
+  #announce(part: string): void {
+    announceAfterMount(this.host, this.announcements(), this.message, () => this.#failed.has(part));
   }
 
   /** Whether a part is missing now. */
   get any(): boolean {
-    return this.#failed.size > 0;
+    return this.#failed.any;
   }
 
   /** Forgets a failure that no longer matters because its part is not wanted any more. */
   forget(part: string): void {
-    // Hosts call this from `updated()`, where a direct request would be an update right after an update.
-    if (this.#failed.delete(part)) queueMicrotask(() => { this.#changed(); });
+    this.#failed.forget(part);
   }
 
   /** `loadLazyChildren()` with its result recorded and awaited by the host's `updateComplete`. */
@@ -71,20 +83,19 @@ export class LazyPartFailures {
     root: ParentNode | null | undefined = this.host.renderRoot,
     part = 'children',
     requested = false,
+    needed: () => boolean = () => true,
   ): Promise<boolean> | undefined {
+    // Asked now: a root that is replaced while the code loads misses nothing, a detached one can.
+    const inside = root ? belongsTo(root, this.host) : false;
     const work = loadLazyChildren(owner, root)?.then((loaded) => {
-      this.settle(part, loaded, requested);
+      if (inside && root && !belongsTo(root, this.host)) return loaded;
+      this.#settle(part, loaded, requested, needed, root ? { owner, root } : undefined);
       return loaded;
     });
     if (work) trackLazyChildLoad(this.host, work);
     // Nothing is missing any more, for example because another host loaded it.
     else this.forget(part);
     return work;
-  }
-
-  /** Named, because a plain request asks some hosts to read their data again. */
-  #changed(): void {
-    this.host.requestUpdate('lazyPartFailures', null);
   }
 
   /** The notice under one of the part names the hosts document. */

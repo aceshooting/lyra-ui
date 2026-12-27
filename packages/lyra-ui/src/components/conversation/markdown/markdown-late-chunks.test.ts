@@ -74,10 +74,10 @@ describe('Markdown whose code arrives late or not at all', () => {
       await waitUntil(() => content(el).querySelector('h1')?.textContent === 'Next', 'the next stream is progressive again');
     });
 
-    it('reports no selection of text that was replaced while the quote code loads', async () => {
+    for (const arrives of [true, false]) it(`reports no selection of text that was replaced while the quote code ${arrives ? 'loads' : 'fails to load'}`, async () => {
       const quote = await import('./markdown-quote-runtime.js');
       const pending: Array<() => void> = [];
-      setMarkdownRuntimeLoadersForTest({ quote: () => new Promise((resolve) => { pending.push(() => resolve(quote)); }) });
+      setMarkdownRuntimeLoadersForTest({ quote: () => new Promise((resolve, reject) => { pending.push(() => { if (arrives) resolve(quote); else reject(new Error('offline')); }); }) });
       const el = await mount('Alpha beta');
       await waitUntil(() => content(el).querySelector('p') !== null);
       const selected: string[] = [];

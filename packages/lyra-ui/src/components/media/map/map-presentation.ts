@@ -8,11 +8,12 @@ type ActionBarsStylesModule = typeof import('./map-action-bars.styles.js');
 let actionBarsStylesModule: ActionBarsStylesModule | undefined;
 let actionBarsStylesPromise: Promise<ActionBarsStylesModule | undefined> | undefined;
 
-function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackUiLoad' | 'view'>, wanted: boolean): void {
+function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackUiLoad' | 'view'>, wanted: () => boolean): void {
   const root = host.shadowRoot;
   if (!root) return;
-  if (!wanted || actionBarsStylesModule) session.view.lazyParts.forget('action-bar-styles');
-  if (!wanted) return;
+  const needed = wanted();
+  if (!needed || actionBarsStylesModule) session.view.lazyParts.forget('action-bar-styles');
+  if (!needed) return;
   if (actionBarsStylesModule) {
     actionBarsStylesModule.adoptMapActionBarStyles(root);
     return;
@@ -23,7 +24,7 @@ function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackU
       () => { actionBarsStylesPromise = undefined; return undefined; },
     );
   }
-  session.trackUiLoad(session.view.lazyPart('action-bar-styles', actionBarsStylesPromise).then(mod => {
+  session.trackUiLoad(session.view.lazyPart('action-bar-styles', actionBarsStylesPromise, wanted).then(mod => {
     if (mod && host.isConnected && host.shadowRoot) mod.adoptMapActionBarStyles(host.shadowRoot);
   }));
 }
@@ -112,7 +113,7 @@ export class MapPresentation {
             geolocate: 'initialization-control initialization-geolocate', attribution: 'initialization-control initialization-attribution',
             globe: 'initialization-control initialization-globe', terrain: 'initialization-control initialization-terrain',
           }[control.kind]} data-control=${control.kind}></span>`)}</div>`)}</div>`)}</div>`;
-    const hasLegendCard = Boolean(
+    const hasLegendCard = (): boolean => Boolean(
       host.legend.length ||
       host.legendProjection.truncated ||
       host.legendGradient.length ||
@@ -120,16 +121,18 @@ export class MapPresentation {
       anchors.slotPresence.hasResolved('legend') ||
       anchors.slotPresence.hasResolved('legend-start'),
     );
-    const hasLegendStack =
+    const hasLegendStack = (): boolean =>
       anchors.slotPresence.hasResolved('legend-before') ||
       anchors.slotPresence.hasResolved('legend-after');
     const legendRegion = legend.renderRegion(hasLegendCard, hasLegendStack);
     const drawingOverlays = drawing && (drawing.labels.length > 0 || drawing.handles.length > 0)
       ? loadMapDrawingRuntime.loaded!.renderDrawingOverlays(this.session, this.host, drawing)
       : nothing;
-    const showPickBar = host.pickMode && !view.failure && !view.loading;
-    const showDrawingBar = (host.drawMode === 'line' || host.drawMode === 'polygon' || drawing?.editing) && !host.pickMode && !view.failure && !view.loading;
-    ensureActionBarStyles(host, session, Boolean(showPickBar || showDrawingBar));
+    const wantsPickBar = (): boolean => host.pickMode && !view.failure && !view.loading;
+    const wantsDrawingBar = (): boolean => Boolean(host.drawMode === 'line' || host.drawMode === 'polygon' || session.drawing.controller?.editing) && !host.pickMode && !view.failure && !view.loading;
+    const showPickBar = wantsPickBar(), showDrawingBar = wantsDrawingBar();
+    ensureActionBarStyles(host, session, () => wantsPickBar() || wantsDrawingBar());
+    if (!host.playbackControls) view.lazyParts.forget('playback-styles');
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
         view.failure
           ? html`<div part="error">${engine.failureMessage()}</div>`

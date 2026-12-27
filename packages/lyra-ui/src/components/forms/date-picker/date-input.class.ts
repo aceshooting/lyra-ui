@@ -1376,7 +1376,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       renderMessageLocale: this.renderMessageLocale,
       localize: (key: DateInputLocalizeKey) => this.localize(key),
       loadNotice: hasMissingLazyChildren(this)
-        ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]'))
+        ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]'), () => isLiveDisabled(this))
         : undefined,
       onInput: this.typedEntry.onInput,
       onInputChange: this.typedEntry.onInputChange,

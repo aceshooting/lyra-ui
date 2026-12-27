@@ -20,6 +20,8 @@ export interface KnowledgeGraphDetailHooks {
   readonly graphEl: () => LyraGraph | undefined;
   readonly popoverEl: () => LyraPopover | undefined;
   readonly ensurePopover: () => Promise<boolean> | undefined;
+  /** The user activates `id`, which may be the selected node already. */
+  readonly startAttempt: (id: string) => void;
   readonly isVisibleNode: (id: string) => boolean;
   readonly canActivateNode: (id: string) => boolean;
   readonly entityLabel: (id: string) => string;
@@ -267,6 +269,7 @@ export class KnowledgeGraphDetailController implements ReactiveController {
       return;
     }
     if (!this.hooks.canActivateNode(id)) return;
+    this.hooks.startAttempt(id);
     const generation = this.invalidateActivation();
     if (!this.hooks.setInternalSelectedNodeId(id, true)) return;
     if (this.host.view === '3d') {

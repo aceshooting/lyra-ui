@@ -1,4 +1,4 @@
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraCursorNavigationState } from '../../../data-sources.js';
 import { setSourcePageScope, sourcePageScope, shareSourcePageQueries } from '../../../internal/source-page-scope.js';
@@ -619,8 +619,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     trackLazyChildLoad(
       this,
       Promise.resolve(table.updateComplete).then(() => {
-        if (!this.isConnected || !table.isConnected || !table.renderRoot) return undefined;
-        return loadLazyChildren('document-library', table.renderRoot);
+        if (this.isConnected && table.isConnected && table.renderRoot) ensureLazyChildren(this, 'document-library', true, table.renderRoot);
       }),
     );
   }
@@ -903,7 +902,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.rendersTagFilter = tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0);
     this.rendersTableContent = !tableLoading && (visible.length > 0 || tableError);
     return html`<div part="base" role="region" aria-label=${label}>
-        ${this.rendersTagFilter ? renderMissingNotice(this) : nothing}
+        ${renderMissingNotice(this)}
         <div part="toolbar">
           <lr-input .strings=${this.strings}
             part="search"

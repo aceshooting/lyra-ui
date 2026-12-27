@@ -516,7 +516,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   readonly #pages = this.#bindPages();
-  private readonly lazyParts = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private readonly lazyParts = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'),
+    () => this.loadState.kind !== 'idle' && this.loadState.kind !== 'error');
   private readonly lazyTools = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('pdfViewerAnnotationsUnavailable'));
   // @renderController PdfSearchBridge
   private readonly finder = new PdfSearchBridge(

@@ -271,7 +271,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   @state() private fetchState: FetchState = { kind: 'idle' };
   @state() private resolvedHighlightActions: LyraHighlight[] = [];
-  private readonly lazyParts = new LazyPartFailures(this, () => this.sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private readonly lazyParts = new LazyPartFailures(this, () => this.sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'),
+    () => this.fetchState.kind !== 'idle' && this.fetchState.kind !== 'error');
   // @renderController DocxTextBridge
   private readonly textRuntime = new DocxTextBridge(this, {
     contentRoot: () => this.contentRoot(),

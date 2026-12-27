@@ -787,7 +787,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     }
     const datePicker = unsafeStatic(tag('date-picker'));
     return staticHtml`<div part="panel">
-      ${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]')) : nothing}
+      ${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this.renderRoot.querySelector<HTMLElement>('[part="date-picker"]'), () => this.disabled) : nothing}
       ${custom ? this.renderEndpoints() : nothing}
       <${datePicker}
         part="date-picker"

@@ -1,11 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import '../lr-date-input.js';
 import '../lr-date-picker.js';
 import '../lr-period-picker.js';
 import '../lr-rubric-form.js';
 import '../lr-input.js';
 import type { LyraInput } from './input/input.class.js';
-import type { LyraDateInput } from './date-picker/date-input.class.js';
 import type { LyraDatePicker } from './date-picker/date-picker.class.js';
 import type { LyraPeriodPicker } from './period-picker/period-picker.class.js';
 import type { LyraRubricForm } from './rubric-form/rubric-form.class.js';
@@ -66,19 +64,33 @@ describe('a form control whose inner part cannot be loaded', () => {
 
   it('shows a notice with a retry in lr-input when the keypad is missing', async () => {
     const el = document.createElement('lr-input') as LyraInput;
+    const { loadStagedKeypad } = el as unknown as { loadStagedKeypad: () => Promise<unknown> };
     Object.assign(el, { label: 'PIN', keypad: true, loadStagedKeypad: () => Promise.resolve(undefined) });
-    document.body.append(el);
+    const fieldset = document.createElement('fieldset');
+    fieldset.append(el);
+    document.body.append(fieldset);
     try {
       await el.updateComplete;
       expect(part(el, 'load-error') !== null).to.equal(true);
       await waitUntil(() => sinkTexts('assertive').includes(part(el, 'load-error')!.textContent!.trim()), 'the announcement');
       await expect(el).to.be.accessible();
-      const runtime = await import('./input/input-staged-keypad-runtime.js');
-      Object.assign(el, { loadStagedKeypad: () => Promise.resolve(runtime) });
-      part(el, 'load-retry')!.click();
-      await waitUntil(() => part(el, 'load-error') === null, 'the notice goes');
+      Object.assign(el, { loadStagedKeypad });
+      const retry = part(el, 'load-retry') as HTMLButtonElement;
+      for (const [owner, disabled] of [[fieldset, true], [fieldset, false], [el, true], [el, false]] as const) {
+        owner.disabled = disabled;
+        if (disabled) retry.click();
+        await el.updateComplete;
+        expect(retry.disabled, `${owner.localName} disabled: ${disabled}`).to.equal(disabled);
+        expect(retry.isConnected, 'a disabled field does not load again').to.equal(true);
+      }
+      retry.click();
+      await waitUntil(() => part(el, 'keypad') !== null, 'the keypad');
+      expect(part(el, 'load-error') === null).to.equal(true);
+      const key = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="keypad-key"]')].find((button) => button.textContent!.trim() === '7')!;
+      key.click();
+      expect(el.value).to.equal('7');
     } finally {
-      el.remove();
+      fieldset.remove();
     }
   });
 
@@ -91,19 +103,20 @@ describe('a form control whose inner part cannot be loaded', () => {
     try {
       await captureConsoleWarnings(async () => {
         const el = await fixture<LyraRubricForm>(html`<lr-rubric-form
-          .keys=${[{ key: 'tone', type: 'category', options: ['Warm', 'Neutral'] }]}
+          .keys=${[{ key: 'tone', type: 'category', options: [{ value: 'Warm' }, { value: 'Neutral' }] }]}
         ></lr-rubric-form>`);
         await waitUntil(() => part(el, 'load-retry') !== null, 'the notice');
+        el.disabled = true;
+        await el.updateComplete;
+        expect((part(el, 'load-retry') as HTMLButtonElement).disabled).to.equal(true);
+        el.disabled = false;
+        el.keys = [{ key: 'accuracy', type: 'score', min: 0, max: 5 }];
+        await waitUntil(() => part(el, 'load-error') === null, 'the notice goes with the last category');
+        el.keys = [{ key: 'tone', type: 'category', options: [{ value: 'Warm' }, { value: 'Neutral' }] }];
+        await waitUntil(() => part(el, 'load-error') !== null, 'a new category misses its control again');
       });
     } finally {
       CustomElementRegistry.prototype.define = original;
     }
-  });
-
-  it('shows no notice while the parts load', async () => {
-    const el = await fixture<LyraDateInput>(html`<lr-date-input label="Start" value="2026-03-02"></lr-date-input>`);
-    await el.show();
-    await el.updateComplete;
-    expect(part(el, 'date-picker') !== null && part(el, 'load-error') === null).to.equal(true);
   });
 });

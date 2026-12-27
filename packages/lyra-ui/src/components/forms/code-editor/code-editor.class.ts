@@ -98,6 +98,8 @@ const CODE_EDITOR_RESIZE = literalSetConverter<LyraCodeEditorResize>(
 const CODE_EDITOR_APPEARANCE = appearanceConverter('outlined');
 const EMPTY_DIAGNOSTICS: readonly CodeEditorDiagnostic[] = Object.freeze([]);
 const MAX_RENDERED_DIAGNOSTICS = 50;
+/** Edits ask again for highlighting code that failed to load, at most once per this time. */
+const HIGHLIGHT_RETRY_MS = 2_000;
 const SEVERITY_RANK: Readonly<Record<CodeEditorDiagnosticSeverity, number>> = {
   info: 1,
   warning: 2,
@@ -575,6 +577,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private highlighter: CodeEditorHighlighter | null = null;
   private highlightToken = 0;
   private highlightLoadFailed = false;
+  private highlightFailedAt = 0;
   private loadHighlightRuntime = (): Promise<CodeEditorHighlightRuntime> => import('./code-editor-highlight.js');
   private highlightedMarkup: string | null = null;
   private highlightedFor?: { highlighter: CodeEditorHighlighter; value: string };
@@ -958,7 +961,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       changed.has('syntaxHighlighting') ||
       changed.has('language') ||
       changed.has('languages') ||
-      changed.has('languageLoaders')
+      changed.has('languageLoaders') ||
+      (this.highlightLoadFailed && changed.has('value') && performance.now() - this.highlightFailedAt >= HIGHLIGHT_RETRY_MS)
     ) {
       this.requestHighlighter();
     }
@@ -994,8 +998,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           this.requestUpdate();
         },
         () => {
-          // Tried again on the next focus or reconnect, not on every keystroke.
-          if (current()) this.highlightLoadFailed = true;
+          // Tried again on the next focus or reconnect, and with later edits, but not on every keystroke.
+          if (!current()) return;
+          this.highlightLoadFailed = true;
+          this.highlightFailedAt = performance.now();
         },
       );
   }

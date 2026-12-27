@@ -1390,7 +1390,7 @@ export class LyraRubricForm extends FormAssociated(
               : html`<p part="limit" role="note">${this.localize('rubricKeysLimit', undefined, {
                   count: this.formatLocaleNumber(this._keys.length),
                   total: this.formatLocaleNumber(this._keysTruncatedFrom),
-                })}</p>`}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this) : nothing}</div>
+                })}</p>`}${hasMissingLazyChildren(this) ? renderLoadNotice((key) => this.localize(key), () => { this.requestUpdate(); }, () => this, () => isLiveDisabled(this)) : nothing}</div>
           ${renderFormControlHintError({
             idPrefix: this.baseId,
             hint: this.hint,

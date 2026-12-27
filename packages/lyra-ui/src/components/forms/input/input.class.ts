@@ -490,7 +490,7 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override renderAfterControl(): unknown {
-    if (this.keypadMissing) return renderLoadNotice((key) => this.localize(key), this.retryStagedKeypad, () => this.input);
+    if (this.keypadMissing) return renderLoadNotice((key) => this.localize(key), this.retryStagedKeypad, () => this.input, () => isLiveDisabled(this));
     return this.keypad ? this.renderKeypad() : nothing;
   }
 

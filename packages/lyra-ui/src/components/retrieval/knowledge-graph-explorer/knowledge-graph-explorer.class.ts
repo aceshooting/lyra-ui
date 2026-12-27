@@ -3,7 +3,7 @@ export type {} from '../graph-legend/graph-legend.class.js';
 export type {} from '../../overlays/overlay/popover.class.js';
 export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -73,6 +73,8 @@ import {
   type KnowledgeGraphSourceSnapshot,
 } from './knowledge-graph-source-controller.js';
 import { KnowledgeGraphDetailController } from './knowledge-graph-detail-controller.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { missingNoticeStyles } from '../../../internal/missing-notice.js';
 import { KnowledgeGraphOptionalChildren } from './knowledge-graph-optional-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -209,6 +211,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @csspart pinned - The pinned-nodes row, only rendered while `pinnedNodeIds` is non-empty.
  * @csspart pinned-heading - The pinned-nodes row's leading label.
  * @csspart path - The composed `lr-path-strip`, or its loading/error status, while `path` is non-empty.
+ * @csspart load-error - Message that the details cannot open because their code could not load.
  * @csspart source-status - Source filter error or all-types-hidden status.
  * @csspart source-clear - Restores unfiltered source navigation.
  * @csspart detail-neighbors - The details neighborhood, source-bound only while details are open.
@@ -260,7 +263,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     'hiddenTypes',
   ]);
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, styles, srOnly, missingNoticeStyles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-selection-change-request',
     'lr-selection-change',
@@ -272,10 +275,36 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly index = new KnowledgeGraphIndex({ normalizeGraphModel, graphLinkIdentity });
+  /** The details popover: without its code a selected node opens nothing, so the explorer says so. */
+  private readonly popoverPart = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  /** A load of the popover's code. A selection starts it while the graph still moves to the node. Its
+   *  failure matters only for the activation that wants to open the details, and goes with it. */
+  private popoverRequest?: { readonly id: string | null; activation?: number | undefined; work?: Promise<boolean> | undefined };
+  private requestPopover(activation?: number): Promise<boolean> | undefined {
+    const request: NonNullable<typeof this.popoverRequest> = { id: this.selectedNodeId, activation };
+    this.popoverRequest = request;
+    request.work = this.popoverPart.children('knowledge-graph-explorer-popover', this.renderRoot, 'children', activation !== undefined,
+      () => this.selectedNodeId !== null && request.activation === this.detailController.activationGeneration);
+    return request.work;
+  }
+
+  /** The user activates `id`. For the selected node no selection starts a load, and an earlier one may
+   *  have failed long ago, so this attempt makes its own request. */
+  private startAttempt(id: string): void {
+    if (id === this.selectedNodeId) this.popoverRequest = undefined;
+  }
+
   private readonly detailController = new KnowledgeGraphDetailController(this, {
     graphEl: () => this.graphEl,
     popoverEl: () => this.popoverEl,
-    ensurePopover: () => loadLazyChildren('knowledge-graph-explorer-popover', this.renderRoot),
+    ensurePopover: () => {
+      const early = this.popoverRequest, activation = this.detailController.activationGeneration;
+      if (!early?.work || early.id !== this.selectedNodeId || early.activation !== undefined) return this.requestPopover(activation);
+      early.activation = activation;
+      // The early load can have failed already, and only an update asks again whether that matters.
+      return early.work.then((loaded) => { this.requestUpdate('lazyPartFailures', null); return loaded; });
+    },
+    startAttempt: (id) => { this.startAttempt(id); },
     isVisibleNode: (id) => this.index.isVisibleNode(id, this.hiddenTypes),
     canActivateNode: (id) => this.index.canActivateNode(id, this.hasUpdated, this.#indexInputs()),
     entityLabel: (id) => this.index.entityFor(id, this.#indexInputs())?.label || '',
@@ -699,7 +728,12 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
         ? Boolean(this.sourceController.sourceEntity && this.sourceController.sourceDetailsOpen)
         : Boolean(this.selectedNodeId && this.index.nodeById.has(this.selectedNodeId));
       if (hasPinned || hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer');
-      if (hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer-popover');
+      // Another update must not ask: a load that succeeds there would remove the notice while the
+      // details stay closed. The next activation opens them.
+      // A click can open them before this update, and its own request must keep its activation.
+      const { popoverRequest } = this;
+      const opening = popoverRequest?.id === this.selectedNodeId && popoverRequest.activation === this.detailController.activationGeneration;
+      if (hasDetails && this.graphSource === undefined && changed.has('selectedNodeId') && !opening) void this.requestPopover();
     }
     if (this.graphSource !== undefined) {
       this.bindSourceChild(this.graphEl);
@@ -885,6 +919,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   private onEntityActivate = (event: CustomEvent<{ entityId: string }>): void => {
     event.stopPropagation();
+    this.startAttempt(event.detail.entityId);
     void this.detailController.activateEntity(event.detail.entityId);
   };
 
@@ -925,7 +960,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private onSearchResultsClick = (event: MouseEvent): void => {
     const button = this.searchResultButtonFromEvent(event);
     const entityId = button?.dataset['entityId'];
-    if (entityId) void this.detailController.activateEntity(entityId);
+    if (!entityId) return;
+    this.startAttempt(entityId);
+    void this.detailController.activateEntity(entityId);
   };
 
   private onSearchResultsFocusIn = (event: FocusEvent): void => {
@@ -1040,6 +1077,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
         ${this.graphSource !== undefined && sourceFilter.empty
           ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent()) return; this.hiddenTypes = []; this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes }); }}>${this.localize('graphExplorerClearTypes')}</button>`
           : nothing}
+        ${this.popoverPart.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing}
         ${this.inputLimitMessages().map((message) => html`<p part="input-limit" role="note">${message}</p>`)}
         ${detailsLimit
           ? html`<p part="details-limit" role="note">${this.localize('graphDataListLimit', undefined, {

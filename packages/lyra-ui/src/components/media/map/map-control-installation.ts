@@ -196,20 +196,20 @@ export class MapControlInstallation {
     installed.control.onRemove();
   }
 
+  #layersSource(): unknown {
+    return isSafeNonArrayObject(this.host.controls) ? readOwnDataValue(this.host.controls, 'layers') : undefined;
+  }
+
   syncLayersControl(): Promise<void> | undefined {
     const { view } = this.session;
     const map = this.session.map;
     if (!map?.addControl || !map.removeControl) return undefined;
-    const source = isSafeNonArrayObject(this.host.controls)
-      ? readOwnDataValue(this.host.controls, 'layers')
-      : undefined;
+    const source = this.#layersSource();
     if (!source || loadedLayersControlModule()) view.lazyParts.forget('layers-control');
     if (!source && !this.#layersControl) return undefined;
     const apply = (mod: LayersControlModule): void => {
       if (!this.host.isConnected || this.session.map !== map) return;
-      const latestSource = isSafeNonArrayObject(this.host.controls)
-        ? readOwnDataValue(this.host.controls, 'layers')
-        : undefined;
+      const latestSource = this.#layersSource();
       if (!latestSource && !this.#layersControl) return;
       const label = view.localize('mapLayers'), basemapLabel = view.localize('mapBasemap');
       const disabled = view.interactionBlocked;
@@ -238,7 +238,7 @@ export class MapControlInstallation {
     const loadedLayers = loadedLayersControlModule();
     if (loadedLayers) { apply(loadedLayers); return undefined; }
     const connection = this.session.connection;
-    const load = this.session.view.lazyPart('layers-control', loadLayersControlModule()).then(mod => {
+    const load = this.session.view.lazyPart('layers-control', loadLayersControlModule(), () => Boolean(this.#layersSource())).then(mod => {
       if (mod && this.host.isConnected && this.session.map === map && this.session.connection === connection) apply(mod);
     });
     this.session.trackUiLoad(load);

@@ -419,3 +419,20 @@ it('tries highlighting code that could not be loaded again on focus, not on ever
   await highlighted(el);
   expect(attempts).to.equal(2);
 });
+
+it('tries highlighting code that could not be loaded again with a later edit, without a new focus', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Data" language="json" .value=${'{"a": 1}'}></lr-code-editor>`);
+  const seam = el as unknown as { loadHighlightRuntime: () => Promise<unknown>; highlightLoadFailed: boolean; highlightFailedAt: number };
+  const load = seam.loadHighlightRuntime;
+  let attempts = 0;
+  seam.loadHighlightRuntime = () => { attempts += 1; return attempts > 1 ? load() : Promise.reject(new Error('chunk unavailable')); };
+  el.syntaxHighlighting = true;
+  await waitUntil(() => seam.highlightLoadFailed);
+  el.value = '{"a": 2}';
+  await el.updateComplete;
+  expect(attempts, 'an edit right after the failure').to.equal(1);
+  seam.highlightFailedAt -= 10_000;
+  el.value = '{"a": 3}';
+  await highlighted(el);
+  expect(attempts).to.equal(2);
+});

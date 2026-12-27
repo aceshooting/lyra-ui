@@ -1300,8 +1300,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       this.activeSuggestion,
     );
     this.hasLazyChildrenRendered = attachments.length > 0 || queue.length > 0 || hasSuggestions;
-    const controls = this.renderControls();
-    const hasControlsSlot = controls !== nothing || this.slotPresence.has('controls');
+    const ownControls = this.slotPresence.has('controls');
+    // Slotted controls replace the built-in ones, whose code is then not needed.
+    const controls = ownControls ? nothing : this.renderControls();
+    const hasControlsSlot = controls !== nothing || ownControls;
     return html`<section
       part="base"
       aria-label=${label}

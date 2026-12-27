@@ -1,4 +1,6 @@
+import type { ReactiveControllerHost } from 'lit';
 import { sharedBrowserRegistry } from './browser-registry.js';
+import { isDefinedForRoot, registryForRoot, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 
@@ -61,9 +63,11 @@ function upgradeForeignChildren(root: ParentNode): void {
 
 /**
  * Starts the registration of every deferred child that `root` currently contains undefined and
- * returns a promise for those registrations and the upgraded children's first render, or
- * `undefined` when none is outstanding. `owner` is either a name installed by
- * `defineLazyChildren()` or a module-level loader record a class module owns itself (children it
+ * returns a promise for those registrations and the first render of the connected children, or
+ * `undefined` when none is outstanding. A child in a detached root is only registered: its first
+ * render needs a connection, so waiting for it would never end. A host may therefore load through
+ * a detached root what it is about to show, and awaits the children it then mounts.
+ * `owner` is either a name installed by `defineLazyChildren()` or a module-level loader record a class module owns itself (children it
  * must reach whichever entry registered it). Each child loads once per page; a failed import is
  * forgotten so the next call, from the host's next update, retries it. Nothing schedules that
  * update: a host that must recover without one awaits the result and requests it itself. The
@@ -88,7 +92,16 @@ export function loadLazyChildren(
   const state = children;
   // Only the children of this root: a slow import that another root waits for must not hold it up.
   const loads: Promise<boolean>[] = [];
-  for (const [name, load] of state.pending) if (root.querySelector(tag(name))) loads.push(load);
+  const wait = (name: string, load: Promise<boolean>): void => {
+    loads.push(load.then((loaded) => {
+      const failed = failedChildren.get(root);
+      if (loaded) failed?.delete(tag(name));
+      else if (failed) failed.add(tag(name));
+      else failedChildren.set(root, new Set([tag(name)]));
+      return loaded;
+    }));
+  };
+  for (const [name, load] of state.pending) if (root.querySelector(tag(name))) wait(name, load);
   state.selector ??= Array.from(state.remaining.keys(), (name) => `${tag(name)}:not(:defined)`).join(',');
   const outstanding = state.selector !== '' && root.querySelector(state.selector) !== null;
   if (outstanding) for (const [name, load] of state.remaining) {
@@ -107,19 +120,25 @@ export function loadLazyChildren(
         state.pending.delete(name);
       });
     state.pending.set(name, attempt);
-    loads.push(attempt);
+    wait(name, attempt);
   }
   if (loads.length === 0) return undefined;
   // A pending load may have been started by another root, so every caller settles its own children.
+  // Connection is read once the code is here: a host removed meanwhile must settle as well.
   return Promise.all(loads.map((load) => load.then((loaded) => {
     if (loaded) upgradeForeignChildren(root);
     return loaded;
   })))
     .then((results) => Promise.all(state.names.flatMap((name) => Array.from(root.querySelectorAll(tag(name)),
       // A child whose own update failed reports that itself; its registration still succeeded.
-      (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete).catch(() => undefined))))
+      (child): Promise<unknown> => (child.isConnected
+        ? Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete).catch(() => undefined)
+        : Promise.resolve()))))
       .then(() => results.every(Boolean)));
 }
+
+/** The children of a root whose load failed. One that is still on its way is not missing yet. */
+const failedChildren = new WeakMap<ParentNode, Set<string>>();
 
 const pendingLazyLoads = new WeakMap<object, Promise<unknown>>();
 
@@ -136,73 +155,302 @@ export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
 
 type LazyChildHost = Element & { readonly renderRoot?: ParentNode | null };
 
-/** Owners whose missing child was announced; one failed import concerns every host of the page. */
-const announcedFailures = new Set<string | LazyChildLoaders>();
+/** Children whose failure was announced; one failed import concerns every host of the page. A child
+ *  that anyone defined later cannot fail again, so nothing has to be forgotten here. */
+const announcedFailures = new Set<string>();
 /** A live region needs this long between mounting and its first text, or a reader can miss it. */
 const LIVE_REGION_SETTLE_MS = 100;
 
+/** Whether `child` shows inside `host` once it is defined. The fallback of a filled slot, closed
+ *  details and hidden content do not; whether the host itself shows is not asked. */
+function isRenderedIn(child: Element, host: object): boolean {
+  let node: Node | null | undefined = child;
+  while (node && node !== host) {
+    const { parentNode }: Node = node;
+    if (node.nodeType === 1) {
+      const element = node as Element, parent = parentNode as Element | null;
+      if (parent?.localName === 'slot' && (parent as HTMLSlotElement).assignedNodes().length > 0) return false;
+      if (parent?.localName === 'details' && !(parent as HTMLDetailsElement).open && element.localName !== 'summary') return false;
+      // Styles may hide the child only until it is defined, so of its own only the attribute counts.
+      if (element === child ? element.hasAttribute('hidden') : getComputedStyle(element).display === 'none') return false;
+      if (element.assignedSlot) { node = element.assignedSlot; continue; }
+    }
+    node = parentNode ?? (node as Partial<ShadowRoot>).host;
+  }
+  return true;
+}
+
+/** The children of `owner` in `root` that `host` really renders now and whose code failed to load. */
+function missingLazyChildren(host: object, owner: string | LazyChildLoaders, root: ParentNode | null | undefined): Element[] {
+  const names = typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
+  const failed = root ? failedChildren.get(root) : undefined;
+  if (!root || !names?.length || !failed?.size) return [];
+  const missing = root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','));
+  return Array.from(missing).filter((child) => failed.has(child.localName) && isRenderedIn(child, host)
+    // A definition upgrades a disconnected child only once it is connected.
+    && (child.isConnected || !isDefinedForRoot(root as ParentNode & LyraDefinitionRoot, child.localName)));
+}
+
+/** The first of the missing children, see {@link missingLazyChildren}. */
+export function missingLazyChild(host: object, owner: string | LazyChildLoaders, root: ParentNode | null | undefined): Element | null {
+  return missingLazyChildren(host, owner, root)[0] ?? null;
+}
+
+/** Whether every undefined child of `owner` in `root` failed already, so that none asks for its first load. */
+function onlyFailedChildren(owner: string | LazyChildLoaders, root: ParentNode): boolean {
+  const names = typeof owner === 'string' ? owners.get(owner)?.names ?? [] : Object.keys(owner);
+  const failed = failedChildren.get(root);
+  return names.every((name) => failed?.has(tag(name)) || !root.querySelector(`${tag(name)}:not(:defined)`));
+}
+
+/** Calls `run` once anyone defines `child`. The registry keeps its promise for the life of the page,
+ *  so it holds neither `target` nor `root`. */
+export function whenLazyChildDefined<T extends object>(
+  child: Element,
+  root: ParentNode,
+  target: T,
+  run: (target: T, root: ParentNode | undefined) => void,
+): void {
+  const targetRef = new WeakRef(target), rootRef = new WeakRef(root);
+  for (const registry of new Set([customElements, registryForRoot(root as ParentNode & LyraDefinitionRoot)])) {
+    void registry?.whenDefined(child.localName).then(() => {
+      const current = targetRef.deref();
+      if (current) run(current, rootRef.deref());
+    });
+  }
+}
+
 /**
  * Says that a part is missing, for hosts without a notice of their own (`LazyPartFailures`). The
- * undefined child is the source, so one inside closed content stays silent until it is wanted.
+ * source is the host when it shows a notice, which also stands for a decorative child; otherwise it
+ * is the undefined child, so one inside closed content stays silent until it is wanted.
  */
-async function announceMissingChild(host: LazyChildHost, owner: string | LazyChildLoaders): Promise<void> {
-  const missing = (): Element | null => {
-    const names = typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
-    return (host.isConnected && names?.length && host.renderRoot?.querySelector(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) || null;
-  };
+async function announceMissingChild(
+  host: LazyChildHost,
+  owner: string | LazyChildLoaders,
+  root: ParentNode | null | undefined,
+  notice: boolean,
+): Promise<void> {
+  const missing = (): Element[] => (host.isConnected ? missingLazyChildren(host, owner, root) : []);
+  const unsaid = (): Element | undefined => missing().find((child) => !announcedFailures.has(child.localName));
   // On demand: most hosts carry the announcer already, and the others keep their size.
   const { acquireAnnouncementSink } = await import('./announcer.js');
-  const source = missing();
-  if (!source || announcedFailures.has(owner)) return;
-  const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source });
+  const source = unsaid();
+  if (!source) return;
+  const sink = acquireAnnouncementSink('assertive', { document: host.ownerDocument, source: notice ? host : source });
   setTimeout(() => {
     const text = (host as unknown as { localize?(key: string): string }).localize?.('agentQuestionFormLoadFailed') ?? '';
-    if (missing() === source && !announcedFailures.has(owner) && sink.announce(text)) announcedFailures.add(owner);
-    // The message stays readable for its own lifetime.
-    setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+    const said = unsaid() === source && sink.announce(text);
+    // One message covers every child that is missing at this moment.
+    if (said) for (const child of missing()) announcedFailures.add(child.localName);
+    // The message stays readable for its own lifetime; an empty region goes at once.
+    if (said) setTimeout(() => { sink.release(); }, sink.messageTtlMs);
+    else sink.release();
   }, LIVE_REGION_SETTLE_MS);
 }
 
-/** Hosts that show a notice, with the owners whose child could not be loaded. */
-const missingChildren = new WeakMap<object, Set<string | LazyChildLoaders>>();
+/** One part of a host whose code failed to load. The failure is a fact; whether it matters is asked. */
+interface FailedPart {
+  readonly id: unknown;
+  readonly needed: () => boolean;
+  readonly children?: FailedChildren | undefined;
+  /** Whether `children.root` was a part of the host, not only a place to ask from. */
+  readonly inside: boolean;
+  readonly listening: AbortController;
+  /** What the last check found. */
+  shown: boolean;
+  /** The next request comes from the update that shows the failure, and must not repeat the load. */
+  repeats: boolean;
+}
+interface FailedChildren { readonly owner: string | LazyChildLoaders; readonly root: ParentNode }
 
-/** Whether the last load for a host that passes `notice` to `ensureLazyChildren()` failed. */
-export function hasMissingLazyChildren(host: object): boolean {
-  return !!missingChildren.get(host)?.size;
+/** Whether `root` is a part of `host`; an inner root, for example of a table, can be replaced. */
+export function belongsTo(root: ParentNode, host: object): boolean {
+  let node: Node | null | undefined = root as ParentNode & Node;
+  while (node && node !== host) node = node.parentNode ?? (node as Partial<ShadowRoot>).host;
+  return node === host;
 }
 
 /**
- * Triggers lazy child registration for `host`'s render root and records any active load. A child
- * that cannot be loaded is announced once, until it loads. With `notice`, the host updates when
- * `hasMissingLazyChildren()` changes; each update asks for the code again.
+ * The parts of `host` whose code failed to load. A notice shows while {@link any} is true: a part
+ * failed and the host needs it now. Nobody has to take a failure back. The question is asked again
+ * after each update and connection of the host, and when content moves in or out of a slot, a
+ * section opens or anyone defines a child. The host then updates if the answer changed.
+ */
+export class FailedParts {
+  #parts: FailedPart[] = [];
+  #observing = false;
+  readonly #watched = new Set<string>();
+
+  constructor(
+    private readonly host: LazyChildHost,
+    /** Runs when a part starts to be missing, not while it stays so. */
+    private readonly announce: (part: Pick<FailedPart, 'id' | 'children'>) => void,
+  ) {}
+
+  /** Whether the host misses a part now. */
+  get any(): boolean {
+    return this.#parts.some((part) => this.#misses(part));
+  }
+
+  /** Whether the part is missing now. */
+  has(id: unknown): boolean {
+    return this.#parts.some((part) => part.id === id && this.#misses(part));
+  }
+
+  /** Records a failed load. With `children`, only a child that the host renders counts as missing. */
+  record(id: unknown, needed: () => boolean, children?: FailedChildren): void {
+    this.#observe();
+    const known = this.#find(id, children?.root);
+    // An older failure that did not matter any more does not hide that this one is new.
+    const missed = known !== undefined && this.#misses(known);
+    if (known) this.#remove(known);
+    const part: FailedPart = {
+      id, needed, children, inside: children !== undefined && belongsTo(children.root, this.host),
+      listening: new AbortController(), shown: known !== undefined && known.shown && missed, repeats: known?.repeats ?? false,
+    };
+    const { signal } = part.listening;
+    const check = (): void => { this.check(); };
+    children?.root.addEventListener('slotchange', check, { signal });
+    children?.root.addEventListener('toggle', check, { capture: true, signal });
+    this.#parts.push(part);
+    this.check();
+  }
+
+  /** Moves the failure of a part to another root, for a part that has only one. */
+  replace(id: unknown, root: ParentNode): void {
+    const known = this.#parts.find((part) => part.id === id && part.children?.root !== root);
+    if (!known) return;
+    this.#remove(known);
+    this.#parts.push({ ...known, inside: false, children: known.children && { ...known.children, root } });
+  }
+
+  /** Drops the failures of a part, for example because a later load succeeded. */
+  forget(id: unknown): void {
+    let shown = false;
+    for (const part of this.#parts.filter((each) => each.id === id)) {
+      shown ||= part.shown;
+      this.#remove(part);
+    }
+    // Hosts call this from `updated()`, where a direct request would be an update right after an update.
+    if (shown) queueMicrotask(() => { this.#requestUpdate(); });
+  }
+
+  /** Whether the running update only shows the failure of this part. True once per failure. */
+  takeRepeat(id: unknown, root: ParentNode): boolean {
+    const part = this.#find(id, root), repeats = part?.repeats ?? false;
+    if (part) part.repeats = false;
+    return repeats;
+  }
+
+  /** Compares what the notice says with what the host needs now. */
+  check(): void {
+    if (!this.host.isConnected) return;
+    let changed = false;
+    for (const part of [...this.#parts]) {
+      if (this.#isGone(part)) this.#remove(part);
+      else this.#watch(part);
+      const misses = this.#misses(part);
+      if (misses === part.shown) continue;
+      part.shown = misses;
+      changed = true;
+      if (misses) this.announce(part);
+    }
+    if (!changed) return;
+    // Every missing part is asked for in that update, which runs in this task.
+    const repeated = this.#parts.filter((part) => part.shown);
+    for (const part of repeated) part.repeats = true;
+    setTimeout(() => { for (const part of repeated) part.repeats = false; });
+    this.#requestUpdate();
+  }
+
+  #find(id: unknown, root: ParentNode | undefined): FailedPart | undefined {
+    return this.#parts.find((part) => part.id === id && part.children?.root === root);
+  }
+
+  #misses(part: FailedPart): boolean {
+    if (!this.#parts.includes(part) || this.#isGone(part) || !part.needed()) return false;
+    return !part.children || missingLazyChild(this.host, part.children.owner, part.children.root) !== null;
+  }
+
+  /** A root that left the host waits for nothing any more; when it comes back, the host asks again. */
+  #isGone(part: FailedPart): boolean {
+    return part.inside && !belongsTo(part.children!.root, this.host);
+  }
+
+  #remove(part: FailedPart): void {
+    part.listening.abort();
+    this.#parts = this.#parts.filter((each) => each !== part);
+  }
+
+  #watch({ children }: FailedPart): void {
+    if (!children) return;
+    for (const child of missingLazyChildren(this.host, children.owner, children.root)) {
+      if (this.#watched.has(child.localName)) continue;
+      this.#watched.add(child.localName);
+      whenLazyChildDefined(child, children.root, this, (current) => {
+        for (const part of current.#parts) if (part.children) upgradeForeignChildren(part.children.root);
+        current.check();
+      });
+    }
+  }
+
+  #observe(): void {
+    if (this.#observing) return;
+    this.#observing = true;
+    // A request while the host updates would be an update right after an update.
+    const check = (): void => { queueMicrotask(() => { this.check(); }); };
+    (this.host as Partial<ReactiveControllerHost>).addController?.({ hostConnected: check, hostUpdated: check });
+  }
+
+  /** Named: a plain request asks some hosts to read their data again. */
+  #requestUpdate(): void {
+    (this.host as unknown as { requestUpdate(name?: PropertyKey, oldValue?: unknown): void }).requestUpdate('lazyPartFailures', null);
+  }
+}
+
+const failedParts = new WeakMap<object, FailedParts>();
+
+/** Whether `host`, which passes `notice` to `ensureLazyChildren()`, renders a child whose code could
+ *  not be loaded. */
+export function hasMissingLazyChildren(host: object): boolean {
+  return failedParts.get(host)?.any ?? false;
+}
+
+/**
+ * Triggers lazy child registration for `root`, by default `host`'s render root, and records any
+ * active load. A child that cannot be loaded is announced once, until it loads. With `notice`, the
+ * host updates when `hasMissingLazyChildren()` changes; each other update asks for the code again.
  */
 export function ensureLazyChildren(
   host: LazyChildHost,
   owner: string | LazyChildLoaders,
   notice = false,
+  root: ParentNode | null | undefined = host.renderRoot,
 ): void {
-  const settle = (loaded: boolean): void => {
-    if (!notice) return;
-    let missing = missingChildren.get(host);
-    if (loaded === !missing?.has(owner)) return;
-    if (!missing) missingChildren.set(host, missing = new Set());
-    if (loaded) missing.delete(owner);
-    else missing.add(owner);
-    // Named: a plain request asks some hosts to read their data again.
-    (host as unknown as { requestUpdate(name?: PropertyKey, oldValue?: unknown): void }).requestUpdate('lazyPartFailures', null);
-  };
-  const pending = loadLazyChildren(owner, host.renderRoot);
-  if (!pending) {
-    // Another host may have loaded the child. An update cannot be requested while one runs.
-    if (notice && missingChildren.get(host)?.has(owner)) queueMicrotask(() => { settle(true); });
-    return;
-  }
+  const repeats = root ? failedParts.get(host)?.takeRepeat(owner, root) === true && onlyFailedChildren(owner, root) : false;
+  const pending = repeats ? undefined : loadLazyChildren(owner, root);
+  // An inner root can have been replaced without an update. A host cannot be updated while it updates.
+  const known = failedParts.get(host);
+  if (known) queueMicrotask(() => { known.check(); });
+  if (!pending) return;
   trackLazyChildLoad(host, pending);
+  const inside = root ? belongsTo(root, host) : false;
   void pending.then((loaded) => {
-    settle(loaded);
-    if (loaded) announcedFailures.delete(owner);
-    else if (!announcedFailures.has(owner)) return announceMissingChild(host, owner);
-    return undefined;
+    // The host replaced this root while the code loaded, so it misses nothing there.
+    if (inside && root && !belongsTo(root, host)) return undefined;
+    if (loaded) {
+      failedParts.get(host)?.check();
+      return undefined;
+    }
+    if (notice && root) {
+      let parts = failedParts.get(host);
+      if (!parts) failedParts.set(host, parts = new FailedParts(host, ({ children }) => {
+        void announceMissingChild(host, children!.owner, children!.root, true).catch(() => { /* The announcer is missing as well. */ });
+      }));
+      parts.record(owner, () => true, { owner, root });
+    }
+    return announceMissingChild(host, owner, root, notice);
   }).catch(() => { /* The announcer is missing as well. */ });
 }
 

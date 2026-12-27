@@ -174,6 +174,12 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // A question without a form misses none, and Accept must not stay disabled for it.
+    if (this.schema === EMPTY_SCHEMA || !this.supportedSchema) {
+      if (this.formLoadFailed) this.formLoadFailed = false;
+      // Nor does it wait for the form of the earlier question.
+      this.childRegistration = undefined;
+    }
     if (changed.has('requestId') && this.hasUpdated) {
       if (this.valueAssignedInCommit) {
         this.setDraft(this.assignedValue as ToolParamFormValue);
