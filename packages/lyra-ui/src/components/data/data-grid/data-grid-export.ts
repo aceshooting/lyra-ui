@@ -1,4 +1,4 @@
-import { safeDeepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, safeDeepActiveElement } from '../../../internal/active-element.js';
 import {
   clipboardWriteFailure,
   clipboardWriteSuccess,
@@ -37,7 +37,7 @@ export async function finalizeClipboardCopy<Row>(
     outcome = await writeClipboardText(owner, text);
   }
   if (!outcome.ok && current()) {
-    outcome = legacyTextareaCopy(context.host.ownerDocument, text, outcome);
+    outcome = legacyTextareaCopy(context.host, text, outcome);
   }
   reportCopyOutcome(
     {
@@ -58,13 +58,14 @@ export async function finalizeClipboardCopy<Row>(
 }
 
 function legacyTextareaCopy(
-  ownerDocument: Document,
+  host: HTMLElement,
   text: string,
   fallbackOutcome: LyraClipboardWriteOutcome,
 ): LyraClipboardWriteOutcome {
+  const { ownerDocument } = host;
   if (!ownerDocument.body) return fallbackOutcome;
   // The temporary clipboard field takes focus. Restore the original target after removal.
-  const previous = safeDeepActiveElement(ownerDocument);
+  const previous = activeFocusFromHost(host, safeDeepActiveElement);
   const textarea = ownerDocument.createElement('textarea');
   textarea.value = text;
   textarea.style.position = 'fixed';

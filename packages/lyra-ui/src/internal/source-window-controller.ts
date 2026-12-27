@@ -1,6 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { LyraIndexedView, LyraRangeSource, LyraSourceRevision } from '../data-sources.js';
-import type { LyraVirtualListIndexedSource } from '../components/layout/virtual-list/virtual-list.class.js';
+import type { LyraIndexedView, LyraRangeSource, LyraSourceRevision, LyraVirtualListIndexedSource } from '../data-sources.js';
 import { SourceRequestController, sourceCount, sourceRevision } from './source-request-controller.js';
 import { DeferredTeardown } from './deferred-teardown.js';
 

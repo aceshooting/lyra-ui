@@ -633,11 +633,12 @@ test('document-focus policy reports focus reads from the document only', () => {
   const reported = [
     'deepActiveElementIn(this.ownerDocument)', 'deepActiveElement(this.host.ownerDocument)', 'deepActiveElement()',
     'deepActiveElementIn(doc)', 'this.host.ownerDocument.activeElement', 'document?.activeElement',
+    'safeDeepActiveElement(this.ownerDocument)', 'activeElementIn(this.ownerDocument)', 'activeElementIn(ownerDocument)',
   ];
   const accepted = [
     'activeFocusFromHost(this)', 'deepActiveElementIn(this.shadowRoot)', 'deepActiveElementIn(this.isConnected ? this.shadowRoot : null)',
     'deepActiveElementIn(this.getRootNode() as Document | ShadowRoot)', 'deepActiveElementIn(root)', 'this.deepActiveElement()',
-    'root.activeElement', '// document.activeElement',
+    'safeDeepActiveElement(item.shadowRoot)', 'activeElementIn(this.renderRoot as ShadowRoot)', 'root.activeElement', '// document.activeElement',
   ];
   for (const source of reported) assert.deepEqual(findDocumentFocusReads(`\n${source}`), [2], source);
   for (const source of accepted) assert.deepEqual(findDocumentFocusReads(source), [], source);

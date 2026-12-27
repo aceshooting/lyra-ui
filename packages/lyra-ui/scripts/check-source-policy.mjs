@@ -791,12 +791,12 @@ function checkAnnouncementSource(file, source, findings) {
   }
 }
 
-/** Lines that read the focused element from the document: `deepActiveElementIn()` of anything but a
- *  shadow root, or `activeElement` of a document. */
+/** Lines that read the focused element from the document: an active-element helper called with
+ *  anything but a shadow root, or `activeElement` of a document. */
 export function findDocumentFocusReads(source) {
   const stripped = stripJsComments(source);
   const reads = [
-    ...Array.from(stripped.matchAll(/(?<![.\w])deepActiveElement(?:In)?\(([^()]*(?:\(\)[^()]*)*)\)(?!\s*:)/gu))
+    ...Array.from(stripped.matchAll(/(?<![.\w])(?:deepActiveElement(?:In)?|safeDeepActiveElement|activeElementIn)\s*\(([^()]*(?:\(\)[^()]*)*)\)(?!\s*:)/gu))
       .filter(([, argument]) => !/shadowRoot|getRootNode|renderRoot|\broot\b/u.test(argument)),
     ...stripped.matchAll(/\b(?:\w*[dD]ocument|doc)[?!]?\.activeElement\b/gu),
   ];

@@ -47,7 +47,7 @@ import {
 } from '../../../internal/menu-shared.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
-import { activeFocusFromHost, captureFocusContinuity, composedParentElement, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, composedParentElement, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -394,7 +394,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         const anchor = menu.submenuAnchor;
         const unchanged = captureFocusContinuity(menu);
         // The enclosing menu may finish placing and focus this opener before its submenu settles.
-        const retainsFocus = () => unchanged() || safeDeepActiveElement(menu.ownerDocument) === anchor;
+        const retainsFocus = () => unchanged() || menu.focusedElement() === anchor;
         menu.openingFocus = retainsFocus;
         menu.openPresentation(focus);
         await menu.updateComplete;
@@ -527,7 +527,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
                 panel: () => this.renderRoot.querySelector<HTMLElement>('.submenu-surface'),
                 onEscape: () =>
                   this.closePresentation({
-                    focusTrigger: composedContains(this, safeDeepActiveElement(this.ownerDocument)),
+                    focusTrigger: composedContains(this, this.focusedElement()),
                   }),
                 restoreFocusTo: () => {
                   const anchor = this.submenuAnchor;
@@ -758,7 +758,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     }
     if (!this.presentationOpen) return;
     if (options?.focusTrigger && this.submenuAnchor) {
-      const active = safeDeepActiveElement(this.ownerDocument);
+      const active = this.focusedElement();
       const lost =
         !active ||
         active === this.ownerDocument.body ||
@@ -817,7 +817,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     // identity instead.
     const previouslyActive =
       this.activeIndex >= 0 ? this.items[this.activeIndex] : undefined;
-    const focusedBefore = safeDeepActiveElement(this.ownerDocument);
+    const focusedBefore = this.focusedElement();
     const activeItemLostFocus =
       previouslyActive !== undefined &&
       this.heldFocus(previouslyActive, focusedBefore);
@@ -847,10 +847,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           this.rehomeZeroSurvivorFocus();
         }
       } else {
-        const active = activeFocusFromHost(this);
-        const containsActive =
-          isUsableActiveElement(active) && composedContains(this, active);
-        if (!containsActive && activeItemLostFocus) {
+        if (activeItemLostFocus && !composedContains(this, this.focusedElement())) {
           // Reordering an item moves the node, which blurs it and drops focus out
           // to <body> -- beyond reach of the list keydown handler, leaving an open
           // menu keyboard-dead. The guard keeps this from stealing focus a user
@@ -924,6 +921,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     });
   };
 
+  private focusedElement(): Element | null {
+    return activeFocusFromHost(this, safeDeepActiveElement);
+  }
+
   /** Whether `item` held focus a moment ago: it still contains focus, or focus has dropped to the
    *  document after this item last took it (see `focusedItem`). */
   private heldFocus(item: LyraMenuItem, focused: Element | null): boolean {
@@ -953,7 +954,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       const displaced = this.items[current]!;
       const displacedHadFocus = this.heldFocus(
         displaced,
-        safeDeepActiveElement(this.ownerDocument)
+        this.focusedElement()
       );
       if (this.focusedItem === displaced) this.focusedItem = null;
       const next =
@@ -992,7 +993,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   }
 
   private shouldRestoreFocusAfterSelection(): boolean {
-    const active = safeDeepActiveElement(this.ownerDocument);
+    const active = this.focusedElement();
     if (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement) {
       return true;
     }
@@ -1290,7 +1291,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       if (!item.submenuOpen) return;
       // A submenu the keyboard is inside was opened deliberately; dismissing it because the
       // pointer wandered off would strand focus on an element about to become invisible.
-      if (composedContains(item, safeDeepActiveElement(this.ownerDocument))) return;
+      if (composedContains(item, this.focusedElement())) return;
       void item.closeSubmenu();
     });
   }
@@ -1329,7 +1330,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const header = this.popupPart('header')!;
     const footer = this.popupPart('footer')!;
     const backwards = e.shiftKey;
-    const active = safeDeepActiveElement(this.ownerDocument) as HTMLElement | null;
+    const active = this.focusedElement() as HTMLElement | null;
     const headerStops = collectFocusableElements(header);
     const footerStops = collectFocusableElements(footer);
     const listStops = collectFocusableElements(this.popupPart('list')!);

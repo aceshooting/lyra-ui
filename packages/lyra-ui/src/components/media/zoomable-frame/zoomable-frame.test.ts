@@ -1020,13 +1020,38 @@ it('guards a host blur() against a throwing ownerDocument.activeElement getter o
 
   const restore = unavailableActiveElement(document);
   try {
-    // blur() reads `activeElementIn(this.ownerDocument)` only for the emitted event's
+    // blur() reads `activeFocusFromHost(this)` only for the emitted event's
     // relatedTarget, once the frame has genuinely lost focus -- it must not throw either.
     expect(() => el.blur()).to.not.throw();
   } finally {
     restore();
   }
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('names the control that had the focus inside a closed shadow root', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const root = host.attachShadow({ mode: 'closed' });
+  const button = document.createElement('button');
+  const el = document.createElement('lr-zoomable-frame') as LyraZoomableFrame;
+  el.srcdoc = INLINE_DOCUMENT;
+  root.append(button, el);
+  await el.updateComplete;
+  const related: string[] = [];
+  const record = (event: FocusEvent): void => {
+    if (event.isTrusted) return; // Only the fallback relay is under test.
+    related.push(`${event.type}:${event.relatedTarget === button ? 'button' : event.relatedTarget === host ? 'host' : 'other'}`);
+  };
+  el.addEventListener('focus', record);
+  el.addEventListener('blur', record);
+  // The frame element reports nothing here, so the events come from the methods, as in Firefox.
+  const frame = frameOf(el);
+  for (const type of ['focusin', 'focusout']) el.shadowRoot!.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true });
+  await focusByKeyboard(button);
+  el.focus();
+  frame.blur = () => button.focus();
+  el.blur();
+  expect(related).to.deep.equal(['focus:button', 'blur:button']);
 });
 
 it('tracks sequential Tab/Shift+Tab and pointer entry at the browsing-context boundary', async function () {

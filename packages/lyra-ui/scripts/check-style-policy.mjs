@@ -236,6 +236,14 @@ export function checkStylePolicy(
     const source = stripComments(readFileSync(file, 'utf8'));
     const publicCssProperties = componentDirectory(dirname(file)).documented;
 
+    // The preference may be set on an ancestor. Component rules must use the inherited motion
+    // tokens. The shared per-host safety net lives in host-tokens.styles.ts, outside this loop.
+    for (const match of source.matchAll(/:host\((?:[^(){};]|\([^(){};]*\))*\)/giu)) {
+      if (!/\[\s*data-lr-motion(?=[\s\]=~|^$*])/iu.test(match[0])) continue;
+      const line = source.slice(0, match.index).split('\n').length;
+      findings.push(`${file}:${line}: use inherited motion tokens instead of matching data-lr-motion on :host`);
+    }
+
     // `container-type: inline-size` applies inline-size containment to the declaration's own box,
     // which removes content-based intrinsic sizing. In a shrink-to-fit flex/grid placement that
     // otherwise resolves the component to zero. Keep the fallback on the exact query-container rule

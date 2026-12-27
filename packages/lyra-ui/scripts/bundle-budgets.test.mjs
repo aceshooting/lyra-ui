@@ -870,6 +870,11 @@ function staticValueImportClosure(entry) {
   return reachable;
 }
 
+test('lr-message-feedback stays independent of the overlay stack', () => {
+  const reachable = staticValueImportClosure(path.join(packageDir, 'src/components/lr-message-feedback.ts'));
+  assert.ok(!reachable.has(path.join(packageDir, 'src/internal/overlay-stack.ts')));
+});
+
 test('lr-bar-list keeps opt-in tooltips out of its static module graph', () => {
   const reachable = staticValueImportClosure(path.join(packageDir, 'src/components/lr-bar-list.ts'));
   const tooltipModules = [

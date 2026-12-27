@@ -20,7 +20,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { thumbIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
 import { activeFocusFromHost, activeElementIn } from '../../../internal/active-element.js';
-import { composedContains } from '../../../internal/overlay-stack.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isObjectValue } from '../../../internal/data-descriptors.js';
 import {
   autocorrectConverter,

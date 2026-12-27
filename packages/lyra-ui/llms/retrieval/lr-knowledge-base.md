@@ -13,7 +13,8 @@ caller-owned by identity, with an immutable revision and records for that revisi
 `sourcePageNumber: number = 1` (`source-page-number`) is one-based; `sourcePageSize: number = 100`
 (`source-page-size`) normalizes to 1–500. Readonly `sourceTotal: number | null` is the accepted
 global total, or null outside source mode and while the current provider page is pending or failed.
-Page indices truncate/clamp to a safe nonnegative offset; nonfinite page/size inputs use 0/100.
+Page numbers truncate to integers and clamp to at least 1 and at most the last page with a safe
+record offset. Nonfinite page numbers default to 1 and nonfinite page sizes default to 100.
 Page-size and accepted sort changes return to page 1. An out-of-range page receives at most one
 corrective last-page request; controlled page writes and correction emit no user page event.
 The table's compact server pagination navigates global pages; its internal one-based page-change

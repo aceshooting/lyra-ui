@@ -1,5 +1,5 @@
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { activeElementIn } from '../../../internal/active-element.js';
+import { activeElementIn, mayRestoreHostFocus } from '../../../internal/active-element.js';
 import type { EdgeDetail, GraphHost, GraphMessages, GraphSceneCore, GraphViewportCore, SimLink, SimNode } from './graph-host.js';
 
 const EXPAND_KEY_INTERVAL_MS = 500;
@@ -44,9 +44,7 @@ export class Graph2dActions {
   svgCursorItems: (HTMLElement | SVGElement)[] = [];
 
   focusIsElsewhere(): boolean {
-    if (activeElementIn(this.#host.shadowRoot) || activeElementIn(this.#host.getRootNode() as Document | ShadowRoot) === this.#host) return false;
-    const active = activeElementIn(this.#host.ownerDocument);
-    return active !== null && active !== this.#host.ownerDocument.body && active !== this.#host.ownerDocument.documentElement;
+    return !mayRestoreHostFocus(this.#host);
   }
 
   onNodeEnter(node: SimNode, e: MouseEvent): void {

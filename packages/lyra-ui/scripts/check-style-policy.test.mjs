@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { checkStylePolicy } from './check-style-policy.mjs';
+import { checkTokenReferences } from './check-token-references.mjs';
 
 const checker = fileURLToPath(
   new URL('./check-style-policy.mjs', import.meta.url)
@@ -392,6 +393,58 @@ test('flags stale runtime CSS property declaration exemptions', () => {
     });
     assert.equal(result.findings.length, 1);
     assert.match(result.findings[0], /stale classCssPropertyDeclarationExemptions entry.*fixture-shared\.ts:--lr-fixture-color/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('component motion rules must reach preferences set on an ancestor', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-motion-policy-'));
+  try {
+    const file = 'src/components/utility/fixture/fixture.styles.ts';
+    write(root, file, [
+      ':host([data-lr-motion="reduce"]) { animation: none; }',
+      ':host(',
+      '  :where([data-lr-motion])',
+      ') { animation: none; }',
+      '/* :host([data-lr-motion]) */',
+      ':host([hidden]) { display: none; }',
+      ':host([open]) [data-lr-motion] { display: block; }',
+      ':host { animation: var(--_lr-motion-animation, none); }',
+    ].join('\n'));
+    const { findings } = checkStylePolicy(root);
+    assert.equal(findings.length, 2);
+    assert.match(findings[0], /:1:.*data-lr-motion/u);
+    assert.match(findings[1], /:2:.*data-lr-motion/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('private style tokens must be declared or have a fallback, even inside another fallback', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-token-references-'));
+  try {
+    write(root, 'src/shared.css', ':root { --_lr-css: inherit; }');
+    write(root, 'src/fixture.ts', [
+      "this.style.setProperty('--_lr-runtime', 'inherit');",
+      "styleMap({ '--_lr-map': 'inherit' });",
+      "styles['--_lr-assigned'] = 'inherit';",
+      "if (styles['--_lr-missing'] === 'inherit') return;",
+    ].join('\n'));
+    write(root, 'src/fixture.test.ts', "this.style.setProperty('--_lr-missing', 'inherit');");
+    write(root, 'src/fixture.styles.ts', [
+      ':host { --_lr-local: inherit; }',
+      'color: var(--_lr-missing);',
+      'border-radius: var(--lr-radius, var(',
+      '  --_lr-missing-radius));',
+      'margin: var(--_lr-optional, inherit);',
+      'padding: var(--_lr-css) var(--_lr-runtime) var(--_lr-map) var(--_lr-local);',
+      'width: var(--_lr-assigned);',
+    ].join('\n'));
+    const { findings } = checkTokenReferences(root);
+    assert.equal(findings.length, 2);
+    assert.match(findings[0], /:2: --_lr-missing /u);
+    assert.match(findings[1], /:3: --_lr-missing-radius /u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

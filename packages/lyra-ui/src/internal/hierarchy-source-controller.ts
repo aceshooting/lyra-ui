@@ -2,9 +2,9 @@ import { repairUnavailableControlFocus } from './focus-navigation.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type {
   LyraHierarchyAction, LyraHierarchyProjection, LyraHierarchyQuery, LyraHierarchyRow,
-  LyraHierarchySource, LyraSourceRevision, LyraSourceSearchResult,
+  LyraHierarchySource, LyraSourceRevision, LyraSourceSearchResult, LyraVirtualListIndexedSource,
 } from '../data-sources.js';
-import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../components/layout/virtual-list/virtual-list.class.js';
+import type { LyraVirtualList } from '../components/layout/virtual-list/virtual-list.class.js';
 import { SourceRequestController, sourceCount, sourceRevision, type SourceRequestLease } from './source-request-controller.js';
 import { SourceWindowController, type SourceWindowSlot } from './source-window-controller.js';
 import { DeferredTeardown } from './deferred-teardown.js';

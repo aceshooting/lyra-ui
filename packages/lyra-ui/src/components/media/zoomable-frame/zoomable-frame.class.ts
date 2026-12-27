@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeElementIn, activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -393,7 +393,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     if (this.deferFocusUntilRendered(options)) return;
     const frame = this.iframe;
     if (!frame || !this.isConnected || this.withoutInteraction || frame.inert) return;
-    const previous = activeElementIn(this.ownerDocument);
+    const previous = activeFocusFromHost(this, activeElementIn);
     const wasFocused = this.frameOwnsFocus(frame);
     frame.focus(options);
     if (!wasFocused && this.frameOwnsFocus(frame)) this.emitHostFocus(undefined, previous);
@@ -417,7 +417,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     const frame = this.iframe;
     if (!frame || !this.frameOwnsFocus(frame)) return;
     this.releaseFrameFocus(frame);
-    if (!this.frameOwnsFocus(frame)) this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
+    if (!this.frameOwnsFocus(frame)) this.emitHostBlur(undefined, activeFocusFromHost(this, activeElementIn));
   }
 
   /** Activate the internal iframe only while interaction is enabled. */
@@ -512,7 +512,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     view.setTimeout(() => {
       if (generation !== this.focusReconciliationGeneration || !this.isConnected) return;
       if (this.frameOwnsFocus()) this.emitHostFocus();
-      else this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
+      else this.emitHostBlur(undefined, activeFocusFromHost(this, activeElementIn));
     }, 0);
   };
 
@@ -612,7 +612,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       this.releaseFrameFocus(frame);
       // The keyed frame is replaced in this update, so a focus pair it opened closes now even when
       // the engine kept the outgoing element focused; a no-op when no host focus was emitted.
-      this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
+      this.emitHostBlur(undefined, activeFocusFromHost(this, activeElementIn));
       this.setFrameFocused(false);
       this.resetFocusBoundaryDocument();
       this.navigationGeneration++;
@@ -621,7 +621,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       this.releaseFrameFocus(this.iframe);
       // Closes any host focus still owed, even when focus left without a boundary event reaching
       // the frame; a no-op when no host focus was emitted.
-      this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
+      this.emitHostBlur(undefined, activeFocusFromHost(this, activeElementIn));
       this.setFrameFocused(false);
     }
   }

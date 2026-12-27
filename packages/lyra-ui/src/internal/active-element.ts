@@ -112,16 +112,17 @@ export function composedParentElement(element: Element): Element | null {
 }
 
 /** Reads from the host's own tree first, then from each tree around it, so a closed shadow root on
- *  the way does not hide the focused element. */
-export function activeFocusFromHost(host: Element): Element | null {
+ *  the way does not hide the focused element. Callers handling partial DOMs can validate each
+ *  hop with safeDeepActiveElement, or request the retargeted element with activeElementIn. */
+export function activeFocusFromHost(host: Element, read: typeof safeDeepActiveElement = deepActiveElementIn): Element | null {
   for (let node: Element | undefined = host; node; ) {
     const root = node.getRootNode() as Document | ShadowRoot;
-    const active = deepActiveElementIn(root);
+    const active = read(root);
     if (active || root === host.ownerDocument) return active;
     // Only a shadow root leads on: a removed link is a root too, and its `host` is a string.
     node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
   }
-  return deepActiveElementIn(host.ownerDocument);
+  return read(host.ownerDocument);
 }
 
 /** True while focus is still on `origin` (inside `host`), or has dropped to no target / `body` /

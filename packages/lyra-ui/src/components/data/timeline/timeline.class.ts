@@ -24,7 +24,7 @@ import {
   SCROLL_OVERFLOW_ATTRIBUTE,
   SCROLL_START_ATTRIBUTE,
 } from '../../../internal/scroll-overflow.js';
-import { safeDeepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -1405,7 +1405,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
         readonly snapshot: ComposedFocusRepairSnapshot;
       }
     | undefined {
-    const active = safeDeepActiveElement(this.ownerDocument);
+    const active = activeFocusFromHost(this, safeDeepActiveElement);
     if (!active) return undefined;
     const focusedItem = this.timelineItems().find(
       (item) =>

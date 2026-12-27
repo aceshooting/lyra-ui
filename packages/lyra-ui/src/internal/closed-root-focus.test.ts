@@ -1,4 +1,6 @@
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { withClipboard } from '../../test/clipboard.js';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { fakeDocument, installFakeLoader, stubFetch } from '../../test/pdf-viewer-fixtures.js';
 import type { LyraHierarchyQuery, LyraHierarchySource } from '../data-sources.js';
@@ -15,6 +17,7 @@ import '../components/lr-color-picker.js';
 import '../components/lr-comment-thread.js';
 import '../components/lr-context-menu.js';
 import '../components/lr-dashboard-grid.js';
+import '../components/lr-data-grid.js';
 import '../components/lr-data-view.js';
 import '../components/lr-date-input.js';
 import '../components/lr-dialog.js';
@@ -41,6 +44,8 @@ import '../components/lr-sequence-strip.js';
 import '../components/lr-sheet.js';
 import '../components/lr-suggestion-chips.js';
 import '../components/lr-time-input.js';
+import '../components/lr-timeline-item.js';
+import '../components/lr-timeline.js';
 import '../components/lr-toast-item.js';
 import '../components/lr-tour.js';
 import '../components/lr-transfer-manager.js';
@@ -76,6 +81,15 @@ const place = async <K extends keyof HTMLElementTagNameMap>({ root }: Page, _tag
   return box.firstElementChild as HTMLElementTagNameMap[K];
 };
 const press = (key: string): Promise<void> => sendKeys({ press: key });
+
+/** Opens a submenu from the keyboard and waits until its first item has the focus. */
+const submenu = async (page: Page, header = ''): Promise<Element> => {
+  const el = await place(page, 'lr-menu', `<lr-menu label="Edit"><lr-menu-item id="x-parent">More<lr-menu slot="submenu">${header}<lr-menu-item id="x-sub">Sub</lr-menu-item></lr-menu></lr-menu-item></lr-menu>`);
+  await focusByKeyboard(el.querySelector<HTMLElement>('#x-parent')!);
+  await press('ArrowRight');
+  await waitUntil(() => el.querySelector('#x-sub')!.matches(':focus'), 'submenu item');
+  return el;
+};
 
 const team = (disabled: boolean) => [{ id: 'r', name: 'Root', children: [{ id: 'a', name: 'Person a', disabled }, { id: 'b', name: 'Person b' }] }];
 const comments = ['c1', 'c2'].map((id) => ({ id, author: 'Ada', body: id, editable: true, deletable: true }));
@@ -333,6 +347,26 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     el.layout = cells.slice(0, 1);
     return el;
   }],
+  'lr-data-grid restores the cell after copying through a temporary textarea': ['cell', async ({ mount }) => {
+    const el = await mount('lr-data-grid', {
+      label: 'People', rowKey: 'id', columns: [{ field: 'id', label: 'Id' }], data: [{ id: 'a' }, { id: 'b' }],
+    }, 'height:300px');
+    await waitUntil(() => part(el, '[role="gridcell"]'), 'first grid cell');
+    await focusByKeyboard(part(el, '[role="gridcell"]'));
+    await withClipboard(undefined, async () => {
+      const original = Object.getOwnPropertyDescriptor(document, 'execCommand');
+      document.execCommand = (command) => command === 'copy';
+      try {
+        const copied = oneEvent(el, 'lr-copy');
+        expect(el.copySelectedRows()).to.equal(2);
+        await copied;
+      } finally {
+        if (original) Object.defineProperty(document, 'execCommand', original);
+        else Reflect.deleteProperty(document, 'execCommand');
+      }
+    });
+    return el;
+  }],
   'lr-data-view moves on when its column picker disappears': ['view-toggle', async ({ mount }) => {
     const columns = ['region', 'sales', 'visits'].map((id) => ({ id, label: id }));
     const el = await mount('lr-data-view', { label: 'Sales', view: 'bar', columns, rows: [{ region: 'North', sales: 4, visits: 3 }, { region: 'South', sales: 3, visits: 1 }] });
@@ -371,6 +405,29 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     await waitUntil(() => part(el, 'lr-pan-zoom')?.shadowRoot?.querySelector('[part="reset"]'), 'controls');
     part(part(el, 'lr-pan-zoom'), '[part="reset"]').focus();
     el.withoutZoom = true;
+    return el;
+  }],
+  'lr-menu returns to the parent item on Escape': ['x-parent', async (page) => {
+    const el = await submenu(page);
+    await press('Escape');
+    return el;
+  }],
+  'lr-menu returns to the parent item after a choice': ['x-parent', async (page) => {
+    const el = await submenu(page);
+    await press('Enter');
+    return el;
+  }],
+  'lr-menu keeps a submenu open while Tab moves within its header': ['x-two', async (page) => {
+    const el = await submenu(page, '<span slot="header"><input id="x-one" aria-label="One"><input id="x-two" aria-label="Two"></span>');
+    el.querySelector<HTMLElement>('#x-one')!.focus();
+    await press('Tab');
+    return el;
+  }],
+  'lr-menu moves on from an item that becomes disabled': ['x-next', async (page) => {
+    const el = await place(page, 'lr-menu', '<lr-menu label="Edit"><lr-menu-item id="x-first">First</lr-menu-item><lr-menu-item id="x-next">Next</lr-menu-item></lr-menu>');
+    const first = el.querySelector('lr-menu-item')!;
+    await focusByKeyboard(first);
+    first.disabled = true;
     return el;
   }],
   'lr-menubar keeps a menu open while Tab moves to its header': ['x-filter', async (page) => {
@@ -460,6 +517,22 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     await el.show();
     part(el, '[data-column="minute"][aria-selected="true"]').focus();
     await el.hide();
+    return el;
+  }],
+  'lr-timeline moves to the group that hides the focused item': ['x-a', async (page) => {
+    const el = await place(page, 'lr-timeline', `<lr-timeline scale="time" collision="overlap">
+      <lr-timeline-item id="x-a"><a id="x-link-a" href="#a">A</a></lr-timeline-item>
+      <lr-timeline-item>B</lr-timeline-item>
+      <lr-timeline-item>C</lr-timeline-item>
+    </lr-timeline>`);
+    const days = ['2000-01-01', '2000-01-02', '2100-01-01'];
+    el.querySelectorAll('lr-timeline-item').forEach((item, index) => {
+      item.timestamp = new Date(`${days[index]}T00:00:00Z`);
+    });
+    await settle(el);
+    await focusByKeyboard(el.querySelector<HTMLElement>('#x-link-a')!);
+    el.collision = 'cluster';
+    await waitUntil(() => part(el.querySelector('#x-a')!, '[part="cluster"]'), 'group');
     return el;
   }],
   'lr-toast-item moves to the next notification': ['x-second', async (page) => {
