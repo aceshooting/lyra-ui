@@ -7,6 +7,7 @@ import { isSafeDocxHyperlink } from './hyperlink-policy.js';
 import { isUint8Array } from '../shared/realm-brands.js';
 import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from '../shared/ooxml.js';
 import { recordSvgElement, withinSvgReferenceLimits, type SvgNodeRecord } from './svg-reference-limits.js';
+import type { SvgStyleSheet } from './svg-style-rules.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 // The input cap matches the largest package the session exports, so a saved document always reopens.
@@ -48,6 +49,11 @@ function stripCssComments(css: string): string {
 function inspectSvgCss(css: string, pattern = SVG_CSS_EXTERNAL): void {
   const stripped = stripCssComments(css);
   if (css.includes('\\') || pattern.test(css) || pattern.test(stripped)) reject('external-resource');
+}
+/** Whether browsers apply a style element of a picture on every device. */
+function certainlyApplies(node: { readonly local: string; readonly uri: string; readonly attributes: Readonly<Record<string, { readonly value: string }>> }): boolean {
+  const { type, media, title } = node.attributes;
+  return node.uri === SVG_NS && node.local === 'style' && !title?.value && /^(?:text\/css)?$/i.test(type?.value ?? '') && /^(?:all)?$/i.test(media?.value ?? '');
 }
 const isWordPart = (name: string) => name.slice(0, 5).toLowerCase() === 'word/';
 /** A content type without parameters such as `; charset=utf-8`, which never change the XML family. */
@@ -111,10 +117,10 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   if (bytes.length > LIMITS.xml) reject('resource-limit');
   const text = decoder.decode(bytes);
   let depth = 0, root = false, styleChars = 0;
-  const styleBuffers: string[][] = [];
+  const styleBuffers: { readonly text: string[]; applies: 'always' | 'maybe' | 'unknown' }[] = [];
   const svgStack: SvgNodeRecord[] = [];
   let svgRoot: SvgNodeRecord | null = null;
-  const svgStyleSheets: string[] = [];
+  const svgStyleSheets: SvgStyleSheet[] = [];
   const ids = new Set<string>();
   const relationships = isRelationshipsPart(name);
   const contentTypesPart = name === '[Content_Types].xml';
@@ -195,7 +201,9 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
       }
     }
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
-    if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);
+    // An element inside a style sheet splits its text.
+    if (styleBuffers.length) styleBuffers[styleBuffers.length - 1]!.applies = 'unknown';
+    if (svg && node.local.toLowerCase() === 'style') styleBuffers.push({ text: [], applies: certainlyApplies(node) ? 'always' : 'maybe' });
     if (svg) {
       const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes));
       if (svgStack.length > 0) svgStack[svgStack.length - 1]!.children.push(record);
@@ -208,9 +216,9 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     if (svg) {
       svgStack.pop();
       if (tag.local.toLowerCase() === 'style') {
-        const css = styleBuffers.pop()!.join('');
+        const { text: chunks, applies } = styleBuffers.pop()!, css = chunks.join('');
         inspectSvgCss(css);
-        svgStyleSheets.push(css);
+        svgStyleSheets.push({ css, applies });
       }
     }
   });
@@ -221,7 +229,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     if (!styleBuffers.length) return;
     styleChars += chunk.length;
     if (styleChars > LIMITS.svgStyle) reject('resource-limit');
-    styleBuffers[styleBuffers.length - 1]!.push(chunk);
+    styleBuffers[styleBuffers.length - 1]!.text.push(chunk);
   };
   parser.on('text', styleText);
   parser.on('cdata', styleText);

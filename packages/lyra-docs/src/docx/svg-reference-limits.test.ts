@@ -9,9 +9,11 @@ import {
   withinSvgReferenceLimits,
   type SvgNodeRecord,
 } from './svg-reference-limits.js';
-import { createSvgStyleMatcher, extractSvgStyleFragmentIds } from './svg-style-rules.js';
+import { createSvgStyleMatcher, isCompleteValue, styleDeclarations } from './svg-style-rules.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/** A group `t3` of few elements that draws 11,111. */
+const TREE = `<g id="t0">${'<circle/>'.repeat(10)}</g>${[1, 2, 3].map(level => `<g id="t${level}">${`<use href="#t${level - 1}"/>`.repeat(10)}</g>`).join('')}`;
 
 function parseSvg(body: string): { root: SvgNodeRecord; styleSheets: string[] } {
   const xml = `<svg xmlns="${SVG_NS}" xmlns:xlink="http://www.w3.org/1999/xlink">${body}</svg>`;
@@ -250,8 +252,8 @@ test('markers and clones that a style sheet paints cost what the same attributes
 });
 
 test('a rule counts for the elements that its selector can match, and for no others', () => {
-  // The pattern is over the limit as soon as one more shape than allowed uses it.
-  const defs = `<defs><pattern id="p">${'<circle/>'.repeat(9_000)}</pattern></defs>`;
+  // Ten shapes with the pattern are over the limit.
+  const defs = `<defs>${TREE}<pattern id="p"><use href="#t3"/></pattern></defs>`;
   const body = `${defs}<g id="a" class="x y">${'<rect class="r"/>'.repeat(12)}</g><g class="z"><g><path d="M0 0"/></g></g>`;
   const refused = (css: string, picture = body): boolean => {
     const { root, styleSheets } = parseSvg(`<style><![CDATA[${css}]]></style>${picture}`);
@@ -262,7 +264,7 @@ test('a rule counts for the elements that its selector can match, and for no oth
     for (const [before, after] of [['', ''], ['<!-- ', ' -->'], ['--> ', ''], ['@media (width > 1px) { @supports (fill: red) {', '}}'], ['@import-like "x;{"; ', '']])
       assert.equal(refused(`${before}${selector}{fill:url(#p)}${after}`), true, before + selector);
   for (const css of ['path{fill:url(#p)}', '.z rect{fill:url(#p)}', 'rect.x{fill:url(#p)}', '#b rect{fill:url(#p)}', 'rect rect{fill:url(#p)}', ':root{--c:url(#p)}', '#a:root rect{fill:url(#p)}',
-    'rect{stroke:none}', '@font-face{font-family:a}', 'rect{color:red}', '', ';}', 'rect{fill:url(#p'.slice(0, 5)])
+    'rect{stroke:none}', '@font-face{font-family:a}', 'rect{color:red}', ''])
     assert.equal(refused(css), false, css);
   assert.equal(refused('g rect{fill:none}', body.replace('id="a"', 'fill="url(#p)"')), false, 'a rule ends the inherited paint');
   assert.equal(refused('g rect{fill:none!important}', body.replace('id="a"', 'fill="url(#p)"')), false);
@@ -271,7 +273,7 @@ test('a rule counts for the elements that its selector can match, and for no oth
   for (const name of ['r\u{1f600}', 'r\u00a0', '\u00e9'])
     assert.equal(refused(`.${name}{fill:url(#p)}`, body.replaceAll('class="r"', `class="${name}"`)), true, name);
   // Blocks that browsers may read differently count for every element.
-  for (const css of ['g{rect{fill:url(#p)}}', 'rect{a:"\n;fill:url(#p)}', 'rect{fill:url(#p)', '@keyframes k{to{fill:url(#p)}}', `${'@media all{'.repeat(40)}rect{fill:url(#p)}`])
+  for (const css of [';}', 'rect{', 'g{rect{fill:url(#p)}}', 'rect{a:"\n;fill:url(#p)}', 'rect{fill:url(#p)', '@keyframes k{to{fill:url(#p)}}', `${'@media all{'.repeat(40)}rect{fill:url(#p)}`])
     assert.equal(refused(css), true, css);
 });
 
@@ -281,13 +283,75 @@ test('a picture that needs too many comparisons is refused quickly', () => {
   assert.equal(evaluateSvgReferenceCost(root, ['*.a{fill:url(#p)}'.replace('.a', '').repeat(2_000)]), Infinity);
   assert.ok(performance.now() - start < 5_000);
   assert.equal(createSvgStyleMatcher(['g{color:red}']), null);
+  // Many rules for one group, whose paint every shape in it inherits.
+  const css = Array.from({ length: 12_000 }, (_, index) => `g{fill:url(#a${index})}`).join('');
+  assert.equal(evaluateSvgReferenceCost(root, [css]), 0, 'no such pattern');
+  assert.equal(evaluateSvgReferenceCost(parseSvg(`<defs>${TREE}<pattern id="a7"><use href="#t3"/></pattern></defs><g>${'<rect/>'.repeat(10)}</g>`).root, [css]), Infinity);
+  assert.ok(performance.now() - start < 5_000);
 });
 
 test('reading references takes linear time on text without any closing bracket or quote', () => {
-  for (const unit of ['url(#', 'url("#', 'url(\'#', 'url(#a"', '/*url(']) {
+  for (const unit of [' ', 'url(  ', '"url(#  "', '/**/', 'a,', 'a ', 'a>', '!important ', 'url(#', 'url("#', 'url(\'#', 'url(#a"', '/*url(']) {
     const start = performance.now();
-    extractSvgStyleFragmentIds(unit.repeat(50_000));
+    for (const read of [styleDeclarations, isCompleteValue]) read(unit.repeat(50_000));
+    createSvgStyleMatcher([unit.repeat(50_000), `a{b:${unit.repeat(50_000)}}`]);
     parseSvg(`<g style="${unit.replaceAll('"', '&quot;').repeat(5_000)}"/>`);
     assert.ok(performance.now() - start < 1_500, unit);
+  }
+});
+
+test('what a style sheet or an attribute leaves uncertain counts as the most expensive reference', () => {
+  const many = (tag: string, count: number) => `<${tag}/>`.repeat(count), d = `M0 0${' L1 1'.repeat(1000)}`;
+  const defs = `<defs><marker id="mk">${many('rect', 500)}</marker><mask id="m">${many('circle', 500)}</mask>${TREE}<pattern id="p"><use href="#t3"/></pattern><filter id="f">${many('feOffset', 500)}</filter></defs>`;
+  const refused = (css: string, body: string): boolean => {
+    const { root, styleSheets } = parseSvg(`<style><![CDATA[${css}]]></style>${defs}${body}`);
+    return !withinSvgReferenceLimits(root, styleSheets);
+  };
+  const path = `<path d="${d}"/>`, rects = many('rect', 500), marked = `<g marker-mid="url(#mk)">${path}</g>`, painted = `<g fill="url(#p)">${many('rect', 12)}</g>`;
+  for (const [css, body] of [
+    // The reference stands where it is easily missed.
+    [':root{--mk:url(#mk)} g{path{marker-mid:var(--mk)}}', path], [':root{--p:url(#p)} g{&{fill:var(--p)}}', `<g>${rects}</g>`],
+    ['.c{mask:url(#m)} g{rect{mask:inherit}}', `<g class="c">${rects}</g>`],
+    ['@scope (path){marker-mid:url(#mk)}', path], ['@scope (path){:scope{marker-mid:url(#mk)}}', path], ['@layer a{path{marker-mid:url(#mk)}}', path],
+    ['@container style(--x){path{marker-mid:url(#mk)}}', path], ['@unheard-of{marker-mid:url(#mk)}', path],
+    [':root{--mk:url(#mk)} path{marker-mid:var(--mk);(}', path], [':root{--m:url(#m)} rect{mask:var(--m);(}', rects],
+    [':root{--f:url(#f)} rect{backdrop-filter:var(--f)}', rects], [':root{--m:url(#m)} rect{unheard-of:var(--m)}', rects],
+    [':root{--m:url(#m)} rect{mask:unheard-of(--m)}', rects], ['rect{mask:url(#m) unheard-of(1)}', rects], [`path{d:path("${d}");(}`, '<path marker-mid="url(#mk)"/>'],
+    [`g{--d:path("${d}")} path{d:var(--d)}`, '<g><path marker-mid="url(#mk)"/></g>'], [`g{d:path("${d}")} path{d:inherit}`, '<g><path marker-mid="url(#mk)"/></g>'],
+    [`path{filter:${'url(#f) '.repeat(500)}}`, '<path/>'], ['rect{all:inherit}', `<g mask="url(#m)">${rects}</g>`], ['circle{fi\\6cl:url(#p)}', painted],
+    ['', many('rect style="mask:var(--m); ("', 500)], ['', `<path marker-mid="url(#mk)" style='d:path("${d}"); ('/>`],
+    ['', `<path filter="${'url(#f) '.repeat(500)}"/>`], ['', `<path d="${d}" marker-mid="url(#mk"/>`], ['path{marker-mid:child}', path],
+    ['#two{marker-mid:url(#mk)}', `<path xml:id="one" id="two" d="${d}"/>`], ['', `<defs><pattern xml:id="one" id="two"><use href="#t3"/></pattern></defs>${many('rect fill="url(#two)"', 12)}`],
+    // The rule that would end the reference does not certainly apply.
+    ['g{fill:url(#p)} rect{fill:none} rect.a{fill:inherit}', `<g>${many('rect class="a"', 12)}</g>`], ['g{fill:url(#p)} rect{fill:none} rect.a{all:inherit}', `<g>${many('rect class="a"', 12)}</g>`],
+    ...['inherit', 'unset', 'revert', 'revert-layer', 'var(--x)', 'unheard-of'].flatMap(value => [
+      [`path{marker-mid:none} path.a{marker-mid:${value}}`, marked.replace('<path', '<path class="a"')], ['path{marker-mid:none}', marked.replace('<path', `<path style="marker-mid:${value}"`)],
+    ] as const),
+    ...['PATH', '|path', 'x|path', '*|path', 'path, :::invalid', 'path, a:hover', 'path:hover', 'pa/**/th', 'path::before', '#1, path', 'path[d]', 'g > path', '&', 'path, '].map(selector => [`${selector}{marker-mid:none}`, marked] as const),
+    ['@namespace "http://example.com/";path{marker-mid:none}', marked], ['@namespace x "http://example.com/";path{marker-mid:none}', marked], ['@media print{path{marker-mid:none}}', marked],
+    ['@supports (x:y){path{marker-mid:none}}', marked], ['path{mar\u212aer-mid:none}', marked], ['path{marker-mid:none', marked], ['path{marker-mid:none;}}', marked], ['x;path{marker-mid:none}', marked],
+    ['path{marker-mid:none x}', marked], ['path{marker-mid:non/**/e}', marked], ['path{marker-mid:none!ie}', marked], ['path{:marker-mid:none}', marked], ['#one{marker-mid:none}', marked.replace('<path', '<path xml:id="one"')],
+    ['lineargradient rect{fill:none}', painted.replaceAll('<rect/>', '<linearGradient><rect/></linearGradient>')],
+    ['', painted.replaceAll('<rect', '<rect FILL="none"')], ['', painted.replaceAll('<rect', '<rect fill="none !important"')], ['', painted.replaceAll('<rect', '<rect fill="none;"')],
+    ['', `<g style="marker:url(#mk)"><path marker="none" d="${d}"/></g>`], ['.A{fill:none}', painted.replaceAll('<rect', '<rect class="a"')], ['.a{fill:none}', painted.replaceAll('<rect', '<rect CLASS="a"')],
+  ] as const) assert.equal(refused(css, body), true, `${css.slice(0, 90)} | ${body.slice(0, 90)}`);
+  // The same rule without the obstacle ends the reference.
+  for (const css of ['path{marker-mid:none}', 'svg g path{marker-mid:none}', '/* a */ path /* b */ , rect{ marker-mid : none ! important ; }', '*{marker-mid:none}', ':root path{marker-mid:none}', 'path{marker-mid:unset;marker-mid:none}'])
+    assert.equal(refused(css, marked), false, css);
+});
+
+test('drawings with usual style sheets stay within the limits', () => {
+  // The forms that drawing programs write, each beside clips, masks, filters, patterns and markers.
+  const targets = '<defs><clipPath id="c"><rect width="9" height="9"/></clipPath><mask id="m"><rect fill="#fff"/></mask><filter id="f"><feGaussianBlur stdDeviation="2"/></filter>'
+    + '<pattern id="p"><path d="M0 0L9 9"/></pattern><linearGradient id="g"><stop offset="0" style="stop-color:#fff;stop-opacity:1"/></linearGradient><marker id="mk"><path d="M0 0L9 5z" style="fill:context-stroke"/></marker></defs>';
+  for (const css of [
+    '.cls-1{fill:none;}.cls-1,.cls-2{stroke:#231f20;stroke-miterlimit:10;}.cls-3{clip-path:url(#c);}.cls-4{fill:url(#g);}',
+    '\n\t.st0{clip-path:url(#c);fill:#FFFFFF;}\n\t.st1{font-family:\'MyriadPro-Regular\';}\n\t.st2{enable-background:new    ;}\n\t.st3{opacity:0.5;filter:url(#f);}\n',
+    '/* fonts */ @font-face { font-family: "Some Font"; font-weight: 400; } text { font: 12px/1.2 "Some Font", sans-serif; fill: rgb(1, 2, 3); fill: rgba(1,2,3,.5) }',
+    '*{stroke-linejoin:round;stroke-linecap:butt} .axis > path { fill: none; stroke: #000; shape-rendering: crispEdges } .line { marker-end: url(#mk); mask: url(#m) }',
+    '<!-- .fil0 {fill:#1F1A17;fill-rule:nonzero} .str0 {stroke:url(#g);stroke-width:7.62} -->', 'a:hover{fill:red} .st0{fill:url(#p);transform:translate(1px, 2px) rotate(45deg)}',
+  ]) {
+    const { root, styleSheets } = parseSvg(`<style type="text/css"><![CDATA[${css}]]></style>${targets}<g class="cls-3 st0 axis"><path class="cls-1 line st3 str0" d="M0 0L9 9" style="fill:none;stroke:#000;stroke-width:1px;-inkscape-font-specification:'Sans, Normal';marker-end:url(#mk)"/><text class="cls-4 st1">a</text></g>`);
+    assert.ok(evaluateSvgReferenceCost(root, styleSheets) < 200, css);
   }
 });

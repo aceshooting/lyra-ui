@@ -355,4 +355,12 @@ test('refuses SVG use/reference clone amplification bombs and reference cycles w
   assert.deepEqual(await admitDocx(withSvg('<defs><linearGradient id="g1" href="#g2"/><linearGradient id="g2" xlink:href="#g1"/></defs><rect fill="url(#g1)"/>')), limited, 'gradient href cycle');
   assert.deepEqual(await admitDocx(withSvg(`<defs>${levels.join('')}<pattern id="p"><use href="#l8"/></pattern></defs><style>.a{fill:url(#p)}</style><rect class="a"/>`)), limited, 'stylesheet paint-server bomb');
   assert.deepEqual(await admitDocx(withSvg('<defs><g id="icon"><rect width="10" height="10"/></g></defs><use href="#icon" x="0"/><use xlink:href="#icon" x="12"/>')), { ok: true, value: undefined }, 'benign bounded <use>');
+  const marked = `<defs><marker id="mk">${'<rect/>'.repeat(500)}</marker></defs><g marker-mid="url(#mk)"><path d="M0 0${' L1 1'.repeat(1000)}"/></g>`, rule = 'path{marker-mid:none}';
+  for (const sheet of [`<style>${rule}</style>`, `<style type="text/css" media="all" id="s"><![CDATA[${rule}]]></style>`, `<style>path{marker-<!-- -->mid:none}</style>`])
+    assert.deepEqual(await admitDocx(withSvg(sheet + marked)), { ok: true, value: undefined }, sheet);
+  // A style sheet that browsers do not certainly apply to the picture ends no reference.
+  for (const sheet of [`<style media="print">${rule}</style>`, `<style media="not all">${rule}</style>`, `<style type="text/plain">${rule}</style>`, `<style type=" text/css">${rule}</style>`,
+    `<style title="other">${rule}</style>`, `<STYLE>${rule}</STYLE>`, `<x:style xmlns:x="http://example.com/x">${rule}</x:style>`, `<style>path{marker-mid:<g>none</g>}</style>`,
+    `<style>@media print{<g>}</g>${rule}</style>`, `<style>${rule}<style>/*</style></style>`])
+    assert.deepEqual(await admitDocx(withSvg(sheet + marked)), limited, sheet);
 });

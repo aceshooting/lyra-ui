@@ -4,26 +4,32 @@
  * marker, filter and stylesheet fragment references cannot cycle or expand exponentially.
  */
 
-import { createSvgStyleMatcher, extractSvgStyleFragmentIds, styleDeclarations, type SvgStyleRule } from './svg-style-rules.js';
+import { createSvgStyleMatcher, isCompleteValue, styleDeclarations, type SvgStyleRule, type SvgStyleSheet } from './svg-style-rules.js';
+import {
+  asciiLower, INHERITED_REFERENCES, NO_EFFECT, pathVertices, pointVertices, referenceMeaning, styleEffect, UNKNOWN_EFFECT,
+  type InheritedReference, type StyleDeclaration, type StyleEffect,
+} from './svg-style-values.js';
 
 export const MAX_SVG_USE_CLONES = 100_000;
 export const MAX_SVG_USE_DEPTH = 256;
 const MAX_CHEAP_GRADIENT_ELEMENTS = 256;
+/** How many references of one property are compared one by one. */
+const MAX_CANDIDATES = 32;
 
 const LOCAL_FRAGMENT = /^#[^\x00-\x20]+$/;
-const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)\x27|\x22#([^\x22]+)\x22|#([^ \t\n\r\f)\x27\x22]+))[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
-
-const NON_INHERITED_FRAGMENT_ATTRIBUTES = new Set([
+/** The attributes besides `d`, `points` and `marker` that browsers read as CSS values and that can refer to something. */
+const REFERENCE_ATTRIBUTES = new Set([
+  'fill',
+  'stroke',
+  'marker-start',
+  'marker-mid',
+  'marker-end',
   'clip-path',
   'color-profile',
   'cursor',
   'filter',
   'mask',
 ]);
-const INHERITED_REFERENCES = ['fill', 'stroke', 'marker', 'marker-start', 'marker-mid', 'marker-end'] as const;
-type InheritedReference = typeof INHERITED_REFERENCES[number];
-const INHERITED_REFERENCE_SET: ReadonlySet<string> = new Set(INHERITED_REFERENCES);
-
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
 const PAINTED_ELEMENTS = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
@@ -33,46 +39,11 @@ const ANY_PAINT_SERVER = '\u0000paint';
 const ANY_MARKER = '\u0000marker';
 const ANY_EFFECT = '\u0000effect';
 const EFFECT_TARGETS = new Set(['clippath', 'filter', 'mask']);
-const EFFECT_PROPERTY = /^(?:-webkit-)?(?:clip-path|filter|mask.*|all)$/;
-/** A value that names its target elsewhere: in a custom property, an attribute or the parent. */
-const INDIRECT_VALUE = /(?:var|env|attr|if|inherit|--[^\s()]*)\(|\binherit\b/i;
-
-const NAMED_COLORS = new Set((
-  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue '
-  + 'blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue '
-  + 'darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid '
-  + 'darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink '
-  + 'deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold '
-  + 'goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush '
-  + 'lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey '
-  + 'lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime '
-  + 'limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen '
-  + 'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin '
-  + 'navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise '
-  + 'palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue '
-  + 'saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow '
-  + 'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
-).split(' '));
-
-const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
-const PATH_VERTEX_TOKEN = /[Zz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
-
-function asciiLower(value: string): string {
-  return value.replace(/[A-Z]+/g, letters => letters.toLowerCase());
-}
-
-function trimCss(value: string): string {
-  return value.replace(/^[ \t\n\r\f]+/, '').replace(/[ \t\n\r\f]+$/, '');
-}
+/** A value that may refer to any paint server, marker, mask, clip or filter of the picture. */
+const UNKNOWN_VALUE = 'var(--unknown)';
 
 function trimUrl(value: string): string {
   return value.replace(/^[\x00-\x20]+/, '').replace(/[\x00-\x20]+$/, '');
-}
-
-function localUrl(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  const match = LOCAL_FRAGMENT_URL.exec(value);
-  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -84,40 +55,6 @@ function fragmentTargets(id: string): readonly string[] {
   return id === decoded ? [id] : [...new Set([id, plain, decoded])];
 }
 
-/** The ids that a value of a property outside `INHERITED_REFERENCES` can refer to. */
-function effectTargets(property: string, value: string): string[] {
-  const ids = extractSvgStyleFragmentIds(value);
-  return EFFECT_PROPERTY.test(property) && INDIRECT_VALUE.test(value) ? [...ids, ANY_EFFECT] : ids;
-}
-
-function countTokens(pattern: RegExp, value: string): number {
-  let count = 0;
-  pattern.lastIndex = 0;
-  while (pattern.exec(value)) count++;
-  return count;
-}
-
-function markerVertices(localName: string, d: string | undefined, points: string | undefined): number {
-  switch (localName) {
-    case 'path': return Math.max(2, countTokens(PATH_VERTEX_TOKEN, d ?? ''));
-    case 'polyline':
-    case 'polygon': return Math.max(2, Math.ceil(countTokens(NUMBER_TOKEN, points ?? '') / 2) + 1);
-    case 'line': return 2;
-    default: return 0;
-  }
-}
-
-function presentationValue(property: InheritedReference, raw: string): { readonly id: string } | 'end' | 'keep' | 'unknown' {
-  const id = localUrl(raw);
-  if (id) return { id };
-  const value = asciiLower(trimCss(raw));
-  if (value === 'none' || value === 'initial') return 'end';
-  if (/(?:var|env|attr|if|url|inherit|--[^\s()]*)\(|context-(?:fill|stroke)/.test(value)) return 'unknown';
-  if (property !== 'fill' && property !== 'stroke') return 'keep';
-  if (value === 'transparent' || value === 'currentcolor' || NAMED_COLORS.has(value) || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(value)) return 'end';
-  return 'keep';
-}
-
 export interface SvgAttributeInput {
   readonly local: string;
   readonly uri: string;
@@ -125,50 +62,19 @@ export interface SvgAttributeInput {
 }
 
 export interface SvgNodeRecord {
+  /** The name as written. */
+  readonly name: string;
   readonly localName: string;
   readonly isSvg: boolean;
   readonly id: string | null;
+  /** The `id` and what some browser may take for one. */
+  readonly ids: readonly string[];
   readonly classes: readonly string[];
   readonly hrefs: readonly string[];
-  readonly nonInheritedUrls: readonly string[];
-  readonly inherited: ReadonlyMap<InheritedReference, string>;
+  /** What the attributes and the inline style refer to. */
+  readonly effect: StyleEffect;
   readonly vertices: number;
   readonly children: SvgNodeRecord[];
-}
-
-/** A value that `presentationValue()` prices as any paint server or marker of the picture. */
-const UNKNOWN_REFERENCE = 'var(--unknown)';
-
-/**
- * Applies the inline declarations of the inherited properties, where a value that a browser may ignore
- * replaces nothing, and returns the ids that the other properties refer to.
- */
-function applyInlineStyle(style: string, inherited: Map<InheritedReference, string>, geometry: string[]): string[] {
-  const declarations = styleDeclarations(style);
-  if (!declarations) {
-    for (const property of ['fill', 'stroke', 'marker'] as const) inherited.set(property, UNKNOWN_REFERENCE);
-    return extractSvgStyleFragmentIds(style);
-  }
-  const ids: string[] = [];
-  const important = new Set<string>();
-  for (const declaration of declarations) {
-    const colon = declaration.indexOf(':');
-    if (colon <= 0) continue;
-    const property = asciiLower(trimCss(declaration.slice(0, colon)));
-    if (!INHERITED_REFERENCE_SET.has(property)) {
-      if (property === 'd') geometry.push(declaration);
-      ids.push(...effectTargets(property, declaration));
-      continue;
-    }
-    const raw = trimCss(declaration.slice(colon + 1));
-    const value = trimCss(raw.replace(/![ \t\n\r\f]*important$/i, ''));
-    const wins = value !== raw;
-    if (!value || (!wins && important.has(property))) continue;
-    if (presentationValue(property as InheritedReference, value) === 'keep') continue;
-    if (wins) important.add(property);
-    inherited.set(property as InheritedReference, value);
-  }
-  return ids;
 }
 
 /** Build one lightweight element record during SAX traversal. */
@@ -180,52 +86,39 @@ export function recordSvgElement(
   const lowered = asciiLower(localName);
   let id: string | null = null;
   let classes: readonly string[] = [];
-  let d: string | undefined;
-  let points: string | undefined;
-  let styleAttr: string | undefined;
+  let d = '';
+  let points = '';
+  let marker: string | undefined;
+  let inline: readonly StyleDeclaration[] | null = [];
+  const ids = new Set<string>();
   const hrefSet = new Set<string>();
-  const nonInheritedUrls: string[] = [];
-  const inherited = new Map<InheritedReference, string>();
+  const declarations: StyleDeclaration[] = [];
 
-  for (const attr of attributes) {
-    const name = asciiLower(attr.local);
-    if (name === 'id' && (attr.uri === '' || attr.uri === 'http://www.w3.org/XML/1998/namespace')) {
-      if (attr.value && id === null) id = attr.value;
-      continue;
-    }
-    if (name === 'href' && attr.uri !== 'http://www.w3.org/2000/xmlns/') {
-      const trimmed = trimUrl(attr.value);
+  for (const { local, uri, value } of attributes) {
+    const lower = asciiLower(local);
+    if (lower === 'id' && value && (uri === '' || uri === 'http://www.w3.org/XML/1998/namespace')) ids.add(value);
+    if (lower === 'href' && uri !== 'http://www.w3.org/2000/xmlns/') {
+      const trimmed = trimUrl(value);
       if (trimmed) hrefSet.add(trimmed);
-      continue;
     }
-    if (attr.uri !== '') continue;
-    if (name === 'class') { classes = attr.value.split(/[ \t\n\r\f]+/).filter(Boolean); continue; }
-    if (name === 'd') { d = attr.value; continue; }
-    if (name === 'points') { points = attr.value; continue; }
-    if (name === 'style') { styleAttr = attr.value; continue; }
-    if (NON_INHERITED_FRAGMENT_ATTRIBUTES.has(name)) {
-      nonInheritedUrls.push(...effectTargets(name, attr.value));
-      continue;
-    }
-    if (INHERITED_REFERENCE_SET.has(name)) inherited.set(name as InheritedReference, attr.value);
+    // Names in a picture are case-sensitive: `FILL` is no `fill`.
+    if (uri !== '') continue;
+    if (local === 'id') id = value || null;
+    else if (local === 'class') classes = value.split(/[ \t\n\r\f]+/).filter(Boolean);
+    else if (local === 'd') d = value;
+    else if (local === 'points') points = value;
+    else if (local === 'style') inline = styleDeclarations(value);
+    else if (local === 'marker') marker = value;
+    else if (REFERENCE_ATTRIBUTES.has(local)) declarations.push([local, value.includes('!') || !isCompleteValue(value) ? UNKNOWN_VALUE : value]);
   }
 
-  // Inline style declarations override presentation attributes and may also carry local url(#id) references.
-  const geometry: string[] = [];
-  if (styleAttr) nonInheritedUrls.push(...applyInlineStyle(styleAttr, inherited, geometry));
-  const marked = isSvg && MARKED_ELEMENTS.has(lowered);
+  // Inline style declarations override presentation attributes.
+  let effect = inline ? styleEffect([...declarations, ...inline]) : UNKNOWN_EFFECT;
+  // Few browsers read this attribute, so its value can apply but ends nothing.
+  if (marker) effect = { ...effect, values: new Map(effect.values).set('marker', [...effect.values.get('marker') ?? [], referenceMeaning('marker', marker)]) };
+  const vertices = !isSvg ? 0 : lowered === 'path' ? pathVertices(d) : lowered === 'line' ? 2 : MARKED_ELEMENTS.has(lowered) ? pointVertices(points) : 0;
 
-  return {
-    localName: lowered,
-    isSvg,
-    id,
-    classes,
-    hrefs: [...hrefSet],
-    nonInheritedUrls,
-    inherited,
-    vertices: marked ? Math.max(...[d, ...geometry].map(path => markerVertices(lowered, path, points))) : 0,
-    children: [],
-  };
+  return { name: localName, localName: lowered, isSvg, id, ids: [...ids], classes, hrefs: [...hrefSet], effect, vertices, children: [] };
 }
 
 type InheritedContext = ReadonlyMap<InheritedReference, readonly string[]>;
@@ -241,68 +134,46 @@ interface PassedReference {
   readonly property: InheritedReference;
 }
 
-/** What the style sheets of the picture add to one element. */
-interface SheetStyle {
-  /** The values that can win for an inherited property. */
-  readonly inherited: Map<InheritedReference, string[]>;
-  /** The inherited properties that some rule certainly sets, so the value of the parent does not apply. */
-  readonly certain: Set<InheritedReference>;
-  readonly urls: string[];
+/** What one element refers to, from its attributes, its inline style and the style sheets. */
+interface ElementStyle {
+  readonly context: InheritedContext | undefined;
+  /** How often a mask, clip, filter or another property refers to an id. */
+  readonly urls: ReadonlyMap<string, number>;
   readonly vertices: number;
 }
 
-function sheetStyle(node: SvgNodeRecord, rules: Iterable<SvgStyleRule>): SheetStyle {
-  const inherited = new Map<InheritedReference, string[]>(), certain = new Set<InheritedReference>(), urls: string[] = [];
-  let { vertices } = node;
-  const add = (property: InheritedReference, value: string): void => {
-    const values = inherited.get(property);
-    if (!values) inherited.set(property, [value]);
-    else if (!values.includes(value)) values.push(value);
-  };
-  for (const rule of rules) {
-    if (!rule.declarations) {
-      // Browsers may read the block differently, so its references count for every use.
-      for (const id of rule.ids) for (const property of ['fill', 'marker'] as const) add(property, `url("#${id}")`);
-      urls.push(...rule.ids);
-      continue;
-    }
-    for (const [property, raw] of rule.declarations) {
-      if (INHERITED_REFERENCE_SET.has(property)) {
-        const value = trimCss(raw.replace(/![ \t\n\r\f]*important[ \t\n\r\f]*$/i, ''));
-        if (!value || presentationValue(property as InheritedReference, value) === 'keep') continue;
-        add(property as InheritedReference, value);
-        if (rule.exact) certain.add(property as InheritedReference);
-      } else if (property === 'd') {
-        if (vertices > 0) vertices = Math.max(vertices, markerVertices(node.localName, raw, undefined));
-      } else if (!property.startsWith('--')) urls.push(...effectTargets(property, raw));
-    }
-  }
-  return { inherited, certain, urls: [...new Set(urls)], vertices };
-}
-
-function nextInheritedContext(node: SvgNodeRecord, sheet: SheetStyle | null, parent: InheritedContext | undefined): InheritedContext | undefined {
-  let context = parent;
+function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, boolean> | undefined, parent: InheritedContext | undefined): ElementStyle {
+  let { vertices } = node, context = parent;
+  if (node.effect === NO_EFFECT && !rules?.size) return { context, urls: new Map(), vertices };
+  const effects = [node.effect, ...[...rules?.keys() ?? []].map(rule => rule.effect)];
+  const unknown = effects.some(effect => effect.unknown);
+  if (node.isSvg && node.localName === 'path') for (const effect of effects) vertices = Math.max(vertices, effect.vertices);
+  const urls = new Map<string, number>(unknown ? [[ANY_EFFECT, Infinity]] : []);
+  for (const effect of effects) for (const url of effect.urls) for (const id of fragmentTargets(url)) urls.set(id, (urls.get(id) ?? 0) + 1);
   for (const property of INHERITED_REFERENCES) {
-    const own = node.inherited.get(property);
-    const set = own !== undefined && presentationValue(property, own) !== 'keep';
-    const values = [...(set ? [own] : []), ...(sheet?.inherited.get(property) ?? [])];
-    if (!values.length) continue;
+    const meanings = new Set(effects.flatMap(effect => effect.values.get(property) ?? []));
+    // The shorthand stands for the three markers.
+    if (unknown && (property === 'fill' || property === 'stroke' || property === 'marker')) meanings.add('unknown');
+    if (!meanings.size) continue;
     const inherited = context?.get(property) ?? [];
-    const worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
-    const ids = new Set<string>(set || sheet?.certain.has(property) ? [] : inherited);
-    for (const value of values) {
-      const meaning = presentationValue(property, value);
-      if (meaning === 'unknown') for (const id of [...inherited, worst]) ids.add(id);
-      else if (typeof meaning === 'object') for (const id of fragmentTargets(meaning.id)) ids.add(id);
+    let certain = node.effect.certain.has(property);
+    for (const [rule, applies] of rules ?? []) certain ||= applies && rule.effect.certain.has(property);
+    const ids = new Set<string>(certain ? [] : inherited), worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
+    for (const meaning of meanings) {
+      if (meaning === 'inherit' || meaning === 'unknown') for (const id of inherited) ids.add(id);
+      if (meaning === 'unknown') ids.add(worst);
+      if (typeof meaning === 'object') for (const id of fragmentTargets(meaning.id)) ids.add(id);
     }
+    // Every descendant gets the list, and only one of them applies.
+    if (ids.size > MAX_CANDIDATES) { ids.clear(); ids.add(worst); }
     const next = new Map(context ?? []);
     next.set(property, [...ids]);
     context = next;
   }
-  return context;
+  return { context, urls, vertices };
 }
 
-function collectReferences(node: SvgNodeRecord, sheet: SheetStyle | null, vertices: number, context: InheritedContext | undefined): SvgReference[] {
+function collectReferences(node: SvgNodeRecord, { context, urls, vertices }: ElementStyle): SvgReference[] {
   const references: SvgReference[] = [];
   const use = node.localName === 'use';
   for (const href of node.hrefs) {
@@ -310,7 +181,7 @@ function collectReferences(node: SvgNodeRecord, sheet: SheetStyle | null, vertic
       for (const id of fragmentTargets(href.slice(1))) references.push({ id, clone: use, times: 1 });
     }
   }
-  for (const id of [...node.nonInheritedUrls, ...(sheet?.urls ?? [])].flatMap(fragmentTargets)) references.push({ id, clone: false, times: 1 });
+  for (const [id, times] of urls) references.push({ id, clone: false, times });
   const painted = PAINTED_ELEMENTS.has(node.localName);
   for (const [property, ids] of context ?? []) {
     const times = property === 'fill' || property === 'stroke' ? (painted ? 1 : 0)
@@ -323,17 +194,17 @@ function collectReferences(node: SvgNodeRecord, sheet: SheetStyle | null, vertic
 /**
  * Computes total rendered clones/repaints across local SVG fragment references in O(N + references).
  * A reference counts wherever it stands: in an attribute, a `style` or a style sheet, for each element that its
- * selector can match. Returns `Infinity` when a reference cycle exists, reference depth reaches `MAX_SVG_USE_DEPTH`,
+ * selector can match. CSS that is not understood completely counts as the most expensive reference. Returns `Infinity` when a reference cycle exists, reference depth reaches `MAX_SVG_USE_DEPTH`,
  * or rendered amplification exceeds `MAX_SVG_USE_CLONES`.
  */
 export function evaluateSvgReferenceCost(
   root: SvgNodeRecord,
-  styleSheets: readonly string[] = [],
+  styleSheets: readonly SvgStyleSheet[] = [],
 ): number {
   const byId = new Map<string, SvgNodeRecord[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []], [ANY_EFFECT, []]]);
   const matcher = createSvgStyleMatcher(styleSheets);
   const parents = new Map<SvgNodeRecord, SvgNodeRecord>();
-  const sheetVertices = new Map<SvgNodeRecord, number>();
+  const styledVertices = new Map<SvgNodeRecord, number>();
   const references = new Map<SvgNodeRecord, readonly SvgReference[]>();
   const passed = new Map<SvgNodeRecord, readonly PassedReference[]>();
   const renderedNodes: SvgNodeRecord[] = [];
@@ -343,21 +214,21 @@ export function evaluateSvgReferenceCost(
   ];
   while (walkStack.length > 0) {
     const { node, inDefs, context: parentContext } = walkStack.pop()!;
-    if (node.id && node.isSvg) {
-      const candidates = byId.get(node.id);
+    for (const id of node.isSvg ? node.ids : []) {
+      const candidates = byId.get(id);
       if (candidates) candidates.push(node);
-      else byId.set(node.id, [node]);
+      else byId.set(id, [node]);
     }
     if (node.isSvg && PAINT_SERVER_ELEMENTS.has(node.localName)) byId.get(ANY_PAINT_SERVER)!.push(node);
     if (node.isSvg && node.localName === 'marker') byId.get(ANY_MARKER)!.push(node);
     if (node.isSvg && EFFECT_TARGETS.has(node.localName)) byId.get(ANY_EFFECT)!.push(node);
     const rules = matcher?.(node, parents);
     if (rules === null) return Infinity;
-    const sheet = rules?.size ? sheetStyle(node, rules) : null;
-    if (sheet) sheetVertices.set(node, sheet.vertices);
-    const context = node.isSvg ? nextInheritedContext(node, sheet, parentContext) : parentContext;
+    const style = elementStyle(node, rules, parentContext);
+    if (style.vertices !== node.vertices) styledVertices.set(node, style.vertices);
+    const context = node.isSvg ? style.context : parentContext;
     if (node.isSvg) {
-      const outgoing = collectReferences(node, sheet, sheet?.vertices ?? node.vertices, context);
+      const outgoing = collectReferences(node, style);
       const forwarded = node.localName === 'use'
         ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
         : [];
@@ -406,13 +277,13 @@ export function evaluateSvgReferenceCost(
     let vertices = 0;
     for (const { id, clone, times } of references.get(node) ?? []) {
       const summary = summaries.get(id);
-      if (!summary) continue;
+      if (!summary?.size) continue;
       total += (clone ? summary.size : summary.paint) * times;
       if (clone) { painted += summary.painted; marked += summary.marked; vertices += summary.vertices; }
     }
     for (const { id, property } of passed.get(node) ?? []) {
       const summary = summaries.get(id);
-      if (!summary) continue;
+      if (!summary?.size) continue;
       const times = property === 'fill' || property === 'stroke' ? painted
         : property === 'marker' ? vertices + 2 * marked
         : property === 'marker-mid' ? vertices
@@ -486,7 +357,7 @@ export function evaluateSvgReferenceCost(
       let clones = false;
       let painted = node.isSvg && PAINTED_ELEMENTS.has(node.localName) ? 1 : 0;
       let marked = node.isSvg && MARKED_ELEMENTS.has(node.localName) ? 1 : 0;
-      let vertices = marked ? sheetVertices.get(node) ?? node.vertices : 0;
+      let vertices = marked ? styledVertices.get(node) ?? node.vertices : 0;
       for (const child of node.children) {
         const childMetrics = metrics.get(child)!;
         size += childMetrics.size;
@@ -524,6 +395,6 @@ export function evaluateSvgReferenceCost(
   return total;
 }
 
-export function withinSvgReferenceLimits(root: SvgNodeRecord, styleSheets: readonly string[] = []): boolean {
+export function withinSvgReferenceLimits(root: SvgNodeRecord, styleSheets: readonly SvgStyleSheet[] = []): boolean {
   return evaluateSvgReferenceCost(root, styleSheets) <= MAX_SVG_USE_CLONES;
 }

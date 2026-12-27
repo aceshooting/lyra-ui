@@ -1,261 +1,250 @@
-/** Reads the CSS of a picture far enough to know which elements can refer to which of its parts. */
+/**
+ * Reads the CSS of a picture far enough to know which elements can refer to which of its parts. What the reader does
+ * not understand completely counts for every element, and never ends a reference.
+ */
 
-const ANY_LOCAL_FRAGMENT_URL = /url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)|\x22#([^\x22]+)|#([^ \t\n\r\f()\x27\x22]+))/gi;
+import { asciiLower, styleEffect, trimCss, UNKNOWN_EFFECT, type StyleDeclaration, type StyleEffect } from './svg-style-values.js';
+
+const IDENT_RUN = /[\w\u0080-\uffff-]+/y;
+const SPACE_RUN = /[ \t\n\r\f]+/y;
+const URL_REST = /\([ \t\n\r\f]*(?:[^ \t\n\r\f()\x27\x22\\]+[ \t\n\r\f]*)?\)/y;
+const QUOTED_URL = /\([ \t\n\r\f]*[\x27\x22]/y;
+const CLOSING: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}' };
+/** Stands for a comment, which separates two names without being a space. */
+const COMMENT = '/**/';
 
 /**
- * The ids of every `url(#id)` written anywhere in `css`. Comments and strings are searched too: deciding
- * which text a browser ignores is what a hidden reference would exploit, and a surplus id only adds cost.
+ * Splits CSS into names, strings, whole `url()` values, spaces and single characters. Returns null for text that
+ * browsers may delimit differently: escapes, unclosed or unmatched parts, a semicolon or a brace in brackets.
  */
-export function extractSvgStyleFragmentIds(css: string): string[] {
-  const plain = withoutComments(css);
-  return plain === css ? fragmentUrlIds(css) : [...fragmentUrlIds(css), ...fragmentUrlIds(plain)];
-}
-
-/** `css` without its closed comments, which may stand between `url(` and the id. */
-function withoutComments(css: string): string {
-  const parts = css.split('*/');
-  return parts.map((part, index) => {
-    if (index === parts.length - 1) return part;
-    const start = part.indexOf('/*');
-    return start === -1 ? `${part}*/` : part.slice(0, start);
-  }).join('');
-}
-
-function fragmentUrlIds(css: string): string[] {
-  const ids: string[] = [];
-  ANY_LOCAL_FRAGMENT_URL.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = ANY_LOCAL_FRAGMENT_URL.exec(css)) !== null) {
-    const id = match[1] ?? match[2] ?? match[3];
-    if (id) ids.push(id);
-    // An unfinished reference must not swallow the next one.
-    ANY_LOCAL_FRAGMENT_URL.lastIndex = match.index + 3;
-  }
-  return ids;
-}
-
-const QUOTED_ARGUMENT = /[ \t\n\r\f]*[\x22\x27]/y;
-const CLOSING_BRACKET: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}' };
-
-function quotedAt(css: string, index: number): boolean {
-  QUOTED_ARGUMENT.lastIndex = index;
-  return QUOTED_ARGUMENT.test(css);
-}
-
-/**
- * Splits a `style` attribute into declarations as a browser does: strings, comments and `url()` hide the
- * semicolons inside them. Returns `null` for text whose parts browsers may delimit differently: braces,
- * unmatched brackets, a semicolon in brackets, or a string broken by a line end.
- */
-export function styleDeclarations(style: string): readonly string[] | null {
-  const declarations: string[] = [];
-  const open: string[] = [];
-  let current = '';
-  let index = 0;
-  while (index < style.length) {
-    const char = style[index]!;
-    if (char === '/' && style[index + 1] === '*') {
-      const end = style.indexOf('*/', index + 2);
-      current += ' ';
-      index = end === -1 ? style.length : end + 2;
-    } else if (char === '"' || char === '\'') {
-      const end = style.indexOf(char, index + 1);
-      const text = style.slice(index, end === -1 ? style.length : end + 1);
-      if (/[\n\r\f]/.test(text)) return null;
-      current += text;
-      index += text.length;
-    } else if (char === '(' && /(?:^|[^\w\u0080-\uffff-])url$/i.test(current.slice(-4)) && !quotedAt(style, index + 1)) {
-      const end = style.indexOf(')', index);
+function tokenize(css: string): readonly string[] | null {
+  if (/[\\\0]/.test(css)) return null;
+  const tokens: string[] = [], open: string[] = [];
+  const run = (pattern: RegExp, index: number): string | undefined => {
+    pattern.lastIndex = index;
+    return pattern.exec(css)?.[0];
+  };
+  for (let index = 0; index < css.length;) {
+    const char = css[index]!;
+    let token = char;
+    if (char === '/' && css[index + 1] === '*') {
+      const end = css.indexOf('*/', index + 2);
       if (end === -1) return null;
-      current += style.slice(index, end + 1);
-      index = end + 1;
-    } else {
-      if (char === '{' || char === '}' || (char === ';' && open.length > 0)) return null;
-      if (char === '(' || char === '[') open.push(CLOSING_BRACKET[char]!);
-      else if ((char === ')' || char === ']') && open.pop() !== char) return null;
-      if (char === ';') {
-        declarations.push(current);
-        current = '';
-      } else current += char;
-      index += 1;
+      tokens.push(COMMENT);
+      index = end + 2;
+      continue;
     }
+    const name = run(IDENT_RUN, index);
+    if (name) {
+      token = name;
+      if (css[index + name.length] === '(' && /url$/i.test(name) && !run(QUOTED_URL, index + name.length)) {
+        // `#url(` and a name that some browsers split start no `url()` everywhere.
+        if (/[\u0080-\uffff]/.test(name) || (name.length === 3 && /[#@]/.test(css[index - 1] ?? ''))) return null;
+        if (name.length === 3) {
+          const rest = run(URL_REST, index + 3);
+          if (!rest) return null;
+          token += rest;
+        }
+      }
+    } else if (char === '"' || char === '\'') {
+      const end = css.indexOf(char, index + 1);
+      token = css.slice(index, end + 1);
+      if (end === -1 || /[\n\r\f]/.test(token)) return null;
+    } else if (CLOSING[char]) {
+      if (char === '{' && open.length > 0 && open.at(-1) !== '}') return null;
+      open.push(CLOSING[char]);
+    } else if (char === ')' || char === ']' || char === '}') {
+      if (open.pop() !== char) return null;
+    } else if (char === ';') {
+      if (open.length > 0 && open.at(-1) !== '}') return null;
+    } else if (run(SPACE_RUN, index)) {
+      index += run(SPACE_RUN, index)!.length;
+      tokens.push(' ');
+      continue;
+    }
+    tokens.push(token);
+    index += token.length;
   }
-  if (open.length > 0) return null;
-  declarations.push(current);
+  return open.length > 0 ? null : tokens;
+}
+
+/** The declarations of a block without braces. */
+function readDeclarations(tokens: readonly string[]): readonly StyleDeclaration[] | null {
+  const declarations: StyleDeclaration[] = [];
+  let text: string[] = [];
+  for (const token of [...tokens, ';']) {
+    if (token === '{' || token === '}') return null;
+    if (token !== ';') { text.push(token === COMMENT ? ' ' : token); continue; }
+    const declaration = trimCss(text.join(''));
+    text = [];
+    if (!declaration) continue;
+    const parts = /^(--[\w\u0080-\uffff-]*|-?[a-z_][\w-]*)[ \t\n\r\f]*:([^]*)$/i.exec(declaration);
+    declarations.push(parts ? [asciiLower(parts[1]!), parts[2]!] : ['', declaration]);
+  }
   return declarations;
+}
+
+/** The declarations of a `style` attribute, or null when they cannot be told apart with certainty. */
+export function styleDeclarations(style: string): readonly StyleDeclaration[] | null {
+  const tokens = tokenize(style);
+  return tokens && readDeclarations(tokens);
+}
+
+/** Whether browsers certainly read `value` as one complete value. */
+export function isCompleteValue(value: string): boolean {
+  return tokenize(value)?.every(token => token !== ';' && token !== '{' && token !== COMMENT) ?? false;
 }
 
 /** What a selector is compared with. */
 interface StyledElement {
+  /** The name as written; names in a picture are case-sensitive. */
+  readonly name: string;
   readonly localName: string;
+  /** The value of the `id` attribute. */
   readonly id: string | null;
+  /** Every name by which some browser may find the element. */
+  readonly ids: readonly string[];
   readonly classes: readonly string[];
 }
 
-/** One part of a selector between two combinators. What it does not know, such as `:hover` or `[href]`, always matches. */
+/** One part of a selector between two combinators. */
 interface Compound {
-  name: string | null;
-  root: boolean;
-  readonly ids: string[];
-  readonly classes: string[];
+  readonly name: string | null;
+  readonly root: boolean;
+  readonly ids: readonly string[];
+  readonly classes: readonly string[];
 }
 
 export interface SvgStyleRule {
   /** The compounds from right to left. All but the first belong to ancestors. */
   readonly compounds: readonly Compound[];
-  /** Whether each element that matches here certainly gets the declarations. */
+  /** Whether each element that matches exactly certainly gets the declarations. */
   readonly exact: boolean;
-  /** Null when browsers may delimit the block differently. */
-  readonly declarations: readonly (readonly [property: string, value: string])[] | null;
-  readonly ids: readonly string[];
+  readonly effect: StyleEffect;
 }
 
-/** How many comparisons of an element with a compound one picture may cost. */
+/** The text of a style element, and whether browsers certainly apply it. A plain string is certainly applied. */
+export type SvgStyleSheet = string | {
+  readonly css: string;
+  /** `maybe`: only on some devices or not at all. `unknown`: the text itself is not certain. */
+  readonly applies: 'always' | 'maybe' | 'unknown';
+};
+
+/** How many comparisons of an element with a compound, and references from matching rules, one picture may cost. */
 const MATCH_STEPS = 1_000_000;
-/** Conditions inside conditions that are read one by one. */
-const MAX_CONDITIONS = 16;
 const EVERY_ELEMENT: readonly Compound[] = [{ name: null, root: false, ids: [], classes: [] }];
+const UNKNOWN_SHEET: readonly SvgStyleRule[] = [{ compounds: EVERY_ELEMENT, exact: false, effect: UNKNOWN_EFFECT }];
 
-/** The index after a comment, string or unquoted `url()` that starts at `index`; `index` when none does. */
-function tokenEnd(css: string, index: number): number {
-  const char = css[index]!;
-  if (char === '/' && css[index + 1] === '*') {
-    const end = css.indexOf('*/', index + 2);
-    return end === -1 ? css.length : end + 2;
-  }
-  if (char === '"' || char === '\'') {
-    for (let end = index + 1; end < css.length; end++) {
-      if (css[end] === char) return end + 1;
-      // A line end breaks the string, and what follows is read as a style sheet again.
-      if (/[\n\r\f]/.test(css[end]!)) return end;
+// Names whose letters every version of CSS accepts.
+const NAME = '-?[A-Za-z_\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u037d][\\w\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u037d-]*';
+const COMPOUND = new RegExp(`^(?:\\*|${NAME})?(?:[.#]${NAME}|:root)*$`);
+const COMPOUND_PART = new RegExp(`([.#]?)(${NAME})|:root|\\*`, 'g');
+
+/** Reads types, classes, ids, `:root`, ` ` and `>`. Any other selector matches every element. */
+function readSelector(text: string): { readonly compounds: readonly Compound[]; readonly exact: boolean } {
+  const parts = text.split(/ ?> ?| /);
+  if (!parts.every(part => part && COMPOUND.test(part))) return { compounds: EVERY_ELEMENT, exact: false };
+  const compounds = parts.map(part => {
+    let name: string | null = null, root = false;
+    const ids: string[] = [], classes: string[] = [];
+    for (const [whole, kind, word] of part.matchAll(COMPOUND_PART)) {
+      if (whole === ':root') root = true;
+      else if (word !== undefined) { if (kind === '#') ids.push(word); else if (kind === '.') classes.push(word); else name = word; }
     }
-    return css.length;
-  }
-  if (char === '(' && /(?:^|[^\w\u0080-\uffff-])url$/i.test(css.slice(Math.max(0, index - 4), index)) && !quotedAt(css, index + 1)) {
-    const end = css.indexOf(')', index);
-    return end === -1 ? css.length : end + 1;
-  }
-  return index;
+    return { name, root, ids, classes };
+  });
+  return { compounds: compounds.reverse(), exact: !text.includes('>') };
 }
 
-const SELECTOR_PART = /([#.]?)([\w\u{80}-\u{10ffff}-]+)|\*|([>+~|&])|([ \t\n\r\f]+)|:{1,2}[\w-]+|./gsu;
-
-/** Reads a selector whose comments, strings and brackets are gone. */
-function selector(text: string): { readonly compounds: readonly Compound[]; readonly exact: boolean } {
-  const compounds: Compound[] = [];
-  let compound: Compound = { name: null, root: false, ids: [], classes: [] };
-  let exact = true, combinator: string | null = null;
-  for (const [part, kind, word, sign, space] of text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, '').matchAll(SELECTOR_PART)) {
-    if (space !== undefined) { combinator ??= ' '; continue; }
-    if (sign === '>' || sign === '+' || sign === '~') { combinator = sign; exact = false; continue; }
-    if (combinator) {
-      // The left side of `+` and `~` is a sibling, which is not looked up; its own ancestors are shared.
-      if (combinator === ' ' || combinator === '>') compounds.unshift(compound);
-      compound = { name: null, root: false, ids: [], classes: [] };
-      combinator = null;
+/** The selectors of a rule. A comment that joins two names stays, so that the selector is not understood. */
+function readSelectors(tokens: readonly string[]): ReturnType<typeof readSelector>[] {
+  const list: string[][] = [[]];
+  for (const token of tokens) if (token === ',') list.push([]); else list.at(-1)!.push(token);
+  return list.map(item => {
+    const gaps: string[] = [];
+    for (const token of item) {
+      const gap = token === ' ' || token === COMMENT, last = gaps.at(-1);
+      if (gap && (last === ' ' || last === COMMENT || last === undefined)) { if (token === ' ' && last) gaps[gaps.length - 1] = ' '; } else gaps.push(token);
     }
-    if (word !== undefined) (kind === '#' ? compound.ids : kind === '.' ? compound.classes : [compound.name = word.toLowerCase()]).push(word);
-    else if (part.toLowerCase() === ':root') compound.root = true;
-    else if (sign === '|') compound.name = null;
-    else if (part !== '*') exact = false;
-  }
-  compounds.unshift(compound);
-  return { compounds, exact };
-}
-
-/** Splits a selector list, without what stands in brackets, strings and comments; reports whether something was left out. */
-function selectors(prelude: string): readonly { readonly text: string; readonly whole: boolean }[] {
-  const list: { text: string; whole: boolean }[] = [{ text: '', whole: true }];
-  let depth = 0;
-  for (let index = 0; index < prelude.length;) {
-    const end = tokenEnd(prelude, index), last = list.at(-1)!, char = prelude[index]!;
-    if (end > index) { if (char !== '/') last.whole = false; index = end; continue; }
-    if (char === '(' || char === '[') { depth++; last.whole = false; } else if (char === ')' || char === ']') depth = Math.max(0, depth - 1);
-    else if (depth === 0) { if (char === ',') list.push({ text: '', whole: true }); else last.text += char; }
-    index++;
-  }
-  return list;
+    if (gaps.at(-1) === ' ' || gaps.at(-1) === COMMENT) gaps.pop();
+    return readSelector(gaps.join(''));
+  });
 }
 
 /** The rules of a style sheet that can refer to a part of the picture or end such a reference. */
-function parseRules(css: string, depth = 0): SvgStyleRule[] {
-  const rules: SvgStyleRule[] = [], conditional = depth > 0;
-  if (depth > MAX_CONDITIONS) return [{ compounds: EVERY_ELEMENT, exact: false, declarations: null, ids: extractSvgStyleFragmentIds(css) }];
-  let start = 0;
-  for (let index = 0; index < css.length;) {
-    const end = tokenEnd(css, index), char = css[index]!;
-    if (end > index) { index = end; continue; }
-    if (char === ';' || char === '}') { start = ++index; continue; }
-    if (char !== '{') { index++; continue; }
+function readRules(sheet: SvgStyleSheet): readonly SvgStyleRule[] {
+  const css = typeof sheet === 'string' ? sheet : sheet.css, applies = typeof sheet === 'string' ? 'always' : sheet.applies;
+  const tokens = applies === 'unknown' ? null : tokenize(css);
+  if (!tokens) return UNKNOWN_SHEET;
+  const rules: SvgStyleRule[] = [];
+  let certain = applies === 'always';
+  for (let index = 0; index < tokens.length;) {
+    const token = tokens[index]!;
+    if (token === ' ' || token === COMMENT) { index++; continue; }
     // The marks of an HTML comment mean nothing between rules.
-    const prelude = css.slice(start, index).replace(/<!--|-->/g, ' '), blockStart = index + 1;
-    let open = 1;
-    for (index = blockStart; index < css.length; index++) {
-      const skipped = tokenEnd(css, index);
-      if (skipped > index) { index = skipped - 1; continue; }
-      if (css[index] === '{') open++;
-      else if (css[index] === '}' && --open === 0) break;
-    }
-    const block = css.slice(blockStart, index);
-    start = ++index;
-    const list = selectors(prelude), at = list[0]!.text.trim();
-    if (at.startsWith('@')) {
-      // A condition can hold on some devices. Rules in `@keyframes` count for every element.
-      if (/^@(?:-webkit-|-moz-)?keyframes/i.test(at)) for (const rule of parseRules(block, depth + 1)) rules.push({ ...rule, compounds: EVERY_ELEMENT });
-      else rules.push(...parseRules(block, depth + 1));
+    const mark = token === '<' ? ['<', '!', '--'] : token === '--' ? ['--', '>'] : null;
+    if (mark?.every((part, offset) => tokens[index + offset] === part)) { index += mark.length; continue; }
+    const start = index;
+    while (index < tokens.length && tokens[index] !== '{' && tokens[index] !== ';') index++;
+    const prelude = tokens.slice(start, index), at = token === '@' ? asciiLower(prelude[1] ?? '') : null;
+    if (tokens[index] !== '{') {
+      if (at !== 'charset' && at !== 'namespace') return UNKNOWN_SHEET;
+      // A type selector may then mean elements of another namespace.
+      if (at === 'namespace') certain = false;
+      index++;
       continue;
     }
-    const ids = extractSvgStyleFragmentIds(block);
-    const declarations = styleDeclarations(block)?.flatMap(declaration => {
-      const colon = declaration.indexOf(':');
-      return colon <= 0 ? [] : [[declaration.slice(0, colon).trim().toLowerCase(), declaration.slice(colon + 1)] as const];
-    }) ?? null;
-    if (!declarations) {
-      if (ids.length) rules.push({ compounds: EVERY_ELEMENT, exact: false, declarations, ids });
-      continue;
-    }
-    if (!declarations.some(([property]) => /^(?:fill|stroke|marker.*|d|all|(?:-webkit-)?(?:clip-path|filter|mask.*))$/.test(property)) && !ids.length) continue;
-    for (const { text, whole } of list) {
-      const read = selector(text);
-      rules.push({ compounds: read.compounds, exact: read.exact && whole && !conditional, declarations, ids });
-    }
+    const end = tokens.indexOf('}', index), declarations = readDeclarations(tokens.slice(index + 1, end));
+    // Rules in rules, conditions and other blocks.
+    if (!declarations || (at !== null && at !== 'font-face')) return UNKNOWN_SHEET;
+    index = end + 1;
+    if (at !== null) continue;
+    const effect = styleEffect(declarations);
+    if (!effect.unknown && !effect.values.size && !effect.urls.length && !effect.vertices) continue;
+    // Browsers drop the whole rule for one selector that they do not know.
+    const selectors = readSelectors(prelude), exact = certain && selectors.every(({ compounds }) => compounds !== EVERY_ELEMENT);
+    for (const selector of selectors) rules.push({ compounds: selector.compounds, exact: exact && selector.exact, effect });
   }
   return rules;
 }
 
 /**
- * Finds the rules that can apply to an element. It never misses one, and counts a rule that it cannot judge as one that
- * applies. The result is null when the comparison would take too long. Null instead of a function means there is no rule.
+ * Finds the rules that can apply to an element, with whether each certainly applies. It never misses one. The result is
+ * null when the comparison would take too long. Null instead of a function means there is no rule.
  */
-export function createSvgStyleMatcher(sheets: readonly string[]):
-  (<T extends StyledElement>(node: T, parents: ReadonlyMap<T, T>) => ReadonlySet<SvgStyleRule> | null) | null {
-  const rules = sheets.flatMap(css => parseRules(css));
+export function createSvgStyleMatcher(sheets: readonly SvgStyleSheet[]):
+  (<T extends StyledElement>(node: T, parents: ReadonlyMap<T, T>) => ReadonlyMap<SvgStyleRule, boolean> | null) | null {
+  const rules = sheets.flatMap(readRules);
   if (!rules.length) return null;
   const index = new Map<string, SvgStyleRule[]>();
   for (const rule of rules) {
     const { ids, classes, name } = rule.compounds[0]!;
-    const key = ids.length ? `#${ids[0]}` : classes.length ? `.${classes[0]}` : name ?? '*';
+    const key = ids.length ? `#${ids[0]}` : classes.length ? `.${classes[0]}` : name === null ? '*' : asciiLower(name);
     const entry = index.get(key);
     if (entry) entry.push(rule); else index.set(key, [rule]);
   }
   let steps = 0;
-  const matches = (compound: Compound, node: StyledElement, root: boolean): boolean => {
+  const matches = (compound: Compound, node: StyledElement, root: boolean, exact: boolean): boolean => {
     steps += 1 + compound.classes.length;
-    return (compound.name === null || compound.name === node.localName) && (!compound.root || root) &&
-      compound.ids.every(id => id === node.id) && compound.classes.every(name => node.classes.includes(name));
+    return (compound.name === null || (exact ? compound.name === node.name : asciiLower(compound.name) === node.localName)) && (!compound.root || root) &&
+      compound.ids.every(id => exact ? id === node.id : node.ids.includes(id)) && compound.classes.every(name => node.classes.includes(name));
+  };
+  const applies = <T extends StyledElement>(compounds: readonly Compound[], node: T, parents: ReadonlyMap<T, T>, exact: boolean): boolean => {
+    if (!matches(compounds[0]!, node, !parents.has(node), exact)) return false;
+    let matched = 1;
+    for (let parent = parents.get(node); parent && matched < compounds.length; parent = parents.get(parent)) {
+      if (matches(compounds[matched]!, parent, !parents.has(parent), exact)) matched++;
+    }
+    return matched === compounds.length;
   };
   return (node, parents) => {
-    const found = new Set<SvgStyleRule>();
-    for (const key of new Set(['*', node.localName, `#${node.id ?? ''}`, ...node.classes.map(name => `.${name}`)])) {
+    const found = new Map<SvgStyleRule, boolean>();
+    for (const key of new Set(['*', node.localName, ...node.ids.map(id => `#${id}`), ...node.classes.map(name => `.${name}`)])) {
       for (const rule of index.get(key) ?? []) {
         if (steps > MATCH_STEPS) return null;
-        const [own, ...ancestors] = rule.compounds;
-        if (!matches(own!, node, !parents.has(node))) continue;
-        let matched = 0;
-        for (let parent = parents.get(node); parent && matched < ancestors.length; parent = parents.get(parent)) {
-          if (matches(ancestors[matched]!, parent, !parents.has(parent))) matched++;
-        }
-        if (matched === ancestors.length) found.add(rule);
+        if (!applies(rule.compounds, node, parents, false)) continue;
+        steps += rule.effect.urls.length;
+        found.set(rule, rule.exact && applies(rule.compounds, node, parents, true));
       }
     }
     return found;
