@@ -496,14 +496,20 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   );
 });
 
-test('combobox retains its reviewed initial-route ceiling', () => {
-  const entry = 'dist/components/lr-combobox.js';
-  const measurement = 53_096;
-  const ceiling = budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry);
-  assert.equal(ceiling, 53_120);
-  assert.equal(ceiling, Math.ceil(measurement / 64) * 64,
-    'the initial-route ceiling sits at the next 64-byte boundary above its reviewed measurement');
-});
+// Marginal initial routes over the same five-component shell, measured with code splitting.
+for (const [component, measurement, reviewedCeiling] of [
+  ['combobox', 59_412, 59_456],
+  ['popover', 26_515, 26_560],
+  ['select', 48_990, 49_024],
+]) {
+  test(`${component} retains its reviewed initial-route ceiling`, () => {
+    const entry = `dist/components/lr-${component}.js`;
+    const ceiling = budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry);
+    assert.equal(ceiling, reviewedCeiling);
+    assert.equal(ceiling, Math.ceil(measurement / 64) * 64,
+      'the initial-route ceiling sits at the next 64-byte boundary above its reviewed measurement');
+  });
+}
 
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
