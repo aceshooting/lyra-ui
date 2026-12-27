@@ -53,6 +53,7 @@ export class ComboboxSourceController {
   private readonly debounce: DebounceController<ComboboxSourceRequest>;
   private token = 0;
   private abort?: AbortController;
+  private activeQuery?: string;
   private resultMeta?: { query: string; source: ComboboxSource };
   private _total = 0;
   private _truncated = false;
@@ -97,9 +98,12 @@ export class ComboboxSourceController {
     return Boolean(this.bindings.source()) && this.bindings.staleResults() === 'loading';
   }
 
+  get resultsMatchQuery(): boolean {
+    return this.resultMeta?.source === this.bindings.source() && this.resultMeta?.query === this.bindings.queryText();
+  }
+
   get rowsAreStale(): boolean {
-    return this.hidesStaleResults &&
-      (this.resultMeta?.source !== this.bindings.source() || this.resultMeta?.query !== this.bindings.queryText());
+    return this.hidesStaleResults && !this.resultsMatchQuery;
   }
 
   get errorShown(): boolean {
@@ -129,6 +133,7 @@ export class ComboboxSourceController {
     this.debounce.cancel();
     const active = this.abort;
     this.abort = undefined;
+    this.activeQuery = undefined;
     this.token += 1;
     return active;
   }
@@ -187,7 +192,17 @@ export class ComboboxSourceController {
     return active;
   }
 
-  clearOnClose(): void {
+  clearOnClose(queryChanged: boolean): void {
+    const query = this.bindings.queryText();
+    if (this.debounce.pendingValue && this.debounce.pendingValue.query !== query) {
+      this.debounce.cancel();
+    }
+    const staleActive = this.activeQuery !== undefined && this.activeQuery !== query;
+    if (staleActive) this._loading = false;
+    if (!queryChanged && this.resultsMatchQuery) {
+      if (staleActive) this.pushState();
+      return;
+    }
     this.resultMeta = undefined;
     this._rows = [];
     if (this._rowHtml.size) this._rowHtml = new Map();
@@ -276,7 +291,9 @@ export class ComboboxSourceController {
       this.bindings.meetsMinimumQuery(this.bindings.queryText()) &&
       this.host.isConnected &&
       this.host.ownerDocument.defaultView === ownerWindow;
-    if (!isCurrent()) return;
+    const isStaleQuery = () => query !== '' && query !== this.bindings.queryText();
+    const isCurrentForResult = () => isCurrent() && !isStaleQuery();
+    if (!isCurrentForResult()) return;
     const controller = new ownerWindow.AbortController();
     this.abort = controller;
     if (!source) {
@@ -285,20 +302,21 @@ export class ComboboxSourceController {
       });
       return;
     }
+    this.activeQuery = query;
     this._loading = true;
     this._failed = false;
     this.pushState();
     Promise.resolve()
       .then(() => {
-        if (!isCurrent()) return undefined;
+        if (!isCurrentForResult()) return undefined;
         this.bindings.emitOptionsRequest({ query, signal: controller.signal });
-        if (!isCurrent()) return undefined;
+        if (!isCurrentForResult()) return undefined;
         return source(query, { signal: controller.signal, limit: MAX_SOURCE_ROWS });
       })
       .then((result) => {
-        if (!isCurrent()) return;
+        if (!isCurrentForResult()) return;
         const normalized = normalizeSourceResult(result);
-        if (!isCurrent()) return;
+        if (!isCurrentForResult()) return;
         this.resultMeta = { query, source };
         this._total = normalized.total;
         this._truncated = normalized.truncated;
@@ -306,25 +324,28 @@ export class ComboboxSourceController {
         this._failed = false;
         this._everSettled = true;
         this.pushState();
-        void this.sanitizeRowHtml(normalized.rows, isCurrent);
+        void this.sanitizeRowHtml(normalized.rows, isCurrentForResult);
         this.bindings.onSourceRowsApplied(normalized.rows);
       })
       .catch((err) => {
         if (!isCurrent()) return;
-        this._everSettled = true;
-        this.resultMeta = { query, source };
-        this._rows = [];
-        if (this._rowHtml.size) this._rowHtml = new Map();
-        this._total = 0;
-        this._truncated = false;
-        this._failed = true;
-        this.pushState();
+        if (!isStaleQuery()) {
+          this._everSettled = true;
+          this.resultMeta = { query, source };
+          this._rows = [];
+          if (this._rowHtml.size) this._rowHtml = new Map();
+          this._total = 0;
+          this._truncated = false;
+          this._failed = true;
+          this.pushState();
+        }
         this.announcements.announceAssertive(this.bindings.localizeMessage('comboboxLoadError'));
         this.bindings.emitSourceError(err, query);
         if (DEV_DIAGNOSTICS) devWarnOnce('lr-combobox-source-rejected', '<lr-combobox> source() rejected:', err);
       })
       .finally(() => {
         if (token === this.token) {
+          this.activeQuery = undefined;
           this._loading = false;
           this.pushState();
           this.bindings.onSourceSettled();

@@ -112,6 +112,48 @@ describe('lr-combobox async source failures', () => {
         'stale-query',
         "the event names the rejected call's own query, not the live (now-cleared) one"
       );
+      expect(el.matches(':state(loading)')).to.equal(false);
+    });
+  });
+
+  it('does not keep a late rejection from a dismissed query on reopen', async () => {
+    const el = await fixture<LyraCombobox>(
+      html`<lr-combobox source-delay="0" open></lr-combobox>`
+    );
+    const calls: string[] = [];
+    let rejectStale!: (reason: unknown) => void;
+    const seen: string[] = [];
+    el.addEventListener('lr-source-error', (event) => {
+      seen.push((event as CustomEvent<{ query: string }>).detail.query);
+    });
+    await withSilencedWarning(async () => {
+      el.source = async (query) => {
+        calls.push(query);
+        if (query === 'stale-query') {
+          return new Promise((_resolve, reject) => {
+            rejectStale = reject;
+          });
+        }
+        return [{ value: 'a', label: 'Alpha' }];
+      };
+      await waitUntil(() => optionCount(el) === 1, 'initial empty query resolves');
+      el.inputValue = 'stale-query';
+      await waitUntil(() => calls.includes('stale-query'), 'stale query is in flight');
+      await el.hide();
+      expect(el.matches(':state(loading)')).to.equal(false);
+      rejectStale(new Error('upstream down'));
+      await waitUntil(() => seen.length === 1, 'the rejection event still fires');
+      expect(seen).to.deep.equal(['stale-query']);
+      await el.updateComplete;
+      expect(el.matches(':state(loading)')).to.equal(false);
+
+      el.sourceDelay = 10_000;
+      await el.show();
+      await el.updateComplete;
+      expect(errorRow(el) === null).to.equal(true, 'the dismissed failure does not flash on reopen');
+      el.refresh();
+      await waitUntil(() => optionCount(el) === 1, 'reopen fetches the empty query');
+      expect(errorRow(el) === null).to.equal(true);
     });
   });
 

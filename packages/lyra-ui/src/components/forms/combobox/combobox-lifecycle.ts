@@ -628,7 +628,7 @@ export class ComboboxLifecycleController {
         if (this.sourceController.refreshQueued) {
           this.sourceController.refreshQueued = false;
           this.runSource();
-        } else if (this.host.source && (this.state.asyncRows.length === 0 || this.sourceRowsAreStale)) {
+        } else if (this.host.source && (this.state.asyncRows.length === 0 || !this.sourceController.resultsMatchQuery)) {
           this.runSource();
         } else if (this.serverRequests) {
           queueMicrotask(() => {
@@ -841,8 +841,8 @@ export class ComboboxLifecycleController {
       this.state.query = '';
       this.explicitInputValue = false;
       this.textEdited = false;
-      if (queryChanged && this.host.source) {
-        this.sourceController.clearOnClose();
+      if (this.host.source) {
+        this.sourceController.clearOnClose(queryChanged);
       }
     }
   }
@@ -850,7 +850,7 @@ export class ComboboxLifecycleController {
   private reconnectOpenPopup(): void {
     if (!this.host.isConnected || !this.host.open) return;
     this.listbox.activate();
-    if (this.host.source && (this.state.asyncRows.length === 0 || this.sourceRowsAreStale)) this.runSource();
+    if (this.host.source && (this.state.asyncRows.length === 0 || !this.sourceController.resultsMatchQuery)) this.runSource();
   }
 
   private revealActiveRow(): void {

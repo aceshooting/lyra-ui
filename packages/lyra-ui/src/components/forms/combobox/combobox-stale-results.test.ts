@@ -4,6 +4,8 @@ import type { ComboboxSourceRow, LyraCombobox } from '../../lr-combobox.js';
 
 const inputOf = (el: LyraCombobox): HTMLInputElement => el.shadowRoot!.querySelector('input')!;
 const optionCount = (el: LyraCombobox): number => el.shadowRoot!.querySelectorAll('[part="option"]').length;
+const optionValues = (el: LyraCombobox): string[] =>
+  Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]'), (node) => node.dataset['value'] ?? '');
 const loading = (el: LyraCombobox): boolean => el.shadowRoot!.querySelector('[part~="loading"]') !== null;
 const key = (el: LyraCombobox, key: string): void => {
   inputOf(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -181,4 +183,222 @@ it('aborts an in-flight provider on close and ignores a result that still resolv
   await aTimeout(0);
   await el.updateComplete;
   expect(el.sourceTotal).to.equal(0);
+});
+
+it('drops a late answer to a dismissed query while closed under stale-results="keep" and never flashes it on reopen', async () => {
+  const calls: string[] = [];
+  let resolveRare!: (rows: readonly ComboboxSourceRow[]) => void;
+  const source = (query: string) => {
+    calls.push(query);
+    if (query === 'rare') {
+      return new Promise<readonly ComboboxSourceRow[]>((resolve) => { resolveRare = resolve; });
+    }
+    return Promise.resolve([
+      { value: 'a', label: 'Alpha' },
+      { value: 'b', label: 'Beta' },
+    ]);
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open source-delay="0" .source=${source}></lr-combobox>
+  `);
+  await waitUntil(() => optionValues(el).join(',') === 'a,b');
+  typeQuery(el, 'rare');
+  await waitUntil(() => calls.includes('rare') && el.matches(':state(loading)'));
+
+  await el.hide();
+  expect(el.inputValue).to.equal('');
+  expect(el.matches(':state(loading)')).to.equal(false);
+  expect(el.sourceTotal).to.equal(0);
+
+  resolveRare([{ value: 'rare-1', label: 'Rare Only' }]);
+  await aTimeout(0);
+  await el.updateComplete;
+  expect(el.sourceTotal).to.equal(0);
+  expect(el.matches(':state(loading)')).to.equal(false);
+
+  el.sourceDelay = 10_000;
+  await el.show();
+  await el.updateComplete;
+  expect(optionValues(el)).to.deep.equal([]);
+
+  el.refresh();
+  await waitUntil(() => optionValues(el).join(',') === 'a,b');
+  expect(calls).to.deep.equal(['', 'rare', '']);
+  expect(optionValues(el)).to.deep.equal(['a', 'b']);
+});
+
+it('never keeps or flashes a late answer when an empty query had not resolved before close', async () => {
+  const calls: string[] = [];
+  const emptyResolvers: Array<(rows: readonly ComboboxSourceRow[]) => void> = [];
+  let resolveRare!: (rows: readonly ComboboxSourceRow[]) => void;
+  const source = (query: string) => {
+    calls.push(query);
+    if (query === 'rare') {
+      return new Promise<readonly ComboboxSourceRow[]>((resolve) => { resolveRare = resolve; });
+    }
+    return new Promise<readonly ComboboxSourceRow[]>((resolve) => { emptyResolvers.push(resolve); });
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox source-delay="0" .source=${source}></lr-combobox>
+  `);
+  el.open = true;
+  await waitUntil(() => emptyResolvers.length === 1);
+  typeQuery(el, 'rare');
+  await waitUntil(() => calls.includes('rare'));
+
+  await el.hide();
+  expect(el.matches(':state(loading)')).to.equal(false);
+  resolveRare([{ value: 'rare-1', label: 'Rare Only' }]);
+  await aTimeout(0);
+  await el.updateComplete;
+  expect(el.sourceTotal).to.equal(0);
+  expect(el.matches(':state(loading)')).to.equal(false);
+
+  await el.show();
+  await waitUntil(() => emptyResolvers.length === 2 && loading(el));
+  expect(optionValues(el)).to.deep.equal([]);
+
+  emptyResolvers[1]!([
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ]);
+  await waitUntil(() => optionValues(el).join(',') === 'a,b' && !loading(el));
+  expect(calls).to.deep.equal(['', 'rare', '']);
+});
+
+it('drops a late answer resolving in the same turn as reopen and cancels an abandoned debounce on close', async () => {
+  const calls: string[] = [];
+  let resolveRare!: (rows: readonly ComboboxSourceRow[]) => void;
+  const source = (query: string) => {
+    calls.push(query);
+    if (query === 'rare') {
+      return new Promise<readonly ComboboxSourceRow[]>((resolve) => { resolveRare = resolve; });
+    }
+    return Promise.resolve([{ value: 'a', label: 'Alpha' }]);
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open source-delay="0" .source=${source}></lr-combobox>
+  `);
+  await waitUntil(() => optionValues(el).join(',') === 'a');
+
+  el.sourceDelay = 50;
+  typeQuery(el, 'debounced');
+  await el.hide();
+  // wait-reason: asserting a cancelled 50 ms debounce does not invoke the provider after close
+  await aTimeout(90);
+  expect(calls).to.deep.equal(['']);
+
+  el.sourceDelay = 0;
+  await el.show();
+  await waitUntil(() => optionValues(el).join(',') === 'a');
+  typeQuery(el, 'rare');
+  await waitUntil(() => calls.includes('rare'));
+  await el.hide();
+
+  el.sourceDelay = 10_000;
+  resolveRare([{ value: 'rare-1', label: 'Rare Only' }]);
+  el.open = true;
+  await aTimeout(0);
+  await el.updateComplete;
+  expect(optionValues(el)).to.deep.equal([]);
+  expect(el.sourceTotal).to.equal(0);
+  el.refresh();
+  await waitUntil(() => optionValues(el).join(',') === 'a');
+});
+
+it('clears stale rows and refetches on reopen after a typed query resolved while open or committed a custom value', async () => {
+  const calls: string[] = [];
+  const source = async (query: string): Promise<readonly ComboboxSourceRow[]> => {
+    calls.push(query);
+    return query === 'rare'
+      ? [{ value: 'rare-1', label: 'Rare Only' }]
+      : [
+          { value: 'a', label: 'Alpha' },
+          { value: 'b', label: 'Beta' },
+        ];
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open allow-custom-value source-delay="0" .source=${source}></lr-combobox>
+  `);
+  await waitUntil(() => optionValues(el).join(',') === 'a,b');
+  typeQuery(el, 'rare');
+  await waitUntil(() => optionValues(el).join(',') === 'rare-1');
+  await el.hide();
+
+  el.sourceDelay = 10_000;
+  await el.show();
+  await el.updateComplete;
+  expect(optionValues(el)).to.deep.equal([]);
+  el.refresh();
+  await waitUntil(() => optionValues(el).join(',') === 'a,b');
+
+  el.sourceDelay = 0;
+  typeQuery(el, 'rare');
+  await waitUntil(() => optionValues(el).join(',') === 'rare-1');
+  key(el, 'Enter');
+  await waitUntil(() => !el.open && el.value === 'rare');
+
+  el.sourceDelay = 10_000;
+  await el.show();
+  await el.updateComplete;
+  expect(optionValues(el)).to.deep.equal([]);
+  el.refresh();
+  await waitUntil(() => optionValues(el).join(',') === 'a,b');
+  expect(calls).to.deep.equal(['', 'rare', '', 'rare', '']);
+});
+
+it('keeps previous rows while the next query waits under stale-results="keep" and replaces them when it resolves', async () => {
+  let resolveAb!: (rows: readonly ComboboxSourceRow[]) => void;
+  const source = (query: string) => {
+    if (query === 'a') {
+      return Promise.resolve([
+        { value: 'a1', label: 'Alpha 1' },
+        { value: 'a2', label: 'Alpha 2' },
+      ]);
+    }
+    if (query === 'ab') {
+      return new Promise<readonly ComboboxSourceRow[]>((resolve) => { resolveAb = resolve; });
+    }
+    return Promise.resolve([]);
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open source-delay="0" .source=${source}></lr-combobox>
+  `);
+  typeQuery(el, 'a');
+  await waitUntil(() => optionValues(el).join(',') === 'a1,a2');
+
+  el.sourceDelay = 10_000;
+  typeQuery(el, 'ab');
+  await el.updateComplete;
+  expect(el.staleResults).to.equal('keep');
+  expect(optionValues(el)).to.deep.equal(['a1', 'a2']);
+  expect(loading(el)).to.equal(false);
+
+  el.refresh();
+  await waitUntil(() => resolveAb !== undefined && loading(el));
+  resolveAb([{ value: 'ab1', label: 'Ab 1' }]);
+  await waitUntil(() => optionValues(el).join(',') === 'ab1' && !loading(el));
+});
+
+it('refetches a mismatched query when reconnecting an open combobox under stale-results="keep"', async () => {
+  const calls: string[] = [];
+  const source = async (query: string): Promise<readonly ComboboxSourceRow[]> => {
+    calls.push(query);
+    return query === 'rare'
+      ? [{ value: 'rare-1', label: 'Rare Only' }]
+      : [{ value: 'a', label: 'Alpha' }];
+  };
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open source-delay="0" .source=${source}></lr-combobox>
+  `);
+  const parent = el.parentElement!;
+  await waitUntil(() => optionValues(el).join(',') === 'a');
+
+  el.remove();
+  await el.updateComplete;
+  el.inputValue = 'rare';
+  el.open = true;
+  parent.append(el);
+  await waitUntil(() => optionValues(el).join(',') === 'rare-1');
+  expect(calls).to.deep.equal(['', 'rare']);
 });
