@@ -23,6 +23,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TEST_CALL = /\b(?:it|test)(?:\.(?:only|skip))?\s*\(/g;
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function isIsoDate(value) {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -311,7 +315,7 @@ function expressionEnd(source, start) {
 }
 
 function initializerFor(raw, identifier) {
-  const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(identifier);
   const declaration = new RegExp(`\\b(?:const|let|var)\\s+${escaped}(?:\\s*:[^=;]+)?\\s*=`, 'g').exec(codeMask(raw));
   if (!declaration) return '';
   const start = declaration.index + declaration[0].length;
@@ -332,7 +336,7 @@ function destructuredInitializerFor(raw, identifier) {
 }
 
 function helperSnippet(source, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(name);
   const executable = codeMask(source);
   const functionMatch = new RegExp(`\\b(?:async\\s+)?function\\s+${escaped}\\s*\\(`).exec(executable);
   if (functionMatch) {
@@ -457,7 +461,7 @@ function ownerMarkup(owner, testCase, fileSource, seen = new Set()) {
   seen.add(owner);
   const { raw } = testCase;
   const executable = codeMask(raw);
-  const escaped = owner.replace(/[$]/g, '\\$&');
+  const escaped = escapeRegExp(owner);
   const sources = [definitionOf(owner, testCase, fileSource)];
   const filled = new RegExp(
     `(?<![\\w$.])${escaped}(?:\\s*=(?![=>])|\\.(?:innerHTML\\s*=(?!=)|(?:append|appendChild|prepend|replaceChildren|insertAdjacentHTML|setHTMLUnsafe)\\s*\\())`, 'g');
@@ -546,7 +550,7 @@ function classifyRenderedState(testCase, supportingSource, target) {
     .trim();
   if (meaningfulAttributes) return /(?:^|\s)open(?:\s|=|$)/.test(meaningfulAttributes) ? 'open' : 'populated';
   if (target) {
-    const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegExp(target);
     const assignments = [...testSource.matchAll(new RegExp(`\\b${escaped}\\.([A-Za-z_$][\\w$]*)\\s*=`, 'g'))]
       .map((match) => match[1])
       .filter((name) => !['ariaLabel', 'className', 'dir', 'label', 'lang', 'role', 'strings', 'style', 'title'].includes(name));

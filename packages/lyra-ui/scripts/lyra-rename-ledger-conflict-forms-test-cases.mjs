@@ -162,7 +162,7 @@ test('a part rename reads exportparts in every static form and reports a compute
     const result = outcome('a.ts', `<${OPEN} ${form}></${PANEL}>`);
     assert.deepEqual([result.changed, result.codes], [false, ['RENAME_REVIEW:body']], form);
   }
-  assert.deepEqual(outcome('a.ts', `<${OPEN} exportparts=\${rest}></${PANEL}>`).codes, []);
+  assert.deepEqual(outcome('a.ts', `<${OPEN} exportparts=${'${rest}'}></${PANEL}>`).codes, []);
 });
 
 test('an event rename sees the same handler on the new name in every form of the call', () => {
@@ -290,7 +290,7 @@ test('one key that two components moved is advised for the component whose strin
     const expected = order.map((tag) => keys[tag]);
     assert.deepEqual(targets(order.map((tag) => set(query(tag))).join('\n')), expected);
     assert.deepEqual(targets(order.map((tag, index) => `const field${index} = ${query(tag)}!;\n${set(`field${index}`)}`).join('\n')), expected);
-    assert.deepEqual(targets(`html\`${order.map((tag) => `<${tag} .strings=\${{ valueInvalid: 'x' }}></${tag}>`).join('')}\`;`), expected);
+    assert.deepEqual(targets(`html\`${order.map((tag) => `<${tag} .strings=${"${{ valueInvalid: 'x' }}"}></${tag}>`).join('')}\`;`), expected);
   }
   // Both fields are used in the file, whatever the expression names.
   const [both, used] = [['dateTimeInputInvalid | phoneInputInvalid'], `const tags = ['${phone}', '${date}'];\n`];
