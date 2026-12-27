@@ -75,7 +75,7 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
     expect(viewer.links).to.equal(undefined);
     expect(child.links).to.equal('off');
 
-    // Child whose initial links was undefined clears cleanly without writing a bogus value.
+    // A child that started without a mode gets that back, through the property and the attribute.
     viewer.mimeType = 'text/x-undef-links';
     viewer.links = 'event';
     await viewer.updateComplete;
@@ -85,7 +85,13 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
     expect(undefChild.links).to.equal('event');
     viewer.links = undefined;
     await viewer.updateComplete;
-    expect(undefChild.links).to.equal('event');
+    expect(undefChild.links).to.equal(undefined);
+    viewer.setAttribute('links', 'native');
+    await viewer.updateComplete;
+    expect(undefChild.links).to.equal('native');
+    viewer.removeAttribute('links');
+    await viewer.updateComplete;
+    expect(undefChild.links).to.equal(undefined);
   });
 
   it('synchronizes strings and links after a lazily registered custom renderer element upgrades', async () => {
@@ -216,11 +222,10 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
       expect(activated.at(-1)).to.equal('https://example.org/area-target');
       expect(opened.length).to.equal(1);
 
-      // 4. SVG xlink:href link works; switching src (generation) inside handler suppresses native window.open.
+      // 4. SVG xlink:href link works; hiding the document inside the handler suppresses native window.open.
       viewer.links = 'native';
       await viewer.updateComplete;
       onActivateHook = () => {
-        viewer.src = 'https://example.test/links-v2.html';
         viewer.inline = false;
       };
       svgLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
@@ -231,7 +236,24 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
       // Restore inline view for remaining checks.
       viewer.inline = true;
       await viewer.updateComplete;
-      const liveHttps = viewer.shadowRoot!.querySelector<HTMLAnchorElement>('#https')!;
+      let liveHttps = viewer.shadowRoot!.querySelector<HTMLAnchorElement>('#https')!;
+
+      // A replaced document retires the link at once, before the update that loads the new one.
+      const replacements: (() => void)[] = [
+        () => { viewer.src = 'https://example.test/links-v2.html'; },
+        () => { viewer.data = new Blob(['next'], { type: 'text/x-all-links' }); },
+      ];
+      for (const replace of replacements) {
+        onActivateHook = replace;
+        const before = activated.length;
+        liveHttps.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+        onActivateHook = undefined;
+        expect(activated.length).to.equal(before + 1);
+        expect(opened.length).to.equal(1);
+        await viewer.updateComplete;
+        await waitUntil(() => viewer.shadowRoot!.querySelector('#https'), 'the new document is rendered');
+        liveHttps = viewer.shadowRoot!.querySelector<HTMLAnchorElement>('#https')!;
+      }
 
       // 5. Ignored events: non-Enter keydown, right-click, right-auxclick, already-prevented click, non-anchor click.
       const beforeIgnored = activated.length;

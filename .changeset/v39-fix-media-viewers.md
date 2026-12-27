@@ -43,6 +43,7 @@
 - EMF pictures: text with negative character spacing keeps its width. Bitmaps with their own alpha mask keep their transparency.
 - `lr-pdf-viewer`: `getPageText()` rejects with `AbortError` when another document replaces the requested one while the text code loads; before, it returned the text of the new document.
 - `lr-document-viewer`: removing the `links` attribute gives the viewer inside its own default back.
+- `lr-document-viewer`: with `links="native"`, a link is no longer opened when a listener of `lr-link-activate` has replaced the document.
 - `lr-csv-viewer`: a cleared, empty or failed document releases the rows of the previous one.
 - `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
 - `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.

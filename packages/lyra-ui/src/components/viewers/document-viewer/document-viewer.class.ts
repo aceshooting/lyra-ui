@@ -362,7 +362,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   private activatingLink = false;
   private syncedStringsTarget?: Element;
   private syncedLinksTarget?: Element;
-  private readonly syncedLinksOriginal = new WeakMap<Element, LyraViewerLinks>();
+  private readonly syncedLinksOriginal = new WeakMap<Element, LyraViewerLinks | undefined>();
   private syncedPdfLayoutTarget?: Element;
   private syncedPdfFit?: LyraPdfViewerFit;
   private syncedPdfToolbar?: LyraPdfViewerToolbar;
@@ -518,14 +518,12 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const supportsLinks = 'links' in element;
     if (supportsLinks && (this.links !== undefined || this.syncedLinksTarget === element)) {
       if (this.links !== undefined) {
-        if (!this.syncedLinksOriginal.has(element) && element.links !== undefined) {
-          this.syncedLinksOriginal.set(element, element.links);
-        }
+        if (!this.syncedLinksOriginal.has(element)) this.syncedLinksOriginal.set(element, element.links);
         element.links = this.links;
         this.syncedLinksTarget = element;
       } else {
-        const original = this.syncedLinksOriginal.get(element);
-        if (original !== undefined) element.links = original;
+        // Also a renderer that started without a mode gets that back.
+        (element as { links: LyraViewerLinks | undefined }).links = this.syncedLinksOriginal.get(element);
         this.syncedLinksOriginal.delete(element);
         this.syncedLinksTarget = undefined;
       }
@@ -916,6 +914,12 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     }
   }
 
+  /** What is shown, read at once: a source assigned by an event listener is newer than the rendered one. */
+  private documentSource(): unknown {
+    const file = this.payload?.file;
+    return file ? file.data ?? file.src : this.localData ?? this.src;
+  }
+
   private onBodyLinkEvent = (event: Event): void => {
     if (event.defaultPrevented || !this.isConnected || !this.showingDocument) return;
     const isKey = event.type === 'keydown';
@@ -944,6 +948,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const mode = this.links ?? 'event';
     if (this.activatingLink || (mode !== 'event' && mode !== 'native')) return;
     const generation = this.generation;
+    const source = this.documentSource();
     const ownerDoc = this.ownerDocument;
     this.activatingLink = true;
     try {
@@ -955,6 +960,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         && this.isConnected
         && this.showingDocument
         && this.generation === generation
+        && this.documentSource() === source
         && this.ownerDocument === ownerDoc
       ) {
         ownerDoc.defaultView?.open(href, '_blank', 'noopener,noreferrer');
