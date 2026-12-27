@@ -334,3 +334,38 @@ it('stops collapsing legacy branches when a collapse listener installs a hierarc
   expect(first!.expanded).to.equal(true);
   expect(tree.shadowRoot!.querySelector('[data-source-key="n0"]')?.getAttribute('aria-posinset')).to.equal('1');
 });
+
+it('reveals keys and navigates with End and Home when CSS smooth scrolling applies to the source viewport', async () => {
+  const el = await fixture<LyraTree>(html`<lr-tree label="Smooth source tree" style="height: 300px" .treeSource=${source(1200)}></lr-tree>`);
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[data-source-key="n0"]')));
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as import('../../layout/virtual-list/virtual-list.class.js').LyraVirtualList;
+  const viewport = list.scrollContainer!;
+  viewport.style.scrollBehavior = 'smooth';
+  expect(getComputedStyle(viewport).scrollBehavior).to.equal('smooth');
+
+  const rowInViewport = (key: string): boolean => {
+    const row = el.shadowRoot!.querySelector<HTMLElement>(`[data-source-key="${key}"]`);
+    if (!row) return false;
+    const vpRect = viewport.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    return rowRect.top >= vpRect.top - 2 && rowRect.bottom <= vpRect.bottom + 2;
+  };
+
+  expect(await el.revealSourceKey('n950')).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key')).to.equal('n950');
+  await waitUntil(() => rowInViewport('n950'), 'n950 in viewport after revealSourceKey', { timeout: 2500 });
+
+  await sendKeys({ press: 'Home' });
+  await waitUntil(
+    () => el.shadowRoot!.activeElement?.getAttribute('data-source-key') === 'n0' && rowInViewport('n0'),
+    'Home focuses n0 in smooth viewport',
+    { timeout: 2500 },
+  );
+
+  await sendKeys({ press: 'End' });
+  await waitUntil(
+    () => el.shadowRoot!.activeElement?.getAttribute('data-source-key') === 'n1199' && rowInViewport('n1199'),
+    'End focuses n1199 in smooth viewport',
+    { timeout: 2500 },
+  );
+});

@@ -239,6 +239,72 @@ describe('rows of a windowed tree', () => {
     expect(list.scrollElement === port).to.equal(true);
   });
 
+  it('keeps the bound scrollport and completes a queued jump across multi-frame hide and show', async () => {
+    const modes = [
+      { name: 'scrollport hidden', toggle: (port: HTMLElement, _tree: LyraTree, hide: boolean) => { port.hidden = hide; } },
+      { name: 'scrollport display none', toggle: (port: HTMLElement, _tree: LyraTree, hide: boolean) => { port.style.display = hide ? 'none' : ''; } },
+      { name: 'tree hidden', toggle: (_port: HTMLElement, tree: LyraTree, hide: boolean) => { tree.hidden = hide; } },
+      { name: 'tree display none', toggle: (_port: HTMLElement, tree: LyraTree, hide: boolean) => { tree.style.display = hide ? 'none' : ''; } },
+    ] as const;
+
+    for (const mode of modes) {
+      const errors: string[] = [];
+      const onError = (event: ErrorEvent): void => { errors.push(event.message); };
+      window.addEventListener('error', onError);
+      const tree = await mount(flat(1200));
+      const port = tree.parentElement!;
+      try {
+        const list = tree.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+          scrollElement?: Element | Window;
+          scrollToIndex(index: number, options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }): void;
+        };
+        expect(list.scrollElement === port, mode.name).to.equal(true);
+
+        mode.toggle(port, tree, true);
+        await twoFrames();
+        await twoFrames();
+        const keptWhileHidden = list.scrollElement === port;
+
+        list.scrollToIndex(950, { align: 'start', behavior: 'instant' });
+        await twoFrames();
+
+        mode.toggle(port, tree, false);
+        await twoFrames();
+        await settled(tree);
+
+        expect(keptWhileHidden, `${mode.name} kept scrollElement while hidden`).to.equal(true);
+        expect(list.scrollElement === port, `${mode.name} kept scrollElement after show`).to.equal(true);
+        await waitUntil(() => item(tree, 'n950') !== undefined, `${mode.name} mounted target row`, { timeout: 3000 });
+        await settled(tree);
+        const target = item(tree, 'n950')!;
+        const portRect = port.getBoundingClientRect();
+        const rowRect = target.getBoundingClientRect();
+        expect(port.scrollTop, `${mode.name} scrollTop`).to.be.greaterThan(1000);
+        expect(rowRect.top, `${mode.name} row top`).to.be.at.least(portRect.top - 2);
+        expect(rowRect.bottom, `${mode.name} row bottom`).to.be.at.most(portRect.bottom + 2);
+        expect(errors, `${mode.name} errors`).to.deep.equal([]);
+      } finally {
+        window.removeEventListener('error', onError);
+        port.remove();
+      }
+    }
+  });
+
+  it('binds the real scrollport when a windowed tree is mounted hidden and shown later', async () => {
+    const port = await fixture<HTMLElement>(html`<div hidden style="height: 300px; overflow: auto">
+      <lr-tree label="Rows" max-nodes="10000" .data=${flat(1200)}></lr-tree>
+    </div>`);
+    const tree = port.querySelector<LyraTree>('lr-tree')!;
+    await settled(tree);
+    const list = tree.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { scrollElement?: Element | Window };
+
+    port.hidden = false;
+    await waitUntil(() => list.scrollElement === port, 'scrollElement binds to scrollport on show', { timeout: 3000 });
+    await settled(tree);
+    expect(await tree.revealNode('n950')).to.equal(true);
+    expect(port.scrollTop).to.be.greaterThan(1000);
+  });
+
   it('follows inert/hidden branches outside the window without keeping them mounted, and keeps hidden rows in selectedItems', async () => {
     const data = folders(20, 49, { expanded: true }).map((folder, idx) =>
       idx === 0 ? { ...folder, selected: true } : folder);

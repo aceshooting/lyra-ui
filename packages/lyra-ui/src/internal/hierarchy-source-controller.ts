@@ -545,6 +545,7 @@ export class HierarchySourceController<T> implements ReactiveController {
       try { this.rowUnits(row); } catch { return; }
       if (projection !== this.projection || transaction !== this.transaction || !this.host.isConnected) return;
     }
+    if (this.activeIndex === index && this.activeKey === row.key && this.focused?.index === index && this.focused.row === row) return;
     this.activeIndex = index; this.activeKey = row.key; this.focused = { index, row }; this.changed();
   }
   private focusUnchanged(origin: Element | null): boolean {
@@ -567,7 +568,7 @@ export class HierarchySourceController<T> implements ReactiveController {
       await this.host.updateComplete;
       if (!current() || (focus && !this.focusUnchanged(origin)) || !this.list) return false;
       // Move the shared viewport before loading: its old page window must not evict the target.
-      this.list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
+      this.list.scrollToIndex(index, { align: 'auto', behavior: 'instant' });
       if (!await this.nextFrame(lease) || !current()) return false;
       if (!await this.window.ensure(index) || !current()) return false;
       const slot = this.window.source.itemAt(index);
