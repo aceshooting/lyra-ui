@@ -49,6 +49,7 @@ export interface SearchQueryInputRenderModel {
   readonly onInput: (event: Event) => void;
   readonly onInputKeyDown: (event: KeyboardEvent) => void;
   readonly onInputFocus: (event: FocusEvent) => void;
+  readonly onSlotFocusChange: (event: FocusEvent) => void;
   readonly onControlFocus: (event: FocusEvent) => void;
   readonly onControlBlur: (event: FocusEvent) => void;
   readonly onClearClick: () => void;
@@ -121,7 +122,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
     >${model.label}<slot name="label"></slot></label><div
       part="input-wrapper"
       @mousedown=${model.onWrapperMouseDown}
-    ><span part="start" ?hidden=${!model.hasStart}><slot name="start"></slot></span><span
+    ><span part="start" ?hidden=${!model.hasStart}><slot name="start" @focusin=${model.onSlotFocusChange} @focusout=${model.onSlotFocusChange}></slot></span><span
         part="tokens"
       >${model.committedTokens.map((token, index) => renderTokenChip(token, index, model))}</span><input
         id=${model.inputId}
@@ -151,7 +152,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
         @keydown=${model.onInputKeyDown}
         @focus=${model.onInputFocus}
         @blur=${model.onControlBlur}
-      /><span part="end" ?hidden=${!model.hasEnd}><slot name="end"></slot></span><span
+      /><span part="end" ?hidden=${!model.hasEnd}><slot name="end" @focusin=${model.onSlotFocusChange} @focusout=${model.onSlotFocusChange}></slot></span><span
         class="actions"
       >${model.showClearButton
         ? html`<button

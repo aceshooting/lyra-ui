@@ -557,7 +557,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('value') || changed.has('maxTokens')) this.dropValueBeyondLimit();
+    if (changed.has('value') || changed.has('maxTokens') || changed.has('facets')) this.syncSubmittedQuery();
     if ((this.effectiveDisabled || this.readonly) && this.popupOpen) {
       this.closePopup(false);
     }
@@ -681,27 +681,26 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.draft = split.draft;
   }
 
-  /** Submits what the field shows: terms past `max-tokens` leave the form entry at once, while
-   *  `value` keeps them until the update, for a higher `max-tokens` written in the same task. */
-  protected override commitFormValue(value: string): void {
-    if (value && !this.internalValueSync) {
-      const { tokens, overflow } = scanSearchQuery(value, this._facets, this.resolvedMaxTokens);
-      if (overflow) {
-        super.commitFormValue(serializeSearchQuery(tokens));
-        return;
-      }
-    }
-    super.commitFormValue(value);
+  /** Preserve the supplied text unless the token limit or the spelling of a facet key changes it. */
+  private submittedQuery(value: string): string {
+    if (!value) return value;
+    const { tokens, overflow } = scanSearchQuery(value, this._facets, this.resolvedMaxTokens);
+    const changedKey = tokens.some(token => token.kind === 'facet' && !token.raw.startsWith(token.key, token.negated ? 1 : 0));
+    return overflow || changedKey ? serializeSearchQuery(tokens) : value;
   }
 
-  /** Terms past `max-tokens` are neither shown nor searched, so the value does not submit them. Runs
-   *  with the update, after a `max-tokens` written in the same task. Not an edit: a pristine control
-   *  keeps following its default. */
-  private dropValueBeyondLimit(): void {
-    if (!super.value || !scanSearchQuery(super.value, this._facets, this.resolvedMaxTokens).overflow) return;
-    const { dirty } = this.captureLiveValueCheckpoint();
-    this.lastCommittedValue = serializeSearchQuery(this._tokens);
-    this.restoreLiveValueCheckpoint({ value: this.lastCommittedValue, dirty });
+  /** Submit the parsed query immediately, keeping the original text until the update in case the
+   *  limit rises in the same task. Edits made from the tokens are already serialized. */
+  protected override commitFormValue(value: string): void {
+    super.commitFormValue(this.internalValueSync ? value : this.submittedQuery(value));
+  }
+
+  /** A change of schema or limit is not an edit. Preserve dirty state and any pending user change. */
+  private syncSubmittedQuery(): void {
+    const value = this.submittedQuery(super.value);
+    if (value === super.value) return;
+    if (this.lastCommittedValue === super.value) this.lastCommittedValue = value;
+    this.restoreLiveValueCheckpoint({ value, dirty: this.captureLiveValueCheckpoint().dirty });
   }
 
   private recomputeTokensFromParts(): void {
@@ -1108,6 +1107,16 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     relayNativeEvent(this, event);
   };
 
+  /** Slotted controls are inside the focus boundary. Keep their own focus events intact. */
+  private onSlotFocusChange = (event: FocusEvent): void => {
+    const view = this.ownerDocument.defaultView;
+    if (!view || this.isRelatedInside(event)) return;
+    const entering = event.type === 'focusin';
+    const source = new view.FocusEvent(entering ? 'focus' : 'blur', { relatedTarget: event.relatedTarget, view });
+    if (entering) this.onControlFocus(source);
+    else this.onControlBlur(source);
+  };
+
   private onControlFocus = (event: FocusEvent): void => {
     if (isLiveDisabled(this) || this.repairingInternalFocus || this.isRelatedInside(event)) {
       event.stopPropagation();
@@ -1229,6 +1238,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       onInput: this.onInput,
       onInputKeyDown: this.onInputKeyDown,
       onInputFocus: this.onInputFocus,
+      onSlotFocusChange: this.onSlotFocusChange,
       onControlFocus: this.onControlFocus,
       onControlBlur: this.onControlBlur,
       onClearClick: this.onClearClick,
