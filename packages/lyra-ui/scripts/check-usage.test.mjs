@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkUsage, parsePeersMarkdown, scanMarkupTags } from './check-usage.mjs';
+import { readRenameLedger } from './migration-contract.mjs';
 import { renderSlimManifest } from './slim-manifest.mjs';
 
 const cli = fileURLToPath(new URL('./lyra-ui.mjs', import.meta.url));
@@ -869,4 +870,167 @@ test('--check-imports knows what a family entry, a script URL and all.js registe
     assert.deepEqual(missing(`import ${autoloader};\n${long};`), all);
   }
   assert.ok(performance.now() - started < 20_000, 'imports are read in linear time');
+});
+
+// One page of 38.4.0 per template syntax: a removed event, a renamed event with a modifier or a second syntax,
+// a removed property and a deprecated and a removed slot.
+const V38_PAGES = {
+  'lit.ts': `export const page = html\`
+    <lr-dialog @lr-request-close=\${onClose}>\${body}</lr-dialog>
+    <lr-switch @lr-switch-toggle-request=\${onToggle}></lr-switch>
+    <lr-thread-list .sourcePage=\${0}></lr-thread-list>
+    <lr-action-bar .escapeClears=\${false}></lr-action-bar>
+    <lr-tree-select><span slot="error-text">Error</span></lr-tree-select>
+    <lr-number-input><i slot="show-password-icon"></i></lr-number-input>\`;`,
+  'react.tsx': `export const Page = () => <>
+    <lr-dialog onlr-request-close={onClose}>{body}</lr-dialog>
+    <lr-switch onLrSwitchToggleRequest={onToggle}></lr-switch>
+    <lr-thread-list sourcePage={0}></lr-thread-list>
+    <lr-action-bar escapeClears={false}></lr-action-bar>
+    <lr-tree-select><span slot="error-text">Error</span></lr-tree-select>
+    <lr-number-input><i slot="show-password-icon" /></lr-number-input>
+  </>;`,
+  'page.vue': `<template>
+    <lr-dialog v-on:lr-request-close="onClose">{{ body }}</lr-dialog>
+    <lr-switch @lr-switch-toggle-request.stop="onToggle"></lr-switch>
+    <lr-thread-list :source-page="0"></lr-thread-list>
+    <lr-action-bar v-bind:escape-clears="false"></lr-action-bar>
+    <lr-tree-select><span slot="error-text">Error</span></lr-tree-select>
+    <lr-number-input><i slot="show-password-icon"></i></lr-number-input>
+  </template>`,
+  'page.svelte': `
+    <lr-dialog on:lr-request-close|preventDefault={onClose}>{body}</lr-dialog>
+    <lr-switch onlr-switch-toggle-request={onToggle}></lr-switch>
+    <lr-thread-list {sourcePage}></lr-thread-list>
+    <lr-action-bar bind:escapeClears={off}></lr-action-bar>
+    <lr-tree-select><span slot="error-text">Error</span></lr-tree-select>
+    <lr-number-input><i slot="show-password-icon"></i></lr-number-input>`,
+  'angular.html': `
+    <lr-dialog (lr-request-close)="onClose($event)">{{ body }}</lr-dialog>
+    <lr-switch (lr-switch-toggle-request)="onToggle($event)"></lr-switch>
+    <lr-thread-list [sourcePage]="0"></lr-thread-list>
+    <lr-action-bar [attr.escape-clears]="false"></lr-action-bar>
+    <lr-tree-select><span slot="error-text">Error</span></lr-tree-select>
+    <lr-number-input><i slot="show-password-icon"></i></lr-number-input>`,
+};
+
+/** The edits that the messages above ask for. */
+const V39_NAMES = [
+  ['lr-request-close', 'lr-close-request'], ['lr-switch-toggle-request', 'lr-change-request'],
+  ['onLrSwitchToggleRequest', 'onlr-change-request'], ['source-page', 'source-page-number'], ['sourcePage', 'sourcePageNumber'],
+  ['escape-clears', 'without-escape-clears'], ['escapeClears', 'withoutEscapeClears'], ['"error-text"', '"error"'],
+  [/<i slot="show-password-icon".*?(?=<\/lr-number-input>)/g, ''],
+];
+
+const usageOf = (t, pages) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-members-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  for (const [file, text] of Object.entries(pages)) writeFileSync(join(cwd, file), text);
+  return checkUsage(Object.keys(pages), { cwd }).findings;
+};
+
+for (const [file, page] of Object.entries(V38_PAGES)) {
+  test(`reports removed events, properties and slots of 38.4.0 in ${file}, and nothing after the migration`, (t) => {
+    const findings = usageOf(t, { [file]: page });
+    assert.deepEqual(
+      findings.map((f) => [f.line, f.tag, f.rule]),
+      [
+        [2, 'lr-dialog', 'unknown-event'],
+        [3, 'lr-switch', 'unknown-event'],
+        [4, 'lr-thread-list', file === 'react.tsx' || file === 'page.svelte' ? 'unknown-attribute' : 'unknown-property'],
+        [5, 'lr-action-bar', 'deprecated-attribute'],
+        [6, 'lr-tree-select', 'deprecated-slot'],
+        [7, 'lr-number-input', 'unknown-slot'],
+      ],
+    );
+    assert.match(findings[0].message, /Unknown event "lr-request-close" on <lr-dialog>\. Use "lr-close-request" instead\./);
+    assert.match(findings[1].message, /Use "lr-change-request" instead\./);
+    assert.match(findings[2].message, /Counts from 1; the removed sourcePage/);
+    assert.match(findings[5].message, /no password toggle/);
+
+    const migrated = V39_NAMES.reduce((text, [from, to]) => text.replaceAll(from, to), page);
+    assert.deepEqual(usageOf(t, { [file]: migrated }).map((f) => f.message), []);
+  });
+}
+
+test('reports every event that 39 removed, on each of its components', (t) => {
+  const { retiredEvents } = readRenameLedger().profiles.find(({ origin }) => origin === 'lyra-v38');
+  assert.ok(retiredEvents.length >= 68);
+  const findings = usageOf(t, {
+    'page.vue': retiredEvents.map(({ tag, event }) => `<${tag} @${event}="go"></${tag}>`).join('\n'),
+  });
+  assert.deepEqual(
+    findings.map((f) => [f.tag, f.attribute, f.rule]),
+    retiredEvents.map(({ tag, event }) => [tag, event, 'unknown-event']),
+  );
+  retiredEvents.forEach(({ replacement }, index) => assert.ok(findings[index].message.includes(`"${replacement}"`)));
+});
+
+test('follows an event that two majors renamed to its current name', (t) => {
+  const [finding] = usageOf(t, { 'a.html': '<lr-line-chart @lr-point-click="go"></lr-line-chart>' });
+  assert.match(finding.message, /Use "lr-datum-activate" instead/);
+});
+
+test('leaves events alone that come from inside the element or from the application', (t) => {
+  assert.deepEqual(usageOf(t, {
+    'own.ts': "this.dispatchEvent(new CustomEvent('lr-own-created', { bubbles: true })); this.emit('lr-own-emitted');",
+    'a.vue': [
+      '<lr-card @lr-own-created="go" @lr-own-emitted="go" @order-placed="go" @[name]="go"></lr-card>',
+      '<lr-card @lr-change="go"><lr-input label="Name"></lr-input></lr-card>',
+      '<lr-artifact-panel @lr-error="go"><lr-avatar></lr-avatar></lr-artifact-panel>',
+      '<lr-artifact-panel @lr-error="go"><my-viewer></my-viewer></lr-artifact-panel>',
+      '<lr-card @lr-from-package="go"><my-viewer></my-viewer></lr-card>',
+      '<my-panel @lr-request-close="go" :source-page="0"></my-panel>',
+    ].join('\n'),
+  }), []);
+  assert.deepEqual(
+    usageOf(t, { 'a.vue': '<lr-card @lr-changed="go"></lr-card>\n<lr-input @lr-changed="go"></lr-input>' }).map((f) => f.message),
+    ['Unknown event "lr-changed" on <lr-card>.', 'Unknown event "lr-changed" on <lr-input>. Did you mean "lr-change"?'],
+  );
+});
+
+test('checks bound properties without reporting what the platform or a framework owns', (t) => {
+  assert.deepEqual(usageOf(t, {
+    'a.ts': 'html`<lr-card .innerHTML=${a} .className=${b} .hidden=${c} .ariaLabel=${d} .onclick=${e}></lr-card>`',
+    'a.vue': '<lr-input :key="1" :class="a" :style="b" :ref="c" :aria-label="d" :data-id="e" :[name]="f" v-bind="g" v-model="h" :value.prop="i"></lr-input>',
+    'a.svelte': '<lr-input bind:this={el} bind:clientWidth={w} bind:value class:on={a} style:color={b} use:tip {...rest} {label}></lr-input>',
+    'b.svelte': '<lr-pagination pageSize={10}></lr-pagination>',
+    'a.html': '<lr-input [class.on]="a" [style.color]="b" [ngClass]="c" [appTooltip]="d" [(ngModel)]="e" [value]="f" (click)="g()"></lr-input>',
+  }).map((f) => `${f.file} ${f.message}`), []);
+  assert.deepEqual(
+    usageOf(t, {
+      'a.ts': 'html`<lr-input .labelx=${a}></lr-input>`',
+      'b.vue': '<lr-input :labelx="a"></lr-input>',
+      'c.html': '<lr-input [attr.labelx]="a"></lr-input>',
+      'd.svelte': '<lr-input {labelx}></lr-input>',
+    }).map((f) => [f.file, f.rule, /Did you mean "label"\?/.test(f.message)]),
+    [['a.ts', 'unknown-property', true], ['b.vue', 'unknown-property', true], ['c.html', 'unknown-attribute', true], ['d.svelte', 'unknown-attribute', true]],
+  );
+});
+
+test('only active event declarations can explain a listener, even when discovered later', (t) => {
+  const findings = usageOf(t, {
+    'first.vue': '<lr-dialog @lr-request-close="go" @lr-app="go"></lr-dialog>',
+    'last.ts': "// this.emit('lr-request-close');\nthis.dispatchEvent(new CustomEvent('lr-app'));",
+  });
+  assert.deepEqual(findings.map(({ rule, attribute }) => [rule, attribute]), [['unknown-event', 'lr-request-close']]);
+});
+
+test('checks bound slots on direct children and ignores dynamic names and deeper descendants', (t) => {
+  const findings = usageOf(t, {
+    'a.vue': '<lr-tree-select><template #error-text>A</template><i :slot="chosen"/></lr-tree-select>',
+    'b.tsx': '<lr-tree-select><div><i slot="error-text"/></div><span slot={"error-text"}/></lr-tree-select>',
+    'c.ts': 'html`<lr-tree-select><i slot=${"error-text"}></i></lr-tree-select>`',
+  });
+  assert.deepEqual(findings.map(({ file, rule, attribute }) => [file, rule, attribute]),
+    ['a.vue', 'b.tsx', 'c.ts'].map(file => [file, 'deprecated-slot', 'error-text']));
+});
+
+test('names the new page property and attribute as well as the numbering change', (t) => {
+  const findings = usageOf(t, {
+    'page.html': '<lr-thread-list source-page="0"></lr-thread-list>\n<lr-thread-list [sourcePage]="i"></lr-thread-list>',
+  });
+  assert.equal(findings.length, 2);
+  assert.match(findings[0].message, /"source-page-number".*Counts from 1/);
+  assert.match(findings[1].message, /"sourcePageNumber".*Counts from 1/);
 });

@@ -2,12 +2,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  contentRanges, filledSlots, hasOpaqueContent, ownEventNames, readRemovedNames, svelteShorthands, templateBinding,
+} from './check-usage-members.mjs';
 import { collectConsumerSourceFiles } from './consumer-tokens.mjs';
 import { OPTIONAL_PEER_ENHANCEMENTS } from './optional-peer-enhancements.mjs';
 
 const usage = `Usage: lyra-ui check-usage [options] [path or glob ...]
 Check HTML, TypeScript, JSX, Vue, Svelte and Astro sources for unknown <lr-*> tags,
-unknown attributes, deprecated usage, missing registration imports, and missing optional peers.
+unknown attributes, properties and events, removed slots, deprecated usage, missing registration imports and missing
+optional peers. Attributes and events are read in the syntax of Lit, React, Vue, Svelte and Angular templates.
 Directories are scanned recursively. Quote globs to expand them inside the CLI.
 With no paths, scan the current directory. Exit 0 when clean, 1 for findings, 2 for input errors.
 
@@ -157,6 +161,8 @@ function addManifestElements(manifest, elements, ownerPackage) {
           importHint: null,
           attributes: new Set(),
           properties: new Set(),
+          events: new Set(),
+          slots: new Set(),
           deprecated: null,
           deprecatedAttributes: new Map(),
           deprecatedProperties: new Map(),
@@ -199,6 +205,7 @@ function addManifestElements(manifest, elements, ownerPackage) {
         }
       }
       for (const event of declaration.events ?? []) {
+        if (typeof event.name === 'string') entry.events.add(event.name.toLowerCase());
         if (typeof event.name === 'string' && event.deprecated) {
           entry.deprecatedEvents.set(
             event.name.toLowerCase(),
@@ -207,6 +214,7 @@ function addManifestElements(manifest, elements, ownerPackage) {
         }
       }
       for (const slot of declaration.slots ?? []) {
+        if (typeof slot.name === 'string') entry.slots.add(slot.name);
         if (typeof slot.name === 'string' && slot.deprecated) {
           entry.deprecatedSlots.set(
             slot.name,
@@ -605,6 +613,8 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
 
   return {
     elements,
+    eventNames: new Set([...elements.values()].flatMap((entry) => [...entry.events])),
+    removedNames: readRemovedNames(),
     tagNames: [...elements.keys()].sort(),
     specifierRegisters,
     companionSpecifierRegisters,
@@ -919,8 +929,7 @@ function parseOpeningTagAttributes(text, start, end) {
 }
 
 /** Extracts `<lr-*>` opening tags and their attributes from a source file. */
-export function scanMarkupTags(text, file) {
-  const content = blankCommentsPreservingMarkup(text, file);
+export function scanMarkupTags(text, file, content = blankCommentsPreservingMarkup(text, file)) {
   const locate = buildLineIndex(text);
   const tags = [];
   const openRe = /<(lr-[a-z][a-z0-9-]*)(?=[\s/>])/giu;
@@ -963,7 +972,7 @@ export function scanMarkupTags(text, file) {
       rawName,
       ...locate(offset),
     }));
-    tags.push({ tag, ...locate(tagOffset), attributes });
+    tags.push({ tag, ...locate(tagOffset), attributes, start: tagOffset, nameEnd: attrStart, end: i, selfClosing: content[i - 1] === '/' });
     openRe.lastIndex = i + 1;
   }
   return tags;
@@ -1181,19 +1190,21 @@ export function checkUsage(targets, options = {}) {
 
   const catalog = loadUsageCatalog({ packageRoot, cwd, metadataPath });
   const files = collectConsumerSourceFiles(targets.length ? targets : [cwd], USAGE_EXTENSIONS, cwd);
-  const findings = [];
+  const candidates = [];
   const advisories = [];
   const firstTagOccurrence = new Map();
   const registeredTags = new Set();
   const registeredPackages = new Set();
 
+  const ownEvents = new Set();
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     const relFile = relative(cwd, file).replaceAll('\\', '/');
     const ext = extname(file).toLowerCase();
     const isJsx = ext === '.tsx' || ext === '.jsx';
     // React 19 and Svelte 5 bind a custom event as `onlr-change={...}`; in HTML that attribute does nothing.
-    const bindsOnEvents = isJsx || ext === '.svelte';
+    const isSvelte = ext === '.svelte';
+    const bindsOnEvents = isJsx || isSvelte;
 
     if (checkImports) {
       const imports = collectRegisteredTagsFromSource(text, file, catalog);
@@ -1201,11 +1212,17 @@ export function checkUsage(targets, options = {}) {
       for (const tag of imports.covered) registeredTags.add(tag);
     }
 
-    for (const occurrence of scanMarkupTags(text, file)) {
+    const content = blankCommentsPreservingMarkup(text, file);
+    for (const event of ownEventNames(content)) ownEvents.add(event);
+    const locate = buildLineIndex(text);
+    const occurrences = scanMarkupTags(text, file, content);
+    const ranges = contentRanges(content, occurrences);
+
+    for (const occurrence of occurrences) {
       const element = catalog.elements.get(occurrence.tag);
       if (!element) {
         const suggestion = nearest(occurrence.tag, catalog.tagNames);
-        findings.push({
+        candidates.push({
           rule: 'unknown-tag',
           severity: 'error',
           file: relFile,
@@ -1230,7 +1247,7 @@ export function checkUsage(targets, options = {}) {
       }
 
       if (element.deprecated) {
-        findings.push({
+        candidates.push({
           rule: 'deprecated-tag',
           severity: 'warning',
           file: relFile,
@@ -1241,53 +1258,88 @@ export function checkUsage(targets, options = {}) {
         });
       }
 
-      for (const attr of occurrence.attributes) {
-        const rawName = attr.rawName;
-        if (rawName.startsWith('.')) {
-          const propName = rawName.slice(1);
-          const propDeprecation = propName ? element.deprecatedProperties.get(propName) : undefined;
-          if (propDeprecation) {
-            findings.push({
-              rule: 'deprecated-attribute',
-              severity: 'warning',
-              file: relFile,
-              line: attr.line,
-              column: attr.column,
-              tag: occurrence.tag,
-              attribute: propName,
-              message: `Deprecated property "${propName}" on <${occurrence.tag}>: ${propDeprecation}`,
-            });
-          }
+      const report = (rule, severity, { line, column }, name, message) => candidates.push({
+        rule, severity, file: relFile, line, column, tag: occurrence.tag, attribute: name, message,
+      });
+      const removedAs = (kind, name, current) =>
+        catalog.removedNames.describe(occurrence.tag, kind, name, (candidate) => current.has(candidate));
+      const unknownMessage = (kind, name, replacement, known) => {
+        const suggestion = replacement ? undefined : nearest(kind === 'property' ? name : name.toLowerCase(), [...known].sort());
+        return `Unknown ${kind} "${name}" on <${occurrence.tag}>.${replacement ? ` ${replacement}` : suggestion ? ` Did you mean "${suggestion}"?` : ''}`;
+      };
+      const range = ranges.get(occurrence.start);
+
+      const checkEvent = (name, position) => {
+        const deprecation = element.deprecatedEvents.get(name);
+        if (deprecation) {
+          report('deprecated-attribute', 'warning', position, name, `Deprecated event "${name}" on <${occurrence.tag}>: ${deprecation}`);
+          return;
+        }
+        if (!name.startsWith('lr-') || element.events.has(name)) return;
+        // Events bubble, so a listener can wait for an element inside this one.
+        const firedElsewhere = catalog.eventNames.has(name);
+        if (firedElsewhere && range && occurrences.some(({ tag, start }) =>
+          start >= range[0] && start < range[1] && catalog.elements.get(tag)?.events.has(name))) return;
+        const formerOwners = catalog.removedNames.formerOwnersOf(name);
+        const wasOwn = formerOwners.includes(occurrence.tag);
+        if (firedElsewhere && !wasOwn) return;
+        if (range && (firedElsewhere || !formerOwners.length) && hasOpaqueContent(content, range, (tag) => catalog.elements.has(tag))) return;
+        const replacements = new Set((wasOwn ? [occurrence.tag] : formerOwners).map((tag) =>
+          catalog.removedNames.describe(tag, 'event', name, (candidate) => catalog.elements.get(tag)?.events.has(candidate))));
+        const replacement = replacements.size === 1 ? [...replacements][0] : undefined;
+        report('unknown-event', 'error', position, name, unknownMessage('event', name, replacement, element.events));
+      };
+
+      const checkBinding = ({ name, kinds, mayBeForeign }, position) => {
+        const { property, attribute } = kinds;
+        const deprecation = (property && element.deprecatedProperties.get(property)) ||
+          (attribute && element.deprecatedAttributes.get(attribute));
+        const kind = property ? 'property' : 'attribute';
+        if (deprecation) {
+          report('deprecated-attribute', 'warning', position, name, `Deprecated ${kind} "${name}" on <${occurrence.tag}>: ${deprecation}`);
+          return;
+        }
+        if ((property && element.properties.has(property)) || (attribute && element.attributes.has(attribute))) return;
+        const replacement = (property && removedAs('property', property, element.properties)) ||
+          (attribute && removedAs('attribute', attribute, element.attributes));
+        if (!replacement && (mayBeForeign || isFrameworkOrGlobalAttribute(name, isJsx))) return;
+        // `properties` also holds each camel-case name in lower case, which nobody should write.
+        const camel = new Set([...element.properties].filter((entry) => entry !== entry.toLowerCase()).map((entry) => entry.toLowerCase()));
+        const known = property ? [...element.properties].filter((entry) => !camel.has(entry)) : element.attributes;
+        report(`unknown-${kind}`, 'error', position, name, unknownMessage(kind, name, replacement, known));
+      };
+
+      const checkSlots = range && (element.deprecatedSlots.size || catalog.removedNames.slotOwners.has(occurrence.tag));
+      for (const { name, offset } of checkSlots ? filledSlots(content, range) : []) {
+        const deprecation = element.deprecatedSlots.get(name);
+        if (deprecation) {
+          report('deprecated-slot', 'warning', locate(offset), name, `Deprecated slot "${name}" on <${occurrence.tag}>: ${deprecation}`);
           continue;
         }
-        const eventPrefix = ['@', 'on:', ...(bindsOnEvents ? ['on'] : [])].find((prefix) =>
-          rawName.startsWith(prefix === 'on' ? 'onlr-' : prefix));
-        if (eventPrefix) {
-          const eventName = rawName.slice(eventPrefix.length).toLowerCase();
-          const eventDeprecation = eventName ? element.deprecatedEvents.get(eventName) : undefined;
-          if (eventDeprecation) {
-            findings.push({
-              rule: 'deprecated-attribute',
-              severity: 'warning',
-              file: relFile,
-              line: attr.line,
-              column: attr.column,
-              tag: occurrence.tag,
-              attribute: eventName,
-              message: `Deprecated event "${eventName}" on <${occurrence.tag}>: ${eventDeprecation}`,
-            });
-          }
+        const removed = element.slots.has(name) ? undefined : removedAs('slot', name, element.slots);
+        if (removed) report('unknown-slot', 'error', locate(offset), name, unknownMessage('slot', name, removed, []));
+      }
+
+      const shorthands = isSvelte
+        ? svelteShorthands(content, occurrence).map(({ rawName, offset }) => ({ rawName, ...locate(offset) }))
+        : [];
+      for (const attr of [...occurrence.attributes, ...shorthands]) {
+        const rawName = attr.rawName;
+        const binding = templateBinding(rawName, { bindsOnEvents, isJsx });
+        if (binding) {
+          if (binding.event) checkEvent(binding.event, attr);
+          else if (!binding.ignored) checkBinding(binding, attr);
           continue;
         }
         const normalized = rawName.startsWith('?') ? rawName.slice(1) : rawName;
         if (!normalized) continue;
-        // In JSX, check exact case-sensitive deprecated properties before global/JSX exemptions
+        // In JSX and Svelte, check exact case-sensitive deprecated properties before global/JSX exemptions
         // so deprecated camelCase aliases (e.g. `autoCorrect`, `readOnly`) still warn while
         // canonical lowercase names (`autocorrect`, `readonly`) remain clean.
-        if (isJsx) {
+        if (bindsOnEvents) {
           const propDeprecation = element.deprecatedProperties.get(normalized);
           if (propDeprecation) {
-            findings.push({
+            candidates.push({
               rule: 'deprecated-attribute',
               severity: 'warning',
               file: relFile,
@@ -1305,26 +1357,16 @@ export function checkUsage(targets, options = {}) {
         const lower = normalized.toLowerCase();
         const isKnown =
           element.attributes.has(lower) ||
-          (isJsx && (element.properties.has(normalized) || element.properties.has(lower)));
+          (bindsOnEvents && (element.properties.has(normalized) || element.properties.has(lower)));
         if (!isKnown) {
-          const suggestion = nearest(lower, [...element.attributes].sort());
-          findings.push({
-            rule: 'unknown-attribute',
-            severity: 'error',
-            file: relFile,
-            line: attr.line,
-            column: attr.column,
-            tag: occurrence.tag,
-            attribute: normalized,
-            message: suggestion
-              ? `Unknown attribute "${normalized}" on <${occurrence.tag}>. Did you mean "${suggestion}"?`
-              : `Unknown attribute "${normalized}" on <${occurrence.tag}>.`,
-          });
+          const replacement = removedAs('attribute', lower, element.attributes) ??
+            (bindsOnEvents ? removedAs('property', normalized, element.properties) : undefined);
+          report('unknown-attribute', 'error', attr, normalized, unknownMessage('attribute', normalized, replacement, element.attributes));
           continue;
         }
         const deprecation = element.deprecatedAttributes.get(lower);
         if (deprecation) {
-          findings.push({
+          candidates.push({
             rule: 'deprecated-attribute',
             severity: 'warning',
             file: relFile,
@@ -1345,7 +1387,7 @@ export function checkUsage(targets, options = {}) {
       const hint = location.ownerPackage === '@aceshooting/lyra-ui'
         ? `import '@aceshooting/lyra-ui/components/${tag}.js';`
         : location.importHint ?? `import '${location.ownerPackage}';`;
-      findings.push({
+      candidates.push({
         rule: 'missing-import',
         severity: 'error',
         file: location.file,
@@ -1372,7 +1414,7 @@ export function checkUsage(targets, options = {}) {
         const satisfied = alternatives.some((group) => group.every(hasPeer));
         if (satisfied) continue;
         const requirementText = alternatives.map((group) => group.join(' + ')).join(' or ');
-        findings.push({
+        candidates.push({
           rule: 'missing-peer',
           severity: 'error',
           file: location.file,
@@ -1401,6 +1443,9 @@ export function checkUsage(targets, options = {}) {
     }
   }
 
+  // The application may dispatch this event in a later file. Keep only the names
+  // and pending findings across files so scanning a directory can release each source.
+  const findings = candidates.filter((finding) => finding.rule !== 'unknown-event' || !ownEvents.has(finding.attribute));
   const byRule = {};
   let errors = 0;
   let warnings = 0;
