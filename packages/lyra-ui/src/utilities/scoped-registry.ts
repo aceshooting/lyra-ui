@@ -90,7 +90,9 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
           throw new Error(`Missing scoped definition for ${element.localName}. Include its class in this registry.`);
         }
       }
-      return scopeDocument.importNode(node, deep);
+      // A node of the page that a render puts into the clone would be adopted by the scope's document,
+      // where Firefox and WebKit take its registry away for good. So the clone moves first.
+      return owner.adoptNode(scopeDocument.importNode(node, deep));
     },
   });
 

@@ -117,6 +117,21 @@ describe('optional scoped registries', () => {
     expect((child as ScopedChild).ownerDocument === document).to.equal(true);
   });
 
+  it('leaves an element of the page in the first render of a component to the page', async function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const made = document.createElement('scope-page-made');
+    class Showing extends LyraElement { override render(): unknown { return litHtml`<p>${made}</p>`; } }
+    const el = createScopedRegistry({ 'scope-showing': Showing }).createElement('scope-showing');
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      class PageMade extends HTMLElement {}
+      customElements.define('scope-page-made', PageMade);
+      expect(made.isConnected).to.equal(true);
+      expect(made instanceof PageMade).to.equal(true);
+    } finally { el.remove(); }
+  });
+
   it('counts scoped definitions as library components, so their roots never take the token layer on demand', async function () {
     if (!supportsScopedRegistries()) this.skip();
     const scope = createScopedRegistry({ 'scope-parent': ScopedParent, 'scope-child': ScopedChild });

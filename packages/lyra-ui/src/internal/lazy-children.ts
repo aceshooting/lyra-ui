@@ -75,15 +75,17 @@ function upgradeForeignChildren(root: ParentNode): void {
  * `false` when any of the awaited imports failed. A root that contains none of the remaining
  * children costs one selector query, so hosts that update often still gate the call on a cheap
  * condition for the state that renders those children.
- * A root in a scoped registry has only the definitions of that scope. Nothing is imported for it:
- * the promise resolves `false` while the scope lacks a child, whatever the page has.
+ * A root in a scoped registry has only the definitions of that scope. Nothing is imported for what
+ * the scope lacks: the promise resolves `false` then, whatever the page has. A child that was made
+ * with the page's registry gets nothing from a scope that has its class, so that one is imported.
  */
 export function loadLazyChildren(
   owner: string | LazyChildLoaders,
   root: ParentNode | null | undefined,
 ): Promise<boolean> | undefined {
   if (!root || typeof root.querySelector !== 'function') return undefined;
-  if (scopeOf(root as ParentNode & LyraDefinitionRoot)) return lackingInScope(owner, root);
+  const scope = scopeOf(root as ParentNode & LyraDefinitionRoot);
+  const lacking = scope ? lackingInScope(owner, root) : undefined;
   let children: LazyChildren | undefined;
   if (typeof owner === 'string') {
     children = owners.get(owner);
@@ -91,8 +93,11 @@ export function loadLazyChildren(
     children = classOwned.get(owner);
     if (!children) classOwned.set(owner, children = stateFor(owner));
   }
-  if (!children) return undefined;
+  if (!children) return lacking;
   const state = children;
+  const contains = (selector: string): boolean => (scope
+    ? Array.from(root.querySelectorAll(selector)).some((child) => !child.matches(':defined') && !scopeOf(child) && scope.get(child.localName))
+    : root.querySelector(selector) !== null);
   // Only the children of this root: a slow import that another root waits for must not hold it up.
   const loads: Promise<boolean>[] = [];
   const wait = (name: string, load: Promise<boolean>): void => {
@@ -104,11 +109,11 @@ export function loadLazyChildren(
       return loaded;
     }));
   };
-  for (const [name, load] of state.pending) if (root.querySelector(tag(name))) wait(name, load);
+  for (const [name, load] of state.pending) if (contains(tag(name))) wait(name, load);
   state.selector ??= Array.from(state.remaining.keys(), (name) => `${tag(name)}:not(:defined)`).join(',');
-  const outstanding = state.selector !== '' && root.querySelector(state.selector) !== null;
+  const outstanding = state.selector !== '' && contains(state.selector);
   if (outstanding) for (const [name, load] of state.remaining) {
-    if (!root.querySelector(`${tag(name)}:not(:defined)`)) continue;
+    if (!contains(`${tag(name)}:not(:defined)`)) continue;
     state.remaining.delete(name);
     state.selector = undefined;
     const attempt = Promise.resolve()
@@ -125,7 +130,7 @@ export function loadLazyChildren(
     state.pending.set(name, attempt);
     wait(name, attempt);
   }
-  if (loads.length === 0) return undefined;
+  if (loads.length === 0) return lacking;
   // A pending load may have been started by another root, so every caller settles its own children.
   // Connection is read once the code is here: a host removed meanwhile must settle as well.
   return Promise.all(loads.map((load) => load.then((loaded) => {
@@ -137,7 +142,7 @@ export function loadLazyChildren(
       (child): Promise<unknown> => (child.isConnected
         ? Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete).catch(() => undefined)
         : Promise.resolve()))))
-      .then(() => results.every(Boolean)));
+      .then(() => !lacking && results.every(Boolean)));
 }
 
 /** The child names of `owner`, or `undefined` for an owner whose loaders are not installed. */
@@ -145,12 +150,14 @@ const childNames = (owner: string | LazyChildLoaders): readonly string[] | undef
   typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
 
 /** The undefined children of `owner` in `root`. A scope is usually built from classes alone, which
- *  installs no loaders; there every undefined element of this library belongs to the owner. */
+ *  installs no loaders; there every undefined element of this library belongs to the owner, except
+ *  one that the application made with the page's registry. */
 function undefinedChildren(owner: string | LazyChildLoaders, root: ParentNode): Element[] {
   const names = childNames(owner);
   if (names) return names.length ? Array.from(root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) : [];
-  if (!scopeOf(root as ParentNode & LyraDefinitionRoot)) return [];
-  return Array.from(root.querySelectorAll(':not(:defined)')).filter((child) => child.localName.startsWith(tag('')));
+  const scope = scopeOf(root as ParentNode & LyraDefinitionRoot);
+  if (!scope) return [];
+  return Array.from(root.querySelectorAll(':not(:defined)')).filter((child) => child.localName.startsWith(tag('')) && scopeOf(child) === scope);
 }
 
 /** Records the children that the scope of `root` lacks; `undefined` when it has all of them. */
@@ -188,6 +195,15 @@ type LazyChildHost = Element & { readonly renderRoot?: ParentNode | null };
 /** Children whose failure was announced; one failed import concerns every host of the page. A child
  *  that anyone defined later cannot fail again, so nothing has to be forgotten here. */
 const announcedFailures = new Set<string>();
+/** What a scope lacks says nothing about the page or about another scope. */
+const announcedInScope = new WeakMap<CustomElementRegistry, Set<string>>();
+function announcedFor(root: ParentNode | null | undefined): Set<string> {
+  const scope = scopeOf(root as (ParentNode & LyraDefinitionRoot) | null | undefined);
+  if (!scope) return announcedFailures;
+  let announced = announcedInScope.get(scope);
+  if (!announced) announcedInScope.set(scope, announced = new Set());
+  return announced;
+}
 /** A live region needs this long between mounting and its first text, or a reader can miss it. */
 const LIVE_REGION_SETTLE_MS = 100;
 /** The roots that one announcement of a host and owner waits for. A child that is replaced again and
@@ -272,7 +288,8 @@ async function announceMissingChild(
   const roots = new Set([root]);
   waiting.set(owner, roots);
   const missing = (): Element[] => (host.isConnected ? [...roots].flatMap((each) => missingLazyChildren(host, owner, each)) : []);
-  const unsaid = (): Element | undefined => missing().find((child) => !announcedFailures.has(child.localName));
+  const unsaid = (): Element | undefined => missing().find((child) => !announced.has(child.localName));
+  const announced = announcedFor(root);
   let settling = false;
   try {
     // On demand: most hosts carry the announcer already, and the others keep their size.
@@ -289,7 +306,7 @@ async function announceMissingChild(
       const moved = current !== undefined && current !== source && !notice;
       const said = current !== undefined && !moved && sink.announce(text);
       // One message covers every child that is missing at this moment.
-      if (said) for (const child of missing()) announcedFailures.add(child.localName);
+      if (said) for (const child of missing()) announced.add(child.localName);
       // The message stays readable for its own lifetime; an empty region goes at once.
       if (said) setTimeout(() => { sink.release(); }, sink.messageTtlMs);
       else sink.release();
