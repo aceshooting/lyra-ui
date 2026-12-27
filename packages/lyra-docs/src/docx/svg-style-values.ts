@@ -1,11 +1,16 @@
 /**
- * What the declarations of a picture can refer to. Only a value that is understood completely counts as harmless
- * or ends an inherited reference. Everything else counts as the most expensive reference of the picture.
+ * What the declarations of a picture can refer to. Which declaration wins is not decided: every one counts, and an
+ * inherited reference ends only when all that is written for the property is `none`, a color or a plain `url(#id)`.
+ * Everything else counts as the most expensive reference of the picture.
  */
 
-export const INHERITED_REFERENCES = ['fill', 'stroke', 'marker', 'marker-start', 'marker-mid', 'marker-end'] as const;
+export const INHERITED_REFERENCES = ['fill', 'stroke', 'marker-start', 'marker-mid', 'marker-end'] as const;
 export type InheritedReference = typeof INHERITED_REFERENCES[number];
-const INHERITED_REFERENCE_SET: ReadonlySet<string> = new Set(INHERITED_REFERENCES);
+/** What a property sets; the shorthand sets every marker. */
+const SETS: Readonly<Record<string, readonly InheritedReference[]>> = {
+  fill: ['fill'], stroke: ['stroke'], marker: ['marker-start', 'marker-mid', 'marker-end'],
+  'marker-start': ['marker-start'], 'marker-mid': ['marker-mid'], 'marker-end': ['marker-end'],
+};
 
 /** `end`: refers to nothing. `inherit`: the value of the parent. `keep`: a color, or nothing at all. `unknown`: anything. */
 export type ReferenceMeaning = { readonly id: string } | 'end' | 'inherit' | 'keep' | 'unknown';
@@ -14,10 +19,8 @@ export type ReferenceMeaning = { readonly id: string } | 'end' | 'inherit' | 'ke
 export type StyleDeclaration = readonly [property: string, value: string];
 
 export interface StyleEffect {
-  /** Every value that the inherited properties can take. */
+  /** Every value that is written for an inherited property. */
   readonly values: ReadonlyMap<InheritedReference, readonly ReferenceMeaning[]>;
-  /** The inherited properties that certainly get one of `values`, wherever the declarations apply. */
-  readonly certain: ReadonlySet<InheritedReference>;
   /** The ids that other properties refer to, once for each time. */
   readonly urls: readonly string[];
   /** The points of a `d` declaration; infinite when they are written elsewhere. */
@@ -26,7 +29,7 @@ export interface StyleEffect {
   readonly unknown: boolean;
 }
 
-export const NO_EFFECT: StyleEffect = { values: new Map(), certain: new Set(), urls: [], vertices: 0, unknown: false };
+export const NO_EFFECT: StyleEffect = { values: new Map(), urls: [], vertices: 0, unknown: false };
 export const UNKNOWN_EFFECT: StyleEffect = { ...NO_EFFECT, vertices: Infinity, unknown: true };
 
 const NAMED_COLORS = new Set((
@@ -70,8 +73,10 @@ const PLAIN_FUNCTIONS = new Set((
 
 const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 const PATH_VERTEX_TOKEN = /[Zz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
-const LOCAL_FRAGMENT_URL = /^url\([ \t\n\r\f]*(?:\x27#([^\x27\\]+)\x27|\x22#([^\x22\\]+)\x22|#([^ \t\n\r\f()\x27\x22\\]+))[ \t\n\r\f]*\)$/i;
-const LOCAL_URL_OR_STRING = /(?<![\w\u0080-\uffff-])url\([ \t\n\r\f]*(?:\x27#[^\x27]*\x27|\x22#[^\x22]*\x22|#[^ \t\n\r\f()\x27\x22]*)[ \t\n\r\f]*\)|\x27[^\x27]*\x27|\x22[^\x22]*\x22/gi;
+// Ids of letters, digits and few signs; with quotes also spaces. Browsers read every such `url()` alike.
+const ID = '[\\w.:%\\u00a1-\\uffff-]+', LOCAL_URL = `url\\([ \\t\\n\\r\\f]*(?:\\x27#(${ID}(?: +${ID})*)\\x27|\\x22#(${ID}(?: +${ID})*)\\x22|#(${ID}))[ \\t\\n\\r\\f]*\\)`;
+const ONE_LOCAL_URL = new RegExp(`^${LOCAL_URL}$`, 'i');
+const LOCAL_URL_OR_STRING = new RegExp(`(?<![\\w\\u0080-\\uffff-])${LOCAL_URL}|\\x27[^\\x27]*\\x27|\\x22[^\\x22]*\\x22`, 'gi');
 const FUNCTION_NAME = /([\w\u0080-\uffff-]*)\(/g;
 const WIDE_KEYWORD = /(?:^|[^\w\u0080-\uffff-])(?:inherit|unset|revert|revert-layer)(?![\w\u0080-\uffff-])/i;
 const PATH_VALUE = /^path\([ \t\n\r\f]*(?:(?:evenodd|nonzero)[ \t\n\r\f]*,[ \t\n\r\f]*)?(\x27[^\x27]*\x27|\x22[^\x22]*\x22)[ \t\n\r\f]*\)$/i;
@@ -100,7 +105,7 @@ export const pointVertices = (points: string): number => Math.max(2, Math.ceil(c
 
 /** The meaning of a value of an inherited property, without `!important`. */
 export function referenceMeaning(property: InheritedReference, raw: string): ReferenceMeaning {
-  const value = trimCss(raw), url = LOCAL_FRAGMENT_URL.exec(value), word = asciiLower(value);
+  const value = trimCss(raw), url = ONE_LOCAL_URL.exec(value), word = asciiLower(value);
   if (url) return { id: (url[1] ?? url[2] ?? url[3])! };
   if (word === 'none' || word === 'initial') return 'end';
   if (word === 'inherit' || word === 'unset') return 'inherit';
@@ -114,9 +119,8 @@ export function referenceMeaning(property: InheritedReference, raw: string): Ref
 /** The ids that the value of another property refers to; null when it can name its target elsewhere. */
 function valueTargets(property: string, value: string): readonly string[] | null {
   const ids: string[] = [];
-  const rest = value.replace(LOCAL_URL_OR_STRING, token => {
-    if (/^[\x27\x22]/.test(token)) return ' ';
-    const id = trimCss(token.slice(4, -1)).replace(/^[\x27\x22]?#|[\x27\x22]$/g, '');
+  const rest = value.replace(LOCAL_URL_OR_STRING, (_token, single?: string, double?: string, bare?: string) => {
+    const id = single ?? double ?? bare;
     if (id) ids.push(id);
     return ' ';
   });
@@ -126,26 +130,18 @@ function valueTargets(property: string, value: string): readonly string[] | null
   return ids;
 }
 
-/** What a list of declarations does. A later value replaces an earlier one only when browsers certainly accept it. */
+/** What a list of declarations can do. None of them replaces another one, whatever their order and importance. */
 export function styleEffect(declarations: readonly StyleDeclaration[] | null): StyleEffect {
   if (!declarations) return UNKNOWN_EFFECT;
   if (!declarations.length) return NO_EFFECT;
-  const values = new Map<InheritedReference, ReferenceMeaning[]>(), certain = new Set<InheritedReference>(), important = new Set<string>();
-  const urls: string[] = [];
+  const values = new Map<InheritedReference, ReferenceMeaning[]>(), urls: string[] = [];
   let vertices = 0;
   for (const [name, text] of declarations) {
     if (name.startsWith('--')) continue;
-    const raw = trimCss(text), value = trimCss(raw.replace(/![ \t\n\r\f]*important$/i, ''));
-    if (INHERITED_REFERENCE_SET.has(name)) {
-      const property = name as InheritedReference, wins = value !== raw;
-      if (!value || (!wins && important.has(property))) continue;
-      const meaning = referenceMeaning(property, value);
-      if (typeof meaning === 'object' || meaning === 'end') {
-        values.set(property, [meaning]);
-        certain.add(property);
-        if (wins) important.add(property);
-      } else {
-        const known = values.get(property);
+    const value = trimCss(trimCss(text).replace(/![ \t\n\r\f]*important$/i, ''));
+    if (Object.hasOwn(SETS, name)) {
+      for (const property of SETS[name]!) {
+        const known = values.get(property), meaning = referenceMeaning(property, value);
         if (known) known.push(meaning); else values.set(property, [meaning]);
       }
     } else if (name === 'd') {
@@ -158,5 +154,5 @@ export function styleEffect(declarations: readonly StyleDeclaration[] | null): S
       for (const id of targets) urls.push(id);
     }
   }
-  return { values, certain, urls, vertices, unknown: false };
+  return { values, urls, vertices, unknown: false };
 }

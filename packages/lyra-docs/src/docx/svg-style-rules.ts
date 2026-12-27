@@ -7,7 +7,7 @@ import { asciiLower, styleEffect, trimCss, UNKNOWN_EFFECT, type StyleDeclaration
 
 const IDENT_RUN = /[\w\u0080-\uffff-]+/y;
 const SPACE_RUN = /[ \t\n\r\f]+/y;
-const URL_REST = /\([ \t\n\r\f]*(?:[^ \t\n\r\f()\x27\x22\\]+[ \t\n\r\f]*)?\)/y;
+const URL_REST = /\([ \t\n\r\f]*(?:[^\x00-\x20()\x27\x22\\\x7f]+[ \t\n\r\f]*)?\)/y;
 const QUOTED_URL = /\([ \t\n\r\f]*[\x27\x22]/y;
 const CLOSING: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}' };
 /** Stands for a comment, which separates two names without being a space. */
@@ -155,7 +155,8 @@ function readSelector(text: string): { readonly compounds: readonly Compound[]; 
     }
     return { name, root, ids, classes };
   });
-  return { compounds: compounds.reverse(), exact: !text.includes('>') };
+  // The copies that a `<use>` draws have no ancestors outside of it.
+  return { compounds: compounds.reverse(), exact: compounds.length === 1 && !compounds[0]!.root };
 }
 
 /** The selectors of a rule. A comment that joins two names stays, so that the selector is not understood. */

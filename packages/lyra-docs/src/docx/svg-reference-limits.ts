@@ -6,7 +6,7 @@
 
 import { createSvgStyleMatcher, isCompleteValue, styleDeclarations, type SvgStyleRule, type SvgStyleSheet } from './svg-style-rules.js';
 import {
-  asciiLower, INHERITED_REFERENCES, NO_EFFECT, pathVertices, pointVertices, referenceMeaning, styleEffect, UNKNOWN_EFFECT,
+  asciiLower, INHERITED_REFERENCES, NO_EFFECT, pathVertices, pointVertices, styleEffect, UNKNOWN_EFFECT,
   type InheritedReference, type StyleDeclaration, type StyleEffect,
 } from './svg-style-values.js';
 
@@ -16,7 +16,6 @@ const MAX_CHEAP_GRADIENT_ELEMENTS = 256;
 /** How many references of one property are compared one by one. */
 const MAX_CANDIDATES = 32;
 
-const LOCAL_FRAGMENT = /^#[^\x00-\x20]+$/;
 /** The attributes besides `d`, `points` and `marker` that browsers read as CSS values and that can refer to something. */
 const REFERENCE_ATTRIBUTES = new Set([
   'fill',
@@ -30,6 +29,8 @@ const REFERENCE_ATTRIBUTES = new Set([
   'filter',
   'mask',
 ]);
+/** Elements that some browsers rename in the copies that a `<use>` draws, so that no rule certainly applies to them. */
+const COPIED_ELEMENTS = new Set(['svg', 'symbol', 'use']);
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
 const PAINTED_ELEMENTS = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
@@ -73,6 +74,8 @@ export interface SvgNodeRecord {
   readonly hrefs: readonly string[];
   /** What the attributes and the inline style refer to. */
   readonly effect: StyleEffect;
+  /** What only some browsers read, so that it can apply but ends nothing. */
+  readonly maybe: StyleEffect;
   readonly vertices: number;
   readonly children: SvgNodeRecord[];
 }
@@ -112,13 +115,12 @@ export function recordSvgElement(
     else if (REFERENCE_ATTRIBUTES.has(local)) declarations.push([local, value.includes('!') || !isCompleteValue(value) ? UNKNOWN_VALUE : value]);
   }
 
-  // Inline style declarations override presentation attributes.
-  let effect = inline ? styleEffect([...declarations, ...inline]) : UNKNOWN_EFFECT;
+  const effect = inline ? styleEffect([...declarations, ...inline]) : UNKNOWN_EFFECT;
   // Few browsers read this attribute, so its value can apply but ends nothing.
-  if (marker) effect = { ...effect, values: new Map(effect.values).set('marker', [...effect.values.get('marker') ?? [], referenceMeaning('marker', marker)]) };
+  const maybe = marker === undefined ? NO_EFFECT : styleEffect([['marker', isCompleteValue(marker) ? marker : UNKNOWN_VALUE]]);
   const vertices = !isSvg ? 0 : lowered === 'path' ? pathVertices(d) : lowered === 'line' ? 2 : MARKED_ELEMENTS.has(lowered) ? pointVertices(points) : 0;
 
-  return { name: localName, localName: lowered, isSvg, id, ids: [...ids], classes, hrefs: [...hrefSet], effect, vertices, children: [] };
+  return { name: localName, localName: lowered, isSvg, id, ids: [...ids], classes, hrefs: [...hrefSet], effect, maybe, vertices, children: [] };
 }
 
 type InheritedContext = ReadonlyMap<InheritedReference, readonly string[]>;
@@ -144,20 +146,20 @@ interface ElementStyle {
 
 function elementStyle(node: SvgNodeRecord, rules: ReadonlyMap<SvgStyleRule, boolean> | undefined, parent: InheritedContext | undefined): ElementStyle {
   let { vertices } = node, context = parent;
-  if (node.effect === NO_EFFECT && !rules?.size) return { context, urls: new Map(), vertices };
-  const effects = [node.effect, ...[...rules?.keys() ?? []].map(rule => rule.effect)];
+  if (node.effect === NO_EFFECT && node.maybe === NO_EFFECT && !rules?.size) return { context, urls: new Map(), vertices };
+  const effects = [node.effect, node.maybe, ...[...rules?.keys() ?? []].map(rule => rule.effect)];
   const unknown = effects.some(effect => effect.unknown);
   if (node.isSvg && node.localName === 'path') for (const effect of effects) vertices = Math.max(vertices, effect.vertices);
   const urls = new Map<string, number>(unknown ? [[ANY_EFFECT, Infinity]] : []);
   for (const effect of effects) for (const url of effect.urls) for (const id of fragmentTargets(url)) urls.set(id, (urls.get(id) ?? 0) + 1);
   for (const property of INHERITED_REFERENCES) {
     const meanings = new Set(effects.flatMap(effect => effect.values.get(property) ?? []));
-    // The shorthand stands for the three markers.
-    if (unknown && (property === 'fill' || property === 'stroke' || property === 'marker')) meanings.add('unknown');
+    if (unknown) meanings.add('unknown');
     if (!meanings.size) continue;
     const inherited = context?.get(property) ?? [];
-    let certain = node.effect.certain.has(property);
-    for (const [rule, applies] of rules ?? []) certain ||= applies && rule.effect.certain.has(property);
+    let certain = node.effect.values.has(property);
+    if (!COPIED_ELEMENTS.has(node.localName)) for (const [rule, applies] of rules ?? []) certain ||= applies && rule.effect.values.has(property);
+    for (const meaning of meanings) certain &&= meaning === 'end' || typeof meaning === 'object';
     const ids = new Set<string>(certain ? [] : inherited), worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
     for (const meaning of meanings) {
       if (meaning === 'inherit' || meaning === 'unknown') for (const id of inherited) ids.add(id);
@@ -177,7 +179,7 @@ function collectReferences(node: SvgNodeRecord, { context, urls, vertices }: Ele
   const references: SvgReference[] = [];
   const use = node.localName === 'use';
   for (const href of node.hrefs) {
-    if (href.length > 1 && (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href.replace(/[\t\n\r]+/g, '')))) {
+    if (href.startsWith('#')) {
       for (const id of fragmentTargets(href.slice(1))) references.push({ id, clone: use, times: 1 });
     }
   }
@@ -185,7 +187,7 @@ function collectReferences(node: SvgNodeRecord, { context, urls, vertices }: Ele
   const painted = PAINTED_ELEMENTS.has(node.localName);
   for (const [property, ids] of context ?? []) {
     const times = property === 'fill' || property === 'stroke' ? (painted ? 1 : 0)
-      : vertices === 0 ? 0 : property === 'marker' ? vertices + 2 : property === 'marker-mid' ? vertices : 1;
+      : vertices === 0 ? 0 : property === 'marker-mid' ? vertices : 1;
     if (times > 0) for (const id of ids) references.push({ id, clone: false, times });
   }
   return references;
@@ -285,7 +287,6 @@ export function evaluateSvgReferenceCost(
       const summary = summaries.get(id);
       if (!summary?.size) continue;
       const times = property === 'fill' || property === 'stroke' ? painted
-        : property === 'marker' ? vertices + 2 * marked
         : property === 'marker-mid' ? vertices
         : marked;
       total += summary.paint * times;

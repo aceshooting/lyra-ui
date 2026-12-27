@@ -207,9 +207,12 @@ test('strings, comments and ignored declarations never hide a reference from the
     'fill:url(#p)/* unclosed', 'fill:/*;*/url(#p)', 'fill:url(#p);background:url(#a;fill:none;)', 'fill:url(#p);--b:\u00e9url(/*);fill:none;*/)',
     `fill:url(#p);--b:url(${' '.repeat(80)}"/*)";fill:bogus;*/)`, '--a:"\n;fill:url(#p);--b:"',
   ]) assert.equal(refused(`<g style='${style.replace('\n', '&#10;')}'>${shapes}</g>`), true, style);
-  // A declaration that a browser applies still ends the inherited or presentation value.
-  for (const style of ['fill:none', 'fill:url(#p);fill:none', 'font-family:"a;b";fill:#fff', 'fill:red!important;fill:url(#p)', 'fill:none;/* fill:red */', 'filter:drop-shadow(0 0 2px rgb(0 0 0));fill:none'])
-    assert.equal(refused(`<g fill="url(#p)" style='${style}'>${shapes}</g>`), false, style);
+  // A plain value ends the inherited reference. Two values of one element are not compared, so each of them counts.
+  for (const style of ['fill:none', 'fill:none!important', 'font-family:"a;b";fill:#fff', 'fill:none;/* fill:red */', 'filter:drop-shadow(0 0 2px rgb(0 0 0));fill:none', 'fill:red;fill:none']) {
+    assert.equal(refused(`<g fill="url(#p)"><g style='${style}'>${shapes}</g></g>`), false, style);
+    assert.equal(refused(`<g fill="url(#p)" style='${style}'>${shapes}</g>`), true, style);
+    assert.equal(refused(`<g style='fill:url(#p);${style}'>${shapes}</g>`), true, style);
+  }
 });
 
 test('a mask, clip or filter from a style sheet counts for containers as for shapes', () => {
@@ -266,8 +269,8 @@ test('a rule counts for the elements that its selector can match, and for no oth
   for (const css of ['path{fill:url(#p)}', '.z rect{fill:url(#p)}', 'rect.x{fill:url(#p)}', '#b rect{fill:url(#p)}', 'rect rect{fill:url(#p)}', ':root{--c:url(#p)}', '#a:root rect{fill:url(#p)}',
     'rect{stroke:none}', '@font-face{font-family:a}', 'rect{color:red}', ''])
     assert.equal(refused(css), false, css);
-  assert.equal(refused('g rect{fill:none}', body.replace('id="a"', 'fill="url(#p)"')), false, 'a rule ends the inherited paint');
-  assert.equal(refused('g rect{fill:none!important}', body.replace('id="a"', 'fill="url(#p)"')), false);
+  assert.equal(refused('rect{fill:none}', body.replace('id="a"', 'fill="url(#p)"')), false, 'a rule ends the inherited paint');
+  assert.equal(refused('.r{fill:none!important}', body.replace('id="a"', 'fill="url(#p)"')), false);
   for (const css of ['rect:hover{fill:none}', '@media print{rect{fill:none}}', 'rect{fill:bogus}', 'g > rect{fill:none}'])
     assert.equal(refused(css, body.replace('id="a"', 'fill="url(#p)"')), true, css);
   for (const name of ['r\u{1f600}', 'r\u00a0', '\u00e9'])
@@ -338,7 +341,7 @@ test('what a style sheet or an attribute leaves uncertain counts as the most exp
     ['', `<g style="marker:url(#mk)"><path marker="none" d="${d}"/></g>`], ['.A{fill:none}', painted.replaceAll('<rect', '<rect class="a"')], ['.a{fill:none}', painted.replaceAll('<rect', '<rect CLASS="a"')],
   ] as const) assert.equal(refused(css, body), true, `${css.slice(0, 90)} | ${body.slice(0, 90)}`);
   // The same rule without the obstacle ends the reference.
-  for (const css of ['path{marker-mid:none}', 'svg g path{marker-mid:none}', '/* a */ path /* b */ , rect{ marker-mid : none ! important ; }', '*{marker-mid:none}', ':root path{marker-mid:none}', 'path{marker-mid:unset;marker-mid:none}'])
+  for (const css of ['path{marker-mid:none}', '/* a */ path /* b */ , rect{ marker-mid : none ! important ; }', '*{marker-mid:none}', 'path{marker:none}', 'path{marker-mid:url(#none);marker-mid:none}'])
     assert.equal(refused(css, marked), false, css);
 });
 
@@ -357,4 +360,31 @@ test('drawings with usual style sheets stay within the limits', () => {
     const { root, styleSheets } = parseSvg(`<style type="text/css"><![CDATA[${css}]]></style>${targets}<g class="cls-3 st0 axis"><path class="cls-1 line st3 str0" d="M0 0L9 9" style="fill:none;stroke:#000;stroke-width:1px;-inkscape-font-specification:'Sans, Normal';marker-end:url(#mk)"/><text class="cls-4 st1">a</text></g>`);
     assert.ok(evaluateSvgReferenceCost(root, styleSheets) < 200, css);
   }
+});
+
+test('importance, marker groups, invalid addresses, copies and unusual ids never hide a reference', () => {
+  const many = (tag: string, count: number) => `<${tag}/>`.repeat(count), d = `M0 0${' L1 1'.repeat(1000)}`;
+  const defs = `<defs>${TREE}<marker id="mk">${many('rect', 500)}</marker><pattern id="p"><use href="#t3"/></pattern></defs>`;
+  const marked = `<g marker-mid="url(#mk)"><path class="a" d="${d}"/></g>`, plain = `<path d="${d}"/>`, painted = `<g fill="url(#p)">${many('rect', 12)}</g>`;
+  const inline = (style: string, parent = 'marker-mid="url(#mk)"') => `<g ${parent}><path style="${style}" d="${d}"/></g>`;
+  const copied = (rule: string, content = `<g id="sub" marker-mid="url(#mk)"><path d="${d}"/></g>`) => `<style>${rule}</style>${defs}<defs><g id="wrap" class="c"><g>${content}</g></g></defs><use href="#sub"/>`;
+  const sheet = (css: string, body: string) => `<style>${css}</style>${defs}${body}`;
+  for (const body of [
+    ...['var(--mk)', 'inherit', 'unset', 'revert', 'revert-layer'].flatMap(value => [sheet(`:root{--mk:url(#mk)} path{marker-mid:${value}!important;marker-mid:none}`, marked), defs + inline(`marker-mid:${value} ! important;marker-mid:none`),
+      sheet(`@media (min-width:0px){:root{--mk:url(#mk)} path{marker-mid:${value}!important;marker-mid:none}}`, marked), sheet(`path{marker-mid:${value}!important} .a{marker-mid:none}`, marked)]),
+    ...['url(#p) red', 'inherit', 'var(--p)'].map(value => sheet(`g{--p:url(#p)} rect{fill:${value}!important;fill:none}`, painted)),
+    ...['inherit', 'unset', 'revert', 'var(--x)'].flatMap(value => [defs + inline(`marker-mid:none;marker:${value}`), defs + inline(`marker:none;marker-mid:${value}`, 'style="marker:url(#mk)"'), defs + inline(`marker:initial;marker-mid:${value}`, 'style="marker:url(#mk)"'),
+      sheet(`path{marker-mid:none} .a{marker:${value}}`, marked), sheet(`g{marker:url(#mk)} path{marker:none} .a{marker-mid:${value}}`, `<g><path class="a" d="${d}"/></g>`), sheet(`path{marker-mid:none} @media (min-width:0px){.a{marker:${value}}}`, marked)]),
+    ...['&#x7f;', '&#x85;', 'a&#x7f;b', 'a&lt;b', ''].flatMap(id => [sheet(`path{marker-mid:url(#${id})}`, marked), defs + inline(`marker-mid:url(#${id})`), defs + marked.replace('<path', `<path marker-mid="url(#${id})"`), sheet(`rect{fill:url(#${id})}`, painted)]),
+    ...['defs path', 'svg path', ':root path', '#wrap path', '.c path', 'g g path', 'svg g > path', '#wrap .c path'].map(selector => copied(`${selector}{marker-mid:none}`)),
+    copied('defs symbol path{marker-mid:none}', `<symbol id="sub" marker-mid="url(#mk)"><path d="${d}"/></symbol>`), copied('symbol{marker-mid:none}', `<g marker-mid="url(#mk)"><symbol id="sub"><path d="${d}"/></symbol></g>`),
+    copied('defs rect{fill:none}', `<g id="sub" fill="url(#p)">${many('rect', 12)}</g>`),
+    ...['f 1', 'f%201', 'f&#9;1', '%', '\u00e9 "'].map(id => `<defs><filter id="${id.replace('"', '&quot;')}"><feImage href="#${id.replace('"', '&quot;')}"/></filter><filter id="x" href="#${id.replace('"', '&quot;')}"/></defs><rect filter="url(#x)"/>`),
+    `<defs><g id="b 1">${many('rect', 5_000)}</g><filter id="f">${'<feImage xlink:href="#b 1"/>'.repeat(30)}</filter></defs><rect filter="url(#f)"/>`, `${defs}<defs><pattern id="p 0"><use href="#t3"/></pattern><pattern id="p1" href="#p%200"/></defs>${many('rect fill="url(#p1)"', 12)}`,
+    ...['linearGradient', 'radialGradient'].map(tag => `<defs><${tag} id="g 1" href="#g 2"/><${tag} id="g 2" href="#g 1"/></defs><rect fill="url('#g 1')"/>`),
+  ]) {
+    const { root, styleSheets } = parseSvg(body);
+    assert.equal(withinSvgReferenceLimits(root, styleSheets), false, body.replace(defs, '').slice(0, 200));
+  }
+  assert.ok(evaluateSvgReferenceCost(parseSvg(sheet('.a{fill:none}', plain)).root) < 10);
 });

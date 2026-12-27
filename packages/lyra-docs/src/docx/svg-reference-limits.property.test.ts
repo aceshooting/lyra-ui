@@ -45,7 +45,7 @@ test('a rule ends an expensive reference only when it certainly applies', async 
   const body = `<g marker-mid="url(#k)"><path class="i" d="${path}"/></g>`;
   assert.equal(await admitted(sheet('path{marker-mid:none}') + defs + body), true);
   await fc.assert(fc.asyncProperty(
-    one('path', '.i', 'path.i', 'g path', '*'), fc.array(one('color:red', 'marker-mid:none', 'marker-mid:initial'), { maxLength: 3 }), fc.nat(9), fc.nat(4),
+    one('path', '.i', 'path.i', 'g path', '*'), fc.array(one('color:red', 'marker-mid:none', 'marker-mid:initial'), { maxLength: 3 }), fc.nat(12), fc.nat(4),
     async (selector: string, extra: string[], obstacle: number, choice: number) => {
       const rule = (names: string, value: string) => `${names}{${[...extra, `marker-mid:${value}`].join(';')}}`;
       const plain = rule(selector, 'none'), later = ['inherit', 'unset', 'revert', 'revert-layer', 'var(--x)'][choice]!;
@@ -53,7 +53,7 @@ test('a rule ends an expensive reference only when it certainly applies', async 
         rule(`${selector}${[':hover', '[x]', '::before', ':not(*)', ':empty'][choice]}`, 'none'), rule(`${selector},${['', ':::x', '#1', 'a:b', '%'][choice]}`, 'none'),
         `${['@media print', '@supports (x:y)', '@layer a', '@scope (a)', 'a'][choice]}{${plain}}`, `${plain}${[`path{marker-mid:${later}}`, `.i{marker-mid:${later}}`, `*{all:${later}}`, `g>path{marker-mid:${later}!important}`, `path{marker-mid:${later}`][choice]}`,
         `${['@namespace "x";', '@unheard-of;', 'x;', '}', ')'][choice]}${plain}`, `${plain}${['}', '{', '/*', '"', 'a{'][choice]}`, rule(`${['PATH', '|path', 'x|path', 'b>path', '.I'][choice]}`, 'none'),
-        rule(selector, later).replaceAll(':none', ':x').replaceAll(':initial', ':x'), rule('a', 'none'), `${plain}path{${['&', 'x', '(', '*x:1', '"'][choice]}}`,
+        rule(selector, later).replaceAll(':none', ':x').replaceAll(':initial', ':x'), `${selector}{marker-mid:${later}!important;marker-mid:none}`, `${selector}{marker-mid:none;marker:${later}}`, rule(selector, ['url(#\u007f)', 'url(#a b)', 'url(#)', 'url(#a) x', 'url( # a)'][choice]!), rule('a', 'none'), `${plain}path{${['&', 'x', '(', '*x:1', '"'][choice]}}`,
       ][obstacle]!;
       assert.equal(await admitted(sheet(css) + defs + body), false, css);
     }), propertyRuns());
@@ -74,7 +74,7 @@ test('CSS without a value that ends a reference never lowers the cost of a pictu
     'fill:', 'stroke:', 'marker-mid:', 'marker:', 'mask:', 'd:', 'all:', 'inherit', 'unset', 'revert', 'x', '1', '{fill:inherit}', 'path{marker-mid:url(#k)}', 'rect{mask:url(#m)}', '\u00e9', '\u212a', '&'), { maxLength: 24 })
     .map((parts: string[]) => parts.join(''));
   // Broken text counts as unknown at once, so most inputs are complete.
-  const declaration = fc.tuple(one('fill', 'stroke', 'marker-mid', 'marker', 'mask', 'd', 'color'), one('inherit', 'unset', 'revert', 'var(--x)', 'url(#k)', 'url(#p)', 'url(#p) x', 'x', ''), one('', '', '!important'))
+  const declaration = fc.tuple(one('fill', 'stroke', 'marker-mid', 'marker', 'mask', 'd', 'color', 'marker-end'), one('inherit', 'unset', 'revert', 'var(--x)', 'url(#k)', 'url(#p)', 'url(#p) x', 'x', '', 'url(#\u007f)'), one('', '', '!important'))
     .map(([property, value, end]: string[]) => `${property}:${value}${end}`);
   const declarations = fc.array(declaration, { minLength: 1, maxLength: 3 }).map((list: string[]) => list.join(';'));
   const rules = fc.array(fc.tuple(one('path', 'rect', 'g', '.i', '.o', '*', 'g path', '.o>rect', 'PATH', 'path,rect', 'path:hover'), declarations), { minLength: 1, maxLength: 3 })
