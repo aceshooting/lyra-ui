@@ -117,14 +117,11 @@ async function prepareSourceFiles(archive, lock, scriptsRoot) {
   return files;
 }
 
-async function acquireArchive(lock, archivePath) {
-  if (archivePath) {
-    assert.equal((await stat(archivePath)).size, lock.upstream.archiveBytes, 'Unexpected archive length');
-    const bytes = await readFile(archivePath);
-    assert.equal(bytes.length, lock.upstream.archiveBytes, 'Unexpected archive length');
-    return bytes;
-  }
+const DOWNLOAD_ATTEMPTS = 3;
+
+async function downloadArchive(lock) {
   const response = await fetch(lock.upstream.archiveUrl, { signal: AbortSignal.timeout(120_000) });
+  if (response.status >= 500) throw new Error(`Source download failed (${response.status})`);
   assert(response.ok && response.body, `Source download failed (${response.status})`);
   const chunks = [];
   let size = 0;
@@ -134,6 +131,24 @@ async function acquireArchive(lock, archivePath) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+async function acquireArchive(lock, archivePath) {
+  if (archivePath) {
+    assert.equal((await stat(archivePath)).size, lock.upstream.archiveBytes, 'Unexpected archive length');
+    const bytes = await readFile(archivePath);
+    assert.equal(bytes.length, lock.upstream.archiveBytes, 'Unexpected archive length');
+    return bytes;
+  }
+  // A slow or broken connection gets a new attempt; a refused or wrong archive does not.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await downloadArchive(lock);
+    } catch (error) {
+      if (attempt === DOWNLOAD_ATTEMPTS || error instanceof assert.AssertionError) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+    }
+  }
 }
 
 /** Explicit maintainer builds alone call this; published packages contain the complete engine. */

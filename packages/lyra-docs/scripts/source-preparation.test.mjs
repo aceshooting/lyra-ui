@@ -127,6 +127,21 @@ test('downloads the locked archive in chunks when no local copy is given', async
   assert.equal(requests[0].signal instanceof AbortSignal, true, 'the download is bounded in time');
 });
 
+test('a timed out download and a server error get a new attempt', async context => {
+  const { archive, lock, scripts } = preparedFixture(context);
+  const answers = [
+    () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); },
+    () => new Response('busy', { status: 503 }),
+    () => streamOf(archive),
+  ];
+  stubFetch(context, async () => answers.shift()());
+  const previous = process.env.LYRA_DOCX_SOURCE_ARCHIVE;
+  delete process.env.LYRA_DOCX_SOURCE_ARCHIVE;
+  context.after(() => { if (previous !== undefined) process.env.LYRA_DOCX_SOURCE_ARCHIVE = previous; });
+  assert.equal(await withPreparedSource(lock, scripts, () => 'built'), 'built');
+  assert.equal(answers.length, 0);
+});
+
 test('refuses a failed download, an empty response and a body longer than the lock allows', async context => {
   const { archive, lock, scripts } = preparedFixture(context);
   const downloads = [
@@ -136,11 +151,13 @@ test('refuses a failed download, an empty response and a body longer than the lo
     [() => streamOf(archive.subarray(0, archive.length - 1)), /Unexpected archive length/u],
   ];
   for (const [respond, message] of downloads) {
-    stubFetch(context, async () => respond());
+    let requests = 0;
+    stubFetch(context, async () => { requests += 1; return respond(); });
     const previous = process.env.LYRA_DOCX_SOURCE_ARCHIVE;
     delete process.env.LYRA_DOCX_SOURCE_ARCHIVE;
     try { await assert.rejects(withPreparedSource(lock, scripts, () => 'built'), message); }
     finally { if (previous !== undefined) process.env.LYRA_DOCX_SOURCE_ARCHIVE = previous; }
+    assert.equal(requests, 1, 'a refused or wrong archive is not requested again');
   }
 });
 
