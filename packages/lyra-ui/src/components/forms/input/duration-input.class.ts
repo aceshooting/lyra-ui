@@ -24,6 +24,7 @@ import { styles } from './duration-input.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_durationInputInvalid, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_durationInputStep } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_duration, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -270,7 +271,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     this.input?.focus(options);
   }
   override blur(): void { this.input?.blur(); }
-  override click(): void { if (!isLiveDisabled(this)) this.input?.click(); }
+  override click(): void { if (!isLiveDisabled(this) && !deferClick(this)) this.input?.click(); }
 
   override adoptedCallback(): void {
     super.adoptedCallback();

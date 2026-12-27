@@ -82,6 +82,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_searchQueryLabel, LYRA_DEFAULT_searchQuerySuggestions, LYRA_DEFAULT_searchQueryTokenRemoved, LYRA_DEFAULT_searchQueryTokensLimit } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {
@@ -619,7 +620,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   /** Forwards host clicks to the internal combobox input; synchronous no-op while disabled. */
   override click(): void {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || deferClick(this)) return;
     if (this.inputEl) {
       this.inputEl.focus();
       this.inputEl.click();

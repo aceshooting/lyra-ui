@@ -43,6 +43,7 @@ import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styl
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_otpInputIncomplete, LYRA_DEFAULT_otpInputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Which characters a segment accepts. */
@@ -715,7 +716,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.control?.blur();
   }
   override click(): void {
-    if (!isLiveDisabled(this)) this.control?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.control?.click();
   }
   /** Selects the whole compact code. Fixed-cell typing or deletion honors the selected range. */
   select(): void {

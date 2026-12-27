@@ -96,6 +96,7 @@ import { DateInputDaySlotObserver, renderDateInputHost, type DateInputLocalizeKe
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_openCalendar } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_retry, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraDateInputFormat, LyraDateInputPlacement } from './date-input-format.js';
@@ -1286,7 +1287,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** Activate the internal date text input unless the form control is effectively disabled. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.inputElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.inputElement?.click();
   }
 
   /** Focus the internal date text input unless the form control is effectively disabled. */

@@ -39,6 +39,7 @@ import { MAX_WINDOW_COUNT, paginationItems } from './pagination-model.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_paginationAppliedUnknownTotal, LYRA_DEFAULT_paginationEmptySummary, LYRA_DEFAULT_paginationInvalidPage, LYRA_DEFAULT_paginationInvalidPageUnknownTotal, LYRA_DEFAULT_paginationJumpToPage, LYRA_DEFAULT_paginationPage, LYRA_DEFAULT_paginationPageSize, LYRA_DEFAULT_paginationPageSizeOption } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_items, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginationFirstPage, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_paginationLastPage, LYRA_DEFAULT_paginationSummary, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** `standard` renders the numbered page list; `compact` collapses it to the page-jump field. */
@@ -427,7 +428,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   /** Forward host activation to the primary page control for the active format. */
   override click(): void {
-    if (!this.controlsDisabled) this.primaryControl?.click();
+    if (!this.controlsDisabled && !deferClick(this)) this.primaryControl?.click();
   }
 
   /** Read-time-safe view of `total` -- non-negative, finite, truncated to a whole item count. */

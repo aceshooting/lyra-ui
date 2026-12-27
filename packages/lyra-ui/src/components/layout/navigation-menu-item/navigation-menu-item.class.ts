@@ -44,6 +44,7 @@ import {
   type NavigationMenuOwnerContext,
   type NavigationMenuToggleSource,
 } from '../../../internal/navigation-menu-owner.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 import { styles } from './navigation-menu-item.styles.js';
 
 /** Payload emitted with `lr-toggle` after an accepted disclosure change renders. */
@@ -394,6 +395,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
 
   /** Activates the link or button, exactly like a user click. */
   override click(): void {
+    if (deferClick(this)) return;
     this.baseElement?.click();
   }
 

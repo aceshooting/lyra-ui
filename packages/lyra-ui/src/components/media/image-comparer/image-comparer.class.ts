@@ -23,6 +23,7 @@ import { blankNumberConverter, repairReflectedNumber } from '../../../internal/c
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel } from '../../../internal/default-strings/media.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraImageComparerOrientation = LyraOrientation;
@@ -264,6 +265,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
 
   /** Activate the internal native range handle; a pre-render call is a no-op. */
   override click(): void {
+    if (deferClick(this)) return;
     this.handleEl?.click();
   }
 

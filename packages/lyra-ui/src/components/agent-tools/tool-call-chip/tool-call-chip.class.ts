@@ -27,6 +27,7 @@ import { styles } from './tool-call-chip.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_toolCall } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface ToolChipSelectDetail {
@@ -364,6 +365,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   /** Forwards host activation to the internal base button, mirroring `<lr-button>`'s `click()`
    *  override. */
   override click(): void {
+    if (deferClick(this)) return;
     this.baseEl?.click();
   }
 

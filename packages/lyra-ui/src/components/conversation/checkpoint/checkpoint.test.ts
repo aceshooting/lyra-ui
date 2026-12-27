@@ -346,7 +346,7 @@ describe('confirm flow (the default)', () => {
   });
 });
 
-it('treats host click as a no-op before the Restore control renders', async () => {
+it('keeps a host click of a connected checkpoint until the Restore control renders', async () => {
   const el = document.createElement('lr-checkpoint');
   el.withoutRestoreConfirmation = true;
   el.checkpointId = 'ready';
@@ -359,7 +359,6 @@ it('treats host click as a no-op before the Restore control renders', async () =
   expect(() => el.click()).not.to.throw();
   expect(restored).to.deep.equal([]);
   await el.updateComplete;
-  el.click();
   expect(restored).to.deep.equal(['ready']);
 });
 

@@ -39,6 +39,7 @@ import type {
 } from '../toggle/toggle.class.js';
 import { styles } from './toggle-group.styles.js';
 import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 
 /** `multiple`: zero or more pressed. `single`: zero or one pressed, so the choice can be cleared. */
 export type LyraToggleGroupSelectionMode = 'single' | 'multiple';
@@ -404,7 +405,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
 
   /** Toggles the current tab-stop toggle through its full user-activation path. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     this.currentStop()?.click();
   }
 

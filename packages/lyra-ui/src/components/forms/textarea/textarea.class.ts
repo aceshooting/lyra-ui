@@ -60,6 +60,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_textareaLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_textareaCharacterCount, LYRA_DEFAULT_textareaCharactersRemaining, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type TextareaResize = LyraTextResize;
@@ -503,7 +504,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   declare selectionDirection: TextareaSelectionDirection | null;
 
   override click(): void {
-    if (!isLiveDisabled(this)) this.textareaEl?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.textareaEl?.click();
   }
 
   override focus(options?: FocusOptions): void {

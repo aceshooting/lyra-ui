@@ -15,6 +15,7 @@ import { emitValueEvents as emitSharedValueEvents } from './value-events.js';
 import { PopupController, type PopupLifecycleEvent } from './popup-controller.js';
 import { isLiveDisabled } from './form-associated.js';
 import { submitOnEnter } from './submit-on-enter.js';
+import { deferClick } from './deferred-click.js';
 
 /** The common public row vocabulary for catalog-backed controls. */
 export interface LyraCatalogEntry {
@@ -903,7 +904,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   click(): void {
-    if (isLiveDisabled(this.host)) return;
+    if (isLiveDisabled(this.host) || deferClick(this.host)) return;
     const trigger = this.host.renderRoot?.querySelector<HTMLButtonElement>('[part="trigger"]');
     if (trigger) {
       trigger.click();

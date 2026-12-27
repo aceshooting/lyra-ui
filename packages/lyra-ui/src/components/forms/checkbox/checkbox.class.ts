@@ -28,6 +28,7 @@ import { currentValidityValidator, type LyraFormValidator } from '../form-valida
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -415,7 +416,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
    *  `click()` forwarding -- `HTMLElement.prototype.click()` is otherwise a no-op on a custom
    *  element with no native click semantics of its own. */
   override click(): void {
-    if (!this.liveDisabled) this[VALIDITY_ANCHOR]()?.click();
+    if (!this.liveDisabled && !deferClick(this)) this[VALIDITY_ANCHOR]()?.click();
   }
 
   /** Moves focus to the internal checkbox control. */

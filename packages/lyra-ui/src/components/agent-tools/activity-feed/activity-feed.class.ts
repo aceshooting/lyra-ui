@@ -44,6 +44,7 @@ import { resolveDateSource } from '../../../internal/locale-date.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface ActivityEntry {
@@ -594,6 +595,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   /** Activates the rendered header button through the cancelable toggle lifecycle. */
   override click(): void {
+    if (deferClick(this)) return;
     const header = this.headerElement;
     if (header) header.click();
     else super.click();

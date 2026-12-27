@@ -24,6 +24,7 @@ import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconButtonBadgeOverflow, LYRA_DEFAULT_iconButtonLabel } from '../../../internal/default-strings/forms.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraIconButtonEventMap {
@@ -399,7 +400,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
 
   /** Activates the internal native action or link. */
   override click(): void {
-    if (this.effectiveDisabled) return;
+    if (this.effectiveDisabled || deferClick(this)) return;
     this.baseEl?.click();
   }
 

@@ -90,6 +90,7 @@ import { currentValidityValidator, type LyraFormValidator } from '../form-valida
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_colorPicker, LYRA_DEFAULT_colorPickerCurrentValue, LYRA_DEFAULT_colorPickerEyeDropper, LYRA_DEFAULT_colorPickerHue, LYRA_DEFAULT_colorPickerHueValue, LYRA_DEFAULT_colorPickerOpacity, LYRA_DEFAULT_colorPickerOpacityValue, LYRA_DEFAULT_colorPickerSaturationBrightness, LYRA_DEFAULT_colorPickerSaturationBrightnessValue, LYRA_DEFAULT_colorPickerSwatch, LYRA_DEFAULT_colorPickerSwatches, LYRA_DEFAULT_colorPickerToggleFormat, LYRA_DEFAULT_colorPickerValueField } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -930,7 +931,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   override click(): void {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || deferClick(this)) return;
     if (this.inline) {
       (this.renderRoot?.querySelector('[part~="input"]') as HTMLInputElement | null)?.click();
     } else {

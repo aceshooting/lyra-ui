@@ -39,6 +39,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_statRowsInputLimit, LYRA_DEFAULT_statTrendAnnouncement, LYRA_DEFAULT_statTrendBad, LYRA_DEFAULT_statTrendDecreased, LYRA_DEFAULT_statTrendGood, LYRA_DEFAULT_statTrendIncreased, LYRA_DEFAULT_trendUnchanged } from '../../../internal/default-strings/data.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type StatGoodDirection = 'up' | 'down';
@@ -476,6 +477,7 @@ export class LyraStat extends LyraElement {
 
   /** Activates the real whole-card anchor when this stat is linked. */
   override click(): void {
+    if (deferClick(this)) return;
     const anchor = this.shadowRoot?.querySelector<HTMLAnchorElement>('[part="base"][href]');
     if (anchor) anchor.click();
     else super.click();

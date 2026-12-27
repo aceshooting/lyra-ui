@@ -34,6 +34,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -361,6 +362,7 @@ export class LyraAccordionItem extends LyraElement {
 
   /** Activate the internal trigger. */
   override click(): void {
+    if (deferClick(this)) return;
     const trigger = this.button;
     if (trigger) trigger.click();
     else super.click();

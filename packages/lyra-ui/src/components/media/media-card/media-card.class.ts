@@ -22,6 +22,7 @@ import { optionalLiteralSetConverter } from '../../../internal/converters.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_mediaCardImageAttachment, LYRA_DEFAULT_mediaCardOpenFileAttachment, LYRA_DEFAULT_mediaCardOpenImageAttachment, LYRA_DEFAULT_mediaCardOpenVideoAttachment, LYRA_DEFAULT_mediaCardUntitledFile, LYRA_DEFAULT_mediaCardVideoAttachment } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_mediaCardOpenName } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraMediaCardKind = 'image' | 'video' | 'file';
@@ -410,7 +411,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    * Unsafe/inert file previews and `disabled` cards have no action, so this is a no-op for them.
    */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     this.primaryAction?.click();
   }
 

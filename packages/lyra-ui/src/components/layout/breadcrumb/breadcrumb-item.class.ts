@@ -6,6 +6,7 @@ import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 import { styles } from './breadcrumb-item.styles.js';
 
 /** Reserved native browsing-context targets accepted by `lr-breadcrumb-item`. */
@@ -130,7 +131,7 @@ export class LyraBreadcrumbItem extends LyraElement {
 
   /** Activates the internal link or button. Current-page labels remain inert. */
   override click(): void {
-    if (this.current) return;
+    if (this.current || deferClick(this)) return;
     this.renderRoot
       ?.querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
       ?.click();

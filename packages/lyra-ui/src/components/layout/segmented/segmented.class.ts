@@ -25,6 +25,7 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 
 export interface LyraSegmentedItem {
   value: string;
@@ -602,6 +603,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   /** Activates the enabled segment that owns the roving tab stop. */
   override click(): void {
+    if (deferClick(this)) return;
     this.tabbableSegment()?.click();
   }
 

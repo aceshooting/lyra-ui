@@ -21,6 +21,7 @@ import { styles as tagStyles } from './tag.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraTagEventMap {
@@ -264,7 +265,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
       super.click();
       return;
     }
-    this.removeButtonEl?.click();
+    if (!deferClick(this)) this.removeButtonEl?.click();
   }
 
   /** A removable tag owns an action inside its surface, so it never takes the badge base's

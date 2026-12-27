@@ -36,6 +36,7 @@ import { callerFormattedOptionalText } from '../../../internal/caller-format.js'
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -649,7 +650,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  controls. Targets the start handle specifically, matching `focus()` below; `blur()` instead
    *  follows whichever handle currently owns focus. */
   override click(): void {
-    if (!this.liveDisabled) {
+    if (!this.liveDisabled && !deferClick(this)) {
       (this.renderRoot?.querySelector('[part="handle-start"]') as HTMLElement | null)?.click();
     }
   }

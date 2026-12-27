@@ -49,6 +49,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_taskListCompletedOfTotal, LYRA_DEFAULT_taskListLimit, LYRA_DEFAULT_taskListStepCompletedAnnounce, LYRA_DEFAULT_taskListStepFailedAnnounce, LYRA_DEFAULT_taskListStepIncompleteAnnounce, LYRA_DEFAULT_taskListStepStartedAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** A plan step's lifecycle state — not permission-gated, so there is no `denied` state here
@@ -648,6 +649,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   /** Activates the rendered disclosure button through the cancelable toggle lifecycle.
    *  With `withoutCollapse`, uses native host click behavior. */
   override click(): void {
+    if (deferClick(this)) return;
     const header = this.headerButton;
     if (header) header.click();
     else super.click();

@@ -12,6 +12,7 @@ import { nextId } from '../../../internal/a11y.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkpointConfirmPrompt, LYRA_DEFAULT_checkpointLabel, LYRA_DEFAULT_checkpointRestore, LYRA_DEFAULT_checkpointRestoreWithContext, LYRA_DEFAULT_checkpointRestoring } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface CheckpointRestoreDetail {
@@ -246,7 +247,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   }
 
   override click(): void {
-    if (!this.isConnected || this.withoutRestore || this.restoring || this.confirming) return;
+    if (!this.isConnected || this.withoutRestore || this.restoring || this.confirming || deferClick(this)) return;
     this.renderRoot?.querySelector<HTMLButtonElement>('[part="restore-button"]')?.click();
   }
 

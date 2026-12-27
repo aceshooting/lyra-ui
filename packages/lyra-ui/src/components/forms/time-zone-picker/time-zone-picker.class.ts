@@ -23,6 +23,7 @@ import { timeZonePickerStyles } from './time-zone-picker.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_timeZonePickerLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -282,6 +283,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
   }
 
   override click(): void {
+    if (deferClick(this)) return;
     if (this.isCompactCollapsed) {
       if (!isLiveDisabled(this)) this.compactTriggerEl?.click();
       return;

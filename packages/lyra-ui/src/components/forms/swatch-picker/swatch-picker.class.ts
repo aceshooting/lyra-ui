@@ -21,6 +21,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 
 export interface SwatchPickerItem {
   /** The option's value -- reported in `lr-change` and matched against `value`. */
@@ -507,7 +508,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
    *  Without this, `HTMLElement.prototype.click()` on the host is a no-op: no click handler is
    *  bound to the host itself, only to the individual `[part="swatch"]` buttons. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     this.tabbableSwatch()?.click();
   }
 

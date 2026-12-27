@@ -36,6 +36,7 @@ import { styles } from './audio-waveform.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_audioWaveformEmpty, LYRA_DEFAULT_audioWaveformLabel, LYRA_DEFAULT_audioWaveformSelection, LYRA_DEFAULT_audioWaveformTrimEnd, LYRA_DEFAULT_audioWaveformTrimStart, LYRA_DEFAULT_audioWaveformUnavailable, LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerTimeline, LYRA_DEFAULT_play } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_loading, LYRA_DEFAULT_pause } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -575,6 +576,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   /** Activates the play button, so a host `click()` toggles playback. */
   override click(): void {
+    if (deferClick(this)) return;
     this.shadowRoot?.querySelector<HTMLButtonElement>('[part="play-button"]')?.click();
   }
 

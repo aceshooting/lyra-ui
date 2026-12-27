@@ -47,6 +47,7 @@ import { authoredButtonLabel, createButtonExternalLabelController } from './butt
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 let internalsCaptureInstalled = false;
@@ -874,7 +875,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  navigation (the anchor has no `@click` handler of its own). Disabled and loading buttons
    *  remain inert in both modes. */
   override click(): void {
-    if (this.actionBarred) return;
+    if (this.actionBarred || deferClick(this)) return;
     this.baseEl?.click();
   }
 

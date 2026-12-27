@@ -20,6 +20,7 @@ import { blankNumberConverter, repairReflectedNumber } from '../../../internal/c
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_zoomableFrameLabel } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraZoomableFrameLoading = 'eager' | 'lazy';
@@ -421,6 +422,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   /** Activate the internal iframe only while interaction is enabled. */
   override click(): void {
+    if (deferClick(this)) return;
     if (this.isConnected && !this.withoutInteraction && !this.iframe?.inert) this.iframe?.click();
   }
 

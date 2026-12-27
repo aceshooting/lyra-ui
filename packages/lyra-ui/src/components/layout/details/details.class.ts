@@ -23,6 +23,7 @@ import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The library's one size ladder, in either spelling. */
@@ -407,7 +408,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   /** Activates the native summary. A disabled disclosure ignores activation. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     const summary = this.summaryElement;
     if (summary) summary.click();
     else super.click();

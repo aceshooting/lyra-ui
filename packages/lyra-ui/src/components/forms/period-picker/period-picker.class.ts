@@ -49,6 +49,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_periodPickerAllTime, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_periodPickerCustom, LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerLabel, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerNext, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerPrevious, LYRA_DEFAULT_periodPickerWeek, LYRA_DEFAULT_periodPickerYear, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_calendarWeekLabel, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {
@@ -512,7 +513,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   /** Activates the period trigger while enabled. */
   override click(): void {
-    if (!this.disabled) this.triggerElement?.click();
+    if (!this.disabled && !deferClick(this)) this.triggerElement?.click();
   }
 
   constructor() {

@@ -64,6 +64,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_countryPickerLabel, LYRA_DEFAULT_phoneInputIncomplete, LYRA_DEFAULT_phoneInputInvalid, LYRA_DEFAULT_phoneInputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraPhoneInputSelectionDirection = LyraSelectionDirection;
@@ -854,7 +855,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
 
   /** Activate the internal telephone input unless the form control is effectively disabled. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.inputElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.inputElement?.click();
   }
 
   /** Focus the internal telephone input unless the form control is effectively disabled. */

@@ -58,6 +58,7 @@ import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rubricKeysLimit, LYRA_DEFAULT_rubricSkip, LYRA_DEFAULT_rubricSubmit, LYRA_DEFAULT_rubricSubmitAndNext } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Category criteria register their controls the first time a criterion of that kind renders.
@@ -1107,7 +1108,7 @@ export class LyraRubricForm extends FormAssociated(
   /** Forwards host clicks to the first field with a focusable control, so programmatic and `<label>`-driven
    *  interactions target the active rubric field. */
   override click(): void {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || deferClick(this)) return;
     this.focusFirstControl();
   }
 

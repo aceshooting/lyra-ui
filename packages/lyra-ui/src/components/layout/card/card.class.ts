@@ -18,6 +18,7 @@ import { styles } from './card.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCardEventMap {
@@ -476,7 +477,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
    *  activation button while `actionable` is set without a link. Passive and `disabled` cards
    *  remain inert. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     this.renderRoot
       ?.querySelector<HTMLAnchorElement | HTMLButtonElement>(
         'a[part~="base"], button[part~="activation-button"]'

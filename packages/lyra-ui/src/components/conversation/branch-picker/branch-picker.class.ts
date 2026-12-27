@@ -19,6 +19,7 @@ import { OwnedTimeout } from '../../../internal/owned-timer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_branchNext, LYRA_DEFAULT_branchPickerLabel, LYRA_DEFAULT_branchPosition, LYRA_DEFAULT_branchPrevious } from '../../../internal/default-strings/conversation.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -179,7 +180,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
 
   /** Activates the currently enabled chevron, matching a click on the shadow control. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     const target = this.normalizedIndex > 0 ? this.previousButtonEl : this.nextButtonEl;
     (target ?? this.previousButtonEl ?? this.nextButtonEl)?.click();
   }

@@ -102,6 +102,7 @@ import { styles } from './tree-select.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing, LYRA_DEFAULT_treeSelectLoadChildrenError, LYRA_DEFAULT_treeSelectSearchLabel, LYRA_DEFAULT_treeSelectSearchPlaceholder, LYRA_DEFAULT_treeSelectSelectionCleared, LYRA_DEFAULT_treeSelectTreeLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -623,7 +624,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
 
   /** Forwards host clicks to the internal trigger unless disabled. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
   }
 
   override connectedCallback(): void {

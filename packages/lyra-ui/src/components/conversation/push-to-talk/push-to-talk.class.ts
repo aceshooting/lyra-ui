@@ -18,6 +18,7 @@ import { OwnedFrame, OwnedInterval, OwnedTimeout } from '../../../internal/owned
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_pushToTalkCancelled, LYRA_DEFAULT_pushToTalkDenied, LYRA_DEFAULT_pushToTalkError, LYRA_DEFAULT_pushToTalkHold, LYRA_DEFAULT_pushToTalkRequesting, LYRA_DEFAULT_pushToTalkStart, LYRA_DEFAULT_pushToTalkStarted, LYRA_DEFAULT_pushToTalkStop, LYRA_DEFAULT_pushToTalkStopped, LYRA_DEFAULT_pushToTalkUnsupported } from '../../../internal/default-strings/conversation.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type PushToTalkMode = 'hold' | 'toggle';
@@ -503,7 +504,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
 
   /** Programmatically starts/stops a take using the component's configured interaction mode. */
   override click(): void {
-    if (this.disabled || !isPushToTalkSupported(this.ownerWindow)) return;
+    if (this.disabled || !isPushToTalkSupported(this.ownerWindow) || deferClick(this)) return;
     if (this.mode === 'toggle') {
       this.trigger?.click();
     } else if (this._state === 'recording') {

@@ -34,6 +34,7 @@ import {
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 import { styles } from './toggle.styles.js';
 
 /** The two fill treatments a toggle takes: text-only chrome, or a bounded outline. */
@@ -264,7 +265,7 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
 
   /** Activates the toggle through its full user-activation path; a no-op while disabled. */
   override click(): void {
-    if (this.effectiveDisabled) return;
+    if (this.effectiveDisabled || deferClick(this)) return;
     this.button?.click();
   }
 

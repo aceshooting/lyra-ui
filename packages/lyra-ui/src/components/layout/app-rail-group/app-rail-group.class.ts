@@ -18,6 +18,7 @@ import { styles } from './app-rail-group.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailGroupToggle } from '../../../internal/default-strings/layout.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraAppRailGroupToggleDetail {
@@ -241,6 +242,7 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
 
   /** Activates the collapse button when rendered, or dispatches the native host click. */
   override click(): void {
+    if (deferClick(this)) return;
     const toggle = this.toggleButton;
     if (toggle) toggle.click();
     else super.click();

@@ -123,6 +123,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface DateRange {
@@ -1171,6 +1172,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** Activate the current roving day/view-item, mirroring `focus()`/`blur()`'s forwarding to the
    *  same actual interactive target instead of the (never-interactive) host. */
   override click(): void {
+    if (deferClick(this)) return;
     this.rovingTarget?.click();
   }
 

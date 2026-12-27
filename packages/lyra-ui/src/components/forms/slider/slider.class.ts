@@ -69,6 +69,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart, LYRA_DEFAULT_sliderLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Blank `min-value`/`max-value` attributes keep the declared defaults, in the live property and
@@ -1064,7 +1065,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    *  this targets the lower handle, matching `focus()` below; `blur()` instead follows whichever
    *  thumb currently owns focus. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.firstThumb()?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.firstThumb()?.click();
   }
 
   /** Moves focus to the first internal thumb control (the lower handle in `range` mode). */

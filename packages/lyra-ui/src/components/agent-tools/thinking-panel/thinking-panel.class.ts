@@ -18,6 +18,7 @@ import { styles } from './thinking-panel.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_thoughtFor } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_thinking, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Whether the panel is streaming a run live or replaying a finished one -- the library's shared
@@ -248,6 +249,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
 
   /** Activates the rendered disclosure button through its cancelable toggle request. */
   override click(): void {
+    if (deferClick(this)) return;
     const header = this.headerButton;
     if (header) header.click();
     else super.click();

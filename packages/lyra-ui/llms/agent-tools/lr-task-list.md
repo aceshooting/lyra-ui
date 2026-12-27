@@ -10,7 +10,7 @@ Legacy status changes and confirmed moves are announced through an internal `<lr
 In a reorderable array, one row is in the tab sequence. Up, Down, Home and End move focus
 through visible tasks and subtasks. Ctrl/Cmd with Up or Down requests a sibling reorder.
 
-**Methods:** `focus(options?)` and `blur()` target the disclosure button. A connected focus request
+**Methods:** `focus(options?)` and `blur()` target the disclosure button. A connected focus or click request
 before the first render waits for the button. Host `click()` activates the rendered button and
 honors cancellation of `lr-toggle-request`. With `without-collapse`, all three methods use
 native host behavior.

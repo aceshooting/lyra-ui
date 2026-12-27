@@ -54,6 +54,7 @@ import { HostDescription } from '../../../internal/host-description.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Whether the root draws itself as a bounded card — an alias of the shared {@linkcode LyraFrame},
@@ -514,7 +515,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   /** Focuses the primary textarea, matching activation of the wrapped native control. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.textareaEl?.focus();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.textareaEl?.focus();
   }
 
   /** Selects all text in the native textarea. */

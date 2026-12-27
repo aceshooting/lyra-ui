@@ -24,6 +24,7 @@ import { currentValidityValidator, type LyraFormValidator } from '../form-valida
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_switchRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -273,7 +274,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
    *  on the host is a no-op: the real click handler is bound only to the internal
    *  `[part~="base"]` control, not the host itself. */
   override click(): void {
-    if (!this.liveDisabled) this[VALIDITY_ANCHOR]()?.click();
+    if (!this.liveDisabled && !deferClick(this)) this[VALIDITY_ANCHOR]()?.click();
   }
 
   /** Moves focus to the internal switch control. */

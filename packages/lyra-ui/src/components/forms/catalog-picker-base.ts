@@ -34,6 +34,7 @@ import {
   type LyraSize,
   type LyraLabelPlacement,
 } from '../../internal/variants.js';
+import { deferClick } from '../../internal/deferred-click.js';
 import type { LyraSelect, LyraSelectEventMap } from './select/select.class.js';
 import type { LyraCombobox } from './combobox/combobox.class.js';
 import { styles } from './catalog-picker-base.styles.js';
@@ -379,7 +380,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Blur the visible control. */
   override blur(): void { this.control?.blur(); }
   /** Activate the visible trigger or optional filter when enabled. */
-  override click(): void { if (!isLiveDisabled(this)) this.control?.click(); }
+  override click(): void { if (!isLiveDisabled(this) && !deferClick(this)) this.control?.click(); }
 
   // A listener that answers `lr-change-request` by writing `value` finishes before the visible
   // control commits; the guard records that it wrote at all.

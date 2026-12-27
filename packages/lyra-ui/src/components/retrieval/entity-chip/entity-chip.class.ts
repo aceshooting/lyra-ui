@@ -14,6 +14,7 @@ import { styles } from './entity-chip.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_entityChipWithType, LYRA_DEFAULT_untitledEntity } from '../../../internal/default-strings/retrieval.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraEntityChipEventMap {
@@ -119,7 +120,7 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
 
   /** Activates the rendered chip button and emits `lr-entity-select` for a nonblank entity ID. */
   override click(): void {
-    if (!isNonBlankIdentity(this.entityId)) return;
+    if (!isNonBlankIdentity(this.entityId) || deferClick(this)) return;
     const button = this.buttonEl;
     if (button) button.click();
     else super.click();

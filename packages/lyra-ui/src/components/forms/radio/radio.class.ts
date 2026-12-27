@@ -31,6 +31,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -657,7 +658,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
 
   // `isLiveDisabled()`: an ancestor fieldset's `:disabled` leads `formDisabledCallback()`.
   override click(): void {
-    if (!isLiveDisabled(this)) this[VALIDITY_ANCHOR]()?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this[VALIDITY_ANCHOR]()?.click();
   }
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;

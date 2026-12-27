@@ -18,6 +18,7 @@ import { styles } from './source-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_sourceListDefaultLabel } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface SourceListToggleDetail {
@@ -334,6 +335,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
 
   /** Activates the disclosure header and emits its usual toggle event. */
   override click(): void {
+    if (deferClick(this)) return;
     const header = this.headerButton;
     if (header) header.click();
     else super.click();

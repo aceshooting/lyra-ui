@@ -15,6 +15,7 @@ import { styles } from './help.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraHelpEventMap {
@@ -335,7 +336,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   }
 
   override click(): void {
-    if (this._disabled) return;
+    if (this._disabled || deferClick(this)) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.click();
   }
 

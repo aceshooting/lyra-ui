@@ -26,6 +26,7 @@ import { capturePointer, releasePointer } from '../../../internal/pointer-captur
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_zoomableFrameLabel } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-view.js';
@@ -368,6 +369,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
 
   /** Activate the scrollable viewport, so a host-level `.click()` is not a silent no-op. */
   override click(): void {
+    if (deferClick(this)) return;
     this.viewportEl?.click();
   }
 

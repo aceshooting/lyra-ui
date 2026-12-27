@@ -16,6 +16,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_citation, LYRA_DEFAULT_citationHighConfidence, LYRA_DEFAULT_citationLowConfidence, LYRA_DEFAULT_citationMediumConfidence, LYRA_DEFAULT_citationUnverified, LYRA_DEFAULT_citationVerified, LYRA_DEFAULT_citationWithCustomLabel, LYRA_DEFAULT_citationWithStatus } from '../../../internal/default-strings/retrieval.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type CitationBadgeStatus =
@@ -236,6 +237,7 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
 
   /** Activates the rendered citation button and emits `lr-citation-activate`. */
   override click(): void {
+    if (deferClick(this)) return;
     const button = this.buttonEl;
     if (button) button.click();
     else super.click();

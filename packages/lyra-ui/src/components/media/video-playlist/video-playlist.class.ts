@@ -37,6 +37,7 @@ import { styles } from './video-playlist.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_videoPlaylistLabel, LYRA_DEFAULT_videoPlaylistUntitled } from '../../../internal/default-strings/media.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraVideoPlaylistRepeat = 'none' | 'one' | 'all';
@@ -905,6 +906,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   /** Activate the navigation-cursor playlist row, so a host-level `.click()` is not a
    *  silent no-op. */
   override click(): void {
+    if (deferClick(this)) return;
     this.navigationItem?.click();
   }
 

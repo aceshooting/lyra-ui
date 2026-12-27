@@ -62,6 +62,7 @@ import { styles } from './org-chart.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_orgChartAssistantRole, LYRA_DEFAULT_orgChartBranchCollapsed, LYRA_DEFAULT_orgChartBranchExpanded, LYRA_DEFAULT_orgChartCollapseAll, LYRA_DEFAULT_orgChartCollapseBranch, LYRA_DEFAULT_orgChartDescendantCount, LYRA_DEFAULT_orgChartDottedReportTo, LYRA_DEFAULT_orgChartEmpty, LYRA_DEFAULT_orgChartExpandAll, LYRA_DEFAULT_orgChartExpandBranch, LYRA_DEFAULT_orgChartLabel, LYRA_DEFAULT_orgChartLimit, LYRA_DEFAULT_orgChartMinimapLabel, LYRA_DEFAULT_orgChartMinimapViewport, LYRA_DEFAULT_orgChartNodeSelected, LYRA_DEFAULT_orgChartSearchLabel, LYRA_DEFAULT_orgChartSearchPlaceholder, LYRA_DEFAULT_orgChartStatusActive, LYRA_DEFAULT_orgChartStatusAway, LYRA_DEFAULT_orgChartStatusBusy, LYRA_DEFAULT_orgChartStatusOffline, LYRA_DEFAULT_orgChartStatusOpen, LYRA_DEFAULT_orgChartZoomAnnouncement, LYRA_DEFAULT_zoomToFit } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Upper bound of `maxNodes`, and so of the keys that can name a node. */
@@ -713,6 +714,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Activates the active treeitem card. */
   override click(): void {
+    if (deferClick(this)) return;
     const target = this.activeKey ? this.cardElement(this.activeKey) : null;
     target?.click();
   }

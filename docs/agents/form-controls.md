@@ -79,6 +79,8 @@ a missing feature.
   forward to that internal control, as `lr-button` does. `HTMLElement.prototype.click()` on a
   custom element with no native click semantics is a silent no-op, so a form helper or automation
   script calling `.click()` on the host (rather than clicking pixels) does nothing at all.
+  Call `deferClick(this)` (`src/internal/deferred-click.ts`) after the disabled check, so a click
+  before the first render waits for the control instead of getting lost.
 - **`disabled` gates every self-rendered sub-control, not just the primary one.** Every
   interactive element the component renders itself — a nested textarea, a submit/remove/nav
   button inside a conditionally-rendered panel — binds `?disabled=${this.disabled}` (or

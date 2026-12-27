@@ -80,6 +80,7 @@ import {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_tokenInputEditWithContext, LYRA_DEFAULT_tokenInputLabel, LYRA_DEFAULT_tokenInputRequired, LYRA_DEFAULT_tokenInputTooFew, LYRA_DEFAULT_tokenInputTooMany } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -822,7 +823,7 @@ export class LyraTokenInput extends FormAssociated(
    *  `HTMLElement.prototype.click()` is otherwise a no-op on a custom element with no native click
    *  semantics of its own (matches `<lr-combobox>`'s identical override). */
   override click(): void {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || deferClick(this)) return;
     this.inputEl?.focus();
   }
   /** Selects the complete pending draft in the internal native text input. */

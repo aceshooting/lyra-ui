@@ -58,6 +58,7 @@ import { SelectLifecycleController } from './select-lifecycle.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Re-exported so a consumer importing only the select subpath can still name the shared
@@ -815,7 +816,7 @@ export class LyraSelect<
    *  form-submit helper or automation script calling `.click()` on the host would silently do
    *  nothing without this forwarding override. Mirrors `<lr-button>`'s identical `click()`. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
   }
 
   constructor() {

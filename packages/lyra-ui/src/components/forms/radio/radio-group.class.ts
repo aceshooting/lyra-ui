@@ -56,6 +56,7 @@ import { attributeOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../..
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The selection a user activation proposes, while `value` still holds the current one. */
@@ -897,7 +898,7 @@ export class LyraRadioGroup extends FormAssociated(
   /** Activates the selected/first enabled option, matching host click semantics on the internal
    *  radio collection rather than leaving `<lr-radio-group>` a no-op. */
   override click(): void {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || deferClick(this)) return;
     this.firstAvailableRadio()?.click();
   }
 

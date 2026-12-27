@@ -76,6 +76,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_localePickerEmpty, LYRA_DEFAULT_localePickerInputLimit, LYRA_DEFAULT_localePickerLabel, LYRA_DEFAULT_localePickerRequired, LYRA_DEFAULT_localePickerSearchLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -567,7 +568,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
    *  no native click semantics is otherwise a silent no-op. Mirrors `<lr-select>`'s identical
    *  `click()`. */
   override click(): void {
-    if (!isLiveDisabled(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
   }
 
   /** Native filter input when searchable, otherwise null. After editing its value directly,

@@ -18,6 +18,7 @@ import { declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface SourceCardExpandDetail {
@@ -294,7 +295,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
 
   /** Activates the title, as a click on it does (`lr-open`); a disabled card does nothing. */
   override click(): void {
-    if (!this.disabled) this.titleButton?.click();
+    if (!this.disabled && !deferClick(this)) this.titleButton?.click();
   }
 
   override render(): TemplateResult {

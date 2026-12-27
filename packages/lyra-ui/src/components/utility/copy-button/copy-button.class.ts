@@ -52,6 +52,7 @@ export type {
   LyraClipboardWriteSuccess,
   LyraCopyErrorReason,
 } from '../../../internal/clipboard.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 export type { PlaceStrategy };
 
 /** When the copy button's tooltip is available. */
@@ -518,6 +519,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** Activates the native button, matching the host focus/blur forwarding contract. */
   override click(): void {
+    if (deferClick(this)) return;
     this.activeTrigger()?.click();
   }
 

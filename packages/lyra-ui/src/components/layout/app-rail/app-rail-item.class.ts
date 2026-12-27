@@ -46,6 +46,7 @@ import { styles } from './app-rail-item.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailItemToggle } from '../../../internal/default-strings/layout.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraAppRailItemToggleDetail {
@@ -786,7 +787,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   /** Activates the internal link or button. Disabled items remain inert. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     this.renderRoot
       ?.querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
       ?.click();

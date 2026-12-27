@@ -38,6 +38,7 @@ import {
 } from '../../../internal/menu-shared.js';
 import { styles } from './menu-item.styles.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 
 export type MenuItemType = 'normal' | 'checkbox' | 'radio';
 export type MenuItemVariant = Extract<LyraVariant, 'neutral' | 'danger'>;
@@ -640,7 +641,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  row's native click event path and its normal, checkbox, radio, and submenu branches. Disabled
    *  and loading items remain inert. */
   override click(): void {
-    if (this.interactionDisabled) return;
+    if (this.interactionDisabled || deferClick(this)) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="base"]')?.click();
   }
 

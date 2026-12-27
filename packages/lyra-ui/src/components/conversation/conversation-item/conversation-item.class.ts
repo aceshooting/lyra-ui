@@ -27,6 +27,7 @@ import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rename, LYRA_DEFAULT_untitledConversation } from '../../../internal/default-strings/conversation.generated.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface ConversationItemRenameDetail {
@@ -359,7 +360,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   /** Activates the selectable row when enabled, matching a native button host. */
   override click(): void {
-    if (this.disabled) return;
+    if (this.disabled || deferClick(this)) return;
     if (this.renaming) this.labelInput?.click();
     else
       (
