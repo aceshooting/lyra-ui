@@ -104,6 +104,7 @@ export const SearchResultReveal: Story = {
   render: () => html`<lr-av-player
     src=${pulseAudio(SEARCH_CUES.length)}
     mime-type="audio/wav"
+    preload="auto"
     name="Long searchable transcript"
     .cues=${SEARCH_CUES}
   ></lr-av-player>`,
