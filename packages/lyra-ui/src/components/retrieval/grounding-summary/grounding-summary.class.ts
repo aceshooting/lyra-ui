@@ -548,6 +548,12 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     this.focusRepair = this.hasUpdated ? this.captureGroundingFocus() : undefined;
+    // A claim that is no longer shown is not selected when a later assessment uses its ID again.
+    if (
+      this.selectedClaimId &&
+      (changed.has('assessment') || changed.has('withoutClaims')) &&
+      (this.withoutClaims || !this.normalizedAssessment?.claims.some(({ id }) => id === this.selectedClaimId))
+    ) this.selectedClaimId = '';
   }
 
   private hasLazyChildrenRendered = false;

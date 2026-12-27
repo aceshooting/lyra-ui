@@ -34,7 +34,7 @@
 - `lr-knowledge-base`: a click on the actions of a row opens the menu also when its code is still loading, and a failed download is announced.
 - `lr-rag-answer`: when the focused citation or source disappears, keyboard focus moves to the same citation in the grounding summary, to its neighbor, or to the answer.
 - `lr-claim-evidence`: a claim shows its first 20 citations, the selected claim its first 500, with a note when it has more.
-- `lr-grounding-summary`: the claim activated last is marked as selected and shows all its citations and quotes, up to 500, instead of the first 20.
+- `lr-grounding-summary`: the claim activated last is marked as selected and shows all its citations and quotes, up to 500, instead of the first 20. It is no longer selected once it is not shown any more.
 - `lr-source-picker` and `lr-ingestion-queue`: color tokens set with `::part()` apply again.
 - Retrieval components: a `label` that holds only spaces keeps the default name.
 - `lr-graph` with `layout="layered"`: a free node is never placed on a fixed node whose coordinate is close to the largest safe integer. The layout refuses a coordinate that leaves no room, as it does for larger ones.

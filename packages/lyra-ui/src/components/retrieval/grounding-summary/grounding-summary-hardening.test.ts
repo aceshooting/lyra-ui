@@ -179,3 +179,54 @@ it('shows every citation quote of the claim activated last', async () => {
     expect(triggers.map((trigger) => trigger.getAttribute('aria-pressed'))).to.deep.equal(index ? ['false', 'true'] : ['true', 'false']);
   }
 });
+
+it('forgets the selected claim once it is no longer shown, and keeps it through new data and a move', async () => {
+  const citations: Citation[] = Array.from({ length: 21 }, (_, index) => ({ id: `c${index}`, quote: `Quote ${index}` }));
+  const assess = (...ids: string[]) => ({
+    supportedClaims: ids.length, unsupportedClaims: 0, coverage: 1, warnings: [],
+    claims: ids.map((id) => ({ id, text: id, status: 'supported' as const, citationIds: citations.map((citation) => citation.id) })),
+  });
+  const el = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary .citations=${citations} .assessment=${assess('a', 'b')}></lr-grounding-summary>`);
+  const pressed = async () => {
+    await el.updateComplete;
+    const claims = el.shadowRoot!.querySelector('lr-claim-evidence');
+    await claims?.updateComplete;
+    return [...(claims?.shadowRoot!.querySelectorAll('[part="claim-trigger"]') ?? [])].map((trigger) => trigger.getAttribute('aria-pressed'));
+  };
+  const select = async () => {
+    await pressed();
+    const claims = el.shadowRoot!.querySelector('lr-claim-evidence')!;
+    if (claims.selectedClaimId !== 'a') claims.shadowRoot!.querySelector<HTMLButtonElement>('[part="claim-trigger"]')!.click();
+    expect((await pressed())[0]).to.equal('true');
+  };
+
+  await select();
+  el.assessment = assess('b', 'a');
+  expect(await pressed(), 'the same claim in new data').to.deep.equal(['false', 'true']);
+  const parent = el.parentElement!;
+  el.remove();
+  await Promise.resolve();
+  parent.append(el);
+  expect(await pressed(), 'after a move').to.deep.equal(['false', 'true']);
+
+  for (const [label, hide] of [
+    ['cleared', () => { el.assessment = null; }],
+    ['replaced', () => { el.assessment = assess('x', 'y'); }],
+    ['hidden', () => { el.withoutClaims = true; }],
+  ] as const) {
+    el.assessment = assess('a', 'b');
+    await select();
+    hide();
+    await pressed();
+    el.withoutClaims = false;
+    el.assessment = assess('a', 'c');
+    expect(await pressed(), label).to.deep.equal(['false', 'false']);
+  }
+
+  // A listener that replaces the data during the event leaves nothing selected.
+  el.addEventListener('lr-claim-select', () => { el.assessment = assess('x'); }, { once: true });
+  el.shadowRoot!.querySelector('lr-claim-evidence')!.shadowRoot!.querySelector<HTMLButtonElement>('[part="claim-trigger"]')!.click();
+  await pressed();
+  el.assessment = assess('a', 'b');
+  expect(await pressed(), 'replaced by a listener').to.deep.equal(['false', 'false']);
+});
