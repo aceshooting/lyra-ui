@@ -254,6 +254,7 @@ describe('TableViewerController', () => {
   it('resets search on a source change and emits the reset once after the update', async () => {
     const { table, events, scheduled } = await setup();
     await table.runSearch('ada', true, scan);
+    table.willUpdate(new Map(), [], null, false); // the update of the search; the source comes later
     events.length = 0;
     table.willUpdate(new Map([['src', '']]), [], null, false);
     expect(table.search.query).to.equal('');

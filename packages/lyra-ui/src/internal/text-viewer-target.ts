@@ -66,6 +66,8 @@ declare class TextViewerTargetHooks extends DocumentAnchorTargetHooks {
   protected textScopeBuildCount(): number;
   protected textQuoteScanCount(): number;
   protected highlightPaintedRangeCount(): number;
+  /** @internal The `anchorMark()` of a search whose viewer waits before it calls `super.search()`. */
+  protected searchMark?: number | undefined;
 }
 
 export type { TextViewerTargetHooks };
@@ -148,6 +150,8 @@ export function TextViewerTarget(
     private readonly disconnectWaiters = new Set<() => void>();
     /** Bumped by every `search()` and `clearSearch()`; a waiting search publishes only while connected and current. */
     private searchRequest = 0;
+    /** The `anchorMark()` of a search whose viewer had to wait before it could search here. */
+    protected searchMark?: number | undefined;
 
     /** Viewer-specific hook for the rendered document region. */
     protected textContentRoot(): Element | null {
@@ -338,7 +342,7 @@ export function TextViewerTarget(
       if (!root) return false;
       if (anchor.kind === 'fragment') {
         const target = boundedFragmentTarget(root, anchor.id);
-        if (!target) return false;
+        if (!target || !this.claimForAnchor(this.anchorGeneration)) return false;
         target.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
         return true;
       }
@@ -349,7 +353,7 @@ export function TextViewerTarget(
       const index = this.cachedTextIndex(root);
       const match = index.resolve(anchor, index.createWorkBudget());
       const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
-      if (!range) return false;
+      if (!range || !this.claimForAnchor(this.anchorGeneration)) return false;
       const target = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
         ? range.commonAncestorContainer as Element
         : range.commonAncestorContainer.parentElement;
@@ -363,6 +367,8 @@ export function TextViewerTarget(
      * value is only a lower bound because a corpus, query, match, or work ceiling was reached. */
     async search(query: string): Promise<number> {
       const request = ++this.searchRequest;
+      const mark = this.searchMark ?? this.anchorMark();
+      this.searchMark = undefined;
       this.searchQuery = query;
       this.searchActiveIndex = -1;
       this.searchMatches = emptyTextQuoteMatches();
@@ -382,13 +388,14 @@ export function TextViewerTarget(
         activeIndex: this.searchActiveIndex,
       });
       if (!this.isConnected || request !== this.searchRequest) return 0;
-      await this.scrollSearchMatch();
+      await this.scrollSearchMatch(mark);
       return this.isConnected && request === this.searchRequest ? matchCount : 0;
     }
 
     /** Moves the active match to the next retained match, wrapping at the end, and scrolls it
      *  into view. Resolves `false` when there is no match. */
     async searchNext(): Promise<boolean> {
+      const mark = this.anchorMark();
       const recomputed = this.recomputeSearchSynchronouslyIfStale();
       if (!this.searchMatches.length) {
         if (recomputed) this.emitSearchChange();
@@ -397,13 +404,14 @@ export function TextViewerTarget(
       this.searchActiveIndex = (this.searchActiveIndex + 1) % this.searchMatches.length;
       this.paintRanges();
       this.emitSearchChange();
-      await this.scrollSearchMatch();
+      await this.scrollSearchMatch(mark);
       return true;
     }
 
     /** Moves the active match to the previous retained match, wrapping at the start, and
      *  scrolls it into view. Resolves `false` when there is no match. */
     async searchPrevious(): Promise<boolean> {
+      const mark = this.anchorMark();
       const recomputed = this.recomputeSearchSynchronouslyIfStale();
       if (!this.searchMatches.length) {
         if (recomputed) this.emitSearchChange();
@@ -412,7 +420,7 @@ export function TextViewerTarget(
       this.searchActiveIndex = (this.searchActiveIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
       this.paintRanges();
       this.emitSearchChange();
-      await this.scrollSearchMatch();
+      await this.scrollSearchMatch(mark);
       return true;
     }
 
@@ -487,9 +495,9 @@ export function TextViewerTarget(
       });
     }
 
-    private async scrollSearchMatch(): Promise<void> {
+    private async scrollSearchMatch(mark: number): Promise<void> {
       const range = this.activeSearchRange();
-      if (!range) return;
+      if (!range || !this.claimFromAnchors(mark)) return;
       const target = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
         ? range.commonAncestorContainer as Element
         : range.commonAncestorContainer.parentElement;

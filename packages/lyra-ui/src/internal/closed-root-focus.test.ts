@@ -214,6 +214,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     (el as unknown as { openSignatureDialog(page: number, rect: readonly number[]): void }).openSignatureDialog(1, [10, 10, 60, 30]);
     await settle(el);
     await press('Escape');
+    // wait-reason: the focus returns once the closing animation has ended
     await new Promise((resolve) => setTimeout(resolve, 500));
     return el;
   }],
@@ -243,6 +244,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     el.open = true;
     await settle(el);
     await press('Escape');
+    // wait-reason: the focus returns once the closing animation has ended
     await new Promise((resolve) => setTimeout(resolve, 500));
     return el;
   }],
@@ -252,6 +254,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     el.open = true;
     await settle(el);
     await press('Escape');
+    // wait-reason: the focus returns once the closing animation has ended
     await new Promise((resolve) => setTimeout(resolve, 500));
     return el;
   }],
@@ -319,6 +322,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     el.showAt({ x: 20, y: 20, contextElement: row });
     await settle(el);
     await press('Escape');
+    // wait-reason: the focus returns once the closing animation has ended
     await new Promise((resolve) => setTimeout(resolve, 500));
     return el;
   }],
@@ -389,6 +393,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     const el = await place(page, 'lr-navigation-menu', '<lr-navigation-menu><lr-navigation-menu-item id="x-products">Products<a slot="panel" id="x-link" href="#a">A</a></lr-navigation-menu-item></lr-navigation-menu>');
     part(el.querySelector('#x-products')!, '[part~="base"]').click();
     await settle(el);
+    // wait-reason: the link can take the focus once the panel has opened
     await new Promise((resolve) => setTimeout(resolve, 300));
     el.querySelector<HTMLElement>('#x-link')!.focus();
     await press('Escape');
@@ -478,7 +483,7 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
   }],
   'lr-tree keeps the focused row when the list grows': ['a-1', async ({ mount }) => {
     const data = [{ id: 'a', label: 'A', expanded: true, children: ['a-0', 'a-1'].map((id) => ({ id, label: id })) }];
-    const el = await mount('lr-tree', { data }, 'height:300px');
+    const el = await mount('lr-tree', { data, label: 'Files' }, 'height:300px');
     el.querySelector('lr-tree-item')!.childItems()[1]!.focus();
     await settle(el);
     el.data = [...data, ...Array.from({ length: 600 }, (_, index) => ({ id: `n${index}`, label: `${index}` }))];

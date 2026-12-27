@@ -67,6 +67,45 @@ export function supersededTabularInputs(
 /** Generation guard ensuring only the newest in-flight cell jump may mutate scroll/active state. */
 export class TabularJumpTracker {
   private generation = 0;
+  private searches = 0;
+  private moving = 0;
+  /** The `anchorMark()` of the newest search or step, its place in the order among anchor jumps. */
+  mark = 0;
+  /** Set while a query runs again for new content; it keeps the place of the original search. */
+  replaying = false;
+
+  /** Starts a search or step: the jump of an older one ends, whether or not this one finds a match. */
+  beginSearch(mark: number): void {
+    this.searches += 1;
+    if (!this.replaying) this.mark = mark;
+    this.replaying = false; // a search that a listener starts now is a new one
+  }
+
+  /** New content loads: a jump that moved the old content no longer outranks the query that runs again. */
+  keepSearch(movedAnchor: number): void {
+    this.mark = Math.max(this.mark, movedAnchor);
+  }
+
+  /**
+   * Runs the jump of the newest search or step, unless a later anchor jump has `movedAnchor` already.
+   * `go` asks `claim` right before the table moves: content assigned in the same task replaces the
+   * match first, and must not cost an anchor its jump.
+   */
+  async moveForSearch(movedAnchor: number, claim: () => boolean, go: (wanted: () => boolean) => Promise<boolean>): Promise<boolean> {
+    if (movedAnchor > this.mark) return false;
+    const search = this.searches;
+    this.moving = search;
+    try {
+      return await go(() => search === this.searches && claim());
+    } finally {
+      if (this.moving === search) this.moving = 0;
+    }
+  }
+
+  /** Whether the anchor jump of `generation` has to wait for the jump of a search that is newer. */
+  precedes(generation: number): boolean {
+    return this.moving !== 0 && this.moving === this.searches && generation <= this.mark;
+  }
 
   begin(): number {
     this.generation += 1;
@@ -116,6 +155,15 @@ export interface TabularViewerHostElement extends HTMLElement {
   search(query: string): Promise<number>;
 }
 
+function replaySearch(host: Pick<TabularViewerHostElement, 'search'>, jump: TabularJumpTracker, query: string): Promise<number> {
+  jump.replaying = true;
+  try {
+    return host.search(query); // ranks and jumps before it returns
+  } finally {
+    jump.replaying = false;
+  }
+}
+
 /** Shared `TableViewerController` hooks adapter across tabular viewers. */
 export function createTabularViewerHooks<M>(
   host: TabularViewerHostElement,
@@ -127,7 +175,8 @@ export function createTabularViewerHooks<M>(
     locale(): string;
     schedule(callback: () => void, key?: string): void;
     load(limitsOnly?: boolean): Promise<void>;
-    jump(match: M): Promise<unknown>;
+    jump(match: M, current: () => boolean): Promise<unknown>;
+    tracker(): TabularJumpTracker;
     teardown(): void;
     ownInput(): unknown;
     ownInputKey: string;
@@ -142,7 +191,7 @@ export function createTabularViewerHooks<M>(
   schedule(callback: () => void, key?: string): void;
   load(limitsOnly?: boolean): Promise<void>;
   research(query: string): Promise<number>;
-  jump(match: M): Promise<unknown>;
+  jump(match: M, current: () => boolean): Promise<unknown>;
   teardown(): void;
   supersededInputs(): readonly string[];
 } {
@@ -156,7 +205,7 @@ export function createTabularViewerHooks<M>(
     schedule: options.schedule,
     load: options.load,
     // A re-search scheduled for a legacy document must not query a dataSource assigned since.
-    research: (query) => (host.dataSource === undefined ? host.search(query) : Promise.resolve(0)),
+    research: (query) => (host.dataSource === undefined ? replaySearch(host, options.tracker(), query) : Promise.resolve(0)),
     jump: options.jump,
     teardown: options.teardown,
     supersededInputs: () => supersededTabularInputs(host.dataSource, options.ownInput(), options.ownInputKey),
@@ -177,7 +226,7 @@ export interface TabularTableControllerLike {
 }
 
 export interface TabularSourceProviderLike {
-  revealAnchor(anchor: LyraAnchor): Promise<boolean>;
+  revealAnchor(anchor: LyraAnchor, wanted: () => boolean): Promise<boolean>;
   step(delta: 1 | -1): Promise<boolean>;
   clearSearch(): void;
 }
@@ -240,6 +289,7 @@ export async function runTabularViewerLoad<T extends object>(options: {
 /** Replays an active legacy search query after a remote tabular document finishes loading. */
 export async function replayTabularSearchAfterLoad(options: {
   host: Pick<TabularViewerHostElement, 'updateComplete' | 'search'>;
+  jump: TabularJumpTracker;
   table: Pick<TabularTableControllerLike, 'search'>;
   transport: ViewerSourceController;
   token: ViewerSourceToken;
@@ -253,7 +303,7 @@ export async function replayTabularSearchAfterLoad(options: {
     // An `lr-load` listener has already searched or cleared the new document: its action stands.
     if (revision !== options.table.search.revision) return true;
   }
-  await options.host.search(query);
+  await replaySearch(options.host, options.jump, query);
   return !options.transport.isStale(options.token);
 }
 
@@ -317,10 +367,12 @@ export async function applyTabularCellRangeAnchor(options: {
   anchor: LyraAnchor;
   dataSource: unknown;
   provider: Pick<TabularSourceProviderLike, 'revealAnchor'>;
+  /** Whether the jump may still move the table; asked right before it does. */
+  wanted: () => boolean;
   allowSheet?: boolean;
   onParsed(parsed: ParsedCellRange, sheet: string | undefined): Promise<boolean>;
 }): Promise<boolean> {
-  if (options.dataSource !== undefined) return options.provider.revealAnchor(options.anchor);
+  if (options.dataSource !== undefined) return options.provider.revealAnchor(options.anchor, options.wanted);
   const cellRange = readOwnCellRangeAnchor(options.anchor);
   if (!cellRange || (!options.allowSheet && cellRange.sheet)) return false;
   const parsed = parseCellRange(cellRange.range);

@@ -415,8 +415,12 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       locale: () => this.effectiveLocale,
       schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
       load: (limitsOnly) => this.load(limitsOnly),
-      // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
-      jump: (match) => { this.cancelPendingAnchor(); return this.jumpToCell(match.sheetIndex, match.row, match.col); },
+      jump: (match, current) => this.jump.moveForSearch(
+        this.movedAnchorGeneration,
+        () => current() && this.claimFromAnchors(this.jump.mark),
+        (wanted) => this.jumpToCell(match.sheetIndex, match.row, match.col, wanted),
+      ),
+      tracker: () => this.jump,
       // A genuine disconnect drops the grid (the query survives and re-runs after the reload).
       teardown: () => this.releaseDocument(),
       ownInput: () => this.input.value,
@@ -429,6 +433,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   private readonly provider = new TableViewerSourceController(this, this.table, {
     source: () => this.dataSource,
     cancelAnchor: () => this.cancelPendingAnchor(),
+    beginSearch: () => this.jump.beginSearch(this.anchorMark()),
+    claimForSearch: () => this.claimFromAnchors(this.jump.mark),
     workbook: true,
     // The active sheet's table renders inside its own panel, as on the in-memory path, so the
     // selected tab controls the panel that holds it.
@@ -508,6 +514,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   }
 
   private load(limitsOnly = false): Promise<void> {
+    this.jump.keepSearch(this.movedAnchorGeneration);
     return runTabularViewerLoad({
       dataSource: this.dataSource,
       src: this.src,
@@ -646,7 +653,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       await this.ensureLoadedChildDefinitions(sheets);
       if (this.transport.isStale(token)) return;
       this.fetchState = { kind: 'loaded', sheets };
-      await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token });
+      await replayTabularSearchAfterLoad({ host: this, jump: this.jump, table: this.table, transport: this.transport, token });
     }
   }
 
@@ -703,7 +710,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       kind: 'loaded',
       sheets: parsed.map(({ name, rows }) => buildSpreadsheetSheet(name, rows)),
     };
-    await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token });
+    await replayTabularSearchAfterLoad({ host: this, jump: this.jump, table: this.table, transport: this.transport, token });
   }
 
   // -- cell highlights -----------------------------------------------------------------------------
@@ -844,7 +851,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** Switches to `sheetIndex` (if needed) then scrolls raw-grid `(rawRow, col)` into view -- shared
    *  by `applyAnchor()` and every search navigation method, so both stay byte-identical in how a
    *  coordinate becomes a scroll. */
-  private jumpToCell(sheetIndex: number, rawRow: number, col: number): Promise<boolean> {
+  private jumpToCell(sheetIndex: number, rawRow: number, col: number, wanted = (): boolean => true): Promise<boolean> {
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return Promise.resolve(false);
     const { sheets } = loadedState;
@@ -855,7 +862,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       host: this,
       table: this.table,
       jump: this.jump,
-      isStateCurrent: () => this.fetchState === loadedState,
+      isStateCurrent: () => this.fetchState === loadedState && wanted(),
       bodyIndex: rawRow - 2,
       col,
       columnScope: sheet.name,
@@ -876,8 +883,12 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+    const generation = this.anchorGeneration;
+    if (this.jump.precedes(generation)) return Promise.resolve(false);
+    const wanted = (): boolean => this.claimForAnchor(generation);
     return applyTabularCellRangeAnchor({
       anchor,
+      wanted,
       dataSource: this.dataSource,
       provider: this.provider,
       allowSheet: true,
@@ -888,7 +899,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
           ? this.fetchState.sheets.findIndex((s) => s.name === sheetName)
           : this.activeSheetIndex;
         if (sheetIndex < 0) return Promise.resolve(false);
-        return this.jumpToCell(sheetIndex, parsed.startRow + 1, parsed.startCol);
+        return this.jumpToCell(sheetIndex, parsed.startRow + 1, parsed.startCol, wanted);
       },
     });
   }
@@ -902,6 +913,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
    *  `lr-search-change.detail.matchCountExact=false` identifies that return as a lower bound. */
   async search(query: string): Promise<number> {
     if (this.dataSource !== undefined) return this.provider.search(query);
+    this.jump.beginSearch(this.anchorMark());
     return this.table.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
       const { sheets } = this.fetchState as Extract<SpreadsheetState, { kind: 'loaded' }>;
       const formatters = localeCellFormatters(this.effectiveLocale);
@@ -919,12 +931,14 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** Advances to the next match, wrapping to the first after the last, switching sheets when the
    *  next match lives on a different one. Resolves `false` (no-op) when there are no matches. */
   searchNext(): Promise<boolean> {
+    this.jump.beginSearch(this.anchorMark());
     return stepTabularSearch(this.dataSource, this.provider, this.table, 1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first, switching sheets when the
    *  previous match lives on a different one. Resolves `false` (no-op) when there are no matches. */
   searchPrevious(): Promise<boolean> {
+    this.jump.beginSearch(this.anchorMark());
     return stepTabularSearch(this.dataSource, this.provider, this.table, -1);
   }
 

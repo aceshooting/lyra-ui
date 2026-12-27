@@ -325,7 +325,12 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       locale: () => this.effectiveLocale,
       schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
       load: (limitsOnly) => this.load(limitsOnly),
-      jump: (match) => this.jumpToCell(match.row, match.col),
+      jump: (match, current) => this.jump.moveForSearch(
+        this.movedAnchorGeneration,
+        () => current() && this.claimFromAnchors(this.jump.mark),
+        (wanted) => this.jumpToCell(match.row, match.col, wanted),
+      ),
+      tracker: () => this.jump,
       // A genuine disconnect drops the document; the query survives and runs again after the reload.
       teardown: () => this.releaseDocument(),
       ownInput: () => this.input.value,
@@ -337,6 +342,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   private readonly provider = new TableViewerSourceController(this, this.table, {
     source: () => this.dataSource,
     cancelAnchor: () => this.cancelPendingAnchor(),
+    beginSearch: () => this.jump.beginSearch(this.anchorMark()),
+    claimForSearch: () => this.claimFromAnchors(this.jump.mark),
     workbook: false,
     header: () => !this.withoutHeaderRow,
     columnLimit: () => this.limits.columns,
@@ -395,6 +402,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   }
 
   private load(limitsOnly = false): Promise<void> {
+    this.jump.keepSearch(this.movedAnchorGeneration);
     return runTabularViewerLoad({
       dataSource: this.dataSource,
       src: this.src,
@@ -433,7 +441,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const result = await parseDelimitedGridYielding(library, source, this.parseLimits, () => yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));
     if (this.transport.isStale(token)) return;
     this.fetchState = { kind: 'loaded', rows: result.data };
-    if (!(await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token, awaitRender: true }))) return;
+    if (!(await replayTabularSearchAfterLoad({ host: this, jump: this.jump, table: this.table, transport: this.transport, token, awaitRender: true }))) return;
     if (result.errors.length) {
       this.emit('lr-viewer-diagnostic', { diagnostic: createDelimitedParseDiagnostic(result.errors) });
     }
@@ -488,7 +496,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
 
   /** Scrolls raw-grid `(rawRow, col)` into view -- shared by `applyAnchor()` and every search
    *  navigation method, so both stay byte-identical in how a coordinate becomes a scroll. */
-  private jumpToCell(rawRow: number, col: number): Promise<boolean> {
+  private jumpToCell(rawRow: number, col: number, wanted = (): boolean => true): Promise<boolean> {
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return Promise.resolve(false);
     const { rows } = loadedState;
@@ -498,7 +506,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       host: this,
       table: this.table,
       jump: this.jump,
-      isStateCurrent: () => this.fetchState === loadedState,
+      isStateCurrent: () => this.fetchState === loadedState && wanted(),
       bodyIndex: rawRow - 1 - headerOffset(!this.withoutHeaderRow),
       col,
       columnScope: loadedState,
@@ -513,11 +521,15 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+    const generation = this.anchorGeneration;
+    if (this.jump.precedes(generation)) return Promise.resolve(false);
+    const wanted = (): boolean => this.claimForAnchor(generation);
     return applyTabularCellRangeAnchor({
       anchor,
+      wanted,
       dataSource: this.dataSource,
       provider: this.provider,
-      onParsed: (parsed) => this.jumpToCell(parsed.startRow + 1, parsed.startCol),
+      onParsed: (parsed) => this.jumpToCell(parsed.startRow + 1, parsed.startCol, wanted),
     });
   }
 
@@ -530,6 +542,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
    *  `lr-search-change.detail.matchCountExact=false` identifies that return as a lower bound. */
   async search(query: string): Promise<number> {
     if (this.dataSource !== undefined) return this.provider.search(query);
+    this.jump.beginSearch(this.anchorMark());
     return this.table.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
       const { rows } = this.fetchState as Extract<CsvState, { kind: 'loaded' }>;
       for (let r = 0; r < rows.length; r++) {
@@ -543,12 +556,14 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   /** Advances to the next match, wrapping to the first after the last. Resolves `false` (no-op)
    *  when there are no matches. */
   searchNext(): Promise<boolean> {
+    this.jump.beginSearch(this.anchorMark());
     return stepTabularSearch(this.dataSource, this.provider, this.table, 1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
   searchPrevious(): Promise<boolean> {
+    this.jump.beginSearch(this.anchorMark());
     return stepTabularSearch(this.dataSource, this.provider, this.table, -1);
   }
 

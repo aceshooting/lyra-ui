@@ -71,3 +71,57 @@ export class NavigationIntent<D extends object> {
     };
   }
 }
+
+/** Ranks the jumps of a viewer among its other requests; an assigned `anchor` counts from its assignment. */
+export class AnchorIntent<A> {
+  /** The latest jump, where an `anchor` set to `null` counts as one too. */
+  request?: NavigationRequest;
+  #noted: A | null = null;
+  #assigned = false;
+  #busy = false;
+
+  constructor(
+    private readonly navigation: () => NavigationIntent<object>,
+    private readonly anchor: () => A | null,
+    private readonly retire: () => void,
+  ) {}
+
+  /** Runs `first`, which takes in the other assigned properties, then ranks a new `anchor`; true for one. */
+  takeIn(first: () => void): boolean {
+    if (this.#busy) return false; // `first` begins requests, which look here again
+    this.#busy = true;
+    try {
+      first();
+      const anchor = this.anchor();
+      if (anchor === this.#noted) return false;
+      this.#noted = anchor;
+      this.begin();
+      return (this.#assigned = true);
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  /** Starts a jump, which ends the one before it whether or not it finds its target. */
+  begin(): NavigationRequest {
+    const request = this.navigation().begin(this.retire);
+    this.request?.withdraw();
+    return (this.request = request);
+  }
+
+  /** The jump of an `anchor` that its update applies now, else a new one. */
+  jump(applying: boolean): NavigationRequest {
+    const request = applying && this.#assigned && this.request ? this.request : this.begin();
+    this.#assigned = false;
+    return request;
+  }
+
+  /** Ends the latest jump, also an assigned one. */
+  end(): void {
+    this.request?.withdraw();
+    this.#assigned = false;
+  }
+
+  /** The update is over, and with it every assignment it applied. */
+  settle(): void { this.#assigned = false; }
+}

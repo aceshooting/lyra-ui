@@ -115,6 +115,7 @@ describe('tabular-viewer-host helpers', () => {
         schedule: () => {},
         load: async () => {},
         jump: async () => true,
+        tracker: () => new TabularJumpTracker(),
         teardown: () => {},
         ownInput: () => ownInput,
         ownInputKey: 'rows',
@@ -184,30 +185,35 @@ describe('tabular-viewer-host helpers', () => {
 
       // Anchor dispatch: provider delegation, malformed anchors, disallowed sheet, valid sheet/range.
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'cell-range', range: 'A1' },
         dataSource: {},
         provider,
         onParsed: async () => false,
       })).to.equal(true);
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: null as unknown as { kind: 'cell-range'; range: string },
         dataSource: undefined,
         provider,
         onParsed: async () => true,
       })).to.equal(false);
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'page', page: 1 } as unknown as { kind: 'cell-range'; range: string },
         dataSource: undefined,
         provider,
         onParsed: async () => true,
       })).to.equal(false);
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'cell-range', range: 123 as unknown as string },
         dataSource: undefined,
         provider,
         onParsed: async () => true,
       })).to.equal(false);
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'cell-range', range: 'A1', sheet: 'S1' },
         dataSource: undefined,
         provider,
@@ -215,6 +221,7 @@ describe('tabular-viewer-host helpers', () => {
         onParsed: async () => true,
       })).to.equal(false);
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'cell-range', range: 'not-a-range' },
         dataSource: undefined,
         provider,
@@ -222,6 +229,7 @@ describe('tabular-viewer-host helpers', () => {
       })).to.equal(false);
       let seenSheet: string | undefined;
       expect(await applyTabularCellRangeAnchor({
+        wanted: () => true,
         anchor: { kind: 'cell-range', range: 'B3', sheet: 'Data' },
         dataSource: undefined,
         provider,
@@ -391,6 +399,7 @@ describe('tabular-viewer-host helpers', () => {
       search: async (q: string) => { replayed.push(q); return 1; },
     };
     expect(await replayTabularSearchAfterLoad({
+      jump: new TabularJumpTracker(),
       host: replayHost,
       table: fakeTable,
       transport: replayTransport,
@@ -398,6 +407,7 @@ describe('tabular-viewer-host helpers', () => {
     })).to.equal(true);
     fakeTable.search.query = 'needle';
     expect(await replayTabularSearchAfterLoad({
+      jump: new TabularJumpTracker(),
       host: replayHost,
       table: fakeTable,
       transport: replayTransport,
@@ -407,6 +417,7 @@ describe('tabular-viewer-host helpers', () => {
     expect(replayed).to.deep.equal(['needle']);
     // A search or clear that a listener makes while the render settles is newer than the replay.
     const superseded = replayTabularSearchAfterLoad({
+      jump: new TabularJumpTracker(),
       host: replayHost,
       table: fakeTable,
       transport: replayTransport,
@@ -418,6 +429,7 @@ describe('tabular-viewer-host helpers', () => {
     expect(replayed).to.deep.equal(['needle']);
     stale = true;
     expect(await replayTabularSearchAfterLoad({
+      jump: new TabularJumpTracker(),
       host: replayHost,
       table: fakeTable,
       transport: replayTransport,

@@ -61,7 +61,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { onScrollInput } from '../../../internal/scroll-input.js';
-import { NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
+import { AnchorIntent, NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
 import { PptxSlideDriver } from './pptx-slide-driver.js';
 import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -528,7 +528,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     // A `src`/`data` assigned in this task has retired the mounted deck before its teardown runs.
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer) return false;
-    const request = this.anchorRequest ??= this.navigation.begin();
+    const request = this.anchors.request ?? this.anchors.begin();
     if (anchor.kind === 'page') {
       const index = anchor.page - 1;
       if (!Number.isInteger(anchor.page) || index < 0 || index >= this.slideCount) return false;
@@ -540,7 +540,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       if (slideIndex >= 0 && slideIndex !== this.currentSlideIndex) {
         if (!await this.navigateToSlide(slideIndex, request) || !this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
-        if (!request.current) return false;
+        if (!request.current) return false; // also after a newer jump or a cleared anchor
       }
     }
     return await this.applyMountedAnchor(anchor, viewer, request) && this.isCurrentViewer(viewer);
@@ -689,8 +689,9 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       || (this.data == null && changed.has('src') && changed.get('src'))
     ) this.cancelPendingAnchor();
     // A page the application assigns is newer than a pending jump; an anchor assigned with it stays.
-    this.noteAssignedPage();
+    this.takeInAssignments();
     super.willUpdate(changed);
+    this.anchors.settle();
     this.focusedPagerPart = captureFocusedButtonPart(this);
     if (changed.has('zoom')) this.zoom = finiteRange(this.zoom, 1, MIN_PPTX_ZOOM, MAX_PPTX_ZOOM);
     if (changed.has('data') || (this.data == null && changed.has('src'))) {
@@ -844,8 +845,23 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   }
 
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.anchorRequest = this.navigation.begin(() => this.cancelPendingAnchor());
+    this.anchors.jump(this.anchorAssignment === undefined);
     return super.scrollToAnchor(target);
+  }
+
+  protected override replaceAnchor(): void {
+    this.anchors.end();
+    super.replaceAnchor();
+  }
+
+  private readonly anchors = new AnchorIntent<LyraAnchor | string>(
+    () => this.navigation, () => this.anchor, () => this.replaceAnchor(),
+  );
+
+  /** Ranks what the application assigned since the last look; an anchor comes after a page. */
+  private takeInAssignments(): void {
+    // A page that was taken in just now does not replace the anchor assigned with it.
+    if (this.anchors.takeIn(() => this.noteAssignedPage())) this.anchorAssignment = 'waiting';
   }
 
   /** The last `page` this viewer set itself or has taken in from the application. */
@@ -878,12 +894,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   /** Orders the page property, methods, controls, jumps, searches and the reader's scrolling. */
   private readonly navigation = new NavigationIntent<PptxViewerAdapter>(
-    () => this.currentViewer(), () => this.noteAssignedPage(),
+    () => this.currentViewer(), () => this.takeInAssignments(),
   );
   private readonly slides = new PptxSlideDriver(
     (viewer) => this.isCurrentViewer(viewer), () => this.slideScrollOptions(),
   );
-  private anchorRequest?: NavigationRequest;
   /** Whether the reader has used a scroll input since this viewer last asked for a slide. */
   private scrollInput = false;
 
@@ -1226,7 +1241,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   private commitSlide(index: number): void {
     if (!this.isValidSlideIndex(index)) return;
-    this.noteAssignedPage(); // a page assigned in this task is still requested below
+    this.takeInAssignments(); // a page assigned in this task is still requested below
     const changed = index !== this.currentSlideIndex;
     // A requested `page` already equals the target, so updated() sees no page change to announce.
     const requested = changed && this.page === index + 1;

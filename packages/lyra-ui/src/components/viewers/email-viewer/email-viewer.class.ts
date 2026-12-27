@@ -545,6 +545,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     // A non-string query is an empty search, as the shared text search treats it.
     query = typeof query === 'string' ? query : '';
     const generation = ++this.quoteSearchGeneration;
+    this.searchMark = this.anchorMark();
     const fetchState = this.fetchState;
     // Revealing a quote awaits an update; a newer search, clearSearch(), a new message or a
     // disconnect in the meantime supersedes this one.

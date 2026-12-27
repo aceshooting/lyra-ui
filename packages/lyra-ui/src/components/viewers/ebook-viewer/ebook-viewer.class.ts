@@ -45,6 +45,7 @@ import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
+import { AnchorIntent, NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget, VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
 import { boundedSelectionRects, boundedSelectionText } from '../../../internal/text-selection.js';
 import {
@@ -295,7 +296,17 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** CFI most recently assigned by a peer `relocated` callback. Tracking the value rather than a
    * boolean lets a controlled consumer replace `location` synchronously from
    * `lr-location-change`: only the peer's exact CFI is suppressed as a display loop. */
-  private relocatedLocation?: string;
+  private notedLocation = '';
+  private assignedLocation?: { readonly request: NavigationRequest; readonly location: string };
+  /** This viewer's own display call whose relocation is still due. */
+  private expectedRelocation?: object;
+  /** Orders the location property, chapter buttons, jumps, searches and moves inside the book. */
+  private readonly navigation = new NavigationIntent<SafeEpubBook>(
+    () => (this.isConnected ? this.currentBook() : undefined), () => this.takeInAssignments(),
+  );
+  private readonly anchors = new AnchorIntent<LyraAnchor | string>(
+    () => this.navigation, () => this.anchor, () => this.replaceAnchor(),
+  );
   private paintedHighlightCfis: string[] = [];
   private searchAnnotationCfi?: string;
   private activatingLink = false;
@@ -337,10 +348,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.emitSearchChange();
     }
     if (changed.has('location')) {
-      const fromRelocated = this.relocatedLocation === this.location;
-      this.relocatedLocation = undefined;
+      const assigned = this.assignedLocation;
+      this.assignedLocation = undefined;
       // A location assigned with a new `src` belongs to the next book, which displays it on open.
-      if (!fromRelocated && !changed.has('src') && this.rendition && this.location) this.displayLocation(this.location);
+      if (assigned?.request.current) this.displayLocation(assigned.location, assigned.request);
     }
     if ((changed.has('highlights') || changed.has('activeHighlightId')) && this.rendition) {
       this.repaintAnnotations();
@@ -364,12 +375,13 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     // Replacing or clearing a book retires navigation aimed at it, including a retry loop that
     // would otherwise resolve against the next book. This runs before the inherited hook applies
     // a declarative anchor assigned in the same update, which must survive.
+    this.takeInAssignments();
     const previousSrc = changed.get('src');
     if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '') {
-      this.anchorOperationGeneration++;
       this.cancelPendingAnchor();
     }
     super.willUpdate(changed);
+    this.anchors.settle();
     // A location belongs to the book it was read from; one assigned with the new `src` stays.
     if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '' && !changed.has('location')) {
       this.location = '';
@@ -399,7 +411,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   override disconnectedCallback(): void {
     this.generation++;
-    this.anchorOperationGeneration++;
     this.sourceHost.disconnect();
     this.teardown();
     // Reset rather than leaving a stale "ready" state: without this, a
@@ -549,7 +560,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       registerPolicyPrefixedChapters(book, bookTargets, ownerView);
       book.getNavigation();
       const requestedLocation = this.location;
-      await rendition.display(requestedLocation || undefined);
+      await this.show(() => rendition.display(requestedLocation || undefined));
       if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
         this.releaseCandidate(book);
         candidateBook = undefined;
@@ -562,9 +573,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         const start = inheritedDataValue(loc, 'start');
         const cfi = inheritedDataValue(start, 'cfi');
         const href = inheritedDataValue(start, 'href');
-        if (typeof cfi !== 'string' || cfi.trim() === '' || cfi === this.location) return;
-        this.relocatedLocation = cfi;
-        this.location = cfi;
+        if (typeof cfi !== 'string' || cfi.trim() === '') return;
+        const own = this.expectedRelocation !== undefined;
+        this.expectedRelocation = undefined;
+        if (cfi === this.location) return;
+        this.takeInAssignments(); // one assigned in this task is still displayed after the update
+        // Moving inside the book, such as through one of its own links, is the reader's choice.
+        if (!own) this.navigation.begin().claim();
+        this.location = this.notedLocation = cfi;
         this.emit('lr-location-change', { cfi, href: typeof href === 'string' ? href : '' });
         if (this.pendingNavigation === this.navigationToken) {
           this.pendingNavigation = undefined;
@@ -743,16 +759,51 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     return { rendition, generation: this.generation, ownerView };
   }
 
-  private displayLocation(location: string): void {
+  protected override cancelPendingAnchor(): void {
+    this.anchorOperationGeneration++;
+    super.cancelPendingAnchor();
+  }
+
+  protected override replaceAnchor(): void {
+    this.anchors.end();
+    super.replaceAnchor();
+  }
+
+  /** Ranks what the application assigned since the last look; an anchor comes after a location. */
+  private takeInAssignments(): void {
+    // A location that was taken in just now does not replace the anchor assigned with it.
+    if (this.anchors.takeIn(() => this.noteAssignedLocation())) this.anchorAssignment = 'waiting';
+  }
+
+  /** Takes in a `location` the application assigned: it retires jumps and searches that started earlier. */
+  private noteAssignedLocation(): void {
+    const { location } = this;
+    if (location === this.notedLocation) return;
+    this.notedLocation = location;
+    if (!location || !this.currentBook() || !this.rendition) return;
+    const request = this.navigation.begin();
+    if (request.claim()) this.assignedLocation = { request, location };
+  }
+
+  /** `request` is absent for the location a book opens at. */
+  private displayLocation(location: string, request?: NavigationRequest): void {
     const ctx = this.liveRenditionContext();
     if (!ctx) return;
     const { rendition, generation, ownerView } = ctx;
+    void this.show(() => rendition.display(location)).catch((error: unknown) => {
+      // A late failure of a superseded request says nothing about the place that is shown.
+      if (!request || request.newest) this.reportRenditionFailure(error, rendition, generation, ownerView);
+    });
+  }
+
+  /** Runs a display call of this viewer; the next relocation is its answer, unless it fails. */
+  private async show(display: () => unknown): Promise<void> {
+    const call = (this.expectedRelocation = {});
     try {
-      void Promise.resolve(rendition.display(location)).catch((error: unknown) => {
-        this.reportRenditionFailure(error, rendition, generation, ownerView);
-      });
+      await display();
     } catch (error) {
-      this.reportRenditionFailure(error, rendition, generation, ownerView);
+      if (this.expectedRelocation === call) this.expectedRelocation = undefined;
+      throw error;
     }
   }
 
@@ -781,6 +832,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const ctx = this.liveRenditionContext();
     if (!ctx) return;
     const { rendition, generation, ownerView } = ctx;
+    const request = this.navigation.begin();
+    request.claim();
     const token = ++this.navigationToken;
     this.pendingNavigation = token;
     // A navigation that settles without relocating (already at the edge) must not leave the
@@ -788,15 +841,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const settle = (): void => {
       if (this.pendingNavigation === token) this.pendingNavigation = undefined;
     };
-    try {
-      const task = action === 'previous' ? rendition.prev() : rendition.next();
-      void Promise.resolve(task).catch((error: unknown) => {
-        this.reportRenditionFailure(error, rendition, generation, ownerView);
-      }).finally(settle);
-    } catch (error) {
-      settle();
-      this.reportRenditionFailure(error, rendition, generation, ownerView);
-    }
+    void this.show(() => (action === 'previous' ? rendition.prev() : rendition.next())).catch((error: unknown) => {
+      if (request.newest) this.reportRenditionFailure(error, rendition, generation, ownerView);
+    }).finally(settle);
   }
 
   private previous = (): void => { this.runRenditionNavigation('previous'); };
@@ -831,6 +878,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   override async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
     const operation = ++this.anchorOperationGeneration;
+    const request = this.anchors.jump(this.anchorAssignment === undefined);
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     const book = this.book;
@@ -857,6 +905,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         : { generation, book, rendition };
       if (
         operation !== this.anchorOperationGeneration
+        || !request.newest
         || !ownerView
         || !this.isCurrentLoad(attempt.generation, ownerView)
         || this.book !== attempt.book
@@ -876,9 +925,11 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!this.isConnected || !rendition || !ownerView) return false;
+    const request = this.anchors.request ?? this.anchors.begin();
     this.anchorAttempt = { operation, generation, book, rendition };
     if (anchor.kind === 'cfi') {
-      await rendition.display(anchor.cfi);
+      if (!request.claim()) return false;
+      await this.show(() => rendition.display(anchor.cfi));
       return operation === this.anchorOperationGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
@@ -894,7 +945,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         || this.currentBook() !== book
       )
         return false;
-      await rendition.display(cfi);
+      if (!request.claim()) return false;
+      await this.show(() => rendition.display(cfi));
       return operation === this.anchorOperationGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
@@ -1062,6 +1114,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
    *  items and 4,000,000 result code units are inspected and 10,000 matches retained.
    *  `lr-search-change.detail.matchCountExact=false` identifies a ceiling-truncated return. */
   async search(query: string): Promise<number> {
+    const request = this.navigation.begin();
     const generation = ++this.searchGeneration;
     const ownerView = this.ownerDocument.defaultView;
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
@@ -1090,6 +1143,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const spine = projectSpineItems(book);
     if (!spine.exact) matchCountExact = false;
     for (const item of spine.items) {
+      if (!request.owned) return 0;
       if (
         generation !== this.searchGeneration
         || this.ownerDocument.defaultView !== ownerView
@@ -1104,6 +1158,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       try {
         await awaitPeerResult(item.load(book.load));
         loaded = true;
+        if (!request.owned) return 0;
         if (
           generation !== this.searchGeneration
           || this.ownerDocument.defaultView !== ownerView
@@ -1113,6 +1168,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
           return this.searchMatches.length;
         const { value: rawResults } = await awaitPeerResult(item.find(query.trim()));
         const results = projectFindResults(rawResults, work);
+        if (!request.owned) return 0;
         if (
           generation !== this.searchGeneration
           || this.ownerDocument.defaultView !== ownerView
@@ -1148,6 +1204,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       }
       if (matchCeilingExceeded) break;
     }
+    if (!request.owned) return 0;
     if (
       generation !== this.searchGeneration
       || this.ownerDocument.defaultView !== ownerView
@@ -1159,7 +1216,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.searchMatchCountExact = matchCountExact;
     this.searchActiveIndex = matches.length > 0 ? 0 : -1;
     this.emitSearchChange();
-    if (this.searchActiveIndex >= 0) await this.showSearchMatch(this.searchActiveIndex, generation, ownerView);
+    if (this.searchActiveIndex >= 0) await this.showSearchMatch(this.searchActiveIndex, generation, ownerView, request);
     return matches.length;
   }
 
@@ -1167,20 +1224,22 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
    *  when there are no matches. */
   async searchNext(): Promise<boolean> {
     if (!this.isConnected || !this.currentBook() || !this.searchMatches.length) return false;
+    const request = this.navigation.begin();
     const generation = ++this.searchGeneration;
     this.searchActiveIndex = (this.searchActiveIndex + 1) % this.searchMatches.length;
     this.emitSearchChange();
-    return this.showSearchMatch(this.searchActiveIndex, generation);
+    return this.showSearchMatch(this.searchActiveIndex, generation, undefined, request);
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchPrevious(): Promise<boolean> {
     if (!this.isConnected || !this.currentBook() || !this.searchMatches.length) return false;
+    const request = this.navigation.begin();
     const generation = ++this.searchGeneration;
     this.searchActiveIndex = (this.searchActiveIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
     this.emitSearchChange();
-    return this.showSearchMatch(this.searchActiveIndex, generation);
+    return this.showSearchMatch(this.searchActiveIndex, generation, undefined, request);
   }
 
   /** Clears the query, matches, and any painted search annotation, and resets `lr-search-change`
@@ -1215,6 +1274,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     index: number,
     generation = this.searchGeneration,
     ownerView = this.ownerDocument.defaultView,
+    request = this.navigation.begin(),
   ): Promise<boolean> {
     const match = this.searchMatches[index];
     const rendition = this.rendition;
@@ -1227,11 +1287,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       || this.ownerDocument.defaultView !== ownerView
     ) return false;
     this.clearSearchAnnotation();
+    // The listener of the search event may have chosen another place, which is newer than this search.
+    if (!request.claim()) return false;
     try {
-      await rendition.display(match.cfi);
+      await this.show(() => rendition.display(match.cfi));
     } catch (error) {
       if (
-        generation === this.searchGeneration
+        request.newest
+        && generation === this.searchGeneration
         && rendition === this.rendition
         && this.ownerDocument.defaultView === ownerView
       ) {
@@ -1240,7 +1303,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       return false;
     }
     if (
-      generation !== this.searchGeneration
+      !request.current
+      || generation !== this.searchGeneration
       || rendition !== this.rendition
       || this.searchMatches[index] !== match
       || !this.isConnected

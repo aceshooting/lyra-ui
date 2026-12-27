@@ -52,6 +52,18 @@ declare class DocumentAnchorTargetHooks {
   protected anchorTimeoutMs: number;
   /** @internal Counts requests; one that waited must not scroll once this has moved on. */
   protected anchorGeneration: number;
+  /** @internal An `anchor` assignment that waits for its update, or that a newer request replaced. */
+  protected anchorAssignment: 'waiting' | 'replaced' | undefined;
+  /** @internal The generation of the last jump that moved the viewer. */
+  protected movedAnchorGeneration: number;
+  /** @internal The place in the order of requests of a search or step that starts now. */
+  protected anchorMark(): number;
+  /** @internal Lets such a request move the viewer, unless a jump that started later already has. */
+  protected claimFromAnchors(mark: number): boolean;
+  /** @internal Whether the jump of `generation` may still move the viewer; it does so right after. */
+  protected claimForAnchor(generation: number): boolean;
+  /** @internal Ends every jump so far, also an assigned `anchor` that waits for its update. */
+  protected replaceAnchor(): void;
   protected applyAnchor(anchor: LyraAnchor): Promise<boolean>;
   protected computeSelectionAnchor(range: Range, text: string): LyraAnchor | null;
   protected performScrollToAnchor(target: LyraAnchor | string, generation?: number): Promise<boolean>;
@@ -156,6 +168,8 @@ export function DocumentAnchorTargetBase(
     @state() private anchorAnnouncementText = '';
 
     protected anchorGeneration = 0;
+    protected movedAnchorGeneration = 0;
+    protected anchorAssignment: 'waiting' | 'replaced' | undefined;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
     private anchorRetryResolve?: () => void;
@@ -164,9 +178,19 @@ export function DocumentAnchorTargetBase(
     // Mounted at connect: the live region must already exist before the first anchor result arrives.
     private readonly anchorAnnouncementSink = new AnnouncementSinkController(this, { eager: ['polite'] });
 
+    override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+      super.requestUpdate(...args);
+      if (args[0] !== 'anchor' || (this.anchor ?? null) === (args[1] ?? null)) return;
+      // The assignment that this one replaces keeps the place `anchorMark()` counted for it.
+      if (this.anchorAssignment === 'waiting') this.anchorGeneration++;
+      this.anchorAssignment = 'waiting';
+    }
+
     protected override willUpdate(changed: PropertyValues): void {
       super.willUpdate(changed);
-      if (changed.has('anchor')) {
+      const replaced = this.anchorAssignment === 'replaced';
+      this.anchorAssignment = undefined;
+      if (changed.has('anchor') && !replaced) {
         if (this.anchor != null) {
           // A per-viewer applyAnchor() may reject (a superseded page-text read, a rendition
           // failure). A caller of the public method can observe that, but this declarative path
@@ -202,8 +226,37 @@ export function DocumentAnchorTargetBase(
 
     /** @internal Cancels pending document navigation before a source replacement or refresh. */
     protected cancelPendingAnchor(): void {
+      // The request that replaced an assignment ends here too, so the assignment counts again.
+      if (this.anchorAssignment === 'replaced') this.anchorAssignment = undefined;
       this.anchorGeneration++;
       this.cancelAnchorRetry();
+    }
+
+    /** Starts a jump; an assigned anchor that waits for its update keeps its older place. */
+    private nextAnchorGeneration(): number {
+      return (this.anchorGeneration = this.anchorMark() + 1);
+    }
+
+    protected anchorMark(): number {
+      // An assigned anchor gets its generation in the coming update but is older than this request.
+      return this.anchorGeneration + (this.anchorAssignment === 'waiting' ? 1 : 0);
+    }
+
+    protected claimFromAnchors(mark: number): boolean {
+      if (this.movedAnchorGeneration > mark) return false;
+      if (this.anchorMark() <= mark) this.replaceAnchor();
+      return true;
+    }
+
+    protected claimForAnchor(generation: number): boolean {
+      if (generation !== this.anchorGeneration || this.anchorAssignment === 'waiting') return false;
+      this.movedAnchorGeneration = generation;
+      return true;
+    }
+
+    protected replaceAnchor(): void {
+      this.cancelPendingAnchor();
+      this.anchorAssignment = 'replaced';
     }
 
     /** Per-viewer hook: attempts to resolve+scroll to one raw anchor, returning whether it
@@ -251,7 +304,7 @@ export function DocumentAnchorTargetBase(
      * making its own catch unreachable. See `performScrollToAnchor()`'s own doc comment.
      */
     async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-      const generation = ++this.anchorGeneration;
+      const generation = this.nextAnchorGeneration();
       try {
         return await this.performScrollToAnchor(target, generation);
       } catch {
@@ -275,7 +328,7 @@ export function DocumentAnchorTargetBase(
      */
     protected async performScrollToAnchor(
       target: LyraAnchor | string,
-      generation: number = ++this.anchorGeneration,
+      generation: number = this.nextAnchorGeneration(),
     ): Promise<boolean> {
       // Bump the generation *before* cancelling the previous retry wait -- cancellation resolves
       // a suspended `resolveWithRetry()` loop's pending Promise from a superseded call, scheduling
@@ -283,6 +336,7 @@ export function DocumentAnchorTargetBase(
       // guarantees that check always sees the new value: it can only run after this call's own
       // synchronous statements finish, by which point the bump has already happened either way.
       this.cancelAnchorRetry();
+      this.anchorAssignment = 'replaced';
       await this.updateComplete;
       if (generation !== this.anchorGeneration) return false;
 
@@ -309,7 +363,8 @@ export function DocumentAnchorTargetBase(
       const deadline = Date.now() + this.anchorTimeoutMs;
       for (;;) {
         if (generation !== this.anchorGeneration) return false;
-        const ok = await this.applyAnchor(anchor);
+        // An assignment that waits for its update has replaced this jump; that update ends the wait.
+        const ok = this.anchorAssignment !== 'waiting' && await this.applyAnchor(anchor);
         if (generation !== this.anchorGeneration) return false;
         if (ok) return true;
         if (Date.now() >= deadline) return false;

@@ -167,34 +167,40 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
    * the active virtualized row into view. Queries are capped at 4,096 code units and one pass scans
    * at most 4,000,000 path code units; `matchCountExact=false` identifies a truncated lower bound. */
   override async search(query: string): Promise<number> {
+    const mark = this.anchorMark();
+    const run = ++this.archiveSearchRun;
     this.archiveSearchQuery = typeof query === 'string' ? query : '';
     this.lastSearchLocale = this.effectiveLocale;
     this.recomputeArchiveSearch();
     await this.updateComplete;
-    this.scrollActiveArchiveMatch();
+    this.scrollActiveArchiveMatch(mark, run);
     return this.archiveSearchMatches.length;
   }
 
   /** Moves to the next path match, wrapping from the last to the first; resolves `false` when there are no matches. */
   override async searchNext(): Promise<boolean> {
     if (!this.archiveSearchMatches.length) return false;
+    const mark = this.anchorMark();
+    const run = ++this.archiveSearchRun;
     this.archiveSearchActiveIndex =
       (this.archiveSearchActiveIndex + 1) % this.archiveSearchMatches.length;
     this.emitArchiveSearchChange();
     await this.updateComplete;
-    this.scrollActiveArchiveMatch();
+    this.scrollActiveArchiveMatch(mark, run);
     return true;
   }
 
   /** Moves to the previous path match, wrapping from the first to the last; resolves `false` when there are no matches. */
   override async searchPrevious(): Promise<boolean> {
     if (!this.archiveSearchMatches.length) return false;
+    const mark = this.anchorMark();
+    const run = ++this.archiveSearchRun;
     this.archiveSearchActiveIndex =
       (this.archiveSearchActiveIndex - 1 + this.archiveSearchMatches.length)
       % this.archiveSearchMatches.length;
     this.emitArchiveSearchChange();
     await this.updateComplete;
-    this.scrollActiveArchiveMatch();
+    this.scrollActiveArchiveMatch(mark, run);
     return true;
   }
 
@@ -222,6 +228,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     onDetached: () => this.releaseDetachedArchive(),
   });
   private archiveSearchQuery = '';
+  private archiveSearchRun = 0;
   private lastSearchLocale = '';
   private pendingSearchResetEvent = false;
   private styledVirtualListRoot: ShadowRoot | null = null;
@@ -355,6 +362,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // Captured before any await so the post-wait checks below can tell a completed jump apart from
     // one whose archive was replaced underneath it by a concurrent `src` reassignment.
     const loadGeneration = this.sourceHost.generation;
+    const jumpGeneration = this.anchorGeneration;
     let index = -1;
     let resolvedName: string | undefined;
     let textAnchor = anchor;
@@ -412,7 +420,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     }
     if (index < 0) return false;
     const list = this.archiveVirtualList();
-    if (!list) return false;
+    if (!list || !this.claimForAnchor(jumpGeneration)) return false;
     list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
     if (!await this.waitForArchiveRow(list, index)) return false;
     this.requestUpdate();
@@ -423,6 +431,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // success here would stop the shared retry loop and fire `lr-anchor-result: { found: true }`
     // for a row that was never located, let alone scrolled to.
     if (loadGeneration !== this.sourceHost.generation || this.fetchState.kind !== 'loaded') return false;
+    if (!this.claimForAnchor(jumpGeneration)) return false;
     if (anchor.kind === 'fragment') {
       // Resolved entirely here rather than delegating to the shared base's own fragment handling:
       // that generic path finds its target by DOM `id === anchor.id`, and `anchor.id` is this
@@ -587,10 +596,11 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     });
   }
 
-  private scrollActiveArchiveMatch(): void {
-    if (this.fetchState.kind !== 'loaded') return;
+  private scrollActiveArchiveMatch(mark: number, run: number): void {
+    // The newest search or step scrolls to the active match; `mark` ranks it among the jumps.
+    if (this.fetchState.kind !== 'loaded' || run !== this.archiveSearchRun) return;
     const index = this.archiveSearchMatches[this.archiveSearchActiveIndex];
-    if (index === undefined) return;
+    if (index === undefined || !this.claimFromAnchors(mark)) return;
     this.archiveVirtualList()?.scrollToIndex(index, { behavior: 'auto' });
   }
 

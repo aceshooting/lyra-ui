@@ -131,6 +131,7 @@ export interface ResolvedCellHighlight {
 
 export interface TableViewerHost extends ReactiveControllerHost, HTMLElement {
   src: string;
+  readonly dataSource?: unknown;
   readonly hasUpdated: boolean;
 }
 
@@ -146,8 +147,8 @@ export interface TableViewerHooks<M> {
   load(limitsOnly?: boolean): Promise<void>;
   /** Runs the viewer's own `search()` again (locale change). */
   research(query: string): Promise<number>;
-  /** Scrolls one match into view. */
-  jump(match: M): Promise<unknown>;
+  /** Scrolls one match into view, while `current` holds. */
+  jump(match: M, current: () => boolean): Promise<unknown>;
   /** Drops pending work on a genuine disconnect or adoption. */
   teardown(): void;
   pageScroll?(): boolean;
@@ -250,6 +251,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private pendingResetEvent = false;
   private readonly detached: DeferredTeardown;
   private searchRetired = false;
+  /** Set by a search or step until the next update, which may bring content assigned in the same task. */
+  private searchedSinceUpdate = false;
   private searchCorpus?: {
     source: unknown;
     locale: string;
@@ -369,10 +372,19 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.searchCorpus = undefined;
       this.renderers.clear();
       this.windows.clear();
-      this.pendingResetEvent ||= this.search.dirty;
-      this.search.reset();
       this.activeRowKey = '';
+      const { query } = this.search;
+      // Content that arrives in the task of a search counts before it: the query runs again on it.
+      const kept = this.searchedSinceUpdate && query !== '' && this.host.dataSource === undefined
+        && ['src', 'rows', 'table', 'workbook'].some(key => this.reloads(changed, key));
+      this.pendingResetEvent ||= kept ? this.search.matches.length > 0 : this.search.dirty;
+      this.search.reset();
+      if (kept) {
+        this.search.query = query;
+        this.searchRetired = true;
+      }
     }
+    this.searchedSinceUpdate = false;
     if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.rowHighlights.clear();
       this.highlights = prioritizedHighlightCandidates(highlights, activeHighlightId).flatMap((highlight) => {
@@ -601,6 +613,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     query = typeof query === 'string' ? query : '';
     this.search.query = query;
     this.searchRetired = false;
+    this.searchedSinceUpdate = true;
     const locale = this.hooks.locale();
     this.lastLocale = locale;
     const bounded = boundedViewerSearchQuery(query, locale);
@@ -626,13 +639,20 @@ export class TableViewerController<M extends { row: number; col: number }> {
       }
     }
     if (!this.search.publish(matches, exact)) return 0;
-    if (matches.length > 0) await this.hooks.jump(matches[0]!);
+    if (matches.length > 0) await this.jumpTo(matches[0]!);
     return matches.length;
   }
 
   async step(direction: 1 | -1): Promise<boolean> {
+    this.searchedSinceUpdate = true;
     if (!this.search.step(direction)) return false;
-    return (await this.hooks.jump(this.search.matches[this.search.activeIndex]!)) !== false;
+    return (await this.jumpTo(this.search.matches[this.search.activeIndex]!)) !== false;
+  }
+
+  /** The jump ends with its search: replaced content, a clear and a newer search change the revision. */
+  private jumpTo(match: M): Promise<unknown> {
+    const { revision } = this.search;
+    return this.hooks.jump(match, () => revision === this.search.revision);
   }
 
   clearSearch(): void {
@@ -669,6 +689,10 @@ export const TABLE_VIEWER_SOURCE_MESSAGE_KEYS = {
 interface TabularSourceHooks {
   source(): LyraTabularSource | LyraWorkbookSource | undefined;
   cancelAnchor(): void;
+  /** Gives a search or step that starts now its place in the order among anchor jumps. */
+  beginSearch(): void;
+  /** Lets the newest search or step move the table, unless a later jump already has. */
+  claimForSearch(): boolean;
   readonly workbook: boolean;
   /** Renders the sheet tabs with `content` (the active sheet's table) inside the active panel. */
   renderSheetTabs?(names: readonly string[], active: number, select: (index: number) => void, content: TemplateResult): TemplateResult;
@@ -1053,7 +1077,7 @@ export class TableViewerSourceController implements ReactiveController {
     }
   }
 
-  async revealAnchor(target: LyraAnchor): Promise<boolean> {
+  async revealAnchor(target: LyraAnchor, wanted: () => boolean): Promise<boolean> {
     const anchor = ownCellRangeAnchor(target);
     if (!anchor) return false;
     const range = parseCellRange(anchor.range);
@@ -1061,21 +1085,23 @@ export class TableViewerSourceController implements ReactiveController {
     const name = anchor.sheet ?? range.sheet;
     if (!this.hooks.workbook && name) return false;
     const index = name ? this.sheets.findIndex(sheet => sheet.name === name) : this.sheetIndex;
-    return this.reveal(index, range.startRow - Number(this.hooks.header()), range.startCol);
+    return this.reveal(index, range.startRow - Number(this.hooks.header()), range.startCol, wanted);
   }
-  private async reveal(sheetIndex: number, row: number, column: number): Promise<boolean> {
+  private async reveal(sheetIndex: number, row: number, column: number, wanted = (): boolean => true): Promise<boolean> {
     if (this.failure || sheetIndex < 0 || sheetIndex >= this.sheets.length) return false;
     if (sheetIndex !== this.sheetIndex) { try { if (!this.selectSheet(sheetIndex)) return false; this.notify(); } catch (error) { this.fail(error); return false; } }
     if (!Number.isSafeInteger(row) || row < (this.hooks.header() ? -1 : 0) || row >= this.rows || !Number.isSafeInteger(column) || column < 0 || column >= this.columns) return false;
+    if (!wanted()) return false;
     const lease = this.authority.begin('reveal', this.locale);
     if (!lease) return false;
+    const isCurrent = (): boolean => lease.isCurrent() && wanted();
     // Render the selected sheet now: a microtask-deferred repaint would let the awaits below settle
     // against the outgoing sheet's DOM.
     this.hooks.repaint();
     await this.host.updateComplete;
-    if (!lease.isCurrent()) return false;
+    if (!isCurrent()) return false;
     await this.chrome.showColumn(this, column, this.hooks.scrollContainer?.() ?? this.host.shadowRoot?.querySelector('[part="sheet"]') ?? null);
-    if (!lease.isCurrent()) return false;
+    if (!isCurrent()) return false;
     if (row < 0) return this.chrome.revealCell(this.host.shadowRoot?.querySelector(`[part="header-row"] [aria-colindex="${column + 1}"]`) as HTMLElement | undefined);
     const previousRow = this.firstRow, sheet = this.sheet, epoch = this.epoch;
     const pending: { row: number; range?: { row: number; visible: number } } = { row };
@@ -1093,20 +1119,20 @@ export class TableViewerSourceController implements ReactiveController {
       return false;
     };
     await this.host.updateComplete;
-    if (!lease.isCurrent()) return abandon();
+    if (!isCurrent()) return abandon();
     const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     if (!list) return abandon();
     list.scrollToIndex(row, { align: 'start', behavior: 'auto' });
     await list.updateComplete;
     // The list has scrolled; from here its range events describe the revealed rows.
     if (this.revealWindow === pending) this.revealWindow = undefined;
-    if (!lease.isCurrent()) return false;
+    if (!isCurrent()) return false;
     const slot = this.slots.find(value => row >= value.row && row < value.row + value.rows && column >= value.column && column < value.column + value.columns);
-    if (!slot || !(await slot.promise) || !lease.isCurrent()) return false;
+    if (!slot || !(await slot.promise) || !isCurrent()) return false;
     await this.host.updateComplete; await list.updateComplete;
-    if (!lease.isCurrent()) return false;
+    if (!isCurrent()) return false;
     const target = list.shadowRoot?.querySelector(`[data-row-index="${row}"] [aria-colindex="${column + 1}"]`) as HTMLElement | undefined;
-    return this.chrome.revealCell(target) && lease.isCurrent();
+    return this.chrome.revealCell(target) && isCurrent();
   }
 
   private beginSearchChange(): number | undefined {
@@ -1125,6 +1151,7 @@ export class TableViewerSourceController implements ReactiveController {
     this.update();
     const intent = this.beginSearchChange();
     if (intent === undefined) return 0;
+    this.hooks.beginSearch();
     query = typeof query === 'string' ? query : '';
     this.searchState.query = query;
     const bounded = boundedViewerSearchQuery(query, this.locale);
@@ -1158,7 +1185,7 @@ export class TableViewerSourceController implements ReactiveController {
           }
           if (!lease.isCurrent()) return;
           if (!this.searchState.publish(hits, exact) || !lease.isCurrent()) { resolve(0); return; }
-          if (hits.length) await this.reveal(hits[0]!.sheetIndex, hits[0]!.row, hits[0]!.col);
+          if (hits.length && this.hooks.claimForSearch()) await this.reveal(hits[0]!.sheetIndex, hits[0]!.row, hits[0]!.col);
           if (lease.isCurrent()) resolve(hits.length);
         } catch (error) { if (lease.isCurrent()) { this.fail(error); this.searchState.publish([], false); resolve(0); } }
         finally {
@@ -1174,7 +1201,7 @@ export class TableViewerSourceController implements ReactiveController {
     const intent = this.searchIntent;
     if (!this.searchState.step(direction) || intent !== this.searchIntent) return false;
     const hit = this.searchState.matches[this.searchState.activeIndex]!;
-    return this.reveal(hit.sheetIndex, hit.row, hit.col);
+    return this.hooks.claimForSearch() && this.reveal(hit.sheetIndex, hit.row, hit.col);
   }
   clearSearch(): void {
     if (this.beginSearchChange() === undefined) return;
