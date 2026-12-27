@@ -1,4 +1,4 @@
-import { autoloaderIntegrationsFor } from './internal/autoloader-integrations.js';
+import { INDEPENDENT_WATCH, autoloaderIntegrationsFor, type IndependentWatchOptions } from './internal/autoloader-integrations.js';
 import { AUTOLOADER_MINIMUM_PEERS, AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
 import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
 import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
@@ -904,12 +904,17 @@ export async function start(
   root: LyraDefinitionRoot | undefined = defaultRoot(),
   options?: AutoloaderOptions,
 ): Promise<readonly AutoloadableTagName[]> {
-  stop();
-  // A newer start() from a marker-removal reaction already owns the observer.
-  if (activeContext) return [];
+  const signal = (options as IndependentWatchOptions | undefined)?.[INDEPENDENT_WATCH];
+  if (signal?.aborted) return [];
+  if (!signal) {
+    stop();
+    // A newer start() from a marker-removal reaction already owns the observer.
+    if (activeContext) return [];
+  }
   if (!root || typeof root.querySelectorAll !== 'function') return [];
   const context = createContext(root, options);
-  activeContext = context;
+  if (signal) signal.addEventListener('abort', () => endContext(context), { once: true });
+  else activeContext = context;
   const Observer = observerConstructor(root);
   if (Observer) {
     context.observer = new Observer((records) => {
@@ -978,9 +983,10 @@ export async function start(
     );
     return await initialDiscovery;
   } catch (error) {
-    if (activeContext === context) {
+    if (context.active) {
       try {
-        stop();
+        if (activeContext === context) stop();
+        else endContext(context);
       } catch {
         // Preserve the initial discovery failure while still stopping the observer.
       }
@@ -994,6 +1000,10 @@ export function stop(): void {
   const context = activeContext;
   if (!context) return;
   activeContext = undefined;
+  endContext(context);
+}
+
+function endContext(context: LoaderContext): void {
   context.active = false;
   context.observer?.disconnect();
   context.observedRoots.clear();

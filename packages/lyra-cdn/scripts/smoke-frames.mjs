@@ -17,6 +17,8 @@ const pages = {
   '/nonce.html': [page('nonce="abc"'), "script-src 'nonce-abc' 'strict-dynamic'"],
   '/blank.html': ['<!doctype html><title>Frame</title><body></body>'],
   '/strict.html': ['<!doctype html><title>Frame</title><body></body>', "script-src 'none'"],
+  '/manual.html': ['<!doctype html><title>Frame</title><body><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import * as loader from "/lyra-ui.loader.js"; window.loader = loader;</script></body>'],
+  '/own-none.html': ['<!doctype html><title>Frame</title><body><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="none"></script></body>'],
   '/own.html': ['<!doctype html><title>Frame</title><body><lr-button>Own</lr-button><script type="module" src="/lyra-ui.loader.js"></script></body>'],
 };
 const server = createServer((request, response) => {
@@ -132,6 +134,169 @@ try {
   assert.deepEqual([gone[0], gone[2], gone[3]], ['resolved []', 'resolved []', true], 'a removed frame and a stopped start() end quietly');
   assert.equal(gone[1], 'resolved []', 'a frame that navigates ends its scan');
   assert.deepEqual(main.failures, [], `${engine}: no page errors`);
+
+  const removed = await open('/page.html');
+  const endings = await removed.tab.evaluate(async () => {
+    const loader = await import('/lyra-ui.loader.js');
+    const results = [];
+    for (const method of ['discover', 'start']) for (const stage of ['none', 'lr-autoload-preload', 'lr-autoload-loaded']) {
+      const frame = await window.frameOf({ src: '/blank.html' });
+      window.add(frame, 'lr-button');
+      frame.contentDocument.addEventListener(stage, (event) => { if (event.detail.tag === 'lr-button') frame.remove(); });
+      const answer = window.message(loader[method](frame.contentDocument, { events: true }));
+      results.push([method, stage, await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, 5000, 'pending'))])]);
+      loader.stop();
+      frame.remove();
+    }
+    return results;
+  });
+  for (const [method, stage, answer] of endings) {
+    if (stage === 'none') assert.match(answer, /^resolved \[.*"lr-button"/, `${method} finds the button`);
+    else assert.equal(answer, 'resolved []', `${engine}: ${method}, frame removed on ${stage}`);
+  }
+
+  const later = await open('/page.html');
+  const normal = await later.tab.evaluate(async () => {
+    const { discover } = await import('/lyra-ui.loader.js');
+    const until = async (test) => { for (let turn = 0; turn < 100 && !test(); turn++) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(test()); };
+    const frame = await window.frameOf({ src: '/blank.html' });
+    const doc = frame.contentDocument;
+    const [companion] = window.add(frame, 'lr-gen-devtools');
+    await discover(doc);
+    const [button] = window.add(frame, 'lr-button');
+    // wait-reason: a scan that keeps watching would define lr-button within this window.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const quiet = !button.shadowRoot;
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.src = '/lyra-ui.loader.js';
+    doc.body.append(script);
+    const existing = await until(() => button.shadowRoot);
+    const [card] = window.add(frame, 'lr-card');
+    const watching = await until(() => card.shadowRoot);
+    const same = companion.constructor === frame.contentWindow.customElements.get('lr-gen-devtools');
+    return { scanned: Boolean(companion.shadowRoot), quiet, existing, watching, same };
+  });
+  assert.deepEqual(normal, { scanned: true, quiet: true, existing: true, watching: true, same: true }, 'the script of the frame starts after a scan by the page');
+  assert.deepEqual(later.failures, []);
+
+  const separate = await open('/page.html');
+  const watches = await separate.tab.evaluate(async () => {
+    const parent = await import('/lyra-ui.loader.js');
+    const until = async (test) => { for (let turn = 0; turn < 100 && !test(); turn++) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(test()); };
+    const results = {};
+    for (const [name, src] of [['manual', '/manual.html'], ['automatic', '/own.html']]) {
+      const frame = await window.frameOf({ src });
+      const doc = frame.contentDocument;
+      const section = doc.body.appendChild(doc.createElement('section'));
+      const put = (tag) => section.appendChild(doc.createElement(tag));
+      const child = frame.contentWindow.loader;
+      await parent.start(doc);
+      const byParent = put('lr-badge');
+      const first = await until(() => byParent.shadowRoot);
+      if (child) await child.start(section);
+      parent.stop();
+      const late = put('lr-card');
+      const kept = await until(() => late.shadowRoot);
+      // A watch of the frame that the page replaced for a while comes back.
+      let resumed = true;
+      if (child) {
+        await parent.start(doc);
+        parent.stop();
+        const last = put('lr-tag');
+        resumed = await until(() => last.shadowRoot);
+        child.stop();
+      }
+      results[name] = { first, kept, resumed };
+      frame.remove();
+    }
+    return results;
+  });
+  assert.deepEqual(watches, { manual: { first: true, kept: true, resumed: true }, automatic: { first: true, kept: true, resumed: true } }, 'stop() of the page leaves the watches of the frame alone');
+  assert.deepEqual(separate.failures, []);
+
+  // The page and the frame watch at once with different peers: each watch keeps its own.
+  const peers = await open('/page.html');
+  for (const first of ['page', 'frame']) for (const stoppedFirst of ['page', 'frame']) for (const wide of ['page', 'frame']) {
+    const label = `${engine}: ${first} starts first, ${stoppedFirst} stops first, ${wide} allows companions`;
+    const result = await peers.tab.evaluate(async ([starts, stops, allows]) => {
+      const until = async (test) => { for (let turn = 0; turn < 300 && !test(); turn++) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(test()); };
+      // wait-reason: a watch that should not act needs time to act wrongly.
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
+      const frame = await window.frameOf({ src: '/manual.html' });
+      const doc = frame.contentDocument;
+      const loaders = { page: await import('/lyra-ui.loader.js'), frame: frame.contentWindow.loader };
+      const other = (name) => (name === 'page' ? 'frame' : 'page');
+      for (const name of [starts, other(starts)]) await loaders[name].start(doc, { optionalPeers: name === allows ? 'all' : [] });
+      const late = (tag) => window.add(frame, tag)[0];
+      const [devtools, button] = [late('lr-gen-devtools'), late('lr-button')];
+      const both = [await until(() => devtools.shadowRoot), await until(() => button.shadowRoot)];
+      loaders[stops].stop();
+      const remaining = other(stops);
+      const [editor, card] = [late('lr-docx-editor'), late('lr-card')];
+      const core = await until(() => card.shadowRoot);
+      if (remaining === allows) await until(() => editor.shadowRoot);
+      else await pause();
+      const companion = Boolean(editor.shadowRoot);
+      loaders[remaining].stop();
+      const last = late('lr-tag');
+      await pause();
+      const ended = !last.shadowRoot;
+      frame.remove();
+      return { both, core, companion, ended };
+    }, [first, stoppedFirst, wide]);
+    assert.deepEqual(result, { both: [true, true], core: true, companion: stoppedFirst !== wide, ended: true }, label);
+  }
+  // Whatever the frame does with its own watch, elements that come later follow the watch of the page.
+  const late = await peers.tab.evaluate(async () => {
+    const page = await import('/lyra-ui.loader.js');
+    const until = async (test) => { for (let turn = 0; turn < 300 && !test(); turn++) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(test()); };
+    const run = async (steps) => {
+      const frame = await window.frameOf({ src: '/manual.html' });
+      const result = await steps(frame.contentDocument, frame.contentWindow.loader, frame);
+      page.stop();
+      frame.contentWindow.loader.stop();
+      frame.remove();
+      return result;
+    };
+    return {
+      lateShadowRoot: await run(async (doc, own) => {
+        const section = doc.body.appendChild(doc.createElement('section'));
+        await own.start(doc);
+        const shadow = section.attachShadow({ mode: 'open' });
+        await page.start(shadow);
+        const badge = shadow.appendChild(doc.createElement('lr-badge'));
+        return until(() => badge.shadowRoot);
+      }),
+      rejectedStart: await run(async (doc, own, frame) => {
+        const refused = await own.start(doc, { optionalPeers: [''] }).then(() => false, () => true);
+        await page.start(doc);
+        const [badge] = window.add(frame, 'lr-badge');
+        return refused && until(() => badge.shadowRoot);
+      }),
+      events: await run(async (doc, own, frame) => {
+        await own.start(doc);
+        await page.start(doc, { events: true });
+        const loaded = [];
+        doc.addEventListener('lr-autoload-loaded', (event) => loaded.push(event.detail.tag));
+        window.add(frame, 'lr-badge');
+        await until(() => loaded.includes('lr-badge'));
+        return loaded.filter((tag) => tag === 'lr-badge').length;
+      }),
+    };
+  });
+  assert.deepEqual(late, { lateShadowRoot: true, rejectedStart: true, events: 1 }, `${engine}: late elements in a frame with a watch of its own`);
+  const automatic = await peers.tab.evaluate(async () => {
+    const { start, stop } = await import('/lyra-ui.loader.js');
+    const frame = await window.frameOf({ src: '/own-none.html' });
+    await start(frame.contentDocument);
+    const [companion] = window.add(frame, 'lr-gen-devtools');
+    for (let turn = 0; turn < 300 && !companion.shadowRoot; turn++) await new Promise((resolve) => setTimeout(resolve, 50));
+    stop();
+    return Boolean(companion.shadowRoot);
+  });
+  assert.equal(automatic, true, 'a frame that starts by itself without peers does not narrow the watch of the page');
+  assert.deepEqual(peers.failures, []);
 
   const nonce = await open('/nonce.html');
   const inherited = await nonce.tab.evaluate(async () => {

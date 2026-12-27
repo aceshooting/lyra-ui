@@ -26,7 +26,9 @@ properties with nonstandard names. A catalog allowlist alone does not sanitize a
 
 The JSON boundary copies and freezes plain data. It rejects accessors, custom prototypes, cycles,
 non-finite numbers, sparse arrays, duplicate JSON object keys and prototype-related keys. Limits
-bound bytes, nesting, values, string length, arrays, object keys and diagnostics. Host overrides
+bound bytes, nesting, values, string length, arrays, object keys and diagnostics. An object that
+was created in another window or iframe has a custom prototype in this sense; parse its JSON text
+with the `JSON.parse()` of the window that runs lyra-gen. Host overrides
 are clamped to hard ceilings, and a NaN, infinite or non-positive override keeps the default rather
 than disabling a bound: the data export caps (`maxTables` at most 4096, `maxCells` 2,000,000, CSV
 `maxLength` 50,000,000, printable `maxBytes` 50,000,000) and the dashboard tool input bounds

@@ -40,3 +40,12 @@ export function autoloaderIntegrationsFor(
     return entry && (!entry.peer || allowed === 'all' || allowed?.has(entry.peer)) ? entry.load : undefined;
   };
 }
+
+/**
+ * Key of an internal `start()` option: the watch runs beside the one of the page, with options of its
+ * own, and ends only when this signal aborts. The page's `start()` and `stop()` never reach it.
+ */
+export const INDEPENDENT_WATCH = /* @__PURE__ */ Symbol('independent-watch');
+export interface IndependentWatchOptions {
+  readonly [INDEPENDENT_WATCH]?: AbortSignal;
+}

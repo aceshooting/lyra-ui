@@ -8,4 +8,4 @@
 - `start()` and `discover()` load companion elements, such as `<lr-live-chat>`, in the document of a frame too, and accept a document that is not HTML.
 - The `data-lyra-*` options of the loader's script tag also apply in an XHTML or SVG page.
 
-`start()` and `discover()` work for the document of a same-origin frame in every browser, for core components and companion elements: the loader runs a copy of itself in the frame. Before, the elements stayed empty in Chromium. A frame whose `Content-Security-Policy` or `sandbox` refuses the script is reported with a clear message.
+`start()` and `discover()` work for the document of a same-origin frame in every browser, for core components and companion elements: the loader runs a copy of itself in the frame. Before, the elements stayed empty in Chromium. A frame whose `Content-Security-Policy` or `sandbox` refuses the script is reported with a clear message. A frame that is removed during a scan gives an empty list, and `stop()` in the page leaves a watch that the frame runs itself alone; each of the two watches uses its own options, also for elements that are added later.

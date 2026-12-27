@@ -1,9 +1,9 @@
-import { aTimeout, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { AUTOLOADER_PENDING_ATTRIBUTE, discover, start, stop } from './autoloader.js';
 import { LyraAutoloadLoadedEvent } from './event-classes.js';
 import { LyraEvent } from './internal/lyra-event.js';
 import { setAutoloaderDefinitionChildrenForTesting } from './internal/autoloader-loaders.js';
-import { installAutoloaderIntegrations } from './internal/autoloader-integrations.js';
+import { INDEPENDENT_WATCH, installAutoloaderIntegrations } from './internal/autoloader-integrations.js';
 import {
   ObservedButton,
   constructorForTag,
@@ -409,6 +409,30 @@ describe('autoloader', () => {
     expect(await scan({ optionalPeers: ['peer-a'] })).to.deep.equal(['lr-first', 'lr-third']);
     expect(await scan({ optionalPeers: [] })).to.deep.equal(['lr-third']);
     expect(await scan({ optionalPeers: 'all' })).to.deep.equal(['lr-first', 'lr-second', 'lr-third']);
+  });
+
+  it('runs an independent watch beside the one of the page, each with its own peers and end', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Two watches"></iframe>`);
+    const doc = frame.contentDocument!;
+    const loaded: string[] = [];
+    installAutoloaderIntegrations(doc, new Map(['lr-first', 'lr-second', 'lr-third'].map((name) => [name, { peer: 'peer-a', load: async () => { loaded.push(name); } }])));
+    const controller = new AbortController();
+    const independent = { optionalPeers: ['peer-a'], [INDEPENDENT_WATCH]: controller.signal };
+    await start(doc, independent);
+    await start(doc, { optionalPeers: [] });
+    doc.body.append(doc.createElement('lr-first'));
+    await waitUntil(() => loaded.includes('lr-first'), 'the independent watch survives start()');
+    stop();
+    doc.body.append(doc.createElement('lr-second'));
+    await waitUntil(() => loaded.includes('lr-second'), 'the independent watch survives stop()');
+    await start(doc, { optionalPeers: ['peer-a'] });
+    loaded.length = 0;
+    controller.abort();
+    doc.body.append(doc.createElement('lr-third'));
+    await waitUntil(() => loaded.length > 0, 'the watch of the page survives the end of the other one');
+    expect(loaded).to.deep.equal(['lr-third']);
+    stop();
+    expect(await start(doc, independent), 'an ended signal starts nothing').to.deep.equal([]);
   });
 
   it('dispatches events that the event classes recognise, and leaves SVG elements alone', async () => {

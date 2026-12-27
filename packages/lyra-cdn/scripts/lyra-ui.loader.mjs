@@ -1,6 +1,6 @@
 // Entry of the single-script-tag build (`dist/lyra-ui.loader.js`). Bundled by
 // scripts/build.mjs; the imports below resolve against the workspace `dist` trees.
-import { installAutoloaderIntegrations } from '../../lyra-ui/dist/internal/autoloader-integrations.js';
+import { INDEPENDENT_WATCH, installAutoloaderIntegrations } from '../../lyra-ui/dist/internal/autoloader-integrations.js';
 import { discover as discoverCore, start as startCore, stop as stopCore } from '../../lyra-ui/dist/autoloader.js';
 import { tag } from '../../lyra-ui/dist/utilities/prefix.js';
 import { loadLyraLocale } from '../../lyra-ui/dist/locale-loader.js';
@@ -26,6 +26,11 @@ const fileName = (url) => url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
 
 /** Marks the script tag that a page appends to a frame in order to scan it. */
 const FRAME_SCAN = 'data-lyra-frame-scan';
+/**
+ * Ends the address of that script. The same file under another address is a module of its own, so a
+ * normal script tag of the loader that the frame adds later still runs.
+ */
+const FRAME_SCAN_HASH = '#lyra-frame-scan';
 /** Where each window keeps the functions of its own copy of this module. */
 const WINDOW_API = Symbol.for('@aceshooting/lyra-cdn/loader');
 const FRAME_POLL_MS = 50;
@@ -76,6 +81,26 @@ const inOtherWindow = (doc) => typeof window !== 'undefined' && Boolean(doc?.def
 const isGone = (doc) => doc.defaultView?.document !== doc;
 
 /**
+ * The result of `scan`, which runs in the window of `doc`, or undefined once that document goes away:
+ * the promises of a removed frame may reject, stay pending or resolve to an outdated list.
+ */
+async function whilePresent(doc, scan) {
+  let settled = false;
+  const gone = (async () => {
+    while (!settled && !isGone(doc)) await delay(FRAME_POLL_MS);
+  })();
+  try {
+    const result = await Promise.race([scan(), gone]);
+    return isGone(doc) ? undefined : result;
+  } catch (error) {
+    if (isGone(doc)) return undefined;
+    throw error;
+  } finally {
+    settled = true;
+  }
+}
+
+/**
  * The functions of the loader inside the window of `doc`. A browser may refuse an element whose class
  * comes from another window, so that window runs its own copy: the one it already has, or this same
  * script appended to it. Resolves to undefined when the document goes away meanwhile.
@@ -117,7 +142,7 @@ async function loadInto(doc) {
     if (own?.nonce) script.nonce = own.nonce;
     if (sameFile && own.integrity) script.integrity = own.integrity;
     try {
-      script.src = src;
+      script.src = src.replace(/#.*$/, '') + FRAME_SCAN_HASH;
     } catch (error) {
       throw failure('the frame does not accept the script address (Trusted Types).', error);
     }
@@ -220,13 +245,11 @@ function localeCandidates(lang) {
   return [...new Set(tags)].filter((tag) => !target.script || likely(tag)?.script === target.script);
 }
 
-let localeObserver;
-let localeGeneration = 0;
+let localeWatch;
 
 function stopLocale() {
-  localeGeneration++;
-  localeObserver?.disconnect();
-  localeObserver = undefined;
+  localeWatch?.stop();
+  localeWatch = undefined;
 }
 
 async function loadCatalogOf(root, isCurrent = () => true) {
@@ -252,17 +275,30 @@ async function loadCatalogOf(root, isCurrent = () => true) {
  * keep the built-in English strings. A newer language, or `stop()`, ends an older load before its
  * next candidate.
  */
-function watchDocumentLocale(doc = typeof document === 'undefined' ? undefined : document) {
-  stopLocale();
+function observeLocale(doc) {
   const root = doc?.documentElement;
-  if (!root) return Promise.resolve();
+  if (!root) return { loaded: Promise.resolve(), stop() {} };
+  let generation = 0;
   const load = () => {
-    const generation = ++localeGeneration;
-    return loadCatalogOf(root, () => generation === localeGeneration);
+    const current = ++generation;
+    return loadCatalogOf(root, () => current === generation);
   };
-  localeObserver = new MutationObserver(() => void load());
-  localeObserver.observe(root, { attributes: true, attributeFilter: ['lang'] });
-  return load();
+  const observer = new MutationObserver(() => void load());
+  observer.observe(root, { attributes: true, attributeFilter: ['lang'] });
+  return {
+    loaded: load(),
+    stop() {
+      generation++;
+      observer.disconnect();
+    },
+  };
+}
+
+/** Follows the language of `doc` until `stop()`, or until another call replaces it. */
+function watchDocumentLocale(doc = documentOf()) {
+  stopLocale();
+  localeWatch = observeLocale(doc);
+  return localeWatch.loaded;
 }
 
 function cloakTimeout(script) {
@@ -324,8 +360,31 @@ if (typeof document !== 'undefined' && !frameScanOnly) {
 
 // The companion and flag entries apply to a manual scan too, also one that runs before the document is ready.
 
-/** The loader inside the frame that `start()` watches. */
+/** The watch that `start()` of this window runs inside a frame. */
 let watchedFrame;
+
+/**
+ * Watches `root` for another window, beside any watch that this window runs itself: each one has its
+ * own options and ends alone.
+ */
+function watchForParent(root, options) {
+  const doc = documentOf(root);
+  const controller = new AbortController();
+  registerIntegrations(ownScript(), doc);
+  const locale = observeLocale(doc);
+  const stopWatch = () => {
+    controller.abort();
+    locale.stop();
+  };
+  const found = Promise.all([startCore(root, { ...options, [INDEPENDENT_WATCH]: controller.signal }), locale.loaded]).then(
+    ([discovered]) => discovered,
+    (error) => {
+      stopWatch();
+      throw error;
+    },
+  );
+  return { found, stop: stopWatch };
+}
 
 /**
  * Scans `root` and keeps watching it, including the document's `lang` attribute. The document of a
@@ -340,8 +399,14 @@ export async function start(root, options) {
     const generation = runGeneration;
     const frame = await loaderOf(doc);
     if (!frame || generation !== runGeneration) return [];
-    watchedFrame = frame;
-    return [...await frame.start(root, scan)];
+    const watching = frame.watch(root, scan);
+    watchedFrame = watching;
+    const discovered = await whilePresent(doc, () => watching.found);
+    if (!discovered) {
+      watching.stop();
+      if (watchedFrame === watching) watchedFrame = undefined;
+    }
+    return [...(discovered ?? [])];
   }
   registerIntegrations(script, doc);
   const [discovered] = await Promise.all([startCore(root, scan), watchDocumentLocale(doc)]);
@@ -359,8 +424,8 @@ export async function discover(root, options) {
   if (inOtherWindow(doc)) {
     const frame = await loaderOf(doc);
     if (!frame) return [];
-    const [discovered] = await Promise.all([frame.discover(root, scan), frame.loadCatalog()]);
-    return [...discovered];
+    const results = await whilePresent(doc, () => Promise.all([frame.discover(root, scan), frame.loadCatalog()]));
+    return [...(results?.[0] ?? [])];
   }
   registerIntegrations(script, doc);
   return discoverCore(root, scan);
@@ -376,6 +441,6 @@ export function stop() {
   frame?.stop();
 }
 
-if (typeof window !== 'undefined') window[WINDOW_API] ??= { discover, start, stop, loadCatalog: () => loadCatalogOf(document.documentElement) };
+if (typeof window !== 'undefined') window[WINDOW_API] ??= { discover, watch: watchForParent, loadCatalog: () => loadCatalogOf(document.documentElement) };
 
 export { loadLyraLocale };
