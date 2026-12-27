@@ -161,11 +161,12 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer></lr-ebook-viewer>`);
     const seen: boolean[] = [];
     el.addEventListener('lr-anchor-result', (event) => { seen.push(event.detail.found); });
-    Object.defineProperty(el, 'render', { configurable: true, value() {
-      Reflect.deleteProperty(el, 'render');
-      throw new Error('render failure');
+    // What a failed render does to the jump that waits for it. Lit would report a real one a second
+    // time, as an unhandled rejection of the next update.
+    Object.defineProperty(el, 'updateComplete', { configurable: true, get() {
+      Reflect.deleteProperty(el, 'updateComplete');
+      return Promise.reject(new Error('render failure'));
     } });
-    el.requestUpdate();
     expect(await el.scrollToAnchor({ kind: 'cfi', cfi: cfi(5) })).to.equal(false);
     expect(seen).to.deep.equal([false]);
   });
