@@ -1,8 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
-  buildTimePickerGridIndex,
   getTimeSegmentModel,
-  projectTimePickerColumns,
+  TimePickerColumnCache,
   type ProjectTimeColumnsParams,
 } from './time-picker-grid.js';
 
@@ -11,9 +10,7 @@ const project = (overrides: Partial<ProjectTimeColumnsParams>) => {
     order: ['hour', 'minute', 'dayPeriod'], selection: [null, null, null], twelveHour: true,
     step: 900, min: '09:00', max: '11:00', defaultValue: '', value: '', ...overrides,
   } as Omit<ProjectTimeColumnsParams, 'getGridIndex'>;
-  return projectTimePickerColumns({
-    ...params, getGridIndex: () => buildTimePickerGridIndex(params.step, params.min, params.max, params.defaultValue),
-  });
+  return new TimePickerColumnCache().columns(params);
 };
 
 it('offers every hour and period of the grid when the picked minute is on none of them', () => {

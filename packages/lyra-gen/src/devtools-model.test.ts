@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createCatalog } from './catalog.js';
-import { DevtoolsEventLog, branchIds, catalogRoles, captureDetail, displayDetail, flattenTree, formatJson, nodeById, redactJson, sensitivePointers, summarizeDetail } from './devtools-model.js';
+import { DevtoolsEventLog, branchIds, catalogRoles, captureDetail, displayDetail, flattenTree, formatJson, nodeById, redactJson, sensitivePointers } from './devtools-model.js';
 import type { LyraGenNode } from './types.js';
 
 const tree: LyraGenNode = {
@@ -98,7 +98,7 @@ describe('devtools redaction', () => {
     const pointers = sensitivePointers(root, catalog);
     const state = { token: 'abc', name: 'Ada' };
     const detail = { surfaceId: 's', name: 'save', payload: { copied: 'abc', other: 'Ada' } };
-    const summary = summarizeDetail(detail, state, pointers, '***');
+    const summary = displayDetail(captureDetail(detail, state, pointers), '***', '');
     assert.ok(!summary.includes('abc'));
     assert.ok(summary.includes('Ada'));
   });
@@ -134,7 +134,7 @@ describe('devtools hostile input', () => {
 
   it('masks numeric secret copies and state-shaped payloads by path', () => {
     const pointers = new Set(['/pin', '/flag']);
-    const summary = summarizeDetail({ name: 'submit', payload: { flag: true, other: 1 }, copy: 9876 }, { pin: 9876, flag: true }, pointers, '***');
+    const summary = displayDetail(captureDetail({ name: 'submit', payload: { flag: true, other: 1 }, copy: 9876 }, { pin: 9876, flag: true }, pointers), '***', '');
     assert.ok(!summary.includes('9876'));
     assert.ok(!summary.includes('true'));
     assert.ok(summary.includes('"other": 1'));

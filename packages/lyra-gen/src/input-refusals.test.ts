@@ -5,7 +5,7 @@ import { createCatalog, dashboardCatalog, initialCatalog, subsetCatalog } from '
 import { isReviewedUrl } from './content-policy.js';
 import { buildDashboardAgentPrompt } from './dashboard-prompt.js';
 import { lookupCatalogDocs, validateDashboardInput } from './dashboard-input.js';
-import { inspectableDocument, flattenTree, formatJson, redactJson, summarizeDetail } from './devtools-model.js';
+import { captureDetail, displayDetail, inspectableDocument, flattenTree, formatJson, redactJson } from './devtools-model.js';
 import { schemaHint } from './diagnostic-hints.js';
 import { summarizeFailureCategories } from './diagnostics.js';
 import { createExampleAblation, selectExamples } from './examples.js';
@@ -149,9 +149,9 @@ test('devtools show what they can read of a document or detail and mask what a s
   assert.equal(formatJson('x'.repeat(30), 10), `"${'x'.repeat(9)}…`);
   assert.equal(formatJson(1n, 10, 'unreadable'), 'unreadable');
   const state = { card: { pin: '1234', code: 77 }, empty: '' };
-  assert.equal(summarizeDetail(() => 1, state, new Set(['/card']), '•', 'unreadable'), 'unreadable');
-  assert.deepEqual(JSON.parse(summarizeDetail({ copy: ['1234', 77, 78, true, null], values: { card: { pin: '1234' } } }, state, new Set(['/card']), '•')), { copy: ['•', '•', 78, true, null], values: { card: '•' } });
-  assert.deepEqual(JSON.parse(summarizeDetail({ copy: '1234' }, state, new Set(['/empty', '/gone']), '•')), { copy: '1234' });
+  assert.equal(displayDetail(captureDetail(() => 1, state, new Set(['/card'])), '•', 'unreadable'), 'unreadable');
+  assert.deepEqual(JSON.parse(displayDetail(captureDetail({ copy: ['1234', 77, 78, true, null], values: { card: { pin: '1234' } } }, state, new Set(['/card'])), '•', '')), { copy: ['•', '•', 78, true, null], values: { card: '•' } });
+  assert.deepEqual(JSON.parse(displayDetail(captureDetail({ copy: '1234' }, state, new Set(['/empty', '/gone'])), '•', '')), { copy: '1234' });
 });
 
 test('schema hints describe every bound and stay short for long names and lists', () => {

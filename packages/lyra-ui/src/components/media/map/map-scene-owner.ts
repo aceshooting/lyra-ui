@@ -7,13 +7,12 @@ import {
   createMapSceneOwnerCore,
   nextPaintFrameSerial,
   type SceneAcceptedSnapshot,
-  type SceneOwnerView,
   type SceneRenderInputHelpers,
 } from './map-scene-owner-core.js';
 
 /** @internal */
 export { nextPaintFrameSerial };
-export type { SceneAcceptedSnapshot, SceneOwnerView };
+export type { SceneAcceptedSnapshot };
 
 const EAGER_RENDER_INPUT: SceneRenderInputHelpers = {
   buildSceneRenderInput,

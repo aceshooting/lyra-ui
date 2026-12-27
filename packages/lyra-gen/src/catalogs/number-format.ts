@@ -59,7 +59,7 @@ export function numberFormatIssue(format: Readonly<Record<string, JsonValue>>): 
 }
 
 /** Why a schema-valid number format contradicts itself, or `undefined`. */
-export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>): string | undefined {
+function numberFormatProblem(format: Readonly<Record<string, JsonValue>>): string | undefined {
   const issue = numberFormatIssue(format);
   return issue && formatProblems[issue];
 }

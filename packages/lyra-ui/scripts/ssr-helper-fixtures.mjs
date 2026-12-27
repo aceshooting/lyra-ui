@@ -74,7 +74,7 @@ export function assertServerHelperFixtures(assertIsolatedNodeImport) {
       import { html } from 'lit';
       import { render } from '@lit-labs/ssr';
       import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
-      import { isUsableActiveElement } from './dist/internal/active-element.js';
+      import { safeDeepActiveElement } from './dist/internal/active-element.js';
       import { getScratchCtx } from './dist/internal/canvas.js';
       import { nextHostUpdateOpportunity } from './dist/internal/focus-navigation.js';
       import { prefersReducedMotion } from './dist/internal/motion.js';
@@ -83,7 +83,7 @@ export function assertServerHelperFixtures(assertIsolatedNodeImport) {
       import { progressiveMarkdownBlocks } from './dist/components/conversation/markdown/markdown-live-blocks.js';
       import { loadPdfJsDeps } from './dist/components/viewers/pdf-viewer/pdf-loader.js';
 
-      assert.equal(isUsableActiveElement({ nodeType: 1 }), false);
+      assert.equal(safeDeepActiveElement({ activeElement: { nodeType: 1 } }), null);
       assert.equal(getScratchCtx(), null);
       assert.equal(prefersReducedMotion(), false);
       assert.equal(supportsCustomHighlights(), false);

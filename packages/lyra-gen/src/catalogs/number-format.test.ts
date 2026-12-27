@@ -5,7 +5,7 @@ import { buildCatalogPrompt, exportCatalogJsonSchema } from '../prompts.js';
 import { validateView } from '../runtime.js';
 import { expandKpiRow } from './blocks.js';
 import { formatTableValue } from './formatting.js';
-import { exactNumberText, formattingLocale, numberFormatProblem, numberFormatter } from './number-format.js';
+import { exactNumberText, formattingLocale, numberFormatter } from './number-format.js';
 import type { JsonObject, LyraGenCatalog, LyraGenNode } from '../types.js';
 
 const view = (catalog: LyraGenCatalog, root: LyraGenNode) => ({ version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: 'format-test', revision: 0, root });
@@ -105,13 +105,10 @@ test('time and duration styles show fractional hours as a clock and as an elapse
 });
 
 test('time and duration formats validate their own fields', () => {
-  assert.equal(numberFormatProblem({ style: 'time', unit: 'minute', hourCycle: 'h12' }), undefined);
-  assert.equal(numberFormatProblem({ style: 'duration', unit: 'day', unitDisplay: 'narrow' }), undefined);
+  assert.doesNotThrow(() => numberFormatter({ style: 'time', unit: 'minute', hourCycle: 'h12' }, 'en'));
+  assert.doesNotThrow(() => numberFormatter({ style: 'duration', unit: 'day', unitDisplay: 'narrow' }, 'en'));
   const bads: JsonObject[] = [{ style: 'time', unit: 'day' }, { style: 'time', unitDisplay: 'long' }, { style: 'duration', unit: 'week' }, { style: 'decimal', hourCycle: 'h23' }, { style: 'decimal', currencyDisplay: 'code' }, { style: 'currency', currency: 'EUR', unit: 'hour' }];
-  for (const bad of bads) {
-    assert.notEqual(numberFormatProblem(bad), undefined, JSON.stringify(bad));
-  }
-  assert.throws(() => numberFormatter({ style: 'time', unit: 'day' }, 'en'), TypeError);
+  for (const bad of bads) assert.throws(() => numberFormatter(bad, 'en'), TypeError, JSON.stringify(bad));
   const slider = initialCatalog.components['slider']!;
   const node = (format: JsonObject): LyraGenNode => ({ id: 'hours', type: 'slider', props: { label: 'Opening', min: 0, max: 24, value: 8.5, step: 0.5, withValue: true, format } });
   assert.equal(validateView(view(initialCatalog, node({ style: 'time' })), initialCatalog).ok, true);

@@ -5,7 +5,6 @@ import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
 import {
   activateOverlayStack,
-  deepActiveElement as stackDeepActiveElement,
   observeOverlayStack,
   type OverlayStackHandle,
 } from './overlay-stack.js';
@@ -937,7 +936,7 @@ describe('overlay-stack focus preservation and nested modal recovery', () => {
     }
   });
 
-  it('covers default deepActiveElement, synchronous and shadow-panel autofocus, rejecting updateComplete, and inactive guard paths', async () => {
+  it('covers synchronous and shadow-panel autofocus, rejecting updateComplete, and inactive guard paths', async () => {
     class RejectingUpdateControl extends HTMLElement {
       get updateComplete(): Promise<void> {
         return Promise.reject(new Error('update failed'));
@@ -946,12 +945,6 @@ describe('overlay-stack focus preservation and nested modal recovery', () => {
     if (!customElements.get('stack-rejecting-update-control')) {
       customElements.define('stack-rejecting-update-control', RejectingUpdateControl);
     }
-
-    // Default-argument deepActiveElement() resolves against global document.
-    const probeBtn = document.body.appendChild(document.createElement('button'));
-    probeBtn.focus();
-    expect(stackDeepActiveElement() === probeBtn).to.equal(true);
-    probeBtn.remove();
 
     // Synchronous [autofocus] target inside panel wins in focusInitial, and focusAutofocus returns
     // false once focus already sits inside the panel.

@@ -13,7 +13,7 @@ const SETS: Readonly<Record<string, readonly InheritedReference[]>> = {
 };
 
 /** `end`: refers to nothing. `inherit`: the value of the parent. `keep`: a color, or nothing at all. `unknown`: anything. */
-export type ReferenceMeaning = { readonly id: string } | 'end' | 'inherit' | 'keep' | 'unknown';
+type ReferenceMeaning = { readonly id: string } | 'end' | 'inherit' | 'keep' | 'unknown';
 
 /** A declaration as written, without comments. The property is empty when the text is not a declaration. */
 export type StyleDeclaration = readonly [property: string, value: string];
@@ -106,7 +106,7 @@ export const pathVertices = (d: string): number => Math.max(2, countTokens(PATH_
 export const pointVertices = (points: string): number => Math.max(2, Math.ceil(countTokens(NUMBER_TOKEN, points) / 2) + 1);
 
 /** The meaning of a value of an inherited property, without `!important`. */
-export function referenceMeaning(property: InheritedReference, raw: string): ReferenceMeaning {
+function referenceMeaning(property: InheritedReference, raw: string): ReferenceMeaning {
   const value = trimCss(raw), url = ONE_LOCAL_URL.exec(value), word = asciiLower(value);
   if (url) return { id: (url[1] ?? url[2] ?? url[3])! };
   if (word === 'none' || word === 'initial') return 'end';

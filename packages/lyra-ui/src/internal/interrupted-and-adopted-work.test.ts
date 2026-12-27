@@ -1,6 +1,6 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
-import { isUsableActiveElement } from './active-element.js';
+import { safeDeepActiveElement } from './active-element.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting, syncTopLayerRelease, type AnchoredOverlayRuntime } from './anchored-overlay-runtime.js';
 import { acquireAnnouncementSink } from './announcer.js';
 import { ColumnResizePointerSession } from './column-resize.js';
@@ -38,8 +38,9 @@ describe('work that is interrupted or moved to another document', () => {
     });
 
     it('recognises its elements as elements', () => {
-      expect(isUsableActiveElement(inert().createElement('button'))).to.equal(true);
-      expect(isUsableActiveElement({ nodeType: 1 })).to.equal(false);
+      const button = inert().createElement('button');
+      expect(safeDeepActiveElement({ activeElement: button } as unknown as Document) === button).to.equal(true);
+      expect(safeDeepActiveElement({ activeElement: { nodeType: 1 } } as unknown as Document) === null).to.equal(true);
     });
 
     it('ends a focus return with the fallback, as nothing there can take focus', async () => {

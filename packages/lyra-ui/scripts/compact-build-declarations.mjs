@@ -36,7 +36,7 @@ function assertDeclarationParses(source, filename) {
  * parser skips both, so every editor reads the same text. A comment with an indented line, or a line
  * whose text starts with an asterisk, stays as it is: there the ornament marks where the text begins.
  */
-export function compactJsdoc(comment) {
+function compactJsdoc(comment) {
   const [first, ...lines] = comment.slice(0, -2).trimEnd().split('\n');
   if (lines.at(-1) === '') lines.pop();
   if (lines.length === 0 || lines.some((line) => !/^\*(?: ?$| ?[^\s*/])/u.test(line))) return comment;

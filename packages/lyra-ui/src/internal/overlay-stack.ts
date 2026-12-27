@@ -1,6 +1,6 @@
 import { scheduleFrameOrHidden } from './owner-animation-frame.js';
 import { getActiveNativeModal } from './native-modal-context.js';
-import { activeFocusFromHost, deepActiveElementIn, isFocusLost, recordOverlayFocus } from './active-element.js';
+import { activeFocusFromHost, isFocusLost, recordOverlayFocus } from './active-element.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -56,14 +56,6 @@ function createInactiveOverlayHandle(): OverlayStackHandle {
     isActive: no,
     dismissBackdrop: no,
   };
-}
-
-/** Returns the deepest focused descendant across open shadow roots, or `null` when no document
- * exists in the current realm. @internal */
-export function deepActiveElement(
-  doc: Document | null | undefined = (globalThis as { readonly document?: Document }).document,
-): Element | null {
-  return deepActiveElementIn(doc);
 }
 
 /**

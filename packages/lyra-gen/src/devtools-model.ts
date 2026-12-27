@@ -267,11 +267,6 @@ export function displayDetail(summary: string, mask: string, fallback: string): 
   return text;
 }
 
-/** Display-ready detail for callers that already know the desired language. */
-export function summarizeDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, mask: string, fallback = '', limits?: Partial<LyraGenLimits>): string {
-  return displayDetail(captureDetail(detail, state, pointers, limits), mask, fallback);
-}
-
 interface DevtoolsRole {
   readonly name: string;
   readonly tag: string;

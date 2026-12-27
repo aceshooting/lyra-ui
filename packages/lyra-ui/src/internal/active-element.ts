@@ -69,7 +69,7 @@ export function deepActiveElementIn(
 
 /** Browser active-element getters are typed as Element but partial DOMs can return structural
  * lookalikes. Brand-check before focus repair or composed containment traverses a candidate. */
-export function isUsableActiveElement(value: unknown): value is Element {
+function isUsableActiveElement(value: unknown): value is Element {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null)
     return false;
   try {

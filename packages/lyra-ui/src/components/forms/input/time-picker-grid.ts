@@ -99,7 +99,7 @@ function markGridSecond(
 }
 
 /** Builds a compact bitmask index for every valid whole-second point on the effective step grid. */
-export function buildTimePickerGridIndex(
+function buildTimePickerGridIndex(
   step: number | 'any',
   min: string,
   max: string,
@@ -238,7 +238,7 @@ export interface ProjectTimeColumnsParams {
 }
 
 /** Projects selectable column options from the pre-indexed grid using O(1) bitmask queries. */
-export function projectTimePickerColumns(
+function projectTimePickerColumns(
   params: ProjectTimeColumnsParams,
 ): ReadonlyMap<TimeSegmentName, (number | TimeDayPeriod)[]> {
   const { order, selection, twelveHour, step, min, max, defaultValue, value, getGridIndex } = params;

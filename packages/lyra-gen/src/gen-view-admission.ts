@@ -34,12 +34,12 @@ import type {
   LyraGenView,
 } from './types.js';
 
-export interface CommittedBaseline {
+interface CommittedBaseline {
   readonly view: LyraGenView;
   readonly state: LyraGenSurfaceState;
 }
 
-export interface SnapshotRestoreEntry {
+interface SnapshotRestoreEntry {
   readonly snapshot: { readonly view: LyraGenView; readonly state: LyraGenSurfaceState };
   readonly catalog: LyraGenCatalog;
 }

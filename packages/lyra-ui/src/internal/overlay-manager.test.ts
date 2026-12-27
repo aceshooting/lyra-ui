@@ -91,12 +91,12 @@ afterEach(() => {
 });
 
 it('reads focus safely in a realm without a global document', async () => {
-  const moduleUrl = new URL('./overlay-stack.ts', import.meta.url).href;
+  const moduleUrl = new URL('./active-element.ts', import.meta.url).href;
   const source = `
     const hasDocument = typeof document !== 'undefined';
-    import(${JSON.stringify(moduleUrl)}).then(({ deepActiveElement }) => {
+    import(${JSON.stringify(moduleUrl)}).then(({ deepActiveElementIn }) => {
       try {
-        postMessage({ hasDocument, returnedNull: deepActiveElement() === null });
+        postMessage({ hasDocument, returnedNull: deepActiveElementIn(globalThis.document) === null });
       } catch (error) {
         postMessage({
           hasDocument,

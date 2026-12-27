@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { deepActiveElement } from '../../../internal/overlay-stack.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import '../../lr-rich-text-editor.js';
 import type { LyraRichTextEditor } from '../../lr-rich-text-editor.js';
 

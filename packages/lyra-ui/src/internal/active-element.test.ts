@@ -5,11 +5,13 @@ import {
   activeFocusFromHost,
   captureFocusContinuity,
   deepActiveElementIn,
-  isUsableActiveElement,
   mayRestoreHostFocus,
   safeDeepActiveElement,
   shadowFocusTarget,
 } from './active-element.js';
+
+/** Whether a document that reports `value` as its focused element is believed. */
+const accepted = (value: unknown): boolean => safeDeepActiveElement({ activeElement: value } as Document) !== null;
 
 /** Replaces one root's `activeElement` with a getter that throws, exactly as happy-dom's does when
  *  the document has no active element. Returns a restore function: deleting the own property
@@ -160,11 +162,11 @@ it('accepts genuine elements from frame and inert documents while rejecting othe
   const inert = document.implementation.createHTMLDocument('Detached focus realm');
   expect(inert.defaultView === null).to.equal(true);
   for (const owner of [document, frame.contentDocument!, inert]) {
-    expect(isUsableActiveElement(owner.createElement('button'))).to.equal(true);
-    expect(isUsableActiveElement(owner.createElementNS('http://www.w3.org/2000/svg', 'svg'))).to.equal(true);
-    expect(isUsableActiveElement(owner.createTextNode('text'))).to.equal(false);
-    expect(isUsableActiveElement(owner.createDocumentFragment())).to.equal(false);
-    expect(isUsableActiveElement(owner)).to.equal(false);
+    expect(accepted(owner.createElement('button'))).to.equal(true);
+    expect(accepted(owner.createElementNS('http://www.w3.org/2000/svg', 'svg'))).to.equal(true);
+    expect(accepted(owner.createTextNode('text'))).to.equal(false);
+    expect(accepted(owner.createDocumentFragment())).to.equal(false);
+    expect(accepted(owner)).to.equal(false);
   }
 });
 
@@ -172,7 +174,7 @@ it('rejects structural element lookalikes and inaccessible node metadata without
   const throwing = new Proxy({}, { get() { throw new Error('Node metadata unavailable'); } });
   for (const value of [undefined, null, false, 1, 'button', Symbol('element'), () => undefined,
     { nodeType: 1, ownerDocument: document }, throwing]) {
-    expect(isUsableActiveElement(value)).to.equal(false);
+    expect(accepted(value)).to.equal(false);
   }
 });
 
@@ -210,7 +212,7 @@ it('rejects invalid nested focus answers instead of treating a structural lookal
 });
 
 it('recognizes an element of a document without a window', () => {
-  expect(isUsableActiveElement(document.implementation.createHTMLDocument('').body)).to.equal(true);
+  expect(accepted(document.implementation.createHTMLDocument('').body)).to.equal(true);
 });
 
 describe('activeFocusFromHost, mayRestoreHostFocus and captureFocusContinuity', () => {

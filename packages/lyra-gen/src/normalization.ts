@@ -44,7 +44,7 @@ function seriesKeyWarning(property: string, path: string): LyraGenDiagnostic {
 }
 
 /** Repairs a node's props for normalization and reports it, or leaves them alone. */
-export function repairSeriesKey(definition: LyraGenComponent, props: Readonly<Record<string, JsonValue>> | undefined, path: string): { readonly props: Readonly<Record<string, JsonValue>> | undefined; readonly warning?: LyraGenDiagnostic } {
+function repairSeriesKey(definition: LyraGenComponent, props: Readonly<Record<string, JsonValue>> | undefined, path: string): { readonly props: Readonly<Record<string, JsonValue>> | undefined; readonly warning?: LyraGenDiagnostic } {
   if (!hidesKey(definition, props)) return { props };
   return { props: keepSeriesKey(definition, props), warning: seriesKeyWarning(definition.seriesKey!.property, path) };
 }
