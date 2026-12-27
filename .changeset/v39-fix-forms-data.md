@@ -139,3 +139,4 @@
 - `lr-tree`: `collapseAll()` in a tree of more than 500 nodes also sends the row events of open branches with `hidden`.
 - `lr-tree`: an item kept from before no longer changes another branch that takes over its `id` after the data was cleared in the same task.
 - `lr-transfer-list`: in forced colors, a checked row of a disabled list has the disabled system color. It kept the highlight color before.
+- `lr-data-grid`: when a long grid is scrolled after the focus left it, Tab still reaches a cell. Before, no cell was a tab stop once the row of the last focused cell was scrolled away.

@@ -4,7 +4,7 @@ import { columnValue } from './data-grid-processing.js';
 import type { DataGridCellContextMenuDetail, DataGridColumn } from './data-grid-types.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
-import { displayItemKey, arrayHasKey, isElementValue, type DataDisplayRow } from './data-grid-support.js';
+import { displayItemKey, arrayHasKey, isElementValue, VIRTUAL_OVERSCAN, type DataDisplayRow } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
@@ -82,6 +82,18 @@ export class DataGridCells<Row> {
       if (focusCellActive && (columnChanged || previousIndex >= columns.length)) {
         this.restoreCellFocus = true;
       }
+    }
+  }
+
+  /** A row outside the window stays mounted only while it has focus. The tab stop must not leave with it. */
+  keepTabStopMounted(): void {
+    const { row } = this.cursor;
+    if (row < 0 || this.restoreCellFocus || this.host.editingCell !== null) return;
+    const { start, end } = this.viewport.virtualRange();
+    if (row >= start && row < end) return;
+    const focused = shadowFocusTarget(this.host)?.closest('[data-visible-index]');
+    if (focused?.getAttribute('data-visible-index') !== String(row)) {
+      this.cursor.row = start && start + VIRTUAL_OVERSCAN;
     }
   }
 

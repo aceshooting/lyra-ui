@@ -183,6 +183,7 @@ export function reconcileDataGridWillUpdate<Row>(
     0,
     Math.max(0, deps.model.visibleColumns.length - 1),
   );
+  deps.cells.keepTabStopMounted();
 }
 
 /** Runs the `<lr-data-grid>` post-render synchronization pipeline. */
@@ -213,7 +214,10 @@ export function connectDataGrid<Row>(
   deps: DataGridShellDeps<Row>,
   requestUpdate: () => void,
 ): void {
-  deps.viewport.onFastScroll = () => deps.bodyView.syncFastPoolOnScroll();
+  deps.viewport.onFastScroll = () => {
+    deps.cells.keepTabStopMounted();
+    return deps.bodyView.syncFastPoolOnScroll();
+  };
   deps.viewport.onInlineScroll = () => deps.tracks.syncInlineScrollTranslation();
   deps.tracks.onInlineFastPool = () => { deps.bodyView.syncFastPoolOnScroll(); };
   // Reconnect can reuse rendered rows without a Lit update. Rebind the observer in the new realm here.

@@ -1,4 +1,4 @@
-import { expect, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
@@ -318,4 +318,40 @@ describe('data-grid roving focus after structural and lifecycle changes', () => 
     expect(focusedCell(element)).to.equal('1:2');
     expect(tabStops(element)).to.equal(1);
   });
+
+  for (const [path, rowClass] of [['pooled', null], ['rendered', () => 'plain']] as const) {
+    it(`keeps one cell tabbable when a long grid scrolls after focus left it (${path} rows)`, async () => {
+      const many = Array.from({ length: 500 }, (_, index) => ({ ...rows[0]!, id: `row-${index}` }));
+      const page = await fixture<HTMLDivElement>(html`<div>
+        <lr-data-grid label="People" row-key="id" style="--max-height: 240px; --row-height: 40px"
+          .columns=${columns} .data=${many} .rowClass=${rowClass}></lr-data-grid><button>After</button>
+      </div>`);
+      const element = page.querySelector<LyraDataGrid<Person>>('lr-data-grid')!;
+      const after = page.querySelector('button')!;
+      const settle = async (): Promise<void> => {
+        for (let frame = 0; frame < 5; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+        await element.updateComplete;
+      };
+      await settle();
+      const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      expect(body.querySelector('.virtual-pool-layer') !== null, 'row path').to.equal(rowClass === null);
+      const scrollTo = async (top: number): Promise<void> => { body.scrollTop = top; await settle(); };
+
+      await focusByKeyboard(cell(element, 2, 1));
+      await scrollTo(40);
+      after.focus();
+      await settle();
+      element.focus();
+      expect(focusedCell(element), 'back while the row is mounted').to.equal('2:1');
+
+      await scrollTo(4000);
+      expect(focusedCell(element), 'scrolled away with focus').to.equal('2:1');
+      expect(tabStops(element), 'scrolled away with focus').to.equal(1);
+      after.focus();
+      await scrollTo(8000);
+      expect(tabStops(element), 'after focus left').to.equal(1);
+      await sendKeys({ press: 'Shift+Tab' });
+      expect(focusedCell(element), 'the first visible row').to.equal('200:1');
+    });
+  }
 });
