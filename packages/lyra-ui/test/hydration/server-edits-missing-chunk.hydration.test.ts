@@ -92,3 +92,39 @@ describe('masked text entered before the first component of a page hydrates', ()
     });
   }
 });
+
+describe('masked text that starts like a literal of the mask, entered before the first component hydrates', () => {
+  const masked = html`<form>
+    <lr-input name="letters" label="Letters" mask="ID-aaa"></lr-input>
+    <lr-input name="digits" label="Digits" mask="1999"></lr-input>
+    <lr-input name="edited" label="Edited" mask="1999" value="456"></lr-input>
+  </form>`;
+  for (const blocked of [[], ['components/forms/input/input-staged-keypad-runtime'], [EDITS]]) {
+    it(`is submitted as typed without ${blocked[0]?.split('/').at(-1) ?? 'a missing module'}`, async () => {
+      const served = await ssrStaticDocument(masked);
+      const markup = served.body.getHTML({
+        serializableShadowRoots: true,
+        shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
+      });
+      const result = await inNewPage<Record<string, unknown>[]>(`
+        const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
+        const form = document.adoptNode(page.querySelector('form'));
+        document.body.append(form);
+        const native = (field) => field.shadowRoot.querySelector('input');
+        ['IDx', '112', '123'].forEach((text, index) => { native(form.children[index]).value = text; });
+        await load('hydration.ts');
+        await load('components/lr-input.ts');
+        for (const field of form.children) await settle(field);
+        const hydrated = Object.fromEntries(new FormData(form));
+        for (const field of form.children) {
+          native(field).dispatchEvent(new Event('change', { bubbles: true }));
+          native(field).dispatchEvent(new FocusEvent('blur'));
+          await settle(field);
+        }
+        return [hydrated, Object.fromEntries(new FormData(form))];
+      `, { blocked });
+      const typed = { letters: 'IDx', digits: '112', edited: '123' };
+      expect(result).to.deep.equal([typed, typed]);
+    });
+  }
+});

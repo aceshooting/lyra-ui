@@ -30,3 +30,18 @@ it('applies parseValue before the formatting code has loaded', async () => {
   input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
   expect(el.value).to.equal('abc');
 });
+
+for (const [mask, text, value] of [['ID-aaa', 'IDx', 'IDx'], ['1999', '112', '112'], ['1999', '1123', '123'], ['ID-aaa', 'ID-abc', 'abc'], ['+1 (999) 999-9999', '14155550123', '4155550123']] as const) {
+  it(`takes ${text} typed into ${mask} before the formatting code for ${value}`, async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="ID"></lr-input>`);
+    Reflect.set(el, 'loadStagedKeypad', () => new Promise(() => {}));
+    el.mask = mask;
+    const input = el.shadowRoot!.querySelector('input')!;
+    for (let length = 1; length <= text.length; length += 1) {
+      input.value = text.slice(0, length);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    }
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.value).to.equal(value);
+  });
+}

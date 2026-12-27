@@ -301,6 +301,10 @@ export class LyraInput extends LyraInputShared {
   /** Whether the element was upgraded with server markup, which stays true if hydrating it fails. */
   private readonly served = Boolean(this.shadowRoot);
 
+  /** Whether the field shows the unformatted value: until the formatting code and, over server
+   *  markup, the second render arrive. Text typed there repeats no mask literals. */
+  private showsUnformatted = true;
+
   protected override get nativeInputText(): string {
     // The server renders the unformatted value, so the first render over its markup does too: any
     // other text would count as a newer application value and replace what the visitor has typed.
@@ -311,11 +315,11 @@ export class LyraInput extends LyraInputShared {
       : base;
   }
 
-  protected override valueFromNativeText(text: string): string {
+  protected override valueFromNativeText(text: string, unmasked = this.showsUnformatted): string {
     if (!this.hasFormattingHook) return super.valueFromNativeText(text);
     // Parsing never waits for the on-demand code: the submitted value has to be right without it.
     const parsed = invokeInputAdapter(this.parseValue, text, text);
-    return this.mask ? parseMaskedValue(parsed, this.mask) : parsed;
+    return this.mask ? parseMaskedValue(parsed, this.mask, unmasked) : parsed;
   }
 
   protected override get rewritesNativeText(): boolean {
@@ -326,6 +330,8 @@ export class LyraInput extends LyraInputShared {
     if (!this.hasFormattingHook || !stagedKeypadModule) return;
     const input = this.input;
     if (!input) return;
+    const unmasked = this.showsUnformatted;
+    this.showsUnformatted = false;
     const formatted = this.nativeInputText;
     if (editedText === formatted) return;
     if (input.value !== formatted) {
@@ -339,6 +345,7 @@ export class LyraInput extends LyraInputShared {
         formatted,
         sample => this.valueFromNativeText(sample),
         this.mask && typeof this.formatValue !== 'function' ? stagedKeypadModule.maskPrefixLength(this.mask) : 0,
+        sample => this.valueFromNativeText(sample, unmasked),
       );
       try {
         input.setSelectionRange(nextCaret, nextCaret);
@@ -360,6 +367,7 @@ export class LyraInput extends LyraInputShared {
     super.willUpdate(changed);
     if (this.hydratingRender && this.keypad) this.seedFirstRenderState(() => this.requestUpdate());
     if (this.served && !this.hasUpdated && this.hasFormattingHook) void this.updateComplete.then(() => this.requestUpdate());
+    this.showsUnformatted = !this.hasFormattingHook || !stagedKeypadModule || (this.served && !this.hasUpdated);
     const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
     if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }
