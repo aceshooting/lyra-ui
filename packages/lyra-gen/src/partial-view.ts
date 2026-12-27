@@ -1,7 +1,6 @@
 import { resolveLimits } from './schema.js';
-import { validateView } from './runtime.js';
 import { validateCanonicalView, ViewValidationCache } from './isolation.js';
-import type { LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
+import type { LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenValidationResult, LyraGenView } from './types.js';
 
 /** Preview expansion observes both the host validation budget and explicit syntax component limits. */
 export function previewComponentLimits(validation: Partial<LyraGenLimits> | undefined, syntax?: Partial<Pick<LyraGenLimits, 'maxComponents' | 'maxComponentDepth'>>): Partial<LyraGenLimits> | undefined {
@@ -56,6 +55,8 @@ function prune(root: LyraGenNode, paths: ReadonlySet<string>, shown: ReadonlyMap
   return blocked ? undefined : result as LyraGenNode | undefined;
 }
 
+export type NormalizePreview = (view: LyraGenView, catalog: LyraGenCatalog, options: { normalize: true; limits?: Partial<LyraGenLimits> }) => LyraGenValidationResult;
+
 /**
  * Admits best-effort previews: each candidate passes strict `validateView`; nodes that fail are
  * dropped when they were never shown, and a candidate that would hide or retype a shown node is
@@ -66,13 +67,13 @@ export class PartialViewTracker {
   readonly #shown = new Map<string, string>();
   readonly #catalog: LyraGenCatalog;
   readonly #limits: Partial<LyraGenLimits> | undefined;
-  readonly #normalize: boolean;
+  readonly #normalize?: NormalizePreview;
   readonly #interval: number;
   readonly #cache = new ViewValidationCache();
   #sequence = 0;
   #attempted = 0;
 
-  constructor(catalog: LyraGenCatalog, options: LyraGenProgressiveOptions, limits?: Partial<LyraGenLimits>, normalize = false) {
+  constructor(catalog: LyraGenCatalog, options: LyraGenProgressiveOptions, limits?: Partial<LyraGenLimits>, normalize?: NormalizePreview) {
     this.#catalog = catalog;
     this.#limits = limits;
     this.#normalize = normalize;
@@ -93,7 +94,7 @@ export class PartialViewTracker {
     for (let attempt = 0; attempt < 4 && root; attempt++) {
       const candidate = { ...view, root };
       const checked = this.#normalize
-        ? validateView(candidate, this.#catalog, { limits: this.#limits, normalize: true })
+        ? this.#normalize(candidate, this.#catalog, { limits: this.#limits, normalize: true })
         : validateCanonicalView(candidate, this.#catalog, { limits: this.#limits }, candidate, this.#cache);
       if (checked.ok) return this.#accept(checked.value, open, received);
       const owners = new Set<string>();

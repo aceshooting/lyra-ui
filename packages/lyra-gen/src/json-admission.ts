@@ -123,6 +123,16 @@ const OTHER = 0, VIEW = 1, NODE = 2, CHILDREN = 3;
  * fall back to plain admission to report it.
  */
 export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeAdmissions?: NodeAdmissions, trackFrozen = false): JsonAdmission {
+  return walkJson(input, limits, nodeAdmissions, trackFrozen, false);
+}
+
+/** Check already-admitted JSON against a new aggregate limit without copying or freezing it. */
+export function checkJsonBounds(input: JsonValue, limits: Readonly<LyraGenLimits>): LyraGenDiagnostic | undefined {
+  return walkJson(input, limits, undefined, false, true).result.diagnostics[0];
+}
+
+/** Admission and bounds checks share the same traversal order, paths and byte accounting. */
+function walkJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeAdmissions: NodeAdmissions | undefined, trackFrozen: boolean, boundsOnly: boolean): JsonAdmission {
   // Allocated for the first object only: most admitted values are single primitives.
   let ancestors: WeakSet<object> | undefined;
   const segments: string[] = [];
@@ -169,19 +179,42 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
     if (typeof value === 'string') { stringBytes(value); return value; }
     if (typeof value === 'boolean') { count(value ? 4 : 5); return value; }
     if (typeof value === 'number') {
-      if (!Number.isFinite(value)) fail('json.number', 'Numbers must be finite.');
+      if (!Number.isFinite(value)) fail('json.number', 'Expected finite numbers.');
       count(String(value).length);
       // JSON has no negative zero: the admitted copy matches its own serialization round trip.
       return value === 0 ? 0 : value;
     }
     if (typeof value !== 'object' || value === null) return fail('json.type', 'Only JSON values are permitted.');
-    if (ancestors?.has(value)) return fail('json.cycle', 'Cyclic values are not permitted.');
+    if (boundsOnly) {
+      if (Array.isArray(value)) {
+        if (value.length > limits.maxArrayLength) fail('limit.array', 'Array exceeds the item limit.');
+        count(2 + Math.max(0, value.length - 1));
+        for (let index = 0; index < value.length; index++) {
+          segments.push(String(index));
+          visitValue(value[index], depth + 1, OTHER);
+          segments.pop();
+        }
+      } else {
+        const keys = Object.keys(value);
+        if (keys.length > limits.maxObjectKeys) fail('limit.keys', 'Object exceeds the property limit.');
+        count(2 + Math.max(0, keys.length - 1));
+        for (const key of keys) {
+          segments.push(key);
+          stringBytes(key);
+          count(1);
+          visitValue((value as Record<string, JsonValue>)[key], depth + 1, OTHER);
+          segments.pop();
+        }
+      }
+      return value as JsonValue;
+    }
+    if (ancestors?.has(value)) return fail('json.cycle', 'Cyclic JSON.');
     const array = Array.isArray(value);
     const prototype: unknown = Object.getPrototypeOf(value);
     if (!array && prototype !== Object.prototype && prototype !== null) {
       return fail('json.prototype', 'Objects must have a plain prototype.');
     }
-    if (array && prototype !== Array.prototype) return fail('json.prototype', 'Arrays must have the standard prototype.');
+    if (array && prototype !== Array.prototype) return fail('json.prototype', 'Expected Array.prototype.');
     if (trackFrozen && frozen && !Object.isFrozen(value)) frozen = false;
     const keys = Reflect.ownKeys(value);
     (ancestors ??= new WeakSet()).add(value);
@@ -189,14 +222,14 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
       const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
       const length: unknown = lengthDescriptor?.value;
       if (typeof length !== 'number' || length > limits.maxArrayLength) return fail('limit.array', 'Array exceeds the item limit.');
-      if (keys.length !== length + 1) return fail('json.array', 'Sparse arrays and extra array properties are not permitted.');
+      if (keys.length !== length + 1) return fail('json.array', 'Sparse arrays and extra properties prohibited.');
       count(2 + Math.max(0, length - 1));
       const itemRole = role === CHILDREN ? NODE : OTHER;
       const result: JsonValue[] = [];
       for (let index = 0; index < length; index++) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
         segments.push(String(index));
-        if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) return fail('json.accessor', 'Only enumerable data properties are permitted.');
+        if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) return fail('json.accessor', 'Expected enumerable data properties.');
         result.push(visit(descriptor.value, depth + 1, itemRole));
         segments.pop();
       }
@@ -207,11 +240,11 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
     count(2 + Math.max(0, keys.length - 1));
     const result: Record<string, JsonValue> = {};
     for (const key of keys) {
-      if (typeof key !== 'string') return fail('json.key', 'Symbol properties are not permitted.');
+      if (typeof key !== 'string') return fail('json.key', 'Symbol keys prohibited.');
       segments.push(key);
-      if (!safeKey(key)) return fail('json.key', 'Prototype-related keys are not permitted.');
+      if (!safeKey(key)) return fail('json.key', 'Prototype keys prohibited.');
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) return fail('json.accessor', 'Only enumerable data properties are permitted.');
+      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) return fail('json.accessor', 'Expected enumerable data properties.');
       stringBytes(key);
       count(1);
       const childRole = role === VIEW ? (key === 'root' ? NODE : OTHER) : role === NODE && key === 'children' ? CHILDREN : OTHER;
@@ -273,7 +306,7 @@ export function validateSchemaValue(input: unknown, schema: LyraGenSchema, limit
 export function validateAdmittedValue(value: JsonValue, schema: LyraGenSchema, limits: Readonly<LyraGenLimits>): LyraGenResult<JsonValue> | undefined {
   const compiled = compileSchema(schema, limits);
   if (!compiled.ok) return compiled.result;
-  if (!compiled.structural) return { ok: false, diagnostics: [errorDiagnostic('schema.invalid', '', 'Schema uses an unsupported or malformed contract.')] };
+  if (!compiled.structural) return { ok: false, diagnostics: [errorDiagnostic('schema.invalid', '', 'Invalid or unsupported schema.')] };
   const diagnostics: LyraGenDiagnostic[] = [];
   const segments: string[] = [];
   const report = (code: string, message: string, member?: string) => {
@@ -372,14 +405,21 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
     const allowed = new Set(['type', 'description', 'enum', 'default']);
     if (schema['description'] !== undefined && typeof schema['description'] !== 'string') return false;
     if (schema['enum'] !== undefined && (!Array.isArray(schema['enum']) || schema['enum'].length === 0 || schema['enum'].some(item => item !== null && typeof item === 'object'))) return false;
-    const bound = (key: string, integer = true) => schema[key] === undefined || (typeof schema[key] === 'number' && (!integer || (Number.isSafeInteger(schema[key]) && schema[key] >= 0)));
+    const range = (min: string, max: string, record = schema, requiredMax = false): boolean => {
+      const numeric = min === 'minimum';
+      if (record === schema) { allowed.add(min); allowed.add(max); }
+      const low = record[min];
+      const high = record[max];
+      const valid = (value: JsonValue | undefined): boolean => typeof value === 'number' && (numeric || (Number.isSafeInteger(value) && value >= 0));
+      return (low === undefined || valid(low)) && (high === undefined ? !requiredMax : valid(high)) && (low === undefined || high === undefined || Number(low) <= Number(high));
+    };
     if ('anyOf' in schema) {
       allowed.add('anyOf');
       if ('type' in schema || !Array.isArray(schema['anyOf']) || schema['anyOf'].length === 0 || schema['anyOf'].length > 16 || !schema['anyOf'].every(inspect)) return false;
     } else switch (schema['type']) {
       case 'string': {
-        allowed.add('minLength'); allowed.add('maxLength'); allowed.add('pattern');
-        if (!bound('minLength') || !bound('maxLength') || Number(schema['minLength'] ?? 0) > Number(schema['maxLength'] ?? Infinity)) return false;
+        allowed.add('pattern');
+        if (!range('minLength', 'maxLength')) return false;
         if (schema['pattern'] === undefined) break;
         const pattern = compileSchemaPattern(schema['pattern']);
         if (!pattern) return false;
@@ -387,13 +427,12 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
         break;
       }
       case 'number': case 'integer':
-        allowed.add('minimum'); allowed.add('maximum');
-        if (!bound('minimum', false) || !bound('maximum', false) || Number(schema['minimum'] ?? -Infinity) > Number(schema['maximum'] ?? Infinity)) return false;
+        if (!range('minimum', 'maximum')) return false;
         break;
       case 'boolean': case 'null': break;
       case 'array':
-        for (const key of ['items', 'minItems', 'maxItems']) allowed.add(key);
-        if (!bound('minItems') || !bound('maxItems') || Number(schema['minItems'] ?? 0) > Number(schema['maxItems'] ?? Infinity) || schema['items'] === undefined || !inspect(schema['items'])) return false;
+        allowed.add('items');
+        if (!range('minItems', 'maxItems') || schema['items'] === undefined || !inspect(schema['items'])) return false;
         break;
       case 'object': {
         for (const key of ['properties', 'required', 'additionalProperties']) allowed.add(key);
@@ -402,15 +441,13 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
         const additional = schema['additionalProperties'];
         if (additional !== undefined && additional !== false) {
           // An open map is admitted only with explicit width and key-length ceilings.
-          for (const key of ['minProperties', 'maxProperties', 'propertyNames']) allowed.add(key);
+          allowed.add('propertyNames');
           if (additional === null || typeof additional !== 'object' || Array.isArray(additional) || !inspect(additional)) return false;
           const rawNames = schema['propertyNames'];
           if (rawNames === null || typeof rawNames !== 'object' || Array.isArray(rawNames)) return false;
           const names = rawNames as Record<string, JsonValue>;
           if (!Object.keys(names).every(key => key === 'type' || key === 'minLength' || key === 'maxLength') || (names['type'] !== undefined && names['type'] !== 'string')) return false;
-          const count = (value: JsonValue | undefined) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-          if (!count(schema['maxProperties']) || (schema['minProperties'] !== undefined && !count(schema['minProperties'])) || Number(schema['minProperties'] ?? 0) > Number(schema['maxProperties'])) return false;
-          if (!count(names['maxLength']) || (names['minLength'] !== undefined && !count(names['minLength'])) || Number(names['minLength'] ?? 0) > Number(names['maxLength'])) return false;
+          if (!range('minProperties', 'maxProperties', schema, true) || !range('minLength', 'maxLength', names, true)) return false;
         }
         if (schema['required'] !== undefined && (!Array.isArray(schema['required']) || schema['required'].some(key => typeof key !== 'string' || !Object.hasOwn(properties, key)) || new Set(schema['required']).size !== schema['required'].length)) return false;
         if (!Object.values(properties).every(inspect)) return false;
@@ -437,55 +474,4 @@ export function jsonEqual(left: unknown, right: unknown): boolean {
   const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && jsonEqual(a[key], b[key]));
-}
-
-/**
- * Read-only resource-limit verification for already-admitted plain JSON data (no cloning or freezing).
- * Returns the first limit diagnostic, or undefined when the value fits within `limits`.
- */
-export function checkJsonBounds(input: JsonValue, limits: Readonly<LyraGenLimits>): LyraGenDiagnostic | undefined {
-  let nodes = 0;
-  let bytes = 0;
-  const segments: string[] = [];
-  const fail = (code: string, message: string): never => {
-    throw new AdmissionFailure(errorDiagnostic(code, pointerOf(segments), message));
-  };
-  const count = (amount: number): void => {
-    bytes += amount;
-    if (bytes > limits.maxBytes) fail('limit.bytes', 'JSON exceeds the byte limit.');
-  };
-  const stringBytes = (value: string): void => {
-    if (value.length > limits.maxStringLength) fail('limit.string', 'String exceeds the length limit.');
-    count(jsonStringBytes(value));
-  };
-  const visit = (value: JsonValue, depth: number): void => {
-    if (++nodes > limits.maxNodes) fail('limit.nodes', 'JSON exceeds the value count limit.');
-    if (depth > limits.maxDepth) fail('limit.depth', 'JSON exceeds the nesting limit.');
-    if (value === null) { count(4); return; }
-    if (typeof value === 'string') { stringBytes(value); return; }
-    if (typeof value === 'boolean') { count(value ? 4 : 5); return; }
-    if (typeof value === 'number') { count(String(value).length); return; }
-    if (Array.isArray(value)) {
-      if (value.length > limits.maxArrayLength) fail('limit.array', 'Array exceeds the item limit.');
-      count(2 + Math.max(0, value.length - 1));
-      for (let index = 0; index < value.length; index++) {
-        segments.push(String(index));
-        visit(value[index]!, depth + 1);
-        segments.pop();
-      }
-      return;
-    }
-    const keys = Object.keys(value);
-    if (keys.length > limits.maxObjectKeys) fail('limit.keys', 'Object exceeds the property limit.');
-    count(2 + Math.max(0, keys.length - 1));
-    for (const key of keys) {
-      segments.push(key);
-      stringBytes(key);
-      count(1);
-      visit((value as Record<string, JsonValue>)[key]!, depth + 1);
-      segments.pop();
-    }
-  };
-  try { visit(input, 0); return undefined; }
-  catch (error: unknown) { return error instanceof AdmissionFailure ? error.diagnostic : errorDiagnostic('json.unreadable', '', 'Value could not be inspected safely.'); }
 }

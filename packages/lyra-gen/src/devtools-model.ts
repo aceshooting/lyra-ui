@@ -1,8 +1,7 @@
 import { pointerSegment } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { parsePointer, readPointer } from './references.js';
-import { hasFieldBindings } from './binding-kinds.js';
-import { isSensitiveNode } from './field-hints.js';
+import { hasFieldBindings, isSensitiveNode } from './binding-kinds.js';
 
 export { isSensitiveNode };
 import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenLimits, LyraGenNode } from './types.js';

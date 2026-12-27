@@ -1,5 +1,27 @@
-import type { JsonValue } from '../types.js';
-import { formattingLocale } from './number-format.js';
+import type { JsonValue, LyraGenSchema } from '../types.js';
+import { formattingLocale, numberFormatUnits } from './number-format.js';
+import { choice, count, object } from './shared.js';
+
+/** Canonical field names keep table rows closed while converters preserve caller column keys. */
+export const tableFields = Object.freeze(Array.from({ length: 16 }, (_, i) => `c${i}`));
+/** The bounded column format shared by table and data-grid roles. */
+export const columnFormat: LyraGenSchema = { anyOf: [
+  object({
+    kind: choice('number'),
+    style: choice('decimal', 'currency', 'percent', 'unit'),
+    currency: { type: 'string', minLength: 3, maxLength: 3 },
+    currencyKey: choice(...tableFields),
+    currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'),
+    unit: choice(...numberFormatUnits),
+    unitDisplay: choice('short', 'long', 'narrow'),
+    notation: choice('standard', 'compact'),
+    minimumFractionDigits: count(20),
+    maximumFractionDigits: count(20),
+    // A BCP 47 tag (validated with Intl.getCanonicalLocales when the table is prepared).
+    locale: { type: 'string', minLength: 1, maxLength: 35 },
+  }, ['kind']),
+  object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']),
+] };
 
 /** How a number column displays its values; `decimal` (the default) is a plain localized number. */
 type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';

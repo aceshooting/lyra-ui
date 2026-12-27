@@ -1,4 +1,4 @@
-import { isSensitiveNode } from './field-hints.js';
+import { isSensitiveNode } from './binding-kinds.js';
 import { failure, utf8Bytes } from './json-bytes.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';

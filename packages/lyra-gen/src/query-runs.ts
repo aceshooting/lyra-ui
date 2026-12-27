@@ -54,39 +54,39 @@ interface QueryRequestCache {
 
 /** The data queries of one view: a provider call per distinct query and parameters, and which nodes use it. */
 export class QueryRuns {
-  private readonly runs = new Map<string, QueryRun>();
-  private readonly requests = new WeakMap<LyraGenDataQuery, QueryRequestCache>();
+  readonly #runs = new Map<string, QueryRun>();
+  readonly #requests = new WeakMap<LyraGenDataQuery, QueryRequestCache>();
 
   /** `resultLimits` bounds an arriving result; `settled` hears of each call that succeeded or failed. */
   constructor(private readonly resultLimits: () => Readonly<LyraGenLimits>, private readonly settled: (call: QueryCall) => void) {}
 
-  get(nodeId: string): QueryRun | undefined { return this.runs.get(nodeId); }
+  get(nodeId: string): QueryRun | undefined { return this.#runs.get(nodeId); }
 
   read(): ReadonlyMap<string, QueryReading> {
-    return new Map(Array.from(this.runs, ([nodeId, run]) => [nodeId, { run, status: run.status, value: run.value }]));
+    return new Map(Array.from(this.#runs, ([nodeId, run]) => [nodeId, { run, status: run.status, value: run.value }]));
   }
 
   /** End every call and forget its result. */
   stop(): void {
-    for (const run of this.runs.values()) run.release();
-    this.runs.clear();
+    for (const run of this.#runs.values()) run.release();
+    this.#runs.clear();
   }
 
   /** Ask failed queries again at the next `sync()`. */
   retryFailed(): void {
-    for (const run of this.runs.values()) if (run.status === 'error') run.call.controller.abort();
+    for (const run of this.#runs.values()) if (run.status === 'error') run.call.controller.abort();
   }
 
   /** End the calls of every other surface and start none. */
   keepSurface(surfaceId: string | undefined): void {
-    for (const [nodeId, run] of this.runs) if (run.surfaceId !== surfaceId) { run.release(); this.runs.delete(nodeId); }
+    for (const [nodeId, run] of this.#runs) if (run.surfaceId !== surfaceId) { run.release(); this.#runs.delete(nodeId); }
   }
 
   /** Start, keep or end calls, so that every query node of `view` has the one its parameters ask for. */
   sync(view: LyraGenView | undefined, values: JsonValue, catalog: LyraGenCatalog, limits: Readonly<LyraGenLimits>, provider: LyraGenQueryProvider | undefined): void {
     const wanted = new Map<string, QueryRequest>();
     const visit = (node: LyraGenNode): void => {
-      const request = node.dataQuery && this.request(node.dataQuery, view!.surfaceId, values, catalog, limits);
+      const request = node.dataQuery && this.#request(node.dataQuery, view!.surfaceId, values, catalog, limits);
       if (request) wanted.set(node.id, request);
       node.children?.forEach(visit);
     };
@@ -94,25 +94,25 @@ export class QueryRuns {
     // The calls another node may join. A failed one is asked again instead, for every node that shows it.
     const calls = new Map<string, QueryCall>();
     const failed = new Map<string, QueryCall>();
-    for (const [nodeId, run] of this.runs) {
+    for (const [nodeId, run] of this.#runs) {
       const request = wanted.get(nodeId);
-      if (request?.key !== run.key) { run.release(); if (!request) this.runs.delete(nodeId); }
+      if (request?.key !== run.key) { run.release(); if (!request) this.#runs.delete(nodeId); }
       else if (!run.ended) (run.status === 'error' ? failed : calls).set(run.key, run.call);
     }
-    const settled = (nodeId: string, key: string): boolean => { const run = this.runs.get(nodeId); return run?.key === key && !run.ended; };
+    const settled = (nodeId: string, key: string): boolean => { const run = this.#runs.get(nodeId); return run?.key === key && !run.ended; };
     for (const [nodeId, { key }] of wanted) if (!settled(nodeId, key)) failed.get(key)?.controller.abort();
     for (const [nodeId, request] of wanted) {
       if (settled(nodeId, request.key)) continue;
-      const previous = this.runs.get(nodeId);
+      const previous = this.#runs.get(nodeId);
       let call = calls.get(request.key);
-      if (!call) calls.set(request.key, call = this.call(provider!, { surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params }, own(catalog.queries, request.name)!));
+      if (!call) calls.set(request.key, call = this.#call(provider!, { surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params }, own(catalog.queries, request.name)!));
       // Another surface may use the same node id; its result is never shown here.
       const kept = previous?.surfaceId === view!.surfaceId ? previous.value : undefined;
-      this.runs.set(nodeId, new QueryRun(request.key, view!.surfaceId, call, kept));
+      this.#runs.set(nodeId, new QueryRun(request.key, view!.surfaceId, call, kept));
     }
   }
 
-  private call(provider: LyraGenQueryProvider, request: Omit<LyraGenQueryRequest, 'signal'>, definition: LyraGenQueryDefinition): QueryCall {
+  #call(provider: LyraGenQueryProvider, request: Omit<LyraGenQueryRequest, 'signal'>, definition: LyraGenQueryDefinition): QueryCall {
     const controller = new AbortController();
     const { signal } = controller;
     const call: QueryCall = { controller, status: 'pending', users: 0 };
@@ -131,18 +131,18 @@ export class QueryRuns {
   }
 
   /** The serialized key is computed once per query and distinct parameter reads. */
-  private request(query: LyraGenDataQuery, surfaceId: string, values: JsonValue, catalog: LyraGenCatalog, limits: Readonly<LyraGenLimits>): QueryRequest | undefined {
+  #request(query: LyraGenDataQuery, surfaceId: string, values: JsonValue, catalog: LyraGenCatalog, limits: Readonly<LyraGenLimits>): QueryRequest | undefined {
     const definition = own(catalog.queries, query.name);
     if (!definition) return undefined;
     const names = Object.keys(query.paramReads ?? {});
     const reads = Object.values(query.paramReads ?? {}).map(pointer => { const value = readPointer(values, pointer); return value.ok ? value.value : undefined; });
-    const cached = this.requests.get(query);
+    const cached = this.#requests.get(query);
     if (cached && cached.definition === definition && cached.limits === limits && cached.surfaceId === surfaceId && cached.reads.length === reads.length && cached.reads.every((value, index) => Object.is(value, reads[index]))) return cached.request;
     const params: Record<string, JsonValue> = { ...query.params };
     names.forEach((name, index) => { const value = reads[index]; if (value !== undefined) params[name] = value; });
     const checked = validateSchema(params, definition.params, limits);
     const request = checked.ok ? { key: `${surfaceId}\u0000${query.name}\u0000${JSON.stringify(checked.value)}`, name: query.name, params: checked.value } : undefined;
-    this.requests.set(query, { definition, limits, surfaceId, reads, request });
+    this.#requests.set(query, { definition, limits, surfaceId, reads, request });
     return request;
   }
 }

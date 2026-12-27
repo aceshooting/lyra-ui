@@ -3,7 +3,6 @@ import { createIslandParser, type IslandParser, type IslandResult } from './isla
 import { validateCanonicalView } from './isolation.js';
 import { findViewNode } from './json-bytes.js';
 import type { LyraGenPartialView, LyraGenProgressiveOptions } from './partial-view.js';
-import { validateView } from './runtime.js';
 import { snapshotJson } from './schema.js';
 import type { MarkupOptions } from './parser.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenIsolation, LyraGenNode, LyraGenRecoveryMode, LyraGenValidationResult, LyraGenView } from './types.js';
@@ -352,7 +351,7 @@ export class LyraGenChatController {
       const root = this.authorize(partial.view.root);
       if (root === partial.view.root) shown = partial;
       else {
-        const checked = validateView({ ...partial.view, root }, this.options.catalog);
+        const checked = validateCanonicalView({ ...partial.view, root }, this.options.catalog);
         shown = checked.ok ? Object.freeze({ ...partial, view: checked.value }) : null;
       }
       this.previews.set(partial, shown);

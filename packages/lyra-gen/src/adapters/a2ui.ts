@@ -3,7 +3,7 @@ import type { A2uiDataValue } from './a2ui-state.js';
 export type { A2uiDataValue, A2uiDataObject } from './a2ui-state.js';
 import { a2uiAllowedSlotsForRole, a2uiModelProperties, a2uiModelRequired } from './a2ui-v1-names.js';
 import { firstMessage, pointerSegment, safeKey } from '../json-admission.js';
-import { registerBinding } from '../references.js';
+import { registerBinding } from '../binding-kinds.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from '../types.js';
 

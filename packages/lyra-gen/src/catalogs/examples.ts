@@ -1,13 +1,36 @@
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode } from '../types.js';
 import { freeze } from '../catalog-core.js';
-import { formComponents } from './forms.js';
-import { conversationComponents } from './conversation.js';
 import { dataComponents } from './data.js';
-import { retrievalComponents } from './retrieval.js';
-import { reviewedLiveBaseExamples, structuralComponents } from './live-base-roles.js';
+import { liveFormComponents, reviewedLiveBaseExamples, structuralComponents } from './live-base-roles.js';
 import { withRoleIndex } from './role-index.js';
 import { markCreatedCatalog, markSsrRole } from '../catalog-trust.js';
 import { hasFieldBindings } from '../binding-kinds.js';
+import { appearance, boolean, choice, count, documentation, frame, label, named, size, string, variant } from './shared.js';
+
+const formComponents: Readonly<Record<string, LyraGenComponent>> = /* @__PURE__ */ (() => ({
+  form: { tag: 'form', properties: { ariaLabel: label }, children: true, events: ['submit'], accessibleName: { required: true, properties: ['ariaLabel'] }, description: 'A named form with native validation and submission.' },
+  button: { tag: 'lr-button', properties: { accessibleLabel: label, disabled: boolean, loading: boolean, type: choice('button', 'submit', 'reset'), size, variant, appearance }, hostState: ['loading'], text: true, interactive: true, accessibleName: { required: true, properties: ['accessibleLabel'], text: true }, events: ['click'], load: () => import('@aceshooting/lyra-ui/components/lr-button.js'), documentation: documentation('lr-button') },
+  input: { tag: 'lr-input', properties: { label, accessibleLabel: label, hint: string(512), errorText: string(512), value: string(), placeholder: string(256), type: { ...choice('text', 'search', 'email', 'number'), default: 'text' }, name: string(128), required: boolean, disabled: boolean, readonly: boolean, minlength: count(4096), maxlength: count(4096), size }, hostState: ['errorText'], interactive: true, accessibleName: named, bindings: { value: { event: 'lr-input', property: 'value' } }, load: () => import('@aceshooting/lyra-ui/components/lr-input.js'), documentation: documentation('lr-input') },
+  textarea: { tag: 'lr-textarea', properties: { label, accessibleLabel: label, hint: string(512), errorText: string(512), value: string(), placeholder: string(256), name: string(128), required: boolean, disabled: boolean, readonly: boolean, maxlength: count(4096), rows: count(12, 1), resize: choice('none', 'vertical', 'auto'), size }, hostState: ['errorText'], interactive: true, accessibleName: named, bindings: { value: { event: 'lr-input', property: 'value' } }, load: () => import('@aceshooting/lyra-ui/components/lr-textarea.js'), documentation: documentation('lr-textarea') },
+  select: liveFormComponents['select']!,
+  option: liveFormComponents['option']!,
+  checkbox: { tag: 'lr-checkbox', properties: { checked: boolean, disabled: boolean, required: boolean, name: string(128), value: string(256), hint: string(512), size }, text: true, interactive: true, accessibleName: { required: true, text: true }, bindings: { checked: { event: 'lr-change', property: 'checked' } }, load: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'), documentation: documentation('lr-checkbox') },
+  switch: liveFormComponents['switch']!,
+  slider: liveFormComponents['slider']!,
+}))();
+
+const conversationComponents: Readonly<Record<string, LyraGenComponent>> = /* @__PURE__ */ (() => ({
+  'chat-viewport': { tag: 'lr-chat-viewport', properties: { accessibleLabel: label, follow: boolean, live: choice('off', 'polite', 'assertive') }, initialProperties: ['follow'], children: ['chat-message'], slots: [''], accessibleName: { required: true, properties: ['accessibleLabel'] }, load: () => import('@aceshooting/lyra-ui/components/lr-chat-viewport.js'), documentation: documentation('lr-chat-viewport') },
+  'chat-message': { tag: 'lr-chat-message', properties: { messageRole: { ...choice('user', 'assistant', 'system'), default: 'assistant' }, status: { ...choice('sending', 'sent', 'failed', 'streaming'), default: 'sent' }, messageId: string(128), collapsible: boolean, collapsed: boolean }, initialProperties: ['collapsed'], children: true, slots: ['', 'badges', 'actions', 'attachments', 'failure'], text: true, events: ['lr-message-retry'], load: () => import('@aceshooting/lyra-ui/components/lr-chat-message.js'), documentation: documentation('lr-chat-message') },
+  'chat-composer': { tag: 'lr-chat-composer', properties: { accessibleLabel: label, value: string(), placeholder: string(256), status: { ...choice('idle', 'sending', 'streaming'), default: 'idle' }, disabled: boolean, readOnly: boolean, maxLength: count(4096), minRows: count(8, 1), maxRows: count(12, 1) }, elementProperties: { readOnly: 'readonly', maxLength: 'maxlength' }, required: ['accessibleLabel'], interactive: true, accessibleName: { required: true, properties: ['accessibleLabel'] }, events: ['lr-submit'], bindings: { value: { event: 'lr-input', property: 'value' } }, load: () => import('@aceshooting/lyra-ui/components/lr-chat-composer.js'), documentation: documentation('lr-chat-composer') },
+}))();
+
+const retrievalComponents: Readonly<Record<string, LyraGenComponent>> = /* @__PURE__ */ (() => ({
+  citation: { tag: 'lr-citation-badge', properties: { sourceId: string(128), index: count(10000, 1), label }, required: ['sourceId', 'label'], interactive: true, accessibleName: { required: true, properties: ['label'] }, events: ['lr-citation-activate'], load: () => import('@aceshooting/lyra-ui/components/lr-citation-badge.js'), documentation: documentation('lr-citation-badge') },
+  'source-card': { tag: 'lr-source-card', properties: { sourceId: string(128), heading: label, disabled: boolean, frame, size }, required: ['sourceId', 'heading'], children: ['text'], optionalChildren: ['text'], slots: ['excerpt', 'full'], interactive: true, accessibleName: { required: true, properties: ['heading'] }, events: ['lr-open'], load: () => import('@aceshooting/lyra-ui/components/lr-source-card.js'), documentation: documentation('lr-source-card') },
+  'source-list': { tag: 'lr-source-list', properties: { label, expanded: boolean, sourceCount: count(100), frame, size }, initialProperties: ['expanded'], children: ['source-card'], slots: [''], load: () => import('@aceshooting/lyra-ui/components/lr-source-list.js'), documentation: documentation('lr-source-list') },
+  search: { tag: 'lr-retrieval-search', properties: { accessibleLabel: label, label, query: string(1024), placeholder: string(256), loading: boolean, empty: boolean, errorText: string(512), withoutMode: boolean, size }, hostState: ['loading', 'empty', 'errorText'], interactive: true, accessibleName: { required: true, properties: ['label', 'accessibleLabel'] }, events: ['lr-search'], bindings: { query: { event: 'lr-input', property: 'query' } }, load: () => import('@aceshooting/lyra-ui/components/lr-retrieval-search.js'), documentation: documentation('lr-retrieval-search') },
+}))();
 
 const SSR_ROLE_NAMES: ReadonlySet<string> = new Set(['stack', 'row', 'text', 'heading', 'form', 'input', 'textarea', 'select', 'option', 'checkbox', 'switch', 'button', 'table']);
 

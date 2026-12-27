@@ -43,6 +43,3 @@ export const LYRA_GEN_STRINGS = Object.freeze({
   genExportLongitude: 'Longitude',
   genExportLatitude: 'Latitude',
 });
-
-/** Heading keys of exported tables, in the order of `DataExportHeadings`. */
-export const EXPORT_HEADING_KEYS = Object.freeze(['label', 'value', 'index', 'stage', 'comparison', 'unit', 'caption', 'delta', 'min', 'max', 'used', 'limit', 'id', 'parent', 'source', 'target', 'text', 'weight', 'group', 'q1', 'median', 'q3', 'x', 'y', 'radius', 'status', 'kind', 'start', 'end', 'duration', 'time', 'location', 'longitude', 'latitude'] as const);

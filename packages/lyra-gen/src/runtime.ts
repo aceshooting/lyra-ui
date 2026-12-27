@@ -1,12 +1,12 @@
 import { failure, findViewNode, NODE_OWN_MEMBERS, own } from './json-bytes.js';
 import { jsonEqual } from './json-admission.js';
-import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
-import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isUsableCatalog, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
+import { isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
+import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isUsableCatalog, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
 import { readPointer } from './references.js';
 import { freezeDirtyPaths, setSurfaceStateWithLimits, writePointers } from './surface-state.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
-import { repairSeriesKey, seriesKeyWarnings } from './series-key.js';
-import type { JsonObject, JsonValue, LyraGenAction, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
+import { seriesKeyWarnings, validateNormalized } from './normalization.js';
+import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
 
 export interface LyraGenValidationOptions {
   readonly limits?: Partial<LyraGenLimits>;
@@ -28,40 +28,6 @@ export interface LyraGenValidationOptions {
 /** Only content failures may be submitted to an explicit host repair request. */
 export const REPAIRABLE_DIAGNOSTIC_CODES: readonly string[] = repairableCodes;
 
-/** Normalize only bounded plain JSON, then pass the canonical shape through full admission again. */
-function normalizeNode(value: JsonValue, catalog: LyraGenCatalog, path: string, warn: (path: string, target: string) => void, report: (diagnostic: LyraGenDiagnostic) => void): JsonValue {
-  if (!object(value) || typeof value['type'] !== 'string' || !Object.hasOwn(catalog.components, value['type'])) return value;
-  const role = catalog.components[value['type']]!;
-  const node = { ...value };
-  const original = node['props'];
-  if (original === undefined || object(original)) {
-    const props = { ...original };
-    const move = (source: string, target: string): void => {
-      props[target] = node[source]!;
-      delete node[source];
-      node['props'] = props;
-      warn(path + '/' + escapePointerSegment(source), target);
-    };
-    for (const key of Object.keys(node)) {
-      if (!isNodeMember(key) && Object.hasOwn(role.properties, key) && !Object.hasOwn(props, key)) move(key, key);
-    }
-    if (!role.text && typeof node['text'] === 'string') {
-      const target = ['caption', 'description'].find(key => Object.hasOwn(role.properties, key) && (!Object.hasOwn(props, key) || props[key] === ''));
-      if (target) move('text', target);
-    }
-  }
-  // A chart with several datasets keeps the legend that tells its series apart.
-  const props = node['props'];
-  if (object(props)) {
-    const repaired = repairSeriesKey(role, props, path);
-    if (repaired.warning) { node['props'] = repaired.props as JsonValue; report(repaired.warning); }
-  }
-  if (Array.isArray(node['children'])) {
-    node['children'] = node['children'].map((child, index) => normalizeNode(child, catalog, path + '/children/' + index, warn, report));
-  }
-  return node;
-}
-
 /** Options of `validateView()`. */
 export interface LyraGenViewValidationOptions extends LyraGenValidationOptions {
   /** Move misplaced catalog-declared node members into `props` before validating; each move is a `node.normalized` warning. */
@@ -77,31 +43,6 @@ export interface LyraGenViewValidationOptions extends LyraGenValidationOptions {
 }
 
 /**
- * Apply each role's trusted `legacy` normalizer to a stored node, then to its children with the
- * normalized node as their parent. A throw, a non-object, an over-limit result or a changed `id`
- * keeps the stored node, which then fails or passes validation on its own.
- */
-function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, parent: JsonObject | undefined, limits: LyraGenValidationOptions['limits'], warn: (path: string) => void): JsonValue {
-  if (!object(value)) return value;
-  let node: JsonObject = value;
-  const role = typeof node['type'] === 'string' && Object.hasOwn(catalog.components, node['type']) ? catalog.components[node['type']] : undefined;
-  if (role?.legacy) {
-    let produced: unknown;
-    try { produced = role.legacy(node, parent ? { parent } : {}); } catch { produced = undefined; }
-    if (produced !== undefined) {
-      const copy = snapshotJson(produced, limits);
-      if (copy.ok && object(copy.value) && copy.value['id'] === node['id'] && !jsonEqual(copy.value, node)) { node = copy.value; warn(path); }
-    }
-  }
-  const children = node['children'];
-  if (Array.isArray(children)) {
-    const owner = node;
-    node = { ...node, children: children.map((child, index) => legacyNode(child, catalog, `${path}/children/${index}`, owner, limits, warn)) };
-  }
-  return node;
-}
-
-/**
  * Validate the whole generated boundary; identities and security failures are never repaired.
  * With `recovery: 'isolate'`, component-local failures (see `classifyDiagnostic`) replace only their
  * outermost failing node by an isolation marker and are reported in `isolated`; any other failure
@@ -112,26 +53,12 @@ function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, par
 export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenViewValidationOptions = {}): LyraGenValidationResult {
   if (!isUsableCatalog(catalog)) return failure('view.catalog', 'Active catalog is missing or invalid.');
   if (!options.normalize && !options.legacy && !options.keepDefective) return withSeriesKeyWarnings(validateCanonicalView(input, catalog, options), catalog, options);
-  const snapshot = snapshotJson(input, options.limits);
-  if (!snapshot.ok) return snapshot;
-  let source = snapshot.value;
-  const warnings: LyraGenDiagnostic[] = [];
-  const limit = resolveLimits(options.limits).maxDiagnostics;
-  if (options.legacy && object(source) && source['root'] !== undefined) {
-    source = { ...source, root: legacyNode(source['root'], catalog, '/root', undefined, options.limits, path => {
-      if (warnings.length < limit) warnings.push({ code: 'node.legacy', path, severity: 'warning', message: 'Rewrote a stored node from an earlier shape of its role.' });
-    }) };
-  }
-  const normalized = options.normalize && object(source) && source['root'] !== undefined ? {
-    ...source,
-    root: normalizeNode(source['root'], catalog, '/root', (path, target) => {
-      if (warnings.length < limit) warnings.push({ code: 'node.normalized', path, severity: 'warning', message: `Moved member into props.${target}.` });
-    }, diagnostic => { if (warnings.length < limit) warnings.push(diagnostic); })
-  } : source;
-  const result = validateCanonicalView(normalized, catalog, options, input);
-  const merged: LyraGenValidationResult = { ...result, diagnostics: [...result.diagnostics, ...warnings].slice(0, limit) };
+  const { result, normalized } = validateNormalized(input, catalog, options);
   // Normalization repairs a series key itself; otherwise report where the renderer keeps the legend.
-  return keepDefective(options.normalize ? merged : withSeriesKeyWarnings(merged, catalog, options), normalized, options);
+  const checked = options.normalize ? result : withSeriesKeyWarnings(result, catalog, options);
+  if (!options.keepDefective || !checked.ok) return checked;
+  const storable = snapshotJson(normalized, options.limits) as { readonly ok: true; readonly value: unknown };
+  return { ...checked, storable: storable.value as unknown as LyraGenView };
 }
 
 /** The renderer keeps the legend of a multi-dataset chart; saying so here lets a host fix the source. */
@@ -140,13 +67,6 @@ function withSeriesKeyWarnings(result: LyraGenValidationResult, catalog: LyraGen
   const limit = resolveLimits(options.limits).maxDiagnostics;
   const kept = seriesKeyWarnings(result.value.root, catalog.components, '/root', limit);
   return kept.length ? { ...result, diagnostics: [...result.diagnostics, ...kept].slice(0, limit) } : result;
-}
-
-/** Attach the replayable input form of a successful result when `keepDefective` asked for it. */
-function keepDefective(result: LyraGenValidationResult, source: JsonValue, options: LyraGenViewValidationOptions): LyraGenValidationResult {
-  if (!options.keepDefective || !result.ok) return result;
-  const storable = snapshotJson(source, options.limits) as { readonly ok: true; readonly value: unknown };
-  return { ...result, storable: storable.value as unknown as LyraGenView };
 }
 
 export function findNode(view: LyraGenView, nodeId: string): LyraGenNode | undefined {
@@ -177,7 +97,7 @@ const OPERATION_MEMBERS: Readonly<Record<string, readonly string[]>> = {
   set: ['op', 'nodeId', 'prop', 'value'], move: ['op', 'nodeId', 'parentId', 'before', 'after']
 };
 /** A node an insert or move places under a parent, in operation order. */
-interface Placement { readonly node?: LyraGenNode; readonly moved?: string; readonly before?: string; readonly after?: string }
+type Placement = Extract<LyraGenPatchOperation, { readonly op: 'insert' | 'move' }>;
 
 /** Apply a single atomic revision. Untouched branches retain their object identities. */
 export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: LyraGenCatalog, options: LyraGenValidationOptions = {}): LyraGenValidationResult {
@@ -204,21 +124,34 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
   const assignments = new Map<string, Map<string, JsonValue>>();
   const moves = new Map<string, string>();
   const anchors: string[] = [];
-  const place = (parentId: string, placement: Placement): void => { placements.set(parentId, [...(placements.get(parentId) ?? []), placement]); };
   for (const operation of safe.operations) {
     const members = object(operation) && typeof operation['op'] === 'string' && Object.hasOwn(OPERATION_MEMBERS, operation['op']) ? OPERATION_MEMBERS[operation['op']]! : undefined;
     if (!object(operation) || !members || Object.keys(operation).some(key => !members.includes(key))) return failure('patch.invalid', 'Invalid scoped operation.');
-    if (operation['op'] === 'insert') {
-      const { parentId, node, before, after } = operation;
-      if (typeof parentId !== 'string' || !object(node) || typeof node['id'] !== 'string' || (before !== undefined && typeof before !== 'string') || (after !== undefined && typeof after !== 'string') || (before !== undefined && after !== undefined)) return failure('patch.invalid', 'An insert needs a parent, a node and at most one sibling anchor.');
+    if (operation['op'] === 'insert' || operation['op'] === 'move') {
+      const { parentId, before, after } = operation;
+      if (typeof parentId !== 'string' || (before !== undefined && typeof before !== 'string') || (after !== undefined && typeof after !== 'string') || (before !== undefined && after !== undefined)) return failure('patch.invalid', 'Expected parentId, node (insert) or nodeId (move), and at most one sibling anchor.');
       const parent = index.get(parentId)?.node;
-      if (!parent) return failure('identity.conflict', 'Insert parents must exist.');
-      if (index.has(node['id']) || insertedIds.has(node['id'])) return failure('identity.conflict', 'Inserted nodes need a new identity.');
       const anchor = before ?? after;
-      if (anchor !== undefined && !parent.children?.some(child => child.id === anchor)) return failure('identity.conflict', 'An insert anchor must be a current child of its parent.');
-      insertedIds.add(node['id']);
-      if (anchor !== undefined) anchors.push(anchor);
-      place(parentId, { node: node as unknown as LyraGenNode, ...(before !== undefined ? { before } : {}), ...(after !== undefined ? { after } : {}) });
+      if (operation['op'] === 'insert') {
+        const { node } = operation;
+        if (!object(node) || typeof node['id'] !== 'string') return failure('patch.invalid', 'Expected a node with an id.');
+        if (!parent) return failure('identity.conflict', 'Insert parents must exist.');
+        if (index.has(node['id']) || insertedIds.has(node['id'])) return failure('identity.conflict', 'Inserted nodes need a new identity.');
+        insertedIds.add(node['id']);
+      } else {
+        const { nodeId } = operation;
+        if (typeof nodeId !== 'string') return failure('patch.invalid', 'Expected a node id.');
+        if (nodeId === view.root.id) return failure('patch.root', 'The root cannot be moved.');
+        if (!index.has(nodeId) || !parent || moves.has(nodeId)) return failure('identity.conflict', 'A move needs an existing node, moved once, and an existing parent.');
+        moves.set(nodeId, parentId);
+      }
+      if (anchor !== undefined) {
+        if ((operation['op'] === 'move' && anchor === operation['nodeId']) || !parent.children?.some(child => child.id === anchor)) return failure('identity.conflict', 'The anchor must be another current child of the parent.');
+        anchors.push(anchor);
+      }
+      const list = placements.get(parentId) ?? [];
+      list.push(operation as unknown as Placement);
+      placements.set(parentId, list);
       continue;
     }
     if (operation['op'] === 'set') {
@@ -228,19 +161,6 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
       const assigned = assignments.get(nodeId) ?? new Map<string, JsonValue>();
       if (assigned.has(prop)) return failure('identity.conflict', 'Each property can be set once per patch.');
       assignments.set(nodeId, assigned.set(prop, value));
-      continue;
-    }
-    if (operation['op'] === 'move') {
-      const { nodeId, parentId, before, after } = operation;
-      if (typeof nodeId !== 'string' || typeof parentId !== 'string' || (before !== undefined && typeof before !== 'string') || (after !== undefined && typeof after !== 'string') || (before !== undefined && after !== undefined)) return failure('patch.invalid', 'A move needs a node, a new parent and at most one sibling anchor.');
-      if (nodeId === view.root.id) return failure('patch.root', 'The root cannot be moved.');
-      const parent = index.get(parentId)?.node;
-      if (!index.has(nodeId) || !parent || moves.has(nodeId)) return failure('identity.conflict', 'A move needs an existing node, moved once, and an existing parent.');
-      const anchor = before ?? after;
-      if (anchor !== undefined && (anchor === nodeId || !parent.children?.some(child => child.id === anchor))) return failure('identity.conflict', 'A move anchor must be another current child of the new parent.');
-      moves.set(nodeId, parentId);
-      if (anchor !== undefined) anchors.push(anchor);
-      place(parentId, { moved: nodeId, ...(before !== undefined ? { before } : {}), ...(after !== undefined ? { after } : {}) });
       continue;
     }
     if (typeof operation['nodeId'] !== 'string') return failure('patch.invalid', 'Invalid scoped operation.');
@@ -274,7 +194,7 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
     if (additions) {
       const next = [...(children ?? [])];
       for (const addition of additions) {
-        const added = addition.moved !== undefined ? map(index.get(addition.moved)!.node, ancestorTarget)! : addition.node!;
+        const added = addition.op === 'move' ? map(index.get(addition.nodeId)!.node, ancestorTarget)! : addition.node;
         const anchor = addition.before ?? addition.after;
         const position = anchor === undefined ? next.length : next.findIndex(child => child.id === anchor) + (addition.after !== undefined ? 1 : 0);
         next.splice(position, 0, added);

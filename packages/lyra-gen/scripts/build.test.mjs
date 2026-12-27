@@ -20,8 +20,17 @@ test('build removes stale emissions before compilation and preserves authored ne
         assert.equal(existsSync(join(directory, 'dist/retired.js')), false);
         mkdirSync(join(directory, 'dist'));
         writeFileSync(join(directory, 'dist/current.js'), '/** Already documented in the declarations. */\nexport const current = /* @__PURE__ */ makeValue();');
+        writeFileSync(join(directory, 'dist/plain.js'), 'export const greeting = "a  b";\nexport function read() { return greeting; }');
+        writeFileSync(join(directory, 'dist/empty.js'), 'export {};');
       },
-      check(cwd) { const code = readFileSync(join(cwd, 'dist/current.js'), 'utf8'); assert.match(code, /@__PURE__/u); assert.doesNotMatch(code, /Already documented/u); checked = true; },
+      check(cwd) {
+        const code = readFileSync(join(cwd, 'dist/current.js'), 'utf8');
+        assert.match(code, /@__PURE__/u);
+        assert.doesNotMatch(code, /Already documented/u);
+        assert.match(readFileSync(join(cwd, 'dist/plain.js'), 'utf8'), /greeting="a  b"/u);
+        assert.match(readFileSync(join(cwd, 'dist/empty.js'), 'utf8'), /export\s*\{\}/u);
+        checked = true;
+      },
     });
     assert.equal(checked, true);
     assert.equal(readFileSync(join(directory, 'src/current.ts'), 'utf8'), 'authored');

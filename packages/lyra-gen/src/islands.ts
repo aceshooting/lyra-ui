@@ -1,8 +1,9 @@
 import { Utf8ByteCounter } from './json-bytes.js';
 import { MARKUP_LIMITS, parseMarkup } from './parser.js';
 import type { MarkupOptions, MarkupResult } from './parser.js';
+import { trackMarkup } from './markup-preview.js';
 import type { LyraGenPartialView, LyraGenProgressiveOptions } from './partial-view.js';
-import { createProgressiveMarkupParser, type ProgressiveMarkupParser } from './progressive.js';
+import type { ProgressiveMarkupParser } from './progressive.js';
 import type { LyraGenCatalog, LyraGenDiagnostic } from './types.js';
 
 export interface ProsePart { readonly kind: 'prose'; readonly source: string; readonly start: number; readonly end: number }
@@ -101,8 +102,7 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
         addProse(); proseStart = start; proseText = ''; fenceText = raw; bodyText = '';
         if (progressive) {
           stopPreview();
-          preview = createProgressiveMarkupParser({ ...markupOptions, catalog: progressive.catalog, surfaceId: `${options.surfaceId}:island-${islandCount}`,
-            progressive: progressive.minCodeUnits === undefined ? {} : { minCodeUnits: progressive.minCodeUnits } });
+          preview = trackMarkup({ ...markupOptions, catalog: progressive.catalog, surfaceId: `${options.surfaceId}:island-${islandCount}` }, progressive);
         }
       }
       else proseText += raw;

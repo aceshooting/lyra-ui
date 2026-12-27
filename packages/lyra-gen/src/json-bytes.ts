@@ -3,28 +3,28 @@ import type { LyraGenNode, LyraGenResult } from './types.js';
 const encoder = new TextEncoder();
 
 /** Canonical members of `LyraGenNode`, in document order. */
-export const NODE_MEMBERS = Object.freeze([
+export const NODE_MEMBERS = /* @__PURE__ */ Object.freeze([
   'id', 'type', 'props', 'children', 'text', 'slot',
   'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
   'visible', 'checks', 'computes', 'a11y', 'action',
 ] as const);
 
 /** Own members of `LyraGenNode` compared during structural diffs (all members except `id` and `children`). */
-export const NODE_OWN_MEMBERS = Object.freeze([
+export const NODE_OWN_MEMBERS = /* @__PURE__ */ Object.freeze([
   'type', 'props', 'text', 'slot',
   'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
   'visible', 'checks', 'computes', 'a11y', 'action',
 ] as const);
 
 /** Non-prop attribute members recognized by Lyra Markup. */
-export const NODE_ATTRIBUTE_MEMBERS = Object.freeze([
+export const NODE_ATTRIBUTE_MEMBERS = /* @__PURE__ */ Object.freeze([
   'id', 'slot', 'text',
   'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
   'visible', 'checks', 'computes', 'a11y', 'action',
 ] as const);
 
 /** Structured node members written as `@name=JSON` directives in Lyra Lines. */
-export const NODE_DIRECTIVE_MEMBERS = Object.freeze([
+export const NODE_DIRECTIVE_MEMBERS = /* @__PURE__ */ Object.freeze([
   'slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
   'visible', 'checks', 'computes', 'a11y', 'action',
 ] as const);

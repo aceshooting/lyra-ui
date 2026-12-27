@@ -2,13 +2,14 @@ import type { PropertyValues } from 'lit';
 import {
   createSurfaceState,
   reconcileSurfaceState,
-  validateView,
   type LyraGenSurfaceState,
 } from './runtime.js';
+import { validateNormalized } from './normalization.js';
 import { setSurfaceStateWithLimits } from './surface-state.js';
 import { isUsableCatalog, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { snapshotJson, validateSchema } from './schema.js';
+import { errorDiagnostic } from './json-admission.js';
 import { own } from './json-bytes.js';
 import type { RenderedNode } from './rendered-node.js';
 import {
@@ -176,16 +177,16 @@ function validateSurfaceState(
     const value = readPointer(state.values, pointer);
     const schema = own(own(catalog.components, owner.type)?.properties, owner.property);
     if (value.ok && (!schema || !validateSchema(value.value, schema, limits).ok)) {
-      return [{ code: 'state.schema', path: pointer, message: 'A bound value violates its component schema.', severity: 'error' }];
+      return [errorDiagnostic('state.schema', pointer, 'A bound value violates its component schema.')];
     }
   }
   return undefined;
 }
 
-function validateSource(host: GenViewAdmissionHost, source: LyraGenView, catalog: LyraGenCatalog): ReturnType<typeof validateView> {
+function validateSource(host: GenViewAdmissionHost, source: LyraGenView, catalog: LyraGenCatalog): ReturnType<typeof validateCanonicalView> {
   const validation = { limits: host.resolvedLimits, recovery: host.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
   return host.legacy
-    ? validateView(source, catalog, { ...validation, legacy: true, normalize: true })
+    ? validateNormalized(source, catalog, { ...validation, legacy: true, normalize: true }).result
     : validateCanonicalView(source, catalog, validation);
 }
 
@@ -249,7 +250,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       return true;
     }
     if (!isUsableCatalog(host.catalog)) {
-      host.rejectView([{ code: 'view.catalog', path: '', message: 'Active catalog is missing or invalid.', severity: 'error' }]);
+      host.rejectView([errorDiagnostic('view.catalog', '', 'Active catalog is missing or invalid.')]);
       return true;
     }
     const catalog = host.catalog;
@@ -263,7 +264,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
     const preview = host.previewing;
     host.setPreviewNodes(new Set(preview ? previewNodeIds(host.partial) : []));
     if (!preview && conflictsWithRevision(previous, result.value)) {
-      host.rejectView([{ code: 'revision.conflict', path: '/revision', message: 'A view revision cannot move backwards.', severity: 'error' }]);
+      host.rejectView([errorDiagnostic('revision.conflict', '/revision', 'A view revision cannot move backwards.')]);
       return true;
     }
     try {
@@ -306,7 +307,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       const stateIssues = validateSurfaceState(state, catalog, host.resolvedLimits);
       if (stateIssues) host.rejectView(stateIssues);
     } catch {
-      host.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]);
+      host.rejectView([errorDiagnostic('state.invalid', '', 'Initial state could not be admitted.')]);
     }
     // Only for a view that was accepted: a rejection reports itself, never as a warning.
     if (!host.invalid && result.isolated?.length && result.diagnostics.length) {
@@ -326,7 +327,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       const stateIssues = validateSurfaceState(nextState, host.acceptedCatalog, host.resolvedLimits);
       if (stateIssues) host.rejectView(stateIssues);
     } catch {
-      host.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]);
+      host.rejectView([errorDiagnostic('state.invalid', '', 'Initial state could not be admitted.')]);
     }
   }
   return true;

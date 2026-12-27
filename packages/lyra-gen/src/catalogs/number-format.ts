@@ -27,24 +27,41 @@ export const numberFormat: LyraGenSchema = object({
   hourCycle: choice('h12', 'h23'),
 }, ['style']);
 
-/** Why a schema-valid number format contradicts itself, or `undefined`. */
-export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>): string | undefined {
+const formatProblems = {
+  currency: 'Currency formats need a currency, and only currency formats take one.',
+  code: 'A currency is a three-letter ISO 4217 code.',
+  currencyDisplay: 'Only currency formats take currencyDisplay.',
+  time: 'Time formats take unit hour, minute or second.',
+  duration: 'Duration formats take unit millisecond, second, minute, hour or day.',
+  unitDisplay: 'Time formats take no unitDisplay.',
+  unit: 'Unit formats need a unit, and only unit formats take a unit.',
+  hourCycle: 'Only time formats take hourCycle.',
+};
+
+/** A renderer checking a computed format only needs to know whether it is valid. */
+export function numberFormatIssue(format: Readonly<Record<string, JsonValue>>): keyof typeof formatProblems | undefined {
   const style = format['style'];
-  if ((style === 'currency') !== (format['currency'] !== undefined)) return 'Currency formats need a currency, and only currency formats take one.';
-  if (typeof format['currency'] === 'string' && !/^[A-Za-z]{3}$/u.test(format['currency'])) return 'A currency is a three-letter ISO 4217 code.';
-  if (format['currencyDisplay'] !== undefined && style !== 'currency') return 'Only currency formats take currencyDisplay.';
+  if ((style === 'currency') !== (format['currency'] !== undefined)) return 'currency';
+  if (typeof format['currency'] === 'string' && !/^[A-Za-z]{3}$/u.test(format['currency'])) return 'code';
+  if (format['currencyDisplay'] !== undefined && style !== 'currency') return 'currencyDisplay';
   const clock = style === 'time';
   const duration = style === 'duration';
   if (clock || duration) {
     const unit = format['unit'];
-    if (unit !== undefined && !(clock ? clockUnits : durationUnits).has(unit as string)) return clock ? 'Time formats take unit hour, minute or second.' : 'Duration formats take unit millisecond, second, minute, hour or day.';
-    if (format['unitDisplay'] !== undefined && clock) return 'Time formats take no unitDisplay.';
+    if (unit !== undefined && !(clock ? clockUnits : durationUnits).has(unit as string)) return clock ? 'time' : 'duration';
+    if (format['unitDisplay'] !== undefined && clock) return 'unitDisplay';
   } else if ((style === 'unit') !== (format['unit'] !== undefined)) {
     // unitDisplay only affects unit styles; Intl ignores it elsewhere, so it is accepted there.
-    return 'Unit formats need a unit, and only unit formats take a unit.';
+    return 'unit';
   }
-  if (format['hourCycle'] !== undefined && !clock) return 'Only time formats take hourCycle.';
+  if (format['hourCycle'] !== undefined && !clock) return 'hourCycle';
   return undefined;
+}
+
+/** Why a schema-valid number format contradicts itself, or `undefined`. */
+export function numberFormatProblem(format: Readonly<Record<string, JsonValue>>): string | undefined {
+  const issue = numberFormatIssue(format);
+  return issue && formatProblems[issue];
 }
 
 /** `Intl.NumberFormat` options of a validated number format; a maximum below the minimum rises to it. */
@@ -162,6 +179,11 @@ export function numberFormatter(format: Readonly<Record<string, JsonValue>>, req
   const locale = formattingLocale(requestedLocale);
   const problem = numberFormatProblem(format);
   if (problem !== undefined) throw new TypeError(problem);
+  return admittedNumberFormatter(format, locale);
+}
+
+/** Shared formatter for options already checked against the number schema and cross-field rules. */
+export function admittedNumberFormatter(format: Readonly<Record<string, JsonValue>>, locale: string): (value: number) => string {
   if (format['style'] === 'time') return clockFormatter(format, locale);
   if (format['style'] === 'duration') return durationFormatter(format, locale);
   return new Intl.NumberFormat(locale, numberFormatOptions(format)).format;

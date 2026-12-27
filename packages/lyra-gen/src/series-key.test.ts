@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, dashboardCatalog } from './catalog.js';
-import { keepSeriesKey, SERIES_KEY_CODE } from './series-key.js';
+import { keepSeriesKey, SERIES_KEY_CODE } from './normalization.js';
 import { validateView } from './runtime.js';
 import type { JsonObject, LyraGenNode } from './types.js';
 

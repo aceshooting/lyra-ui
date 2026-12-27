@@ -26,7 +26,7 @@ import type {
 } from './types.js';
 
 /** Composed internal events from generated controls and inline edit inputs contained at `[part="surface"]`. */
-const CONTAINED_SURFACE_EVENTS: readonly string[] = Object.freeze([
+const CONTAINED_SURFACE_EVENTS = new Set([
   'input', 'change', 'invalid', 'reset', 'submit',
   'lr-input', 'lr-change', 'lr-selection-change', 'lr-datum-activate', 'lr-row-activate',
   'lr-citation-activate', 'lr-focus', 'lr-blur', 'lr-clear', 'lr-close',
@@ -53,30 +53,22 @@ const stopDeclaredEvent = (event: Event): void => {
 
 /** Keeps internal composed child events inside `<lr-gen-view>` so only public `lr-gen-*` events cross out. */
 export class SurfaceEventContainment {
-  private surface?: HTMLElement;
-  private readonly attached = new Set<string>();
-  private readonly extra = new Set<string>();
+  #surface?: HTMLElement;
+  readonly #extra = new Set<string>();
 
   attach(surface: HTMLElement): void {
-    if (this.surface === surface) return;
-    this.surface = surface;
-    this.attached.clear();
-    for (const type of CONTAINED_SURFACE_EVENTS) this.listen(type);
-    for (const type of this.extra) this.listen(type, stopDeclaredEvent);
+    if (this.#surface === surface) return;
+    this.#surface = surface;
+    for (const type of CONTAINED_SURFACE_EVENTS) surface.addEventListener(type, stopContainedEvent);
+    for (const type of this.#extra) surface.addEventListener(type, stopDeclaredEvent);
   }
 
   /** Also contain any catalog-declared component event name (except `<lr-gen-view>`'s own `lr-gen-*` events). */
   contain(type: string): void {
     if (!type || type.startsWith('lr-gen-')) return;
-    if (this.extra.has(type)) return;
-    this.extra.add(type);
-    if (this.surface) this.listen(type, stopDeclaredEvent);
-  }
-
-  private listen(type: string, listener = stopContainedEvent): void {
-    if (!this.surface || this.attached.has(type)) return;
-    this.attached.add(type);
-    this.surface.addEventListener(type, listener);
+    if (CONTAINED_SURFACE_EVENTS.has(type) || this.#extra.has(type)) return;
+    this.#extra.add(type);
+    this.#surface?.addEventListener(type, stopDeclaredEvent);
   }
 }
 

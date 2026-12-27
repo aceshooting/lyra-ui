@@ -1,10 +1,10 @@
+import { builtins, invoke } from './builtins.js';
 import { inheritedAccessibleName, ownAccessibleName } from './accessible-name.js';
 import { validateContentProperties } from './content-admission.js';
 import type { LyraGenFunctionRegistry } from './functions.js';
 import {
   compare,
   countNodes,
-  defaultFunctions,
   definitionsIn,
   formatComputed,
   hostOwnedDefaults,
@@ -32,8 +32,10 @@ import { changedQueries, type QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
 import { assignProperties, elementProperty, type RenderedNode } from './rendered-node.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
-import { keepSeriesKey } from './series-key.js';
+import { keepSeriesKey } from './normalization.js';
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValueRef, LyraGenView } from './types.js';
+
+const defaultFunctions = /* @__PURE__ */ builtins();
 
 export interface GenViewPrepareContext {
   readonly ownerDocument: Document;
@@ -289,7 +291,11 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
         ? single.value
         : resolve(single);
     if (argument === undefined) continue;
-    const result = (ctx.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: ctx.locale }, HARD_LIMIT_VALUES);
+    const input = { name: computation.fn, arguments: argument, locale: ctx.locale };
+    const registry = ctx.functions;
+    const result = registry === undefined || registry === null
+      ? invoke(defaultFunctions, input, HARD_LIMIT_VALUES)
+      : registry.call(input, HARD_LIMIT_VALUES);
     const schema = own(definition.properties, propertyName);
     const shown = result.ok && computation.format && typeof result.value === 'number'
       ? formatComputed(computation.format, result.value, ctx.locale)

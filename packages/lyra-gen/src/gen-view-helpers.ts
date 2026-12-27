@@ -1,8 +1,8 @@
-import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
+import type { LyraGenFunctionRegistry } from './functions.js';
 import { HARD_LIMIT_VALUES, jsonEqual } from './json-admission.js';
-import { own } from './json-bytes.js';
+import { own, ownDataProperty } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
-import { numberFormatter } from './catalogs/number-format.js';
+import { admittedNumberFormatter, formattingLocale } from './catalogs/number-format.js';
 import type { QueryReading } from './query-runs.js';
 import type { RenderedNode } from './rendered-node.js';
 import type { LyraGenSurfaceState } from './runtime.js';
@@ -19,8 +19,6 @@ import type {
   LyraGenValueRef,
   LyraGenView,
 } from './types.js';
-
-export const defaultFunctions = /* @__PURE__ */ createDefaultFunctions();
 
 /** Default English labels for opt-in panel editing controls; overridable through `.strings` or registered locales. */
 export const LYRA_GEN_EDIT_STRINGS = Object.freeze({
@@ -85,18 +83,18 @@ const sameIdentity = (a: ViewIdentity | undefined, b: ViewIdentity | undefined):
  */
 export class RevisionSettlement {
   /** The revision being admitted; `announced` once its outcome is due as an event whatever it is. */
-  private admission?: ViewIdentity & { readonly announced: boolean };
+  #admission?: ViewIdentity & { readonly announced: boolean };
   /** How the latest admission ended, and the highest revision of its surface that ended. */
-  private last?: SettledDetail;
-  private highest?: SettledDetail;
-  private readonly waiters: SettleWaiter[] = [];
+  #last?: SettledDetail;
+  #highest?: SettledDetail;
+  readonly #waiters: SettleWaiter[] = [];
 
   /** The revision being admitted, if any. */
-  get running(): ViewIdentity | undefined { return this.admission; }
+  get running(): ViewIdentity | undefined { return this.#admission; }
 
   /** How `identity` ended when it was the latest to end. */
   outcomeOf(identity: ViewIdentity): SettledOutcome | undefined {
-    return sameIdentity(this.last, identity) ? this.last!.outcome : undefined;
+    return sameIdentity(this.#last, identity) ? this.#last!.outcome : undefined;
   }
 
   /** `document` is the one a call without a revision asks about. `unadmitted`: that document or another input of its admission still waits for an update. */
@@ -106,13 +104,13 @@ export class RevisionSettlement {
     const assigned = document !== undefined && target === document.revision;
     if (document && surfaceId !== undefined && target !== undefined) {
       const wanted = { surfaceId, revision: target };
-      if (!(assigned && unadmitted) && !sameIdentity(this.admission, wanted)) {
-        const ended = [this.last, this.highest].find(detail => sameIdentity(detail, wanted));
+      if (!(assigned && unadmitted) && !sameIdentity(this.#admission, wanted)) {
+        const ended = [this.#last, this.#highest].find(detail => sameIdentity(detail, wanted));
         if (ended) return Promise.resolve(ended);
-        if (!assigned && target < this.floor(document)) return Promise.resolve({ ...wanted, outcome: 'superseded' });
+        if (!assigned && target < this.#floor(document)) return Promise.resolve({ ...wanted, outcome: 'superseded' });
       }
     }
-    return new Promise(resolve => { this.waiters.push({ surfaceId, revision: target, assigned, resolve }); });
+    return new Promise(resolve => { this.#waiters.push({ surfaceId, revision: target, assigned, resolve }); });
   }
 
   /**
@@ -120,55 +118,55 @@ export class RevisionSettlement {
    * admission of another revision, and answers waiters whose revision can no longer be admitted.
    */
   assign(document: ViewIdentity | undefined, shown: ViewIdentity | undefined): readonly SettledDetail[] {
-    const ended = this.admission && !sameIdentity(this.admission, shown) ? this.settle('superseded') : [];
-    this.answer(waiter => {
+    const ended = this.#admission && !sameIdentity(this.#admission, shown) ? this.settle('superseded') : [];
+    this.#answer(waiter => {
       const { surfaceId = document?.surfaceId, revision } = waiter;
       if (surfaceId === undefined || revision === undefined) return undefined;
       const skipped = waiter.assigned
         ? !sameIdentity(shown, { surfaceId, revision })
-        : document?.surfaceId === surfaceId && revision !== document.revision && revision < this.floor(document);
+        : document?.surfaceId === surfaceId && revision !== document.revision && revision < this.#floor(document);
       return skipped ? { surfaceId, revision, outcome: 'superseded' } : undefined;
     });
     return ended;
   }
 
   /** Revisions below this one, other than `document` itself, were skipped. */
-  private floor(document: ViewIdentity): number {
-    return this.highest?.surfaceId === document.surfaceId ? Math.max(this.highest.revision, document.revision) : document.revision;
+  #floor(document: ViewIdentity): number {
+    return this.#highest?.surfaceId === document.surfaceId ? Math.max(this.#highest.revision, document.revision) : document.revision;
   }
 
   /** Admit `identity`; without `announced`, only an outcome that differs from its recorded one is an event. */
   begin(identity: ViewIdentity, announced: boolean): void {
-    this.admission = {
+    this.#admission = {
       surfaceId: identity.surfaceId,
       revision: identity.revision,
-      announced: announced || (sameIdentity(this.admission, identity) && this.admission!.announced),
+      announced: announced || (sameIdentity(this.#admission, identity) && this.#admission!.announced),
     };
   }
 
   /** End the running admission, if any; returns the details to announce. */
   settle(outcome: SettledOutcome): readonly SettledDetail[] {
-    const { admission } = this;
+    const admission = this.#admission;
     if (!admission) return [];
-    this.admission = undefined;
+    this.#admission = undefined;
     const detail: SettledDetail = { surfaceId: admission.surfaceId, revision: admission.revision, outcome };
     // Ending a repeated admission early leaves the recorded outcome of the revision as it is.
     const recorded = admission.announced || ((outcome === 'ready' || outcome === 'error') && this.outcomeOf(admission) !== outcome);
     if (recorded) {
-      this.last = detail;
-      if (this.highest?.surfaceId !== detail.surfaceId || this.highest.revision <= detail.revision) this.highest = detail;
+      this.#last = detail;
+      if (this.#highest?.surfaceId !== detail.surfaceId || this.#highest.revision <= detail.revision) this.#highest = detail;
     }
-    this.answer(({ surfaceId, revision }) =>
+    this.#answer(({ surfaceId, revision }) =>
       (surfaceId ?? detail.surfaceId) === detail.surfaceId && (revision === detail.revision || (revision === undefined && outcome !== 'superseded')) ? detail : undefined);
     return recorded ? [detail] : [];
   }
 
   /** Resolve the waiters `detailFor` has an answer for and keep the others. */
-  private answer(detailFor: (waiter: SettleWaiter) => SettledDetail | undefined): void {
-    for (const waiter of this.waiters.splice(0)) {
+  #answer(detailFor: (waiter: SettleWaiter) => SettledDetail | undefined): void {
+    for (const waiter of this.#waiters.splice(0)) {
       const detail = detailFor(waiter);
       if (detail) waiter.resolve(detail);
-      else this.waiters.push(waiter);
+      else this.#waiters.push(waiter);
     }
   }
 }
@@ -287,13 +285,7 @@ export const conflictsWithRevision = (previous: LyraGenView | undefined, next: L
   (next.revision < previous.revision || (next.revision === previous.revision && !jsonEqual(next, previous)));
 
 /** An own data property of an unadmitted host or model value; accessors, inherited values and throwing proxies read as `undefined`. */
-export const ownData = (target: unknown, key: string): unknown => {
-  if (target === null || typeof target !== 'object') return undefined;
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(target, key);
-    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
-  } catch { return undefined; }
-};
+export const ownData = (target: unknown, key: string): unknown => ownDataProperty(target, key).value;
 
 /** Node ids a streaming preview marks open, read defensively and bounded like any view. */
 export const previewNodeIds = (partial: unknown): readonly string[] => {
@@ -331,7 +323,7 @@ const computedFormatters = new WeakMap<LyraGenNumberFormat, { readonly locale: s
 export const formatComputed = (format: LyraGenNumberFormat, value: number, locale: string): string | undefined => {
   let cached = computedFormatters.get(format);
   if (cached?.locale !== locale) {
-    try { cached = { locale, format: numberFormatter(format as unknown as Readonly<Record<string, JsonValue>>, locale) }; }
+    try { cached = { locale, format: admittedNumberFormatter(format as unknown as Readonly<Record<string, JsonValue>>, formattingLocale(locale)) }; }
     catch { return undefined; }
     computedFormatters.set(format, cached);
   }
@@ -378,26 +370,18 @@ export function nodePathIn(root: LyraGenNode | undefined, id: string): string {
 }
 
 /** The component definitions a view uses, repeat templates included. */
-export function definitionsIn(root: LyraGenNode, definitionOf: (node: LyraGenNode) => LyraGenComponent): Set<LyraGenComponent> {
+export function definitionsIn(root: LyraGenNode, definitionOf: (node: LyraGenNode) => LyraGenComponent, includeTemplates = true): Set<LyraGenComponent> {
   const definitions = new Set<LyraGenComponent>();
   const visit = (node: LyraGenNode): void => {
     definitions.add(definitionOf(node));
-    node.children?.forEach(visit);
+    if (includeTemplates || !node.repeat) node.children?.forEach(visit);
   };
   visit(root);
   return definitions;
 }
 
-/** Component definitions reachable without descending into repeat templates (unexpanded repeats stay excluded). */
-export function staticDefinitionsIn(root: LyraGenNode, definitionOf: (node: LyraGenNode) => LyraGenComponent): Set<LyraGenComponent> {
-  const definitions = new Set<LyraGenComponent>();
-  const visit = (node: LyraGenNode): void => {
-    definitions.add(definitionOf(node));
-    if (!node.repeat) node.children?.forEach(visit);
-  };
-  visit(root);
-  return definitions;
-}
+/** Component definitions reachable without descending into repeat templates. */
+export const staticDefinitionsIn = (root: LyraGenNode, definitionOf: (node: LyraGenNode) => LyraGenComponent) => definitionsIn(root, definitionOf, false);
 
 /** Build the exported snapshot tree from a committed preparation root, omitting hidden, isolated and failed nodes. */
 export function convertExportTree(prepared: PreparedNode, failedNodes: ReadonlyMap<string, LyraGenNode>): LyraGenNode | undefined {

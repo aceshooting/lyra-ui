@@ -60,3 +60,12 @@ test('failure taxonomy classifies module-specific budget, identity, lifecycle, s
     assert.deepEqual(summarizeFailureCategories([diagnostic(code)]), ['validation'], code);
   }
 });
+
+test('exact codes, groups and exceptions stay distinct', () => {
+  for (const [code, category] of [
+    ['lines.id-required', 'identity'], ['lines.id-extra', 'syntax'], ['lines.encode.type', 'validation'],
+    ['lines.limit-depth', 'budget'], ['lines.closed', 'lifecycle'], ['lines.unsafe-key', 'security'],
+    ['json.key', 'security'], ['json.key.more', 'syntax'], ['jsonXkey', 'internal'],
+    ['invalid-live-reads', 'validation'], ['invalid-json-string', 'syntax'], ['invalid-json-more', 'internal'],
+  ] as const) assert.deepEqual(summarizeFailureCategories([diagnostic(code)]), [category], code);
+});

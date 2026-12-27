@@ -4,8 +4,7 @@
  */
 import { snapshotJson } from './schema.js';
 import { HARD_LIMIT_VALUES, admitJson, jsonEqual, pointerSegment } from './json-admission.js';
-import { hasFieldBindings } from './binding-kinds.js';
-import { hintedPurpose } from './field-hints.js';
+import { hasFieldBindings, hintedPurpose } from './binding-kinds.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenFieldPolicy, LyraGenFieldPurpose, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenUrlPolicy, LyraGenUrlSink } from './types.js';
 
 const purposes: readonly LyraGenFieldPurpose[] = ['general', 'password', 'one-time-code', 'payment-card', 'secret'];

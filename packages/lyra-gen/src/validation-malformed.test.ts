@@ -114,3 +114,23 @@ test('a chart in nested titled boxes takes the name of the nearest one, in previ
   assert.deepEqual(streamed('Outer title', 'Inner'), { charts: true, status: 'complete', problems: [] });
   assert.deepEqual(streamed('Outer', 'Inner title'), { charts: false, status: 'error', problems: [['a11y.invalid', '/root/children/0/children/0']] });
 });
+
+test('binding and read conflicts follow admission order and keep escaped member paths', () => {
+  const root = { ...entry('field', '/value'), reads: { value: '/value', 'x/y~z': '/missing' }, liveReads: { value: '/live' }, itemReads: { value: '' } };
+  const result = validateView(view(root), catalog);
+  assert.deepEqual(result.diagnostics.map(({ code, path }) => [code, path]), [
+    ['read.conflict', '/root/reads/value'],
+    ['read.unknown', '/root/reads/x~1y~0z'],
+    ['live.conflict', '/root/liveReads/value'],
+    ['item.outside', '/root/itemReads'],
+  ]);
+});
+
+test('the empty pointer reads a whole item only within a repeat template', () => {
+  const template = { id: 'item', type: 'note', itemReads: { label: '' } };
+  assert.equal(validateView(view({ ...box(template), repeat: { items: '/rows', key: '/id' } }), catalog).ok, true);
+  for (const [member, code] of [['bindings', 'binding.pointer'], ['reads', 'read.pointer'], ['liveReads', 'live.pointer']] as const) {
+    const result = validateView(view({ id: 'field', type: 'field', [member]: { value: '' } }), catalog);
+    assert.deepEqual(result.diagnostics.map(d => d.code), [code]);
+  }
+});

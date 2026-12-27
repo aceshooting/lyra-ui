@@ -1,3 +1,4 @@
+import { validateView } from './runtime.js';
 import { NODE_DIRECTIVE_MEMBERS, Utf8ByteCounter } from './json-bytes.js';
 import { PartialViewTracker, previewComponentLimits, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
 import { isSafeKey, parseJson } from './schema.js';
@@ -271,7 +272,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
   const limits = limitsFor(options.limits);
   // Every completed line is a complete node, so previews may follow each line (minCodeUnits defaults to 0);
   // the tracker's quarter-of-input spacing still keeps preview validation linear in the stream length.
-  const tracker = options.progressive ? new PartialViewTracker(catalog, { minCodeUnits: 0, ...options.progressive }, previewComponentLimits(options.validationLimits, options.limits), options.normalize) : undefined;
+  const tracker = options.progressive ? new PartialViewTracker(catalog, { minCodeUnits: 0, ...options.progressive }, previewComponentLimits(options.validationLimits, options.limits), options.normalize ? validateView : undefined) : undefined;
   const reference = { id: catalog.id, version: catalog.version };
   const stack: OpenNode[] = [];
   const counters = new Map<string, number>();

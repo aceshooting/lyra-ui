@@ -4,7 +4,7 @@ import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { findViewNode, own } from './json-bytes.js';
 import { DEFAULT_LIMITS } from './schema.js';
-import { columnFormat } from './catalogs/column-format.js';
+import { columnFormat } from './catalogs/formatting.js';
 import { numberFormat } from './catalogs/number-format.js';
 import type { LyraGenFunctionRegistry } from './functions.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';

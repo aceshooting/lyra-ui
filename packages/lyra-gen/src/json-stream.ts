@@ -64,7 +64,7 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
   let nodes = 0;
   let terminal: JsonViewStreamResult | undefined;
   // Progressive previews keep an incrementally built value tree beside the scanner state.
-  const tracker = options.progressive ? new PartialViewTracker(options.catalog, options.progressive === true ? {} : options.progressive, options.limits, options.normalize) : undefined;
+  const tracker = options.progressive ? new PartialViewTracker(options.catalog, options.progressive === true ? {} : options.progressive, options.limits, options.normalize ? validateView : undefined) : undefined;
   const built: Built[] = [];
   const closed = new WeakSet<object>();
   let document: unknown;

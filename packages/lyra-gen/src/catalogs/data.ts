@@ -1,6 +1,5 @@
 import type { JsonObject, JsonValue, LyraGenComponent, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
-import { formatTableValue, tableFormatProblem, tableNumberFormatter, tableSortValue, tableValueFormatter, type TableValueFormat } from './formatting.js';
-import { columnFormat, tableFields } from './column-format.js';
+import { columnFormat, tableFields, formatTableValue, tableFormatProblem, tableNumberFormatter, tableSortValue, tableValueFormatter, type TableValueFormat } from './formatting.js';
 import { numberFormat, numberFormatProblems } from './number-format.js';
 import { array, boolean, choice, count, documentation, label, number, object, scalar, string, variant } from './shared.js';
 import { formattedLiteChartProperties } from './formatted-series.js';
