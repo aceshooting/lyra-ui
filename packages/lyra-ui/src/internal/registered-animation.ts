@@ -106,24 +106,36 @@ function resolveAnimation(
   };
 }
 
+/** The longest that a press holds an animation. Not every release is reported: not one behind a
+ *  context menu, and in some browsers not one outside the window. */
+const PRESS_HOLD_LIMIT_MS = 2000;
+
 function holdWhilePressed(target: HTMLElement, animation: Animation): Animation {
   const view = target.ownerDocument.defaultView;
   if (!view) return animation;
   const ends = ['pointerup', 'pointercancel'] as const;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const release = (): void => {
+    clearTimeout(limit);
+    for (const type of ends) view.removeEventListener(type, resume, true);
+  };
+  // A cancelled animation is idle and stays so.
+  const play = (): void => { if (animation.playState === 'paused') animation.play(); };
   const resume = (event: PointerEvent): void => {
     if (!event.isTrusted || !event.isPrimary) return;
-    for (const type of ends) view.removeEventListener(type, resume, true);
-    // The click of this release comes first. A cancelled animation is idle and stays so.
-    setTimeout(() => { if (animation.playState === 'paused') animation.play(); });
+    release();
+    // The click of this release comes first.
+    setTimeout(play);
   };
   const hold = (event: PointerEvent): void => {
     if (!event.isTrusted || !event.isPrimary || event.button !== 0 || animation.playState !== 'running') return;
     animation.pause();
     for (const type of ends) view.addEventListener(type, resume, true);
+    limit = setTimeout(() => { release(); play(); }, PRESS_HOLD_LIMIT_MS);
   };
   const stop = (): void => {
     target.removeEventListener('pointerdown', hold, true);
-    for (const type of ends) view.removeEventListener(type, resume, true);
+    release();
   };
   target.addEventListener('pointerdown', hold, true);
   animation.finished.then(stop, stop);

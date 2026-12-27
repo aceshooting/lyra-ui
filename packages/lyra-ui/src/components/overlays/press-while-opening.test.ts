@@ -85,6 +85,18 @@ describe('a press while an overlay slides in', () => {
     await sendMouse({ type: 'up' });
   });
 
+  it('goes on without a release that is never reported', async () => {
+    const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>${button}</lr-dialog>`);
+    void dialog.show();
+    await waitUntil(() => running(dialog), 'the slide runs');
+    const box = dialog.querySelector('button')!.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(box.x + 20), Math.round(box.y + 20)] });
+    await sendMouse({ type: 'down' });
+    expect(slides(dialog).map((slide) => slide.playState)).to.deep.equal(['paused']);
+    await waitUntil(() => running(dialog), 'the slide goes on', { timeout: 4000 });
+    await sendMouse({ type: 'up' });
+  });
+
   it('closes while the pointer is still down', async () => {
     const dialog = await fixture<Surface>(html`<lr-dialog label="Edit" style=${SLOW}>${button}</lr-dialog>`);
     void dialog.show();
