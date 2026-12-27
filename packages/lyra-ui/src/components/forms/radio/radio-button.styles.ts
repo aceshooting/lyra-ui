@@ -2,6 +2,13 @@ import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransitio
 import { css, type CSSResultGroup } from 'lit';
 
 const buttonChromeStyles = css`
+  /* Served markup already has the control, so the box reservations.css keeps for it would come on top. */
+  :host(:not(:defined)) {
+    min-inline-size: 0 !important;
+    min-block-size: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
   [part~="button"] {
     display: inline-flex;
     align-items: center;

@@ -36,12 +36,6 @@ export const styles = css`
     );
   }
   /* Served markup already has the control, so the room reservations.css keeps for it would come on top. */
-  :host(:not(:defined)) {
-    min-inline-size: 0 !important;
-    min-block-size: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-  }
   :host(:not(:defined))::before {
     content: none !important;
   }

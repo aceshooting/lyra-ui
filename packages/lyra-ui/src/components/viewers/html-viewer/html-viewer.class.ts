@@ -48,11 +48,11 @@ class LyraHtmlViewerBase extends LyraElement<LyraHtmlViewerEventMap> {}
  * surface establishes paint containment, so content cannot paint over the surrounding application.
  * A nonempty host `aria-label` makes the host the sole named semantic owner; otherwise the loaded
  * shadow document owns the explicit-empty, `name`, or localized fallback label.
- * Its passive-document profile is network-silent and non-interactive: links, form controls, and
- * custom elements are unwrapped to their ordinary text/children where safe; remote navigation and
+ * Its passive-document profile is network-silent: form controls, custom elements and, with
+ * `links="off"`, links are unwrapped to their ordinary text/children where safe; remote navigation and
  * resource attributes are removed. Images load only inline base64 GIF, JPEG, PNG, or WebP data,
- * while same-document SVG fragment references may remain; an `<a>` itself never remains in the
- * rendered preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text,
+ * while same-document SVG fragment references may remain; a kept link has no `href` and follows
+ * `links`. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text,
  * image-map `<area>` elements are removed, and `slot` and `inert` attributes are dropped. A
  * response for a `src` that has since changed is never rendered or reported.
  *

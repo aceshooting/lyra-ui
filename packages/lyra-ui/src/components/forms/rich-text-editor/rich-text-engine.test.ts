@@ -628,12 +628,23 @@ it('guards cut, dragover without dataTransfer, empty sanitized drop, AllSelectio
   expect(el.value).to.include('<h2>one</h2>');
 
   // Cut event in editable vs readonly modes exercises handleDOMEvents.cut.
-  const editableCut = new ClipboardEvent('cut', { bubbles: true, cancelable: true });
-  content(el).dispatchEvent(editableCut);
+  // Like a real cut, both carry a clipboard: without one, ProseMirror copies through a hidden element
+  // and takes the focus back 50 ms later, from whatever has it then.
+  const cut = (): DataTransfer => {
+    const clipboardData = transferOf({});
+    const event = new ClipboardEvent('cut', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    content(el).dispatchEvent(event);
+    return clipboardData;
+  };
+  expect(cut().getData('text/plain')).to.include('one');
+  expect(el.value).not.to.include('one');
+  el.value = '<p>kept</p>';
   el.readonly = true;
   await el.updateComplete;
-  const readonlyCut = new ClipboardEvent('cut', { bubbles: true, cancelable: true });
-  content(el).dispatchEvent(readonlyCut);
+  el.select();
+  cut();
+  expect(el.value).to.equal('<p>kept</p>');
   el.readonly = false;
   await el.updateComplete;
 

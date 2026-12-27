@@ -109,6 +109,28 @@ describe('lr-gen-view revision settlement', () => {
     expect(await surfaceBWaiter).to.deep.equal({ surfaceId: 'b', revision: 0, outcome: 'ready' });
   });
 
+  it('answers a waiter whose document is replaced before the first frame, by another surface, a lower revision or none', async () => {
+    for (const next of [view(0, leaf(), 'other'), view(0), undefined]) {
+      for (const disconnect of [false, true]) {
+        const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
+        const seen = record(element);
+        element.document = view(1);
+        const waiter = element.whenSettled();
+        const later = element.whenSettled(9);
+        element.document = next;
+        const replacement = next && element.whenSettled();
+        if (disconnect) element.remove();
+        const first = await Promise.race([waiter, new Promise<undefined>(resolve => setTimeout(resolve, 1000))]);
+        expect(first).to.deep.equal({ surfaceId: 'settled', revision: 1, outcome: 'superseded' });
+        const own = next && { surfaceId: next.surfaceId, revision: 0, outcome: disconnect ? 'interrupted' : 'ready' };
+        expect(await replacement).to.deep.equal(own);
+        expect(seen).to.deep.equal(own ? [own] : []);
+        const early = await Promise.race([later, new Promise<string>(resolve => setTimeout(resolve, 30, 'waiting'))]);
+        expect(early, 'a later revision is still awaited').to.equal('waiting');
+      }
+    }
+  });
+
   it('settles as interrupted and does not admit or emit error when disconnected before the scheduled frame', async () => {
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
     const seen = record(element);

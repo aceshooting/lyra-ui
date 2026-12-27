@@ -97,6 +97,7 @@
   /* Tree. One without children shows its empty state until it gets data: the heading line and the
      padding of lr-empty around it. */
   lr-tree:empty:not(:defined) {
+    font-family: var(--lr-font);
     min-block-size: calc(1lh + 2 * var(--lr-empty-padding, var(--lr-space-l, 1rem)));
   }
   lr-dock-panel:not(:defined) {

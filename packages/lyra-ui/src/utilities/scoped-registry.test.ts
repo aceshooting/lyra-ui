@@ -5,6 +5,16 @@ import { LyraChangeReview } from '../components/agent-tools/change-review/change
 import { LyraDiffView } from '../components/utility/diff-view/diff-view.class.js';
 import { createScopedRegistry, supportsScopedRegistries, type LyraScopedElementConstructor } from './scoped-registry.js';
 import { isRegisteredLyraElement } from '../internal/prefix.js';
+import type {} from '../all.js';
+import type { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
+
+// Type contract: a scope accepts the class of every component, and no other element.
+type LyraTag = Extract<keyof HTMLElementTagNameMap, `lr-${string}`>;
+type Refused = { [Tag in LyraTag]: (new () => HTMLElementTagNameMap[Tag]) extends new () => InstanceType<LyraScopedElementConstructor> ? never : Tag }[LyraTag];
+const refusedTags: [Refused] extends [never] ? true : Refused = true;
+const treeItemIsAccepted: typeof LyraTreeItem extends LyraScopedElementConstructor ? true : false = true;
+const plainElementIsAccepted: typeof HTMLElement extends LyraScopedElementConstructor ? true : false = false;
+void [refusedTags, treeItemIsAccepted, plainElementIsAccepted];
 
 class ScopedChild extends LyraElement { override render() { return litHtml`<span>Scoped child</span>`; } }
 class ScopedParent extends LyraElement { override render() { return litHtml`<scope-child></scope-child>`; } }

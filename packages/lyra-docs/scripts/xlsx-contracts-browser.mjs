@@ -96,7 +96,18 @@ export function contractSuites({ id, mount, editor, part, textOf, field, cell, s
         assert.equal(await textOf(page, 'filename'), 'Untitled workbook');
         const pending = page.waitForEvent('download');
         await part(page, 'download-button').click();
-        assert.equal((await pending).suggestedFilename(), 'Untitled workbook.xlsx');
+        // An engine may replace the space in a suggested name, so a plain link shows what it makes of it.
+        const saved = (await pending).suggestedFilename();
+        const plain = page.waitForEvent('download');
+        await page.evaluate(() => {
+          const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['x'])), download: 'Untitled workbook.xlsx' });
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        });
+        assert.equal(saved, (await plain).suggestedFilename());
+        assert.match(saved, /^Untitled[ _]workbook\.xlsx$/);
         await part(page, 'save-button').click();
         await until(page, async () => (await log(page, 'lr-save')).length, 'saved with the button', 1);
       });

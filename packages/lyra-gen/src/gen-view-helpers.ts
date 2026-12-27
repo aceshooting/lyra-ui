@@ -66,6 +66,8 @@ export interface SettledDetail {
 interface SettleWaiter {
   readonly surfaceId: string | undefined;
   readonly revision: number | undefined;
+  /** Waits for the document that was assigned at the call, not for a later revision. */
+  readonly assigned: boolean;
   readonly resolve: (detail: SettledDetail) => void;
 }
 
@@ -99,7 +101,7 @@ export class RevisionSettlement {
     if (last && sameSurface && target !== undefined && target < last.revision) {
       return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
     }
-    return new Promise(resolve => { this.waiters.push({ surfaceId: targetSurface, revision: target, resolve }); });
+    return new Promise(resolve => { this.waiters.push({ surfaceId: targetSurface, revision: target, assigned: committed !== undefined && target === committed.revision, resolve }); });
   }
 
   /** Atomically claim the armed revision, and record a pending one as `last`, before emitting preceding events. */
@@ -129,6 +131,15 @@ export class RevisionSettlement {
       } else this.waiters.push(waiter);
     }
     if (!repeated) emit(detail);
+  }
+
+  /** Answer waiters whose document was replaced by `document` before its admission, which no settlement will name. */
+  release(document: ViewIdentity | undefined): void {
+    for (const waiter of this.waiters.splice(0)) {
+      const { surfaceId, revision, assigned } = waiter;
+      if (!assigned || surfaceId === undefined || revision === undefined || (document?.surfaceId === surfaceId && document.revision >= revision)) this.waiters.push(waiter);
+      else waiter.resolve({ surfaceId, revision, outcome: 'superseded' });
+    }
   }
 
   settle(outcome: SettledOutcome, emit: (detail: SettledDetail) => void): void {
@@ -372,7 +383,7 @@ export function convertExportTree(prepared: PreparedNode, failedNodes: ReadonlyM
   return {
     id: record.node.id,
     type: record.node.type,
-    ...(props ? { props } : {}),
+    ...(props && Object.keys(props).length ? { props } : {}),
     ...(record.node.text !== undefined ? { text: record.node.text } : {}),
     ...(record.node.slot !== undefined ? { slot: record.node.slot } : {}),
     ...(record.node.a11y !== undefined ? { a11y: record.node.a11y } : {}),

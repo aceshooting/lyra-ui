@@ -483,6 +483,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
     }
     this.settle('interrupted');
+    this.settlement.release(viewIdentity(this.document));
     this.cancelConfirmations();
     this.queries.stop();
     this.liveNodeTexts.clear();

@@ -195,6 +195,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       if (pending && !(document && document.surfaceId === pending.surfaceId && document.revision === pending.revision)) {
         host.settleSuperseded();
       }
+      if (changed.has('document')) host.settlement.release(viewIdentity(host.document));
     }
     const reAdmittingInput = changed.has('catalog') || changed.has('limits') || changed.has('recovery')
       || changed.has('legacy') || changed.has('bindingState') || changed.has('controlled');

@@ -4,10 +4,13 @@ import type { LyraElement } from '../internal/lyra-element.js';
 /** Read by `isRegisteredLyraElement()` (internal/prefix.ts), which tells library roots from application ones. */
 const SCOPED_LYRA_DEFINITION = Symbol.for('@aceshooting/lyra-ui.scoped-definition.v1');
 
+/** What a definition needs of `LyraElement`. A class that overrides a protected member, such as
+ *  `emit()` with its own event names, does not match `LyraElement<any>` as a whole. */
+type ScopedElementInstance = HTMLElement & Pick<LyraElement<any>, 'locale' | 'strings' | 'requestUpdate' | 'updateComplete'>;
 /** A class-only Lyra definition. Import registration-free `.class.js` component entries. */
 export type LyraScopedElementConstructor = {
-  new (): LyraElement<any>;
-  readonly prototype: LyraElement<any>;
+  new (): ScopedElementInstance;
+  readonly prototype: ScopedElementInstance;
 };
 export type LyraScopedDefinitions = Readonly<Record<string, LyraScopedElementConstructor>>;
 export interface LyraScopedCreationScope {
