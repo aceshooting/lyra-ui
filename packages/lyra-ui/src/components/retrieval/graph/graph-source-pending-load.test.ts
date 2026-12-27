@@ -33,7 +33,7 @@ function source(): GraphSource {
 
 const profile = (search = '') => ({ search, nodeTypes: [], empty: false, accepted: () => undefined });
 
-async function waitingGraph(view: 'list' | '3d', composed = true) {
+async function waitingGraph(view: 'list' | '2d' | '3d', composed = true) {
   const release = holdSourceCode();
   const parent = await fixture<HTMLElement>(html`<div style="inline-size:420px"></div>`);
   const graph = document.createElement('lr-graph') as LyraGraph;
@@ -44,13 +44,13 @@ async function waitingGraph(view: 'list' | '3d', composed = true) {
   return { graph, parent, release };
 }
 
-for (const view of ['list', '3d'] as const) {
-  for (const action of ['focus', 'reveal'] as const) {
+for (const view of ['list', '2d', '3d'] as const) {
+  for (const action of ['focus', 'reveal', 'focusNode'] as const) {
     const request = async (graph: LyraGraph, key: string): Promise<boolean> => action === 'reveal'
       ? graph.revealSourceKey(key)
-      : (await focusGraphSourceComposition(graph, key))?.() === true;
+      : action === 'focusNode' ? graph.focusNode(key.slice(5)) : (await focusGraphSourceComposition(graph, key))?.() === true;
     const shows = (graph: LyraGraph, key: string) => waitUntil(
-      () => view === '3d' && action === 'focus'
+      () => view !== 'list' && action !== 'reveal'
         ? graph.getNodeScreenPosition(key.slice(5)) !== undefined
         : graph.shadowRoot!.querySelector(`[data-source-key="${key}"]`) !== null,
       `${key} is shown`);
@@ -74,6 +74,17 @@ for (const view of ['list', '3d'] as const) {
         expect(graph.sourcePageNumber).to.equal(1);
         expect(await request(graph, 'node:1'), 'a request after the change').to.equal(true);
       });
+
+      for (const property of ['sourcePageNumber', 'sourcePageSize'] as const) {
+        it(`yields to a ${property} assigned during the load`, async () => {
+          const { graph, release } = await waitingGraph(view);
+          const older = request(graph, 'node:3');
+          graph[property] = 2;
+          release();
+          expect(await older).to.equal(false);
+          expect(await request(graph, 'node:1'), 'a request after the change').to.equal(true);
+        });
+      }
 
       it('is accepted when it follows a composition that changed during the load', async () => {
         const { graph, release } = await waitingGraph(view);

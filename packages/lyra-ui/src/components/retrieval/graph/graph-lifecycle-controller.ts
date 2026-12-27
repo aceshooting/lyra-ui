@@ -422,8 +422,7 @@ export class GraphLifecycleController {
     if (this.catalog.sourceMode) {
       if (typeof id !== 'string' || !id.length || id.length + 5 > 65_536) return false;
       if (this.catalog.sourceList) return this.catalog.revealSourceRecord(`node:${id}`, false);
-      this.catalog.sourceNavigation++;
-      const current = this.catalog.sourceAuthority();
+      const current = this.catalog.navigateSource();
       if (!(await this.catalog.ensureSourceScene(`node:${id}`, current)) || !current()) return false;
       return this.focusSceneNode(id, options, current);
     }
