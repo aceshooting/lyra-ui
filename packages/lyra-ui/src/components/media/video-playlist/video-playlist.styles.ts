@@ -69,6 +69,10 @@ export const styles = css`
     );
   }
 
+  [part='playlist-item']:where(:not([aria-current='true']):not(:disabled)):is(:hover, :active) [part='playlist-duration'] {
+    color: var(--lr-color-text);
+  }
+
   [part='playlist-item']:focus-visible {
     ${focusRingShorthand}
   }

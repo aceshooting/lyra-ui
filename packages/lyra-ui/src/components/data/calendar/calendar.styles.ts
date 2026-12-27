@@ -62,6 +62,12 @@ export const styles = css`
   [part~='day']:active {
     background: var(--lr-calendar-day-active-bg, ${activeFill(`var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`)});
   }
+  [part~='day'][data-outside='true']:where(:not([aria-disabled='true']):not([data-selected='true'])):is(:hover, :active) {
+    color: var(--lr-calendar-day-outside-color, var(--lr-color-text));
+  }
+  [part~='day']:where(:not([aria-disabled='true']):not([data-selected='true'])):is(:hover, :active) :is([part='event-limit'], [part='year-event-count']) {
+    color: var(--lr-color-text);
+  }
   [part~='day'][data-selected='true']:hover {
     background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
   }

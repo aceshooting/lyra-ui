@@ -91,6 +91,10 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
 
+  :is([part='excerpt'], [part='metadata']) {
+    color: var(--_lr-notification-secondary-color, var(--lr-color-text-quiet));
+  }
+
   [part='excerpt'] {
     margin: 0;
   }
@@ -157,10 +161,12 @@ export const styles = css`
 
   [part~='item']:has([part='item-action']:hover) {
     background: ${hoverFill('var(--lr-color-surface)')};
+    --_lr-notification-secondary-color: var(--lr-color-text);
   }
 
   [part~='item']:has([part='item-action']:active) {
     background: ${activeFill('var(--lr-color-surface)')};
+    --_lr-notification-secondary-color: var(--lr-color-text);
   }
 
   [part='item-action']:focus-visible {

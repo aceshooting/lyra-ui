@@ -443,6 +443,11 @@ export const styles: CSSResultGroup = [
       );
     }
 
+    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled)):is(:hover, :active)
+      :is([part='playlist-index'], [part='playlist-meta'], [part='playlist-duration']) {
+      color: var(--lr-color-text);
+    }
+
     [part='playlist-item']:focus-visible {
       ${focusRingShorthand}
     }

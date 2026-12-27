@@ -54,6 +54,13 @@ export const styles = css`
   [part~='item'][data-hidden] [part='count'] {
     color: var(--lr-graph-legend-hidden-color, var(--lr-color-text-quiet));
   }
+  button[part~='item']:is(:hover, :active) [part='count'] {
+    color: var(--lr-color-text);
+  }
+  button[part~='item'][data-hidden]:is(:hover, :active) [part='label'],
+  button[part~='item'][data-hidden]:is(:hover, :active) [part='count'] {
+    color: var(--lr-graph-legend-hidden-color, var(--lr-color-text));
+  }
   [part='swatch'] {
     inline-size: var(--lr-size-0-75em);
     block-size: var(--lr-size-0-75em);

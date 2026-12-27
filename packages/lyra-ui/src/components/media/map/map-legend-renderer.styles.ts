@@ -322,6 +322,9 @@ export const mapLegendRendererStyles = css`
   button[part~='legend-toggle-hidden'] > span:last-child {
     color: var(--lr-color-text-quiet);
   }
+  button[part~='legend-toggle-hidden']:where(:not(:disabled)):is(:hover, :active) > span:last-child {
+    color: var(--lr-color-text);
+  }
   [part='legend-swatch'] {
     position: relative;
     overflow: hidden;
