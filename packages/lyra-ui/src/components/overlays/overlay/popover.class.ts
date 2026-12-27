@@ -1284,6 +1284,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
             : [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: offset }],
           durationProperties: this.animationDurationProperties(showing),
           easingProperties: ['--lr-easing-standard'],
+          holdWhilePressed: showing,
         },
       );
     },

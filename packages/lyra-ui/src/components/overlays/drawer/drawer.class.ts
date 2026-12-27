@@ -154,6 +154,7 @@ export class LyraDrawer extends LyraDialog {
       // The fallback itself resolves logical start/end through the live custom property. Keeping
       // an RTL branch also gives keyframes-only global overrides the same registry vocabulary.
       rtlKeyframes: keyframes,
+      holdWhilePressed: showing,
       durationProperties: [
         showing ? '--show-duration' : '--hide-duration',
         '--lr-dialog-panel-duration',

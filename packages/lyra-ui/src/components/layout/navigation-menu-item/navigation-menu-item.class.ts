@@ -672,6 +672,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
         { opacity: 0, transform: SHOW_OFFSET },
         { opacity: 1, transform: 'translateY(0)' },
       ],
+      holdWhilePressed: true,
       durationProperties: ['--lr-navigation-menu-show-duration', '--lr-duration-fast'],
       easingProperties: ['--lr-easing-standard'],
     });
@@ -735,6 +736,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
           { opacity: 0, transform: `translateX(${mirrored})` },
           { opacity: 1, transform: 'translateX(0)' },
         ],
+        holdWhilePressed: true,
         durationProperties: ['--lr-navigation-menu-switch-duration', '--lr-duration-base'],
         easingProperties: ['--lr-easing-standard'],
       },

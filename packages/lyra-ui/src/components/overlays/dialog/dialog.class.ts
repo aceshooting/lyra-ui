@@ -1214,6 +1214,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     ];
     return {
       keyframes: showing ? frames : frames.reverse(),
+      holdWhilePressed: showing,
       durationProperties: [
         showing ? '--show-duration' : '--hide-duration',
         '--lr-dialog-panel-duration',

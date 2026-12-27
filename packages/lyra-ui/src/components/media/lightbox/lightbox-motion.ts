@@ -215,6 +215,7 @@ export class LightboxMotionController {
         : [{ opacity: 1 }, { opacity: 0 }];
     return {
       keyframes,
+      holdWhilePressed: panel && showing,
       durationProperties: [showing ? SHOW_DURATION_PROPERTY : HIDE_DURATION_PROPERTY, '--lr-lightbox-panel-duration', '--lr-duration-base'],
       easingProperties: ['--lr-easing-standard'],
     };

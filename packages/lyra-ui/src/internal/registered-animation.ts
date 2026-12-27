@@ -13,6 +13,9 @@ export interface RegisteredAnimationSpec {
   fallbackDuration?: number | undefined;
   fallbackEasing?: string | undefined;
   options?: KeyframeAnimationOptions | undefined;
+  /** Hold the animation while a pointer is pressed on the target, so that the control under the
+   *  pointer does not move away before the release and lose its click. */
+  holdWhilePressed?: boolean | undefined;
 }
 
 interface ParsedDuration {
@@ -103,6 +106,30 @@ function resolveAnimation(
   };
 }
 
+function holdWhilePressed(target: HTMLElement, animation: Animation): Animation {
+  const view = target.ownerDocument.defaultView;
+  if (!view) return animation;
+  const ends = ['pointerup', 'pointercancel'] as const;
+  const resume = (event: PointerEvent): void => {
+    if (!event.isTrusted || !event.isPrimary) return;
+    for (const type of ends) view.removeEventListener(type, resume, true);
+    // The click of this release comes first. A cancelled animation is idle and stays so.
+    setTimeout(() => { if (animation.playState === 'paused') animation.play(); });
+  };
+  const hold = (event: PointerEvent): void => {
+    if (!event.isTrusted || !event.isPrimary || event.button !== 0 || animation.playState !== 'running') return;
+    animation.pause();
+    for (const type of ends) view.addEventListener(type, resume, true);
+  };
+  const stop = (): void => {
+    target.removeEventListener('pointerdown', hold, true);
+    for (const type of ends) view.removeEventListener(type, resume, true);
+  };
+  target.addEventListener('pointerdown', hold, true);
+  animation.finished.then(stop, stop);
+  return animation;
+}
+
 /** Reads everything one animation needs and returns the step that starts it. */
 function prepareRegistered(
   registryHost: Element,
@@ -117,7 +144,7 @@ function prepareRegistered(
     ...resolved.options,
     id: resolved.options.id ?? animationName,
   });
-  return () => {
+  const start = (): Animation | undefined => {
     try {
       return target.animate(resolvedKeyframes, options);
     } catch {
@@ -133,6 +160,11 @@ function prepareRegistered(
         return undefined;
       }
     }
+  };
+  if (!spec.holdWhilePressed) return start;
+  return () => {
+    const animation = start();
+    return animation && holdWhilePressed(target, animation);
   };
 }
 

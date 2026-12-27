@@ -736,6 +736,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return {
       keyframes: buildFrames('ltr'),
       rtlKeyframes: buildFrames('rtl'),
+      holdWhilePressed: showing,
       durationProperties: ['--lr-sheet-duration', '--lr-duration-base'],
       easingProperties: ['--lr-easing-standard'],
     };
@@ -860,6 +861,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       currentRatio: startRatio,
       moved: false,
     };
+    // The panel follows a drag; only a press on its content holds the opening slide.
+    for (const animation of this.transitionAnimations) {
+      if (animation.playState === 'paused') animation.play();
+    }
     this.setAttribute('data-dragging', '');
     capturePointer(handle, event.pointerId);
     togglePointerGesture(ownerWindow, true, this.onDragMove, this.onDragEnd, this.onDragCancel);
