@@ -37,7 +37,7 @@ export type {
   LyraViewerDiagnosticEventDetail,
   LyraViewerDiagnosticSeverity,
 } from '../viewer-diagnostics.js';
-import type { NavigationRequest } from '../../../internal/navigation-intent.js';
+import { NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
@@ -274,6 +274,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   @state() private resolvedHighlightActions: LyraHighlight[] = [];
   private readonly lazyParts = new LazyPartFailures(this, () => this.sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'),
     () => this.fetchState.kind !== 'idle' && this.fetchState.kind !== 'error');
+  /** Orders everything that moves the document. One that waits for its replacement is not moved any more. */
+  private readonly navigation = new NavigationIntent<Element>(
+    () => (this.isConnected && !this.sourceHost.isSourceCurrent() ? undefined : this.contentRoot() ?? undefined),
+    () => this.takeInAnchor(),
+  );
   // @renderController DocxTextBridge
   private readonly textRuntime = new DocxTextBridge(this, {
     contentRoot: () => this.contentRoot(),
@@ -284,7 +289,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     emitHighlightActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
     setResolvedHighlightActions: (highlights) => { this.resolvedHighlightActions = highlights; },
     getResolvedHighlightActions: () => this.resolvedHighlightActions,
-  }, this.lazyParts);
+  }, this.lazyParts, this.navigation);
 
   private pendingTransport?: object;
   private readonly sourceHost = new ViewerSourceHostController<Blob | ArrayBuffer | string>(this, {
@@ -373,6 +378,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     const sourceChanged = changed.has('data') || (this.data == null && changed.has('src'));
+    this.takeInAnchor();
     // Replacing or clearing a document retires navigation aimed at it. This runs before the
     // inherited hook applies a declarative anchor assigned in the same update, which must survive.
     if (sourceChanged) {
@@ -380,7 +386,17 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       const previousSrc = changed.has('src') ? changed.get('src') as string | undefined : this.src;
       if (previousData != null || previousSrc) this.cancelPendingAnchor();
     }
+    const assigned = this.assignedAnchor;
+    this.assignedAnchor = undefined;
+    if (assigned?.withdrawn) {
+      // A later request already took over, so the inherited hook must not apply the assignment now.
+      changed = new Map(changed);
+      changed.delete('anchor');
+    } else {
+      this.applyingAnchor = assigned;
+    }
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
+    this.applyingAnchor = undefined;
     // The outline describes loaded content only: a loading, failed or cleared viewer has none.
     if (changed.has('fetchState') && this.fetchState.kind !== 'loaded') {
       this.headingTree = [];
@@ -429,7 +445,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.textRuntime.updateActiveHighlight();
     }
     if (localeChanged && this.textRuntime.searchQuery.trim()) {
-      this.scheduleAfterUpdate(() => { void this.search(this.textRuntime.searchQuery); });
+      this.scheduleAfterUpdate(() => { this.textRuntime.repeatSearch(); });
     }
   }
 
@@ -584,16 +600,49 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   // -- anchor-target: applyAnchor per kind -----------------------------------------------------
 
+  /** The latest jump, from `scrollToAnchor()` or from `anchor`, where `null` counts as one too. */
   private anchorRequest?: NavigationRequest;
+  /** The last `anchor` value that has its place in the order of requests. */
+  private notedAnchor: LyraAnchor | string | null = null;
+  /** The request of an `anchor` assignment that waits for the next update. */
+  private assignedAnchor?: NavigationRequest;
+  /** The same request while that update applies it. */
+  private applyingAnchor?: NavigationRequest;
+
+  /** An assigned `anchor` ranks from its assignment, not from the later update that applies it. */
+  private takeInAnchor(): void {
+    if (this.anchor === this.notedAnchor) return;
+    this.notedAnchor = this.anchor;
+    this.assignedAnchor = this.beginAnchor();
+  }
+
+  private beginAnchor(): NavigationRequest {
+    this.takeInAnchor();
+    this.anchorRequest?.withdraw();
+    return (this.anchorRequest = this.navigation.begin(() => this.retireAnchor()));
+  }
+
+  private retireAnchor(): void {
+    this.anchorRequest?.withdraw();
+    super.cancelPendingAnchor();
+  }
+
+  /** Unlike a newer request, this leaves an assignment that waits for its update to be applied. */
+  protected override cancelPendingAnchor(): void {
+    this.assignedAnchor = undefined;
+    this.retireAnchor();
+  }
 
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.anchorRequest = this.textRuntime.navigation.begin(() => this.cancelPendingAnchor());
+    if (this.applyingAnchor) this.applyingAnchor = undefined;
+    else this.beginAnchor();
     return super.scrollToAnchor(target);
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.contentRoot();
-    if (!root) return false;
+    // An assignment that waits for its update has replaced the jump that asks here.
+    if (!root || this.assignedAnchor) return false;
     return this.textRuntime.applyAnchor(root, anchor, this.anchorRequest);
   }
 

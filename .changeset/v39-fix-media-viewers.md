@@ -55,7 +55,7 @@
 - `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.
 - `lr-map`: a camera session is not opened or continued while an accepted camera command still waits for its turn.
 - `lr-map`: camera commands keep their order when a listener of a running command completes the update of the map itself.
-- `lr-docx-viewer`: when anchor jumps, searches and search steps overlap, the one started last decides the place, however long the text code takes to load.
+- `lr-docx-viewer`: when anchor jumps, searches, search steps and highlight actions overlap, the one started last decides the place, however long the text code takes to load. An assigned `anchor` counts from its assignment. A search that a newer one replaces resolves `0` and fires no event, and a jump that was replaced or cleared no longer scrolls.
 - `lr-pdf-viewer`: a viewer with annotations or forms no longer freezes the browser tab when it is moved in the document while its pages are shown.
 - `lr-docx-viewer`, `lr-ebook-viewer`, `lr-email-viewer`, `lr-html-viewer` and `lr-openapi-viewer`: when a listener of `lr-link-activate` replaces the document, the link of the old document no longer opens.
 - `lr-pdf-viewer`: a viewer that is moved in the document keeps its page, its form fields and the highlights of scanned pages, closes an open signature dialog and draws each page only once.

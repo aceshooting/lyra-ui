@@ -83,7 +83,9 @@ after a failure, once the source is cleared, and after a disconnect. Replacing o
 `scrollToAnchor()` retry, which resolves `false`. `search(query)` resolves the match count via a
 case-insensitive substring search over the rendered content's text (empty/whitespace query, or a
 non-string one, behaves like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches
-(wrapping, resolving `false` when there are none); `clearSearch()` clears the query, matches, and
+(wrapping, resolving `false` when there are none). A new search ends one that has not finished, which then
+resolves `0` without an event. When jumps, searches, steps and highlight actions overlap, the one started last
+decides the place; an assigned `anchor` counts from its assignment. `clearSearch()` clears the query, matches, and
 painted marks. It indexes at most 1,000,000 code units/20,000 text nodes per content generation,
 accepts at most 4,096 query code units, scans at most 4,000,000 code units, retains 1,000 matches,
 and paints a 200-range search window.

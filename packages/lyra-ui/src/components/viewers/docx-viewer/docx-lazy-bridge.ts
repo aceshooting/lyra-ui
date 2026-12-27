@@ -1,4 +1,4 @@
-import { NavigationIntent } from '../../../internal/navigation-intent.js';
+import { NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
 import { nothing, type TemplateResult } from 'lit';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
@@ -42,23 +42,26 @@ export class DocxTextBridge {
   #runtime?: DocxTextRuntime;
   #pending?: Promise<DocxTextRuntime | undefined>;
   #requested = false;
-  /** Changes when a clear, a content change or a detach retires a search that still waits for the runtime. */
-  #searchIntent = 0;
-  /** Orders jumps, searches and search steps, which can all wait for the text code. */
-  readonly navigation: NavigationIntent<Element>;
+  /** Searches and steps still at work. A newer search, a clear, new content or a detach withdraws them. */
+  readonly #searches = new Set<NavigationRequest>();
 
   constructor(
     private readonly host: DocxTextRuntimeHost,
     private readonly hooks: DocxTextRuntimeHooks,
     private readonly failures?: LazyPartFailures,
-  ) {
-    this.navigation = new NavigationIntent(() => hooks.contentRoot() ?? undefined);
+    /** Orders jumps, searches, search steps and highlight clicks, which can wait for the text code. */
+    private readonly navigation = new NavigationIntent<Element>(() => hooks.contentRoot() ?? undefined),
+  ) {}
+
+  #withdrawSearches(): void {
+    for (const request of this.#searches) request.withdraw();
+    this.#searches.clear();
   }
 
   #attachSync(): DocxTextRuntime | undefined {
     if (this.#runtime) return this.#runtime;
     if (!runtimeModule) return undefined;
-    this.#runtime = new runtimeModule.DocxTextRuntime(this.host, this.hooks);
+    this.#runtime = new runtimeModule.DocxTextRuntime(this.host, this.hooks, this.navigation);
     // Another viewer may have loaded the module after this one failed to.
     this.failures?.forget('text');
     return this.#runtime;
@@ -120,12 +123,12 @@ export class DocxTextBridge {
   }
 
   releaseDetached(): void {
-    this.#searchIntent += 1;
+    this.#withdrawSearches();
     this.#runtime?.releaseDetached();
   }
 
   resetSearchForContentChange(): void {
-    this.#searchIntent += 1;
+    this.#withdrawSearches();
     this.#runtime?.resetSearchForContentChange();
   }
 
@@ -180,18 +183,35 @@ export class DocxTextBridge {
   }
 
   async search(query: string): Promise<number> {
-    const intent = this.#searchIntent;
+    this.#withdrawSearches();
     const request = this.navigation.begin();
-    const runtime = await this.ensureLoaded(true);
-    return runtime && intent === this.#searchIntent ? runtime.search(query, request) : 0;
+    this.#searches.add(request);
+    try {
+      const runtime = await this.ensureLoaded(true);
+      return runtime && !request.withdrawn ? runtime.search(query, request) : 0;
+    } finally {
+      this.#searches.delete(request);
+    }
+  }
+
+  /** Runs the last search again for changed text rules, unless a newer one is about to use them anyway. */
+  repeatSearch(): void {
+    if (this.#searches.size === 0) void this.search(this.searchQuery);
   }
 
   stepSearch(direction: 1 | -1): boolean {
-    return this.#runtime ? this.#runtime.stepSearch(direction, this.navigation.begin()) : false;
+    if (!this.#runtime) return false;
+    const request = this.navigation.begin();
+    this.#searches.add(request);
+    try {
+      return this.#runtime.stepSearch(direction, request);
+    } finally {
+      this.#searches.delete(request);
+    }
   }
 
   clearSearch(): void {
-    this.#searchIntent += 1;
+    this.#withdrawSearches();
     if (this.#runtime) {
       this.#runtime.clearSearch();
       return;

@@ -1,4 +1,4 @@
-import type { NavigationRequest } from '../../../internal/navigation-intent.js';
+import type { NavigationIntent, NavigationRequest } from '../../../internal/navigation-intent.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
@@ -80,6 +80,7 @@ export class DocxTextRuntime {
   constructor(
     private readonly host: DocxTextRuntimeHost,
     private readonly hooks: DocxTextRuntimeHooks,
+    private readonly navigation: NavigationIntent<Element>,
   ) {
     this.searchState = new ViewerSearchState<TextQuoteMatches>(
       emptyTextQuoteMatches,
@@ -232,7 +233,7 @@ export class DocxTextRuntime {
       resolved.range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
         ? resolved.range.commonAncestorContainer as Element
         : resolved.range.commonAncestorContainer.parentElement;
-    if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host, 'auto'));
+    if (target && this.navigation.begin().claim()) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host, 'auto'));
     this.activateHighlight(highlight.id);
   }
 
@@ -289,7 +290,7 @@ export class DocxTextRuntime {
   }
 
   /** `request` ranks the search by its start: a jump made since keeps its place on screen. */
-  search(query: string, request?: NavigationRequest): number {
+  search(query: string, request: NavigationRequest): number {
     invalidateLyraLocaleCache(this.host);
     if (typeof query !== 'string') query = '';
     this.searchState.query = query;
@@ -307,16 +308,16 @@ export class DocxTextRuntime {
     }
     const { index } = this.getTextIndex(root);
     const matches = index.search(trimmed, index.createWorkBudget());
-    if (!this.searchState.publish(matches, matches.matchCountExact)) return 0;
+    if (!this.searchState.publish(matches, matches.matchCountExact) || request.withdrawn) return 0;
     this.paintSearchMatches();
-    if (this.searchState.activeIndex >= 0 && request?.claim() !== false) this.scrollToActiveSearchMatch();
+    if (this.searchState.activeIndex >= 0 && request.claim()) this.scrollToActiveSearchMatch();
     return matches.length;
   }
 
-  stepSearch(direction: 1 | -1, request?: NavigationRequest): boolean {
-    if (!this.searchState.step(direction)) return false;
+  stepSearch(direction: 1 | -1, request: NavigationRequest): boolean {
+    if (!this.searchState.step(direction) || request.withdrawn) return false;
     this.paintSearchMatches();
-    if (request?.claim() !== false) this.scrollToActiveSearchMatch();
+    if (request.claim()) this.scrollToActiveSearchMatch();
     return true;
   }
 
