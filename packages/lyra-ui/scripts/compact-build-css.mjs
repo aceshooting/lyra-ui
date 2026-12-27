@@ -204,6 +204,7 @@ function isFrozenLiteral(node) {
 export const PURE_STYLE_HELPERS = new Set([
   'activeFill',
   'activeFillTowardText',
+  'activeTint',
   'disclosureChevron',
   'forcedColorsInteractiveOutline',
   'forcedColorsPart',
@@ -213,6 +214,7 @@ export const PURE_STYLE_HELPERS = new Set([
   'highlightToneStyles',
   'hoverFill',
   'hoverFillTowardText',
+  'hoverTint',
   'nativeSelectOption',
   'webkitSearchInputReset',
 ]);

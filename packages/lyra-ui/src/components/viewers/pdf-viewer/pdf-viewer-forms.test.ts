@@ -95,7 +95,7 @@ describe('lr-pdf-viewer forms', () => {
   });
 
   it('paints the options of a drop-down field with the colours of its area', async () => {
-    const area = await fixture<HTMLElement>(html`<div style="--lr-color-surface: rgb(10, 11, 12); --lr-color-text: rgb(240, 241, 242)">
+    const area = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-color-surface: rgb(10, 11, 12); --lr-color-text: rgb(240, 241, 242)">
       <lr-pdf-viewer forms></lr-pdf-viewer></div>`);
     const el = area.querySelector('lr-pdf-viewer')!;
     const list = { annotationType: 20, fieldType: 'Ch', fieldName: 'list', fieldValue: ['a'], rect: [10, 60, 110, 90],
