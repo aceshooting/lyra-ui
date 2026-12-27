@@ -6,7 +6,7 @@ import {
 } from './focus-navigation.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
-import { activeFocusFromHost } from './active-element.js';
+import { activeFocusFromHost, isFocusLost } from './active-element.js';
 
 /** Focusing a control in an inactive frame takes focus back from the surrounding page.
  *  A top-level page still needs its return when its window is in the background. */
@@ -36,25 +36,22 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
 }
 
 const closedOverlayTargets = new WeakMap<HTMLElement, () => readonly HTMLElement[]>();
-let openerOwnerRecorder: ((opener: HTMLElement, host: HTMLElement) => void) | undefined;
-let dynamicClosedOverlayResolver: ((opener: HTMLElement) => readonly HTMLElement[]) | undefined;
 /** What may own the focus of a document: modals, and popups other than tooltips that only show text. */
 interface FocusClaims {
   readonly modals: readonly unknown[];
   readonly popups: readonly unknown[];
 }
-let focusClaims: (doc: Document) => FocusClaims = () => ({ modals: [], popups: [] });
-
-/** Registers overlay-stack hooks so nonmodal and contained openers record closed-overlay owners
- *  without adding a circular import into this leaf module. */
-export function registerOverlayOpenerHooks(hooks: {
+interface OverlayOpenerHooks {
   readonly recordOwners: (opener: HTMLElement, host: HTMLElement) => void;
   readonly resolveDynamicOwners: (opener: HTMLElement) => readonly HTMLElement[];
   readonly claims: (doc: Document) => FocusClaims;
-}): void {
-  openerOwnerRecorder = hooks.recordOwners;
-  dynamicClosedOverlayResolver = hooks.resolveDynamicOwners;
-  focusClaims = hooks.claims;
+}
+let overlayHooks: OverlayOpenerHooks | undefined;
+
+/** Registers overlay-stack hooks so nonmodal and contained openers record closed-overlay owners
+ *  without adding a circular import into this leaf module. */
+export function registerOverlayOpenerHooks(hooks: OverlayOpenerHooks): void {
+  overlayHooks = hooks;
 }
 
 /** Records how to find the return targets of the overlays whose popup held `opener`, or forgets
@@ -73,7 +70,7 @@ export function closedOverlayTargetsFor(opener: HTMLElement | null | undefined):
   if (!opener) return [];
   const recorded = closedOverlayTargets.get(opener)?.() ?? [];
   if (recorded.length > 0) return recorded;
-  return dynamicClosedOverlayResolver?.(opener) ?? [];
+  return overlayHooks?.resolveDynamicOwners(opener) ?? [];
 }
 
 interface OpenerSurroundings {
@@ -152,7 +149,7 @@ export function captureFocusReturnOpener(host: HTMLElement): HTMLElement | null 
     composedContains(host, active)
   ) return null;
   recordOpenerSurroundings(active);
-  openerOwnerRecorder?.(active, host);
+  overlayHooks?.recordOwners(active, host);
   return active;
 }
 
@@ -290,7 +287,7 @@ class DeferredFocusReturn {
       for (const type of ['pointerdown', 'mousedown']) view?.removeEventListener(type, onPress, true);
     };
     this.stopWatching = stopWatching;
-    const claimed = focusClaims(doc);
+    const claimed = overlayHooks?.claims(doc);
     const surviveDisconnect = request.surviveDisconnect === true;
     this.survivesDisconnect = surviveDisconnect;
     // An adopted host belongs to another document now; this pass must not move focus in either.
@@ -305,12 +302,12 @@ class DeferredFocusReturn {
       if (generation === this.generation) this.survivesDisconnect = false;
       if (!current() || movedOn || focusOutsideFrame(doc)) return;
       const active = focusNow();
-      const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
+      const lost = isFocusLost(active, doc);
       const inHost = active !== null && isStranded(active);
-      const claims = focusClaims(doc);
-      if (claims.modals.some((modal) => !claimed.modals.includes(modal))) return;
+      const claims = overlayHooks?.claims(doc);
+      if (claims?.modals.some((modal) => !claimed?.modals.includes(modal))) return;
       const stranded = lost || inHost || (request.landedIsFallback === true && active === landed &&
-        claims.popups.every((popup) => claimed.popups.includes(popup)));
+        !claims?.popups.some((popup) => !claimed?.popups.includes(popup)));
       if (!stranded) return;
       let candidates: readonly FocusReturnCandidate[];
       // Focus that landed on an unrelated control is not pulled to a closed overlay's trigger.

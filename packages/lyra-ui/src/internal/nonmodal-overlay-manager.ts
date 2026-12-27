@@ -3,7 +3,7 @@ import type {
   OverlayStackHandle,
 } from './overlay-stack.js';
 import { activateNonmodalStackEntry } from './overlay-stack.js';
-import { acquireOpenOverlayAncestors } from './open-overlay-ancestors.js';
+import { openAncestorHooks } from './open-overlay-ancestors.js';
 
 export type NonmodalOverlayActivationOptions = Omit<
   OverlayStackActivationOptions,
@@ -23,17 +23,10 @@ export type OverlayHandle = OverlayStackHandle;
  * scroll locking, or rendered-dialog lifecycle machinery.
  */
 export function activateNonmodalOverlay(options: NonmodalOverlayActivationOptions): OverlayHandle {
-  let releaseAncestors: (() => void) | undefined;
   return activateNonmodalStackEntry({
     ...options,
     modal: false,
     trapFocus: false,
-    onRegistered: () => { releaseAncestors = acquireOpenOverlayAncestors(options.host); },
-    onUnregistered: () => {
-      const release = releaseAncestors;
-      releaseAncestors = undefined;
-      release?.();
-      return undefined;
-    },
+    ...openAncestorHooks(options.host),
   });
 }

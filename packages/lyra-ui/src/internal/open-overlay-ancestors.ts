@@ -29,7 +29,7 @@ function releaseBoundary(boundary: Element): void {
   else boundary.setAttribute(ATTRIBUTE, ownership.previous);
 }
 
-/** Reflects open overlay ownership on the overlay host and at boundaries CSS descendant selectors cannot cross. */
+/** Reflects open overlay ownership on the overlay host and at boundaries CSS descendant selectors cannot cross. @internal */
 export function acquireOpenOverlayAncestors(host: Element): () => void {
   let boundaries = new Set<Element>();
   let slots = new Set<Element>();
@@ -60,5 +60,19 @@ export function acquireOpenOverlayAncestors(host: Element): () => void {
     for (const boundary of boundaries) releaseBoundary(boundary);
     slots.clear();
     boundaries.clear();
+  };
+}
+
+/** Marks the ancestors of `host` for as long as its popup is on the overlay stack. */
+export function openAncestorHooks(host: Element): { readonly onRegistered: () => void; readonly onUnregistered: () => undefined } {
+  let release: (() => void) | undefined;
+  return {
+    onRegistered: () => { release = acquireOpenOverlayAncestors(host); },
+    onUnregistered: () => {
+      const releaseAncestors = release;
+      release = undefined;
+      releaseAncestors?.();
+      return undefined;
+    },
   };
 }

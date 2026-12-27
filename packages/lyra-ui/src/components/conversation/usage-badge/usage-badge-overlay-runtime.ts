@@ -4,12 +4,12 @@ import {
   syncTopLayerRelease,
   topLayerPlacement,
 } from '../../../internal/anchored-overlay-runtime.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../internal/passive-overlay.js';
 import type { OverlayOrderReservation } from '../../../internal/overlay-order.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { RenderedStateController } from '../../../internal/rendered-state.js';
 
-export type UsageBadgeOverlayHandle = Pick<OverlayHandle, 'deactivate' | 'isTopmost'> & {
+export type UsageBadgeOverlayHandle = Pick<PassiveOverlayHandle, 'deactivate' | 'isTopmost'> & {
   /** Re-places the open tooltip for a changed `topLayer`, releasing a promotion it no longer wants. */
   setTopLayer(topLayer: boolean): void;
 };
@@ -36,10 +36,9 @@ export function activateUsageBadgeOverlay(
     }, close);
   };
   placeTooltip(topLayer);
-  const handle = activateNonmodalOverlay({
+  const handle = activatePassiveOverlay({
     host, panel, onEscape: close, orderReservation,
     beforeInitialFocus: () => false,
-    restoreFocusTo: null,
   });
   const renderedState = new RenderedStateController(host, panel, (rendered) => {
     if (!handle.isActive()) return;

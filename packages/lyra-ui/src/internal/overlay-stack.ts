@@ -1,8 +1,6 @@
 import { scheduleFrameOrHidden } from './owner-animation-frame.js';
-import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal } from './native-modal-context.js';
-import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
-import { activeFocusFromHost, deepActiveElementIn, recordOverlayFocus } from './active-element.js';
+import { activeFocusFromHost, deepActiveElementIn, isFocusLost, recordOverlayFocus } from './active-element.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -20,149 +18,48 @@ import {
   isComposedFocusAvailable,
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
-import { shouldIgnoreNavigationKey } from './key-guards.js';
 import { childrenOf, localNameOf, shadowRootOf } from './safe-dom-read.js';
 import {
-  leaseInlineStyleProperty,
-  type InlineStylePropertyLease,
-} from './style-property-lease.js';
+  createEntry,
+  hostEntries,
+  installOverlayFocusSupport,
+  mayTakeFocus,
+  openEntry,
+  retireEntry,
+  stateFor,
+  states,
+  type OverlayDocumentState,
+  type OverlayEntry,
+  type OverlayStackActivationOptions,
+  type OverlayStackHandle,
+} from './overlay-stack-core.js';
 
-const STACK_PROPERTY = '--lr-overlay-stack-index';
-const STACK_BASE_PROPERTY = '--lr-overlay-stack-base';
-const STACK_BASE = 1000;
-const STACK_STEP = 2;
-
-type OverlayResourceRelease = () => void;
-
-type OverlayStackRestoreFocusTarget = HTMLElement | null | (() => HTMLElement | null);
-
-interface OverlayStackDeactivateOptions {
-  restoreFocus?: boolean;
-  deferScrollLockRelease?: boolean;
-}
-
-export interface OverlayStackHandle {
-  focusInitial(): void;
-  focusAutofocus(): boolean;
-  updateRestoreFocusTo(target: OverlayStackRestoreFocusTarget): void;
-  deactivate(options?: OverlayStackDeactivateOptions): (() => void) | undefined;
-  suspend(): void;
-  resume(): void;
-  isTopmost(): boolean;
-  isActive(): boolean;
-  dismissBackdrop(): boolean;
-}
-
-export interface OverlayStackActivationOptions {
-  host: HTMLElement;
-  panel: () => HTMLElement | null;
-  modalRoot?: () => HTMLElement | null;
-  auxiliaryRoots?: () => readonly HTMLElement[];
-  onEscape: () => void;
-  onBackdrop?: () => void;
-  /** The target may be passed to `markAvailable` when the caller has just found it focusable. */
-  preferredInitialFocus?: (markAvailable: (target: HTMLElement) => void) => HTMLElement | null;
-  beforeInitialFocus?: () => boolean;
-  restoreFocusTo?: OverlayStackRestoreFocusTarget;
-  onTab?: () => void;
-  initiallySuspended?: boolean;
-  orderReservation?: OverlayOrderReservation;
-  modal: boolean;
-  trapFocus: boolean;
-  onRegistered?: (document: Document) => void;
-  onUnregistered?: (
-    document: Document,
-    deferResourceRelease: boolean,
-  ) => OverlayResourceRelease | undefined;
-  onDeactivate?: () => void;
-  /** The popup does not consume an outside press (a tooltip): the overlay below still reacts to it. */
-  passesPress?: boolean;
-  /** Runs right after the synchronous focus return of a deactivation that restores focus, unless
-   *  focus was left where the user had moved it. `landed` tells whether anything took the focus. A
-   *  deferred pass scheduled here is abandoned by every later activation and deactivation. */
-  onFocusReturn?: (landed: boolean) => void;
-}
-
-interface OverlayEntry {
-  options: OverlayStackActivationOptions;
-  trapTab?: typeof handleTab;
-  restoreFocusTo: OverlayStackRestoreFocusTarget;
-  active: boolean;
-  registered: boolean;
-  manuallySuspended: boolean;
-  initialFocusDecision?: boolean;
-  wasTopmostOnSuspend: boolean;
-  suspendGeneration: number;
-  stackOrder: number;
-  state: OverlayDocumentState;
-  stackStyleLease?: InlineStylePropertyLease;
-  cachedStackBase?: number;
-  cachedStackBaseInline?: string;
-  lastStackIndex?: string;
-  deferredResourceRelease?: OverlayResourceRelease;
-  handle: OverlayStackHandle;
-}
-
-export interface OverlayStackEntrySnapshot {
-  readonly host: HTMLElement;
-  readonly order: number;
-  readonly modal: boolean;
-  readonly modalRoot?: () => HTMLElement | null;
-  readonly auxiliaryRoots?: () => readonly HTMLElement[];
-}
-
-export interface OverlayStackSnapshot {
-  readonly entries: readonly OverlayStackEntrySnapshot[];
-}
-
-type OverlayStackObserver = (snapshot: OverlayStackSnapshot) => void;
-
-interface OverlayDocumentState {
-  document: Document;
-  stack: OverlayEntry[];
-  routingSuspensions: Set<symbol>;
-  observers: Set<OverlayStackObserver>;
-  started: boolean;
-  onKeyDown: (event: KeyboardEvent) => void;
-  onPress: (event: Event) => void;
-  onClick: (event: Event) => void;
-  /** The view {@link onPress} and {@link onClick} listen on. */
-  pressView?: Window | null | undefined;
-  /** The current press and the topmost overlay when it began. A popup closes on `pointerdown`, so by
-   *  the `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
-  press?: { readonly owner: OverlayEntry | undefined } | undefined;
-  onPressEnd: (event: Event) => void;
-  /** Scripted clicks being dispatched: a listener of one can make another. */
-  scriptedClicks: Set<Event>;
-  flushDepth: number;
-  flushing: boolean;
-  needsFlush: boolean;
-  pendingRestores: Set<OverlayEntry>;
-  /** Bases read ahead of the current registration change; see {@link readStackBases}. */
-  stackBases?: Map<OverlayEntry, number>;
-}
-
-const states = /* @__PURE__ */ new WeakMap<Document, OverlayDocumentState>();
-/** Each host's latest entry. It stays after deactivation so an opener inside a popup that already
- *  closed still leads to that popup's return target. */
-const hostEntries = /* @__PURE__ */ new WeakMap<Element, OverlayEntry>();
+export { observeOverlayStack } from './overlay-stack-core.js';
+export type {
+  OverlayStackActivationOptions,
+  OverlayStackEntrySnapshot,
+  OverlayStackHandle,
+  OverlayStackSnapshot,
+} from './overlay-stack-core.js';
 
 function createInactiveOverlayHandle(): OverlayStackHandle {
+  const nothing = (): undefined => undefined;
+  const no = (): boolean => false;
   return {
-    focusInitial: () => undefined,
-    focusAutofocus: () => false,
-    updateRestoreFocusTo: () => undefined,
-    deactivate: () => undefined,
-    suspend: () => undefined,
-    resume: () => undefined,
-    isTopmost: () => false,
-    isActive: () => false,
-    dismissBackdrop: () => false,
+    focusInitial: nothing,
+    focusAutofocus: no,
+    updateRestoreFocusTo: nothing,
+    deactivate: nothing,
+    suspend: nothing,
+    resume: nothing,
+    isTopmost: no,
+    isActive: no,
+    dismissBackdrop: no,
   };
 }
 
 /** Returns the deepest focused descendant across open shadow roots, or `null` when no document
- * exists in the current realm. */
+ * exists in the current realm. @internal */
 export function deepActiveElement(
   doc: Document | null | undefined = (globalThis as { readonly document?: Document }).document,
 ): Element | null {
@@ -219,7 +116,11 @@ function entryContainsFocus(entry: OverlayEntry, panel: HTMLElement): boolean {
   const active = activeFocusFromHost(panel);
   if (!entry.options.auxiliaryRoots) return composedContains(panel, active);
   return active !== null && isComposedFocusAvailable(active) &&
-    [panel, ...auxiliaryRoots(entry)].some((root) => composedContains(root, active));
+    focusRoots(entry, panel).some((root) => composedContains(root, active));
+}
+
+function focusRoots(entry: OverlayEntry, panel: HTMLElement): HTMLElement[] {
+  return [panel, ...auxiliaryRoots(entry)];
 }
 
 /**
@@ -229,8 +130,7 @@ function entryContainsFocus(entry: OverlayEntry, panel: HTMLElement): boolean {
  * being wrapped past.
  */
 function entryTabStops(entry: OverlayEntry, panel: HTMLElement): HTMLElement[] {
-  const roots = entry.options.auxiliaryRoots ? [panel, ...auxiliaryRoots(entry)] : [panel];
-  return [...new Set(roots.flatMap((root) =>
+  return [...new Set(focusRoots(entry, panel).flatMap((root) =>
     collectComposedFocusTargets(root, { browserTabOrder: true }).elements))];
 }
 
@@ -254,11 +154,6 @@ function precedes(first: readonly Element[], second: readonly Element[]): boolea
 function isTextTooltip(entry: OverlayEntry): boolean {
   const panel = entry.options.panel();
   return entry.options.passesPress === true && (!panel || collectFocusableElements(panel).length === 0);
-}
-
-/** Whether nothing outside the stack, such as a native modal dialog, keeps the focus from `entry`. */
-function mayTakeFocus(entry: OverlayEntry): boolean {
-  return entry.active && entry.registered && entry.state.routingSuspensions.size === 0 && ownsNativeModalContext(entry);
 }
 
 /** The open overlay that takes over the focus: the topmost one, past tooltips that only show text. */
@@ -347,7 +242,7 @@ function retryPendingAutofocus(
   requireTopmost = true,
 ): void {
   const pending = candidates.filter(candidate => localNameOf(candidate).includes('-'));
-  const scanAll = pending.length === 0 && candidates.length === 0;
+  const scanAll = candidates.length === 0;
   if (!pending.length && !scanAll) return;
   const doc = entry.state.document;
   const fallback = activeFocusFromHost(panel);
@@ -397,8 +292,7 @@ function handleTab(entry: OverlayEntry, event: KeyboardEvent): void {
   const activeIndex = active ? focusable.indexOf(active as HTMLElement) : -1;
   if (activeIndex === -1) {
     let target: HTMLElement | undefined;
-    const roots = entry.options.auxiliaryRoots ? [panel, ...auxiliaryRoots(entry)] : [panel];
-    if (active && roots.some((root) => composedContains(root, active))) {
+    if (active && focusRoots(entry, panel).some((root) => composedContains(root, active))) {
       // Focus inside the entry that is not itself a stop (an error summary or heading at
       // tabindex="-1", a host whose controls sit in a closed shadow root) continues from its own
       // position; only focus outside the entry, or past either end, wraps.
@@ -440,24 +334,6 @@ function nearestTrappingEntryBelowTop(state: OverlayDocumentState): OverlayEntry
   return undefined;
 }
 
-function snapshotFor(state: OverlayDocumentState): OverlayStackSnapshot {
-  return {
-    entries: state.stack.map((entry) => ({
-      host: entry.options.host,
-      order: entry.stackOrder,
-      modal: entry.options.modal,
-      modalRoot: entry.options.modalRoot,
-      auxiliaryRoots: entry.options.auxiliaryRoots,
-    })),
-  };
-}
-
-function notifyStackObservers(state: OverlayDocumentState): void {
-  if (state.observers.size === 0) return;
-  const snapshot = snapshotFor(state);
-  for (const observer of state.observers) observer(snapshot);
-}
-
 /** How long after its release a press can still be followed by its click. */
 const PRESS_CLICK_WAIT_MS = 500;
 
@@ -472,101 +348,50 @@ function pressOwner(state: OverlayDocumentState): OverlayEntry | undefined {
   return undefined;
 }
 
-function startState(state: OverlayDocumentState): void {
-  if (state.started) return;
-  state.started = true;
-  state.document.addEventListener('keydown', state.onKeyDown);
-  state.pressView = state.document.defaultView;
-  // On the window, ahead of every popup's own outside-press listener on the document.
-  state.pressView?.addEventListener('pointerdown', state.onPress, true);
-  for (const type of PRESS_END_EVENTS) state.pressView?.addEventListener(type, state.onPressEnd, true);
-  state.pressView?.addEventListener('click', state.onClick, true);
+function onStackTab(state: OverlayDocumentState, entry: OverlayEntry, event: KeyboardEvent): void {
+  if (entry.trapTab) {
+    entry.trapTab(entry, event);
+    return;
+  }
+  entry.options.onTab?.();
+  // A nontrapping popup above a focus-trapping overlay (a keyboard-opened tooltip, an open
+  // listbox) must not suspend that overlay's wrap while focus is still inside it. Focus held
+  // by the popup outside the trapping panel is left alone.
+  const trapping = nearestTrappingEntryBelowTop(state);
+  const trappingPanel = trapping?.options.panel();
+  const nativeModal = getActiveNativeModal(state.document);
+  if (
+    trapping && trappingPanel && !event.defaultPrevented &&
+    (!nativeModal || composedContains(nativeModal, trappingPanel)) &&
+    entryContainsFocus(trapping, trappingPanel)
+  ) {
+    trapping.trapTab?.(trapping, event);
+  }
 }
 
-function stopState(state: OverlayDocumentState): void {
-  state.started = false;
-  state.document.removeEventListener('keydown', state.onKeyDown);
-  state.pressView?.removeEventListener('pointerdown', state.onPress, true);
-  for (const type of PRESS_END_EVENTS) state.pressView?.removeEventListener(type, state.onPressEnd, true);
-  state.pressView?.removeEventListener('click', state.onClick, true);
-  state.pressView = undefined;
-  state.press = undefined;
-}
-
-/** Whether no native modal dialog covers the entry: either none is open, or the entry's panel is
- *  inside it. A panel behind a native modal is inert there and cannot own keys, focus or clicks. */
-function ownsNativeModalContext(entry: OverlayEntry): boolean {
-  const nativeModal = getActiveNativeModal(entry.state.document);
-  if (!nativeModal) return true;
-  const panel = entry.options.panel();
-  return panel !== null && composedContains(nativeModal, panel);
-}
-
-function stopStateIfIdle(state: OverlayDocumentState): void {
-  if (state.stack.length === 0) stopState(state);
-}
-
-function createState(doc: Document): OverlayDocumentState {
-  const state = {} as OverlayDocumentState;
-  state.document = doc;
-  state.stack = [];
-  state.routingSuspensions = new Set();
-  state.observers = new Set();
-  state.started = false;
-  state.flushDepth = 0;
-  state.flushing = false;
-  state.needsFlush = false;
-  state.pendingRestores = new Set();
-  state.scriptedClicks = new Set();
-  state.onKeyDown = (event: KeyboardEvent) => {
-    if (shouldIgnoreNavigationKey(event) || state.routingSuspensions.size > 0) return;
-    const entry = state.stack[state.stack.length - 1];
-    if (!entry || (event.key !== 'Escape' && event.key !== 'Tab')) return;
-    if (!ownsNativeModalContext(entry)) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      entry.options.onEscape();
-    } else if (event.key === 'Tab') {
-      if (entry.trapTab) {
-        entry.trapTab(entry, event);
-        return;
-      }
-      entry.options.onTab?.();
-      // A nontrapping popup above a focus-trapping overlay (a keyboard-opened tooltip, an open
-      // listbox) must not suspend that overlay's wrap while focus is still inside it. Focus held
-      // by the popup outside the trapping panel is left alone.
-      const trapping = nearestTrappingEntryBelowTop(state);
-      const trappingPanel = trapping?.options.panel();
-      const nativeModal = getActiveNativeModal(doc);
-      if (
-        trapping && trappingPanel && !event.defaultPrevented &&
-        (!nativeModal || composedContains(nativeModal, trappingPanel)) &&
-        entryContainsFocus(trapping, trappingPanel)
-      ) {
-        trapping.trapTab?.(trapping, event);
-      }
-    }
-  };
+function trackPress(state: OverlayDocumentState): void {
+  const view = state.document.defaultView;
+  if (state.stopPress || !view) return;
   // Ends the press that is under way now, never a later one that starts before the timer runs.
   const endPress = (delay?: number): void => {
     const { press } = state;
     if (press) setTimeout(() => { if (state.press === press) state.press = undefined; }, delay);
   };
-  state.onPress = (event: Event) => {
+  const onPress = (event: Event): void => {
     const { button, isPrimary } = event as PointerEvent;
     // Scripted presses and further fingers leave the press that is under way alone.
     if (!event.isTrusted || isPrimary === false) return;
     // Only the main button makes a click.
     state.press = button > 0 ? undefined : { owner: pressOwner(state) };
   };
-  state.onPressEnd = (event: Event) => {
+  const onPressEnd = (event: Event): void => {
     const { buttons, isPrimary } = event as PointerEvent;
     if (!event.isTrusted || isPrimary === false || (event.type === 'pointerover' && buttons > 0)) return;
     if (event.type === 'pointercancel') state.press = undefined;
     // No click follows a release outside the window. The click of a tap can take 350 ms to arrive.
     else endPress(PRESS_CLICK_WAIT_MS);
   };
-  state.onClick = (event: Event) => {
+  const onClick = (event: Event): void => {
     if (event.isTrusted) {
       endPress();
       return;
@@ -575,31 +400,21 @@ function createState(doc: Document): OverlayDocumentState {
     // `click()` returns before any microtask runs, so the event is let go right after its dispatch.
     queueMicrotask(() => { state.scriptedClicks.delete(event); });
   };
-  states.set(doc, state);
-  return state;
-}
-
-function stateFor(doc: Document): OverlayDocumentState {
-  claimDocumentRuntime(doc);
-  return states.get(doc) ?? createState(doc);
-}
-
-/** Observes the shared stack without making modal machinery part of a nonmodal import graph. */
-export function observeOverlayStack(
-  doc: Document,
-  observer: OverlayStackObserver,
-): () => void {
-  const state = stateFor(doc);
-  state.observers.add(observer);
-  observer(snapshotFor(state));
-  return () => {
-    state.observers.delete(observer);
+  // On the window, ahead of every popup's own outside-press listener on the document.
+  const listeners: readonly (readonly [string, (event: Event) => void])[] = [
+    ['pointerdown', onPress], ...PRESS_END_EVENTS.map((type) => [type, onPressEnd] as const), ['click', onClick],
+  ];
+  for (const [type, listener] of listeners) view.addEventListener(type, listener, true);
+  state.stopPress = () => {
+    for (const [type, listener] of listeners) view.removeEventListener(type, listener, true);
+    state.stopPress = undefined;
+    state.press = undefined;
   };
 }
 
 /** Suspends Escape/Tab ownership while an external modal owns the document. */
 export function acquireOverlayRoutingSuspension(doc: Document): () => void {
-  ensureOverlayOpenerHooks();
+  ensureOverlayFocusSupport();
   const state = stateFor(doc);
   const token = Symbol();
   let active = true;
@@ -609,183 +424,6 @@ export function acquireOverlayRoutingSuspension(doc: Document): () => void {
     active = false;
     state.routingSuspensions.delete(token);
   };
-}
-function restoreStackStyle(entry: OverlayEntry): void {
-  const lease = entry.stackStyleLease;
-  entry.stackStyleLease = undefined;
-  entry.lastStackIndex = undefined;
-  lease?.release();
-}
-
-function resolveEntryStackBase(entry: OverlayEntry, doc: Document): number {
-  const inline = entry.options.host.style.getPropertyValue(STACK_BASE_PROPERTY).trim();
-  if (entry.cachedStackBase !== undefined && entry.cachedStackBaseInline === inline) {
-    return entry.cachedStackBase;
-  }
-  const base = resolveStackBase(entry.options.host, doc);
-  entry.cachedStackBase = base;
-  entry.cachedStackBaseInline = inline;
-  return base;
-}
-
-function resolveStackBase(host: HTMLElement, doc: Document): number {
-  const view = doc.defaultView;
-  if (!view) return STACK_BASE;
-  try {
-    const target = host.isConnected ? host : doc.documentElement;
-    if (!target) return STACK_BASE;
-    const raw = view.getComputedStyle(target).getPropertyValue(STACK_BASE_PROPERTY).trim();
-    if (raw) {
-      const parsed = Number(raw);
-      return Number.isFinite(parsed) ? Math.trunc(parsed) : STACK_BASE;
-    }
-    // Respect an enclosing non-managed overlay's inherited stack index when no explicit base is set.
-    const parent = host.isConnected ? flattenedParentElement(host) : null;
-    if (parent) {
-      const inherited = parent.ownerDocument.defaultView
-        ?.getComputedStyle(parent)
-        .getPropertyValue(STACK_PROPERTY)
-        .trim();
-      if (inherited) {
-        const parsed = Number(inherited);
-        if (Number.isFinite(parsed)) return Math.max(STACK_BASE, Math.trunc(parsed));
-      }
-    }
-    return STACK_BASE;
-  } catch {
-    return STACK_BASE;
-  }
-}
-
-/**
- * Reads the stacking bases the next flush needs while the page's style is still as the caller left
- * it. Acquiring or releasing an entry's resources writes the root's `overflow` and siblings'
- * `inert`; the same reading after those writes recalculates the style of the whole page. Neither
- * write sets a base. A nested change reads for itself during the flush, as every later flush does.
- */
-function readStackBases(state: OverlayDocumentState, entries: readonly OverlayEntry[]): void {
-  if (state.flushing || state.flushDepth > 0) return;
-  state.stackBases = new Map(entries.map((entry) => [entry, resolveEntryStackBase(entry, state.document)]));
-}
-
-function updateStackStyles(state: OverlayDocumentState): void {
-  // Read all custom-property bases before writing inline styles to avoid read-write-read layout thrashing.
-  const snapshot = [...state.stack];
-  const known = state.stackBases;
-  state.stackBases = undefined;
-  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveEntryStackBase(entry, state.document));
-  let previous = Number.NEGATIVE_INFINITY;
-  for (let index = 0; index < snapshot.length; index += 1) {
-    const entry = snapshot[index]!;
-    const candidate = bases[index]! + index * STACK_STEP;
-    const resolved = candidate > previous ? candidate : previous + STACK_STEP;
-    previous = resolved;
-    const value = String(resolved);
-    if (entry.stackStyleLease) {
-      if (entry.lastStackIndex !== value) {
-        entry.lastStackIndex = value;
-        entry.stackStyleLease.set(value);
-      }
-    } else {
-      entry.lastStackIndex = value;
-      entry.stackStyleLease = leaseInlineStyleProperty(entry.options.host, STACK_PROPERTY, value);
-    }
-    // Stop early if a [CEReactions] callback mutated the stack during style writes; the outer
-    // flush loop will drain pending restores and recompute indices once for the resulting stack.
-    if (state.pendingRestores.size > 0 || state.needsFlush) return;
-  }
-}
-
-/**
- * Reconciles style restorations, stack indices, observers, and idle listener teardown iteratively.
- * CSSOM mutations and observer DOM writes carry `[CEReactions]` and can synchronously invoke
- * queued `disconnectedCallback`/`connectedCallback` handlers for sibling custom elements; running
- * them behind a single re-entrancy guard keeps bulk disconnect/connect work flat in stack depth
- * and linear in work instead of recursing O(N) deep and O(N^2) in style writes.
- */
-function flushStackState(state: OverlayDocumentState): void {
-  if (state.flushing || state.flushDepth > 0) return;
-  state.flushing = true;
-  try {
-    while (state.pendingRestores.size > 0 || state.needsFlush) {
-      while (state.pendingRestores.size > 0) {
-        const entry = state.pendingRestores.values().next().value!;
-        state.pendingRestores.delete(entry);
-        if (!entry.registered) restoreStackStyle(entry);
-      }
-      state.needsFlush = false;
-      updateStackStyles(state);
-      if (state.pendingRestores.size > 0 || state.needsFlush) continue;
-      notifyStackObservers(state);
-      if (state.pendingRestores.size > 0 || state.needsFlush) continue;
-      stopStateIfIdle(state);
-    }
-  } finally {
-    state.flushing = false;
-    state.stackBases = undefined;
-  }
-}
-
-function registerEntry(entry: OverlayEntry, state: OverlayDocumentState, preserveStackOrder = false): void {
-  entry.state.pendingRestores.delete(entry);
-  startState(state);
-  if (!preserveStackOrder || entry.state !== state) entry.stackOrder = takeOverlayOrder(state.document);
-  entry.state = state;
-  entry.registered = true;
-  readStackBases(state, [...state.stack, entry]);
-  state.flushDepth += 1;
-  try {
-    entry.options.onRegistered?.(state.document);
-    if (entry.registered && entry.state === state) {
-      const nextIndex = state.stack.findIndex((candidate) => candidate.stackOrder > entry.stackOrder);
-      if (nextIndex === -1) state.stack.push(entry);
-      else state.stack.splice(nextIndex, 0, entry);
-      state.needsFlush = true;
-    }
-  } finally {
-    state.flushDepth -= 1;
-  }
-  flushStackState(state);
-}
-
-function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boolean {
-  if (!entry.registered) {
-    const hasHigherEntry = entry.state.stack.some((candidate) => candidate.stackOrder > entry.stackOrder);
-    return entry.state.routingSuspensions.size === 0 && entry.wasTopmostOnSuspend && !hasHigherEntry;
-  }
-  const state = entry.state;
-  const index = state.stack.indexOf(entry);
-  const wasTopmost = state.routingSuspensions.size === 0 && index === state.stack.length - 1;
-  if (index !== -1) state.stack.splice(index, 1);
-  entry.registered = false;
-  entry.wasTopmostOnSuspend = wasTopmost;
-  entry.cachedStackBase = undefined;
-  entry.cachedStackBaseInline = undefined;
-  entry.lastStackIndex = undefined;
-  readStackBases(state, state.stack);
-  state.flushDepth += 1;
-  try {
-    // Release resources before any DOM-facing work. Restoring the stack style or notifying an
-    // observer can synchronously flush a custom element's queued reconnect callback and re-register
-    // this entry. Running the old release afterward would then overwrite or release the new
-    // registration's resource handle instead of the one being removed.
-    entry.deferredResourceRelease = entry.options.onUnregistered?.(state.document, deferResourceRelease);
-    if (!entry.registered && entry.stackStyleLease) state.pendingRestores.add(entry);
-    state.needsFlush = true;
-  } finally {
-    state.flushDepth -= 1;
-  }
-  flushStackState(state);
-  return wasTopmost;
-}
-
-function syncEntryRegistration(entry: OverlayEntry): void {
-  if (!entry.active || entry.manuallySuspended) {
-    unregisterEntry(entry);
-    return;
-  }
-  const state = stateFor(entry.options.host.ownerDocument);
-  registerEntry(entry, state, entry.state === state);
 }
 
 function validRestoreFocusElement(value: unknown, doc: Document): HTMLElement | null {
@@ -818,46 +456,33 @@ function rebaseReturnTargets(entry: OverlayEntry): void {
   }
 }
 
-function appendClosedOwnerTargets(
-  owners: readonly OverlayEntry[],
-  results: HTMLElement[],
-  seenElements: Set<HTMLElement>,
-  seenEntries: Set<OverlayEntry>,
-): void {
-  for (const owner of owners) {
-    if (owner.active || seenEntries.has(owner)) continue;
-    seenEntries.add(owner);
-    const target = resolveRestoreFocusTarget(owner);
-    if (!target || seenElements.has(target)) continue;
-    seenElements.add(target);
-    results.push(target);
-    appendClosedAncestorsOf(target, owner.options.host, results, seenElements, seenEntries);
-  }
-}
-
-function appendClosedAncestorsOf(
-  element: Element,
-  excludeHost: HTMLElement | null,
-  results: HTMLElement[],
-  seenElements: Set<HTMLElement>,
-  seenEntries: Set<OverlayEntry>,
-): void {
+/** The overlays, open or closed, whose panel holds `element`, innermost first. */
+function ownersOf(element: Element, excludeHost: HTMLElement | null): OverlayEntry[] {
+  const owners: OverlayEntry[] = [];
   for (let node = flattenedParentElement(element); node; node = flattenedParentElement(node)) {
-    if (node === excludeHost) continue;
-    const owner = hostEntries.get(node);
-    if (!owner || owner.active || seenEntries.has(owner)) continue;
-    const panel = owner.options.panel();
-    if (panel && composedContains(panel, element)) {
-      appendClosedOwnerTargets([owner], results, seenElements, seenEntries);
-    }
+    const owner = node === excludeHost ? undefined : hostEntries.get(node);
+    const panel = owner?.options.panel();
+    if (owner && panel && composedContains(panel, element)) owners.push(owner);
   }
+  return owners;
 }
 
-function resolveDynamicClosedOverlayTargets(opener: HTMLElement): readonly HTMLElement[] {
+/** Where the closed ones of `owners` return the focus, and the closed overlays around those places. */
+function closedReturnTargets(opener: HTMLElement, owners: readonly OverlayEntry[]): HTMLElement[] {
   const results: HTMLElement[] = [];
-  const seenElements = new Set<HTMLElement>([opener]);
-  const seenEntries = new Set<OverlayEntry>();
-  appendClosedAncestorsOf(opener, null, results, seenElements, seenEntries);
+  const seen = new Set<unknown>([opener]);
+  const visit = (entries: readonly OverlayEntry[]): void => {
+    for (const owner of entries) {
+      if (owner.active || seen.has(owner)) continue;
+      seen.add(owner);
+      const target = resolveRestoreFocusTarget(owner);
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      results.push(target);
+      visit(ownersOf(target, owner.options.host));
+    }
+  };
+  visit(owners);
   return results;
 }
 
@@ -867,29 +492,19 @@ function resolveDynamicClosedOverlayTargets(opener: HTMLElement): readonly HTMLE
 function recordOpenerOwners(opener: HTMLElement | null, host: HTMLElement): void {
   if (!opener) return;
   recordOpenerSurroundings(opener);
-  const owners: OverlayEntry[] = [];
-  for (let node = flattenedParentElement(opener); node; node = flattenedParentElement(node)) {
-    const owner = node === host ? undefined : hostEntries.get(node);
-    const panel = owner?.options.panel();
-    if (owner && panel && composedContains(panel, opener)) owners.push(owner);
-  }
-  recordClosedOverlayTargets(opener, owners.length === 0 ? undefined : () => {
-    const results: HTMLElement[] = [];
-    const seenElements = new Set<HTMLElement>([opener]);
-    const seenEntries = new Set<OverlayEntry>();
-    appendClosedOwnerTargets(owners, results, seenElements, seenEntries);
-    return results;
-  });
+  const owners = ownersOf(opener, host);
+  recordClosedOverlayTargets(opener, owners.length === 0 ? undefined : () => closedReturnTargets(opener, owners));
 }
 
-let openerHooksRegistered = false;
+let focusSupportInstalled = false;
 
-function ensureOverlayOpenerHooks(): void {
-  if (openerHooksRegistered) return;
-  openerHooksRegistered = true;
+function ensureOverlayFocusSupport(): void {
+  if (focusSupportInstalled) return;
+  focusSupportInstalled = true;
+  installOverlayFocusSupport({ onTab: onStackTab, trackPress, deactivate: deactivateEntry });
   registerOverlayOpenerHooks({
     recordOwners: recordOpenerOwners,
-    resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
+    resolveDynamicOwners: (opener) => closedReturnTargets(opener, ownersOf(opener, null)),
     claims: (doc) => {
       const state = states.get(doc);
       const stack = state?.stack ?? [];
@@ -923,12 +538,9 @@ function restoreEntryFocus(
   // Focus inside the closing overlay is returned either way, so its availability is not read.
   const lost =
     insideClosing ||
-    !active ||
-    active === doc.body ||
-    active === doc.documentElement ||
-    !active.isConnected ||
+    isFocusLost(active, doc) ||
     staleInertFocus ||
-    !isComposedFocusAvailable(active);
+    !isComposedFocusAvailable(active!);
   const next = focusSuccessor(entry.state);
   if (!lost) {
     // Focus already sits on a connected, focusable control outside the closing overlay (an
@@ -962,7 +574,7 @@ function restoreEntryFocus(
 function deactivateEntry(
   entry: OverlayEntry,
   restoreFocus: boolean,
-  deferResourceRelease = false,
+  deferResourceRelease: boolean,
 ): (() => void) | undefined {
   if (!entry.active) return undefined;
   cancelDeferredFocusReturn(entry.options.host);
@@ -980,41 +592,33 @@ function deactivateActiveEntry(
   const docBeforeCleanup = entry.state.document;
   const activeBeforeCleanup = activeFocusFromHost(entry.options.host);
   const availableBeforeCleanup =
-    activeBeforeCleanup !== null &&
-    activeBeforeCleanup !== docBeforeCleanup.body &&
-    activeBeforeCleanup !== docBeforeCleanup.documentElement &&
-    activeBeforeCleanup.isConnected &&
+    activeBeforeCleanup !== null && !isFocusLost(activeBeforeCleanup, docBeforeCleanup) &&
     // Only focus outside the closing overlay asks whether its inerting had covered it.
     (composedContains(entry.options.host, activeBeforeCleanup) || isComposedFocusAvailable(activeBeforeCleanup));
-  const heldFocus = panelHoldsFocus(entry);
+  const panel = entry.options.panel();
+  const heldFocus = panel !== null && entryContainsFocus(entry, panel);
   rebaseReturnTargets(entry);
   const ownedFocus = focusSuccessor(entry.state) === entry;
-  const wasTopmost = unregisterEntry(entry, deferResourceRelease);
-  const deferredResourceRelease = entry.deferredResourceRelease;
-  entry.deferredResourceRelease = undefined;
-  entry.active = false;
-  entry.manuallySuspended = false;
-  entry.suspendGeneration++;
-  entry.options.onDeactivate?.();
+  const { release, wasTopmost } = retireEntry(entry, deferResourceRelease);
   // A tooltip that only shows text can be open above an overlay that still owns the focus.
-  if (!wasTopmost && !ownedFocus) return { release: deferredResourceRelease, outcome: 'none' };
-  if (focusOutsideFrame(docBeforeCleanup)) return { release: deferredResourceRelease, outcome: 'preserved' };
+  if (!wasTopmost && !ownedFocus) return { release, outcome: 'none' };
+  if (focusOutsideFrame(docBeforeCleanup)) return { release, outcome: 'preserved' };
   if (restoreFocus) {
     const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup);
-    return { release: deferredResourceRelease, outcome };
+    return { release, outcome };
   }
   // Hand focus to the surviving top overlay only when the closing one held it. An overlay that closes
   // while focus sits elsewhere (a hover-closed tooltip or panel, with focus in an unrelated field) must
   // leave that focus alone rather than pull it into an unrelated overlay beneath. A focus-trapping
   // overlay beneath still reclaims focus, since keeping focus inside it is its contract.
   const next = focusSuccessor(entry.state);
-  if (!next) return { release: deferredResourceRelease, outcome: 'none' };
+  if (!next) return { release, outcome: 'none' };
   if (heldFocus) {
     focusEntry(next);
   } else if (next.trapTab) {
     const doc = entry.state.document;
     const active = activeFocusFromHost(entry.options.host);
-    if (!entry.options.host.isConnected || (active && active !== doc.body && active !== doc.documentElement)) {
+    if (!entry.options.host.isConnected || !isFocusLost(active, doc)) {
       focusEntry(next);
     } else {
       // Focus is momentarily nowhere while the closing host is still attached: a keyboard-opened
@@ -1029,12 +633,7 @@ function deactivateActiveEntry(
       else setTimeout(reclaim, 0);
     }
   }
-  return { release: deferredResourceRelease, outcome: 'none' };
-}
-
-function panelHoldsFocus(entry: OverlayEntry): boolean {
-  const panel = entry.options.panel();
-  return panel !== null && entryContainsFocus(entry, panel);
+  return { release, outcome: 'none' };
 }
 
 /**
@@ -1062,33 +661,22 @@ function activateEntry(options: OverlayStackActivationOptions, trapTab?: typeof 
 
   const doc = (options.host as unknown as { readonly ownerDocument?: Document | null }).ownerDocument;
   if (!doc) return createInactiveOverlayHandle();
-  ensureOverlayOpenerHooks();
+  ensureOverlayFocusSupport();
   const active = activeFocusFromHost(options.host);
   const captured = active && typeof (active as HTMLElement).focus === 'function' ? (active as HTMLElement) : null;
-  const entry = {} as OverlayEntry;
-  entry.options = options;
-  entry.trapTab = trapTab;
-  entry.restoreFocusTo =
+  const restoreFocusTo =
     options.restoreFocusTo !== undefined ? options.restoreFocusTo : (inheritedReturnTarget ?? captured);
   // A surface that presented itself first already moved focus, so its recorded opener wins.
   recordOpenerOwners(
-    typeof entry.restoreFocusTo === 'function' ? captured : validRestoreFocusElement(entry.restoreFocusTo, doc),
+    typeof restoreFocusTo === 'function' ? captured : validRestoreFocusElement(restoreFocusTo, doc),
     options.host,
   );
-  entry.active = true;
-  entry.registered = false;
-  entry.manuallySuspended = options.initiallySuspended === true;
-  entry.initialFocusDecision = undefined;
-  entry.wasTopmostOnSuspend = false;
-  entry.suspendGeneration = 0;
-  entry.state = stateFor(doc);
-  // Reserve order at logical activation time, even when the panel begins unrendered and therefore
-  // cannot join the live stack yet. Otherwise multiple lifecycle-controlled entries all carry the
-  // same sentinel order and a restored lower entry can incorrectly jump above a newer overlay.
-  entry.stackOrder = takeOverlayOrder(doc, options.orderReservation);
-  entry.handle = {
+  const entry = createEntry(options, doc, restoreFocusTo);
+  entry.trapTab = trapTab;
+  const handle: OverlayStackHandle = {
+    ...entry.handle,
     focusInitial: () => {
-      if (entry.handle.isTopmost()) focusEntry(entry);
+      if (handle.isTopmost()) focusEntry(entry);
     },
     focusAutofocus: () => {
       const panel = entry.options.panel();
@@ -1110,48 +698,8 @@ function activateEntry(options: OverlayStackActivationOptions, trapTab?: typeof 
         recordOpenerOwners(validRestoreFocusElement(target, entry.state.document), entry.options.host);
       }
     },
-    deactivate: (deactivateOptions = {}) =>
-      deactivateEntry(
-        entry,
-        deactivateOptions.restoreFocus !== false,
-        deactivateOptions.deferScrollLockRelease === true,
-      ),
-    suspend: () => {
-      if (!entry.active) return;
-      // An already-suspended entry (one whose panel never rendered) still needs the disconnect
-      // check below: a host removed for good must release the entry and its observers.
-      let generation = entry.suspendGeneration;
-      if (!entry.manuallySuspended) {
-        entry.manuallySuspended = true;
-        generation = ++entry.suspendGeneration;
-        syncEntryRegistration(entry);
-      }
-      queueMicrotask(() => {
-        if (entry.active && !entry.registered && entry.suspendGeneration === generation && !entry.options.host.isConnected) {
-          const doc = entry.state.document;
-          const active = deepActiveElement(doc);
-          const focusMoved = Boolean(
-            active && active.isConnected && active !== doc.body && active !== doc.documentElement,
-          );
-          deactivateEntry(entry, !focusMoved);
-        }
-      });
-    },
-    resume: () => {
-      if (!entry.active || !entry.manuallySuspended) return;
-      entry.suspendGeneration++;
-      entry.manuallySuspended = false;
-      syncEntryRegistration(entry);
-    },
-    isTopmost: () => {
-      return (
-        mayTakeFocus(entry) &&
-        entry.state.stack[entry.state.stack.length - 1] === entry
-      );
-    },
-    isActive: () => entry.active,
     dismissBackdrop: () => {
-      if (!entry.handle.isTopmost() || !entry.options.onBackdrop) return false;
+      if (!handle.isTopmost() || !entry.options.onBackdrop) return false;
       // A scripted click has no press of its own. It leaves the owner of a real press that is still
       // under way to the click of that press; its event phase is 0 again once its dispatch has ended.
       // A press that began while this overlay was still opening belongs to one below it.
@@ -1163,9 +711,6 @@ function activateEntry(options: OverlayStackActivationOptions, trapTab?: typeof 
     },
   };
 
-  hostEntries.set(options.host, entry);
-  if (!entry.manuallySuspended) {
-    registerEntry(entry, entry.state, true);
-  }
-  return entry.handle;
+  openEntry(entry);
+  return handle;
 }

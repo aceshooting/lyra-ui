@@ -3,10 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import {
-  activateNonmodalOverlay,
-  type OverlayHandle,
-} from '../../../internal/nonmodal-overlay-manager.js';
+import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../internal/passive-overlay.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   activeFocusFromHost,
@@ -394,7 +391,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  always holds a `<slot>` element), and a forwarded empty slot is not content. */
   private readonly slots = new SlotPresenceController(this);
   private stopPositioning?: () => void;
-  private tooltipOverlay?: OverlayHandle;
+  private tooltipOverlay?: PassiveOverlayHandle;
   private readonly labelTextObserver = new AccessibleTextController(
     this, [''], () => this.requestUpdate(), [], false,
   );
@@ -692,13 +689,12 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       return;
     }
     if (!this.tooltipOverlay?.isActive()) {
-      this.tooltipOverlay = activateNonmodalOverlay({
+      this.tooltipOverlay = activatePassiveOverlay({
         host: this,
         panel: () => this.renderRoot.querySelector<HTMLElement>('[part="tooltip"]'),
         onEscape: () => {
           this.dismissTooltip();
         },
-        restoreFocusTo: null,
       });
     }
     const anchor = this.renderRoot.querySelector<HTMLElement>('[part="base"]');

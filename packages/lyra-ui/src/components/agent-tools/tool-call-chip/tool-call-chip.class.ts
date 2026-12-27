@@ -13,7 +13,7 @@ import {
   syncTopLayerRelease,
   topLayerPlacement,
 } from '../../../internal/anchored-overlay-runtime.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../internal/passive-overlay.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -222,7 +222,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   private readonly tooltipId = nextId('tool-call-chip-tooltip');
   private readonly description = new HostDescriptionController(this, () => this.baseEl ?? null);
   private cleanupPositioner?: () => void;
-  private tooltipOverlay?: OverlayHandle;
+  private tooltipOverlay?: PassiveOverlayHandle;
   // Either hover or keyboard focus can hold the preview open.
   private hovering = false;
   private focused = false;
@@ -259,11 +259,10 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
         ) as HTMLElement | null;
         if (anchor && tooltip) {
           this.placeTooltip(anchor, tooltip);
-          this.tooltipOverlay = activateNonmodalOverlay({
+          this.tooltipOverlay = activatePassiveOverlay({
             host: this,
             panel: () => tooltip,
             onEscape: () => this.hideTooltip(),
-            restoreFocusTo: null,
           });
         }
       }

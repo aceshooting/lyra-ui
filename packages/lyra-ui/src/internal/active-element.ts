@@ -188,3 +188,8 @@ export function hasOwnAutofocusAccessor(host: HTMLElement): boolean {
   }
   return false;
 }
+
+/** Whether `active` holds no focus worth keeping: nothing, the page itself, or a removed element. */
+export function isFocusLost(active: Element | null, doc: Document): boolean {
+  return !active || active === doc.body || active === doc.documentElement || !active.isConnected;
+}

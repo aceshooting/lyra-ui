@@ -2,8 +2,8 @@ import type { ReactiveControllerHost } from 'lit';
 import { deferredPlace } from './anchored-overlay-runtime.js';
 import { isKeyboardFocusEvent } from './focus-modality.js';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
-import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { OwnedTimeout } from './owned-timer.js';
+import { activatePassiveOverlay, type PassiveOverlayHandle } from './passive-overlay.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';
 
 export interface PreviewDisclosureOptions {
@@ -22,7 +22,7 @@ export interface PreviewDisclosureOptions {
 /** Shared hover/focus ownership and anchored, nonmodal lifecycle for small preview controls. */
 export class PreviewDisclosureController {
   #cleanupPositioner?: () => void;
-  #overlayHandle?: OverlayHandle;
+  #overlayHandle?: PassiveOverlayHandle;
   readonly #hideTimer: OwnedTimeout;
   #hovering = false;
   #focused = false;
@@ -43,11 +43,10 @@ export class PreviewDisclosureController {
       placement: 'top-start',
       strategy: resolveEffectivePositioningStrategy(host, undefined, 'fixed'),
     }, () => this.closeNow());
-    this.#overlayHandle = activateNonmodalOverlay({
+    this.#overlayHandle = activatePassiveOverlay({
       host,
       panel: () => panel() ?? null,
       onEscape: () => this.closeNow(),
-      restoreFocusTo: null,
     });
   }
 

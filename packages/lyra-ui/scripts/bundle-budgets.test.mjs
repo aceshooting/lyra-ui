@@ -912,7 +912,7 @@ test('lr-map keeps every on-demand feature runtime out of its static module grap
     'map-source-updates.ts', 'map-style-override-admission.ts', 'map-vector-style-compiler.ts',
     'map-data-layer-model.ts', 'map-label-layer.ts', 'map-vector-style.ts',
   ].map((name) => path.join(mapDir, name));
-  const sharedOverlayInternals = ['anchored-overlay-runtime.ts', 'overlay-manager.ts', 'overlay-stack.ts', 'positioner-geometry.ts']
+  const sharedOverlayInternals = ['anchored-overlay-runtime.ts', 'overlay-manager.ts', 'overlay-stack.ts', 'overlay-stack-core.ts', 'positioner-geometry.ts']
     .map((name) => path.join(internalDir, name));
   for (const file of [...onDemand, ...sharedOverlayInternals]) assert.ok(existsSync(file), `${path.relative(packageDir, file)} must exist`);
   const reachable = staticValueImportClosure(path.join(mapDir, 'map.class.ts'));
@@ -933,7 +933,7 @@ test('lr-map-anchor reaches its map through the seam and leaves placement to the
     'lr-map must expose its child-anchor registry through the same seam');
   const lazy = [
     ...['map.class.ts', 'map-feature-loader.ts', 'map-anchor-controller.ts', 'map-anchor-options.ts'].map((name) => path.join(mapDir, name)),
-    ...['anchored-overlay-runtime.ts', 'focus-navigation.ts', 'nonmodal-overlay-manager.ts', 'overlay-manager.ts', 'overlay-stack.ts',
+    ...['anchored-overlay-runtime.ts', 'focus-navigation.ts', 'nonmodal-overlay-manager.ts', 'overlay-manager.ts', 'overlay-stack.ts', 'overlay-stack-core.ts',
       'positioner.ts', 'positioner-geometry.ts'].map((name) => path.join(internalDir, name)),
   ];
   for (const file of lazy) assert.ok(existsSync(file), `${path.relative(packageDir, file)} must exist`);
@@ -942,6 +942,18 @@ test('lr-map-anchor reaches its map through the seam and leaves placement to the
     [],
     'lr-map-anchor must not statically import the map, its anchor runtime or the overlay and positioner internals',
   );
+});
+
+test('badges and chips with a text preview leave out the overlay code that moves, traps and returns the focus', () => {
+  const internalDir = path.join(packageDir, 'src', 'internal');
+  const focusCode = ['overlay-stack.ts', 'deferred-focus-return.ts'].map((name) => path.join(internalDir, name));
+  for (const file of focusCode) assert.ok(existsSync(file), `${path.relative(packageDir, file)} must exist`);
+  for (const entry of ['retrieval/citation-badge/citation-badge', 'retrieval/entity-chip/entity-chip',
+    'agent-tools/tool-call-chip/tool-call-chip', 'layout/app-rail/app-rail-item']) {
+    const reachable = staticValueImportClosure(path.join(packageDir, 'src', 'components', `${entry}.class.ts`));
+    assert.ok(reachable.has(path.join(internalDir, 'overlay-stack-core.ts')), `${entry} must join the shared overlay stack`);
+    assert.deepEqual(focusCode.filter((file) => reachable.has(file)), [], `${entry} must open its preview with activatePassiveOverlay()`);
+  }
 });
 
 test('shared accessibility utilities keep composed focus traversal out of their static graph', () => {

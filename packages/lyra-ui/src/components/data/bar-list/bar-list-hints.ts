@@ -5,14 +5,14 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { isKeyboardFocusEvent, isKeyboardFocusedElement } from '../../../internal/focus-modality.js';
 import { collectComposedFocusTargets } from '../../../internal/focus-navigation.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../internal/passive-overlay.js';
 
 /** Interaction and description ownership for rows with tooltip hints. */
 export class BarListHints {
   private hovered?: HTMLElement;
   private keyboard?: HTMLElement;
   private visible?: HTMLElement;
-  private overlay?: OverlayHandle;
+  private overlay?: PassiveOverlayHandle;
   private description?: { anchor: HTMLElement; proxy: HTMLElement; lease: AriaDescriptionLease };
 
   constructor(private readonly host: HTMLElement) {}
@@ -45,8 +45,8 @@ export class BarListHints {
     const panel = next && this.panel(next);
     if (!panel) return;
     panel.hidden = false;
-    this.overlay = activateNonmodalOverlay({
-      host: this.host, panel: () => panel, restoreFocusTo: null,
+    this.overlay = activatePassiveOverlay({
+      host: this.host, panel: () => panel,
       onEscape: () => {
         this.hovered = undefined;
         this.keyboard = undefined;
