@@ -7,6 +7,7 @@
 import { html, nothing, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { clamp } from '../../../internal/numbers.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -628,13 +629,13 @@ function renderField(context: PdfFormLayerContext, field: PdfFormField, ordinal:
     case 'checkbox':
       return html`<input type="checkbox" part="form-field form-field-checkbox" style=${styleMap(geometry)} aria-label=${label}
         data-field-key=${field.key}
-        .checked=${live(value === true)} ?disabled=${field.readOnly} ?required=${field.required}
+        .checked=${liveBooleanProperty(value === true)} ?disabled=${field.readOnly} ?required=${field.required}
         @change=${(event: Event) => context.onValue(field, (event.target as HTMLInputElement).checked, true)}>`;
     case 'radio':
       return html`<input type="radio" part="form-field form-field-radio" style=${styleMap(geometry)} aria-label=${label}
         data-field-key=${field.key}
         name=${context.radioGroup(field.name || field.key)} .value=${field.onValue}
-        .checked=${live(value === field.onValue)} ?disabled=${field.readOnly} ?required=${field.required}
+        .checked=${liveBooleanProperty(value === field.onValue)} ?disabled=${field.readOnly} ?required=${field.required}
         @change=${(event: Event) => { if ((event.target as HTMLInputElement).checked) context.onValue(field, field.onValue, true); }}>`;
     case 'choice': {
       const selected = Array.isArray(value) ? value as readonly string[] : [String(value)];
@@ -647,7 +648,7 @@ function renderField(context: PdfFormLayerContext, field: PdfFormField, ordinal:
         ?multiple=${field.multiple} size=${field.combo ? nothing : Math.max(2, Math.min(4, field.options.length))}
         ?disabled=${field.readOnly} ?required=${field.required}
         @change=${(event: Event) => commit(event, true)}>${field.options.map((option) =>
-          html`<option style=${styleMap(field.combo && !field.multiple ? DROP_DOWN_OPTION : {})} .value=${option.value} .selected=${live(selected.includes(option.value))}>${option.label}</option>`)}</select>`;
+          html`<option style=${styleMap(field.combo && !field.multiple ? DROP_DOWN_OPTION : {})} .value=${option.value} .selected=${liveBooleanProperty(selected.includes(option.value))}>${option.label}</option>`)}</select>`;
     }
     case 'text':
     default: {

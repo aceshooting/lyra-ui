@@ -34,6 +34,7 @@ it('restores the supplied edit when the server-rendered image becomes a split pr
   const served = (await ssrStaticDocument(template)).querySelector('lr-image-editor')!.shadowRoot!;
   expect(served.querySelector('img')!.getAttribute('src')).to.equal(url);
   expect(served.querySelectorAll('canvas').length).to.equal(0);
+  expect(served.querySelectorAll('select').length).to.equal(0);
 
   const editor = await ssrFixture<LyraImageEditor>(template);
   const root = editor.shadowRoot!;
@@ -41,6 +42,11 @@ it('restores the supplied edit when the server-rendered image becomes a split pr
   expect(root.querySelector('canvas')!.width).to.equal(2);
   expect(root.querySelector<HTMLInputElement>('[part="comparison-slider"]')?.value).to.equal('50');
   expect(root.querySelector<HTMLInputElement>('input[name="exposure"]')?.valueAsNumber).to.equal(18);
+  for (const [name, selected] of [['preset', 'custom'], ['aspect', '0']] as const) {
+    const select = root.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+    expect(Array.from(select.selectedOptions, option => option.value)).to.deep.equal([selected]);
+    expect(select.querySelectorAll('option[selected]').length).to.equal(0);
+  }
   expect(editor.editState).to.deep.equal(edit);
   const image = await createImageBitmap(await editor.exportBlob());
   try {

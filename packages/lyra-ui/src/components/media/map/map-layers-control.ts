@@ -1,6 +1,7 @@
 import { html, noChange, nothing, render, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -358,7 +359,7 @@ export class MapLayersControl {
     choice: Choice, value: string | undefined, name: string, change: () => void, disabled = false,
   ): TemplateResult {
     return html`<label class="map-layers-option">
-      <input type="radio" name=${name} .checked=${live(value === choice.id)} ?disabled=${disabled || choice.disabled}
+      <input type="radio" name=${name} .checked=${liveBooleanProperty(value === choice.id)} ?disabled=${disabled || choice.disabled}
         @change=${(event: Event) => { if ((event.currentTarget as HTMLInputElement).checked) change(); }}>
       ${choiceGlyph(choice)}<span>${choice.label}</span>
     </label>`;
@@ -366,7 +367,7 @@ export class MapLayersControl {
 
   private checkbox(choice: Choice, checked: boolean, change: (checked: boolean) => void, disabled = false): TemplateResult {
     return html`<label class="map-layers-option">
-      <input type="checkbox" .checked=${live(checked)} ?disabled=${disabled || choice.disabled}
+      <input type="checkbox" .checked=${liveBooleanProperty(checked)} ?disabled=${disabled || choice.disabled}
         @change=${(event: Event) => change((event.currentTarget as HTMLInputElement).checked)}>
       ${choiceGlyph(choice)}<span>${choice.label}</span>
     </label>`;

@@ -33,7 +33,7 @@ describe('native boolean property bindings under SSR', () => {
   before(async function loadRegistrations(this: Mocha.Context) {
     this.timeout(60_000);
     const names = ['details', 'sequence-playback', 'map', 'recurrence-input', 'permission-rules', 'prompt-studio',
-      'date-picker', 'pagination', 'data-grid', 'model-select', 'voice-picker'];
+      'date-picker', 'pagination', 'data-grid', 'model-select', 'voice-picker', 'key-value-input', 'transfer-list'];
     await Promise.all(names.map((name) => import(`/dist/components/lr-${name}.js`)));
   });
 
@@ -144,6 +144,22 @@ describe('native boolean property bindings under SSR', () => {
     const hydrated = Array.from(grid.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
     expect(hydrated.map((box) => box.checked)).to.deep.equal(hydrated.map(() => false));
   });
+
+  for (const [name, template, expected] of [
+    ['lr-key-value-input', html`<lr-key-value-input allow-disable label="Settings"
+      .entries=${[{ key: 'A', value: '1' }, { key: 'B', value: '2', enabled: false }]}></lr-key-value-input>`, [true, false]],
+    ['lr-transfer-list', html`<lr-transfer-list label="Roles"
+      .items=${[{ value: 'viewer', label: 'Viewer' }, { value: 'editor', label: 'Editor' }]}></lr-transfer-list>`, [false, false]],
+  ] as const) {
+    it(`${name} serves and hydrates the checked state of each checkbox`, async () => {
+      const checked = (root: ShadowRoot) => Array.from(root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'), box => box.checked);
+      const served = shadowOf(await ssrStaticDocument(template), name);
+      expect(stringifiedBooleans(served)).to.deep.equal([]);
+      expect(checked(served)).to.deep.equal(expected);
+      const host = await ssrFixture<HTMLElement>(template);
+      expect(checked(host.shadowRoot!)).to.deep.equal(expected);
+    });
+  }
 
   for (const tagName of ['lr-model-select', 'lr-voice-picker'] as const) {
     it(`${tagName} serves its free-text input editable`, async () => {

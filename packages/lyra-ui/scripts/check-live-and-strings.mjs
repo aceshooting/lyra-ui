@@ -15,11 +15,10 @@ import { extractLitTemplateTags } from './lib/lit-template-tags.mjs';
 
 // Two complementary Lit template contracts for component runtime modules:
 //
-// 1. `live-binding`: controlled native `<input>`, `<textarea>`, and `<select>` bindings to
-//    `.value=${...}` (and `<input .checked=${...}>`) must wrap the expression in Lit's `live()`
-//    directive (or `liveBooleanProperty()` for boolean `.checked` bindings, which preserves `live()`
-//    semantics while keeping SSR bare-attribute serialization safe) so user edits or browser resets
-//    cannot leave the DOM out of sync with the cached Lit part value. Exempt with
+// 1. `live-binding`: control native text values with `live()` and input checked state with
+//    `liveBooleanProperty()` so browser edits cannot leave a cached Lit value out of sync.
+//    A native option may also use `booleanProperty()` when its select controls the selection.
+//    Raw `live(false)` would serialize a present boolean attribute in server markup. Exempt with
 //    `// live-binding-exempt: <reason>`.
 //
 // 2. `strings-forwarding`: composed `<lr-*>` children whose implementation calls `.localize(...)`
@@ -28,13 +27,14 @@ import { extractLitTemplateTags } from './lib/lit-template-tags.mjs';
 //    `// strings-forwarding-exempt: <reason>`.
 
 const defaultPackageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const NATIVE_CONTROLS = new Set(['input', 'textarea', 'select', 'option']);
 const NON_EDITABLE_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image', 'file']);
 const LIVE_EXEMPT_RE = /\/\/\s*live-binding-exempt:\s*(.+?)\s*$/;
 const STRINGS_EXEMPT_RE = /\/\/\s*strings-forwarding-exempt:\s*(.+?)\s*$/;
 
-function isLiveCallExpression(expr, bindingName = '') {
+function isControlledBinding(expr, bindingName) {
   if (!expr) return false;
-  if (expr.type === 'ParenthesizedExpression') return isLiveCallExpression(expr.expression, bindingName);
+  if (expr.type === 'ParenthesizedExpression') return isControlledBinding(expr.expression, bindingName);
   if (expr.type !== 'CallExpression') return false;
   const calleeName =
     expr.callee?.type === 'Identifier'
@@ -44,9 +44,8 @@ function isLiveCallExpression(expr, bindingName = '') {
           expr.callee.property?.type === 'Identifier'
         ? expr.callee.property.name
         : null;
-  if (calleeName === 'live') return true;
-  if (bindingName === 'checked' && calleeName === 'liveBooleanProperty') return true;
-  return false;
+  if (bindingName === 'value') return calleeName === 'live';
+  return calleeName === 'liveBooleanProperty' || (bindingName === 'selected' && calleeName === 'booleanProperty');
 }
 
 function hasInlineExemption(lines, lineNumber, pattern) {
@@ -134,7 +133,7 @@ function discoverLocalizingTags(packageDir = defaultPackageDir) {
 
 /**
  * Analyze a single runtime TypeScript source file for:
- * - controlled native `<input>`, `<textarea>`, `<select>` bindings missing `live()`
+ * - controlled native bindings missing the appropriate value or boolean directive
  * - composed localizing `<lr-*>` children missing `.strings` forwarding
  */
 export function analyzeLiveAndStringsSource(
@@ -143,7 +142,7 @@ export function analyzeLiveAndStringsSource(
   { localizingTags = new Set(), checkLive = true, checkStrings = true } = {},
 ) {
   const extracted = extractLitTemplateTags(source, file, {
-    filter: (name) => name === 'input' || name === 'textarea' || name === 'select' || name.startsWith('lr-'),
+    filter: (name) => NATIVE_CONTROLS.has(name) || name.startsWith('lr-'),
   });
   const lines = source.split('\n');
   const findings = [];
@@ -157,7 +156,7 @@ export function analyzeLiveAndStringsSource(
   };
 
   for (const entry of extracted.tags) {
-    if (checkLive && (entry.tag === 'input' || entry.tag === 'textarea' || entry.tag === 'select')) {
+    if (checkLive && NATIVE_CONTROLS.has(entry.tag)) {
       let inputType = '';
       if (entry.tag === 'input') {
         const typeBinding = entry.bindings.find((b) => b.kind === 'attribute' && b.name === 'type');
@@ -170,12 +169,13 @@ export function analyzeLiveAndStringsSource(
       for (const binding of entry.bindings) {
         if (binding.kind !== 'property') continue;
         const isCheckedOnInput = entry.tag === 'input' && binding.name === 'checked';
-        const isValue = binding.name === 'value' && !checkableInput;
-        if (!isValue && !isCheckedOnInput) continue;
+        const isOptionSelection = entry.tag === 'option' && binding.name === 'selected';
+        const isValue = binding.name === 'value' && entry.tag !== 'option' && !checkableInput;
+        if (!isValue && !isCheckedOnInput && !isOptionSelection) continue;
         stats.nativeControlledBindings += 1;
 
         const expr = binding.exprIndex >= 0 ? entry.expressions[binding.exprIndex] : null;
-        if (isLiveCallExpression(expr, binding.name)) {
+        if (isControlledBinding(expr, binding.name)) {
           stats.liveCoveredBindings += 1;
           continue;
         }
@@ -193,7 +193,7 @@ export function analyzeLiveAndStringsSource(
           binding: binding.display,
           key: `live:${file}:${entry.tag}.${binding.name}`,
           message:
-            `[live-binding] ${file}:${entry.line} <${entry.tag}> binds ${binding.display} without Lit live() directive`,
+            `[live-binding] ${file}:${entry.line} <${entry.tag}> binds ${binding.display} without ${isValue ? 'live()' : 'liveBooleanProperty()'}`,
         });
       }
     }
@@ -332,7 +332,7 @@ function runCli() {
     }
     out(
       `Scanned ${stats.files} files (${stats.templates} templates): ` +
-        `${stats.liveCoveredBindings}/${stats.nativeControlledBindings} controlled native bindings use live(); ` +
+        `${stats.liveCoveredBindings}/${stats.nativeControlledBindings} controlled native bindings use the expected directive; ` +
         `${stats.stringsForwardedChildren}/${stats.composedLocalizingChildren} composed localizing children forward .strings.`,
     );
     if (!reportOnly) process.exitCode = 1;
@@ -341,7 +341,7 @@ function runCli() {
 
   console.log(
     `Live binding and strings forwarding check passed: ${stats.files} files, ` +
-      `${stats.liveCoveredBindings}/${stats.nativeControlledBindings} live() bindings, ` +
+      `${stats.liveCoveredBindings}/${stats.nativeControlledBindings} controlled native bindings, ` +
       `${stats.stringsForwardedChildren}/${stats.composedLocalizingChildren} .strings-forwarded children.`,
   );
 }

@@ -36,7 +36,7 @@ test('passes when native bindings use live(), are hidden/submit inputs, or are s
     export function renderSafe(val: string, checked: boolean, helpers: { liveBooleanProperty: typeof liveBooleanProperty }) {
       return html\`
         <input type="text" .value=\${live(val)}>
-        <input type="radio" .value=\${'option-a'} .checked=\${live(checked)}>
+        <input type="radio" .value=\${'option-a'} .checked=\${liveBooleanProperty(checked)}>
         <input type="checkbox" .checked=\${liveBooleanProperty(checked)}>
         <input type="checkbox" .checked=\${helpers.liveBooleanProperty(checked)}>
         <input type="hidden" .value=\${val}>
@@ -49,6 +49,25 @@ test('passes when native bindings use live(), are hidden/submit inputs, or are s
   assert.deepEqual(findings, []);
   assert.equal(stats.nativeControlledBindings, 6);
   assert.equal(stats.liveCoveredBindings, 6);
+});
+
+test('rejects raw live() for checked inputs and selected options without checking option values or custom elements', () => {
+  const { findings } = analyzeLiveAndStringsSource(`
+    import { html } from 'lit';
+    export const controls = html\`
+      <input type="checkbox" .checked=\${live(active)}>
+      <input type="radio" .checked=\${helpers.live(active)}>
+      <select>
+        <option .value=\${id} .selected=\${live(active)}></option>
+        <option .selected=\${active}></option>
+        <option .selected=\${liveBooleanProperty(active)}></option>
+        <option .selected=\${booleanProperty(active)}></option>
+      </select>
+      <lr-checkbox .checked=\${live(active)}></lr-checkbox>
+    \`;
+  `, 'booleans.ts');
+  assert.deepEqual(findings.map(item => `${item.tag}${item.binding}`),
+    ['input.checked', 'input.checked', 'option.selected', 'option.selected']);
 });
 
 test('flags non-live booleanProperty() on .checked and liveBooleanProperty() misused on .value', () => {
