@@ -218,6 +218,7 @@ function queueLeanAssociationRecords(entry: LeanAssociationRoot, records: readon
 
 function migrateLeanAssociationRoot(entry: LeanAssociationRoot, indexed: IndexedLabelAssociation): void {
   leanAssociationRoots.delete(entry.root);
+  leanAssociationEntries.delete(entry);
   const records = [...(entry.pending ?? []), ...(entry.observer?.takeRecords() ?? [])];
   entry.observer?.disconnect();
   const refreshHosts: HTMLElement[] = [];

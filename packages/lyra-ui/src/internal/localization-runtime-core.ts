@@ -470,11 +470,12 @@ export function safeMessageAt(source: unknown, key: string): LyraMessage | undef
   return snapshotMessage(readOwnDataValue(source, key));
 }
 
+/** Without an `operation`, a delivery inside another one: its errors are thrown as an array, which the outer one adds to its own. */
 export function deliverLocaleListeners(
   groups: readonly (readonly (() => void)[])[],
-  operation: string,
+  operation?: string,
 ): void {
-  const errors: unknown[] = [];
+  let errors: unknown[] = [];
   for (const group of groups) {
     // Each group arrives as a starting snapshot. Unsubscribing or subscribing during delivery does
     // not strand a listener that was eligible when the committed state change began.
@@ -482,11 +483,12 @@ export function deliverLocaleListeners(
       try {
         listener();
       } catch (error) {
-        errors.push(error);
+        errors = errors.concat(error);
       }
     }
   }
   if (errors.length > 0) {
+    if (!operation) throw errors;
     throw new AggregateError(
       errors,
       `${operation} committed, but ${errors.length} locale subscriber${

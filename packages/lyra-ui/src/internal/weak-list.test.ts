@@ -31,6 +31,28 @@ describe('WeakList', () => {
     expect(list.items()).to.deep.equal([second, first]);
   });
 
+  it('forgets collected items while it grows', () => {
+    const NativeWeakRef = globalThis.WeakRef;
+    let reads = 0;
+    globalThis.WeakRef = class<T extends { alive: boolean }> extends NativeWeakRef<T> {
+      override deref(): T | undefined {
+        reads += 1;
+        const item = super.deref();
+        return item?.alive ? item : undefined;
+      }
+    } as unknown as WeakRefConstructor;
+    try {
+      const list = new WeakList<{ alive: boolean }>();
+      const items = Array.from({ length: 1000 }, (_, index) => ({ alive: index % 100 === 0 }));
+      for (const item of items) list.add(item);
+      reads = 0;
+      expect(list.items().length).to.equal(10);
+      expect(reads).to.be.below(100);
+    } finally {
+      globalThis.WeakRef = NativeWeakRef;
+    }
+  });
+
   it('stops asking for a missing chunk when only a removed iframe waits for it', async () => {
     const retries = await inNewPage<number[]>(`
       ${COLLECTED}
@@ -66,16 +88,20 @@ describe('WeakList', () => {
       ${COLLECTED}
       const labels = await load('internal/form-control-label-core.ts');
       const hosts = [];
-      labels.__setExternalLabelAssociationLoaderForTesting(async () => ({
+      const loader = async () => ({
         observeIndexedLabelAssociations(host) { hosts.push(host.id); return { update() {}, disconnect() {} }; },
         replayIndexedLabelAssociations() {},
-      }));
+      });
+      labels.__setExternalLabelAssociationLoaderForTesting(loader);
       for (const [id, doc] of [['kept', document], ['framed', frame.contentDocument]]) {
         const control = Object.assign(doc.createElement('input'), { id });
         doc.body.append(control);
         labels.observeExternalLabelAssociations(control, () => {});
       }
       removeFrame();
+      await labels.loadExternalLabelAssociation();
+      // A second load finds nothing left to hand over.
+      labels.__setExternalLabelAssociationLoaderForTesting(loader);
       await labels.loadExternalLabelAssociation();
       return hosts;
     `);

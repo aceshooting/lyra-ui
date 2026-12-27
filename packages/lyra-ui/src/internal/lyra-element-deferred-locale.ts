@@ -36,10 +36,7 @@ function onLocaleRegistryActivity(fromActiveLocale: boolean): void {
   localeRegistryHasActivity = true;
   const hosts = enrolledHosts.items();
   enrolledHosts = new WeakList();
-  deliverLocaleListeners(
-    [hosts.map((host) => () => host.upgradeDeferredLocaleSubscription(fromActiveLocale))],
-    'Locale change',
-  );
+  deliverLocaleListeners([hosts.map((host) => () => host.upgradeDeferredLocaleSubscription(fromActiveLocale))]);
 }
 
 function ensureSharedLocaleListeners(): void {
