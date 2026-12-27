@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUIRED_GEN_FILES } from '../../../scripts/packed-gen-consumer.mjs';
-import { packedManifestFindings } from './packed-manifest.mjs';
+import { packedManifestFindings, publishedManifest, serializeManifest } from './packed-manifest.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const budgetsPath = join(packageDir, 'scripts', 'package-budgets.json');
@@ -311,6 +311,18 @@ export function metricsFromPackResult(result) {
   };
 }
 
+/** The dry run skips `prepack`, so it lists the contributor package.json; count the published one. */
+export function withPublishedManifestSize(metrics, manifest) {
+  const listed = metrics.files.find((file) => normalizedPackagePath(file) === 'package.json');
+  assert.equal(typeof listed?.size, 'number', 'npm pack result must report the size of package.json');
+  const size = Buffer.byteLength(serializeManifest(publishedManifest(manifest)));
+  return {
+    ...metrics,
+    unpackedBytes: metrics.unpackedBytes - listed.size + size,
+    files: metrics.files.map((file) => (file === listed ? { ...file, size } : file)),
+  };
+}
+
 export function formatPackageSummary(metrics, budgets) {
   const packedReduction = percentReduction(budgets.baseline.packedBytes, metrics.packedBytes);
   const unpackedReduction = percentReduction(budgets.baseline.unpackedBytes, metrics.unpackedBytes);
@@ -340,7 +352,10 @@ function readPackedMetrics() {
       ? Object.values(result)
       : [];
   assert.equal(packedMetrics.length, 1, 'npm pack must report exactly one package');
-  return metricsFromPackResult(packedMetrics[0]);
+  return withPublishedManifestSize(
+    metricsFromPackResult(packedMetrics[0]),
+    JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')),
+  );
 }
 
 export function parsePackageSizeArguments(args) {

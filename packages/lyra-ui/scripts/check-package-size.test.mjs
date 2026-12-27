@@ -17,6 +17,7 @@ import {
   companionExclusiveMaximumPackedBytes,
   DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES,
   validatePackageBudgets,
+  withPublishedManifestSize,
 } from './check-package-size.mjs';
 
 const budgets = {
@@ -172,6 +173,19 @@ test('accepts 9,999,999 compressed bytes and rejects exactly 10,000,000 bytes', 
       packedBytes === 9_999_999 ? [] : ['packedBytes 10,000,000 exceeds hard budget 9,999,999'],
     );
   }
+});
+
+test('the estimate counts package.json as it is published', () => {
+  const manifest = { name: 'example', version: '1.0.0', scripts: { build: 'x'.repeat(500) }, devDependencies: { a: '1' } };
+  const published = Buffer.byteLength(`${JSON.stringify({ name: 'example', version: '1.0.0' }, null, 2)}\n`);
+  const metrics = metricsFromPackResult({
+    size: 100, unpackedSize: 1_700, files: [{ path: 'package.json', size: 700 }, { path: 'llms.txt', size: 1_000 }],
+  });
+  const estimate = withPublishedManifestSize(metrics, manifest);
+  assert.equal(estimate.unpackedBytes, 1_000 + published);
+  assert.equal(estimate.fileCount, 2);
+  assert.deepEqual(estimate.files.map((file) => file.size), [published, 1_000]);
+  assert.throws(() => withPublishedManifestSize({ ...metrics, files: [] }, manifest), /size of package\.json/);
 });
 
 test('gates actual archive bytes even when the dry-run estimate is below the download limit', async () => {
