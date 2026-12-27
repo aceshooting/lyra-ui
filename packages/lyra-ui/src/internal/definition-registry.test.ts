@@ -1,5 +1,8 @@
 import { createScopedRegistry, supportsScopedRegistries } from '../utilities/scoped-registry.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { trustedTypesFrame } from '../../test/trusted-types-frame.js';
+import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
+import { LyraElement } from './lyra-element.js';
 import { createElementFor, missingInScope, ownRegistry, registryForRoot, scopeOf, type LyraDefinitionRoot } from './definition-registry.js';
 
 /** Overrides an element's `getRootNode()` for one test: an own, configurable property shadows
@@ -263,4 +266,63 @@ describe('scopeOf', () => {
     const clone = scope.creationScope.importNode(template.content, true);
     expect(scopeOf(clone.firstElementChild) === scope.registry).to.equal(true);
   });
+});
+
+describe('createElementFor, for an element that the scope lacks', () => {
+  before(function () { if (!supportsScopedRegistries()) this.skip(); });
+
+  interface Scope { readonly host: Element; readonly root: ShadowRoot; readonly registry: CustomElementRegistry; define(name: string): void }
+  const scopes: Record<string, (page: Document) => Scope> = {
+    'createScopedRegistry()': (page) => {
+      const scope = createScopedRegistry({ 'lr-registry-host': class extends LyraElement {} }, { document: page });
+      const outer = page.createElement('div');
+      const root = scope.attachShadow(outer);
+      const host = scope.createElement('lr-registry-host');
+      root.append(host);
+      page.body.append(outer);
+      return { host, root, registry: scope.registry, define: (name) => scope.define(name, class extends LyraElement {}) };
+    },
+    'new CustomElementRegistry()': (page) => {
+      const registry = new CustomElementRegistry();
+      const outer = page.createElement('div');
+      const root = outer.attachShadow({ mode: 'open', customElementRegistry: registry } as ShadowRootInit);
+      page.body.append(outer);
+      const host = page.createElement('div');
+      Object.defineProperty(host, 'customElementRegistry', { value: registry });
+      root.append(host);
+      return { host, root, registry, define: (name) => registry.define(name, class extends HTMLElement {}) };
+    },
+  };
+  let count = 0;
+
+  for (const [kind, build] of Object.entries(scopes)) for (const trusted of [false, true]) {
+    it(`${kind}${trusted ? ', on a page that requires Trusted Types' : ''}: it stays undefined until the scope has it`, async function () {
+      const frame = trusted ? await trustedTypesFrame() : undefined;
+      try {
+        if (frame && !frame.enforced) this.skip();
+        const page = frame?.page ?? document;
+        const name = `lr-registry-missing-${count += 1}`;
+        class OfThePage extends page.defaultView!.HTMLElement {}
+        page.defaultView!.customElements.define(name, OfThePage);
+        const { host, root, registry, define } = build(page);
+        let made!: HTMLElement;
+        const warnings = await captureConsoleWarnings(async () => {
+          made = createElementFor(host, name);
+          createElementFor(host, name);
+        });
+        expect(made.localName).to.equal(name);
+        expect(made.ownerDocument === page, 'it belongs to the page').to.equal(true);
+        expect(made.matches(':defined'), 'defined').to.equal(false);
+        expect(made instanceof OfThePage, 'the class of the page').to.equal(false);
+        expect(scopeOf(made) === registry, 'it belongs to the scope').to.equal(true);
+        root.append(made);
+        define(name);
+        expect(made instanceof registry.get(name)!, 'the class of the scope').to.equal(true);
+        expect(warnings.flat().filter((text) => String(text).includes(`<${name}>`)).length, 'warnings').to.equal(kind.startsWith('new') ? 1 : 0);
+        (root.host as HTMLElement).remove();
+      } finally {
+        frame?.remove();
+      }
+    });
+  }
 });

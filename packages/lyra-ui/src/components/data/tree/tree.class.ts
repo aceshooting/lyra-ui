@@ -556,7 +556,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  whole hierarchy into the top-level set (wrong `aria-setsize`/`aria-posinset`, wrong roving
    *  order). In the data model the two queries are equivalent, since nested items are rendered into
    *  their own parent's shadow root. */
-  private get nodeElements(): LyraTreeItem[] {
+  private get itemElements(): LyraTreeItem[] {
     const itemTag = tag('tree-item');
     const result: LyraTreeItem[] = [];
     for (const child of childrenOf(this)) {
@@ -564,6 +564,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     return result;
   }
+
+  /** The top-level items that take part in the tree. One whose class a scoped registry lacks has no
+   *  rows, state or children yet. */
+  private get nodeElements(): LyraTreeItem[] { return this.itemElements.filter((item) => 'childItems' in item); }
 
   private childrenOf(node: LyraTreeItem): LyraTreeItem[] {
     return node.childItems();
@@ -649,7 +653,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
 
   private refreshAuthoredItems(): void {
-    const nodes = this.nodeElements;
+    const nodes = this.itemElements;
     for (const node of nodes) {
       if (node.hasAttribute('slot') && !this.window?.rowOf(node)) node.removeAttribute('slot');
     }
@@ -749,6 +753,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       setSelectionSyncPending: (value) => { host.selectionSyncPending = value; },
       setCarriedSelection: (value) => { host.carriedSelection = value; },
       setOwedMotions: (value) => { host.owedMotions = value; },
+      itemElements: () => host.itemElements,
       nodeElements: () => host.nodeElements,
       allNodeElements: () => host.allNodeElements(),
       visibleNodes: () => host.visibleNodes(),
@@ -881,7 +886,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         this.pendingFocusId = null; this.pendingReorder = undefined; this.selectionBeforeRefresh = undefined;
         this.syncRequested = false; this.syncGeneration++; this.syncRunning = false; this.syncTask = undefined;
         this.window?.clear(false); this.window = undefined;
-        for (const node of this.nodeElements) if (this.generatedNodes.has(node)) node.remove();
+        for (const node of this.itemElements) if (this.generatedNodes.has(node)) node.remove();
       }
       return;
     }

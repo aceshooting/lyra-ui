@@ -80,7 +80,7 @@ export const treeItemMotions = new WeakMap<HTMLElement, TreeItemMotion>();
 
 interface TreeItemOwner extends HTMLElement {
   selected: boolean;
-  requestUpdate(): unknown;
+  requestUpdate?(): unknown;
 }
 
 const DEFAULT_CONTEXT: TreeItemOwnerContext = Object.freeze({
@@ -181,7 +181,8 @@ export function configureTreeItemOwner(
     indeterminate,
   });
   contexts.set(owner, normalized);
-  owner.requestUpdate();
+  // A scoped registry can lack the item's class; the item then reads the context once it is added.
+  owner.requestUpdate?.();
 }
 
 /** Derives the child owner context for a data-driven `<lr-tree-item>` synchronously during its
@@ -257,7 +258,7 @@ export function setTreeItemSelection(
   }
   const selectedChanged = owner.selected !== Boolean(selected);
   if (selectedChanged) owner.selected = Boolean(selected);
-  else if (contextChanged) owner.requestUpdate();
+  else if (contextChanged) owner.requestUpdate!();
 }
 
 /** Whether `event` came from an interactive element nested inside `boundary` (exclusive), walking

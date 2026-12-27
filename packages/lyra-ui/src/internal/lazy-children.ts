@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import { sharedBrowserRegistry } from './browser-registry.js';
-import { missingInScope, isDefinedForRoot, registryForRoot, scopeOf, type LyraDefinitionRoot } from './definition-registry.js';
+import { missingInScope, isDefinedForRoot, registryForRoot, scopeOf, warnMissingInPlainScope, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 
@@ -167,10 +167,10 @@ function lackingInScope(owner: string | LazyChildLoaders, root: ParentNode): Pro
   if (!missing.length) return undefined;
   const failed = failedChildren.get(root) ?? new Set<string>();
   failedChildren.set(root, failed);
-  // createScopedRegistry() reports the element itself; a plain registry reports nothing.
-  const { renderOptions } = ((root as Partial<ShadowRoot>).host ?? root) as { renderOptions?: { creationScope?: unknown } };
+  const host = ((root as Partial<ShadowRoot>).host ?? root) as Element;
+  const scope = scopeOf(root as ParentNode & LyraDefinitionRoot)!;
   for (const name of missing) {
-    if (DEV_DIAGNOSTICS && !renderOptions?.creationScope && !failed.has(name)) devWarn(`Lyra: the scoped registry has no definition for <${name}>. Include its class in this registry.`);
+    warnMissingInPlainScope(host, scope, name);
     failed.add(name);
   }
   return Promise.resolve(false);

@@ -1,3 +1,5 @@
+import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+
 /** A DOM root whose currently rendered Lyra elements can be inspected or loaded. */
 export type LyraDefinitionRoot = Document | DocumentFragment | Element;
 
@@ -121,12 +123,18 @@ function resolveRegistry(root: LyraDefinitionRoot): CustomElementRegistry | unde
 /** Documents without a registry: creating an element there never runs a constructor. */
 const detachedDocuments = new WeakMap<Document, Document>();
 
-/** Creates an instance of a scoped definition through its upgrade. A constructor that runs
- *  directly makes its element in the document of its own realm, not in `owner`. */
-export function createScopedElement(owner: Document, registry: CustomElementRegistry, name: string): HTMLElement {
+/** An element of no registry yet, made without the HTML parser: a page can refuse that to scripts. */
+function createDetached(owner: Document, name: string): HTMLElement {
   let detached = detachedDocuments.get(owner);
   if (!detached) detachedDocuments.set(owner, detached = owner.implementation.createHTMLDocument(''));
-  const element = detached.createElement(name);
+  return detached.createElement(name);
+}
+
+/** Creates an instance of a scoped definition through its upgrade; one that `registry` lacks waits
+ *  for it. A constructor that runs directly makes its element in the document of its own realm, not
+ *  in `owner`. */
+export function createScopedElement(owner: Document, registry: CustomElementRegistry, name: string): HTMLElement {
+  const element = createDetached(owner, name);
   registry.initialize(element);
   owner.adoptNode(element);
   registry.upgrade(element);
@@ -150,15 +158,28 @@ export function reportMissingFor(host: Element, name: string): void {
   (host as unknown as ScopedHost).renderOptions?.creationScope?.reportMissing?.(name);
 }
 
+const warned = new WeakMap<CustomElementRegistry, Set<string>>();
+
+/** Names an element that the plain registry `scope` of `host` lacks, once. `createScopedRegistry()`
+ *  reports its own. */
+export function warnMissingInPlainScope(host: Element, scope: CustomElementRegistry, name: string): void {
+  if (!DEV_DIAGNOSTICS || (host as unknown as ScopedHost).renderOptions?.creationScope) return;
+  const names = warned.get(scope) ?? new Set<string>();
+  if (names.has(name)) return;
+  warned.set(scope, names.add(name));
+  devWarn(`Lyra: the scoped registry has no definition for <${name}>. Include its class in this registry.`);
+}
+
 /** `document.createElement()` with the definitions that `host` itself was created with. An element
  *  that its scope lacks is treated like one in a template of `host`: undefined until it is added. */
 export function createElementFor(host: Element, name: string): HTMLElement {
-  const element = host.ownerDocument.createElement.bind(host.ownerDocument);
+  const owner = host.ownerDocument;
   const scope = scopeOf(host);
-  if (!scope) return element(name);
-  if (scope.get(name)) return createScopedElement(host.ownerDocument, scope, name);
-  const template = element('template') as HTMLTemplateElement;
-  template.innerHTML = `<${name}></${name}>`;
-  const missing = template.content.firstElementChild as HTMLElement;
-  return (host as unknown as ScopedHost).renderOptions?.creationScope?.importNode(missing, true) ?? element(name);
+  if (!scope) return owner.createElement(name);
+  if (!scope.get(name)) {
+    const creationScope = (host as unknown as ScopedHost).renderOptions?.creationScope;
+    if (creationScope) return creationScope.importNode(createDetached(owner, name));
+    warnMissingInPlainScope(host, scope, name);
+  }
+  return createScopedElement(owner, scope, name);
 }

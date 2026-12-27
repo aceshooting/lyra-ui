@@ -1,6 +1,6 @@
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { createElementFor } from '../../../internal/definition-registry.js';
+import { createElementFor, isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeItem } from './tree-item.class.js';
@@ -42,6 +42,7 @@ export interface TreeSyncHost {
   setSelectionSyncPending(value: boolean): void;
   setCarriedSelection(value: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }> | undefined): void;
   setOwedMotions(value: (() => void) | undefined): void;
+  itemElements(): LyraTreeItem[];
   nodeElements(): LyraTreeItem[];
   allNodeElements(): LyraTreeItem[];
   visibleNodes(): readonly TreeNode[];
@@ -127,7 +128,7 @@ export function syncTreeDataNodes(host: TreeSyncHost): void {
   const expandIcon = host.iconSource('expand-icon');
   const collapseIcon = host.iconSource('collapse-icon');
   const existingById = new Map<string, LyraTreeItem[]>();
-  for (const node of host.nodeElements()) {
+  for (const node of host.itemElements()) {
     if (!node.item) continue;
     const matches = existingById.get(node.item.id) ?? [];
     matches.push(node);
@@ -154,12 +155,18 @@ export function syncTreeDataNodes(host: TreeSyncHost): void {
     previousSibling = node;
   }
   for (const nodes of existingById.values()) for (const node of nodes) node.remove();
+  // Rows whose class is missing join the tree with the update that follows its definition.
+  if (previousSibling && !('childItems' in previousSibling)) {
+    host.setDataSyncPending(true);
+    host.setSelectionSyncPending(true);
+  }
 }
 
 /** Switches between nested and windowed forms based on node count, authored children, and flags. */
 export function syncTreeWindowMode(host: TreeSyncHost): void {
   const wanted = !host.hasAuthoredItems && !host.withoutWindowing && !host.windowUnavailable &&
-    host.dataExpansion.size > TREE_WINDOW_THRESHOLD && Boolean(host.element.ownerDocument?.defaultView);
+    host.dataExpansion.size > TREE_WINDOW_THRESHOLD && Boolean(host.element.ownerDocument?.defaultView) &&
+    isDefinedForRoot(host.element, tag('tree-item'));
   if (wanted) {
     host.requestSourceRuntime(
       () => host.window !== undefined,

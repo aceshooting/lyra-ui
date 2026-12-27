@@ -1,4 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { trustedTypesFrame } from '../../test/trusted-types-frame.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import { createScopedRegistry, supportsScopedRegistries, type LyraScopedAcceptedConstructor } from '../utilities/scoped-registry.js';
 import { LyraMarkdown } from '../components/conversation/markdown/markdown.class.js';
@@ -132,6 +133,45 @@ describe('parts that load on first use, in a scoped registry', () => {
         missing('lr-virtual-list');
       } finally { el.remove(); }
     });
+
+    for (const [count, trusted] of [[3, false], [400, false], [3, true]] as const) {
+      it(`keeps a tree of ${count} rows without its item${trusted ? ', on a page that requires Trusted Types' : ''}, and shows the rows once it is added`, async function () {
+        const frame = trusted ? await trustedTypesFrame() : undefined;
+        const report = console.error;
+        const errors: string[] = [];
+        try {
+          if (frame && !frame.enforced) this.skip();
+          const page = frame?.page ?? document;
+          console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
+          const scope = createScopedRegistry({ 'lr-tree': LyraTree, 'lr-virtual-list': LyraVirtualList, 'lr-empty': LyraEmpty }, { document: page });
+          const el = scope.createElement('lr-tree') as unknown as LyraTree;
+          const data = Array.from({ length: count }, (_, i) => ({ id: `n${i}`, label: `Node ${i}`, children: [{ id: `c${i}`, label: `Child ${i}` }] }));
+          Object.assign(el, { label: 'Files', selection: 'multiple', data });
+          page.body.append(el);
+          await el.updateComplete;
+          expect(el.querySelectorAll('lr-tree-item:not(:defined)').length).to.equal(count);
+          el.data = [...data].reverse();
+          await el.updateComplete;
+          await el.expandAll();
+          await el.collapseAll();
+          await waitUntil(() => errors.length > 0, 'the missing item is reported');
+          expect(errors.filter((text) => text.includes('<lr-tree> needs <lr-tree-item>')).length, errors.join('; ')).to.equal(1);
+          expect(errors.length).to.equal(1);
+          missing('lr-tree-item');
+          scope.define('lr-tree-item', LyraTreeItem);
+          await waitUntil(() => el.querySelector('lr-tree-item')?.shadowRoot?.textContent!.includes(`Node ${count - 1}`), 'the first row renders');
+          expect(el.querySelectorAll('lr-tree-item:not(:defined)').length).to.equal(0);
+          await waitUntil(() => el.querySelectorAll('lr-tree-item[tabindex="0"]').length === 1, 'one row takes the focus');
+          await el.expandAll();
+          await waitUntil(() => [...el.querySelectorAll('lr-tree-item')].some((row) => row.shadowRoot!.textContent!.includes('Child') || row.querySelector('lr-tree-item')) || el.shadowRoot!.textContent!.includes('Child')
+            || [...el.querySelectorAll('lr-tree-item')].some((row) => row.shadowRoot!.querySelector('lr-tree-item')), 'a branch opens');
+          el.remove();
+        } finally {
+          console.error = report;
+          frame?.remove();
+        }
+      });
+    }
 
     it('renders a long JSON document and a long comparison without the list', async () => {
       await inScope<LyraJsonViewer>({ 'lr-json-viewer': LyraJsonViewer }, 'lr-json-viewer',
