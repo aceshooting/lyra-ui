@@ -183,6 +183,9 @@ it('uses the adopted owner document for manager-owned Escape dismissal', async (
     await el.updateComplete;
     el.open = true;
     await el.updateComplete;
+    const menu = await waitForOpenMenu(el);
+    menu.querySelector<HTMLElement>('[part="menu-item"]')!.focus();
+    await waitUntil(() => frameDocument.hasFocus(), 'frame document did not receive focus');
     frameDocument.dispatchEvent(new frameWindow.KeyboardEvent('keydown', {
       key: 'Escape',
       bubbles: true,
@@ -233,6 +236,10 @@ it('keeps a live adopted menu open until Escape in its new owner document dismis
     }));
     await el.updateComplete;
     expect(el.open).to.be.true;
+
+    const menu = await waitForOpenMenu(el);
+    menu.querySelector<HTMLElement>('[part="menu-item"]')!.focus();
+    await waitUntil(() => frameDocument.hasFocus(), 'frame document did not receive focus');
 
     frameDocument.dispatchEvent(new frameWindow.KeyboardEvent('keydown', {
       key: 'Escape',
