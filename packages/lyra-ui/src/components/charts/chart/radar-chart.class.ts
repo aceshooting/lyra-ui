@@ -1,4 +1,6 @@
 export type { LyraChartPreparedData, LyraChartSourcePointSelectDetail, LyraChartSourceCategorySelectDetail, LyraPreparedSeriesData, LyraPreparedCategoryData, LyraSeriesPointRef } from './chart.class.js';
+import { property } from 'lit/decorators.js';
+import { chartTypeConverter } from './chart-model.js';
 import { LyraChart, type LyraChartType } from './chart.class.js';
 
 /**
@@ -17,6 +19,7 @@ import { LyraChart, type LyraChartType } from './chart.class.js';
  */
 export class LyraRadarChart extends LyraChart {
   /** Chart type. Defaults to `radar`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
+  @property({ converter: chartTypeConverter('radar') })
   override type: LyraChartType = 'radar';
 
   protected override get hidesRadialTickLabels(): boolean { return true; }

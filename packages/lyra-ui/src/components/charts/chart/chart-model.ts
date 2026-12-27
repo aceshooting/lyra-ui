@@ -52,6 +52,11 @@ export function normalizeChartType(value: unknown): LyraChartType {
     : 'bar';
 }
 
+/** An absent type restores the chart's own default. A present, unknown name still means bar. */
+export function chartTypeConverter(defaultType: LyraChartType): (value: string | null) => LyraChartType {
+  return (value) => value === null ? defaultType : normalizeChartType(value);
+}
+
 /**
  * Raw config can name a registered controller outside LyraChartType. Keep editor completion for the
  * built-in names.

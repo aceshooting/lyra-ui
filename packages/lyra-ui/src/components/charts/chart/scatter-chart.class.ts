@@ -3,6 +3,7 @@ export type { LyraChartPreparedData, LyraChartSourcePointSelectDetail, LyraChart
 export type { LyraScatterColorScale } from './scatter-color-scale.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { chartTypeConverter } from './chart-model.js';
 import { LyraChart, type LyraChartConfiguration, type LyraChartDatasetConfiguration, type LyraChartFormatSurface, type LyraChartPlugin, type LyraChartPoint, type LyraChartType } from './chart.class.js';
 import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
@@ -123,6 +124,7 @@ export class LyraScatterChart extends LyraChart {
   ]);
 
   /** Chart type. Defaults to `scatter`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
+  @property({ converter: chartTypeConverter('scatter') })
   override type: LyraChartType = 'scatter';
 
   /**

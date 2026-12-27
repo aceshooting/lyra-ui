@@ -41,7 +41,7 @@ for (const [tag, expectedType] of TAGS_WITH_TYPE) {
     expect(el.chart.config.type).to.equal(nextType);
   });
 
-  it(`${tag} accepts a non-default type from declarative markup`, async () => {
+  it(`${tag} accepts a type in markup and restores its own chart type on removal`, async () => {
     const nextType = expectedType === 'line' ? 'bar' : 'line';
     const el = (await fixture(`<${tag} type="${nextType}"></${tag}>`)) as any;
     el.datasets = [{ label: 'x', data: [1, 2, 3] }];
@@ -52,6 +52,15 @@ for (const [tag, expectedType] of TAGS_WITH_TYPE) {
       { timeout: 2000 },
     );
     expect(el.type).to.equal(nextType);
+    el.removeAttribute('type');
+    expect(el.type).to.equal(expectedType);
+    await el.updateComplete;
+    await waitUntil(() => el.chart?.config.type === expectedType, `${tag} did not restore its chart type`, { timeout: 2000 });
+
+    el.setAttribute('type', 'unknown');
+    expect(el.type).to.equal('bar');
+    el.removeAttribute('type');
+    expect(el.type).to.equal(expectedType);
   });
 
   it(`${tag} is accessible`, async () => {

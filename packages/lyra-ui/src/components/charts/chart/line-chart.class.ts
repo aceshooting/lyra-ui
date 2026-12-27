@@ -1,4 +1,6 @@
 export type { LyraChartPreparedData, LyraChartSourcePointSelectDetail, LyraChartSourceCategorySelectDetail, LyraPreparedSeriesData, LyraPreparedCategoryData, LyraSeriesPointRef } from './chart.class.js';
+import { property } from 'lit/decorators.js';
+import { chartTypeConverter } from './chart-model.js';
 import { LyraChart, type LyraChartType } from './chart.class.js';
 
 /**
@@ -14,6 +16,7 @@ import { LyraChart, type LyraChartType } from './chart.class.js';
  */
 export class LyraLineChart extends LyraChart {
   /** Chart type. Defaults to `line`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
+  @property({ converter: chartTypeConverter('line') })
   override type: LyraChartType = 'line';
 }
 

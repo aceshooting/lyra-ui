@@ -1,4 +1,6 @@
 export type { LyraChartPreparedData, LyraChartSourcePointSelectDetail, LyraChartSourceCategorySelectDetail, LyraPreparedSeriesData, LyraPreparedCategoryData, LyraSeriesPointRef } from './chart.class.js';
+import { property } from 'lit/decorators.js';
+import { chartTypeConverter } from './chart-model.js';
 import { LyraChart, type LyraChartType } from './chart.class.js';
 
 /**
@@ -15,6 +17,7 @@ import { LyraChart, type LyraChartType } from './chart.class.js';
  */
 export class LyraPieChart extends LyraChart {
   /** Chart type. Defaults to `pie`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
+  @property({ converter: chartTypeConverter('pie') })
   override type: LyraChartType = 'pie';
 }
 
