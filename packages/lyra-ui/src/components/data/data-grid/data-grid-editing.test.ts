@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridCellEditDetail, DataGridCellEditRequestDetail, DataGridColumn } from './data-grid-types.js';
 import { dataGrid } from '../../../../test/data-grid.js';
+import { withClipboard } from '../../../../test/clipboard.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, sendWheel } from '../../../../test/wtr-mouse.js';
 import { roundedCenterOf as center } from '../../../../test/geometry.js';
@@ -805,31 +806,37 @@ describe('data-grid editing review regressions', () => {
     expect(clicks).to.equal(0);
   });
 
-  it('copies cells with the real Ctrl/Cmd+C and pastes them back with Ctrl/Cmd+V', async function () {
+  it('copies cells with the real Ctrl/Cmd+C and pastes them back with Ctrl/Cmd+V', async () => {
     const element = await editableGrid();
     const modifier = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
-    const copies: string[] = [];
-    element.addEventListener('lr-copy', (event) => copies.push(event.detail.text));
-    await focusByKeyboard(cell(element, 0, 0));
-    await sendKeys({ press: 'Shift+ArrowRight' });
-    await sendKeys({ press: `${modifier}+c` });
-    await waitUntil(() => copies.length > 0, 'the keyboard copy settles', { timeout: 3000 });
-    expect(copies[0]).to.equal('Bolt\t3');
-    let pasted = false;
-    document.addEventListener('paste', (event) => { pasted = Boolean(event.clipboardData?.getData('text/plain')); }, { capture: true, once: true });
-    // Escape collapses the copied range so the paste lands at the newly focused cell.
-    await sendKeys({ press: 'Escape' });
-    await focusByKeyboard(cell(element, 2, 0));
-    await sendKeys({ press: `${modifier}+v` });
-    await nextFrame();
-    await nextFrame();
-    if (!pasted) {
-      // A headless browser that hands keyboard paste no clipboard contents can exercise only the
-      // copy half; synthetic paste tests cover the rest. All three pinned engines currently do.
-      this.skip();
-    }
-    await element.updateComplete;
-    expect(names(element)[2]).to.equal('Bolt:3:false:null');
+    // Test pages share the clipboard of the browser, so another page could change it between the two
+    // keys. This one keeps what the grid writes, and the real paste event reads it back.
+    let clipboard = '';
+    await withClipboard({ writeText: async (text: string) => { clipboard = text; } }, async () => {
+      await focusByKeyboard(cell(element, 0, 0));
+      await sendKeys({ press: 'Shift+ArrowRight' });
+      const copied = oneEvent(element, 'lr-copy');
+      await sendKeys({ press: `${modifier}+c` });
+      expect((await copied).detail.text).to.equal('Bolt\t3');
+      expect(clipboard, 'the key writes the cells').to.equal('Bolt\t3');
+      // Escape collapses the copied range so the paste lands at the newly focused cell.
+      await sendKeys({ press: 'Escape' });
+      await focusByKeyboard(cell(element, 2, 0));
+      let pasted = false;
+      const onPaste = (event: Event) => {
+        pasted = true;
+        Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? clipboard : '') } });
+      };
+      window.addEventListener('paste', onPaste, { capture: true, once: true });
+      try {
+        await sendKeys({ press: `${modifier}+v` });
+        await waitUntil(() => pasted, 'the key makes the browser paste');
+      } finally {
+        window.removeEventListener('paste', onPaste, true);
+      }
+      await element.updateComplete;
+      expect(names(element)[2]).to.equal('Bolt:3:false:null');
+    });
   });
 
   it('keeps rows past max-rows when an edit commits', async () => {
