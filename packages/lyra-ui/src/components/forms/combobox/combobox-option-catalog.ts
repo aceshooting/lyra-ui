@@ -2,9 +2,8 @@ import { writeDefault } from '../../../internal/lyra-element.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   getOwnDataDescriptor,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  readOwnArrayLength,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
+  projectFrozenRows,
+  readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
 import { MAX_SOURCE_ROWS } from './combobox-source-rows.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
@@ -76,6 +75,36 @@ function sameEntries(left: readonly unknown[], right: readonly unknown[]): boole
   return left.length === right.length && left.every((entry, index) => entry === right[index]);
 }
 
+/** Blank labels are skipped, so nothing announces an empty name. Caller code may return any type. */
+function nonBlank(label: unknown): string | undefined {
+  return typeof label === 'string' && label.trim().length > 0 ? label : undefined;
+}
+
+/** A frozen row from one `selectedOptions` entry, read through its own data properties only. */
+function preselectedRow(entry: unknown): ComboboxSourceRow | undefined {
+  if (entry === null || typeof entry !== 'object' || isRuntimeArray(entry)) return undefined;
+  const value = readOwnDataValue(entry, 'value');
+  if (typeof value !== 'string') return undefined;
+  const sub = readOwnDataValue(entry, 'sub');
+  const data = getOwnDataDescriptor(entry, 'data');
+  return Object.freeze({
+    value,
+    label: nonBlank(readOwnDataValue(entry, 'label')) ?? value,
+    ...(typeof sub === 'string' ? { sub } : {}),
+    ...(typeof data === 'symbol' ? {} : { data: data.value }),
+  });
+}
+
+/** The value of one `selectedRows` entry; a throwing getter skips the entry. */
+function rowValue(entry: unknown): string | undefined {
+  try {
+    const value = (entry as { value?: unknown } | null | undefined)?.value;
+    return typeof value === 'string' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 interface CatalogBindings {
   options(): LyraOption[];
   readOptions(options?: LyraOption[]): void;
@@ -102,7 +131,7 @@ export class ComboboxOptionCatalog {
   readonly preselectedOptionsByValue = new Map<string, ComboboxSourceRow>();
   selectedOptionsEpoch = 0;
   /** A structured selection assigned before local options or async rows became available. */
-  pendingValues?: string[];
+  pendingValues?: readonly string[];
   requested: string[] = [];
   /** Keep an empty binding available to options arriving after the property was assigned. */
   get selected(): readonly string[] {
@@ -323,45 +352,8 @@ export class ComboboxOptionCatalog {
   /** Seeds pre-selected row snapshots (e.g. for async `source` controls) using bounded own-descriptor reads. */
   setSelectedOptions(next: readonly ComboboxSourceRow[] | null | undefined): void {
     this.preselectedOptionsByValue.clear();
-    if (isRuntimeArray(next)) {
-      const length = readOwnArrayLength(next);
-      if (length !== undefined) {
-        const limit = Math.min(length, MAX_SOURCE_ROWS);
-        for (let index = 0; index < limit; index += 1) {
-          const slot = getOwnDataDescriptor(next, String(index));
-          if (slot === MISSING_OWN_DATA_DESCRIPTOR || slot === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-          const candidate = slot.value;
-          if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
-          const valueDesc = getOwnDataDescriptor(candidate, 'value');
-          const labelDesc = getOwnDataDescriptor(candidate, 'label');
-          if (
-            valueDesc === MISSING_OWN_DATA_DESCRIPTOR ||
-            valueDesc === UNSAFE_OWN_DATA_DESCRIPTOR ||
-            typeof valueDesc.value !== 'string'
-          ) continue;
-          const value = valueDesc.value;
-          if (this.preselectedOptionsByValue.has(value)) continue;
-          const label = labelDesc !== MISSING_OWN_DATA_DESCRIPTOR &&
-            labelDesc !== UNSAFE_OWN_DATA_DESCRIPTOR &&
-            typeof labelDesc.value === 'string' &&
-            labelDesc.value.trim().length > 0
-            ? labelDesc.value
-            : value;
-          const subDesc = getOwnDataDescriptor(candidate, 'sub');
-          const dataDesc = getOwnDataDescriptor(candidate, 'data');
-          const row: ComboboxSourceRow = Object.freeze({
-            value,
-            label,
-            ...(subDesc !== MISSING_OWN_DATA_DESCRIPTOR && subDesc !== UNSAFE_OWN_DATA_DESCRIPTOR && typeof subDesc.value === 'string'
-              ? { sub: subDesc.value }
-              : {}),
-            ...(dataDesc !== MISSING_OWN_DATA_DESCRIPTOR && dataDesc !== UNSAFE_OWN_DATA_DESCRIPTOR
-              ? { data: dataDesc.value }
-              : {}),
-          });
-          this.preselectedOptionsByValue.set(value, row);
-        }
-      }
+    for (const row of projectFrozenRows(next, preselectedRow, MAX_SOURCE_ROWS, [], (entry) => entry.value)) {
+      this.preselectedOptionsByValue.set(row.value, row);
     }
     this.selectedOptionsEpoch += 1;
   }
@@ -369,28 +361,7 @@ export class ComboboxOptionCatalog {
   /** Returns true when the assignment needs a source warm-up. */
   setSelectedRows(next: readonly ComboboxSourceRow[]): boolean {
     markVetoGuardWrite(this.guard);
-    const values: string[] = [];
-    const seen = new Set<string>();
-    if (isRuntimeArray(next)) {
-      const length = readOwnArrayLength(next);
-      if (length !== undefined) {
-        const limit = Math.min(length, MAX_SOURCE_ROWS);
-        for (let index = 0; index < limit; index += 1) {
-          const slot = getOwnDataDescriptor(next, String(index));
-          if (slot === MISSING_OWN_DATA_DESCRIPTOR || slot === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-          const candidate = slot.value as { value?: unknown } | null | undefined;
-          let value: unknown;
-          try {
-            value = candidate?.value;
-          } catch {
-            continue;
-          }
-          if (typeof value !== 'string' || seen.has(value)) continue;
-          seen.add(value);
-          values.push(value);
-        }
-      }
-    }
+    const values = projectFrozenRows(next, rowValue, MAX_SOURCE_ROWS, [], (value) => value);
     if (values.length > 0 && !this.#hasSelectionSourceRows) {
       this.pendingValues = values;
       return Boolean(this.host.source && this.host.isConnected);
@@ -724,15 +695,11 @@ export class ComboboxOptionCatalog {
   }
 
   private resolvedSelectedLabel(value: string): string | undefined {
-    const nonBlank = (label: string | undefined): string | undefined =>
-      label !== undefined && label.trim().length > 0 ? label : undefined;
     if (typeof this.host.resolveSelectedLabel === 'function') {
       try {
         const candidate = this.host.resolveSelectedLabel(value);
-        if (typeof candidate === 'string') {
-          const resolved = nonBlank(candidate);
-          if (resolved !== undefined) return resolved;
-        }
+        const resolved = nonBlank(candidate);
+        if (resolved !== undefined) return resolved;
       } catch {
         /* Fall through to preselectedOptions or default lookup. */
       }
@@ -743,9 +710,6 @@ export class ComboboxOptionCatalog {
   labelFor(value: string, occurrenceIndex?: number): string {
     // Free-text mode commits the text itself, so the value is its own label.
     if (this.commitsText) return value;
-    // Skip blank labels to avoid empty announcements.
-    const nonBlank = (label: string | undefined): string | undefined =>
-      label !== undefined && label.trim().length > 0 ? label : undefined;
     // An unmatched value has no real option for getTag. Consult its label hook before the cache
     // and keep synthetic picks out of that cache.
     if (this.host.getUnknownLabel && this.isUnknownValue(value)) {
@@ -756,7 +720,7 @@ export class ComboboxOptionCatalog {
       } catch {
         candidate = undefined;
       }
-      const override = typeof candidate === 'string' ? nonBlank(candidate) : undefined;
+      const override = nonBlank(candidate);
       if (override !== undefined) return override;
     }
     // Hide raw identifiers and unknown badges until the first provider call settles.

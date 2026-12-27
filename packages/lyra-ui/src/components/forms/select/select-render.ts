@@ -157,38 +157,6 @@ function renderSelectVirtualRows(
   return html`${out}`;
 }
 
-/** Props for rendering one built-in multi-select tag chip. */
-interface SelectBuiltInTagProps {
-  readonly title: string | undefined;
-  readonly label: string;
-  readonly unknown: boolean;
-  readonly notInCatalogLabel: string;
-  readonly removeLabel: string;
-  readonly disabled: boolean;
-  readonly onRemove: (event: Event) => void;
-}
-
-/** Renders one built-in `[part="tag"]` chip in `multiple` mode. */
-function renderSelectBuiltInTag(props: SelectBuiltInTagProps): TemplateResult {
-  return html`<span part="tag tag__base" title=${props.title || nothing} ?data-unknown-value=${props.unknown}>
-    <span part="tag-label"
-      ><span part="tag__content" aria-hidden="true">${props.label}</span
-      >${props.unknown
-        ? html`<span part="unknown-value" aria-hidden="true">${props.notInCatalogLabel}</span>`
-        : ''}</span
-    >
-    <button
-      part="tag__remove-button tag__remove-button__base tag__remove-button__button"
-      type="button"
-      ?disabled=${props.disabled}
-      aria-label=${props.removeLabel}
-      @click=${props.onRemove}
-    >
-      ${closeIcon()}
-    </button>
-  </span>`;
-}
-
 /** Resolves the hidden required-description ID for single-option `<lr-select>`, suppressing it
  *  when `errorText` already carries either the select's own required message or the generic
  *  `fieldRequired` wording forwarded by a composing catalog picker. */
@@ -203,110 +171,80 @@ function selectRequiredTextId(
   return `${triggerId}-required`;
 }
 
-/** Props for rendering the trigger button of `<lr-select>`. */
-interface SelectTriggerRenderProps {
-  readonly triggerId: string;
-  readonly valueTextId: string;
-  readonly listId: string;
-  readonly title: string;
+/** What the trigger shows beyond the properties of its host. */
+interface SelectTriggerState {
   readonly isSingleOption: boolean;
-  readonly open: boolean;
   readonly activeId: string;
   readonly ariaLabel: string | typeof nothing;
   readonly describedBy: string;
-  readonly required: boolean;
   readonly invalid: boolean;
-  readonly disabled: boolean;
-  readonly autofocus: boolean;
-  readonly hasStartAdornment: boolean;
-  readonly hasEndAdornment: boolean;
-  readonly multiple: boolean;
   readonly hasValue: boolean;
   readonly singleValueUnknown: boolean;
-  readonly selectedLabel: string;
-  readonly selectedLabels: string;
-  readonly emptyDisplayText: string;
-  readonly notInCatalogLabel: string;
-  readonly onClick: () => void;
-  readonly onKeyDown: (event: KeyboardEvent) => void;
-  readonly onFocus: (event: FocusEvent) => void;
-  readonly onBlur: (event: FocusEvent) => void;
 }
 
 /** Renders the `[part="trigger"]` button, its inert adornments, display value, and expand icon. */
-function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateResult {
+function renderSelectTrigger(
+  host: SelectRenderHost,
+  sel: SelectSelectionController,
+  view: SelectRenderState,
+  { isSingleOption, activeId, ariaLabel, describedBy, invalid, hasValue, singleValueUnknown }: SelectTriggerState,
+): TemplateResult {
+  const { slotPresence } = view;
   return html`<button
-    id=${props.triggerId}
+    id=${SELECT_TRIGGER_ID}
     part="trigger"
     type="button"
-    title=${props.title || nothing}
-    role=${props.isSingleOption ? 'button' : 'combobox'}
-    aria-haspopup=${props.isSingleOption ? nothing : 'listbox'}
-    aria-expanded=${props.isSingleOption ? nothing : props.open ? 'true' : 'false'}
-    aria-controls=${props.isSingleOption ? nothing : props.listId}
-    aria-activedescendant=${props.isSingleOption ? nothing : props.activeId || nothing}
-    aria-label=${props.ariaLabel}
-    aria-describedby=${props.describedBy || nothing}
-    aria-required=${props.isSingleOption ? nothing : props.required ? 'true' : 'false'}
-    aria-invalid=${props.invalid ? 'true' : 'false'}
-    ?disabled=${props.disabled}
-    ?autofocus=${props.autofocus}
-    @click=${props.onClick}
-    @keydown=${props.onKeyDown}
-    @focus=${props.onFocus}
-    @blur=${props.onBlur}
+    title=${host.title || nothing}
+    role=${isSingleOption ? 'button' : 'combobox'}
+    aria-haspopup=${isSingleOption ? nothing : 'listbox'}
+    aria-expanded=${isSingleOption ? nothing : host.open ? 'true' : 'false'}
+    aria-controls=${isSingleOption ? nothing : SELECT_LIST_ID}
+    aria-activedescendant=${isSingleOption ? nothing : activeId || nothing}
+    aria-label=${ariaLabel}
+    aria-describedby=${describedBy || nothing}
+    aria-required=${isSingleOption ? nothing : host.required ? 'true' : 'false'}
+    aria-invalid=${invalid ? 'true' : 'false'}
+    ?disabled=${host.effectiveDisabled}
+    ?autofocus=${host.autofocus}
+    @click=${view.onTriggerClick}
+    @keydown=${view.onKeyDown}
+    @focus=${view.onTriggerFocus}
+    @blur=${view.onTriggerBlur}
     ><span
       part="start"
       aria-hidden="true"
       inert
-      ?hidden=${!props.hasStartAdornment}
+      ?hidden=${!(slotPresence.has('start') || slotPresence.has('prefix'))}
       ><slot name="start"></slot
       ><slot part="prefix" name="prefix"></slot
     ></span
     ><span
-      id=${props.valueTextId}
-      class=${props.multiple && props.hasValue ? 'trigger-label sr-only' : 'trigger-label'}
+      id=${SELECT_VALUE_TEXT_ID}
+      class=${host.multiple && hasValue ? 'trigger-label sr-only' : 'trigger-label'}
       part="display-input"
-      ?data-placeholder=${!props.hasValue}
-      ?data-unknown-value=${props.singleValueUnknown}
-      >${props.hasValue && !props.multiple
-        ? bdi(props.selectedLabel)
-        : props.multiple && props.hasValue
-        ? props.selectedLabels
-        : props.emptyDisplayText}${props.singleValueUnknown
-        ? html`<span part="unknown-value">${props.notInCatalogLabel}</span>`
+      ?data-placeholder=${!hasValue}
+      ?data-unknown-value=${singleValueUnknown}
+      >${hasValue && !host.multiple
+        ? bdi(view.labelFor(sel.effectiveSelected[0]!))
+        : host.multiple && hasValue
+        ? sel.selectedLabels
+        : host.loading ? view.localize('loading') : host.placeholder}${singleValueUnknown
+        ? html`<span part="unknown-value">${view.localize('notInCatalog')}</span>`
         : ''}</span
     ><span
       part="end"
       aria-hidden="true"
       inert
-      ?hidden=${!props.hasEndAdornment}
+      ?hidden=${!(slotPresence.has('end') || slotPresence.has('suffix'))}
       ><slot name="end"></slot
       ><slot part="suffix" name="suffix"></slot
     ></span
-    >${props.isSingleOption
+    >${isSingleOption
       ? nothing
       : html`<span part="expand-icon" aria-hidden="true" inert
           ><slot name="expand-icon">${chevronIcon()}</slot></span
         >`
   }</button>`;
-}
-
-/** Renders the `[part="clear-button"]` sibling control when `with-clear`/`clearable` is active. */
-function renderSelectClearButton(
-  disabled: boolean,
-  label: string,
-  onClick: (event: Event) => void,
-): TemplateResult {
-  return html`<button
-    part="clear-button"
-    type="button"
-    ?disabled=${disabled}
-    aria-label=${label}
-    @click=${onClick}
-  >
-    <span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span>
-  </button>`;
 }
 
 export interface SelectRenderHost extends HTMLElement {
@@ -392,6 +330,7 @@ function renderSelectListboxContent(
     : nothing}`;
 }
 
+/** Renders one tag of `multiple` mode: the caller's own, or the built-in `[part="tag"]` chip. */
 function renderSelectTagItem(
   host: SelectRenderHost,
   sel: SelectSelectionController,
@@ -408,15 +347,23 @@ function renderSelectTagItem(
   }
   const label = view.labelFor(value, index);
   const unknown = sel.isUnknownValue(value, index);
-  return renderSelectBuiltInTag({
-    title: option?.title,
-    label,
-    unknown,
-    notInCatalogLabel: unknown ? view.localize('notInCatalog') : '',
-    removeLabel: view.localize('removeWithContext', undefined, { label }),
-    disabled: host.effectiveDisabled,
-    onRemove: (event: Event) => sel.removeTag(value, index, position, event),
-  });
+  return html`<span part="tag tag__base" title=${option?.title || nothing} ?data-unknown-value=${unknown}>
+    <span part="tag-label"
+      ><span part="tag__content" aria-hidden="true">${label}</span
+      >${unknown
+        ? html`<span part="unknown-value" aria-hidden="true">${view.localize('notInCatalog')}</span>`
+        : ''}</span
+    >
+    <button
+      part="tag__remove-button tag__remove-button__base tag__remove-button__button"
+      type="button"
+      ?disabled=${host.effectiveDisabled}
+      aria-label=${view.localize('removeWithContext', undefined, { label })}
+      @click=${(event: Event) => sel.removeTag(value, index, position, event)}
+    >
+      ${closeIcon()}
+    </button>
+  </span>`;
 }
 
 /** Renders the full `<lr-select>` shadow DOM template. */
@@ -440,9 +387,7 @@ export function renderSelectTemplate(
   const active = renderState.active;
   const activeId = renderState.activeId;
   const selected = sel.effectiveSelected;
-  const selectedLabel = selected.length > 0 ? view.labelFor(selected[0]!) : '';
   const hasValue = selected.length > 0;
-  const emptyDisplayText = host.loading ? view.localize('loading') : host.placeholder;
   const singleValueUnknown = hasValue && !host.multiple && sel.isUnknownValue(selected[0]!);
   const entries = host.multiple && hasValue ? sel.selectionEntries() : [];
   const shownEntries = host.maxOptionsVisible > 0 ? entries.slice(0, host.maxOptionsVisible) : entries;
@@ -484,34 +429,15 @@ export function renderSelectTemplate(
         class="control"
         part="combobox form-control-input"
         ?data-clearable=${showClear}
-        >${renderSelectTrigger({
-          triggerId: SELECT_TRIGGER_ID,
-          valueTextId: SELECT_VALUE_TEXT_ID,
-          listId: SELECT_LIST_ID,
-          title: host.title,
+        >${renderSelectTrigger(host, sel, view, {
           isSingleOption,
-          open: host.open,
           activeId,
           ariaLabel: hostAriaLabel(host) ??
             (hasNamedLabel ? nothing : normalizeLabel(host.placeholder) ?? view.localize('select')),
           describedBy,
-          required: host.required,
           invalid: supporting.hasError || view.invalidState,
-          disabled: host.effectiveDisabled,
-          autofocus: host.autofocus,
-          hasStartAdornment: view.slotPresence.has('start') || view.slotPresence.has('prefix'),
-          hasEndAdornment: view.slotPresence.has('end') || view.slotPresence.has('suffix'),
-          multiple: host.multiple,
           hasValue,
           singleValueUnknown,
-          selectedLabel,
-          selectedLabels: sel.selectedLabels,
-          emptyDisplayText,
-          notInCatalogLabel: singleValueUnknown ? view.localize('notInCatalog') : '',
-          onClick: view.onTriggerClick,
-          onKeyDown: view.onKeyDown,
-          onFocus: view.onTriggerFocus,
-          onBlur: view.onTriggerBlur,
         })
         }${host.multiple && hasValue
           ? html`<span part="tags"
@@ -531,10 +457,17 @@ export function renderSelectTemplate(
             >`
           : nothing
         }${showClear
-          ? renderSelectClearButton(host.effectiveDisabled, view.localize('clear'), (e: Event) => {
-              e.stopPropagation();
-              view.onClear(e.currentTarget as HTMLButtonElement);
-            })
+          ? html`<button
+              part="clear-button"
+              type="button"
+              ?disabled=${host.effectiveDisabled}
+              aria-label=${view.localize('clear')}
+              @click=${(e: Event) => {
+                e.stopPropagation();
+                view.onClear(e.currentTarget as HTMLButtonElement);
+              }}
+              ><span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span
+            ></button>`
           : ''
       }</div
       ><div

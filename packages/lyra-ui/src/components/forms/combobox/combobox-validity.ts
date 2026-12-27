@@ -63,6 +63,11 @@ export class ComboboxValidityController {
     return isBarredFromValidation(this.host, this.bind.internals);
   }
 
+  /** Whether the field shows its invalid state: only after the user has touched it. */
+  get showsInvalid(): boolean {
+    return !this.barredFromValidation && this.bind.touched() && !this.bind.internals.validity.valid;
+  }
+
   syncValidatorAttributeObserver(): void {
     this.bind.getValidatorObserver()?.();
     this.bind.setValidatorObserver(
@@ -104,10 +109,7 @@ export class ComboboxValidityController {
   syncControlStates(): void {
     setCustomState(this.bind.internals, 'blank', this.bind.catalog.selected.length === 0);
     this.syncLoadingStates();
-    this.host.toggleAttribute(
-      'data-invalid',
-      !this.barredFromValidation && this.bind.touched() && !this.bind.internals.validity.valid,
-    );
+    this.host.toggleAttribute('data-invalid', this.showsInvalid);
   }
 
   syncLoadingStates(): void {

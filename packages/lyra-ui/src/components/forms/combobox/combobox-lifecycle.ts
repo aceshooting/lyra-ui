@@ -61,6 +61,12 @@ export const comboboxSpellcheckConverter = {
     value === null ? undefined : spellcheckConverter.fromAttribute?.(value, type),
 };
 
+/** Properties whose change can alter the rendered rows or their height. */
+const VISIBLE_OPTIONS_CAP_INPUTS = [
+  'visibleOptions', 'open', 'query', 'options', 'asyncRows', 'maxRender', 'value', 'strings', 'lang', 'size', 'filter',
+  'allowCreate', 'withUnknownOption', 'rowHtml', 'rowHtmlUnavailable', 'sourceLoading', 'sourceFailed', 'loading',
+];
+
 export interface ComboboxLifecycleHost extends HTMLElement, ReactiveControllerHost {
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly updateComplete: Promise<boolean>;
@@ -613,15 +619,7 @@ export class ComboboxLifecycleController {
   updated(changed: PropertyValues): void {
     this.validity.syncExternalDescription();
     this.validity.syncLoadingStates();
-    if (
-      changed.has('visibleOptions') || changed.has('open') || changed.has('query') ||
-      changed.has('options') || changed.has('asyncRows') || changed.has('maxRender') ||
-      changed.has('value') || changed.has('strings') ||
-      changed.has('lang') || changed.has('size') || changed.has('filter') ||
-      changed.has('allowCreate') || changed.has('withUnknownOption') || changed.has('rowHtml') ||
-      changed.has('rowHtmlUnavailable') || changed.has('sourceLoading') || changed.has('sourceFailed') ||
-      changed.has('loading')
-    ) {
+    if (VISIBLE_OPTIONS_CAP_INPUTS.some((name) => changed.has(name))) {
       this.state.syncVisibleOptionsCap();
     }
     if (changed.has('open') && !this.openVetoed) {
@@ -665,10 +663,7 @@ export class ComboboxLifecycleController {
       this.validity.updateValidity();
       this.validity.syncValidatorAttributeObserver();
     }
-    this.host.toggleAttribute(
-      'data-invalid',
-      !this.validity.barredFromValidation && this.state.touched && !this.state.internals.validity.valid,
-    );
+    this.host.toggleAttribute('data-invalid', this.validity.showsInvalid);
     if (changed.has('activeIndex')) this.revealActiveRow();
   }
 
@@ -753,6 +748,16 @@ export class ComboboxLifecycleController {
     if (row) this.selectionActions.pickRow(row);
   };
 
+  private get mayBeOpen(): boolean {
+    return this.host.isConnected && !this.interactionBarred && this.meetsMinimumQuery(this.state.query);
+  }
+
+  /** Takes back an open state without a transition. */
+  private dropOpenState(): void {
+    this.rawOpen = false;
+    this.host.toggleAttribute('open', false);
+  }
+
   private announceOpenTransition(changed: PropertyValues): void {
     this.openVetoed = false;
     this.minimumQueryCloseUnpainted = false;
@@ -800,31 +805,23 @@ export class ComboboxLifecycleController {
     });
     if (vetoed) {
       this.openVetoed = true;
-      if (!opening && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
-        this.rawOpen = false;
-        this.host.toggleAttribute('open', false);
+      if (!opening && !this.mayBeOpen) {
+        this.dropOpenState();
         this.openVetoed = false;
       }
       return;
     }
     if (opening) {
-      if (
-        this.openGeneration !== generation ||
-        !this.host.isConnected ||
-        this.interactionBarred ||
-        !this.meetsMinimumQuery(this.state.query)
-      ) {
-        if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
-          this.rawOpen = false;
-          this.host.toggleAttribute('open', false);
+      if (this.openGeneration !== generation || !this.mayBeOpen) {
+        if (this.rawOpen && !this.mayBeOpen) {
+          this.dropOpenState();
         }
         this.openVetoed = true;
         this.listbox.abandonRequest('lr-after-show');
       }
     } else if (this.openGeneration !== generation) {
-      if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
-        this.rawOpen = false;
-        this.host.toggleAttribute('open', false);
+      if (this.rawOpen && !this.mayBeOpen) {
+        this.dropOpenState();
       } else if (this.rawOpen) {
         this.openVetoed = true;
         this.listbox.abandonRequest('lr-after-hide');

@@ -47,6 +47,10 @@ export interface LyraOptionEventMap {
 const PICKER_METADATA_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   'label', 'group', 'title', 'searchText', 'sub', 'dotColor', 'data',
 ]);
+/** Everything the owning picker reads from an option. */
+const OWNER_READ_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
+  ...PICKER_METADATA_PROPERTIES, 'value', 'disabled', 'defaultSelected',
+]);
 /** Source-label visibility walks are not budgeted. */
 const unboundedNodeWork = (): boolean => true;
 
@@ -393,23 +397,13 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   #observedDefaultLabel?: string;
   #cachedDefaultLabel?: string;
 
-  readonly #handlePointerEnter = (): void => {
-    this.#hasHover = true;
+  readonly #handlePointer = (event: Event): void => {
+    this.#hasHover = event.type === 'pointerenter';
     this.#syncOptionState();
   };
 
-  readonly #handlePointerLeave = (): void => {
-    this.#hasHover = false;
-    this.#syncOptionState();
-  };
-
-  readonly #handleFocusIn = (): void => {
-    this.#hasCurrent = true;
-    this.#syncOptionState();
-  };
-
-  readonly #handleFocusOut = (): void => {
-    this.#hasCurrent = false;
+  readonly #handleFocus = (event: Event): void => {
+    this.#hasCurrent = event.type === 'focusin';
     this.#syncOptionState();
   };
 
@@ -507,10 +501,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   #listen(): void {
-    this.addEventListener('pointerenter', this.#handlePointerEnter);
-    this.addEventListener('pointerleave', this.#handlePointerLeave);
-    this.addEventListener('focusin', this.#handleFocusIn);
-    this.addEventListener('focusout', this.#handleFocusOut);
+    this.addEventListener('pointerenter', this.#handlePointer);
+    this.addEventListener('pointerleave', this.#handlePointer);
+    this.addEventListener('focusin', this.#handleFocus);
+    this.addEventListener('focusout', this.#handleFocus);
     this.addEventListener('slotchange', this.#handleLabelSlotChange);
   }
 
@@ -563,10 +557,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     unregisterOptionAvailability(this, this.#availabilityBucket);
     this.#availabilityBucket = undefined;
     this.#leaveField();
-    this.removeEventListener('pointerenter', this.#handlePointerEnter);
-    this.removeEventListener('pointerleave', this.#handlePointerLeave);
-    this.removeEventListener('focusin', this.#handleFocusIn);
-    this.removeEventListener('focusout', this.#handleFocusOut);
+    this.removeEventListener('pointerenter', this.#handlePointer);
+    this.removeEventListener('pointerleave', this.#handlePointer);
+    this.removeEventListener('focusin', this.#handleFocus);
+    this.removeEventListener('focusout', this.#handleFocus);
     this.removeEventListener('slotchange', this.#handleLabelSlotChange);
     this.#cachedDefaultLabel = undefined;
     this.#observedDefaultLabel = undefined;
@@ -641,18 +635,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.#ownerRead = undefined;
     if (ownerRead && this.#pickerMetadata().every((value, index) => Object.is(value, ownerRead[index]))) return;
     // Echoing the owner’s selected state would trigger a redundant render.
-    if (
-      changed.has('value') ||
-      changed.has('disabled') ||
-      changed.has('group') ||
-      changed.has('title') ||
-      changed.has('searchText') ||
-      changed.has('sub') ||
-      changed.has('dotColor') ||
-      changed.has('label') ||
-      changed.has('defaultSelected') ||
-      changed.has('data')
-    ) {
+    if ([...changed.keys()].some((key) => OWNER_READ_PROPERTIES.has(key))) {
       this.emit('lr-option-change');
     }
   }

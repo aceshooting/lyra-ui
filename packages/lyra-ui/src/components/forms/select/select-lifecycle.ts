@@ -304,9 +304,7 @@ export class SelectLifecycleController {
     if (!this.host.isConnected || !this.host.open || !this.bind.listboxPositioned() || !this.bind.cleanup()) return;
     const listbox = this.host.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
     if (this.host.virtualize) {
-      const measured = measureVirtualListboxGeometry(listbox, this.virtualViewportHeight, this.virtualRowHeight);
-      this.virtualViewportHeight = measured.viewportHeight;
-      this.virtualRowHeight = measured.rowHeight;
+      this.measureVirtualRows(listbox);
     }
     const nextScroll = revealSelectActiveOption({
       listbox,
@@ -326,9 +324,26 @@ export class SelectLifecycleController {
     }
   }
 
-  positionListbox(): void {
+  private measureVirtualRows(listbox: HTMLElement | null): void {
+    const measured = measureVirtualListboxGeometry(listbox, this.virtualViewportHeight, this.virtualRowHeight);
+    this.virtualViewportHeight = measured.viewportHeight;
+    this.virtualRowHeight = measured.rowHeight;
+  }
+
+  private releasePlacement(): void {
     this.bind.cleanup()?.();
     this.bind.setCleanup(undefined);
+    this.positionedDirection = undefined;
+  }
+
+  private releaseOverlay(restoreFocus: boolean): void {
+    this.overlayHandle?.deactivate({ restoreFocus });
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+  }
+
+  positionListbox(): void {
+    this.releasePlacement();
     this.positionedDirection = this.bind.effectiveDirection();
     const anchor = this.host.renderRoot.querySelector('[part="trigger"]') as HTMLElement | null;
     const listbox = this.host.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null;
@@ -366,9 +381,7 @@ export class SelectLifecycleController {
     if (!this.host.virtualize) return;
     const listbox = event.currentTarget as HTMLElement | null;
     if (!listbox) return;
-    const measured = measureVirtualListboxGeometry(listbox, this.virtualViewportHeight, this.virtualRowHeight);
-    this.virtualViewportHeight = measured.viewportHeight;
-    this.virtualRowHeight = measured.rowHeight;
+    this.measureVirtualRows(listbox);
     const projection = this.sel.virtualProjection;
     const nextWindow = computeVirtualSelectWindow(
       projection.entries.length,
@@ -384,8 +397,7 @@ export class SelectLifecycleController {
   };
 
   activateListboxOverlay(): void {
-    this.bind.cleanup()?.();
-    this.bind.setCleanup(undefined);
+    this.releasePlacement();
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.restoreFocusOnClose = true;
     this.overlayHandle = activateNonmodalOverlay({
@@ -400,9 +412,7 @@ export class SelectLifecycleController {
   }
 
   teardownListboxOverlay(restoreFocus = this.restoreFocusOnClose): void {
-    this.bind.cleanup()?.();
-    this.bind.setCleanup(undefined);
-    this.positionedDirection = undefined;
+    this.releasePlacement();
     const active = deepActiveElementIn(this.host.ownerDocument);
     const shouldRestore =
       restoreFocus &&
@@ -410,9 +420,7 @@ export class SelectLifecycleController {
       !isLiveDisabled(this.host) &&
       active !== null &&
       composedContains(this.host, active);
-    this.overlayHandle?.deactivate({ restoreFocus: shouldRestore });
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
+    this.releaseOverlay(shouldRestore);
     this.restoreFocusOnClose = true;
   }
 
@@ -500,13 +508,9 @@ export class SelectLifecycleController {
     this.lastVirtualSliceKey = '';
     this.releaseExternalDescription();
     this.cancelTransition();
-    this.bind.cleanup()?.();
-    this.bind.setCleanup(undefined);
-    this.positionedDirection = undefined;
+    this.releasePlacement();
     this.sel.typeBuffer.clear();
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
+    this.releaseOverlay(false);
     this.host.open = false;
   }
 
@@ -515,13 +519,9 @@ export class SelectLifecycleController {
     this.cancelTransition();
     this.releaseExternalDescription();
     if (this.host.hasUpdated) this.syncExternalDescription();
-    this.bind.cleanup()?.();
-    this.bind.setCleanup(undefined);
-    this.positionedDirection = undefined;
+    this.releasePlacement();
     this.bind.setListboxPositioned(false);
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
+    this.releaseOverlay(false);
     this.sel.typeBuffer.clear();
     this.sel.unknownOptionCache.clear();
     this.host.requestUpdate();
