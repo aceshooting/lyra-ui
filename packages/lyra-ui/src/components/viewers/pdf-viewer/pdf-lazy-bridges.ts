@@ -343,7 +343,7 @@ export class PdfSearchBridge {
       callback = (element) => {
         if (!element) {
           this.#layers.delete(pageNumber);
-          this.#layerRefs.delete(pageNumber);
+          if (this.#layerRefs.get(pageNumber) === callback) this.#layerRefs.delete(pageNumber);
           this.#search?.highlightLayerRef(pageNumber)(undefined);
           return;
         }

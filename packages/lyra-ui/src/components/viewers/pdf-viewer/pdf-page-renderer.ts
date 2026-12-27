@@ -588,7 +588,8 @@ export class PdfPageRenderer {
           }
           this.layers.releaseHighlights(pageNumber);
           this.hooks.releaseAnnotations(pageNumber);
-          this.#pageCanvasRefs.delete(pageNumber);
+          // After a release the page may already have a newer callback, which must stay.
+          if (this.#pageCanvasRefs.get(pageNumber) === callback) this.#pageCanvasRefs.delete(pageNumber);
           return;
         }
         this.pages.canvases.set(pageNumber, element as HTMLCanvasElement);
@@ -610,7 +611,7 @@ export class PdfPageRenderer {
           this.#textLayers.delete(pageNumber);
           this.pages.ready.delete(pageNumber);
           this.layers.releaseHighlights(pageNumber);
-          this.#textRefs.delete(pageNumber);
+          if (this.#textRefs.get(pageNumber) === callback) this.#textRefs.delete(pageNumber);
           return;
         }
         this.pages.layers.set(pageNumber, element as HTMLElement);

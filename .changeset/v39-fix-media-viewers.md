@@ -56,3 +56,4 @@
 - `lr-map`: a camera session is not opened or continued while an accepted camera command still waits for its turn.
 - `lr-map`: camera commands keep their order when a listener of a running command completes the update of the map itself.
 - `lr-docx-viewer`: when anchor jumps, searches and search steps overlap, the one started last decides the place, however long the text code takes to load.
+- `lr-pdf-viewer`: a viewer with annotations or forms no longer freezes the browser tab when it is moved in the document while its pages are shown.

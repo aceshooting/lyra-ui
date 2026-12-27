@@ -584,4 +584,31 @@ describe('lr-pdf-viewer hardening', () => {
     expect(activeMarks(), 'after resolving highlights').to.be.greaterThan(0);
     expect(total()).to.be.at.most(200);
   });
+
+  it('draws each page once more, not without end, when its rows outlive a release of the document', async () => {
+    let drawn = 0;
+    let limit = Infinity;
+    const doc = fakeDocument();
+    const getPage = (number: number) => {
+      const page = doc.page(number);
+      return Promise.resolve({ ...page, getViewport: (options?: { scale?: number }) => {
+        // Ends the cycle that this test is about, which would never let the page go on.
+        if (++drawn > limit) throw new Error('drawn too often');
+        return page.getViewport(options);
+      } });
+    };
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate .annotations=${sample}></lr-pdf-viewer>`);
+    await open(el, { ...doc, getPage });
+    await waitUntil(() => rows(el).querySelector('[part~="annotation-layer"]'), 'annotation layer');
+    await twoFrames();
+    drawn = 0;
+    limit = 200;
+    // What a move into another document does while the list still shows the old rows.
+    (el as unknown as { renderer: { releasePages(): void } }).renderer.releasePages();
+    (el.shadowRoot!.querySelector('lr-virtual-list') as unknown as { requestUpdate(name: string): void }).requestUpdate('renderItem');
+    await twoFrames();
+    await twoFrames();
+    expect(drawn).to.be.within(1, 20);
+    expect(internals(el).pageCanvases.size).to.equal(2);
+  });
 });

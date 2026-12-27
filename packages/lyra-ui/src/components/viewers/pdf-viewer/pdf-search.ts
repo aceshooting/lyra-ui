@@ -731,7 +731,7 @@ export class PdfSearch {
         if (!element) {
           this.#layers.delete(pageNumber);
           this.highlights.delete(pageNumber);
-          this.#layerRefs.delete(pageNumber);
+          if (this.#layerRefs.get(pageNumber) === callback) this.#layerRefs.delete(pageNumber);
           return;
         }
         const layer = element as LyraHighlightLayer;
