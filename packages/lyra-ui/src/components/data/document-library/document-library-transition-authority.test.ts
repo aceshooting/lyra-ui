@@ -147,7 +147,7 @@ describe('lr-document-library filter events', () => {
         tags: { total: 1, values: [{ key: 'ops', label: 'Operations' }], unavailableSelected: [] } }),
       lookup: async () => [], locate: async () => null };
     const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library
-      .searchTerm=${undefined as unknown as string} .dataSource=${counted}></lr-document-library>`);
+      .query=${undefined as unknown as string} .dataSource=${counted}></lr-document-library>`);
     await waitUntil(() => table(el).rows[0]?.id === 'first');
     await el.updateComplete;
     const combobox = el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')!;

@@ -763,6 +763,20 @@
       "rationale": "Components with a close action share the name without-close."
     },
     {
+      "tag": "lr-document-library",
+      "kind": "property",
+      "name": "searchTerm",
+      "attribute": "search-term",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
+    },
+    {
       "tag": "lr-document-viewer",
       "kind": "property",
       "name": "suppressDownload",
@@ -876,6 +890,20 @@
     {
       "tag": "lr-flame-graph",
       "kind": "property",
+      "name": "search",
+      "attribute": "search",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
+    },
+    {
+      "tag": "lr-flame-graph",
+      "kind": "property",
       "name": "showTable",
       "attribute": "show-table",
       "since": "unreleased",
@@ -969,6 +997,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+    },
+    {
+      "tag": "lr-log-viewer",
+      "kind": "property",
+      "name": "search",
+      "attribute": "search",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-log-viewer",
@@ -50396,7 +50438,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "d912e5125cfa0a49870eca1a82a84582ab85c13ef6eb7c651dc2eb12a1c7d769",
+      "manifestSha256": "be2b09a5df086045a7a12fcd61122136e06f462b357403aaec15e9ff152883c2",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

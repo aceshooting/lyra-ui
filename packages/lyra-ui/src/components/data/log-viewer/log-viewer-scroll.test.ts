@@ -157,7 +157,7 @@ describe('<lr-log-viewer> measured rows', () => {
     await settled(el);
     expect([isShown(el, 'Entry 0'), viewportOf(el).scrollTop]).to.deep.equal([true, 0]);
 
-    el.search = '9 ';
+    el.query = '9 ';
     await settled(el);
     for (let step = 0; step < 12; step += 1) el.shadowRoot!.querySelector<HTMLElement>('[part="next-match"]')!.click();
     await settled(el);

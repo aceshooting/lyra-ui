@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom`; `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
-- **Themeable via** 19 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `toolbar`: `--lr-knowledge-graph-explorer-toolbar-bg`, `--lr-knowledge-graph-explorer-toolbar-border`, `--lr-knowledge-graph-explorer-toolbar-padding`, `--lr-knowledge-graph-explorer-toolbar-radius`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -299,7 +299,8 @@ one tab stop moved with ArrowUp/ArrowDown/Home/End, while the announced count co
 shown/total notice when more than 50 nodes match), `input-limit` (outer node/edge admission notice),
 `details-limit` (a localized shown/total notice when `entityDetails` is too large to keep), `pinned` (only while
 `pinnedNodeIds` is non-empty), `pinned-heading`, `graph` (the composed `lr-graph`), `path` (only
-while `path` is non-empty), `detail-popover`, `detail-card` (a localized message in its place when its code cannot load; the next node tries again).
+while `path` is non-empty), `detail-popover`, `detail-card` (a localized message in its place when its code cannot load; the next node tries again),
+`load-error` (a localized, announced message when the code of the details popover cannot load; the next activation tries again).
 Source-mode parts: `source-status` (filter error or all-types-hidden feedback) and `source-clear`
 (the action that clears hidden types). `detail-neighbors` is the details neighborhood;
 its provider binding is active only while source-mode details are open.

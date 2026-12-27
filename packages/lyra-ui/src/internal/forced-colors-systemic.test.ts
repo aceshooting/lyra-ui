@@ -361,7 +361,7 @@ describe('systemic forced-colors contrast, descendant reset, and disabled exclus
           ${probeMarkup}
           <lr-log-viewer
             id="lv"
-            search="Boot"
+            query="Boot"
             .entries=${[{ level: 'info', message: 'Boot completed', fields: { pid: 42 } }]}
           ></lr-log-viewer>
           <lr-log-viewer id="lv-empty" .entries=${[]}></lr-log-viewer>

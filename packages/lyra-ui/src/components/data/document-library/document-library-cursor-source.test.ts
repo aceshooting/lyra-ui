@@ -356,7 +356,7 @@ it('keeps one physical query and only the latest pending search while a revoked 
     await waitUntil(() => provider.requests.length === 2);
     expect(await element.nextCursorPage()).to.equal(false);
     control(element, 'cursor-next').click();
-    for (let index = 0; index < 20; index++) element.searchTerm = `search-${index}`;
+    for (let index = 0; index < 20; index++) element.query = `search-${index}`;
     expect(provider.requests[1]!.signal.aborted).to.equal(true);
     await settle(element);
     expect(canceled).to.equal(false);
@@ -388,7 +388,7 @@ for (const changed of ['query', 'scope', 'revision', 'source', 'locale'] as cons
       const pending = element.nextCursorPage();
       await waitUntil(() => provider.requests.length === 2);
       firstName = 'current';
-      if (changed === 'query') element.searchTerm = 'new search';
+      if (changed === 'query') element.query = 'new search';
       if (changed === 'scope') {
         Object.assign(provider.source, { scope: 'documents-b' });
         element.cursorSource = provider.source;
@@ -440,7 +440,7 @@ it('emits an immutable query notification without matchCount and forwards comple
   expect(Object.isFrozen(changes[0]!.tags)).to.equal(true);
   expect(Object.hasOwn(changes[0]!, 'matchCount')).to.equal(false);
   expect(counts).to.equal(0);
-  element.searchTerm = 'controlled';
+  element.query = 'controlled';
   await ready(element, 'z');
   expect(changes.length).to.equal(1);
 });

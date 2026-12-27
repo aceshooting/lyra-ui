@@ -4,6 +4,7 @@ import { captureDeprecationWarnings } from '../../../test/expected-deprecations.
 import '../lr-bar-list.js';
 import '../lr-calendar.js';
 import '../lr-data-grid.js';
+import '../lr-document-library.js';
 import '../lr-env-list.js';
 import '../lr-flame-graph.js';
 import '../lr-log-viewer.js';
@@ -22,10 +23,14 @@ interface Renamed {
   readonly oldValues: readonly [unknown, unknown];
   /** Attribute text that turns the second state on, new and old. */
   readonly text: readonly [string, string];
+  /** What removing the old attribute leaves, where a plain string property reads `null` instead of its default. */
+  readonly removed?: null;
 }
 
 const same = { values: [false, true], oldValues: [false, true], text: ['', ''] } as const;
 const inverted = { values: [false, true], oldValues: [true, false], text: ['', 'false'] } as const;
+
+const searchText = { values: ['', 'abc'], oldValues: ['', 'abc'], text: ['abc', 'abc'], removed: null } as const;
 
 const renamed: readonly Renamed[] = [
   {
@@ -33,8 +38,11 @@ const renamed: readonly Renamed[] = [
     values: ['', 'a'], oldValues: ['', 'a'], text: ['a', 'a'],
   },
   { tag: 'lr-calendar', old: 'showWeekNumbers', oldAttribute: 'show-week-numbers', current: 'withWeekNumbers', attribute: 'with-week-numbers', ...same },
+  { tag: 'lr-document-library', old: 'searchTerm', oldAttribute: 'search-term', current: 'query', attribute: 'query', ...searchText },
   { tag: 'lr-env-list', old: 'withoutCopyButton', oldAttribute: 'without-copy-button', current: 'withoutCopy', attribute: 'without-copy', ...same },
   { tag: 'lr-flame-graph', old: 'showTable', oldAttribute: 'show-table', current: 'withDataTable', attribute: 'with-data-table', ...same },
+  { tag: 'lr-flame-graph', old: 'search', oldAttribute: 'search', current: 'query', attribute: 'query', ...searchText },
+  { tag: 'lr-log-viewer', old: 'search', oldAttribute: 'search', current: 'query', attribute: 'query', ...searchText },
   { tag: 'lr-log-viewer', old: 'showSources', oldAttribute: 'show-sources', current: 'withoutSources', attribute: 'without-sources', ...inverted },
   { tag: 'lr-log-viewer', old: 'showTimestamps', oldAttribute: 'show-timestamps', current: 'withoutTimestamps', attribute: 'without-timestamps', ...inverted },
   { tag: 'lr-table', old: 'groupHeaders', oldAttribute: 'group-headers', current: 'withoutGroupHeaders', attribute: 'without-group-headers', ...inverted },
@@ -45,7 +53,7 @@ const renamed: readonly Renamed[] = [
 
 const read = (el: LyraElement, name: string): unknown => Reflect.get(el, name);
 
-for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text } of renamed) {
+for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text, removed } of renamed) {
   describe(`${tag} ${current}`, () => {
     const usage = [{ tag, kind: 'property', name: old }] as const;
     const mount = (attributes = '') => fixture<LyraElement>(`<${tag} aria-label="Renamed" ${attributes}></${tag}>`);
@@ -83,7 +91,7 @@ for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text
         expect(read(el, current)).to.equal(values[1]);
         el.removeAttribute(oldAttribute);
         await el.updateComplete;
-        expect(read(el, current)).to.equal(values[0]);
+        expect(read(el, current)).to.equal(removed === null ? null : values[0]);
       });
       expect(warnings.length).to.equal(1);
       expect(warnings[0]!.message).to.contain(attribute);

@@ -13,6 +13,7 @@ import { property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { createRetryForwarder } from '../../../internal/retry-forwarder.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -219,6 +220,9 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, missingNoticeStyles, styles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { searchTerm: 'query' };
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-filter-change',
@@ -532,6 +536,9 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   /** Controlled search query applied to document names, owners, and tags. Removing the
    * attribute clears filtering while retaining the native null property readback. */
+  @property() query = '';
+
+  /** Former name of `query`. @deprecated Use `query`. */
   @property({ attribute: 'search-term' }) searchTerm = '';
 
   /** Shows the library's loading state. */
@@ -652,14 +659,14 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
       this.cursor &&
       !(this.cursor.sortBatch && (args[0] === 'sortKey' || args[0] === 'sortDir')) &&
       (args[0] === undefined ||
-        ['cursorSource', 'dataSource', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter', 'locale', 'lang', 'loading', 'error'].includes(String(args[0])))
+        ['cursorSource', 'dataSource', 'sourcePageSize', 'query', 'tagFilter', 'sortKey', 'sortDir', 'filter', 'locale', 'lang', 'loading', 'error'].includes(String(args[0])))
     ) {
       this.cursor.sync();
     }
     if (
       this.pageSource &&
       (args[0] === undefined ||
-        ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0])))
+        ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'query', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0])))
     ) {
       this.pageSource.sync();
     }
@@ -720,7 +727,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private emitFilterChange(): void {
     if (this.cursorMode) {
-      this.emit('lr-query-change', Object.freeze({ query: this.searchTerm ?? '', searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]) }));
+      this.emit('lr-query-change', Object.freeze({ query: this.query ?? '', searchTerm: this.query ?? '', tags: Object.freeze([...this.tagFilter]) }));
       return;
     }
     if (this.sourceMode) { this.pageSource.filterEvent = true; return; }
@@ -734,7 +741,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     );
     this.emit(
       'lr-filter-change',
-      Object.freeze({ query: this.searchTerm ?? '', searchTerm: this.searchTerm ?? '', tags, matchCount }),
+      Object.freeze({ query: this.query ?? '', searchTerm: this.query ?? '', tags, matchCount }),
     );
   }
 
@@ -742,7 +749,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     event.stopPropagation();
     const value = event.detail?.value;
     if (event.target !== event.currentTarget || typeof value !== 'string') return;
-    this.searchTerm = value;
+    this.query = value;
     if (this.cursorMode) this.cursor.announceTransition = true;
     this.emitFilterChange();
   };
@@ -892,7 +899,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     const facetTotal = this.sourceMode ? this.pageSource.result?.tags?.total ?? 0 : tags.length;
     const emptyHeading = this.cursorMode && !(this.cursor.pages.state.initial && this.cursorNavigation.atEnd)
       ? this.localize(this.cursorNavigation.atEnd ? 'documentLibraryCursorEnd' : 'documentLibraryCursorEmptyBatch')
-      : (this.providerMode ? !this.searchTerm && this.tagFilter.length === 0 : this._documents.length === 0)
+      : (this.providerMode ? !this.query && this.tagFilter.length === 0 : this._documents.length === 0)
         ? this.localize('documentLibraryEmptyHeading')
         : this.localize('documentLibraryNoMatchesHeading');
 
@@ -908,7 +915,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             part="search"
             type="search"
             .size=${this.size ?? 'm'}
-            .value=${live(this.searchTerm ?? '')}
+            .value=${live(this.query ?? '')}
             placeholder=${this.localize('documentLibrarySearchPlaceholder')}
             aria-label=${this.localize('documentLibrarySearchPlaceholder')}
             @input=${this.stopOwnedEvent}

@@ -10,25 +10,25 @@ function nameButtons(element: LyraDocumentLibrary): HTMLButtonElement[] {
   return [...element.shadowRoot!.querySelector('lr-table')!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="document-name"]')];
 }
 
-it('removes search-term as absence in the composed table without changing null readback', async () => {
-  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library search-term="Alpha" .documents=${documents}></lr-document-library>`);
+it('treats a removed query attribute as absence in the composed table without changing null readback', async () => {
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library query="Alpha" .documents=${documents}></lr-document-library>`);
   expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Alpha']);
-  element.removeAttribute('search-term');
+  element.removeAttribute('query');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 2);
-  expect(element.searchTerm as unknown).to.equal(null);
+  expect(element.query as unknown).to.equal(null);
   const opened: string[] = [];
   element.addEventListener('lr-open', (event) => opened.push((event as CustomEvent<{ documentId: string }>).detail.documentId));
   nameButtons(element)[1]!.click();
   expect(opened).to.deep.equal(['beta']);
-  element.setAttribute('search-term', 'Beta');
+  element.setAttribute('query', 'Beta');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 1);
   expect(nameButtons(element)[0]!.textContent!.trim()).to.equal('Beta');
-  element.setAttribute('search-term', '');
+  element.setAttribute('query', '');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 2);
-  expect(element.searchTerm).to.equal('');
+  expect(element.query).to.equal('');
 });
 
 it('retains own undefined tags like omission through projection, rows, selection and open events', async () => {
@@ -96,7 +96,7 @@ it('reuses the selection set and tag list across renders until their inputs are 
   );
   const selected = Reflect.get(element, 'selectedIdSet');
   const tags = Reflect.get(element, 'allTags');
-  element.searchTerm = 'a';
+  element.query = 'a';
   await element.updateComplete;
   expect(Reflect.get(element, 'selectedIdSet') === selected).to.equal(true);
   expect(Reflect.get(element, 'allTags') === tags).to.equal(true);
@@ -131,10 +131,10 @@ it('snapshots only string ids and bounds the positions it inspects', async () =>
 
 it('sorts only by documented keys and reports a cleared search term as empty text', async () => {
   const tagged: LibraryDocument[] = [{ id: 'z', name: 'Zed', tags: ['alpha'] }, { id: 'a', name: 'Ann', tags: ['kappa'] }];
-  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library sort-key="tags" search-term="e" .documents=${tagged}></lr-document-library>`);
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library sort-key="tags" query="e" .documents=${tagged}></lr-document-library>`);
   expect(element.sortKey).to.equal('name');
   await waitUntil(() => nameButtons(element).length === 1);
-  element.removeAttribute('search-term');
+  element.removeAttribute('query');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 2);
   expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Ann', 'Zed']);
@@ -164,7 +164,7 @@ it('withdraws pointer affordances from blocked source controls', async () => {
   };
   const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider} .selectedDocumentIds=${['d0']}></lr-document-library>`);
   await waitUntil(() => nameButtons(element).length === 1 && !nameButtons(element)[0]!.disabled, 'the source page never rendered');
-  element.searchTerm = 'Doc';
+  element.query = 'Doc';
   const clear = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-selection"]');
   await waitUntil(() => clear()?.disabled === true, 'a pending query never blocked the selection bar');
   expect(getComputedStyle(clear()!).cursor).to.equal('not-allowed');

@@ -161,7 +161,9 @@ also apply. The flat source rows own logical treeitem semantics.
   viewer scrolls internally past this height instead of growing the page. Source mode otherwise
   uses `--lr-json-viewer-max-height`, then a `var(--lr-size-20rem)` height ceiling. Values that do not parse
   as CSS `max-height`, contain declaration breaks, or contain `url()` are ignored, leaving
-  `--lr-json-viewer-max-height` in control
+  `--lr-json-viewer-max-height` in control. With more than 200 visible rows, only the rows near the
+  visible area are mounted while the viewer has a bounded height or sits in a scrolling container.
+  When the page itself scrolls, every row is mounted, so set a `max-height` for large data
 - `layout: 'auto' | 'inline' | 'stacked' = 'auto'` (type `LyraJsonViewerLayout`) — how a scalar row places
   its key and value. `'auto'` keeps them side by side while the viewer's own inline size is at
   least 30rem and stacks them below that, through a container query on the viewer's allocation

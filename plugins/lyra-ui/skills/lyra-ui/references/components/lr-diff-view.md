@@ -56,6 +56,9 @@ over each rendered line's own text, one match per line ordered by that same op i
   `lr-terminal`, `lr-log-viewer`) where copy is on by default and opts out via `without-copy`.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set, the
   view scrolls internally past this height instead of growing the page. Invalid values are ignored.
+  With more than 200 lines, only the lines near the visible area are mounted while the view has a
+  bounded height or sits in a scrolling container. When the page itself scrolls, every line is
+  mounted, so set a `max-height` for large diffs.
 - `layout: 'unified' | 'split' = 'unified'` (reflected) — `'unified'` (the default) renders a single interleaved `<pre>`; `'split'` renders two side-by-side `[part="side"]` columns derived from
   the same diff alignment. Unsupported attributes and untyped property writes normalize to
   reflected `unified`.

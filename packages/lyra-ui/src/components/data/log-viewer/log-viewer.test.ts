@@ -211,7 +211,7 @@ describe('<lr-log-viewer>', () => {
     // Appending a match while search previously had zero matches and buffer has spare room activates match 1.
     el.levels = [];
     el.maxEntries = 20;
-    el.search = 'fresh-hit';
+    el.query = 'fresh-hit';
     await elementUpdated(el);
     expect(el.shadowRoot!.querySelector('[part="match-count"]')?.textContent?.trim()).to.equal('No matches');
     el.append({ level: 'info', message: 'fresh-hit-1' });
@@ -219,7 +219,7 @@ describe('<lr-log-viewer>', () => {
     expect(el.shadowRoot!.querySelector('[part="match-count"]')?.textContent?.trim()).to.equal('Match 1 of 1');
 
     // Evicting while selectedIndex/activeMatchIndex are near the end clamps pointers cleanly.
-    el.search = 'evict-me';
+    el.query = 'evict-me';
     el.maxEntries = 3;
     el.entries = [
       { level: 'info', message: 'evict-me 1' },
@@ -319,7 +319,7 @@ describe('<lr-log-viewer>', () => {
     const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
     clearBtn.click();
     await elementUpdated(el);
-    expect(el.search).to.equal('');
+    expect(el.query).to.equal('');
     expect(el.shadowRoot!.querySelector('[part="regex-warning"]') === null).to.equal(true);
     expect(el.shadowRoot!.querySelectorAll('[part~="entry"]').length).to.equal(8);
   });
@@ -481,7 +481,7 @@ describe('<lr-log-viewer>', () => {
     const el = await fixture<LyraLogViewer>(html`
       <lr-log-viewer
         .entries=${BASE_ENTRIES}
-        search="zzzz-nomatch"
+        query="zzzz-nomatch"
         .strings=${{
           logViewerEmpty: 'Rien ici',
           logViewerNoMatches: 'Aucune ligne correspondante',
@@ -521,14 +521,14 @@ describe('<lr-log-viewer>', () => {
       el.shadowRoot!.querySelector('[part="regex-warning"]') !== null, el.shadowRoot!.querySelectorAll('[part~="message"]').length];
     try {
       const entries = Array.from({ length: 50 }, (_, index) => ({ message: index === 40 ? 'slow+ text' : `slow ${index}` }));
-      const el = await fixture<LyraLogViewer>(html`<lr-log-viewer regex search="slow+" .entries=${entries}></lr-log-viewer>`);
+      const el = await fixture<LyraLogViewer>(html`<lr-log-viewer regex query="slow+" .entries=${entries}></lr-log-viewer>`);
       expect(tests, 'lines tested before the search gave up').to.be.at.most(3);
       expect(shown(el)).to.deep.equal([true, 1]);
 
-      el.search = 'slow';
+      el.query = 'slow';
       await el.updateComplete;
       expect(shown(el)[0]).to.equal(false);
-      el.search = 'slow+';
+      el.query = 'slow+';
       el.entries = [];
       await el.updateComplete;
       tests = 0;

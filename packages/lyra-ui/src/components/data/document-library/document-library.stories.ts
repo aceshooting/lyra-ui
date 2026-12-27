@@ -11,7 +11,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "A bounded searchable document inventory with unique nonempty first-wins document ids, controlled searchTerm, canonical sort request/commit events, and detached clone-owned readonly collections (including Date values). Documents, nested tags, selected ids, and tag filters are synchronously capped at 10,000 entries; reassign each collection after changing it. Selection/open events expose documentIds/documentId, and the view is built on lr-table, lr-chip-group, lr-input, lr-combobox, and lr-file-icon.",
+          "A bounded searchable document inventory with unique nonempty first-wins document ids, a controlled query, canonical sort request/commit events, and detached clone-owned readonly collections (including Date values). Documents, nested tags, selected ids, and tag filters are synchronously capped at 10,000 entries; reassign each collection after changing it. Selection/open events expose documentIds/documentId, and the view is built on lr-table, lr-chip-group, lr-input, lr-combobox, and lr-file-icon.",
       },
     },
   },
@@ -86,7 +86,7 @@ export const ControlledSearchAndSort: Story = {
     docs: {
       description: {
         story:
-          "The public search-term/sort-key/sort-dir axes drive the initial view. Header activation emits a cancelable lr-sort-request followed by a committed lr-sort carrying the same sortKey/sortDir vocabulary.",
+          "The public query/sort-key/sort-dir axes drive the initial view. Header activation emits a cancelable lr-sort-request followed by a committed lr-sort carrying the same sortKey/sortDir vocabulary.",
       },
     },
   },
@@ -99,7 +99,7 @@ export const ControlledSearchAndSort: Story = {
       <div style="display:grid;gap:var(--lr-space-s)">
         <lr-document-library
           .documents=${documents}
-          search-term="ops"
+          query="ops"
           sort-key="updatedAt"
           sort-dir="desc"
           @lr-sort-request=${report}
@@ -187,7 +187,7 @@ export const OptionalTagsAndSearchRemoval: Story = {
   render: () => html`
     <div>
       <button type="button" @click=${(event: Event) => (event.currentTarget as HTMLElement).parentElement!.querySelector('lr-document-library')!.removeAttribute('search-term')}>Clear search attribute</button>
-      <lr-document-library search-term="Alpha" .documents=${[
+      <lr-document-library query="Alpha" .documents=${[
         { id: 'alpha', name: 'Alpha', tags: undefined },
         { id: 'beta', name: 'Beta' },
       ]}></lr-document-library>

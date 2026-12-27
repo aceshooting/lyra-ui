@@ -52,13 +52,13 @@ describe('<lr-log-viewer> controls that can be left out', () => {
 
   it('leaves out the toolbar without taking "/" or clearing a search the application set', async () => {
     const el = await fixture<LyraLogViewer>(html`
-      <lr-log-viewer without-toolbar search="ed" .entries=${ENTRIES}></lr-log-viewer>
+      <lr-log-viewer without-toolbar query="ed" .entries=${ENTRIES}></lr-log-viewer>
     `);
     expect(has(el, 'toolbar', 'search-input', 'export-button', 'copy-button')).to.deep.equal([false, false, false, true]);
     const row = part(el, 'row')!;
     expect(key(row, '/'), 'not consumed').to.equal(true);
     key(row, 'Escape');
-    expect(el.search).to.equal('ed');
+    expect(el.query).to.equal('ed');
     await expect(el).to.be.accessible();
   });
 });

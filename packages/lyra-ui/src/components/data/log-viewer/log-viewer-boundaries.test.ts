@@ -87,12 +87,12 @@ describe('<lr-log-viewer> boundary paths and deprecated aliases', () => {
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="row"]')];
     rows[2]!.click();
     await elementUpdated(el);
-    el.search = 'First';
+    el.query = 'First';
     await elementUpdated(el);
     expect(el.shadowRoot!.querySelectorAll('[part~="row-selected"]').length).to.equal(1);
 
     // Non-string search falls back to empty string.
-    el.search = null as unknown as string;
+    el.query = null as unknown as string;
     await elementUpdated(el);
     expect(el.shadowRoot!.querySelectorAll('[part~="row"]').length).to.equal(3);
 

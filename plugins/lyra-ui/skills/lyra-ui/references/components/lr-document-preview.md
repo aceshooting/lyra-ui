@@ -183,7 +183,7 @@ every other element that read them. The tone-specific resting border and hover t
 `--lr-document-preview-highlight-accent-color`, `--lr-document-preview-highlight-success-color`,
 `--lr-document-preview-highlight-warning-color`, `--lr-document-preview-highlight-danger-color`,
 and `--lr-document-preview-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger color tokens, and to `--lr-color-neutral` for
+brand/success/warning/danger color tokens, and to `--lr-color-neutral-border-normal` for
 neutral). `--lr-document-preview-download-link-hover-bg`
 defaults to `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner)
 var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` uses the same mix with

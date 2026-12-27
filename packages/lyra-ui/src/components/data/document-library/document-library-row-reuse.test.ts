@@ -12,7 +12,7 @@ const documents: LibraryDocument[] = Array.from({ length: 40 }, (_, index) => ({
 }));
 
 async function library(): Promise<{ el: LyraDocumentLibrary; settle(): Promise<void>; rows(): HTMLElement[] }> {
-  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library search-term="ada" .documents=${documents}></lr-document-library>`);
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library query="ada" .documents=${documents}></lr-document-library>`);
   const table = el.shadowRoot!.querySelector<LyraTable>('lr-table')!;
   const settle = async (): Promise<void> => { await el.updateComplete; await table.updateComplete; };
   await settle();
@@ -25,7 +25,7 @@ it('shows a new page of documents in the row DOM of the page it replaces', async
   const { el, settle, rows } = await library();
   const before = rows();
   expect(before.length).to.equal(20);
-  el.searchTerm = 'lin';
+  el.query = 'lin';
   await settle();
   const after = rows();
   expect(after.length).to.equal(20);
@@ -58,7 +58,7 @@ it('hands over neither a focused row nor a row in another selected state', async
   await settle();
   const [focused, selected] = rows();
   focused!.focus();
-  el.searchTerm = 'lin';
+  el.query = 'lin';
   await settle();
   const after = rows();
   expect(after.length).to.equal(20);
@@ -66,7 +66,7 @@ it('hands over neither a focused row nor a row in another selected state', async
   expect(after.includes(selected!)).to.equal(false);
   expect(after.every((row) => row.getAttribute('aria-selected') === 'false')).to.equal(true);
   el.selectedDocumentIds = ['d1', 'd20'];
-  el.searchTerm = 'ada';
+  el.query = 'ada';
   await settle();
   expect(rows().map((row) => row.getAttribute('aria-selected')).indexOf('true')).to.equal(1);
 });

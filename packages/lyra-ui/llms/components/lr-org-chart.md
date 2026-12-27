@@ -70,6 +70,7 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
   statusLabel, or id; highlights matches, dims non-matches, and temporarily reveals ancestors of
   matched nodes. A branch closed while the query is active stays closed until the query changes.
 - `collapsedKeys: readonly string[] = []` (`attribute: false`) — currently collapsed branch ids.
+  Writing the same keys back keeps a branch closed that the reader closed during a search.
 - `defaultExpandedDepth?: number` (attribute `default-expanded-depth`) — collapses branches at or
   deeper than this depth on initial load when `collapsedKeys` is not explicitly set.
 - `zoom: number = 1` (reflected) — active zoom multiplier clamped to `[minZoom, maxZoom]`.

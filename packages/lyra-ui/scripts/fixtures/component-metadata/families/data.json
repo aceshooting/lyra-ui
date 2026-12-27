@@ -127,6 +127,20 @@
       "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
+      "tag": "lr-document-library",
+      "kind": "property",
+      "name": "searchTerm",
+      "attribute": "search-term",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
+    },
+    {
       "tag": "lr-env-list",
       "kind": "property",
       "name": "withoutCopyButton",
@@ -139,6 +153,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Components with a copy action share the name without-copy."
+    },
+    {
+      "tag": "lr-flame-graph",
+      "kind": "property",
+      "name": "search",
+      "attribute": "search",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-flame-graph",
@@ -181,6 +209,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-log-viewer",
+      "kind": "property",
+      "name": "search",
+      "attribute": "search",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-log-viewer",

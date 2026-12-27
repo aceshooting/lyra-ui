@@ -2160,6 +2160,56 @@
     ]
   },
   {
+    "entry": "renames lr-document-library attribute search-term",
+    "syntax": "html",
+    "input": "<lr-document-library search-term=\"abc\"></lr-document-library>",
+    "expected": "<lr-document-library query=\"abc\"></lr-document-library>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-document-library property searchTerm",
+    "syntax": "lit",
+    "input": "html`<lr-document-library .searchTerm=${this.q}></lr-document-library>`;",
+    "expected": "html`<lr-document-library .query=${this.q}></lr-document-library>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-flame-graph attribute search",
+    "syntax": "html",
+    "input": "<lr-flame-graph search=\"abc\"></lr-flame-graph>",
+    "expected": "<lr-flame-graph query=\"abc\"></lr-flame-graph>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-flame-graph property search",
+    "syntax": "lit",
+    "input": "html`<lr-flame-graph .search=${this.q}></lr-flame-graph>`;",
+    "expected": "html`<lr-flame-graph .query=${this.q}></lr-flame-graph>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-log-viewer attribute search",
+    "syntax": "html",
+    "input": "<lr-log-viewer search=\"abc\"></lr-log-viewer>",
+    "expected": "<lr-log-viewer query=\"abc\"></lr-log-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-log-viewer property search",
+    "syntax": "lit",
+    "input": "html`<lr-log-viewer .search=${this.q}></lr-log-viewer>`;",
+    "expected": "html`<lr-log-viewer .query=${this.q}></lr-log-viewer>`;",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-log-viewer lr-filter-change",
+    "syntax": "lit",
+    "input": "html`<lr-log-viewer @lr-filter-change=${this.onChange}></lr-log-viewer>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-filter-change"
+    ]
+  },
+  {
     "entry": "renames lr-table attribute filter-text",
     "syntax": "html",
     "input": "<lr-table filter-text=\"abc\"></lr-table>",

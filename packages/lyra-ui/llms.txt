@@ -34,7 +34,7 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
 - For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
   and [notebooks](./llms/components/lr-notebook-viewer.md).
-- For v39, run `npx lyra-ui-migrate --origin=lyra-v38` and read the
+- For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check src` and read the
   [v38→v39 migration guide](./llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38).
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
 - [Data, preparation and AI contracts](./llms/shared/data-and-ai-contracts.md) covers collection

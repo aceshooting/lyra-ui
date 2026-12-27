@@ -2049,6 +2049,8 @@ hydration compares template strings.
 | `<lr-diagram-viewer>` | property | `showToolbar` | `withoutToolbar` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-dialog>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
 | `<lr-dialog>` | property | `withoutCloseButton` | `withoutClose` | Rewritten where the component is proven |
+| `<lr-document-library>` | attribute | `search-term` | `query` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-document-library>` | property | `searchTerm` | `query` | Rewritten where the component is proven |
 | `<lr-document-viewer>` | attribute | `suppress-download` | `without-download` | Rewritten where the component is proven |
 | `<lr-document-viewer>` | property | `suppressDownload` | `withoutDownload` | Rewritten where the component is proven |
 | `<lr-drawer>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
@@ -2063,7 +2065,9 @@ hydration compares template strings.
 | `<lr-entity-dossier>` | property | `withoutFocusButton` | `withoutFocus` | Rewritten where the component is proven |
 | `<lr-env-list>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
 | `<lr-env-list>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-flame-graph>` | attribute | `search` | `query` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-flame-graph>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
+| `<lr-flame-graph>` | property | `search` | `query` | Rewritten where the component is proven |
 | `<lr-flame-graph>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
 | `<lr-gantt>` | attribute | `selected-id` | `selected-key` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-gantt>` | property | `selectedId` | `selectedKey` | Rewritten where the component is proven |
@@ -2074,8 +2078,10 @@ hydration compares template strings.
 | `<lr-key-value-input>` | slot | `error-text` | `error` | Rewritten where the component is proven |
 | `<lr-lite-chart>` | attribute | `scale` | `scale-type` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-lite-chart>` | property | `scale` | `scaleType` | Rewritten where the component is proven |
+| `<lr-log-viewer>` | attribute | `search` | `query` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-log-viewer>` | attribute | `show-sources` | `without-sources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-log-viewer>` | attribute | `show-timestamps` | `without-timestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-log-viewer>` | property | `search` | `query` | Rewritten where the component is proven |
 | `<lr-log-viewer>` | property | `showSources` | `withoutSources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-log-viewer>` | property | `showTimestamps` | `withoutTimestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-number-input>` | attribute | `without-spin-buttons` | `with-native-spin-buttons` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
@@ -2156,6 +2162,7 @@ hydration compares template strings.
 | `<lr-currency-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-data-grid>` | `lr-activate` | detail.value is now 1-based (matching lr-pagination and lr-data-grid.page) instead of 0-based. |
 | `<lr-data-grid>` | `lr-before-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
+| `<lr-data-grid>` | `lr-data-error` | detail.request.page is now 1-based instead of 0-based. A retry that sends it to a back end that counts from 0 needs page - 1, or detail.request.offset, which is unchanged. |
 | `<lr-data-grid>` | `lr-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
 | `<lr-data-grid>` | `lr-request` | detail.page is now 1-based instead of 0-based, also in the mirrored request event. detail.offset is unchanged: the number of rows before the page. |
 | `<lr-data-grid>` | `lr-row-expand-request` | Read detail.rowKey; detail.key was removed to match lr-table. |
@@ -2167,9 +2174,11 @@ hydration compares template strings.
 | `<lr-editable>` | `lr-cancel` | detail.previousValue is renamed to detail.draft, with the same discarded text. lr-submit keeps previousValue, so check a handler that both events share. |
 | `<lr-emoji-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-entity-dossier>` | `lr-tab-show` | Read detail.name; detail.tabId is deprecated and carries the same tab. |
+| `<lr-input>` | `lr-change-request` | A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. The clear button now asks before input and lr-input instead of after them. |
 | `<lr-knowledge-base-admin>` | `lr-tab-change` | Read detail.value; detail.activeTab is deprecated and carries the same tab. |
 | `<lr-lightbox>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-lite-chart>` | `lr-zoom` | lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request. |
+| `<lr-log-viewer>` | `lr-filter-change` | Read detail.query; detail.search is deprecated. |
 | `<lr-poll-status>` | `lr-poll-due` | An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches. |
 | `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
 | `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason } instead of { source }: 'escape', 'backdrop', 'close-button' or 'drag' for a user's dismissal, 'api' or the caller's own string for hide(), close(reason) and open = false. A guard that must let the application close the sheet checks the reason first. |
@@ -2290,6 +2299,7 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-drawer>` | `open` | lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
 | `<lr-drilldown-panel>` | `path` | An array changed in place and assigned again is ignored: assign a new array. |
 | `<lr-drilldown-panel>` | `types` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-dropdown-item>` | `variant` | Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'. |
 | `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
 | `<lr-eval-dataset>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-eval-result>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
@@ -2424,6 +2434,29 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 
 | Kind | From | To | Handling |
 |---|---|---|---|
+| attribute-selector | `lr-combobox[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-date-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-native-time-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-number-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-recurrence-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-time-input[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-tree-select[clearable]` | Select [with-clear] instead, and keep [clearable] only for markup that writes it. | Reported only. A property set from code now writes only with-clear. An attribute in your own markup stays. |
+| attribute-selector | `lr-page[disable-navigation-toggle]` | Select [without-navigation-toggle] instead, and keep [disable-navigation-toggle] only for markup that writes it. | Reported only. A property set from code now writes only without-navigation-toggle. An attribute in your own markup stays. |
+| attribute-selector | `lr-pagination[hide-single-page]` | Select [without-single-page] instead, and keep [hide-single-page] only for markup that writes it. | Reported only. A property set from code now writes only without-single-page. An attribute in your own markup stays. |
+| attribute-selector | `lr-color-picker[no-format-toggle]` | Select [without-format-toggle] instead, and keep [no-format-toggle] only for markup that writes it. | Reported only. A property set from code now writes only without-format-toggle. An attribute in your own markup stays. |
+| changed-export | `DataGridDataErrorDetail (package root)` | Changed | Reported only. request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged. |
+| changed-export | `DataGridDataErrorDetail (./components/data)` | Changed | Reported only. request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged. |
+| changed-export | `DataGridDataErrorDetail (./components/data/data-grid/data-grid.class.js)` | Changed | Reported only. request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged. |
+| changed-export | `DataGridDataErrorDetail (./components/lr-data-grid.js)` | Changed | Reported only. request.page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use request.offset, which is unchanged. |
+| changed-export | `DataGridPageDetail (package root)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridPageDetail (./components/data)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridPageDetail (./components/data/data-grid/data-grid.class.js)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridPageDetail (./components/lr-data-grid.js)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridRequest (package root)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridRequest (./components/data)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridRequest (./components/data/data-grid/data-grid.class.js)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
+| changed-export | `DataGridRequest (./components/lr-data-grid.js)` | Changed | Reported only. page is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
 | changed-export | `JsonSchemaNode (package root)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/agent-tools)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/agent-tools/schema-viewer/schema-viewer.class.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
@@ -2456,6 +2489,10 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `LyraSheetRequestCloseDetail (./components/lr-sheet.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/overlays)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `MenuItemVariant (package root)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
+| changed-export | `MenuItemVariant (./components/layout)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
+| changed-export | `MenuItemVariant (./components/layout/menu/menu-item.class.js)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
+| changed-export | `MenuItemVariant (./components/lr-menu-item.js)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
 | changed-export | `OpenapiOperationRequest (package root)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/lr-openapi-viewer.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/viewers)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
@@ -2467,6 +2504,8 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | deprecated-member | `LyraElement.resumeInterruptedLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; restart the load in connectedCallback() of the subclass. |
 | export | `localeNativeName (package root)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
 | export | `localeNativeName (./components/media/flag/language-map.js)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
+| locale-key | `<lr-date-time-input> valueInvalid` | `dateTimeInputInvalid` | Reported only. The message for an invalid value has its own key; other components still read valueInvalid. |
+| locale-key | `<lr-phone-input> valueInvalid` | `phoneInputInvalid` | Reported only. The message for an invalid value has its own key; other components still read valueInvalid. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
 | module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
@@ -2491,6 +2530,7 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | part | `<lr-native-time-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-number-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-recurrence-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-tour> ::part(popover)` | Set padding, gap and overflow on ::part(popover-content). | Reported only. The padding, the gap and the scrolling of the step panel moved from this part to the new popover-content part. |
 | part | `<lr-log-viewer> ::part(row)` | Target ::part(expand-button) for aria-expanded styling and review styles that assumed [part="row"] was a <button>. | Reported only. Rows are now <div> elements instead of <button> so row text can be selected, and aria-expanded moved to [part="expand-button"]. |
 | retired-export | `LyraAfterMaximizeChangeEvent (./event-classes)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
 | retired-export | `LyraAfterMaximizeChangeEvent (./events)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
@@ -2661,7 +2701,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-drawer>` | `<lr-drawer>` | `warning-required` | Manual: Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. |
 | `<wa-dropdown>` | `<lr-dropdown>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-select → lr-select; events: wa-show → lr-show. |
 | `<wa-dropdown-item>` | `<lr-dropdown-item>` | `rewritten` | Automatic: tag/import plus attributes: submenuOpen → submenu-open. Equivalent surface representation: variant defaults default ≡ neutral; no source rewrite. |
-| `<wa-file-input>` | `<lr-file-input>` | `warning-required` | Manual: Lyra exposes dragging and fileCount as getter-only derived state. Migrated code that assigned either upstream field must instead drive them through drag interaction or the selected-files input contract. |
+| `<wa-file-input>` | `<lr-file-input>` | `warning-required` | Manual: Lyra derives dragging and fileCount: fileCount is getter-only and an assignment to dragging is ignored. Migrated code that assigned either upstream field must instead drive them through drag interaction or the selected-files input contract. |
 | `<wa-format-bytes>` | `<lr-format-bytes>` | `exact` | Automatic: tag and supported side-effect registration import. |
 | `<wa-format-date>` | `<lr-format-date>` | `exact` | Automatic: tag and supported side-effect registration import. |
 | `<wa-format-number>` | `<lr-format-number>` | `exact` | Automatic: tag and supported side-effect registration import. |

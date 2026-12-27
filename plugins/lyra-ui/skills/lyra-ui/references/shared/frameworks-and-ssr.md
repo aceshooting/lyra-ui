@@ -18,16 +18,15 @@ Import each rendered element's granular registration.
   templates and JS, never in hand-written HTML attributes.
 - **Dev-mode unknown-attribute diagnostics ignore framework-owned scoping/debug attributes.**
   Angular's default emulated view encapsulation writes `_ngcontent-*`/`_nghost-*` scoping markers
-  onto every element it manages, its dev builds add `ng-reflect-*` input reflections and
-  `ng-version`, and Vue's scoped styles add `data-v-*` — none of these trigger the unknown-attribute
-  warning. A genuinely misspelled or unsupported attribute still warns.
+  onto every element it manages, its dev builds add `ng-reflect-*` and `ng-version`, and Vue's scoped
+  styles add `data-v-*`; none of these warn. A misspelled or unsupported attribute still does.
 - **Desktop shells on a custom scheme.** Every component that loads a `src`/`image` or fetches a
   remote resource accepts relative URLs plus `http:`, `https:`, `blob:` and `data:`. A page served
   from its own scheme (for example a privileged `app://host/`, where bundler asset URLs become
   `app://host/assets/x.svg`) may also use absolute URLs on exactly its own origin — same scheme,
-  host and port as `location`, and only when that origin is not opaque (`null`). Another host,
-  port or scheme is still refused, links and downloads keep their narrower allowlists, and
-  `javascript:`, `vbscript:`, `file:` and `about:` never qualify, even as the page's own scheme.
+  host and port as `location`, and only when that origin is not opaque (`null`).
+  Links and downloads keep their narrower allowlists, and `javascript:`, `vbscript:`, `file:` and
+  `about:` never qualify, even as the page's own scheme.
 
 The generated `LyraComponentTypeMap` from `@aceshooting/lyra-ui/framework-types` maps each
 tag to its element type, writable properties, event map and names, CSS property names, and
@@ -38,9 +37,9 @@ rows. The element's `cellSize` getter resolves a number.
 
 ## SSR and declarative shadow DOM
 
-When replacing the removed combined `ssr-loader.js` route, split browser hydration from component
+To replace the removed combined `ssr-loader.js` route, split browser hydration from component
 registration and server rendering as shown below. The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md)
-has the ordered upgrade steps and environment-specific import mapping.
+has the ordered steps and environment-specific import mapping.
 
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
 `@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
@@ -72,8 +71,7 @@ Hydration then skips the constructed copy and never requests the layer's script.
 contain theme scopes (for example a `.lr-dark` region or a `data-lr-theme-scope` wrapper) include the
 same `<link rel="stylesheet" href="…/tokens-root.css">` inside their template: document styles do not
 reach into a shadow root until hydration adopts the layer there. Without any link and without
-JavaScript, server-rendered components paint without resolved tokens, as a page without Lyra's styles
-always did.
+JavaScript, server-rendered components paint without resolved tokens.
 
 Server setup. Register every component the template uses before `render()`; an unregistered tag is
 written without its shadow template. The fallback must precede Lit's renderer:
@@ -95,9 +93,8 @@ registration. `getLyraSsrMode(tagName)` reads one tag's tier, and
 `diagnoseLyraHydration(document)` inspects current Lyra hosts in the supplied tree and every
 reachable open shadow root, awaits registered hosts' current updates, and reports `ready`,
 `unregistered`, `missing-shadow-root`, or `update-failed`. `ready` means the current update finished
-and a shadow root exists; it does not claim that server markup was observed or hydrated. Read each
-diagnostic's separate `mode` to distinguish the declared `render-and-hydrate` and `client-render`
-tiers.
+and a shadow root exists; it does not claim that server markup was observed or hydrated. Each
+diagnostic's `mode` is the declared tier.
 
 **Code-split bundles must keep that order.** A bundler that splits page modules into chunks can
 move Lit (`lit`, `lit-html`, `lit-element`, `@lit/reactive-element`) into a shared chunk that the
@@ -173,31 +170,25 @@ import the catalog in the browser before hydration. The hydrated page then keeps
 with no flash. When the server rendered a different locale than the browser inherits, the
 hydrating render reproduces the server's text and the next update commits the inherited locale.
 
-**If hydration never runs at all** — a page that intentionally ships no script bundle, a reader
-that fetches the raw HTML, or a crawler — a `render-and-hydrate` tag's declarative-shadow-DOM
-output is either permanently complete and correct on its own, or only ever promised once hydration
-executes; nothing in between is supported. `getLyraSsrStaticSafety(tagName)` (also
+**If hydration never runs** (a page without scripts, a reader that fetches the raw HTML, a crawler),
+the declarative shadow DOM of a `render-and-hydrate` tag is either complete and correct on its own, or
+promised only once hydration executes; nothing in between is supported.
+`getLyraSsrStaticSafety(tagName)` (also
 `LYRA_SSR_SUPPORT_MATRIX.declarativeShadowDom.staticSafety[tagName]`) returns which:
 `'static-safe'` is the first guarantee, `'hydration-required'` is the second. Every
-`render-and-hydrate` tag has one of the two; `pnpm test:ssr` fails closed on any tag that does
-not, so there is no silent third case. Do not infer `'static-safe'` from a component "looking
-static" — check the classification, because two components that look equally static can differ:
+`render-and-hydrate` tag has one of the two (`pnpm test:ssr` fails otherwise). Check it rather than
+judging by looks:
 
 - `lr-details` is `'static-safe'`. Its native `<details>`/`<summary>` toggle is bound with a Lit
   *property* binding (`.open=${this.open}`), which the SSR renderer reflects to a real `open`
-  attribute in the server markup, and the click listener that vetoes a user toggle is registered
-  only by the component's own (unexecuted, without hydration) lifecycle code. With hydration JS
-  never running, both facts together mean the browser's native disclosure behavior is what
-  answers a click — so `lr-details` renders in the correct open/closed state and keeps expanding
-  and collapsing indefinitely, with zero JavaScript.
+  attribute in the server markup, and only hydration registers the click listener that vetoes a user
+  toggle. Without JavaScript it therefore renders in the correct open/closed state, and the browser's
+  native disclosure keeps expanding and collapsing it.
 - A canvas-painted component such as `lr-chart` is `'hydration-required'`: a `<canvas>`
-  element has no pixels until script draws to it, so without hydration the server markup is
-  present but visibly empty forever, not merely stale for one frame. `lr-lite-chart` is also
-  `'hydration-required'`, but for a different reason: it renders real SVG (not canvas), and its
-  default `layout="fit"` mode needs a ResizeObserver-measured host size before it can draw
-  coordinate-based geometry, so without hydration it stays on its structurally-identical
-  pre-measurement fallback rather than ever reaching final content.
-
+  element has no pixels until script draws to it, so without hydration it stays empty. `lr-lite-chart`
+  is also `'hydration-required'`: it renders SVG, but its default `layout="fit"` mode needs a
+  ResizeObserver-measured host size before it can draw its geometry, so without hydration it keeps
+  its pre-measurement fallback.
 
 ## Browser support
 

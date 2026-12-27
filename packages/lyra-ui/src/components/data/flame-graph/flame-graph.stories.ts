@@ -140,7 +140,7 @@ export const SearchHighlight: StoryObj = {
     <lr-flame-graph
       label="Filtered database frames"
       unit="ms"
-      search="db"
+      query="db"
       .data=${CPU_PROFILE}
     ></lr-flame-graph>
   `,

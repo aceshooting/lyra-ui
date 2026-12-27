@@ -45,8 +45,10 @@ once.
 **CSS parts:** `base`, `value`. **CSS state:** `:state(counting)`.
 
 **Accessibility and motion:** the counting text is `aria-hidden` and the final value is visually
-hidden text from the first paint; once settled the number renders once. A `value` change after the
-first count is announced politely through the shared light-DOM live region. Under
+hidden text from the first paint; once settled the number renders once. Only the first count, to the
+value the ticker starts with, is silent. Every later `value` change is announced politely through the
+shared light-DOM live region. When `value` equals `start-value` at the start there is nothing to
+count, so the next change is already announced. `restart()` without a new value is silent. Under
 `prefers-reduced-motion: reduce` (or `data-lr-motion="reduce"`) or `duration="0"` it jumps to the final
 value and still emits `lr-finish`.
 

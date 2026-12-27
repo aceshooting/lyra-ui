@@ -114,7 +114,10 @@ readonly discriminated legacy text authority (`{ kind: 'inline', value }`, `{ ki
 levels above it start expanded; unset, nothing auto-collapses. `copyable:
 boolean = false` (reflected) — shows opt-in copy-to-clipboard affordances (default-off like other
 inspection viewers, contrasting with code/log components that opt out via `without-copy`), one for the whole document plus
-one per element. `maxHeight: string = ''` (attribute `max-height`). `anchorKinds: readonly
+one per element. `maxHeight: string = ''` (attribute `max-height`). With more than 200 visible rows,
+only the rows near the visible area are mounted while the viewer has a bounded height or sits in a
+scrolling container. When the page itself scrolls, every row is mounted, so set a `max-height` for
+large documents. `anchorKinds: readonly
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract) — each numeric path segment is the 0-based index within the parent's _element_ children,
 and an optional trailing string segment `'@attrName'` addresses one existing, nonempty-named

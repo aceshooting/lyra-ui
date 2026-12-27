@@ -68,7 +68,7 @@ const METRIC_VALUE_TOKEN = '\uE000';
  * profiling and recursive AI agent token, cost, or latency breakdowns.
  *
  * Supports bottom-up `'flame'` and top-down `'icicle'` modes, `'differential'` regression coloring
- * against `baselineValue`, case-insensitive `search` highlighting with non-overlapping matched
+ * against `baselineValue`, case-insensitive `query` highlighting with non-overlapping matched
  * percentage readout, click/Enter zoom-in with breadcrumb trail and Reset zoom control, subtree
  * pixel-width culling (`< 0.75px`) for 10,000+ frames at 60fps, O(log N) binary-search hit testing
  * per depth row, full RTL-aware keyboard tree navigation, `AnnouncementSinkController` live
@@ -87,7 +87,7 @@ const METRIC_VALUE_TOKEN = '\uE000';
  * @csspart breadcrumb-item - Clickable ancestor button in the zoom breadcrumb trail.
  * @csspart breadcrumb-item-current - Applied alongside `breadcrumb-item` on the active zoom root button.
  * @csspart controls - Container for the search match readout, Reset zoom button, and table toggle.
- * @csspart match-summary - Readout showing the non-overlapping matched percentage and frame count when `search` is active.
+ * @csspart match-summary - Readout showing the non-overlapping matched percentage and frame count when `query` is active.
  * @csspart reset-button - Button that resets zoom back to the root frame.
  * @csspart table-toggle - Disclosure button toggling the accessible summary table.
  * @csspart limit - Notice shown when an input frame or depth limit was reached.
@@ -106,7 +106,7 @@ const METRIC_VALUE_TOKEN = '\uE000';
  * @cssprop [--lr-flame-graph-frame-border=var(--lr-color-surface)] - Separator stroke between adjacent frames.
  * @cssprop [--lr-flame-graph-focus-ring-color=var(--lr-focus-ring-color)] - Focus ring color drawn on the keyboard-active frame and canvas focus state.
  * @cssprop [--lr-flame-graph-hover-ring-color=var(--lr-color-text)] - Hover outline color drawn on the pointer-hovered frame.
- * @cssprop [--lr-flame-graph-match-color=var(--lr-color-warning)] - Highlight fill color for frames matching `search`.
+ * @cssprop [--lr-flame-graph-match-color=var(--lr-color-warning)] - Highlight fill color for frames matching `query`.
  * @cssprop [--lr-flame-graph-regression-color=var(--lr-color-danger)] - Differential fill target for regressed frames (`value > baselineValue`).
  * @cssprop [--lr-flame-graph-improvement-color=var(--lr-color-chart-diverging-3)] - Differential fill target for improved frames (`value < baselineValue`).
  * @cssprop [--lr-flame-graph-neutral-color=var(--lr-color-chart-diverging-2)] - Differential fill for unchanged frames or frames without `baselineValue`.
@@ -165,6 +165,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
     showTable: 'withDataTable',
+    search: 'query',
   };
 
   /** Hierarchical root frame node. Reassign `data` to update the graph. */
@@ -178,6 +179,9 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ converter: unitAttributeConverter }) unit = 'ms';
 
   /** Case-insensitive search query highlighting matching frames and displaying their matched percentage. */
+  @property() query = '';
+
+  /** Former name of `query`. @deprecated Use `query`. */
   @property() search = '';
 
   /** Colors frames by regression or improvement relative to each frame's `baselineValue`. */
@@ -355,7 +359,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     }
 
     const normalizedFocus = normalizeLabel(this.focusedId);
-    const normalizedSearch = typeof this.search === 'string' ? this.search : '';
+    const normalizedSearch = typeof this.query === 'string' ? this.query : '';
     const memo = this.zoomViewMemo;
     const view =
       memo &&
@@ -469,7 +473,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   }
 
   private get effectiveSearch(): string {
-    return typeof this.search === 'string' ? this.search.trim() : '';
+    return typeof this.query === 'string' ? this.query.trim() : '';
   }
 
   private formatValue(value: number): string {

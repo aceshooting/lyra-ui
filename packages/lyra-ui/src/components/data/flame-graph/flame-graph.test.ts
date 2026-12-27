@@ -136,7 +136,7 @@ describe('<lr-flame-graph>', () => {
       <lr-flame-graph
         label="Diff trace"
         differential
-        search="db"
+        query="db"
         unit="ms"
         .data=${PROFILE}
       ></lr-flame-graph>
@@ -149,7 +149,7 @@ describe('<lr-flame-graph>', () => {
     expect(matchBadge!.textContent?.trim()).to.include('60%');
     expect(matchBadge!.textContent?.trim()).to.include('(3)');
 
-    el.search = 'does-not-match';
+    el.query = 'does-not-match';
     await el.updateComplete;
     const noMatchBadge = el.shadowRoot!.querySelector<HTMLElement>('[part="match-summary"]');
     expect(noMatchBadge!.textContent?.trim()).to.equal('No matches');
@@ -392,7 +392,7 @@ describe('<lr-flame-graph>', () => {
       <lr-flame-graph
         mode="icicle"
         unit="tokens"
-        search="query"
+        query="query"
         focused-id="query"
         label="Custom label"
         with-data-table
@@ -401,7 +401,7 @@ describe('<lr-flame-graph>', () => {
     `);
     await el.updateComplete;
 
-    for (const attr of ['mode', 'unit', 'search', 'focused-id', 'label'] as const) {
+    for (const attr of ['mode', 'unit', 'query', 'focused-id', 'label'] as const) {
       el.removeAttribute(attr);
       await el.updateComplete;
       await nextFrame();
@@ -412,7 +412,7 @@ describe('<lr-flame-graph>', () => {
 
     // .strings overrides for both DEFAULT_STRINGS keys and component keys reach the DOM
     el.focusedId = 'query';
-    el.search = 'nomatch';
+    el.query = 'nomatch';
     el.strings = {
       resetZoom: 'Custom Reset',
       noMatches: 'Custom Zero',
@@ -471,14 +471,14 @@ describe('<lr-flame-graph>', () => {
           label="Forced colors trace"
           differential
           focused-id="query"
-          search="scan"
+          query="scan"
           .data=${PROFILE}
         ></lr-flame-graph>
       `);
       await forced.updateComplete;
       expect(forced.paintStats!.drawnFrames).to.be.greaterThan(0);
 
-      forced.search = '';
+      forced.query = '';
       await forced.updateComplete;
       expect(forced.paintStats!.drawnFrames).to.be.greaterThan(0);
 
@@ -497,7 +497,7 @@ describe('<lr-flame-graph>', () => {
           data-lr-motion="reduce"
           label="Narrow dark trace"
           focused-id="scan"
-          search="db"
+          query="db"
           with-data-table
           .data=${PROFILE}
         ></lr-flame-graph>
@@ -591,12 +591,12 @@ describe('<lr-flame-graph>', () => {
     await graph.updateComplete;
 
     // Search with translucent --lr-flame-graph-match-color exercises alpha blending in label contrast
-    graph.search = 'long';
+    graph.query = 'long';
     await graph.updateComplete;
     expect(graph.paintStats!.drawnFrames).to.be.greaterThan(0);
 
     // Clear search and test non-differential announcement + Space zoom + clicking root unzoomed + clicking gap
-    graph.search = '';
+    graph.query = '';
     graph.differential = false;
     await graph.updateComplete;
 
@@ -658,12 +658,12 @@ describe('<lr-flame-graph>', () => {
 
     // Custom strings with an unmatched placeholder token + null unit coercion guard
     graph.strings = { flameGraphMatchedSummary: 'Hit {percent} ({missing})' } as Record<string, string>;
-    graph.search = 'long';
+    graph.query = 'long';
     (graph as unknown as { unit: unknown }).unit = null;
     await graph.updateComplete;
     expect(graph.shadowRoot!.querySelector('[part="match-summary"]')?.textContent).to.include('{missing}');
     graph.unit = 'ms';
-    graph.search = '';
+    graph.query = '';
     // Trigger container resize + theme mutation to exercise AllocationObserver & ThemeWatcher scheduleDraw
     wrap.style.width = '480px';
     graph.setAttribute('data-lr-theme', 'dark');
@@ -1087,7 +1087,7 @@ describe('<lr-flame-graph>', () => {
     const graph = await fixture<LyraFlameGraph>(html`
       <lr-flame-graph
         lang="ar-EG"
-        search="workerTask"
+        query="workerTask"
         with-data-table
         .data=${{ id: 'root', name: 'root', value: 1_200, children }}
         .strings=${{

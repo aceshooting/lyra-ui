@@ -9148,6 +9148,18 @@
           "to": "withoutClose"
         },
         {
+          "tag": "lr-document-library",
+          "kind": "attribute",
+          "from": "search-term",
+          "to": "query"
+        },
+        {
+          "tag": "lr-document-library",
+          "kind": "property",
+          "from": "searchTerm",
+          "to": "query"
+        },
+        {
           "tag": "lr-document-viewer",
           "kind": "attribute",
           "from": "suppress-download",
@@ -9236,8 +9248,20 @@
         {
           "tag": "lr-flame-graph",
           "kind": "attribute",
+          "from": "search",
+          "to": "query"
+        },
+        {
+          "tag": "lr-flame-graph",
+          "kind": "attribute",
           "from": "show-table",
           "to": "with-data-table"
+        },
+        {
+          "tag": "lr-flame-graph",
+          "kind": "property",
+          "from": "search",
+          "to": "query"
         },
         {
           "tag": "lr-flame-graph",
@@ -9302,6 +9326,12 @@
         {
           "tag": "lr-log-viewer",
           "kind": "attribute",
+          "from": "search",
+          "to": "query"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "attribute",
           "from": "show-sources",
           "to": "without-sources",
           "polarity": "inverted"
@@ -9312,6 +9342,12 @@
           "from": "show-timestamps",
           "to": "without-timestamps",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "property",
+          "from": "search",
+          "to": "query"
         },
         {
           "tag": "lr-log-viewer",
@@ -9823,6 +9859,11 @@
           "tag": "lr-lite-chart",
           "event": "lr-zoom",
           "summary": "lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request."
+        },
+        {
+          "tag": "lr-log-viewer",
+          "event": "lr-filter-change",
+          "summary": "Read detail.query; detail.search is deprecated."
         },
         {
           "tag": "lr-poll-status",

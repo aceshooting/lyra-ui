@@ -3,7 +3,7 @@
 A peer-free interactive Canvas 2D and accessible overlay flame graph for CPU/latency profiling
 and recursive AI agent token, cost, or latency breakdowns. Supports bottom-up `'flame'` and
 top-down `'icicle'` orientations, `'differential'` regression coloring against `baselineValue`,
-case-insensitive `search` highlighting with a non-overlapping matched percentage readout,
+case-insensitive `query` highlighting with a non-overlapping matched percentage readout,
 click/keyboard zoom-in with ancestor breadcrumbs and a Reset zoom control, and an interactive
 accessible summary table (`withDataTable`).
 
@@ -12,7 +12,8 @@ accessible summary table (`withDataTable`).
 | `data` | — | Hierarchical `LyraFlameNode` root. Reassign to update. |
 | `mode` | `mode` | Display orientation: `'flame'` (default, root at bottom) or `'icicle'` (root at top). Reflected. |
 | `unit` | `unit` | Unit label appended to formatted values. Defaults to `'ms'`. |
-| `search` | `search` | Case-insensitive query matching frame `name`, `category`, or `detail`, highlighting matches and showing non-overlapping matched share. Defaults to `''`. |
+| `query` | `query` | Case-insensitive text matching frame `name`, `category`, or `detail`, highlighting matches and showing non-overlapping matched share. Defaults to `''`. |
+| `search` | `search` | Deprecated alias of `query`. Defaults to `''`. |
 | `differential` | `differential` | Colors frames by regression or improvement relative to `baselineValue`. Defaults to `false`. Reflected. |
 | `focusedId` | `focused-id` | Zoomed root frame ID. Unset shows the full root tree. |
 | `withDataTable` | `with-data-table` | Displays the accessible summary table of top visible frames; the always-rendered `table-toggle` toolbar button switches it too (no opt-in `data-table-toggle` property is needed). Defaults to `false`. Reflected. |

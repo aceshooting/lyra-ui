@@ -100,12 +100,13 @@ values. Descriptor labels/descriptions are consumer-supplied, already-localized
   or whitespace-only visible label keeps the localized default as the trigger's accessible name;
   the effective accessible name also feeds the format-choice menu's localized name
 - `iconOnly: boolean = false` (attribute `icon-only`, reflected) — shows a square trigger
-  with a download glyph or a supplied `icon` slot. Its name comes from `aria-label`, `label`,
+  with a download glyph or a supplied `icon` slot. Its name comes from `aria-labelledby`, `aria-label`, `label`,
   or the localized default
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the trigger's
   accessible name and feeds the localized format-menu name without changing the visible label.
   Presence is authoritative, so an explicit empty string is preserved; `null` restores naming from
-  a nonempty visible label or the localized fallback
+  a nonempty visible label or the localized fallback. `aria-labelledby` on the element names the
+  trigger from other elements of the page and wins over both. Include the visible label in either name
 - `open: boolean = false` (reflected)
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-dropdown>`:
   shows the open format menu in the browser top layer, placed `fixed` whatever

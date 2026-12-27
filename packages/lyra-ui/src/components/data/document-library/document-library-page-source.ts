@@ -19,7 +19,7 @@ export interface DocumentLibraryPageSourceHost extends LyraElement<LyraDocumentL
   readonly dataSource: DocumentLibrarySource | undefined;
   sourcePageNumber: number;
   readonly sourcePageSize: number;
-  readonly searchTerm: string;
+  readonly query: string;
   tagFilter: readonly string[];
   readonly sortKey: LibraryDocumentSortKey;
   readonly sortDir: TableSortDirection;
@@ -143,7 +143,7 @@ export class DocumentLibraryPageSourceController {
       const size = normalizeSourcePageSize(this.host.sourcePageSize);
       let page = normalizeSourcePageNumber(this.host.sourcePageNumber, size);
       const queryInputs = [
-        this.host.searchTerm,
+        this.host.query,
         this.host.tagFilter,
         this.host.sortKey,
         this.host.sortDir,
@@ -170,7 +170,7 @@ export class DocumentLibraryPageSourceController {
       this.pages.bind({ source, revision, epoch, locale });
       if (this.host.tagFilter.length > MAX_TAG_FACETS) throw new RangeError('Too many source facets');
       const query: DocumentLibrarySourceQuery = Object.freeze({
-        searchTerm: this.host.searchTerm ?? '',
+        searchTerm: this.host.query ?? '',
         tagFilter: this.host.tagFilter,
         sortKey: this.host.sortKey,
         sortDir: this.host.sortDir,
@@ -266,8 +266,8 @@ export class DocumentLibraryPageSourceController {
       this.hooks.emit(
         'lr-filter-change',
         Object.freeze({
-          query: this.host.searchTerm ?? '',
-          searchTerm: this.host.searchTerm ?? '',
+          query: this.host.query ?? '',
+          searchTerm: this.host.query ?? '',
           tags: Object.freeze([...this.host.tagFilter]),
           matchCount: result.total,
         }),

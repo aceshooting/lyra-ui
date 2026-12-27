@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.1.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `searchTerm` / `search-term` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Optional peers** none
 - **Themeable via** 30 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -30,11 +30,11 @@ row projection. A custom `filter` that depends on mutable closure state can be r
 keyless `requestUpdate()`. Publish document edits with a new outer array as described below.
 
 Own `tags: undefined` is treated like omitted tags; malformed tag arrays and entries remain invalid.
-Removing `search-term` clears search filtering without rewriting its `null` property readback; an
+Removing the `query` attribute clears search filtering without rewriting its `null` property readback; an
 explicitly empty query also clears filtering and a later query applies normally.
 
 **9.0 migration:** `lr-filter-change.detail.text` is now `searchTerm`, backed by the public
-`searchTerm`/`search-term` axis. Replace `sortDirection: 'ascending'|'descending'` with
+`searchTerm`/`search-term` axis, itself a deprecated alias of `query` today. Replace `sortDirection: 'ascending'|'descending'` with
 `sortDir: 'asc'|'desc'`; document sorting now uses the same cancelable `lr-sort-request` followed
 by accepted `lr-sort` transaction and `{ phase, sortKey, sortDir }` vocabulary as `lr-table`.
 
@@ -46,8 +46,8 @@ counts, selection, rows, and events; reads return one stable detached snapshot p
 `Date` mutators cannot reach retained state; reassign a new array after changes; re-assigning the same
 array, as a re-rendering parent does, is no change), `filter`, `label`, `loading`,
 clone-owned frozen `selectedDocumentIds: readonly string[] = []` (at most 10,000 unique ids; reassign after
-changes), public controlled `searchTerm: string = ''`
-(`search-term`), `sortKey: LibraryDocumentSortKey = 'name'` (`sort-key`), canonical
+changes), public controlled `query: string = ''`
+(`query`; `searchTerm: string = ''`, attribute `search-term`, is its deprecated alias), `sortKey: LibraryDocumentSortKey = 'name'` (`sort-key`), canonical
 `sortDir: 'asc'|'desc' = 'asc'` (`sort-dir`), and clone-owned frozen
 `tagFilter: readonly string[] = []` (at most 10,000 unique tags; reassign after changes).
 `selectedDocumentIds` and `tagFilter` read an assigned array through its own data entries only
@@ -85,7 +85,7 @@ The default local filter ignores case and accents. Local sorts treat a missing o
 component entry and package root. The query contains `searchTerm`, readonly `tagFilter`,
 `sortKey`, `sortDir`, and the current `filter` callback. The provider applies AND-tag filtering
 and ordering to the complete collection. A custom `filter` replaces the default text predicate;
-they are not applied cumulatively. The query forwards `searchTerm` verbatim (null becomes empty).
+they are not applied cumulatively. The `query` property reaches the provider verbatim as `searchTerm` (null becomes empty).
 The provider supplies the callback's trimmed, request-locale-folded text argument and owns any
 remote translation of that callback. It must not filter only the returned page. Source-mode
 `tagFilter` accepts at most 500 keys; its legacy 10,000-key allowance applies only without a source.

@@ -24,7 +24,7 @@ function foldDocumentText(text: string, locale: string, asciiSafe: boolean): str
 }
 
 export interface DocumentLibraryLocalHost {
-  readonly searchTerm: string;
+  readonly query: string;
   readonly tagFilter: readonly string[];
   readonly sortKey: LibraryDocumentSortKey;
   readonly sortDir: TableSortDirection;
@@ -277,7 +277,7 @@ export class DocumentLibraryLocalProjection {
       rawLocale,
     );
     const intlLocale = resolveIntlLocale(rawLocale);
-    const term = this.host.searchTerm ?? '';
+    const term = this.host.query ?? '';
     const query = this.host.filter
       ? term.trim().toLocaleLowerCase(intlLocale)
       : prepareNeedle(term, intlLocale);

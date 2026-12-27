@@ -36,7 +36,7 @@ it('reuses sorting and table rows across selection and loading at n=10000', asyn
     expect(stableColumns).to.equal(true);
     expect(facets).to.equal(500);
     expect(el.shadowRoot!.textContent).to.include('+500 more tags');
-    el.searchTerm = 'tag999';
+    el.query = 'tag999';
     await el.updateComplete;
     expect(table.rows.length).to.equal(10);
   } finally { seam.compareDocuments = original; tableSeam.admitRows = admitRows; }
@@ -45,7 +45,7 @@ it('reuses sorting and table rows across selection and loading at n=10000', asyn
 it('refreshes custom filter closures when a keyless request coalesces with selection', async () => {
   let accepted = 'alpha';
   let calls = 0;
-  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library search-term="query"
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library query="query"
     .documents=${[{ id: 'alpha', name: 'Alpha' }, { id: 'beta', name: 'Beta' }]}
     .filter=${(row: LibraryDocument) => { calls++; return row.id === accepted; }}
   ></lr-document-library>`);
@@ -121,7 +121,7 @@ it('avoids re-sorting during search or tag-filter changes and keeps table column
   let comparisons = 0;
   seam.compareDocuments = function (a, b) { comparisons += 1; return original.call(this, a, b); };
   try {
-    el.searchTerm = 'Spec 50';
+    el.query = 'Spec 50';
     await el.updateComplete;
     el.tagFilter = ['finance'];
     await el.updateComplete;
@@ -202,7 +202,7 @@ it('preserves stable tie ordering across fast freshness, dense-rank string, and 
   await el.updateComplete;
   expect(ids()).to.deep.equal(['many-tags']);
   el.tagFilter = [];
-  el.searchTerm = 'alpha\u0000beta';
+  el.query = 'alpha\u0000beta';
   await el.updateComplete;
   expect(ids()).to.deep.equal([]);
 });

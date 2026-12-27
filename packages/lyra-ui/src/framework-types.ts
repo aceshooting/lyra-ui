@@ -6116,6 +6116,7 @@ export interface LyraComponentTypeMap {
       | 'loading'
       | 'locale'
       | 'maxDocuments'
+      | 'query'
       | 'searchTerm'
       | 'selectedDocumentIds'
       | 'size'
@@ -7539,6 +7540,7 @@ export interface LyraComponentTypeMap {
       | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraExportButton['accessibleLabel'];
+      'aria-labelledby'?: LyraUnknownAttributeValue;
       'icon-only'?: LyraExportButton['iconOnly'];
       'line-ending'?: LyraExportButton['lineEnding'];
       'top-layer'?: LyraExportButton['topLayer'];
@@ -7581,6 +7583,7 @@ export interface LyraComponentTypeMap {
       | 'customError'
       | 'directory'
       | 'disabled'
+      | 'dragging'
       | 'errorText'
       | 'files'
       | 'forbiddenMimeTypes'
@@ -7780,6 +7783,7 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'locale'
       | 'mode'
+      | 'query'
       | 'search'
       | 'showTable'
       | 'strings'
@@ -10644,6 +10648,7 @@ export interface LyraComponentTypeMap {
       | 'maxFieldDepth'
       | 'maxFieldLength'
       | 'maxFieldRows'
+      | 'query'
       | 'regex'
       | 'search'
       | 'showSources'

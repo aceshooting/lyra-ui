@@ -106,8 +106,8 @@ export type {
  *   or its structured detail inspector is toggled.
  * @event lr-follow-change - `detail: { following }` — fired when user scrolling, the follow
  *   toggle, or the jump-to-latest control changes live-tail auto-scroll.
- * @event lr-filter-change - `detail: { levels, search, regex, regexError, matchCount, filteredCount }` —
- *   fired when user search, regex mode, or level filters change.
+ * @event lr-filter-change - `detail: { levels, query, regex, regexError, matchCount, filteredCount }` —
+ *   fired when user search, regex mode, or level filters change. `search` is a deprecated copy of `query`.
  * @event lr-copy - `detail: { ok: true, text, entry }` — a log entry reached the clipboard.
  * @event lr-copy-error - `detail: { ok: false, text, reason, error, entry }` — copying an entry failed.
  * @event lr-export-request - `detail: { format: 'jsonl', count, content }` — cancelable; fired when
@@ -276,6 +276,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    search: 'query',
     showTimestamps: ['withoutTimestamps', (value) => !value, (value) => !value],
     showSources: ['withoutSources', (value) => !value, (value) => !value],
   };
@@ -284,9 +285,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ attribute: false }) levels: readonly LyraLogLevel[] = [];
 
   /** Filter query applied as substring match or safe regular expression when `regex` is set. */
+  @property() query = '';
+
+  /** Former name of `query`. @deprecated Use `query`. */
   @property() search = '';
 
-  /** Enables regular-expression matching for `search`; unsafe or invalid patterns fail closed to literal matching.
+  /** Enables regular-expression matching for `query`; unsafe or invalid patterns fail closed to literal matching.
    *  A pattern may hold one open-ended quantifier (`+`, `*`, `{n,}`); bound the others, as in `\w{1,40}`.
    *  A pattern that can split the same text in too many ways, such as `.*\w{1,40}`, is refused too. */
   @property({ type: Boolean, reflect: true }) regex = false;
@@ -346,7 +350,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
 
   /** Leaves out the whole toolbar: search, level filters, wrap, follow and export. The matching
-   *  properties keep working, and Escape no longer clears a `search` set by the application. */
+   *  properties keep working, and Escape no longer clears a `query` set by the application. */
   @property({ type: Boolean, attribute: 'without-toolbar', reflect: true }) withoutToolbar = false;
 
   /** Accessible label for the outer log-viewer region; host `aria-label` takes precedence. */
@@ -686,7 +690,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const search = this.effectiveSearch;
     const levelsChanged = changed.has('levels') && this.levels !== this.syncedLevelsRef;
     const searchChanged =
-      (changed.has('search') || changed.has('regex')) &&
+      (changed.has('query') || changed.has('regex')) &&
       (search !== this.syncedSearch || this.regex !== this.syncedRegex);
 
     const contentChanged = ['withoutTimestamps', 'withoutSources', 'timestampFormat'].some((name) => changed.has(name));
@@ -884,13 +888,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   };
 
   private get effectiveSearch(): string {
-    return typeof this.search === 'string' ? this.search : '';
+    return typeof this.query === 'string' ? this.query : '';
   }
 
   private emitFilterChange(): void {
     const count = this.filteredCount;
     const detail: LyraLogFilterChangeDetail = {
       levels: normalizeLogLevels(this.levels),
+      query: this.effectiveSearch,
       search: this.effectiveSearch,
       regex: this.regex,
       regexError: this.matcher.regexError,
@@ -902,7 +907,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onSearchInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
-    this.search = input.value;
+    this.query = input.value;
     const search = this.effectiveSearch;
     this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher(search, this.regex), search, this.regex, this.levels);
     this.emitFilterChange();
@@ -926,7 +931,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   };
 
   private clearSearch(): void {
-    this.search = '';
+    this.query = '';
     this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher('', this.regex), '', this.regex, this.levels);
     this.emitFilterChange();
   }

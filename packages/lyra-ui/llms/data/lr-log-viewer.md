@@ -6,7 +6,8 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 
 - `entries: readonly LyraLogEntry[]` (attribute: false; defaults to `[]`; clone-owned, bounded, frozen snapshot retaining the newest entries up to `maxEntries`; reassign or use `append()` for incremental streaming updates)
 - `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
-- `search: string = ''` (attribute `search`; case-insensitive substring or safe regex when `regex` is set)
+- `query: string = ''` (attribute `query`; case-insensitive substring or safe regex when `regex` is set)
+- `search: string = ''` (attribute `search`, deprecated) — deprecated alias of `query`.
 - `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too. A search that takes longer than one second over the retained entries falls back in the same way)
 - `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
 - `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
@@ -20,7 +21,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `maxFieldRows: number = 200` (attribute `max-field-rows`; rows shown in the details of one entry, clamped to `1..5,000`)
 - `withoutExport: boolean = false` (attribute `without-export`; leaves out the export control; `exportJsonl()` stays available to the application)
 - `withoutCopy: boolean = false` (attribute `without-copy`; leaves out the copy button of every entry)
-- `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `search` the application set)
+- `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `query` the application set)
 - `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
 - `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
 
@@ -36,7 +37,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `LyraLogTimestampFormat = 'time' | 'datetime'`
 - `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
 - `LyraLogFollowChangeDetail { readonly following: boolean }`
-- `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
+- `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly query: string; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
 - `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
 - `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
 

@@ -176,9 +176,12 @@ layout tree, and the zone's script can load after first paint:
   browser, so an `<input>` or `<textarea>` inside a large region still accepts ordinary drops. The
   zone accepts no non-file payloads.
 - In `for`/`target` mode the overlay is a fixed box stacked by `--lr-drop-zone-overlay-z-index`
-  (default `var(--lr-layer-dropdown)`) and painted in the zone's own place in the tree; when the
-  region has positioned descendants stacked higher, raise that token on the zone rather than
-  overriding `::part(overlay)`. The overlay never takes pointer events, so drags keep reaching the
+  (default `var(--lr-layer-dropdown)`) and painted in the zone's own place in the tree. That token
+  orders the overlay only within the stacking context that contains the zone: raise it when
+  positioned descendants of the region cover the overlay. No value lifts the overlay out of that
+  context, so it stays behind a region in a modal dialog, popover or other top-layer element, and
+  behind a region whose ancestor forms a higher stacking context. Place the `lr-drop-zone` inside
+  that dialog, popover or ancestor, next to the region. The overlay never takes pointer events, so drags keep reaching the
   region. A visible `rejection` list renders where the zone itself sits.
 - No paste-from-clipboard handling (unlike `lr-file-input`, which accepts pasted files unless
   `without-paste` is set) — this component is drag/drop only.

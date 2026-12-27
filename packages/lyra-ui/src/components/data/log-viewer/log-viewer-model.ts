@@ -50,6 +50,9 @@ export interface LyraLogFollowChangeDetail {
 
 export interface LyraLogFilterChangeDetail {
   readonly levels: readonly LyraLogLevel[];
+  /** The search text. */
+  readonly query: string;
+  /** @deprecated Use `query`. */
   readonly search: string;
   readonly regex: boolean;
   readonly regexError: boolean;

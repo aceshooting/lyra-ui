@@ -97,7 +97,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     searchInput.value = 'needle';
     searchInput.dispatchEvent(new Event('input', { bubbles: true }));
     await elementUpdated(el);
-    expect(el.search).to.equal('needle');
+    expect(el.query).to.equal('needle');
 
     // Enter / Shift+Enter steps through matches.
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -111,7 +111,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     // Escape inside search clears search.
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await elementUpdated(el);
-    expect(el.search).to.equal('');
+    expect(el.query).to.equal('');
 
     // RTL: ArrowLeft expands and ArrowRight collapses; level pills swap horizontal arrows too.
     el.setAttribute('dir', 'rtl');
@@ -172,7 +172,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
 
   it('steps through search matches with Prev/Next buttons and clears via Escape outside input', async () => {
     const el = await fixture<LyraLogViewer>(html`
-      <lr-log-viewer .entries=${makeEntries(20)} search="needle"></lr-log-viewer>
+      <lr-log-viewer .entries=${makeEntries(20)} query="needle"></lr-log-viewer>
     `);
     const nextBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-match"]')!;
     const prevBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="prev-match"]')!;
@@ -193,7 +193,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
     base.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await elementUpdated(el);
-    expect(el.search).to.equal('');
+    expect(el.query).to.equal('');
   });
 
   it('manages live-tail follow, pauses on scroll-up, shows Jump to latest, and honors reduced motion', async () => {
@@ -576,7 +576,7 @@ describe('<lr-log-viewer> buffer, dismissal and event edges', () => {
   });
 
   it('steps to the previous search match before any match is active', async () => {
-    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer search="needle" .entries=${makeEntries(20)}></lr-log-viewer>`);
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer query="needle" .entries=${makeEntries(20)}></lr-log-viewer>`);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="prev-match"]')!.click();
     await elementUpdated(el);
     expect(el.shadowRoot!.querySelector('[part~="row"][tabindex="0"]') !== null).to.equal(true);

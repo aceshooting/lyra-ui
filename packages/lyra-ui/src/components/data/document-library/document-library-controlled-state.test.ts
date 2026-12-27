@@ -56,11 +56,11 @@ describe("v9 controlled and immutable contracts", () => {
     expect(table.shadowRoot!.querySelector("[data-row-key]")!.textContent).to.include("2026");
   });
 
-  it("exposes controlled searchTerm and emits an isolated readonly filter snapshot", async () => {
+  it("exposes a controlled query and emits an isolated readonly filter snapshot", async () => {
     const el = (await fixture(
       html`<lr-document-library .documents=${docs}></lr-document-library>`
     )) as LyraDocumentLibrary;
-    (el as unknown as { searchTerm: string }).searchTerm = "alpha";
+    (el as unknown as { query: string }).query = "alpha";
     await el.updateComplete;
 
     const table = el.shadowRoot!.querySelector("lr-table") as HTMLElement;
@@ -212,7 +212,7 @@ describe('document-library containment, cursor recovery, rollback sync, descript
       await search.updateComplete;
       expect(childRequests).to.include('Alpha');
       expect(leaked).to.deep.equal([]);
-      expect(el.searchTerm).to.equal('Alpha');
+      expect(el.query).to.equal('Alpha');
       expect(search.value).to.equal('Alpha');
 
       await sendKeys({ type: '!' });
@@ -221,7 +221,7 @@ describe('document-library containment, cursor recovery, rollback sync, descript
       await search.updateComplete;
       expect(childRequests).to.include('Alpha!');
       expect(leaked).to.deep.equal([]);
-      expect(el.searchTerm).to.equal('Alpha!');
+      expect(el.query).to.equal('Alpha!');
       expect(search.value).to.equal('Alpha!');
     } finally {
       search.removeEventListener('lr-change-request', onChildRequest);
@@ -289,7 +289,7 @@ describe('document-library containment, cursor recovery, rollback sync, descript
     await Promise.all([table.updateComplete, search.updateComplete, combobox.updateComplete]);
 
     const rollbackFilter = (): void => {
-      el.searchTerm = '';
+      el.query = '';
       el.tagFilter = [];
     };
     const rollbackSelection = (): void => {
@@ -302,7 +302,7 @@ describe('document-library containment, cursor recovery, rollback sync, descript
       search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Alpha' }, bubbles: true, composed: true }));
       await el.updateComplete;
       await search.updateComplete;
-      expect(el.searchTerm).to.equal('');
+      expect(el.query).to.equal('');
       expect(search.value).to.equal('');
 
       combobox.value = ['ops'];
@@ -350,7 +350,7 @@ describe('document-library containment, cursor recovery, rollback sync, descript
       option.dispatchEvent(new Event('change', { bubbles: true }));
       await el.updateComplete;
       expect(filterEvents).to.equal(0);
-      expect(el.searchTerm).to.equal('');
+      expect(el.query).to.equal('');
       expect(el.tagFilter).to.deep.equal([]);
     } finally {
       el.removeEventListener('lr-filter-change', countFilters);

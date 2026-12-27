@@ -107,7 +107,7 @@ it('does not resume an obsolete retry when its proposal listener changes the que
   await ready(element, 'first');
   expect(await element.nextCursorPage()).to.equal(false);
   await settle(element);
-  element.addEventListener('lr-retry-request', () => { element.searchTerm = 'new'; }, { once: true });
+  element.addEventListener('lr-retry-request', () => { element.query = 'new'; }, { once: true });
   table(element).shadowRoot!.querySelector<HTMLElement>('[part="retry-button"]')!.click();
   await ready(element, 'new-query');
   expect(calls).to.deep.equal([null, 'continuation', null]);
@@ -220,14 +220,14 @@ for (const input of ['search', 'tags', 'selected'] as const) {
   it(`rejects oversized cursor ${input} atomically and recovers after a corrected assignment`, async () => {
     const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .cursorSource=${source(async () => result())}></lr-document-library>`);
     await ready(element);
-    if (input === 'search') element.searchTerm = 'x'.repeat(65_537);
+    if (input === 'search') element.query = 'x'.repeat(65_537);
     if (input === 'tags') element.tagFilter = Array.from({ length: 501 }, (_, index) => `tag-${index}`);
     if (input === 'selected') element.selectedDocumentIds = ['x'.repeat(65_537)];
     await waitUntil(() => element.cursorNavigation.status === 'error');
     await settle(element);
     expect(table(element).rows.length).to.equal(0);
     expect(table(element).error).to.equal(true);
-    if (input === 'search') element.searchTerm = '';
+    if (input === 'search') element.query = '';
     if (input === 'tags') element.tagFilter = [];
     if (input === 'selected') element.selectedDocumentIds = ['valid-intent'];
     await ready(element);

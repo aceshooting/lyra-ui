@@ -138,7 +138,7 @@ The tone-specific resting border and hover tint use
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger/neutral color tokens). When overlapping hit areas switch to the
+brand/success/warning/danger color tokens, and to `--lr-color-neutral-border-normal` for neutral). When overlapping hit areas switch to the
 `region-highlight-action` list, those actions use the native control surface and inherited font,
 wrap long labels, and outline the action matching `activeHighlightId` (which carries
 `aria-current="true"`) in `--lr-svg-viewer-active-border-color`.

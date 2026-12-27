@@ -101,7 +101,7 @@ it('aborts old query authority immediately and never commits its late results or
   let signal: AbortSignal | undefined;
   provider.query = request => request.query.searchTerm === 'new' ? Promise.resolve({ total: 1, rows: [entry(8)], tags }) : new Promise(resolve => { release = resolve; signal = request.signal; });
   const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider}></lr-document-library>`);
-  await waitUntil(() => signal !== undefined); el.searchTerm = 'new'; expect(signal!.aborted).to.equal(true);
+  await waitUntil(() => signal !== undefined); el.query = 'new'; expect(signal!.aborted).to.equal(true);
   expect(el.sourceTotal).to.equal(null); release({ total: 1, rows: [entry(0)], tags });
   const grid = await table(el, 'd8'); expect(grid.rows[0]?.id).to.equal('d8');
 });

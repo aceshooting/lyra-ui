@@ -66366,7 +66366,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-document-library",
+            "kind": "property",
+            "name": "searchTerm",
+            "attribute": "search-term",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "query",
+              "usage": "query"
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Searchable data components share the query property for the active filter string."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -66469,12 +66484,35 @@
             "default": 10000
           },
           {
+            "name": "query",
+            "property": "query",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "search-term",
             "property": "searchTerm",
             "type": "string",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-document-library",
+              "kind": "property",
+              "name": "searchTerm",
+              "attribute": "search-term",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -66652,12 +66690,35 @@
             "default": 10000
           },
           {
+            "name": "query",
+            "attribute": "query",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "searchTerm",
             "attribute": "search-term",
             "type": "string",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-document-library",
+              "kind": "property",
+              "name": "searchTerm",
+              "attribute": "search-term",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -67406,7 +67467,7 @@
             "name": "--lr-document-preview-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-neutral-border-normal)"
           },
           {
             "name": "--lr-document-preview-highlight-success-color",
@@ -81455,6 +81516,15 @@
             "default": null
           },
           {
+            "name": "aria-labelledby",
+            "property": "aria-labelledby",
+            "type": "unknown",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "bom",
             "property": "bom",
             "type": "boolean",
@@ -82706,7 +82776,7 @@
             "name": "dragging",
             "attribute": null,
             "type": "boolean",
-            "readonly": true,
+            "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
@@ -84821,6 +84891,20 @@
           {
             "tag": "lr-flame-graph",
             "kind": "property",
+            "name": "search",
+            "attribute": "search",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "query",
+              "usage": "query"
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Searchable data components share the query property for the active filter string."
+          },
+          {
+            "tag": "lr-flame-graph",
+            "kind": "property",
             "name": "showTable",
             "attribute": "show-table",
             "since": "unreleased",
@@ -84901,12 +84985,35 @@
             "default": "flame"
           },
           {
+            "name": "query",
+            "property": "query",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "search",
             "property": "search",
             "type": "string",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-flame-graph",
+              "kind": "property",
+              "name": "search",
+              "attribute": "search",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -85023,12 +85130,35 @@
             "hasDefault": false
           },
           {
+            "name": "query",
+            "attribute": "query",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "search",
             "attribute": "search",
             "type": "string",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-flame-graph",
+              "kind": "property",
+              "name": "search",
+              "attribute": "search",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -90355,7 +90485,7 @@
             "name": "--lr-gauge-neutral-fill",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-neutral-on-normal)"
           },
           {
             "name": "--lr-gauge-success-fill",
@@ -108825,6 +108955,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "path",
             "deprecated": null
           },
@@ -116034,6 +116168,20 @@
           {
             "tag": "lr-log-viewer",
             "kind": "property",
+            "name": "search",
+            "attribute": "search",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "query",
+              "usage": "query"
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Searchable data components share the query property for the active filter string."
+          },
+          {
+            "tag": "lr-log-viewer",
+            "kind": "property",
             "name": "showSources",
             "attribute": "show-sources",
             "since": "unreleased",
@@ -116157,6 +116305,16 @@
             "default": 200
           },
           {
+            "name": "query",
+            "property": "query",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "regex",
             "property": "regex",
             "type": "boolean",
@@ -116172,7 +116330,20 @@
             "type": "string",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "search",
+              "attribute": "search",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -116392,6 +116563,16 @@
             "default": 200
           },
           {
+            "name": "query",
+            "attribute": "query",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "regex",
             "attribute": "regex",
             "type": "boolean",
@@ -116407,7 +116588,20 @@
             "type": "string",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "search",
+              "attribute": "search",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "query",
+                "usage": "query"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Searchable data components share the query property for the active filter string."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -194741,7 +194935,7 @@
             "name": "--lr-svg-viewer-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-neutral-border-normal)"
           },
           {
             "name": "--lr-svg-viewer-highlight-success-color",
@@ -297202,7 +297396,7 @@
       "upstreamTier": "pro",
       "targetTag": "lr-file-input",
       "classification": "warning-required",
-      "rationale": "Lyra exposes dragging and fileCount as getter-only derived state. Migrated code that assigned either upstream field must instead drive them through drag interaction or the selected-files input contract.",
+      "rationale": "Lyra derives dragging and fileCount: fileCount is getter-only and an assignment to dragging is ignored. Migrated code that assigned either upstream field must instead drive them through drag interaction or the selected-files input contract.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -297351,13 +297545,6 @@
         ]
       },
       "drift": [
-        {
-          "code": "readonly-mismatch",
-          "section": "properties",
-          "member": "dragging",
-          "expected": false,
-          "actual": true
-        },
         {
           "code": "readonly-mismatch",
           "section": "properties",

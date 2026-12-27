@@ -47,6 +47,7 @@ New names. The old ones are deprecated and keep working until 41.0.0, unless a l
 - `lr-pptx-viewer`: `with-notes` (`withNotes`) replaces `show-notes`, which is deprecated.
 - `lr-rich-text-editor`: `without-input-rules` (`withoutInputRules`) replaces `input-rules`, which is deprecated and has the opposite meaning.
 - `lr-table`: `query` replaces `filter-text` (`filterText`), which is deprecated.
+- `lr-document-library`, `lr-flame-graph` and `lr-log-viewer`: the search text is now `query`, as in `lr-table`, `lr-data-grid` and `lr-json-viewer`. `search-term` (`searchTerm`) and `search` are deprecated. The detail of `lr-filter-change` from `lr-log-viewer` has query too; search in it is a deprecated copy.
 - `lr-data-grid`: `frame` replaces appearance ('outlined' is `frame="card"`), and query replaces `searchTerm`, in the property and in the detail of `lr-search-change`. The old names are deprecated.
 - `lr-combobox`: the detail of `lr-filter` has query; value is deprecated and carries the same text.
 - `lr-pagination` has `without-single-page` and `lr-page` has `without-navigation-toggle`. `hide-single-page` and `disable-navigation-toggle`, the names Web Awesome uses, keep working and are not deprecated.

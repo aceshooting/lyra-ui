@@ -25,7 +25,7 @@ export interface DocumentLibraryCursorHost extends LyraElement<LyraDocumentLibra
   readonly cursorSource: DocumentLibraryCursorSource | undefined;
   readonly dataSource: DocumentLibrarySource | undefined;
   readonly sourcePageSize: number;
-  readonly searchTerm: string;
+  readonly query: string;
   readonly tagFilter: readonly string[];
   sortKey: LibraryDocumentSortKey;
   sortDir: TableSortDirection;
@@ -210,7 +210,7 @@ export class DocumentLibraryCursorController {
       this.epoch,
       this.hooks.explicitRefresh(),
       this.hooks.locale(),
-      this.host.searchTerm,
+      this.host.query,
       this.host.tagFilter,
       this.host.sortKey,
       this.host.sortDir,
@@ -282,7 +282,7 @@ export class DocumentLibraryCursorController {
       const tagState = this.hooks.readTagFilter();
       const query = cursorQuery(
         {
-          searchTerm: this.host.searchTerm ?? '',
+          searchTerm: this.host.query ?? '',
           tagFilter: (tagState.source ?? tagState.current) as readonly string[],
           sortKey: this.host.sortKey,
           sortDir: this.host.sortDir,
@@ -303,7 +303,7 @@ export class DocumentLibraryCursorController {
         this.epoch,
         this.hooks.explicitRefresh(),
         this.hooks.locale(),
-        this.host.searchTerm,
+        this.host.query,
         query.tagFilter,
         this.host.sortKey,
         this.host.sortDir,

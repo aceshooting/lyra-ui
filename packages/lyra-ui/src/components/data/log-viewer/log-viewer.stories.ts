@@ -65,7 +65,7 @@ export const RegexSearchAndWrap: StoryObj = {
   render: () => html`
     <lr-log-viewer
       .entries=${SAMPLE_ENTRIES}
-      search="tool|worker"
+      query="tool|worker"
       regex
       wrap
     ></lr-log-viewer>
