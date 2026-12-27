@@ -8,7 +8,7 @@ import {
   captureFocusReturnOpener,
   scheduleDeferredFocusReturn,
 } from './deferred-focus-return.js';
-import { deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost } from './active-element.js';
 import { composedContains } from './composed-tree.js';
 import { isComposedFocusAvailable } from './focus-navigation.js';
 
@@ -79,7 +79,7 @@ export class ModalSurfaceController {
     options: { readonly keepPresentation?: boolean; readonly settled?: Promise<unknown> } = {},
   ): void {
     const doc = this.host.ownerDocument;
-    const activeBefore = deepActiveElementIn(doc);
+    const activeBefore = activeFocusFromHost(this.host);
     const focusInside = activeBefore !== null && composedContains(this.host, activeBefore);
     // Style is read only for focus outside the surface: focus inside it is returned either way.
     const preserveExternal = !focusInside && !(
@@ -95,7 +95,7 @@ export class ModalSurfaceController {
     const opener = this.opener;
     this.opener = null;
     if (hadOverlay && opener && this.host.isConnected && !preserveExternal) {
-      const landed = deepActiveElementIn(doc);
+      const landed = activeFocusFromHost(this.host);
       scheduleDeferredFocusReturn({
         host: this.host,
         candidates: () => [opener],

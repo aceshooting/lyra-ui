@@ -1,4 +1,4 @@
-import { deepActiveElementIn, hasOwnAutofocusAccessor } from './active-element.js';
+import { activeFocusFromHost, hasOwnAutofocusAccessor } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
@@ -1168,7 +1168,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (!existing) (deferredFocusStates ??= new WeakMap()).set(this, state);
     const queued = state.options !== undefined;
     state.options = options ?? {};
-    state.origin = deepActiveElementIn(this.ownerDocument);
+    state.origin = activeFocusFromHost(this);
     if (!queued) {
       if (!Object.prototype.hasOwnProperty.call(this, 'blur')) {
         Object.defineProperty(this, 'blur', {
@@ -1183,7 +1183,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         cancelDeferredFocus(this);
         if (!pending) return;
         // Focus that moved elsewhere after the request is a newer intent; never steal it back.
-        const active = deepActiveElementIn(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
         // Replayed once: an update that never renders (`shouldUpdate()` false) must not requeue.
         state.replaying = true;

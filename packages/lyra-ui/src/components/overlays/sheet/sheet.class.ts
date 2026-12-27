@@ -21,7 +21,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
 import { clamp, finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   armClickSuppression,
@@ -521,7 +521,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       if (this._open) {
         this.focusReturnOpener = captureFocusReturnOpener(this);
       } else {
-        const focusInside = composedContains(this, deepActiveElement(this.ownerDocument));
+        const focusInside = composedContains(this, activeFocusFromHost(this));
         const keepPresentation = this.hasAttribute('data-closing');
         if (keepPresentation) {
           this.demoteModalForExitAnimation();

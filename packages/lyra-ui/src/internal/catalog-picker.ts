@@ -1,5 +1,5 @@
 import type { ReactiveControllerHost } from 'lit';
-import { deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost } from './active-element.js';
 import { setNativeRangeText } from './native-text-control.js';
 import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
 import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
@@ -515,7 +515,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     this.popupController.cancel();
     if (!resolved) {
       this.setActiveIndex(-1);
-      const active = deepActiveElementIn(this.host.ownerDocument);
+      const active = activeFocusFromHost(this.host);
       const restoreFocus =
         this.closeRestoresFocus &&
         !isLiveDisabled(this.host) &&

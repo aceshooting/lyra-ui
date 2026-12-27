@@ -118,7 +118,8 @@ export function activeFocusFromHost(host: Element): Element | null {
     const root = node.getRootNode() as Document | ShadowRoot;
     const active = deepActiveElementIn(root);
     if (active || root === host.ownerDocument) return active;
-    node = (root as Partial<ShadowRoot>).host;
+    // Only a shadow root leads on: a removed link is a root too, and its `host` is a string.
+    node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
   }
   return deepActiveElementIn(host.ownerDocument);
 }

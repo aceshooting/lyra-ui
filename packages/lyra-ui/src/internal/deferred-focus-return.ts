@@ -238,15 +238,22 @@ class DeferredFocusReturn {
     const doc = host.ownerDocument;
     const view = doc.defaultView;
     const landed = activeFocusFromHost(host);
+    // A host that was removed no longer leads to a closed shadow root around it; what had the focus still does.
+    const origin = (): Element => (landed?.isConnected && !host.isConnected ? landed : host);
+    const focusNow = (): Element | null => activeFocusFromHost(origin());
     const isStranded = (active: Element): boolean => request.stranded?.(active) ?? composedContains(host, active);
     let movedOn = false;
     const onFocusIn = (): void => {
-      const active = activeFocusFromHost(host);
+      const active = focusNow();
       movedOn ||= active !== null && active !== landed && active !== doc.body && !isStranded(active);
     };
     // A move between two controls of one shadow root is not reported outside that root.
     const roots: Node[] = [];
-    for (let node: Element | undefined = host; node; node = (roots.at(-1) as Partial<ShadowRoot>).host) roots.push(node.getRootNode());
+    for (let node: Element | undefined = origin(); node;) {
+      const root = node.getRootNode();
+      roots.push(root);
+      node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
+    }
     for (const root of roots) root.addEventListener('focusin', onFocusIn, true);
     const stopWatching = (): void => { for (const root of roots) root.removeEventListener('focusin', onFocusIn, true); };
     this.stopWatching = stopWatching;
@@ -264,7 +271,7 @@ class DeferredFocusReturn {
       stopWatching();
       if (generation === this.generation) this.survivesDisconnect = false;
       if (!current() || movedOn) return;
-      const active = activeFocusFromHost(host);
+      const active = focusNow();
       const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
       const inHost = active !== null && isStranded(active);
       const claims = focusClaims(doc);
@@ -282,7 +289,7 @@ class DeferredFocusReturn {
         // A resolver must not throw out of a deferred frame callback.
         return;
       }
-      if (!current() || activeFocusFromHost(host) !== active) return;
+      if (!current() || focusNow() !== active) return;
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) =>

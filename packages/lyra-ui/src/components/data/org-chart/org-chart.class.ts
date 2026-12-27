@@ -5,7 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -772,7 +772,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (!before || this.pendingFocusKey || !this.isConnected) return;
     const { card, target } = before;
     const { body, documentElement } = this.ownerDocument;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     const lost = active === null || active === body || active === documentElement;
     if (card.isConnected && card.getAttribute('aria-disabled') !== 'true') {
       if (lost) (target.isConnected ? target : card).focus({ preventScroll: true });

@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -412,7 +412,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const pending = this.pendingFocusRepair;
     this.pendingFocusRepair = undefined;
     if (!pending || !this.isConnected) return;
-    const current = deepActiveElementIn(this.ownerDocument);
+    const current = activeFocusFromHost(this);
     const stillValidInside =
       current !== null && composedContains(this, current) && isComposedFocusAvailable(current);
     if (!stillValidInside) {

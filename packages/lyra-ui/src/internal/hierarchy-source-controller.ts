@@ -9,7 +9,7 @@ import { SourceRequestController, sourceCount, sourceRevision, type SourceReques
 import { SourceWindowController, type SourceWindowSlot } from './source-window-controller.js';
 import { DeferredTeardown } from './deferred-teardown.js';
 import { yieldViewerTask } from './resource-loader.js';
-import { deepActiveElementIn, shadowFocusTarget } from './active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from './active-element.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from './key-guards.js';
 import { requireOwnDataValue } from './data-descriptors.js';
 
@@ -309,7 +309,7 @@ export class HierarchySourceController<T> implements ReactiveController {
   refresh(): void { this.update(this.boundInput, this.locale, true, this.query); }
   private reset(): void {
     this.clearCapability(this.searchLane); this.clearCapability(this.copyLane);
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     if (!this.source || !this.host.isConnected) this.recovery = undefined;
     else if (active && this.host.shadowRoot?.contains(active) && this.activeKey) this.recovery = { key: this.activeKey, origin: active };
     else if (active && active !== this.host.ownerDocument.body) this.recovery = undefined;
@@ -372,7 +372,7 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.running = job;
     const recovery = this.recovery;
     const focusedKey = this.focused?.row.key ?? recovery?.key;
-    const origin = recovery?.origin ?? deepActiveElementIn(this.host.ownerDocument);
+    const origin = recovery?.origin ?? activeFocusFromHost(this.host);
     void Promise.resolve().then(() => {
       if (!current()) return undefined;
       const state = job.state;
@@ -548,13 +548,13 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.activeIndex = index; this.activeKey = row.key; this.focused = { index, row }; this.changed();
   }
   private focusUnchanged(origin: Element | null): boolean {
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     return active === origin || active === this.host.ownerDocument.body || active === this.host || active === null;
   }
   async navigate(
     index: number,
     step = 0,
-    origin: Element | null = deepActiveElementIn(this.host.ownerDocument),
+    origin: Element | null = activeFocusFromHost(this.host),
     options?: { readonly focus?: boolean },
   ): Promise<boolean> {
     const focus = options?.focus !== false;
@@ -582,7 +582,7 @@ export class HierarchySourceController<T> implements ReactiveController {
       const row = this.list.projectedRows.find(element => Number(element.dataset['rowIndex']) === index)
         ?.querySelector<HTMLElement>('[data-source-key]');
       if (!row) return false;
-      const active = deepActiveElementIn(this.host.ownerDocument);
+      const active = activeFocusFromHost(this.host);
       const focusInside = Boolean(active && this.host.shadowRoot?.contains(active));
       if (focus || ((originInside || focusInside) && this.focusUnchanged(origin))) {
         row.focus({ preventScroll: true });

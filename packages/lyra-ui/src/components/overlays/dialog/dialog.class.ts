@@ -26,7 +26,7 @@ import {
   type OverlayRestoreFocusTarget,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -666,7 +666,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         this.focusReturnOpener = captureFocusReturnOpener(this);
       } else {
         const doc = this.ownerDocument;
-        const active = deepActiveElement(doc);
+        const active = activeFocusFromHost(this);
         const explicit = this.explicitReturnFocusTarget();
         const focusInside = active !== null && composedContains(this, active);
         // Focus already moved to a connected control outside the closing surface (for example by a
@@ -712,7 +712,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         // settled: a host reacting to the close can still disable, remove or blur the target,
         // dropping focus after it landed. Survives transient host removal once settled closed.
         if (returnsFocus && (opener || explicit) && this.isConnected) {
-          const landed = deepActiveElement(doc);
+          const landed = activeFocusFromHost(this);
           scheduleDeferredFocusReturn({
             host: this,
             candidates: () => [
@@ -988,7 +988,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.isConnected &&
       this.modalSurface &&
       this.initialFocusDecision !== false &&
-      deepActiveElement(this.ownerDocument) === this.panelEl
+      activeFocusFromHost(this) === this.panelEl
     ) {
       body.focus();
     }

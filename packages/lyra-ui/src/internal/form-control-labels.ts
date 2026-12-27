@@ -4,7 +4,7 @@ import { hostAriaLabel } from './a11y.js';
 import { resolveValidityAnchor } from './anchored-validity.js';
 import { isAriaTrue } from './aria-values.js';
 import { isActionableElement } from './actionable-element.js';
-import { deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost } from './active-element.js';
 import {
   hasFocusExcludingAttributes,
   isNativeAction,
@@ -516,7 +516,7 @@ export class ExternalLabelController implements ReactiveController {
       this.activating = true;
       try {
         this.host.focus();
-        if (!isComposedDescendant(this.host, deepActiveElementIn(this.host.ownerDocument))) {
+        if (!isComposedDescendant(this.host, activeFocusFromHost(this.host))) {
           focusTarget?.focus();
         }
         if (activation === 'activate') focusTarget?.click();

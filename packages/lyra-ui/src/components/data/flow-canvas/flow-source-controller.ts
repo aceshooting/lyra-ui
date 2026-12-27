@@ -10,7 +10,7 @@ import { flowSceneDomain } from './flow-scene-envelope.js';
 import { flowSourceRows, flowSourceSummary, flowSourceOverview, sameFlowBounds, type FlowSourceValue } from './flow-source.js';
 import { live } from 'lit/directives/live.js';
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from 'lit';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -282,7 +282,7 @@ export class FlowSourceController {
     origin: HTMLButtonElement,
   ): Promise<void> {
     const document = this.host.ownerDocument;
-    if (deepActiveElementIn(document) !== origin) return;
+    if (activeFocusFromHost(this.host) !== origin) return;
     const startIntent = this.#intent;
     const authority = this.authority();
     if (!authority() || this.#intent !== startIntent) return;
@@ -291,7 +291,7 @@ export class FlowSourceController {
     const size = this.#pageSize();
     let intent = ++this.#intent;
     const current = () => {
-      const focused = deepActiveElementIn(document);
+      const focused = activeFocusFromHost(this.host);
       return authority() && this.#intent === intent &&
         (focused === origin || !focused || focused === document.body || focused === document.documentElement);
     };
@@ -329,7 +329,7 @@ export class FlowSourceController {
   async #activateSourcePager(event: Event, page: number): Promise<void> {
     const control = event.currentTarget as HTMLButtonElement;
     const ownerDocument = this.host.ownerDocument;
-    const ownsFocus = deepActiveElementIn(ownerDocument) === control;
+    const ownsFocus = activeFocusFromHost(this.host) === control;
     this.host.sourcePageNumber = page;
     if (!ownsFocus) return;
     await this.host.updateComplete;

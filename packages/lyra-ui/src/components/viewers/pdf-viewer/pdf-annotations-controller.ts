@@ -1,7 +1,7 @@
 import { html, nothing, type ReactiveController, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { cancelDeferredFocusReturn, scheduleDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -556,7 +556,7 @@ export class PdfAnnotationsController implements ReactiveController {
 
   openCommentEditor(target: PdfCommentEditorState): void {
     if (!this.host.annotate || !this.hooks.currentDocument()) return;
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     const editor = this.#commentEditorElement();
     // Reopening from inside an open editor keeps the control that first opened it.
     if (!(editor && isElementNode(active) && composedContains(editor, active))) {
@@ -576,7 +576,7 @@ export class PdfAnnotationsController implements ReactiveController {
 
   #closeCommentEditor(): void {
     const editor = this.#commentEditorElement();
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     const hadFocus = Boolean(editor && isElementNode(active) && composedContains(editor, active));
     this.#commentEditor = undefined;
     this.#commentDraft = '';
@@ -587,7 +587,7 @@ export class PdfAnnotationsController implements ReactiveController {
     if (!hadFocus) return;
     void this.host.updateComplete.then(() => {
       if (!this.host.isConnected || generation !== this.#commentEditorGeneration || this.#commentEditor) return;
-      const now = deepActiveElementIn(this.host.ownerDocument);
+      const now = activeFocusFromHost(this.host);
       if (now && now !== this.host.ownerDocument.body && !composedContains(this.host, now)) return;
       if (opener?.isConnected) opener.focus();
       else this.#focusAnnotationToolbar();
@@ -629,7 +629,7 @@ export class PdfAnnotationsController implements ReactiveController {
   ): void {
     const mode = opener ? 'forms' : 'annotate';
     if (this.#signatureRequest?.open || !this.host[mode] || !this.hooks.currentDocument()) return;
-    const active = opener ?? deepActiveElementIn(this.host.ownerDocument);
+    const active = opener ?? activeFocusFromHost(this.host);
     cancelDeferredFocusReturn(this.host);
     this.#signatureSession++;
     this.#signatureDrawn = false;
@@ -835,7 +835,7 @@ export class PdfAnnotationsController implements ReactiveController {
     const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     void Promise.resolve(list?.updateComplete).then(() => {
       if (!this.host.isConnected) return;
-      const active = deepActiveElementIn(this.host.ownerDocument);
+      const active = activeFocusFromHost(this.host);
       if (active && active !== this.host.ownerDocument.body && !composedContains(this.host, active)) return;
       const next = neighbour === null
         ? undefined

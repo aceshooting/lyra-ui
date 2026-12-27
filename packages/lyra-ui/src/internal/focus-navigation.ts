@@ -1,4 +1,4 @@
-import { activeFocusFromHost, composedParentElement, deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost, composedParentElement } from './active-element.js';
 import { assignedSlotOf } from './composed-tree.js';
 import {
   cachedImageMapImageFor,
@@ -453,7 +453,7 @@ export function captureComposedFocusRepair(
   owner: Element,
   candidate: HTMLElement | null | undefined | (() => HTMLElement | null),
 ): ComposedFocusRepairSnapshot | null {
-  const activeElement = deepActiveElementIn(owner.ownerDocument);
+  const activeElement = activeFocusFromHost(owner);
   if (!activeElement || !composedContains(owner, activeElement)) return null;
   const resolved = typeof candidate === 'function' ? candidate() : candidate;
   if (!resolved || resolved.ownerDocument !== owner.ownerDocument) return null;
@@ -462,7 +462,7 @@ export function captureComposedFocusRepair(
 
 /** Captures the focused element inside `owner` as its own repair target, for an owner that comes back. */
 export function captureActiveFocusRepair(owner: Element): ComposedFocusRepairSnapshot | null {
-  const active = deepActiveElementIn(owner.ownerDocument) as HTMLElement | null;
+  const active = activeFocusFromHost(owner) as HTMLElement | null;
   return typeof active?.focus === 'function' ? captureComposedFocusRepair(owner, active) : null;
 }
 
@@ -490,7 +490,7 @@ export function applyComposedFocusRepair(
   const targetSource = arguments.length < 2 ? snapshot.candidate : candidateOverride;
   const candidates = resolveComposedFocusRepairTargets(targetSource);
   if (candidates.length === 0) return false;
-  const current = deepActiveElementIn(ownerDocument);
+  const current = activeFocusFromHost(owner);
   const lostWithBranch = current === null || current === ownerDocument.body || current === ownerDocument.documentElement;
   if (current !== snapshot.activeElement && !composedContains(owner, current) && !lostWithBranch) return false;
   return focusFirstAvailable(
@@ -505,7 +505,7 @@ export function repairUnavailableControlFocus(
   fallbacks: readonly (BrowserFocusElement | null | undefined)[],
 ): boolean {
   const ownerDocument = control.ownerDocument;
-  const current = deepActiveElementIn(ownerDocument);
+  const current = activeFocusFromHost(control);
   if (current === control && !matchesOf(control, ':disabled')) return false;
   if (current && current !== control && current !== ownerDocument.body &&
     current !== ownerDocument.documentElement) return false;
@@ -523,7 +523,7 @@ export function repairUnavailableControlFocus(
     if (branch || !rendersAsFocusTarget(candidate, ownerDocument.defaultView?.getComputedStyle(candidate).visibility, false)) continue;
     // The browser also enforces CSS visibility and closed native disclosure boundaries.
     candidate.focus();
-    const focused = deepActiveElementIn(ownerDocument);
+    const focused = activeFocusFromHost(candidate);
     if (focused === candidate || composedContains(candidate, focused)) return true;
   }
   return false;
@@ -592,7 +592,7 @@ export function repairComposedFocus(
   owner: Element,
   fallbackTargets: ComposedFocusRepairTargetSource,
 ): boolean {
-  const activeElement = deepActiveElementIn(owner.ownerDocument);
+  const activeElement = activeFocusFromHost(owner);
   if (!activeElement || !composedContains(owner, activeElement)) return false;
   const candidates = resolveComposedFocusRepairTargets(fallbackTargets);
   const [candidate] = candidates;

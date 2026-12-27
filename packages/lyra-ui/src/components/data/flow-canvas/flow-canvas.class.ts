@@ -40,7 +40,7 @@ import {
 } from './flow-types.js';
 import { styles } from './flow-canvas.styles.js';
 import { FlowModelIndex, FlowSelection, type RovingItem } from './flow-model-index.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { FlowViewport, type OwnedAnimationFrame } from './flow-viewport.js';
 import { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
 import { FlowEditingBridge, FlowListBridge, FlowSourceBridge, renderFlowLoadFailure } from './flow-lazy-bridges.js';
@@ -1221,7 +1221,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   #onViewportFocusOut = (): void => this.keyboard.cancelKeyboardConnect();
 
   #focusedNodeId(): string | undefined {
-    for (let element = deepActiveElementIn(this.ownerDocument); element && element !== this; element = composedParentElement(element)) {
+    for (let element = activeFocusFromHost(this); element && element !== this; element = composedParentElement(element)) {
       const id = element.getAttribute('data-node-id');
       if (id && this.layout.nodeWrappers.get(id) === element) return id;
       if (element.parentNode === this) return element.getAttribute('node-id') ?? undefined;

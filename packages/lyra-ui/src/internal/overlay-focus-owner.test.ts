@@ -272,6 +272,19 @@ describe('which overlay owns the focus', () => {
     });
   }
 
+  it('a host that is already removed, inside a link, leaves the focus where the user moved it', async () => {
+    const page = await fixture<HTMLElement>(html`<div><button id="opener">A</button><button id="fallback">B</button><button id="other">C</button></div>`);
+    const link = Object.assign(document.createElement('a'), { href: 'https://example.com/' });
+    const host = Object.assign(document.createElement('section'), { updateComplete: Promise.resolve(true) });
+    link.append(host);
+    page.querySelector<HTMLElement>('#fallback')!.focus();
+    scheduleDeferredFocusReturn({ host, candidates: () => [byId('opener')], landedIsFallback: true, surviveDisconnect: true });
+    byId('other').focus();
+    byId('other').remove();
+    await twoFrames();
+    expect(focused()).to.equal('body');
+  });
+
   it('a return that survives the removal of its host reaches the control beside a removed opener', async () => {
     const host = await deferred();
     byId('opener').focus();

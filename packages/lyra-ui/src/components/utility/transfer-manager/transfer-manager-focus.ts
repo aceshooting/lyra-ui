@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
@@ -86,7 +86,7 @@ export class TransferRowFocusController implements ReactiveController {
     // Without a destination, the user left the row unless the control was removed or disabled.
     queueMicrotask(() => {
       if (this.held !== held || !held.target.isConnected || held.target.matches(':disabled')) return;
-      if (!composedContains(held.target, deepActiveElementIn(this.host.ownerDocument))) this.held = undefined;
+      if (!composedContains(held.target, activeFocusFromHost(this.host))) this.held = undefined;
     });
   };
 
@@ -123,7 +123,7 @@ export class TransferRowFocusController implements ReactiveController {
     }
     this.held = undefined;
     const doc = this.host.ownerDocument;
-    const active = deepActiveElementIn(doc);
+    const active = activeFocusFromHost(this.host);
     const lost = active === null || active === doc.body || active === doc.documentElement ||
       composedContains(held.target, active);
     if (!lost) return;

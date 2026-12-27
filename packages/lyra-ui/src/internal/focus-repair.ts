@@ -4,7 +4,7 @@ import {
   focusFirstAvailable,
   isComposedFocusAvailable,
 } from './focus-navigation.js';
-import { deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost } from './active-element.js';
 import { composedContains } from './composed-tree.js';
 
 /**
@@ -23,7 +23,7 @@ export function restoreComposedFocus(
 ): void {
   if (!hadFocus) return;
   const doc = host.ownerDocument;
-  const active = deepActiveElementIn(doc);
+  const active = activeFocusFromHost(host);
   const lost = active === null || active === doc.body || active === doc.documentElement;
   if (!lost) {
     if (!composedContains(host, active)) return;
