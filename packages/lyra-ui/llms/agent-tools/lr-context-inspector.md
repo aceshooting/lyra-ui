@@ -52,9 +52,10 @@ complete), and the cancelable `lr-show` / `lr-hide` lifecycle events from the em
 menu. These composed child events surface unchanged; the inspector does not emit duplicate copies.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base`, `toolbar`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `toolbar`,
 `segments`, `segment`, `segment-header`, `segment-label`, `segment-text`, `segment-tokens`,
 `meter` (the embedded `lr-context-meter`), `citation`, `redaction` (one redaction placeholder
 marker), `truncation-boundary`, `copy-button`, `export-button`, `empty`, `limit` (localized notice

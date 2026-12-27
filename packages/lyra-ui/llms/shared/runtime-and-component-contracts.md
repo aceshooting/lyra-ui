@@ -104,7 +104,9 @@
   fallbackDuration?: number | undefined;
   fallbackEasing?: string | undefined;
   options?: KeyframeAnimationOptions | undefined;
+  holdWhilePressed?: boolean | undefined;
 }`
+  Set `holdWhilePressed` to pause motion while the pointer is down. The animation resumes on release or after two seconds, whichever comes first.
 
 - **`internal-text-viewer-target-contracts`**
   `LyraSearchChangeDetail {
@@ -626,26 +628,39 @@
   Optional catalog-driven loading of requested full tags and their registration dependencies into one native scope. Unknown tags or unsupported environments reject the promise. This does not register global tags or install peer integration bridges; supply optional peers separately. The explicit registry helper does not import this catalog.
 
   `loadScopedRegistry(tags: readonly string[], options?: {
-    document?: Document;
-}): Promise<LyraScopedRegistry>`
+    document?: Document | undefined;
+}): Promise<LyraLoadedScopedRegistry>`
+  `LyraLoadedScopedRegistry extends LyraScopedRegistry<LyraScopedDefinitions> {
+  readonly registry: CustomElementRegistry;
+  readonly creationScope: LyraScopedCreationScope;
+  attachShadow(host: HTMLElement, options?: ShadowRootInit): ShadowRoot;
+  define(name: string, constructor: LyraScopedAcceptedConstructor): void;
+  createElement<Tag extends Extract<keyof HTMLElementTagNameMap, `lr-${string}`>>(name: Tag): LyraScopedElement<HTMLElementTagNameMap[Tag]>;
+  createElement(name: string): LyraElement<any>;
+}`
+  A tag whose component types the program includes gives that element type; any other tag gives `LyraElement`.
 
 - **`utilities-scoped-registry-contracts`** — `utilities/scoped-registry.js`.
   Native, document-bound isolation with class-only definitions. Unsupported/SSR environments report false from feature detection and throw on creation; no polyfill or global fallback is installed. Same-constructor definitions are idempotent; conflicts, unknown template tags, and cross-document usage fail. See [native scoped registry composition](imports-and-registration.md#optional-native-scoped-registries) for parser, Lit creation-scope, and shadow-root usage.
 
-  `createScopedRegistry<Definitions extends LyraScopedDefinitions>(definitions: Definitions, options?: {
-    document?: Document;
+  `createScopedRegistry<Definitions extends Readonly<Record<string, LyraScopedAcceptedConstructor>>>(definitions: Definitions, options?: {
+    document?: Document | undefined;
 }): LyraScopedRegistry<Definitions>`
   `LyraScopedCreationScope {
   importNode<T extends Node>(node: T, deep?: boolean): T;
 }`
-  `LyraScopedRegistry<Definitions extends LyraScopedDefinitions = LyraScopedDefinitions> {
+  `LyraScopedRegistry<Definitions extends Readonly<Record<string, LyraScopedAcceptedConstructor>> = Readonly<Record<string, LyraScopedAcceptedConstructor>>> {
   readonly registry: CustomElementRegistry;
   readonly creationScope: LyraScopedCreationScope;
-  createElement<Name extends keyof Definitions & string>(name: Name): InstanceType<Definitions[Name]>;
+  createElement<Name extends keyof Definitions & string>(name: Name): LyraScopedElement<InstanceType<Definitions[Name]>>;
   createElement(name: string): LyraElement<any>;
   attachShadow(host: HTMLElement, options?: ShadowRootInit): ShadowRoot;
-  define(name: string, constructor: LyraScopedElementConstructor): void;
+  define(name: string, constructor: LyraScopedAcceptedConstructor): void;
 }`
+  `LyraScopedElement<T> = T extends LyraElement<any> ? T : T & LyraElement<any>`
+  `LyraScopedAcceptedConstructor = { new (): AcceptedInstance; readonly prototype: AcceptedInstance }`, where the
+  instance is an `HTMLElement` with `locale`, `strings`, `requestUpdate` and `updateComplete` of `LyraElement`. A
+  subclass that narrows a protected member is accepted.
   `supportsScopedRegistries(): boolean`
 
 - **`framework-types-contracts`** — The opt-in, type-only component metadata map from

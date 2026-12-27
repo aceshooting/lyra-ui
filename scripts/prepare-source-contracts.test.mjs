@@ -1082,3 +1082,69 @@ for (const [name, change, pattern] of [
     assert.deepEqual(data, before);
   });
 }
+
+const addedRoute = 'src/ssr/example.ts';
+
+function addedRouteFixture() {
+  const data = fixture();
+  for (const entry of data.census) {
+    if (entry.exportName !== 'LyraLegacyEntry') entry.routes = [...entry.routes, addedRoute].sort();
+  }
+  data.request.addedRoutes = [addedRoute];
+  return data;
+}
+
+test('an added route is recorded for every documented owner it reaches', () => {
+  const data = addedRouteFixture();
+  assert.deepEqual(parse(data.request), data.request);
+  const addedOnly = { schemaVersion: 1, updates: [], enrollments: [], addedRoutes: [addedRoute] };
+  assert.deepEqual(parse(addedOnly), addedOnly);
+  const before = structuredClone(data);
+  deepFreeze(data);
+  const candidate = prepareSourceContractBaseline(data.census, data.baseline, data.request);
+  for (const entry of candidate.documented) assert.ok(entry.routes.includes(addedRoute), entry.exportName);
+  const keeper = candidate.documented.find(entry => entry.exportName === 'LyraKeeperEntry');
+  assert.equal(keeper.fingerprint, fingerprints.unchanged);
+  assert.deepEqual(candidate.legacy, data.baseline.legacy);
+  assert.deepEqual(data, before);
+});
+
+test('added routes reject malformed lists', () => {
+  for (const addedRoutes of [[], null, addedRoute, [addedRoute, addedRoute], ['../src/lyra.ts'], ['src/lyra.js'], ['lib/x.ts']]) {
+    rejectRequest(request => { request.addedRoutes = addedRoutes; });
+  }
+});
+
+for (const [name, change, pattern] of [
+  ['a route that is recorded already', data => {
+    data.baseline.documented[0].routes.push(addedRoute);
+  }, /Added source-contract route is already recorded/u],
+  ['a route already listed by a legacy owner', data => {
+    data.baseline.legacy[0].routes.push(addedRoute);
+    data.census.find(entry => entry.exportName === 'LyraLegacyEntry').routes.push(addedRoute);
+  }, /Added source-contract route is already recorded/u],
+  ['a change to an unpromoted legacy owner', data => {
+    data.census.find(entry => entry.exportName === 'LyraLegacyEntry').routes.push(addedRoute);
+  }, /legacy public source contract changed/u],
+  ['a route that reaches no documented owner', data => {
+    data.request.addedRoutes = ['src/ssr/other.ts'];
+  }, /reaches no documented owner/u],
+  ['a route also requested on one owner', data => {
+    data.request.updates[0].additionalRoutes = [addedRoute];
+  }, /cannot also be requested per owner/u],
+  ['a changed signature without its own update', data => {
+    data.census.find(entry => entry.exportName === 'LyraKeeperEntry').fingerprint = 'f'.repeat(20);
+  }, /unresolved gaps/u],
+  ['another new route that the request does not name', data => {
+    data.census.find(entry => entry.exportName === 'LyraKeeperEntry').routes.push('src/ssr/zebra.ts');
+  }, /unresolved gaps/u],
+]) {
+  test(`added routes reject ${name} without mutating inputs`, () => {
+    const data = addedRouteFixture();
+    change(data);
+    const before = structuredClone(data);
+    deepFreeze(data);
+    assert.throws(() => prepareSourceContractBaseline(data.census, data.baseline, data.request), pattern);
+    assert.deepEqual(data, before);
+  });
+}

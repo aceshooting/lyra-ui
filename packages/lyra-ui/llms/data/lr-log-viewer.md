@@ -38,7 +38,10 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
 - `LyraLogFollowChangeDetail { readonly following: boolean }`
 - `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly query: string; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
-- `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
+- `LyraLogCopyDetail extends LyraClipboardWriteSuccess { readonly ok: true; readonly text: string; readonly entry: LyraLogEntry }`
+- `LyraLogCopyErrorDetail extends LyraClipboardWriteFailure { readonly ok: false; readonly text: string; readonly reason: LyraCopyErrorReason; readonly error: unknown; readonly entry: LyraLogEntry }`
+- `LyraClipboardWriteSuccess { readonly ok: true; readonly text: string }`
+- `LyraClipboardWriteFailure { readonly ok: false; readonly text: string; readonly reason: LyraCopyErrorReason; readonly error: unknown }`
 - `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
 
 **Entries without a level:** an entry whose `level` is missing or not one of the six levels is shown without a severity badge. Its `entry` in events and `entries`, its copied text and its JSONL line have no level either. No level filter counts it, and it is hidden while `levels` selects at least one level.

@@ -132,7 +132,8 @@ In source mode, `lr-sort-request` is the original cancelable table proposal with
 the commit and leaves the current source sort unchanged.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
 `diff-labels`, `diff-label-old`, `diff-label-new`, `review`.

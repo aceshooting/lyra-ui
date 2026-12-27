@@ -37,13 +37,21 @@ export function assertSourceContractRequest(request) {
   const hasRelocations = request != null && Object.hasOwn(request, 'relocations');
   const hasRemovals = request != null && Object.hasOwn(request, 'removals');
   const hasRetiredRoutes = request != null && Object.hasOwn(request, 'retiredRoutes');
+  const hasAddedRoutes = request != null && Object.hasOwn(request, 'addedRoutes');
   exactKeys(request, ['schemaVersion', 'updates', 'enrollments', ...(hasRelocations ? ['relocations'] : []),
-    ...(hasRemovals ? ['removals'] : []), ...(hasRetiredRoutes ? ['retiredRoutes'] : [])], 'Source-contract request');
+    ...(hasRemovals ? ['removals'] : []), ...(hasRetiredRoutes ? ['retiredRoutes'] : []),
+    ...(hasAddedRoutes ? ['addedRoutes'] : [])], 'Source-contract request');
   if (hasRetiredRoutes) {
     assert.ok(Array.isArray(request.retiredRoutes) && request.retiredRoutes.length > 0,
       'Retired source-contract routes must be a nonempty array');
     request.retiredRoutes.forEach(route => sourcePath(route, 'src/', '.ts', 'Retired contract route'));
     assert.equal(new Set(request.retiredRoutes).size, request.retiredRoutes.length, 'Duplicate retired source-contract route');
+  }
+  if (hasAddedRoutes) {
+    assert.ok(Array.isArray(request.addedRoutes) && request.addedRoutes.length > 0,
+      'Added source-contract routes must be a nonempty array');
+    request.addedRoutes.forEach(route => sourcePath(route, 'src/', '.ts', 'Added contract route'));
+    assert.equal(new Set(request.addedRoutes).size, request.addedRoutes.length, 'Duplicate added source-contract route');
   }
   assert.equal(request.schemaVersion, 1, 'Source-contract request schemaVersion must be 1');
   const relocations = hasRelocations ? request.relocations : [];
@@ -51,7 +59,7 @@ export function assertSourceContractRequest(request) {
   assert.ok(Array.isArray(request.updates) && Array.isArray(request.enrollments) && Array.isArray(relocations) &&
     Array.isArray(removals), 'Source-contract updates, enrollments, relocations and removals must be arrays');
   assert.ok(request.updates.length + request.enrollments.length + relocations.length + removals.length +
-    (hasRetiredRoutes ? request.retiredRoutes.length : 0) > 0, 'Source-contract request must name owners');
+    (hasRetiredRoutes ? request.retiredRoutes.length : 0) + (hasAddedRoutes ? request.addedRoutes.length : 0) > 0, 'Source-contract request must name owners');
   const owners = new Set();
   for (const [operation, entries] of [
     ['update', request.updates], ['enrollment', request.enrollments], ['relocation', relocations],

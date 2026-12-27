@@ -17,7 +17,8 @@ chart description: `description`, or the generated summary while `label` names t
 when neither applies)
 
 With `matrixSource` set, additional CSS parts are `source-summary` (complete matrix and displayed viewport summary),
-`source-status` (loading text), `source-error` (localized failure), and `source-exact-window`
+`source-status` (loading text), `source-error` (localized failure), `source-retry` (retry button), and
+`source-exact-window`
 (the bounded exact grid rendered when `accessibleCells` is true).
 
 **Themeable custom properties:** `--lr-heatmap-scale-lo` (default `var(--lr-color-brand-quiet)`),

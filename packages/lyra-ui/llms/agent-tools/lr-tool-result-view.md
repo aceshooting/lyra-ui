@@ -61,9 +61,10 @@ children before server rendering.
 **Slots:** none.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base` — the root wrapper around the resolved renderer's output (or the loading/
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base` — the root wrapper around the resolved renderer's output (or the loading/
 fallback view); it keeps `aria-busy="true"` while a lazy renderer is loading and explicitly returns
 to `aria-busy="false"` afterward. `fallback-text` — the `<pre>` element for the `fallback="text"` kind's preformatted
 result text (only present in that mode). `fallback-copy` — the `<lr-copy-button>` shown when

@@ -33,9 +33,10 @@ At most the first 100 metrics render as cards (plus the active metric's card whe
 **Heading, events and window:** `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`) sets the title level, with the run history heading one level below (`'none'` drops heading semantics); an empty `label` renders no title. `lr-metric-change-request` (`detail: { metricId }`) is the request. `format: 'milliseconds'` metrics render as a localized short duration (`850ms`, `1.2s`). `max-rendered-runs` keeps the first N runs in input order, so pass newest-first history to chart the latest runs.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
 `run-label`, `run-meta`, `run-status`, `run-status-message`, `metric-unavailable`, `limit` (shown when run history exceeds
 `maxRenderedRuns`), `metrics-limit` (shown when more than 100 metrics are supplied), `empty`.
 

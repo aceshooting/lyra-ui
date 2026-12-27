@@ -33,6 +33,7 @@ export function prepareSourceContractBaseline(census, baseline, request) {
   for (const entry of [...request.updates, ...(request.relocations ?? [])]) {
     for (const route of [...(entry.additionalRoutes ?? []), ...(entry.removedRoutes ?? [])]) {
       assert.ok(!retiredRoutes.has(route), `A retired source-contract route cannot also be requested per owner: ${route}`);
+      assert.ok(!request.addedRoutes?.includes(route), `An added source-contract route cannot also be requested per owner: ${route}`);
     }
   }
   if (retiredRoutes.size > 0) {
@@ -41,6 +42,19 @@ export function prepareSourceContractBaseline(census, baseline, request) {
       owner.routes = owner.routes.filter(route => !retiredRoutes.has(route));
       assert.ok(owner.routes.length > 0, `Source-contract owner would keep no routes ${sourceContractKey(owner)}`);
     }
+  }
+  // An added route is a new module that re-exports documented owners. It must be live and recorded
+  // nowhere yet; every documented owner it reaches gets it. Fingerprints still need their own update.
+  const addedRoutes = new Set(request.addedRoutes ?? []);
+  for (const route of addedRoutes) {
+    assert.ok(![...next.documented, ...next.legacy].some(owner => owner.routes.includes(route)),
+      `Added source-contract route is already recorded: ${route}`);
+    assert.ok(next.documented.some(owner => actual.get(sourceContractKey(owner))?.routes.includes(route)),
+      `Added source-contract route reaches no documented owner: ${route}`);
+  }
+  for (const owner of addedRoutes.size > 0 ? next.documented : []) {
+    const reached = (actual.get(sourceContractKey(owner))?.routes ?? []).filter(route => addedRoutes.has(route));
+    if (reached.length > 0) owner.routes = [...owner.routes, ...reached].sort();
   }
   for (const relocation of request.relocations ?? []) {
     const key = sourceContractKey(relocation);
@@ -141,7 +155,9 @@ export function writePreparedSourceContracts(root, request) {
     'Authored documentation has unresolved source-contract or component gaps');
   const relocations = request.relocations ?? [];
   const retiredRoutes = new Set(request.retiredRoutes ?? []);
+  const addedRoutes = new Set(request.addedRoutes ?? []);
   const requested = new Set([
+    ...next.documented.filter(owner => owner.routes.some(route => addedRoutes.has(route))),
     ...baseline.documented.filter(owner => owner.routes.some(route => retiredRoutes.has(route))),
     ...request.updates,
     ...request.enrollments,

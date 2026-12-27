@@ -25,7 +25,7 @@ feature-request API described in "When no component fits" so it can be promoted 
   subclasses prepend `LyraElement.styles` to their own `static styles`. Supplies `emit()` (see
   "Events"), the typed `addEventListener` overload (see "TypeScript"), `locale`/`strings` (see
   "Localization"), and protected `localize()` / `effectiveLocale` / `effectiveDirection`, all
-  memoized once per update cycle. `LyraEmitOptions { cancelable?: boolean }` is the public options
+  memoized once per update cycle. `LyraEmitOptions { cancelable?: boolean | undefined }` is the public options
   object accepted by `emit()`; set `cancelable` only for a real, branch-on-veto operation.
   A subclass declaring `protected static deprecatedAliases` must call
   `installDeprecatedAliases()` once in a static block. Import the installer from its granular
@@ -205,7 +205,19 @@ FormAssociatedSubclassInterface<TValue>>`.
 toFormValue(value: TValue): FormSubmissionValue; toFormState?(value: TValue):
 FormSubmissionValue; isEmpty?(value: TValue): boolean; fromAttribute?(attribute: string): TValue;
 toAttribute?(value: TValue): string | null; fromFormState?(state: FormSubmissionValue): TValue }`
-  and `FormAssociatedInterface<TValue = string, TName extends string | null = string> { internals: ElementInternals; get name(): TName; set
+  and the member groups `FormAssociatedCoreInterface<TName extends string | null> { get name(): TName; set
+name(next: string | null); get customError(): string | null; set customError(next: string | null);
+get disabled(): boolean; set disabled(next: boolean); get effectiveDisabled(): boolean; get form():
+HTMLFormElement | null; set form(owner: FormOwnerValue); readonly labels: NodeList; readonly
+validity: ValidityState; readonly validationMessage: string; readonly willValidate: boolean;
+getForm(): HTMLFormElement | null; checkValidity(): boolean; reportValidity(): boolean;
+setCustomValidity(message: string): void; resetValidity(): void; formResetCallback(): void;
+formDisabledCallback(disabled: boolean): void; formStateRestoreCallback(state: FormSubmissionValue,
+reason: 'autocomplete' | 'restore'): void }`,
+  `FormAssociatedValueMember<TValue> { get value(): TValue; set value(next: TValue | null) }`,
+  `FormAssociatedDefaultValueMember<TValue> { get defaultValue(): TValue; set defaultValue(next: TValue | null) }` and
+  `FormAssociatedRequiredMember { get required(): boolean; set required(next: boolean) }`. They make up
+  `FormAssociatedInterface<TValue = string, TName extends string | null = string> { internals: ElementInternals; get name(): TName; set
 name(next: string | null); get value(): TValue; set value(next: TValue | null); get defaultValue(): TValue;
 set defaultValue(next: TValue | null); get customError(): string | null; set customError(next: string | null);
 get disabled(): boolean; set disabled(next: boolean); get required(): boolean; set required(next: boolean); get effectiveDisabled(): boolean; get form():

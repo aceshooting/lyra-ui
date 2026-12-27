@@ -42,10 +42,11 @@ updated `approvalQueuePendingCount` politely. Rows are keyed by request id.
 
 
 When the review dialog cannot be loaded, the queue closes the review with
-`lr-approval-close` reason `'load-failed'`, shows and announces a notice (`load-error` part), and tries
+`lr-approval-close` reason `'load-failed'`, shows and announces a notice, and tries
 again the next time a request is opened.
 
-**CSS parts:** `base`, `heading-row`, `heading`, `count`, `list`, `request`, `request-info`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `heading-row`, `heading`, `count`, `list`, `request`, `request-info`,
 `tool-name`, `request-id`, `status`, `empty`, `limit` (localized notice shown when `requests`
 exceeds the 500-row render ceiling). The `[part='request']` row matching
 `selectedInvocationId`

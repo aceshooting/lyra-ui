@@ -207,9 +207,10 @@ exposes `aria-required="true"` on the inner control. Use the aggregate form’s 
 validate JSON Schema property presence. A blank field title falls back to its property key.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
 `error`, `unsupported`, `empty`, `group` (nested object `<fieldset>`), `array` (repeatable array
 `<fieldset>`), `array-item` (one repeatable row), `array-add` (append-row button), `array-remove`
 (remove-row button).

@@ -167,7 +167,9 @@ gate. It also requires every generator `regen` reaches to be reached by `scripts
   whose declaration is no longer exported anywhere) and `retiredRoutes` (canonical `src/**/*.ts`
   paths of deleted modules: each must be recorded by a documented owner, reach no live owner and no
   longer exist; it is dropped from every owner before the other operations, keeping requests for a
-  removed registration layer within the dispatch input limit). At least one owner is required, and the authored documentation is committed and
+  removed registration layer within the dispatch input limit) and `addedRoutes` (canonical `src/**/*.ts`
+  paths of new modules that re-export documented owners: each must be live and recorded nowhere yet; every
+  documented owner it reaches gets it, while a changed signature still needs its own update). At least one owner is required, and the authored documentation is committed and
   reviewed first. After canonical regeneration the updater derives fingerprints and routes with the
   existing scanner, preserves existing routes and locators, and rejects legacy owners, stale
   preimages, unchanged requests and unrelated drift; the complete census and the authored docs must

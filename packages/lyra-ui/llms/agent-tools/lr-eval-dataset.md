@@ -101,9 +101,10 @@ All three built-in columns are sortable; activating one of their headers produce
 the host to apply to its controlled `examples` array, or for the source to order its query result.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,
 `grid`, `add-button`, `remove-button`, `limit` (shown for examples beyond the snapshot
 cap or distinct tags beyond the 500-facet ceiling), `import` (the internal `compact` `lr-file-input`; its

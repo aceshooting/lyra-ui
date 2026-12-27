@@ -83,9 +83,10 @@ The fallback task list keeps its state across equivalent step updates and handle
 **Events and status:** `lr-run-cancel` (`detail: { runId }`) and `lr-run-retry` (`detail: { runId, attempt }`) carry the run id. A run whose `status` is missing or the compact string form renders through the same status normalizer as its steps.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
-(`load-error` part), and its next update tries again.
+and retries on the next update.
 
-**CSS parts:** `base`, `header`, `status`, `status-badge`, `status-message`,
+**CSS parts:** `load-error` (notice when a dependency fails to load),
+`base`, `header`, `status`, `status-badge`, `status-message`,
 `elapsed` (the live ticker), `elapsed-time` (forwarded from the ticker's own `elapsed` part),
 `elapsed-static` (a terminal run's frozen duration), `summary`, `model`,
 `usage`, `cost` (forwarded from `lr-usage-badge`'s own `cost` part), `current-step`, `current-step-icon`, `current-step-label`, `body`, `tasks`, `tools`,
