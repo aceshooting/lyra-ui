@@ -242,7 +242,8 @@ The browser and server transports take `catalog` as a catalog or as a function t
 with the first turn that needs it.
 
 - `scriptedTransport({ tree, catalog, step, label?, thinkMs?, surfaceId?, controls?, controlsOnNavigate? })`
-  wraps lyra-gen's scripted conversation. A prompt picks a choice by label or id; `choices()`,
+  wraps lyra-gen's scripted conversation. A turn picks a choice by the request's
+  `choiceId`, which the element sends for a pressed chip, or by a prompt with its label or id; `choices()`,
   `canGoBack()`, `back()`, `restart()` and `setControls()` drive it outside turns. The element
   wires `back()` and `restart()` to its Back and Start over buttons and binds `conversation` to
   its canvas with lyra-gen's `connectScriptedConversation`, so focus returns to the matching

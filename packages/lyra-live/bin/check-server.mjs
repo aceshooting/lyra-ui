@@ -32,7 +32,7 @@ async function schemas() {
 }
 
 /** Server-supplied text (schema paths name its members) reaches a terminal: strip controls, cap length. */
-const clean = text => String(text).replace(/[\u0000-\u001f\u007f-\u009f]/gu, '?').slice(0, 200);
+const clean = text => String(text).replace(/[\u0000-\u001f\u007f-\u009f]/gu, '?').slice(0, 200).replace(/[\ud800-\udbff]$/u, '');
 const summarize = issues => issues.slice(0, 3).map(clean).join('; ') + (issues.length > 3 ? ` (+${issues.length - 3} more)` : '');
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 

@@ -105,6 +105,35 @@ test('turnsLeft is 0 once the history no longer fits in the body of another ques
   assert.deepEqual((await after(3, { transcripts: transcripts() })).slice(0, 2), ['done', 9], 'a server that keeps the history has room');
 });
 
+test('turnsLeft counts what the caller sends with each question, and leaves out what it does not', async () => {
+  const limits = { maxBodyBytes: 1024 };
+  const withLocale = chat({ prompt: '?', conversationId: 'conversation-1', locale: 'en' });
+  const withoutProvider = { ...withLocale, provider: undefined, locale: undefined };
+  for (const body of [withLocale, withoutProvider]) {
+    const ask = async (reply: string) => {
+      const h = harness([textRound(reply), textRound('Again.')], { limits });
+      const done = (await lines(await h.handler(post('/chat', body)))).at(-1)!;
+      const next = { ...body, history: done['history'] };
+      return { size: JSON.stringify(next).length, turnsLeft: done['turnsLeft'] as number, status: (await h.handler(post('/chat', next))).status };
+    };
+    const room = limits.maxBodyBytes - (await ask('x')).size + 1;
+    const fits = await ask('x'.repeat(room));
+    assert.deepEqual([fits.size, fits.turnsLeft > 0, fits.status], [1024, true, 200]);
+    const over = await ask('x'.repeat(room + 1));
+    assert.deepEqual([over.size, over.turnsLeft, over.status], [1025, 0, 413]);
+  }
+});
+
+test('a stored turn is never cut in the middle of a character', async () => {
+  for (const [letters, kept] of [[65_534, 65_536], [65_535, 65_535], [65_536, 65_536]] as const) {
+    const h = harness([textRound(`${'a'.repeat(letters)}\u{1F600}`)], { limits: { maxPromptChars: 5000 } });
+    await lines(await h.handler(post('/chat', chat({ prompt: `${'q'.repeat(letters - 61_536)}\u{1F600}` }))));
+    const stored = h.store.records[0]!;
+    const whole = (text: string): boolean => !/\p{Surrogate}/u.test(text);
+    assert.deepEqual([stored.reply.length, whole(stored.reply), stored.prompt.length, whole(stored.prompt), stored.truncated], [kept, true, kept - 61_536, true, letters === 65_534 ? undefined : true]);
+  }
+});
+
 test('a done event that would not fit one line ends the turn with too-large instead', async () => {
   const big = defineTool({ name: 'big', description: 'Many rows.', inputSchema: anyInput, run: async () => 'x'.repeat(120_000) });
   const calls = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, name: 'big', input: {} }));

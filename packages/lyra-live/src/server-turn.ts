@@ -17,7 +17,7 @@ import { turnMessages, type HandlerSettings, type LiveTurnReport } from './serve
 import { askStore, invokeSafe } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
-import { utf8Bytes } from './utf8.js';
+import { cutText, utf8Bytes } from './utf8.js';
 
 const MAX_RECORD_PROMPT = 4000;
 const MAX_RECORD_REPLY = 65536;
@@ -44,11 +44,9 @@ function wireLines(event: LiveWireEvent): Uint8Array[] {
   if (event.type === 'text') {
     const lines: Uint8Array[] = [];
     for (let start = 0; start < event.text.length;) {
-      let end = Math.min(start + TEXT_PIECE, event.text.length);
-      // Keep both halves of a surrogate pair together.
-      if (end < event.text.length && /[\ud800-\udbff]/u.test(event.text[end - 1]!)) end -= 1;
-      lines.push(encodeNdjson({ type: 'text', text: event.text.slice(start, end) }));
-      start = end;
+      const text = cutText(event.text.slice(start, start + TEXT_PIECE + 1), TEXT_PIECE);
+      lines.push(encodeNdjson({ type: 'text', text }));
+      start += text.length;
     }
     return lines;
   }
@@ -126,8 +124,8 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
       mode: 'hosted',
       provider: chat.provider.id,
       model: chat.model,
-      prompt: chat.prompt.slice(0, MAX_RECORD_PROMPT),
-      reply: ok ? trace.reply.slice(0, MAX_RECORD_REPLY) : '',
+      prompt: cutText(chat.prompt, MAX_RECORD_PROMPT),
+      reply: ok ? cutText(trace.reply, MAX_RECORD_REPLY) : '',
       dashboards: ok ? trace.dashboards.slice(-MAX_RECORD_DASHBOARDS) : [],
       toolCalls: ok ? trace.toolCalls.slice(0, MAX_RECORD_TOOL_CALLS) : [],
       usage: report.usage,
@@ -152,13 +150,13 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
 /**
  * How many more turns this conversation may take: the least of what the limiter reported, `maxTurns`
  * and, for a history the client sends back, the turns that surely fit under `maxMessages`; none when
- * the smallest next question with that history is over `maxBodyBytes`.
+ * the smallest next question, sent like this one but with that history, is over `maxBodyBytes`.
  */
 function remainingTurns(settings: HandlerSettings, chat: ChatRequest, history: readonly LiveMessage[], limiter: number | undefined): number {
   const { limits } = settings;
   if (!settings.options.transcripts) {
-    const next = { model: chat.model, prompt: '?', conversationId: chat.conversationId, provider: chat.provider.id, history };
-    if (utf8Bytes(JSON.stringify(next)) > limits.maxBodyBytes) return 0;
+    // The envelope already counts the brackets of the history.
+    if (chat.envelopeBytes + utf8Bytes(JSON.stringify(history)) - 2 > limits.maxBodyBytes) return 0;
   }
   const used = history.filter(message => message.role === 'user').length;
   const room = limits.maxMessages - history.length;

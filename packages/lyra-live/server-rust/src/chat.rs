@@ -60,6 +60,8 @@ pub(crate) struct ChatRequest {
     pub revision: u64,
     /// Whether the conversation starts with this turn.
     pub is_new: bool,
+    /// Size of the smallest next request with the same members and no history.
+    pub envelope_bytes: usize,
 }
 
 fn bad() -> Refusal {
@@ -232,6 +234,15 @@ pub(crate) async fn parse(
     };
     let view = parse_view_context(body.get("viewContext"));
     let is_new = stored.is_none();
+    let mut envelope: serde_json::Map<String, Json> = body
+        .iter()
+        .filter(|(name, _)| *name != "history")
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    envelope.insert("prompt".to_owned(), json!("?"));
+    envelope.insert("conversationId".to_owned(), json!(conversation_id));
+    envelope.insert("history".to_owned(), json!([]));
+    let envelope_bytes = Json::Object(envelope).to_string().len();
     let revision = match (&settings.transcripts, &view) {
         (Some(_), _) => stored.map_or(0, |t| t.revision),
         (None, Some(view)) if view.surface_id == settings.surface_id => view.revision,
@@ -252,6 +263,7 @@ pub(crate) async fn parse(
         view_context: view.map(|v| v.text),
         revision,
         is_new,
+        envelope_bytes,
     })
 }
 
@@ -419,10 +431,11 @@ impl RecordTrace {
 
 /// How many more turns the conversation may take: the least of what the limiter reported,
 /// `max_turns` and, for a history the client sends back, the turns that surely fit under
-/// `max_messages`; none when the smallest next question with that history is over `max_body_bytes`.
+/// `max_messages`; none when the smallest next question, sent like this one but with that history,
+/// is over `max_body_bytes`.
 fn turns_left(
     limits: &Limits,
-    chat: &ChatBody,
+    envelope_bytes: usize,
     history: &[Message],
     stateful: bool,
     limiter: Option<u64>,
@@ -433,14 +446,8 @@ fn turns_left(
     if stateful {
         return left;
     }
-    let next = json!({
-        "model": chat.model,
-        "prompt": "?",
-        "conversationId": chat.conversation_id,
-        "provider": chat.provider,
-        "history": history,
-    });
-    if next.to_string().len() > limits.max_body_bytes {
+    // The envelope already counts the brackets of the history.
+    if envelope_bytes + json!(history).to_string().len() - 2 > limits.max_body_bytes {
         return 0;
     }
     // A history of exactly max_messages is accepted once more; each turn before that may take a
@@ -635,7 +642,7 @@ async fn run(
         cost_usd,
         turns_left: Some(turns_left(
             &settings.limits,
-            &chat.body,
+            chat.envelope_bytes,
             &turn.history,
             stateful,
             extras.grant.remaining,

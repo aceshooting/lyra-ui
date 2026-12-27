@@ -59,7 +59,8 @@ export interface ChipsOptions {
   label(name: string): string;
   disabled: boolean;
   keep: KeepList;
-  onPrompt(text: string): void;
+  /** `choiceId` names the scripted choice, since labels may look alike. */
+  onPrompt(text: string, choiceId?: string): void;
   onTool(tool: LiveQuickTool): void;
 }
 
@@ -74,7 +75,7 @@ export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   if (!suggestions.length && !quick.length) return nothing;
   return html`<div class="transcript-chips">${suggestions.length
     ? staticHtml`<${suggestionChipsTag} class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} .strings=${o.strings} ?disabled=${o.disabled}
-        @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></${suggestionChipsTag}>`
+        @lr-suggestion-select=${(e: CustomEvent<{ label: string; suggestionId?: string }>) => o.onPrompt(e.detail.label, scripted ? e.detail.suggestionId : undefined)}></${suggestionChipsTag}>`
     : nothing}${quick.length
     ? staticHtml`<${suggestionChipsTag} class="quick-tools" wrap label=${o.t('liveQuickTools')} .strings=${o.strings} ?disabled=${o.disabled}
         .suggestions=${o.keep('quick-tools', quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) })))}

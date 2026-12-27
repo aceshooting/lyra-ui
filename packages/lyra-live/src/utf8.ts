@@ -20,6 +20,14 @@ export const encodeUtf8 = (text: string): Uint8Array => encoder.encode(text);
 /** Byte length of `text` in UTF-8 using the shared encoder. */
 export const utf8Bytes = (text: string): number => encoder.encode(text).byteLength;
 
+/** The first `max` UTF-16 code units of `text`, one fewer when that would cut a character in half. */
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  if (max <= 0) return '';
+  const last = text.codePointAt(max - 1) ?? 0;
+  return text.slice(0, last > 0xffff ? max - 1 : max);
+}
+
 /** Decode UTF-8 bytes with replacement for invalid sequences using the shared decoder. */
 export const decodeUtf8 = (bytes: Uint8Array): string => decoder.decode(bytes);
 

@@ -364,16 +364,19 @@ describe('lr-live-chat history reads', () => {
     await settle();
     expect(transcript(element)).to.deep.equal([]);
     // A list that is still on its way when the store changes again.
-    element.history = named('broken', undefined, reads.opened);
-    await waitUntil(() => listed(element).join() === 'broken');
+    element.history = named('third');
+    await waitUntil(() => listed(element).join() === 'third');
     lists.open();
     await settle();
-    expect(listed(element)).to.deep.equal(['broken']);
+    expect(listed(element)).to.deep.equal(['third']);
     // A failed read of an earlier store says nothing.
     const late = gate();
-    element.history = named('broken', undefined, late.opened);
+    let reading = false;
+    const broken = named('broken', undefined, late.opened);
+    element.history = { ...broken, read: id => { reading = true; return broken.read(id); } };
     await waitUntil(() => listed(element).join() === 'broken');
-    shadow(element, '[data-conversation="shared"]')?.click();
+    shadow(element, '[data-conversation="shared"]')!.click();
+    expect(reading, 'the read of the earlier store runs').to.equal(true);
     element.history = named('last');
     late.open();
     await waitUntil(() => listed(element).join() === 'last');
@@ -382,6 +385,50 @@ describe('lr-live-chat history reads', () => {
     shadow(element, '[data-conversation="shared"]')?.click();
     await waitUntil(() => transcript(element).length === 2);
     expect(transcript(element)).to.deep.equal(['last', 'Answer shared']);
+  });
+
+  it('a deletion that waits for its confirmation ends with the store or the element, also when the store comes back', async () => {
+    const deleted: string[] = [];
+    const store: ConversationStore = { ...memoryStore(), list: async () => [summary('shared', 'hosted')], delete: async id => { deleted.push(id); } };
+    const button = () => document.querySelector<HTMLElement>('[data-lr-confirm-action="confirm"]');
+    for (const leave of [
+      async (element: LyraLiveChatElement) => { element.history = memoryStore(); await elementUpdated(element); element.history = store; await elementUpdated(element); },
+      async (element: LyraLiveChatElement) => { element.remove(); },
+    ]) {
+      const element = await openHistory(store);
+      shadow(element, '[data-delete="shared"]')!.click();
+      await waitUntil(button, 'the confirmation is open');
+      const stale = button()!;
+      await leave(element);
+      stale.click();
+      await waitUntil(() => button() === null, 'the confirmation is gone');
+      await settle();
+      expect(deleted).to.deep.equal([]);
+      element.remove();
+    }
+  });
+
+  it('an entry still on screen after the store changed opens and deletes nothing in the new store', async () => {
+    const asked: string[] = [];
+    const named = (name: string): ConversationStore => ({
+      ...memoryStore(),
+      list: async () => [{ ...summary('shared', 'hosted'), firstPrompt: name }],
+      read: async id => { asked.push(`${name}:read`); return [record(id)]; },
+      delete: async () => { asked.push(`${name}:delete`); },
+    });
+    for (const selector of ['[data-delete="shared"]', '[data-conversation="shared"]']) {
+      const element = await openHistory(named('first'));
+      const stale = shadow(element, selector)!;
+      // Also when the change comes from a listener that runs before the entry's own.
+      stale.addEventListener('click', () => { element.history = named('second'); }, { capture: true, once: true });
+      stale.click();
+      // wait-reason: the confirmation must not appear, so there is nothing to wait for.
+      await settle();
+      await waitUntil(() => listed(element).join() === 'second');
+      expect(document.querySelector('[data-lr-confirm-action="confirm"]') === null, 'no confirmation').to.equal(true);
+      expect([asked, transcript(element)]).to.deep.equal([[], []]);
+      element.remove();
+    }
   });
 
   it('does not replace a conversation started while a stored one was being read', async () => {

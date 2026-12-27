@@ -28,6 +28,7 @@ import { orAborted } from './time-limit.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveToolApprovalRequest, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
+import { cutText } from './utf8.js';
 
 export type { LiveChatMode } from './live-chat-controls.js';
 export type { LiveExportFormat, LiveViewElement, LiveViewOptions } from './live-chat-canvas.js';
@@ -77,6 +78,8 @@ interface ShownError {
 interface PendingPrompt {
   prompt: string;
   source: LivePromptSource;
+  /** The scripted choice it came from. */
+  choiceId: string | undefined;
   /** It went back into the composer, where the reader may edit it; a draft already there stays instead. */
   restored: boolean;
 }
@@ -414,6 +417,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const transport = this.currentTransport();
     const navigate = isScripted(transport) ? (kind === 'back' ? transport.back : transport.restart) : undefined;
     if (!isScripted(transport) || !navigate || this.busy) return;
+    const undone = kind === 'back' ? transport.conversation?.snapshot.path.at(-1) : undefined;
     if (kind === 'restart') this.clearConversation();
     const generation = this.generation;
     const controller = new AbortController();
@@ -435,14 +439,16 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.data = undefined;
     const view = navigationView(outcome.view);
     this.showView(view || undefined, outcome.title);
-    if (!view) await this.focusChips();
+    if (view) return;
+    this.renderMs = undefined;
+    await this.focusChips(false, undone);
   }
 
   /**
-   * An empty scripted step reports no render for the focus link; its first choice, or Back without one, takes the focus. With
-   * `lost`, only a focus that was lost or was on the choices moves: the reader may be typing elsewhere.
+   * An empty scripted step reports no render for the focus link; the choice `undone` by Back, else the first
+   * one, or Back without any, takes the focus. With `lost`, only a focus that was lost or was on the choices moves: the reader may be typing elsewhere.
    */
-  private async focusChips(lost = false): Promise<void> {
+  private async focusChips(lost = false, undone?: string): Promise<void> {
     const { generation, ownerDocument } = this;
     await this.updateComplete;
     const chips = this.renderRoot.querySelector<HTMLElement & { readonly updateComplete?: Promise<boolean> }>('.chips');
@@ -450,8 +456,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     await chips?.updateComplete;
     if (generation !== this.generation) return;
     const { activeElement } = ownerDocument;
-    if (lost && activeElement && activeElement !== ownerDocument.body && this.shadowRoot?.activeElement !== chips) return;
-    (chips ?? this.renderRoot.querySelector<HTMLElement>('[data-action="back"]'))?.focus();
+    if (lost && activeElement && activeElement !== ownerDocument.body && !(chips && this.shadowRoot?.activeElement === chips)) return;
+    // Not the choice that had the tab stop in the step before, which the chips would focus.
+    const transport = this.currentTransport();
+    const choices = isScripted(transport) ? transport.choices() : [];
+    choiceTarget(this.renderRoot, (choices.find(choice => choice.id === undone) ?? choices[0])?.id)?.focus();
   }
 
   /**
@@ -467,7 +476,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       if (this.phase !== 'idle' || this.provider?.modelsError || !pending) return;
       const edited = pending.restored ? this.composer?.value.trim() : undefined;
       if (edited && edited !== pending.prompt.trim()) await this.runTurn(edited, 'composer');
-      else await this.runTurn(pending.prompt, pending.source);
+      else await this.runTurn(pending.prompt, pending.source, pending.choiceId);
     })();
   }
 
@@ -839,7 +848,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     } catch {
       own = undefined;
     }
-    if (typeof own === 'string' && own.trim()) return own.slice(0, MAX_ERROR_TEXT);
+    if (typeof own === 'string' && own.trim()) return cutText(own, MAX_ERROR_TEXT);
     if (code === 'too-long' && source === 'reply') return this.t('liveReplyCut');
     const key: LyraLiveStringKey = Object.hasOwn(LIVE_ERROR_KEYS, code)
       ? (LIVE_ERROR_KEYS as Record<string, LyraLiveStringKey>)[code]!
@@ -896,7 +905,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
    * Ask one question. The turn runs from this moment, also while the configuration still loads, so a
    * second press sends nothing and Stop, a new conversation, a mode switch and removal end it.
    */
-  private async runTurn(prompt: string, source: LivePromptSource): Promise<void> {
+  private async runTurn(prompt: string, source: LivePromptSource, choiceId?: string): Promise<void> {
     const text = prompt.trim();
     if (this.busy || !text || this.toolsOnly) return;
     const refused = this.configLoad || this.configStale ? undefined : this.refusal(text);
@@ -924,7 +933,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const ready = signal.aborted ? 'aborted' : prepared;
     if (!ready || typeof ready === 'string') {
       this.releaseTurn();
-      if (ready) this.failTurn(id, prompt, source, ready);
+      if (ready) this.failTurn(id, { prompt, source, choiceId }, ready);
       else this.dropTurn(id);
       return;
     }
@@ -932,7 +941,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (generation !== this.generation || signal.aborted || !this.isConnected) {
       if (generation === this.generation && this.isConnected) {
         this.releaseTurn();
-        this.failTurn(id, prompt, source, 'aborted');
+        this.failTurn(id, { prompt, source, choiceId }, 'aborted');
       }
       return;
     }
@@ -947,7 +956,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       ...(this.effort ? { effort: this.effort } : {}),
       ...(ready.viewContext ? { viewContext: ready.viewContext } : {}),
       ...(ready.context === undefined ? {} : { context: ready.context }),
+      ...(choiceId === undefined ? {} : { choiceId }),
     };
+    const { data } = this;
 
     const started = performance.now();
     let conversationId = '';
@@ -968,13 +979,18 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         if (generation !== this.generation) return;
         this.releaseTurn();
         if (event?.type !== 'done') {
-          this.failTurn(id, prompt, source, signal.aborted ? 'aborted' : event?.code ?? 'network', 'reply');
+          this.failTurn(id, { prompt, source, choiceId }, signal.aborted ? 'aborted' : event?.code ?? 'network', 'reply');
           return;
         }
         // Only now: a server keeps no conversation for a first turn that failed or was stopped.
         if (isConversationId(conversationId)) this.conversationId = conversationId;
         const emptied = !boards && isEmptyStep(ready.transport);
-        if (emptied) this.showView(undefined, '');
+        if (emptied) {
+          this.showView(undefined, '');
+          // The table of an earlier step goes too, one from this turn stays.
+          if (this.data === data) this.data = undefined;
+          this.renderMs = undefined;
+        }
         this.finishTurn(id, text, event, performance.now() - started, components);
         if (emptied) void this.focusChips(true);
       },
@@ -1060,12 +1076,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /** Drop the failed exchange, put the prompt back unless a draft is there, and remember it for `retry()`. */
-  private failTurn(id: number, prompt: string, source: LivePromptSource, code: string, failed?: 'reply'): void {
+  private failTurn(id: number, question: Omit<PendingPrompt, 'restored'>, code: string, failed?: 'reply'): void {
     this.dropTurn(id);
     const composer = this.composer;
     const restored = composer !== null && !composer.value;
-    if (restored) composer.value = prompt;
-    this.pending = { prompt, source, restored };
+    if (restored) composer.value = question.prompt;
+    this.pending = { ...question, restored };
     if (code === 'unauthorized') this.unauthorized();
     else this.showError(code, failed);
   }
@@ -1212,7 +1228,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (Object.keys(active.request.args).length > 0) {
       try {
         const serialized = JSON.stringify(active.request.args);
-        preview = serialized.length > 240 ? `${serialized.slice(0, 239)}…` : serialized;
+        preview = serialized.length > 240 ? `${cutText(serialized, 239)}…` : serialized;
       } catch {
         preview = '';
       }
@@ -1280,7 +1296,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       label: name => this.label(name),
       disabled: this.busy,
       keep: this.keepList,
-      onPrompt: text => void this.runTurn(text, 'example'),
+      onPrompt: (text, choiceId) => void this.runTurn(text, 'example', choiceId),
       onTool: tool => void this.runQuickTool(tool),
     });
     return staticHtml`<div class="base" role="group" aria-label=${this.groupLabel}>

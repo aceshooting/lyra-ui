@@ -9,7 +9,7 @@ import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
 import { invokeSafe } from './time-limit.js';
 import type { JsonValue, LiveMessage } from './types.js';
-import { readBoundedResponseText, utf8Bytes } from './utf8.js';
+import { cutText, readBoundedResponseText, utf8Bytes } from './utf8.js';
 
 /**
  * A tool input schema: lyra-gen's bounded JSON-schema subset (`type`, `properties`, `required`,
@@ -102,7 +102,7 @@ function assertToolName(name: unknown): void {
 }
 
 function errorResult(message: string, limit = MAX_VALIDATION_LENGTH): LiveToolResult {
-  return { output: message.slice(0, limit), isError: true };
+  return { output: cutText(message, limit), isError: true };
 }
 
 /** The result of a tool that threw: only a `LiveToolError` keeps its message, anything else goes to `onError`. */

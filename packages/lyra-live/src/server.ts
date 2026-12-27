@@ -21,6 +21,7 @@ import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './s
 import { checkAuthorized, checkOrigin, failure, identifyCaller, json, ownerScope, Refusal } from './server-http.js';
 import { LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
 import { chatRoute, toolsRoute } from './server-routes.js';
+import { cutText } from './utf8.js';
 
 export { encodeNdjson, readNdjson, LIVE_PROTOCOL };
 export { livePeerAddress, liveRequestHost, toNodeListener } from './server-node.js';
@@ -75,11 +76,11 @@ async function configProvider(provider: ResolvedProvider) {
   const listed = boundedConfigModels(models, provider.defaultModel);
   return [{
     id: provider.id,
-    label: provider.label.slice(0, MAX_LABEL_LENGTH),
+    label: cutText(provider.label, MAX_LABEL_LENGTH),
     models: listed.map(model => {
       const efforts = modelEfforts(provider, model);
       const tags = modelTags(model.tags);
-      return { id: model.id, label: (model.label || model.id).slice(0, MAX_LABEL_LENGTH), ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
+      return { id: model.id, label: cutText(model.label || model.id, MAX_LABEL_LENGTH), ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
     }),
     ...(listed.length < models.length ? { modelsTruncated: true } : {}),
     ...(provider.efforts.length ? { efforts: provider.efforts } : {}),

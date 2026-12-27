@@ -20,6 +20,8 @@ export interface ChatRequest {
   prompt: string;
   history: LiveMessage[];
   conversationId: string;
+  /** Size of the smallest next request with the same members and no history. */
+  envelopeBytes: number;
   /** Whether the request named no conversation, so `conversationId` was made here. */
   isNew: boolean;
   locale?: string;
@@ -161,6 +163,7 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
     prompt,
     history: messages,
     conversationId,
+    envelopeBytes: utf8Bytes(JSON.stringify({ ...body, prompt: '?', conversationId, history: [] })),
     isNew,
     ...(effort === undefined ? {} : { effort: effort as LiveEffort }),
     ...(tag === undefined ? {} : { locale: tag }),

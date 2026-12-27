@@ -5,6 +5,7 @@ import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
 import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
@@ -95,9 +96,9 @@ describe('lr-live-chat options', () => {
   });
 
   it('an empty step empties the canvas and takes the focus, and a full step after it shows again', async () => {
-    const empty = 'sales';
+    const empty = ['sales'];
     const deeper: LyraGenScriptedTree<string> = { ...tree, steps: { ...tree.steps, sales: { id: 'sales', choices: [{ id: 'region', next: 'region', copy: 'By region' }, { id: 'month', next: 'region', copy: 'By month' }] }, region: { id: 'region', choices: [] } } };
-    const transport = scriptedTransport({ tree: deeper, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: `Here is ${path.step}.`, title: path.step, view: path.step === empty ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
+    const transport = scriptedTransport({ tree: deeper, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: `Here is ${path.step}.`, title: path.step, view: empty.includes(path.step) ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
     await transport.restart();
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${transport} .catalog=${initialCatalog}></lr-live-chat>`);
     const choose = async (label: string): Promise<void> => {
@@ -129,7 +130,57 @@ describe('lr-live-chat options', () => {
     await choose('Show sales');
     await aTimeout(50);
     expect(deepActive() === outside, 'a reader who went elsewhere keeps the focus').to.equal(true);
+    empty.push('region');
+    await waitUntil(() => element.shadowRoot?.querySelector('.chips')?.hasAttribute('disabled') === false);
+    await choose('By region');
+    await waitUntil(() => shadow(element, '.chips') === null && shadow(element, '[data-action="back"]') !== null, 'the last step offers only Back');
+    await aTimeout(50);
+    expect(deepActive() === outside, 'also at an empty step without choices').to.equal(true);
     outside.remove();
+  });
+
+  it('an empty step takes the table and the metrics of the step before away, and the first of its choices gets the focus', async () => {
+    const steps: LyraGenScriptedTree<string> = { start: 'start', steps: {
+      start: { id: 'start', choices: [{ id: 'large', next: 'large', copy: 'MW' }, { id: 'small', next: 'small', copy: 'mW' }] },
+      large: { id: 'large', choices: [] },
+      small: { id: 'small', choices: [{ id: 'one', next: 'one', copy: 'One' }, { id: 'two', next: 'two', copy: 'Two' }] },
+      one: { id: 'one', choices: [] },
+      two: { id: 'two', choices: [] },
+    } };
+    const transport = scriptedTransport({ tree: steps, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: path.step, title: path.step, view: null }) });
+    await transport.restart();
+    const lookup = defineTool({ name: 'lookup', description: 'Lookup', inputSchema: { type: 'object', properties: {} }, run: async () => ({ columns: ['city'], rows: [['Byblos']] }) });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat with-metrics .transport=${transport} .catalog=${initialCatalog} .tools=${[lookup]}></lr-live-chat>`);
+    await element.runTool('lookup', {});
+    await waitFor(element, '[part~="data"]');
+    const chip = (id: string) => shadow(element, '.chips')?.shadowRoot?.querySelector<HTMLElement>(`[data-suggestion-id="${id}"]`);
+    await waitUntil(() => chip('large'), 'the choices are shown');
+    await focusByKeyboard(chip('large')!);
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'small');
+    const turn = oneEvent(element, 'lr-live-turn');
+    await sendKeys({ press: 'Enter' });
+    await turn;
+    expect(transport.conversation.snapshot.step.id, 'the pressed choice, not the one that reads alike').to.equal('small');
+    await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'one', 'the first choice has the focus');
+    await aTimeout(50);
+    expect(deepActive()?.getAttribute('data-suggestion-id'), 'and keeps it').to.equal('one');
+    expect([shadow(element, '[part~="data"]') === null, shadow(element, '.canvas-empty') === null, shadow(element, '[part~="metrics"]') === null]).to.deep.equal([true, false, true]);
+  });
+
+  it('Back to an empty step takes the metrics away and returns the focus to the undone choice', async () => {
+    const transport = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: path.step, title: path.step, view: path.step === 'start' ? null : { root: { id: 'root', type: 'text', text: path.step } } }) });
+    await transport.restart();
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat with-metrics .transport=${transport} .catalog=${initialCatalog}></lr-live-chat>`);
+    const chip = () => shadow(element, '.chips')?.shadowRoot?.querySelector<HTMLElement>('[data-suggestion-id="costs"]');
+    await waitUntil(chip, 'the choices are shown');
+    const turn = oneEvent(element, 'lr-live-turn');
+    chip()!.click();
+    await turn;
+    await waitFor(element, '[part~="metrics"]');
+    shadow(element, '[data-action="back"]')!.click();
+    await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'costs', 'the undone choice has the focus');
+    expect([shadow(element, '.canvas-empty') === null, shadow(element, '[part~="metrics"]') === null]).to.deep.equal([false, true]);
   });
 
   it('forwards effort picker changes, header reset clicks, composer input resets, and ignores no-op mode switches', async () => {

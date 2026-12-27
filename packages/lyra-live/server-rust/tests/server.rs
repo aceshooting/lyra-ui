@@ -772,6 +772,44 @@ async fn turns_left_is_0_once_the_history_no_longer_fits_in_another_question() {
     }
 }
 
+#[tokio::test]
+async fn turns_left_counts_what_the_caller_sends_with_each_question() {
+    // The size of the next question, the turns left and the answer to that question.
+    async fn after(reply: usize, extra: &Json) -> (usize, u64, StatusCode) {
+        let said = vec![
+            json!({ "type": "text-delta", "text": "x".repeat(reply) }),
+            json!({ "type": "stop", "reason": "end" }),
+        ];
+        let limits = Limits {
+            max_body_bytes: 1024,
+            max_context_bytes: 256,
+            ..Limits::default()
+        };
+        let server = with(scripted(vec![said, answer()]))
+            .limits(limits)
+            .build()
+            .unwrap();
+        let sent = events(ask(&server, None, extra.clone()).await).await;
+        let done = sent.last().unwrap();
+        let mut next = extra.clone();
+        next["history"] = done["history"].clone();
+        let size = chat(next.clone()).to_string().len();
+        let again = ask(&server, None, next).await;
+        (size, done["turnsLeft"].as_u64().unwrap(), again.status())
+    }
+    for (key, value) in [("locale", "en"), ("provider", "fake")] {
+        let mut extra = json!({ "prompt": "?", "conversationId": "conversation-1" });
+        extra[key] = json!(value);
+        let (size, _, _) = after(1, &extra).await;
+        let room = 1024 - size + 1;
+        let (size, left, status) = after(room, &extra).await;
+        assert_eq!((size, status), (1024, StatusCode::OK), "{extra}");
+        assert!(left > 0, "{extra}");
+        let refused = (1025, 0, StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(after(room + 1, &extra).await, refused, "{extra}");
+    }
+}
+
 /// The outputs of the last tool message the model received.
 fn outputs(connector: &ScriptedConnector) -> Vec<Json> {
     let requests = connector.requests();

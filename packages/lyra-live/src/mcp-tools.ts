@@ -7,7 +7,7 @@ import { compileSchemaPattern, validateSchema } from '@aceshooting/lyra-gen/sche
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import { defineTool, LiveToolError, type JsonObjectSchema, type LiveTool, type LiveToolValidation } from './tools.js';
 import type { JsonValue } from './types.js';
-import { utf8Bytes } from './utf8.js';
+import { cutText, utf8Bytes } from './utf8.js';
 
 /** Tool metadata returned by an MCP client's `listTools()`. */
 export interface McpToolDefinition {
@@ -407,7 +407,7 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
     const validate = buildValidator(schema);
     const rawDescription = entry['description'];
     const description = typeof rawDescription === 'string' && rawDescription.trim()
-      ? rawDescription.trim().slice(0, MAX_DESCRIPTION_LENGTH)
+      ? cutText(rawDescription.trim(), MAX_DESCRIPTION_LENGTH)
       : `Run MCP tool ${remoteName}.`;
     const requiresApproval = options.requiresApproval === true
       ? true

@@ -2,7 +2,7 @@
  * The scripted transport: a branching choice tree answers every turn, with no model and no key.
  * It wraps lyra-gen's `createScriptedConversation`, so revisions, supersession of stale builds,
  * back/restart and scenario controls behave exactly as in a lyra-gen scripted surface. A prompt
- * picks one of the current step's choices by label, else by id; the host's `step` function supplies the
+ * picks one of the current step's choices by `choiceId`, by label, else by id; the host's `step` function supplies the
  * (already localized) reply, the dashboard title and the view of each step.
  */
 import {
@@ -178,10 +178,17 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
         yield { type: 'error', code: 'aborted' };
         return;
       }
-      const prompt = typeof r.prompt === 'string' ? normalize(r.prompt) : '';
+      const text = typeof r.prompt === 'string' ? r.prompt.trim() : '';
+      const prompt = normalize(text);
       const { choices } = conversation.snapshot;
-      // The label first: it is what the reader saw, and the id of another choice may read the same.
-      const choice = prompt ? choices.find(c => normalize(label(c)) === prompt) ?? choices.find(c => normalize(c.id) === prompt) : undefined;
+      // The picked choice, then the label as it reads: two may differ only in case (`MW` and `mW`), and
+      // the id of another choice may read the same.
+      let choice = choices.find(c => c.id === r.choiceId);
+      if (!choice && prompt) {
+        const labels = choices.map(c => label(c).trim());
+        const read = labels.indexOf(text);
+        choice = choices[read < 0 ? labels.findIndex(entry => normalize(entry) === prompt) : read] ?? choices.find(c => normalize(c.id) === prompt);
+      }
       if (!choice) {
         yield { type: 'error', code: 'request' };
         return;

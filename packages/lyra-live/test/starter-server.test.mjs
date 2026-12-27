@@ -1,7 +1,7 @@
 /** The server starter as scaffolded by `init`: its JSON-file store and its loopback-only `authorize`, run for real. */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -46,6 +46,53 @@ test('the store orders and evicts by when it stored a turn, whatever createdAt c
   assert.deepEqual(ids(await store.list(all)), ['conversation-old', 'conversation-b'], 'the record stored first is the one dropped');
   const reopened = await openStore(base, { maxConversations: 2 });
   assert.deepEqual(ids(await reopened.list(all)), ['conversation-old', 'conversation-b'], 'the order survives a restart');
+}));
+
+test('a new conversation without room is refused and not kept', () => scaffold(async base => {
+  const store = await openStore(base, { maxConversations: 1 });
+  // A folder with the name of a stored conversation cannot be removed like a file.
+  await mkdir(join(base, 'history/conversation-stuck.json'), { recursive: true });
+  await assert.rejects(store.append(record('conversation-new')));
+  assert.deepEqual(await store.read('conversation-new'), []);
+  await rm(join(base, 'history/conversation-stuck.json'), { recursive: true });
+  await store.append(record('conversation-new'));
+  await mkdir(join(base, 'history/conversation-stuck.json'));
+  await store.append(record('conversation-new'));
+  assert.equal((await store.read('conversation-new')).length, 2, 'a further turn needs no room');
+}));
+
+test('a refused new conversation costs no stored one, and a limit below one keeps one', () => scaffold(async base => {
+  const kept = ['conversation-a', 'conversation-b', 'conversation-c'];
+  const stuck = join(base, 'history/conversation-stuck.json');
+  for (const stuckAt of [0, 4_000_000_000]) {
+    const wide = await openStore(base);
+    for (const id of kept) await wide.append(record(id));
+    await mkdir(stuck, { recursive: true });
+    await utimes(stuck, stuckAt, stuckAt);
+    const narrow = await openStore(base, { maxConversations: 0 });
+    await assert.rejects(narrow.append(record('conversation-new')), /cannot be removed/u);
+    assert.deepEqual(ids(await narrow.list(all)), kept.toReversed());
+    await rm(stuck, { recursive: true });
+    await narrow.append(record('conversation-new'));
+    assert.deepEqual(await readdir(join(base, 'history')), ['conversation-new.json']);
+    await narrow.delete('conversation-new');
+  }
+}));
+
+test('what a crash left of dropped conversations is deleted by its owner or before the next write', () => scaffold(async base => {
+  const folder = join(base, 'history');
+  const aside = name => writeFile(join(folder, `.${name}.evicted`), JSON.stringify({ owner: 'ada', records: [record(name)] }));
+  await mkdir(folder);
+  await aside('conversation-a');
+  await aside('conversation-b');
+  const store = await openStore(base);
+  await store.delete('conversation-a', { owner: 'bob' });
+  assert.equal((await readdir(folder)).length, 2);
+  await store.delete('conversation-a', { owner: 'ada' });
+  assert.deepEqual(await readdir(folder), ['.conversation-b.evicted']);
+  assert.deepEqual(await store.list(all), []);
+  await store.append(record('conversation-new'));
+  assert.deepEqual(await readdir(folder), ['conversation-new.json']);
 }));
 
 test('the store keeps each owner\'s conversations apart and refuses to mix them', () => scaffold(async base => {

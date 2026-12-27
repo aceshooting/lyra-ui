@@ -70,6 +70,28 @@ test('scripted transport walks a 2-level tree and choices() follows', async () =
   assert.deepEqual(t.choices(), []);
 });
 
+test('labels that differ only in case stay apart, and a named choice wins over the label', async () => {
+  const cased: LyraGenScriptedTree<string> = {
+    start: 'start',
+    steps: { start: { id: 'start', choices: [{ id: 'large', next: 'large', copy: 'MW' }, { id: 'small', next: 'small', copy: 'mW' }] }, large: { id: 'large', choices: [] }, small: { id: 'small', choices: [] } },
+  };
+  const reached = async (request: { prompt: string; choiceId?: string }) => {
+    const t = scriptedTransport({ tree: cased, catalog: initialCatalog, thinkMs: 0, step: path => ({ reply: path.step, title: path.step, view: null }) });
+    await collect(t.send({ history: [], ...request }, new AbortController().signal));
+    return t.conversation.snapshot.step.id;
+  };
+  assert.deepEqual([await reached({ prompt: 'MW' }), await reached({ prompt: ' mW ' }), await reached({ prompt: 'mw' })], ['large', 'small', 'large']);
+  assert.equal(await reached({ prompt: 'MW', choiceId: 'small' }), 'small');
+  assert.equal(await reached({ prompt: 'mW', choiceId: 'gone' }), 'small');
+});
+
+test('the host names each choice once per typed text', async () => {
+  const asked: string[] = [];
+  const t = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, label: choice => { asked.push(choice.id); return choice.copy ?? ''; }, step: path => ({ reply: path.step, title: path.step, view: null }) });
+  await collect(t.send({ history: [], prompt: 'SHOW COSTS' }, new AbortController().signal));
+  assert.deepEqual([asked, t.conversation.snapshot.step.id], [['sales', 'costs'], 'costs']);
+});
+
 test('an unmatched prompt is a request error and does not move', async () => {
   const { t, seen } = transport();
   const events = await send(t, 'something else');

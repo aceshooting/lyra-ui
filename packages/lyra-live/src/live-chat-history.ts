@@ -125,6 +125,8 @@ export class LiveHistoryController implements ReactiveController {
   /** Number the list and read requests, so an answer that a later request overtook is ignored. */
   private lists = 0;
   private reads = 0;
+  /** Ends with the store on screen, and with it a deletion that still waits for its confirmation. */
+  private session = new AbortController();
   /** The store the list came from. */
   private listed: ConversationStore | undefined;
 
@@ -137,8 +139,7 @@ export class LiveHistoryController implements ReactiveController {
     const store = this.o.store();
     if (store === this.listed) return;
     this.listed = store;
-    this.lists += 1;
-    this.reads += 1;
+    this.endSession();
     this.items = [];
     this.loading = false;
     // The host renders in this same update, so the new list is asked for right after it.
@@ -152,10 +153,16 @@ export class LiveHistoryController implements ReactiveController {
   }
 
   hostDisconnected(): void {
-    this.lists += 1;
-    this.reads += 1;
+    this.endSession();
     this.open = false;
     this.loading = false;
+  }
+
+  private endSession(): void {
+    this.lists += 1;
+    this.reads += 1;
+    this.session.abort();
+    this.session = new AbortController();
   }
 
   /** Open the dialog and list the store. */
@@ -188,9 +195,9 @@ export class LiveHistoryController implements ReactiveController {
     this.set({ loading: false });
   }
 
-  private async openConversation(conversationId: string): Promise<void> {
-    const store = this.o.store();
-    if (!store || this.o.busy()) return;
+  /** Open an entry of `store`; an entry still on screen after the store changed does nothing. */
+  private async openConversation(conversationId: string, store: ConversationStore): Promise<void> {
+    if (this.o.store() !== store || this.o.busy()) return;
     const request = ++this.reads;
     const before = this.o.conversation();
     try {
@@ -204,10 +211,12 @@ export class LiveHistoryController implements ReactiveController {
     }
   }
 
-  private async remove(conversationId: string): Promise<void> {
-    const store = this.o.store();
+  /** Delete an entry of `store`, never the one with the same id in a store that replaced it. */
+  private async remove(conversationId: string, store: ConversationStore): Promise<void> {
+    const { signal } = this.session;
+    const ended = (): boolean => signal.aborted || !this.host.isConnected || this.o.store() !== store;
+    if (this.o.store() !== store) return;
     const t = this.o.t;
-    if (!store) return;
     const cancelLabel = ownString(this.o.strings(), 'cancel') ?? t('liveSignInCancel');
     const doc = this.host.ownerDocument;
     const dir = this.o.direction();
@@ -216,9 +225,11 @@ export class LiveHistoryController implements ReactiveController {
     const Observer = doc.defaultView?.MutationObserver;
     let observer: MutationObserver | undefined;
     let confirmed = false;
+    const dismiss = (): void => { doc.querySelector<HTMLElement & { close?(reason: string): unknown }>(`.${scopeClass}`)?.close?.('cancel'); };
     try {
       const { confirm } = await import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js');
-      if (!this.host.isConnected || this.o.store() !== store) return;
+      if (ended()) return;
+      signal.addEventListener('abort', dismiss, { once: true });
       if (doc.body && Observer) {
         observer = new Observer(records => {
           for (const record of records) {
@@ -248,18 +259,19 @@ export class LiveHistoryController implements ReactiveController {
         ownerDocument: doc,
       });
     } catch {
-      if (this.host.isConnected && this.o.store() === store) this.o.onError('failed');
+      if (!ended()) this.o.onError('failed');
       return;
     } finally {
+      signal.removeEventListener('abort', dismiss);
       observer?.disconnect();
     }
-    if (!confirmed || !this.host.isConnected || this.o.store() !== store) return;
+    if (!confirmed || ended()) return;
     try {
       await store.delete(conversationId);
     } catch {
-      if (this.host.isConnected && this.o.store() === store) this.o.onError('failed');
+      if (!ended()) this.o.onError('failed');
     }
-    if (this.host.isConnected && this.o.store() === store) await this.load(true);
+    if (!ended()) await this.load(true);
   }
 
   private formatDate(iso: string): string {
@@ -273,7 +285,8 @@ export class LiveHistoryController implements ReactiveController {
 
   /** The dialog once opened, or nothing without a store. */
   render(): TemplateResult | undefined {
-    if (!this.shown || !this.o.store()) return undefined;
+    const store = this.o.store();
+    if (!this.shown || !store) return undefined;
     return renderHistoryPanel({
       t: this.o.t,
       strings: this.o.strings(),
@@ -287,8 +300,8 @@ export class LiveHistoryController implements ReactiveController {
         this.filter = filter;
         void this.load();
       },
-      onOpen: id => void this.openConversation(id),
-      onDelete: id => void this.remove(id),
+      onOpen: id => void this.openConversation(id, store),
+      onDelete: id => void this.remove(id, store),
     });
   }
 }

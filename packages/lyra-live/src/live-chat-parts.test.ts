@@ -385,7 +385,7 @@ test('controls, canvas and controllers answer when a value, an element or a stor
     t, strings: () => ({}), locale: () => '', direction: () => 'ltr', store: () => undefined, busy: () => false, conversation: () => '', onError(code) { historyErrors.push(code); }, onRestore() {},
   });
   await (historyCtrl as unknown as { load(): Promise<void> }).load();
-  await (historyCtrl as unknown as { remove(id: string): Promise<void> }).remove('conv-1');
+  await (historyCtrl as unknown as { remove(id: string, store: object): Promise<void> }).remove('conv-1', {});
   assert.deepEqual([historyUpdates, historyErrors, historyCtrl.available, historyCtrl.render()], [0, [], false, undefined]);
 
   // LiveFocusKeeper: null shadowRoot on history-list successor, disconnected target in move(), dialog activeElement in focusLost().

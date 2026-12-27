@@ -146,12 +146,15 @@ test('a hosted record says that a part of the turn was left out, and nothing whe
   assert.deepEqual([heavy.toolCalls.map(call => call.input), heavy.truncated], [Array(6).fill(null), true]);
 });
 
-test('/config says when a provider has more models than it lists', async () => {
+test('/config says when a provider has more models than it lists, and an unlisted one still answers', async () => {
   for (const count of [200, 201]) {
-    const h = harness([], { providers: { fake: { connector: fakeConnector([]), models: Array.from({ length: count }, (_, i) => `model-${i}`), defaultModel: `model-${count - 1}` } } });
+    const h = harness([], { providers: { fake: { connector: fakeConnector([textRound('Hello')]), models: Array.from({ length: count }, (_, i) => `model-${i}`), defaultModel: `model-${count - 1}` } } });
     const config = await (await h.handler(get('/config'))).json() as { providers: { models: unknown[]; modelsTruncated?: boolean }[] };
     assert.deepEqual(schemaErrors('config', config), []);
     assert.deepEqual([config.providers[0]!.models.length, config.providers[0]!.modelsTruncated], [200, count > 200 ? true : undefined]);
+    const events = await lines(await h.handler(post('/chat', chat({ model: 'model-199' }))));
+    assert.equal(events.at(-1)!['type'], 'done');
+    assert.equal((await h.handler(post('/chat', chat({ model: 'model-999' })))).status, 400);
   }
 });
 

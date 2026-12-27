@@ -85,7 +85,8 @@ request never consumes one of the caller's turns (the reference handler does).
 - `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
   `models` has at most 200 entries: the reference servers send the first 200 of a longer list and keep
   `defaultModel` among them, so name the models to offer when a provider has more. Such a provider
-  carries `modelsTruncated: true`; without it the list is complete. `defaultModel` is one of the
+  carries `modelsTruncated: true`; without it the list is complete. A model left out of the list
+  still answers when a request names it. `defaultModel` is one of the
   provider's `models`. `tags` (optional, at most 8 codes matching
   `^[a-z][a-z0-9-]{0,31}$`) are short labels such as `fast`, `recommended` or `vision`; the element
   localizes the tags it knows and hides the others.
@@ -117,7 +118,8 @@ request never consumes one of the caller's turns (the reference handler does).
 ```
 
 - `provider` defaults to the server's `defaultProvider`; `provider` and `model` MUST name a provider
-  and model the server lists in `/config`, otherwise 400 `request`.
+  and a model configured on the server, otherwise 400 `request`. Those are the ones `/config` lists,
+  plus, for a provider with `modelsTruncated: true`, the models left out of its list.
 - `history` is the neutral conversation so far (stateless servers only), at most `limits.maxMessages`
   messages (default 120). A longer one answers 400 `conversation-full`. `provider` parts belong in
   `assistant` messages only; the reference handler answers 400 `request` to one in another role.
@@ -296,7 +298,8 @@ not run and its closing `tool` event reports `state: "error"`.
 the whole appended conversation for stateless servers and `[]` for stateful ones. `costUsd` appears
 when the host prices turns. `turnsLeft` is the smaller of the conversation's remaining user turns
 (`maxTurns` minus the turns so far) and what the host's rate limiter reports, and 0 when the returned
-`history` leaves no room for another question under `maxBodyBytes`; the reference handler always sends it. `saved` (servers with a conversation store) is `true` when the turn's record was
+`history` leaves no room under `maxBodyBytes` for another question sent with the same other members;
+the reference handler always sends it. `saved` (servers with a conversation store) is `true` when the turn's record was
 stored and `false` when storing failed, so the element can say the conversation was not saved; the
 record is stored before `done` is sent.
 

@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { chatMessageTag, copyButtonTag, detailsTag, typingIndicatorTag } from './live-chat-tags.js';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
+import { cutText } from './utf8.js';
 
 /** Per-instance string override map matching `LyraElement['strings']`. */
 export type LiveStrings = Readonly<
@@ -75,7 +76,7 @@ export const isRecord = (value: unknown): value is Record<string, unknown> => ty
 function cell(value: unknown, maxLength: number): string | number | boolean | null {
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string') return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
+  if (typeof value === 'string') return value.length > maxLength ? `${cutText(value, maxLength)}…` : value;
   return null;
 }
 
@@ -134,7 +135,7 @@ export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTu
 export function spokenReply(reply: string): string {
   const text = reply.trim();
   if (text.length <= MAX_SPOKEN) return text;
-  const start = text.slice(0, MAX_SPOKEN);
+  const start = cutText(text, MAX_SPOKEN);
   const end = Math.max(start.lastIndexOf(' '), start.lastIndexOf('\n'));
   return `${(end > 0 ? start.slice(0, end) : start).trimEnd()}…`;
 }

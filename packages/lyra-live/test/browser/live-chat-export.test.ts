@@ -38,6 +38,7 @@ describe('lr-live-chat export', () => {
     await sendAndWait(element, 'Q');
     await waitFor(element, '[data-live-view]');
     await waitUntil(() => (element.liveView as unknown as { acceptedView?: unknown } | null)?.acceptedView != null, 'view accepted', { timeout: 5000 });
+    await (element.liveView as unknown as { whenSettled(): Promise<unknown> }).whenSettled();
     const [file, ...more] = await downloads(async () => {
       const asked = oneEvent(element, 'lr-live-export');
       element.shadowRoot!.querySelector('lr-export-button')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'csv' }, bubbles: true, composed: true, cancelable: true }));

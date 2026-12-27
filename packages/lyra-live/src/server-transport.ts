@@ -13,7 +13,7 @@ import { orAborted } from './time-limit.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
+import { cutText, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -235,9 +235,9 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     const verdict: Record<string, JsonValue> = { turnId: event.turnId, callId: event.callId, ok: accepted };
     if (result.ok) {
       if (accepted) verdict['view'] = result.storable as unknown as JsonValue;
-      if (result.isolated.length) verdict['isolated'] = result.isolated.slice(0, MAX_LIST).map(entry => ({ nodeId: entry.nodeId.slice(0, 200), repair: entry.repair.slice(0, 1000) }));
-      if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: w.code.slice(0, 64), message: w.message.slice(0, 1000), blocking: w.blocking }));
-    } else verdict['repairMessage'] = result.repairMessage.slice(0, 4000) || 'Not rendered.';
+      if (result.isolated.length) verdict['isolated'] = result.isolated.slice(0, MAX_LIST).map(entry => ({ nodeId: cutText(entry.nodeId, 200), repair: cutText(entry.repair, 1000) }));
+      if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: cutText(w.code, 64), message: cutText(w.message, 1000), blocking: w.blocking }));
+    } else verdict['repairMessage'] = cutText(result.repairMessage, 4000) || 'Not rendered.';
     return accepted && result.ok
       ? { verdict, shown: { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) } }
       : { verdict };

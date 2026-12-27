@@ -9,6 +9,7 @@
 import { defineTool, type JsonSchema, type LiveTool } from './tools.js';
 import { OpenDataError, safeJsonFetch, safeTextFetch, type SafeFetchOptions } from './open-data-fetch.js';
 import type { JsonValue } from './types.js';
+import { cutText } from './utf8.js';
 
 export { OpenDataError, safeJsonFetch } from './open-data-fetch.js';
 export type { SafeFetchOptions } from './open-data-fetch.js';
@@ -87,7 +88,7 @@ const price = (value: unknown): number | null => {
 const figure = (value: number): number => (Math.abs(value) >= 1000 ? Math.round(value) : (round(value, 2) ?? 0));
 
 /** Untrusted text from a response: a string capped at 80 characters, else null. */
-const label = (value: unknown): string | null => (typeof value === 'string' ? value.slice(0, 80) : null);
+const label = (value: unknown): string | null => (typeof value === 'string' ? cutText(value, 80) : null);
 
 /** Keep at most `max` evenly spaced indices, always including the first and last. */
 function sampleIndices(length: number, max: number): number[] {
@@ -408,7 +409,7 @@ async function faoAgriculture(input: unknown, net: Net): Promise<unknown> {
     const trimmed = value?.trim() ?? '';
     const numeric = Number(trimmed);
     if (!code || !countries.includes(code) || !trimmed || !Number.isFinite(numeric) || !Number.isFinite(Number(year))) continue;
-    const entry = byCountry.get(code) ?? { country: (entity || code).slice(0, 80), years: [], values: [] };
+    const entry = byCountry.get(code) ?? { country: cutText(entity || code, 80), years: [], values: [] };
     entry.years.push(Number(year));
     entry.values.push(figure(numeric));
     byCountry.set(code, entry);

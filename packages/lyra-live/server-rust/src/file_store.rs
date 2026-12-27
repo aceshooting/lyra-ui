@@ -276,6 +276,14 @@ impl FileStore {
             builder.mode(0o700);
         }
         builder.create(&dir)?;
+        // Dropped conversations that a crash left behind.
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            let id = name.to_str().and_then(|name| name.strip_prefix('.'));
+            if id.is_some_and(|id| id.ends_with(".evicted")) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
         Ok(Self {
             dir,
             max_conversations: max_conversations.max(1),
@@ -300,7 +308,7 @@ impl FileStore {
     }
 
     fn path(&self, id: &str) -> Option<PathBuf> {
-        is_id(id).then(|| self.dir.join(format!("{id}.json")))
+        is_id(id).then(|| self.file_path(id))
     }
 
     /// A conversation's file and its length, `None` when there is none.
@@ -385,17 +393,74 @@ impl FileStore {
         }
     }
 
-    /// Drops the oldest conversations beyond the limit once the new one, `added`, is written: a
-    /// refused write costs no stored conversation. A file that cannot be removed is tried again
-    /// with the next new conversation.
-    fn evict_excess(&self, state: &mut FileState, added: &str) {
-        let entries = self.entries().unwrap_or_default();
-        let others = entries.iter().filter(|(_, _, id)| id != added);
-        for (_, _, stale) in others.skip(self.max_conversations - 1) {
-            if self.remove(stale).is_ok() {
-                state.summaries.remove(stale);
+    /// Writes a conversation and, for one that is `added`, then drops the oldest beyond the limit:
+    /// a refused write costs no stored conversation. The limit holds whatever fails: an added one
+    /// is refused when the stored ones cannot be listed, and not kept when no room can be made.
+    fn write_within_limit(
+        &self,
+        state: &mut FileState,
+        id: &str,
+        document: &Document,
+        stored: SystemTime,
+        added: bool,
+    ) -> Result<u64, StoreError> {
+        let mut others = if added { self.entries()? } else { Vec::new() };
+        // A dangling link under this name is listed too, and the write replaces it.
+        others.retain(|(_, _, other)| other != id);
+        let len = self.write(id, document, stored)?;
+        // Renamed first, oldest first, and deleted once every one of them could be.
+        let mut aside: Vec<&str> = Vec::new();
+        for (_, _, stale) in others.iter().skip(self.max_conversations - 1).rev() {
+            if let Err(error) = self.set_aside(stale) {
+                for other in aside {
+                    let _ = fs::rename(self.aside_path(other), self.file_path(other));
+                }
+                let _ = self.remove(id);
+                return Err(error);
             }
+            aside.push(stale);
         }
+        for stale in aside {
+            let _ = fs::remove_file(self.aside_path(stale));
+            state.summaries.remove(stale);
+        }
+        Ok(len)
+    }
+
+    fn file_path(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.json"))
+    }
+
+    /// Where a conversation to be dropped waits until all of them can be; never listed.
+    fn aside_path(&self, id: &str) -> PathBuf {
+        self.dir.join(format!(".{id}.evicted"))
+    }
+
+    /// Deletes what a failed eviction left of a conversation, for its owner only.
+    fn remove_aside(&self, id: &str, scope: OwnerScope<'_>) -> Result<(), StoreError> {
+        if !is_id(id) {
+            return Ok(());
+        }
+        let path = self.aside_path(id);
+        let file = match fs::File::open(&path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err(StoreError::Failed),
+        };
+        if scope.admits(Outline::read(BufReader::new(file))?.owner.as_deref()) {
+            fs::remove_file(&path).map_err(|_| StoreError::Failed)?;
+        }
+        Ok(())
+    }
+
+    fn set_aside(&self, id: &str) -> Result<(), StoreError> {
+        let path = self.file_path(id);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if !meta.is_dir() => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            _ => return Err(StoreError::Failed),
+        }
+        fs::rename(&path, self.aside_path(id)).map_err(|_| StoreError::Failed)
     }
 
     fn write(&self, id: &str, document: &Document, stored: SystemTime) -> Result<u64, StoreError> {
@@ -459,10 +524,7 @@ impl ConversationStore for FileStore {
         let stored = state.last_stored;
         let cached_entry = summary(&records, None).map(|s| (owner.map(str::to_owned), s));
         let document = Document::new(owner, records, transcript);
-        let len = self.write(id, &document, stored)?;
-        if added {
-            self.evict_excess(&mut state, id);
-        }
+        let len = self.write_within_limit(&mut state, id, &document, stored, added)?;
         state.summaries.insert(
             id.clone(),
             CachedSummary {
@@ -556,10 +618,10 @@ impl ConversationStore for FileStore {
             Some(stored) if scope.admits(stored.owner.as_deref()) => {
                 self.remove(conversation_id)?;
                 state.summaries.remove(conversation_id);
-                Ok(())
             }
-            _ => Ok(()),
+            _ => {}
         }
+        self.remove_aside(conversation_id, scope)
     }
 }
 
@@ -603,10 +665,7 @@ impl TranscriptStore for FileStore {
         let stored = state.last_stored;
         let cached_entry = summary(&records, None).map(|s| (owner.map(str::to_owned), s));
         let document = Document::new(owner, records, Some(transcript));
-        let len = self.write(conversation_id, &document, stored)?;
-        if added {
-            self.evict_excess(&mut state, conversation_id);
-        }
+        let len = self.write_within_limit(&mut state, conversation_id, &document, stored, added)?;
         state.summaries.insert(
             conversation_id.to_owned(),
             CachedSummary {
@@ -768,6 +827,135 @@ mod tests {
             "a stored one replaces the oldest"
         );
         assert_eq!(store.read("conv-full003", OwnerScope::Any), Ok(vec![next]));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_conversation_without_room_is_refused() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-room-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 1).unwrap();
+        // A folder with the name of a stored conversation cannot be removed like a file.
+        let stuck = dir.join("conv-stuck01.json");
+        fs::create_dir(&stuck).unwrap();
+        let record = sample_record("record-0001", "conv-room0001", Mode::Hosted);
+        assert_eq!(store.append(&record, None), Err(StoreError::Failed));
+        assert_eq!(
+            store.save("conv-room0002", Transcript::default(), None),
+            Err(StoreError::Failed)
+        );
+        assert_eq!(store.read("conv-room0001", OwnerScope::Any), Ok(Vec::new()));
+        assert_eq!(store.exists("conv-room0002"), Ok(false));
+        fs::remove_dir(&stuck).unwrap();
+        store.append(&record, None).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_conversation_refused_for_room_costs_no_stored_one() {
+        for stuck_is_newest in [false, true] {
+            let dir =
+                std::env::temp_dir().join(format!("lyra-live-order-{}", uuid::Uuid::new_v4()));
+            let wide = FileStore::open(&dir, 8).unwrap();
+            let kept = ["conv-kept0001", "conv-kept0002", "conv-kept0003"]
+                .map(|id| sample_record("record-0001", id, Mode::Hosted));
+            let stuck = dir.join("conv-stuck01.json");
+            if !stuck_is_newest {
+                fs::create_dir(&stuck).unwrap();
+            }
+            for (age, record) in (1..).zip(&kept) {
+                wide.append(record, None).unwrap();
+                let file = fs::File::options()
+                    .write(true)
+                    .open(dir.join(format!("{}.json", record.conversation_id)))
+                    .unwrap();
+                let seconds = Duration::from_secs(if stuck_is_newest { 1000 } else { 0 });
+                file.set_modified(SystemTime::now() + Duration::from_secs(age) - seconds)
+                    .unwrap();
+            }
+            if stuck_is_newest {
+                fs::create_dir(&stuck).unwrap();
+            }
+
+            let narrow = FileStore::open(&dir, 1).unwrap();
+            let incoming = sample_record("record-0002", "conv-new00001", Mode::Hosted);
+            assert_eq!(narrow.append(&incoming, None), Err(StoreError::Failed));
+            assert_eq!(
+                narrow.read("conv-new00001", OwnerScope::Any),
+                Ok(Vec::new())
+            );
+            for record in kept {
+                assert_eq!(
+                    narrow.read(&record.conversation_id, OwnerScope::Any),
+                    Ok(vec![record.clone()])
+                );
+            }
+            fs::remove_dir(&stuck).unwrap();
+            narrow.append(&incoming, None).unwrap();
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn what_is_left_of_a_dropped_conversation_goes_with_its_owner_or_the_next_start() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-left-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 1).unwrap();
+        let id = "conv-left0001";
+        let left = dir.join(format!(".{id}.evicted"));
+        let document = Document::new(
+            Some("ada"),
+            vec![sample_record("record-0001", id, Mode::Hosted)],
+            None,
+        );
+        let bytes = serde_json::to_vec(&document).unwrap();
+        fs::write(&left, &bytes).unwrap();
+        store.delete(id, OwnerScope::Owned(Some("bob"))).unwrap();
+        assert!(left.exists());
+        store.delete(id, OwnerScope::Owned(Some("ada"))).unwrap();
+        assert!(!left.exists());
+
+        fs::write(&left, &bytes).unwrap();
+        let reopened = FileStore::open(&dir, 1).unwrap();
+        assert!(!left.exists());
+        assert_eq!(reopened.read(id, OwnerScope::Any), Ok(Vec::new()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_conversation_replaces_a_dangling_link_of_its_name() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-link-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 1).unwrap();
+        let link = dir.join("conv-link0001.json");
+        std::os::unix::fs::symlink(dir.join("missing.json"), link).unwrap();
+        let record = sample_record("record-0001", "conv-link0001", Mode::Hosted);
+        store.append(&record, None).unwrap();
+        assert_eq!(
+            store.read("conv-link0001", OwnerScope::Any),
+            Ok(vec![record])
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_conversation_is_refused_when_the_stored_ones_cannot_be_listed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("lyra-live-list-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 1).unwrap();
+        let first = sample_record("record-0001", "conv-list0001", Mode::Hosted);
+        store.append(&first, None).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o300)).unwrap();
+        // Root reads the folder whatever its mode.
+        if fs::read_dir(&dir).is_err() {
+            let second = sample_record("record-0002", "conv-list0002", Mode::Hosted);
+            assert_eq!(store.append(&second, None), Err(StoreError::Failed));
+            assert_eq!(store.read("conv-list0002", OwnerScope::Any), Ok(Vec::new()));
+            // A turn of a stored conversation needs no room.
+            let next = sample_record("record-0003", "conv-list0001", Mode::Hosted);
+            store.append(&next, None).unwrap();
+        }
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 

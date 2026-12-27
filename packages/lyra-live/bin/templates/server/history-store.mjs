@@ -7,7 +7,7 @@
 // half a file. Writes are serialized within this process; run one server process per directory.
 // Swap this for your database when you outgrow it.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LiveHistoryConflictError } from '@aceshooting/lyra-live/history.js';
 
@@ -35,6 +35,8 @@ function sameOwner(a, b) {
  * @returns {import('@aceshooting/lyra-live/history.js').ConversationStore}
  */
 export function jsonFileConversationStore({ directory, maxConversations = 500, maxRecordsPerConversation = 50 }) {
+  const conversationLimit = maxConversations >= 1 ? Math.floor(maxConversations) : 1;
+  const recordLimit = maxRecordsPerConversation >= 1 ? Math.floor(maxRecordsPerConversation) : 1;
   let queue = Promise.resolve();
   let lastStored = 0;
   /** Run `work` after every earlier write, whatever its outcome. */
@@ -44,12 +46,15 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
     return next;
   };
   const fileOf = id => join(directory, `${id}${SUFFIX}`);
+  /** Where a conversation to be dropped waits until all of them can be; never listed. */
+  const asideOf = id => join(directory, `.${id}.evicted`);
+  let swept = false;
 
   /** A stored conversation: `{ owner, records }`, or only the list of records when nobody owns it. */
-  async function load(id) {
+  async function load(id, file = fileOf(id)) {
     if (!ID.test(id)) return undefined;
     try {
-      const stored = JSON.parse(await readFile(fileOf(id), 'utf8'));
+      const stored = JSON.parse(await readFile(file, 'utf8'));
       if (Array.isArray(stored)) return { owner: null, records: stored };
       return Array.isArray(stored?.records) ? { owner: stored.owner ?? null, records: stored.records } : undefined;
     } catch (error) {
@@ -59,8 +64,8 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
   }
 
   /** The records `scope` may see: any owner's without a scope, else only its own. */
-  async function recordsOf(id, scope) {
-    const stored = await load(id);
+  async function recordsOf(id, scope, file) {
+    const stored = await load(id, file);
     return stored && (!scope || sameOwner(stored.owner, scope.owner)) ? stored.records : [];
   }
 
@@ -76,6 +81,33 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
       await rm(temporary, { force: true }).catch(() => {});
       throw error;
     }
+  }
+
+  /**
+   * Drop the conversations `ids`, given newest first: all of them or, when one cannot be removed, none.
+   * They are renamed first, oldest first, and deleted once every one of them could be.
+   */
+  async function evict(ids) {
+    const aside = [];
+    try {
+      for (const id of ids.toReversed()) {
+        if ((await lstat(fileOf(id))).isDirectory()) throw new Error('A stored conversation cannot be removed.');
+        await rename(fileOf(id), asideOf(id));
+        aside.push(id);
+      }
+    } catch (error) {
+      for (const id of aside) await rename(asideOf(id), fileOf(id)).catch(() => {});
+      throw error;
+    }
+    for (const id of aside) await rm(asideOf(id), { force: true }).catch(() => {});
+  }
+
+  /** Before the first write: delete the dropped conversations that a crash left behind. */
+  async function sweep() {
+    if (swept) return;
+    swept = true;
+    const names = await readdir(directory).catch(() => []);
+    for (const name of names) if (name.startsWith('.') && name.endsWith('.evicted')) await rm(join(directory, name), { force: true }).catch(() => {});
   }
 
   /** Every conversation file id and its mtime, the one stored to last first (without reading file bodies). */
@@ -129,11 +161,20 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
       return serialized(async () => {
         if (!ID.test(record?.conversationId ?? '')) throw new TypeError('Invalid conversation id.');
         await mkdir(directory, { recursive: true, mode: 0o700 });
+        await sweep();
         const stored = await load(record.conversationId);
         if (stored && !sameOwner(stored.owner, owner)) throw new LiveHistoryConflictError();
-        await save(record.conversationId, owner, [...(stored?.records ?? []), record].slice(-maxRecordsPerConversation));
-        const dropped = (await fileEntries()).slice(maxConversations);
-        await Promise.all(dropped.map(({ id }) => rm(fileOf(id), { force: true })));
+        // Only a new conversation needs room. The others are listed first, so nothing is written to a
+        // folder whose size cannot be checked.
+        const others = stored ? [] : (await fileEntries()).map(({ id }) => id).filter(id => id !== record.conversationId);
+        await save(record.conversationId, owner, [...(stored?.records ?? []), record].slice(-recordLimit));
+        try {
+          await evict(others.slice(conversationLimit - 1));
+        } catch (error) {
+          // The folder stays within its limit: without room, the new conversation is not kept.
+          await rm(fileOf(record.conversationId), { force: true }).catch(() => {});
+          throw error;
+        }
       });
     },
     async list({ limit, offset, mode }, scope) {
@@ -148,8 +189,10 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
     },
     delete(conversationId, scope) {
       return serialized(async () => {
-        if (!ID.test(conversationId) || (scope && !(await recordsOf(conversationId, scope)).length)) return;
-        await rm(fileOf(conversationId), { force: true });
+        if (!ID.test(conversationId)) return;
+        for (const file of [fileOf(conversationId), asideOf(conversationId)]) {
+          if (!scope || (await recordsOf(conversationId, scope, file)).length) await rm(file, { force: true });
+        }
       });
     },
   };

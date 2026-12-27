@@ -36,6 +36,8 @@ export interface LiveSendRequest {
    * and serializes any other value as JSON.
    */
   context?: JsonValue;
+  /** The choice of a scripted transport that the reader picked; `prompt` is its label. */
+  choiceId?: string;
 }
 
 /** One selectable provider in the element's pickers. Never carries a key. */

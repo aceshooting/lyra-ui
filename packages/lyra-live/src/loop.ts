@@ -10,7 +10,7 @@ import type { LiveOwner } from './history.js';
 import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
-import { utf8Bytes } from './utf8.js';
+import { cutText, utf8Bytes } from './utf8.js';
 
 /** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
 export interface LiveLimits {
@@ -239,7 +239,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     const tool = byName.get(call.name);
     let result: LiveToolResult;
     if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
-    else if (!tool) result = rejected(`unknown tool: ${call.name.slice(0, MAX_NAME_ECHO)}`);
+    else if (!tool) result = rejected(`unknown tool: ${cutText(call.name, MAX_NAME_ECHO)}`);
     // Connectors pass a tool input whose JSON did not parse through as the raw string.
     else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
     else {
@@ -286,7 +286,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
       }
     }
     if (!result.isError) o.onToolOutput?.(call.id, result.output);
-    const summary = result.isError && typeof result.output === 'string' ? { summary: result.output.slice(0, MAX_SUMMARY_LENGTH) } : {};
+    const summary = result.isError && typeof result.output === 'string' ? { summary: cutText(result.output, MAX_SUMMARY_LENGTH) } : {};
     o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
     return result;
   }));

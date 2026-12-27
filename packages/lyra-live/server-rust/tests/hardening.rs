@@ -271,6 +271,21 @@ async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or
     assert_eq!(listed.len(), 200);
     assert_eq!(listed[199]["id"], "model-240");
     assert_eq!(provider["modelsTruncated"], true);
+    // A model left out of the list still answers.
+    for (model, status) in [
+        ("model-230", StatusCode::OK),
+        ("model-999", StatusCode::BAD_REQUEST),
+    ] {
+        let asked = Request::builder()
+            .method("POST")
+            .uri("/chat")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({ "model": model, "prompt": "hi" }).to_string(),
+            ))
+            .unwrap();
+        assert_eq!(server.handle(asked, None).await.status(), status, "{model}");
+    }
     assert_eq!(provider["defaultModel"], "model-240");
     assert_eq!(
         provider["label"].as_str().unwrap().encode_utf16().count(),
