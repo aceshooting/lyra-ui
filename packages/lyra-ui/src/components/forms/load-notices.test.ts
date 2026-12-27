@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { inNewPage } from '../../../test/new-page.js';
 import '../lr-date-picker.js';
 import '../lr-period-picker.js';
 import '../lr-rubric-form.js';
@@ -120,4 +121,22 @@ describe('a form control whose inner part cannot be loaded', () => {
       CustomElementRegistry.prototype.define = original;
     }
   });
+});
+
+it('loads the missing category control when Retry is pressed on lr-rubric-form', async () => {
+  const result = await inNewPage<boolean[]>(`
+    await load('components/lr-rubric-form.ts');
+    const form = document.createElement('lr-rubric-form');
+    form.keys = [{ key: 'tone', type: 'category', options: [{ value: 'Warm' }, { value: 'Neutral' }] }];
+    document.body.append(form);
+    await settle(form);
+    const retry = () => form.shadowRoot.querySelector('[part="load-retry"]');
+    const ready = () => form.shadowRoot.querySelector('lr-select').matches(':defined');
+    const before = ready();
+    releaseChunk();
+    retry().click();
+    await settle(form);
+    return [before, ready(), retry() === null];
+  `, { offline: 'components/lr-select' });
+  expect(result).to.deep.equal([false, true, true]);
 });

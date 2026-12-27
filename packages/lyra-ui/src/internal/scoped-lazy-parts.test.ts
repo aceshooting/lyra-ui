@@ -108,6 +108,19 @@ describe('parts that load on first use, in a scoped registry', () => {
     await waitUntil(() => el.shadowRoot!.querySelector('lr-combobox')?.shadowRoot, 'the filter control renders');
   }));
 
+  it('creates the option of a combobox in the scope', () => inScope<LyraCombobox>({
+    'lr-combobox': LyraCombobox, 'lr-option': LyraOption, 'lr-empty': LyraEmpty,
+  }, 'lr-combobox', { allowCreate: true }, async (el) => {
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="combobox-input"], input')!;
+    input.value = 'New tag';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await waitUntil(() => el.shadowRoot!.querySelector('[data-create]'), 'the create row');
+    el.shadowRoot!.querySelector<HTMLElement>('[data-create]')!.click();
+    expect(el.querySelector('lr-option') instanceof LyraOption, 'an option of the scope').to.equal(true);
+    expect(el.value).to.equal('New tag');
+  }));
+
   describe('that the scope does not define', () => {
     const missing = (...names: string[]) => { for (const name of names) expect(customElements.get(name) === undefined, `${name} is not registered for the page`).to.equal(true); };
     const treeSource = {

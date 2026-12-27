@@ -7,6 +7,7 @@ import '../lr-card.js';
 import '../lr-checkbox.js';
 import '../lr-chip.js';
 import '../lr-date-input.js';
+import '../lr-date-picker.js';
 import '../lr-details.js';
 import '../lr-dialog.js';
 import '../lr-divider.js';
@@ -23,9 +24,14 @@ import '../lr-switch.js';
 import '../lr-tag.js';
 import '../lr-task-list.js';
 import '../lr-thinking-panel.js';
+import '../lr-time-input.js';
+import '../lr-time-range.js';
 import '../lr-timeline.js';
 import '../lr-timeline-item.js';
 import '../lr-toast-item.js';
+import '../lr-transfer-list.js';
+import '../lr-tree-select.js';
+import '../lr-widget.js';
 
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 async function mount(markup: string): Promise<HTMLElement> {
@@ -60,6 +66,7 @@ describe('public size tokens set on a part', () => {
     ['<lr-tag attention="pulse">New</lr-tag>', 'base', '--lr-badge-attention-duration: 3s', 'animation-duration', '3s'],
     ['<lr-editable value="Text"></lr-editable>', 'preview', '--lr-editable-padding: 13px', 'padding-top', '13px'],
     ['<lr-date-input></lr-date-input>', 'input-wrapper', '--lr-date-input-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-time-input open></lr-time-input>', 'column-item', '--column-item-height: 61px', 'min-height', '61px'],
     ['<lr-thinking-panel></lr-thinking-panel>', 'base', '--lr-thinking-panel-radius: 13px', 'border-top-left-radius', '13px'],
     ['<lr-task-list></lr-task-list>', 'base', '--lr-task-list-radius: 13px', 'border-top-left-radius', '13px'],
     ['<lr-activity-feed></lr-activity-feed>', 'base', '--lr-activity-feed-radius: 13px', 'border-top-left-radius', '13px'],
@@ -128,6 +135,31 @@ describe('private tokens of an outer component', () => {
       for (const el of [dialog, ...drawers]) el.open = false;
       await Promise.all([dialog, ...drawers].map((el) => el.updateComplete));
     }
+  });
+
+  it('do not reach a tree select in the label of a transfer list', async () => {
+    const root = await mount(`<lr-transfer-list searchable style="--lr-transfer-list-pane-border-color: rgb(1, 2, 3)">
+      <lr-tree-select slot="label" label="Team" searchable open></lr-tree-select></lr-transfer-list>`);
+    const line = (name: string): string => getComputedStyle(partOf(root.querySelector(name)!, 'search')).borderBlockEndColor;
+    expect(line('lr-transfer-list')).to.equal('rgb(1, 2, 3)');
+    expect(line('lr-tree-select')).to.not.equal('rgb(1, 2, 3)');
+  });
+
+  it('do not reach the presets of a time range in the footer of a date picker', async () => {
+    const range = '<lr-time-range slot="footer"></lr-time-range>';
+    const root = await mount(`<lr-date-picker>${range}</lr-date-picker>${range}`);
+    const names = ['bg', 'image', 'border-color'].map((name) => `--_lr-preset-selected-pressed-${name}`);
+    const [inner, plain] = [...root.querySelectorAll('lr-time-range')].map((el) => names.map((name) => getComputedStyle(el).getPropertyValue(name)));
+    expect(inner).to.deep.equal(plain);
+  });
+
+  it('do not reach a widget inside a maximized widget', async () => {
+    const root = await mount(`<lr-widget fullscreen label="Outer"><lr-widget label="Inner" style="block-size: 300px">
+      <div class="probe" style="block-size: var(--_lr-fill-block-size, 37px)"></div></lr-widget>
+      <div class="outer" style="block-size: var(--_lr-fill-block-size, 37px)"></div></lr-widget>`);
+    const height = (name: string): number => root.querySelector(name)!.getBoundingClientRect().height;
+    expect(height('.outer')).to.be.greaterThan(37);
+    expect(height('.probe')).to.equal(37);
   });
 
   it('do not reach a timeline inside a timeline item', async () => {

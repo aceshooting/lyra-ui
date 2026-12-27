@@ -4,6 +4,7 @@ import '../lr-agent-eval-dashboard.js';
 import '../lr-agent-run.js';
 import '../lr-context-inspector.js';
 import '../lr-eval-dataset.js';
+import '../lr-eval-result.js';
 import '../lr-eval-run.js';
 import '../lr-test-results.js';
 import '../lr-tool-call-block.js';
@@ -22,6 +23,7 @@ const hosts = [
   ['agent-run', html`<lr-agent-run></lr-agent-run>`],
   ['context-inspector', html`<lr-context-inspector></lr-context-inspector>`],
   ['eval-dataset', html`<lr-eval-dataset searchable></lr-eval-dataset>`],
+  ['eval-result', html`<lr-eval-result .runs=${[{ id: 'r', label: 'R', examples: [] }]}></lr-eval-result>`],
   ['eval-run', html`<lr-eval-run></lr-eval-run>`],
   ['test-results', html`<lr-test-results .dataSource=${{ revision: 1 }}></lr-test-results>`],
   ['tool-call-block', html`<lr-tool-call-block expanded .args=${{ a: 1 }}></lr-tool-call-block>`],

@@ -784,6 +784,20 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
   });
 });
 
+it('keeps focus in the field when the application removes the token whose button is focused', async () => {
+  const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input label="Search" .facets=${FACETS} value="status:open level:error "></lr-search-query-input>`);
+  const buttons = (): HTMLButtonElement[] => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="token-remove"]')];
+  expect(buttons().length).to.equal(2);
+  buttons()[1]!.focus();
+  el.value = 'status:open ';
+  await el.updateComplete;
+  expect(buttons().length).to.equal(1);
+  expect(el.shadowRoot!.activeElement === buttons()[0], 'the remaining token takes the focus').to.equal(true);
+  el.value = '';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.localName).to.equal('input');
+});
+
 it('drops suggestions that cannot be placed, so Enter searches instead of picking an unseen one', async () => {
   const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input label="Search" .facets=${[{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }]}></lr-search-query-input>`);
   let failLoad = (): void => {};

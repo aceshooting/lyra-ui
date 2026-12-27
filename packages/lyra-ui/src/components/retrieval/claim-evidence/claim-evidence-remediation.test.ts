@@ -84,3 +84,11 @@ it('shows 20 citations of a claim, and all of the selected one, with a note', as
   await el.updateComplete;
   expect(counts()).to.deep.equal([[30, null], [20, null]]);
 });
+
+it('shows at most 500 citations of the selected claim, with a note', async () => {
+  const citations: Citation[] = Array.from({ length: 505 }, (_, index) => ({ id: `c${index}`, sourceId: `s${index}`, label: `C${index}` }));
+  const el = await fixture<LyraClaimEvidence>(html`<lr-claim-evidence selected-claim-id="a" .citations=${citations}
+    .claims=${[claim('a', { citationIds: citations.map(({ id }) => id) })]}></lr-claim-evidence>`);
+  expect(el.shadowRoot!.querySelectorAll('lr-citation-badge').length).to.equal(500);
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only the first 500 citations are shown.');
+});

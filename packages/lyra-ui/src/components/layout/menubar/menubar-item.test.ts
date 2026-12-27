@@ -1,6 +1,7 @@
 import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraMenubarItem } from './menubar-item.class.js';
 import '../../lr-menubar.js';
@@ -77,5 +78,16 @@ describe('lr-menubar-item', () => {
     expect(parseFloat(style.fontSize)).to.be.greaterThan(0);
     expect(parseFloat(style.borderTopLeftRadius)).to.be.at.least(0);
     expect(base.getBoundingClientRect().height).to.be.at.least(24);
+  });
+
+  it('is at least 44px in both directions for a coarse pointer inside the menubar', async () => {
+    const wrapper = await fixture(html`<lr-menubar label="App"><lr-menubar-item>A</lr-menubar-item></lr-menubar>`);
+    const item = wrapper.querySelector<LyraMenubarItem>('lr-menubar-item')!;
+    await item.updateComplete;
+    const restore = forceCoarsePointer(item);
+    try {
+      const { width, height } = item.shadowRoot!.querySelector('[part="base"]')!.getBoundingClientRect();
+      expect(Math.min(width, height)).to.be.at.least(44);
+    } finally { restore(); }
   });
 });

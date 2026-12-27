@@ -52,6 +52,7 @@ const dock = html`<lr-dock-panel collapsible>Text</lr-dock-panel>`;
 const panel = html`<lr-responsive-panel mode="overlay" label="A">Text</lr-responsive-panel>`;
 const details = html`<lr-details summary="More">Text</lr-details>`;
 const thinking = html`<lr-thinking-panel>Text</lr-thinking-panel>`;
+const tasks = html`<lr-task-list .items=${[{ id: 'a', label: 'A', status: 'pending' }]}></lr-task-list>`;
 const feed = html`<lr-activity-feed .entries=${[{ id: 'a', type: 'log', label: 'A' }]}></lr-activity-feed>`;
 
 /** Name, markup, what puts it in its first state, what starts the change, its event, the listener, the state after it. */
@@ -77,6 +78,7 @@ const cases: ReadonlyArray<readonly [string, TemplateResult, string, Act[], Act,
   ['shows and closes it', panel, 'lr-responsive-panel', [show], invoke('close'), 'lr-close-request', [show, invoke('close')], 'open', false],
   ['shows and closes it', panel, 'lr-responsive-panel', [show], invoke('close'), 'lr-close', [show, invoke('close')], 'open', false],
   ['confirms the current state', thinking, 'lr-thinking-panel', [], press('header'), 'lr-toggle-request', [write('expanded', false)], 'expanded', false],
+  ['confirms the current state', tasks, 'lr-task-list', [], press('header'), 'lr-toggle-request', [write('collapsed', false)], 'collapsed', false],
   ['confirms the current state', feed, 'lr-activity-feed', [], press('header'), 'lr-toggle-request', [write('expanded', false)], 'expanded', false],
 ];
 

@@ -302,6 +302,11 @@ describe('lr-agent-question heading', () => {
     await control.updateComplete;
     expect(control.input!.value).to.equal('-');
     expect(form(el).validity.badInput).to.equal(true);
+    action(el, 'accept').click();
+    await form(el).updateComplete;
+    await control.updateComplete;
+    const invalid = (): boolean => control.input!.getAttribute('aria-invalid') === 'true';
+    expect(invalid(), 'the refused number shows its error').to.equal(true);
 
     // The next question asks for the same field: the half-typed number belongs to the former one.
     el.requestId = 'next';
@@ -310,6 +315,7 @@ describe('lr-agent-question heading', () => {
     await control.updateComplete;
     expect(control.input!.value).to.equal('');
     expect(form(el).validity.valid).to.equal(true);
+    expect(invalid(), 'the next question starts without it').to.equal(false);
     const responses: unknown[] = [];
     el.addEventListener('lr-question-response', (event) => responses.push(event.detail));
     action(el, 'accept').click();

@@ -848,5 +848,7 @@ test('formAssociatedMixinMembersPlugin unwraps cast const FormAssociated bases s
       decl.members.some((m) => m.kind === 'field' && m.name === 'disabled'),
       `${className} projects FormAssociated.disabled`,
     );
+    const effective = decl.members.find((m) => m.kind === 'field' && m.name === 'effectiveDisabled');
+    assert.deepEqual([effective?.readonly, effective?.type?.text], [true, 'boolean'], `${className} projects effectiveDisabled`);
   }
 });

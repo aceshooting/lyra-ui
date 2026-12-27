@@ -59,11 +59,12 @@ for (const [tag, attribute, early] of [
   ['select', '', {}],
   ['radio-group', 'value="markup"', { defaultValue: 'assigned' }],
   ['currency-picker', 'value="EUR"', { defaultValue: 'USD', value: 'CHF' }],
-  ['model-select', 'value="markup"', { value: 'assigned' }],
-  ['voice-picker', 'value="markup"', { value: 'assigned' }],
+  ['model-select', 'value="markup"', { defaultValue: 'assigned', value: 'other' }],
+  ['voice-picker', 'value="markup"', { defaultValue: 'assigned', value: 'other' }],
+  ['button', 'value="markup"', { value: 'assigned' }],
 ] as const) {
   it(`lr-${tag} keeps the name, default and error assigned before the definition beside its attributes`, async () => {
-    const expected = { name: 'assigned', ...(['model-select', 'voice-picker', 'currency-picker', 'radio-group'].includes(tag) ? {} : { customError: 'assigned' }), ...early };
+    const expected = { name: 'assigned', customError: 'assigned', ...early };
     const result = await inNewPage<unknown>(`
       const form = document.createElement('form');
       form.innerHTML = '<lr-${tag} name="markup" label="Field" custom-error="markup" ${attribute}></lr-${tag}>';
@@ -120,7 +121,7 @@ const CONTROLS: readonly (readonly [tag: string, attributes: string, early: obje
   ['radio-group', 'value="a"', { value: 'b' }, { value: 'a' }, options('radio')],
   ['radio-group', '', { value: 'b' }, { value: 'a' }, options('radio')],
   ['checkbox-group', '', { value: ['b'] }, { value: ['a'] }, options('checkbox', ' checked')],
-  ['time-range', 'start="10" end="20"', { start: 30, end: 60 }, { start: 10, end: 20 }],
+  ['time-range', 'start="10" end="20" custom-error="markup"', { start: 30, end: 60, customError: 'early' }, { start: 10, end: 20, customError: '' }],
   ['rubric-form', '', { keys: [{ type: 'comment', key: 'k', label: 'K' }], value: { k: 'early' } }, { value: {} }],
   ['signature-pad', '', { strokes: [[[0.1, 0.5], [0.9, 0.5]]] }, { strokes: [] }],
   ['graph-query-builder', '', { value: { startId: 'early' } }, { value: { startId: 'later' } }],

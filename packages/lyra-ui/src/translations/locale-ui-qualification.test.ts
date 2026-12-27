@@ -2,6 +2,8 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { loadLyraLocale } from '../locale-loader.js';
 import { localeLoaders } from '../internal/locale-loaders.generated.js';
 import { getLyraLocale, getLyraLocaleDirection } from '../localization.js';
+import { resolveLyraString } from '../internal/localization.js';
+import { getRegisteredLyraLocaleKeys } from '../internal/localization-runtime.js';
 import type { LyraInput } from '../components/forms/input/input.class.js';
 import type { LyraDateInput } from '../components/forms/date-picker/date-input.class.js';
 import type { LyraFormatNumber } from '../components/utility/format/format-number.class.js';
@@ -151,3 +153,23 @@ for (const locale of locales) {
       'loading catalogs preserves the active page direction');
   });
 }
+
+it('addresses the reader politely in every Romanian message', async () => {
+  await loadLyraLocale('ro');
+  const host = document.createElement('div');
+  host.setAttribute('locale', 'ro');
+  const keys = getRegisteredLyraLocaleKeys('ro');
+  expect(keys.length).to.be.greaterThan(1000);
+  // "Se afișează", "Lipsește" and other third persons share a form with the informal imperative, so
+  // an imperative counts only where a sentence or a joined instruction starts with it.
+  const verbs = 'selectează|introdu|folosește|utilizează|alege|anulează|deschide|adaugă|elimină|afișează|caută|șterge|activează|dezactivează|copiază|apasă|închide|încearcă|salvează|furnizează|editează|reîncearcă|filtrează|mută|ascunde|extinde|trimite|oprește|încarcă|descarcă|trage|verifică|instalează|așteaptă|continuă|scrie';
+  const informal = new RegExp(`(?:^|[.!?:;] |\\bapoi )(?:${verbs})(?![\\p{L}])|(?<![\\p{L}])(?:tău|ta|tăi|tale|tine|îți|ești|vei|poți|vrei|dorești)(?![\\p{L}])`, 'iu');
+  const offenders: string[] = [];
+  for (const key of keys) {
+    for (const values of [undefined, { count: 1 }, { count: 2 }, { count: 20 }]) {
+      const text = resolveLyraString(host, key, undefined, undefined, values);
+      if (informal.test(text)) offenders.push(`${key}: ${text}`);
+    }
+  }
+  expect([...new Set(offenders)]).to.deep.equal([]);
+});

@@ -690,17 +690,38 @@ describe('requests that wait for Markdown code', () => {
     expect(rootOf(el).textContent).to.contain('New answer').and.not.contain('Former');
   });
 
-  it('does not scroll for a jump that a newer one replaced while its code loaded', async () => {
-    const el = await mountCore({ content: '# One\n\nfirst words\n\nsecond words' });
+  it('shows the text of a new answer while the streaming code is still loading', async () => {
+    const el = await mountCore({ content: '# Former answer' });
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    setMarkdownRuntimeLoadersForTest({ quote: () => held.then(() => import('./markdown-quote-runtime.js')) });
+    let requested = false;
+    setMarkdownRuntimeLoadersForTest({ progressive: () => { requested = true; return held.then(() => import('./markdown-progressive-runtime.js')); } });
+    el.streamingRender = 'progressive';
+    el.streaming = true;
+    el.content = 'New answer';
+    await waitUntil(() => requested, 'the streaming code is requested');
+    try {
+      await waitUntil(() => !rootOf(el).textContent!.includes('Former'), 'the former answer goes');
+      expect(rootOf(el).textContent).to.contain('New answer');
+    } finally { release(); }
+  });
+
+  for (const kind of ['text-quote', 'fragment'] as const) it(`does not scroll for a ${kind} jump that a newer one replaced while its code loaded`, async () => {
+    const el = await mountCore({ content: '# One\n\nfirst words\n\n# Two\n\nsecond words' });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let requested!: () => void;
+    const started = new Promise<void>((resolve) => { requested = resolve; });
+    setMarkdownRuntimeLoadersForTest({ quote: () => { requested(); return held.then(() => import('./markdown-quote-runtime.js')); } });
     const scrolled: string[] = [];
-    for (const paragraph of rootOf(el).querySelectorAll('p')) paragraph.scrollIntoView = () => { scrolled.push(paragraph.textContent!); };
-    const former = el.scrollToAnchor({ kind: 'text-quote', quote: 'first words' });
-    const newer = el.scrollToAnchor({ kind: 'text-quote', quote: 'second words' });
+    for (const block of rootOf(el).querySelectorAll<HTMLElement>('p, h1')) block.scrollIntoView = () => { scrolled.push(block.textContent!); };
+    const jump = (quote: string, id: string) => el.scrollToAnchor(kind === 'fragment' ? { kind, id } : { kind, quote });
+    const former = jump('first words', el.getHeadingTree()[0]!.id);
+    // The former jump has to wait for its code already, or it ends before it reaches it.
+    await started;
+    const newer = jump('second words', el.getHeadingTree()[1]!.id);
     release();
     expect(await Promise.all([former, newer])).to.deep.equal([false, true]);
-    expect(scrolled).to.deep.equal(['second words']);
+    expect(scrolled).to.deep.equal([kind === 'fragment' ? 'Two' : 'second words']);
   });
 });

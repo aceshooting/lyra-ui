@@ -1171,3 +1171,31 @@ describe('provider change popup dismissal and catalog overflow metadata', () => 
     expect(sinkTexts().at(-1)).to.equal(`one:${deFmt.format(1)}`);
   });
 });
+
+it('submits its form on Enter in the closed free-text field', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-model-select allow-custom name="pick" value="alloy" .catalog=${CATALOG}></lr-model-select></form>`);
+  const el = form.querySelector<LyraModelSelect>('lr-model-select')!;
+  await el.updateComplete;
+  let submits = 0;
+  form.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+  const press = () => input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+  press();
+  // The field waits for the end of the event, which a listener may still cancel.
+  await waitUntil(() => submits === 1, 'the form is submitted');
+  el.open = true;
+  await el.updateComplete;
+  press();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(submits, 'an open list takes the key').to.equal(1);
+});
+
+it('has no aria-activedescendant while nothing is highlighted, closed or open', async () => {
+  const list = await fixture<LyraModelSelect>(html`<lr-model-select .catalog=${CATALOG}></lr-model-select>`);
+  const free = await fixture<LyraModelSelect>(html`<lr-model-select allow-custom .catalog=${CATALOG}></lr-model-select>`);
+  const active = () => [trigger(list), input(free)].map((control) => control.getAttribute('aria-activedescendant'));
+  expect(active(), 'closed').to.deep.equal([null, null]);
+  free.value = 'none of them';
+  free.open = true;
+  await free.updateComplete;
+  expect(active(), 'open').to.deep.equal([null, null]);
+});

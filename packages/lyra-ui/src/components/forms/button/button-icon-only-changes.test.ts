@@ -79,6 +79,39 @@ describe('lr-button whose content or description changes after it rendered', () 
     expect(result).to.deep.equal([false, false, true, true]);
   });
 
+  it('stays usable, without an unhandled error, when the code for icons and descriptions cannot be loaded', async () => {
+    const result = await inNewPage<unknown[]>(`
+      const unhandled = [];
+      addEventListener('unhandledrejection', (event) => { event.preventDefault(); unhandled.push(String(event.reason)); });
+      await load('components/lr-button.ts');
+      document.body.insertAdjacentHTML('beforeend', '<p id="help">Save the draft</p>');
+      const add = () => {
+        const button = document.createElement('lr-button');
+        button.setAttribute('aria-label', 'Save');
+        button.setAttribute('aria-describedby', 'help');
+        button.innerHTML = '<svg width="16" height="16"></svg>';
+        document.body.append(button);
+        return button;
+      };
+      const first = add();
+      await settle(first);
+      const icon = button => button.matches(':state(icon-button)');
+      const before = icon(first);
+      releaseChunk();
+      const later = add();
+      await settle(later);
+      const base = later.shadowRoot.querySelector('[part~="base"]');
+      const described = Boolean(base.ariaDescribedByElements?.length || base.getAttribute('aria-describedby'));
+      let clicks = 0;
+      for (const button of [first, later]) {
+        button.addEventListener('click', () => { clicks += 1; });
+        button.shadowRoot.querySelector('[part~="base"]').click();
+      }
+      return [before, icon(first), icon(later), described, clicks, unhandled];
+    `, { offline: 'components/forms/button/button-extras-runtime' });
+    expect(result).to.deep.equal([false, false, true, true, 2, []]);
+  });
+
   it('publishes the icon-button state on every icon button, whenever it mounts', async () => {
     const icon = html`<lr-button aria-label="Add"><svg width="16" height="16"></svg></lr-button>`;
     const published = (el: LyraButton): boolean => el.matches(':state(icon-button)');

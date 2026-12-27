@@ -704,7 +704,7 @@ it('does not overwrite a synchronous effective-collapse change during dismissal 
   }
 });
 
-it('aborts dismissal when a toggle listener restores open in the same call stack', async () => {
+for (const [what, writes] of [['restores', [false, true]], ['confirms', [true]]] as const) it(`aborts dismissal when a toggle listener ${what} open in the same call stack`, async () => {
   const spy = installResizeObserverSpy();
   try {
     const el = (await fixture(html`
@@ -722,8 +722,7 @@ it('aborts dismissal when a toggle listener restores open in the same call stack
     el.addEventListener('lr-toggle-request', (event) => {
       if (!event.cancelable) return;
       proposals += 1;
-      el.open = false;
-      el.open = true;
+      for (const open of writes) el.open = open;
     });
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

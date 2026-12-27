@@ -72,4 +72,22 @@ export async function assertPublicSsrInputFixtures(elementRenderers) {
   assert.match(batch, /south-archive-23/);
   assert.match(batch, /<p>Value hidden<\/p>/);
   assert.doesNotMatch(batch, /Private reference 42/, 'redacted error details must never reach first paint');
+
+  const openapi = await renderFixture(html`<lr-openapi-viewer src="https://api.example/openapi.json" .spec=${{
+    openapi: '3.1.0', info: { title: 'Orders', version: '1' }, paths: { '/orders': { get: { summary: 'List orders', responses: {} } } },
+  }}></lr-openapi-viewer>`);
+  assert.match(openapi, /List orders/);
+
+  const search = await renderFixture(html`<lr-search-query-input label="Search"
+    .facets=${[{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }]}
+    .tokens=${[{ kind: 'facet', key: 'status', operator: ':', value: 'open', negated: false, raw: 'status:open' }]}></lr-search-query-input>`);
+  assert.match(search, /part="token-remove"/, 'assigned tokens render before hydration');
+
+  const signature = await renderFixture(html`<lr-signature-pad label="Signature"
+    .strokes=${[[[0.1, 0.2], [0.8, 0.9]]]}></lr-signature-pad>`);
+  assert.match(signature, /<path\b[^>]*\bd="M/, 'assigned strokes are drawn before hydration');
+
+  const files = await renderFixture(html`<lr-file-input label="Files"
+    .files=${[new File(['a'], 'report.txt', { type: 'text/plain' })]}></lr-file-input>`);
+  assert.match(files, /report\.txt/, 'assigned files are listed before hydration');
 }

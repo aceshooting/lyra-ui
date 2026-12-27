@@ -85,17 +85,20 @@ it('a reset discards a restore that still waits for its checkboxes', async () =>
   expect(group.querySelector('lr-checkbox')!.checked).to.equal(false);
 });
 
-it('lr-textarea undoes an edit that arrives after readonly was set in the same task', async () => {
-  const el = await fixture<HTMLElementTagNameMap['lr-textarea']>(html`<lr-textarea label="Notes" value="kept"></lr-textarea>`);
-  const native = el.shadowRoot!.querySelector('textarea')!;
-  let events = 0;
-  for (const name of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(name, () => { events += 1; });
-  el.readonly = true;
-  native.value = 'changed';
-  native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-  native.dispatchEvent(new Event('change', { bubbles: true }));
-  expect([el.value, native.value, events]).to.deep.equal(['kept', 'kept', 0]);
-});
+for (const name of ['lr-textarea', 'lr-code-editor', 'lr-markdown-editor', 'lr-otp-input']) {
+  it(`${name} undoes an edit that arrives after readonly was set in the same task`, async () => {
+    const el = await fixture<Control & { readonly: boolean }>(`<${name} label="Notes" value="1234"></${name}>`);
+    await el.updateComplete;
+    const native = el.shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')!;
+    let events = 0;
+    for (const type of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(type, () => { events += 1; });
+    el.readonly = true;
+    native.value = '5678';
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    expect([el.value, native.value, events]).to.deep.equal(['1234', '1234', 0]);
+  });
+}
 
 it('lr-radio-group ignores arrow keys in the task its fieldset was disabled', async () => {
   const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-radio-group label="Size" value="a">

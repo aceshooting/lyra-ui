@@ -742,6 +742,14 @@ describe('<lr-tree-select> disabled branches, retry and empty search', () => {
     await el.hide();
     expect(document.activeElement === ext).to.equal(true);
 
+    // Nor does an application that writes open = false.
+    await el.show();
+    ext.focus();
+    expect(el.open).to.equal(true);
+    el.open = false;
+    await el.updateComplete;
+    expect(document.activeElement === ext).to.equal(true);
+
     // Setting readonly while clear-button holds focus repairs focus to trigger (never document.body).
     const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
     clearBtn.focus();
