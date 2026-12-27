@@ -51,3 +51,5 @@
 - `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
 - `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
 - `lr-pdf-viewer` and `lr-pptx-viewer`: a page or slide change by the reader or the application is no longer undone by an older anchor jump or search that finishes later.
+- `lr-pptx-viewer`: when slide changes, anchor jumps and searches overlap, the one started last decides the slide, however long each takes. Scrolling by the reader counts too, and so does a slide chosen in an `lr-search-change` listener. A late failure of an older request no longer closes the presentation, and a search highlight that arrives late is dropped.
+- `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.

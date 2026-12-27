@@ -60,6 +60,9 @@ import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { onScrollInput } from '../../../internal/scroll-input.js';
+import { NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
+import { PptxSlideDriver } from './pptx-slide-driver.js';
 import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -344,6 +347,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     invalidateLyraLocaleCache(this);
     // A detached viewer neither searches nor reports; its deck is being retired.
     if (!this.isConnected) return 0;
+    const request = this.navigation.begin();
     const generation = ++this.pptxSearchGeneration;
     const viewer = this.currentViewer();
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
@@ -377,7 +381,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.pptxSearchActiveIndex = count > 0 ? 0 : -1;
       this.emitPptxSearchChange();
       if (this.pptxSearchActiveIndex >= 0) {
-        await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
+        await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
       }
       return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer) ? count : 0;
     } catch (cause) {
@@ -395,10 +399,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   async searchNext(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
+    const request = this.navigation.begin();
     const generation = ++this.pptxSearchGeneration;
     this.pptxSearchActiveIndex = (this.pptxSearchActiveIndex + 1) % this.pptxSearchMatches.length;
     this.emitPptxSearchChange();
-    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
+    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
@@ -406,12 +411,13 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   async searchPrevious(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
+    const request = this.navigation.begin();
     const generation = ++this.pptxSearchGeneration;
     this.pptxSearchActiveIndex = (
       this.pptxSearchActiveIndex - 1 + this.pptxSearchMatches.length
     ) % this.pptxSearchMatches.length;
     this.emitPptxSearchChange();
-    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
+    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
@@ -522,40 +528,43 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     // A `src`/`data` assigned in this task has retired the mounted deck before its teardown runs.
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer) return false;
+    const request = this.anchorRequest ??= this.navigation.begin();
     if (anchor.kind === 'page') {
       const index = anchor.page - 1;
       if (!Number.isInteger(anchor.page) || index < 0 || index >= this.slideCount) return false;
-      return await this.navigateToSlide(index) && this.isCurrentViewer(viewer) && this.currentSlideIndex === index;
+      return await this.navigateToSlide(index, request) && this.isCurrentViewer(viewer) && this.currentSlideIndex === index;
     }
     if (anchor.kind === 'text-quote') {
       // Only nearby slides are mounted: show the cited slide before resolving the quote.
       const slideIndex = this.slideForTextQuote(viewer, anchor);
       if (slideIndex >= 0 && slideIndex !== this.currentSlideIndex) {
-        if (!await this.navigateToSlide(slideIndex) || !this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
+        if (!await this.navigateToSlide(slideIndex, request) || !this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
-        if (!this.isCurrentViewer(viewer)) return false;
+        if (!request.current) return false;
       }
     }
-    const found = await this.applyMountedAnchor(anchor);
-    return found && this.isCurrentViewer(viewer);
+    return await this.applyMountedAnchor(anchor, viewer, request) && this.isCurrentViewer(viewer);
   }
 
   /** Resolves `fragment` and `text-quote` anchors against the mounted slide output. */
-  private async applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
-    const root = this.textContentRoot();
-    if (!root) return false;
-    const viewer = this.currentViewer();
-    const intent = this.slideIntent;
+  private async applyMountedAnchor(
+    anchor: LyraAnchor,
+    viewer: PptxViewerAdapter,
+    request: NavigationRequest,
+  ): Promise<boolean> {
+    if (!this.textContentRoot()) return false;
     const anchorGeneration = this.anchorGeneration;
     const runtime = await this.ensureTextRuntime(true);
     const liveRoot = this.textContentRoot();
     // A newer slide, jump or deck may have taken over while the text code was loading.
     if (
-      !runtime || !liveRoot || !this.isConnected || viewer !== this.currentViewer()
-      || intent !== this.slideIntent || anchorGeneration !== this.anchorGeneration
+      !runtime || !liveRoot || !this.isCurrentViewer(viewer)
+      || !request.current || anchorGeneration !== this.anchorGeneration
     ) return false;
     runtime.syncRoot(liveRoot);
-    return runtime.applyMountedAnchor(liveRoot, anchor);
+    if (!runtime.applyMountedAnchor(liveRoot, anchor)) return false;
+    this.scrollInput = false;
+    return this.slides.hold(viewer, request);
   }
 
   /** Slide of the quote occurrence best matching its prefix/suffix, or -1. */
@@ -587,6 +596,15 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   private readonly onViewerEvent = (event: PptxViewerAdapterEvent): void => {
     if (event.kind === 'slide-change') {
+      const viewer = this.currentViewer();
+      if (!viewer) return; // the renderer of a replaced document
+      // Repeating the shown slide moves nothing and keeps what belongs to it, such as a search highlight.
+      if (
+        this.slides.isReaderScroll(viewer, event.index, this.scrollInput)
+        && event.index !== this.currentSlideIndex
+      ) {
+        this.slides.hold(viewer, this.navigation.begin(), event.index);
+      }
       this.commitSlide(event.index);
       return;
     }
@@ -625,7 +643,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.assignedPage = undefined;
       this.scheduleAfterUpdate(() => {
         // A search or slide requested since the assignment is newer.
-        if (assigned.intent === this.slideIntent) void this.navigateToSlide(this.page - 1);
+        if (assigned.request.current) void this.navigateToSlide(assigned.index, assigned.request);
       }, 'page-navigation');
     }
     const retryNotes = changed.has('currentSlideIndex') && this.notesStatus === 'unavailable' && !this.notesTask && this.notesSource;
@@ -822,31 +840,32 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   async goToSlide(index: number): Promise<void> {
     const viewer = this.currentViewer();
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return;
-    this.noteAssignedPage();
-    this.cancelPendingAnchor();
-    await this.navigateToSlide(index);
+    await this.navigateToSlide(index, this.navigation.begin());
   }
 
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.noteAssignedPage(); // assigned before this jump, so it must not cancel it later
+    this.anchorRequest = this.navigation.begin(() => this.cancelPendingAnchor());
     return super.scrollToAnchor(target);
   }
 
   /** The last `page` this viewer set itself or has taken in from the application. */
   private notedPage = 1;
   /** An application `page` whose navigation starts after the coming update. */
-  private assignedPage?: { readonly intent: number };
+  private assignedPage?: { readonly request: NavigationRequest; readonly index: number };
 
   /** Takes in a `page` the application assigned: it retires jumps and searches that started earlier. */
   private noteAssignedPage(): void {
     const page = this.clampedPage();
     if (page === this.notedPage) return;
     this.notedPage = page;
-    const shown = this.requestedSlide?.viewer === this.viewer ? this.requestedSlide!.index : this.currentSlideIndex;
-    if (!this.viewer || (page - 1 === shown && !this.assignedPage)) return;
-    this.requestedSlide = undefined;
-    this.assignedPage = { intent: ++this.slideIntent };
-    this.cancelPendingAnchor();
+    const viewer = this.currentViewer();
+    if (!viewer) return;
+    const index = page - 1;
+    const request = this.navigation.begin();
+    // The slide a request is still moving to is asked for again: this newer request must outlive that one.
+    const shown = !this.assignedPage && this.slides.pendingIndex(viewer) === undefined && index === this.currentSlideIndex;
+    if (shown) this.slides.hold(viewer, request);
+    else if (request.claim()) this.assignedPage = { request, index };
   }
 
   private clampedPage(): number {
@@ -857,71 +876,50 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.page = this.notedPage = page;
   }
 
-  /** Changes with every requested slide, whoever asks for it. */
-  private slideIntent = 0;
-  /** The slide the renderer is still moving to. */
-  private requestedSlide?: { readonly viewer: PptxViewerAdapter; readonly index: number };
-  /** The last requested slide the renderer has already shown. */
-  private settledSlide?: { readonly intent: number; readonly index: number };
+  /** Orders the page property, methods, controls, jumps, searches and the reader's scrolling. */
+  private readonly navigation = new NavigationIntent<PptxViewerAdapter>(
+    () => this.currentViewer(), () => this.noteAssignedPage(),
+  );
+  private readonly slides = new PptxSlideDriver(
+    (viewer) => this.isCurrentViewer(viewer), () => this.slideScrollOptions(),
+  );
+  private anchorRequest?: NavigationRequest;
+  /** Whether the reader has used a scroll input since this viewer last asked for a slide. */
+  private scrollInput = false;
 
-  /** Asks the renderer for a slide. Resolves `false` when a newer request came in the meantime; a
-   *  renderer that shows the older slide last is sent back to the newer one. */
-  private async driveSlide(viewer: PptxViewerAdapter, index: number): Promise<boolean> {
-    const intent = ++this.slideIntent;
-    const requested = this.requestedSlide = { viewer, index };
-    try {
-      await viewer.goToSlide(index, this.slideScrollOptions());
-    } finally {
-      if (this.requestedSlide === requested) this.requestedSlide = undefined;
-    }
-    if (intent === this.slideIntent) {
-      this.settledSlide = { intent, index };
-      return true;
-    }
-    let newer = this.settledSlide;
-    while (
-      newer?.intent === this.slideIntent && newer.index !== viewer.currentSlideIndex
-      && this.isCurrentViewer(viewer)
-    ) {
-      const restored = newer;
-      await viewer.goToSlide(restored.index, this.slideScrollOptions());
-      newer = this.settledSlide;
-      if (newer === restored) break;
-    }
-    return false;
+  constructor() {
+    super();
+    onScrollInput(this, () => { this.scrollInput = true; });
   }
 
   /** `goToSlide()` for a jump or a page assignment. Resolves whether it is still the newest request. */
-  private async navigateToSlide(index: number): Promise<boolean> {
+  private async navigateToSlide(index: number, request: NavigationRequest): Promise<boolean> {
     const viewer = this.currentViewer();
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return false;
-    const generation = this.generation;
-    let newest: boolean;
-    try {
-      newest = await this.driveSlide(viewer, index);
-    } catch (error) {
-      // Superseded work is recognised by ownership alone: an AbortError from the current renderer
-      // is a failure like any other rejection.
-      if (!this.isConnected || generation !== this.generation || viewer !== this.viewer) return false;
-      this.teardown();
-      this.phase = 'error';
-      this.slideCount = 0;
-      this.currentSlideIndex = 0;
-      this.setOwnPage(1);
-      this.errorMessage = this.renderErrorMessage;
-      this.publishPageViewerSnapshot('error', 0);
-      this.emit('lr-render-error', { error });
-      return false;
-    }
-    if (
-      this.isConnected
-      && generation === this.generation
-      && viewer === this.viewer
-      && viewer.currentSlideIndex !== this.currentSlideIndex
-    ) {
+    this.scrollInput = false;
+    const newest = await this.slides.drive(viewer, request, index, this.failSlide);
+    this.commitRendererSlide(viewer);
+    return newest;
+  }
+
+  /** The renderer could not show the newest requested slide. An `AbortError` is no exception: a
+   *  superseded request is recognised by its rank alone and never gets here. */
+  private readonly failSlide = (error: unknown): void => {
+    this.teardown();
+    this.phase = 'error';
+    this.slideCount = 0;
+    this.currentSlideIndex = 0;
+    this.setOwnPage(1);
+    this.errorMessage = this.renderErrorMessage;
+    this.publishPageViewerSnapshot('error', 0);
+    this.emit('lr-render-error', { error });
+  };
+
+  /** A peer that navigates without a slidechange still moves the viewer's own slide state. */
+  private commitRendererSlide(viewer: PptxViewerAdapter): void {
+    if (this.isCurrentViewer(viewer) && viewer.currentSlideIndex !== this.currentSlideIndex) {
       this.commitSlide(viewer.currentSlideIndex);
     }
-    return newest;
   }
 
   /** How a list layout scrolls to a slide: animated, or instantly under reduced motion. */
@@ -1228,6 +1226,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   private commitSlide(index: number): void {
     if (!this.isValidSlideIndex(index)) return;
+    this.noteAssignedPage(); // a page assigned in this task is still requested below
     const changed = index !== this.currentSlideIndex;
     // A requested `page` already equals the target, so updated() sees no page change to announce.
     const requested = changed && this.page === index + 1;
@@ -1338,27 +1337,33 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     index: number,
     generation: number,
     viewer: PptxViewerAdapter,
+    request: NavigationRequest,
   ): Promise<void> {
     if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
     const match = this.pptxSearchMatches[index]!;
+    const report = (cause: unknown): void => {
+      if (generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer)) {
+        this.reportPeerDiagnostic('pptx-search-error', cause, { page: match.slideIndex + 1 });
+      }
+    };
     this.disposeSearchHighlight();
     try {
       viewer.clearSearchHighlights();
-      const newest = await this.driveSlide(viewer, match.slideIndex);
-      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
-      // A peer that navigates without a slidechange still moves the viewer's own slide state.
-      if (viewer.currentSlideIndex !== this.currentSlideIndex) this.commitSlide(viewer.currentSlideIndex);
-      if (!newest) return;
+      // The listener of the search event may have chosen another slide, which is newer than this search.
+      if (!request.current) return;
+      this.scrollInput = false;
+      const newest = await this.slides.drive(viewer, request, match.slideIndex, report);
+      this.commitRendererSlide(viewer);
+      // A listener of the slide change may have chosen another slide.
+      if (!newest || !request.current || generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
       const highlight = await viewer.highlightSearchResult(match, { scrollIntoView: false });
-      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
+      if (generation !== this.pptxSearchGeneration || !request.current) {
         highlight?.dispose();
         return;
       }
       this.searchHighlight = highlight ?? undefined;
     } catch (cause) {
-      if (generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer)) {
-        this.reportPeerDiagnostic('pptx-search-error', cause, { page: match.slideIndex + 1 });
-      }
+      report(cause);
     }
   }
 

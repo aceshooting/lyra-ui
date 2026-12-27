@@ -70,19 +70,23 @@ describe('lr-pptx-viewer slide changes newer than a jump or search', () => {
     expect(el.page).to.equal(1);
   });
 
-  it('a jump and a search requested after a page in the same task win over it', async () => {
-    const { el, deck, release } = await heldDeck();
-    release();
-    el.page = 2;
-    expect(await el.scrollToAnchor({ kind: 'page', page: 3 })).to.equal(true);
-    expect(el.page).to.equal(3);
-    el.page = 2;
-    expect(await el.search('needle')).to.equal(1);
-    await el.updateComplete;
-    await nextFrame();
-    expect(deck.viewer.currentSlideIndex).to.equal(3);
-    expect(el.page).to.equal(4);
-  });
+  for (const action of ['page jump', 'search'] as const) {
+    it(`a ${action} requested after a page in the same task wins over it`, async () => {
+      const { el, deck, release, reached } = await heldDeck();
+      el.page = 2;
+      const newer = action === 'search' ? el.search('needle') : el.scrollToAnchor({ kind: 'page', page: 4 });
+      await reached();
+      // The page has had every chance to be shown before the newer request ends.
+      await el.updateComplete;
+      await nextFrame();
+      release();
+      expect(await newer).to.equal(action === 'search' ? 1 : true);
+      await el.updateComplete;
+      await nextFrame();
+      expect(deck.viewer.currentSlideIndex).to.equal(3);
+      expect(el.page).to.equal(4);
+    });
+  }
 
   it('an older navigation that lands last gives way to the newer slide', async () => {
     const { el, deck, release, reached } = await heldDeck();
