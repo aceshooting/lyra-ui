@@ -59,6 +59,8 @@ export function createPreparationRuntime({
   async function prepareReplacement(style, json, options, controller) {
     const previous = options.transformStyle ? style.serialize() : undefined;
     const state = snapshotStyle(options.transformStyle ? options.transformStyle(previous, json) : json);
+    // transformStyle can start the next replacement, which makes this one obsolete.
+    controller.signal.throwIfAborted();
     if ((options.validate ?? true) && validateStyleAndEmit(style, state)) return;
     await prepareTransaction(style, state, controller);
     return state;

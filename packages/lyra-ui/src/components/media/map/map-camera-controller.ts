@@ -460,6 +460,11 @@ export class MapCameraController {
   /** The queue that is running now. */
   #running?: Array<() => void>;
 
+  /** Whether an accepted command has not started yet. */
+  get commandsWaiting(): boolean {
+    return this.deferredWork.length > 0 || !!this.#running?.length;
+  }
+
   /** Runs a command after all older ones. It waits until pending center and zoom assignments reach the
    * peer, or they would undo the newer command. Returns the result of the command, true while it waits. */
   #runInOrder(run: () => boolean): boolean {
@@ -500,7 +505,7 @@ export class MapCameraController {
     this.deferredWork = [];
     this.#running = batch;
     try {
-      for (const task of batch) task();
+      while (batch.length) batch.shift()!();
     } finally {
       this.#running = undefined;
     }

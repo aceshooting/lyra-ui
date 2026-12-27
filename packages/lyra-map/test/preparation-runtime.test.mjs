@@ -155,6 +155,17 @@ test('replacement retains full snapshot isolation, transform receiver inputs and
   });
 });
 
+test('a replacement that its own transform supersedes is neither validated nor prepared', async () => {
+  await both(async generated => {
+    const h = harness(generated, { invalid: true }), controller = new AbortController();
+    await assert.rejects(h.operations.prepareReplacement(h.style, { version: 8, ...input() }, {
+      transformStyle(_previous, next) { controller.abort(); return next; }
+    }, controller), { name: 'AbortError' });
+    assert.deepEqual(h.trace.filter(([step]) => step === 'validate'), []);
+    return h.trace;
+  });
+});
+
 test('beginPreparation cancels previous owner and import errors retain preparation failure marking', async () => {
   await both(async generated => {
     const h = harness(generated, { failImport: true });

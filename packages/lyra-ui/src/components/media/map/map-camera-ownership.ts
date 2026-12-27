@@ -217,7 +217,7 @@ export class MapCameraOwnership {
     const session = this.session;
     const { camera, controls } = session;
     return this.host.isConnected && !!session.map && session.styleLoaded && !session.view.failure && !session.resources.preparingFeatures &&
-      !session.updating && !camera.updatePending && camera.deferredWork.length === 0 &&
+      !session.updating && !camera.updatePending && !camera.commandsWaiting &&
       this.configurationRevision === this.configurationApplied &&
       !controls.sceneControlsRequestPending && controls.sceneConfiguration?.pending !== true;
   }

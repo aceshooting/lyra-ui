@@ -538,7 +538,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'if (this.style.setState(style, options)) {',
-        'const admission={current:()=>this._modularStyleIntent===intent};const changed=await targetStyle.setState(style, {...options,modularAdmission:admission});\n            if(diffMeta&&admission.admitted&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            if (changed) {'
+        'const admission={current:()=>this._modularStyleIntent===intent,admit:()=>{if(diffMeta&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}}};\n            if (await targetStyle.setState(style, {...options,modularAdmission:admission})) {'
       );
       code = replace(
         code,
@@ -594,7 +594,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'let nextState = options.transformStyle ? options.transformStyle(previousStyle, json) : json;',
-        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        let nextState = options.modularPrepared ? json : snapshotStyle(options.transformStyle ? options.transformStyle(previousStyle, json) : json);\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return;'
+        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        const superseded=()=>generation!==this._modularGeneration||this.map.style!==this;\n        let nextState = options.modularPrepared ? json : snapshotStyle(options.transformStyle ? options.transformStyle(previousStyle, json) : json);\n        if(superseded())return;\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(superseded())return;'
       );
       code = replace(
         code,
@@ -635,7 +635,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;',
-        'const superseded=()=>options.modularAdmission?.current()===false;\n        nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        if(superseded())return false;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState)||superseded())return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this||superseded())return false;\n        if(options.modularAdmission)options.modularAdmission.admitted=true;'
+        'const superseded=()=>options.modularAdmission?.current()===false;\n        nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        if(superseded())return false;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState)||superseded())return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this||superseded())return false;\n        // The load event of this style can start the next one, which reads the address of the current style.\n        options.modularAdmission?.admit();'
       );
       code = replace(code, 'nextState = clone(nextState);', '');
       code = replace(

@@ -260,6 +260,20 @@ describe('lr-map core hardening', () => {
       expect(ready()).to.equal(true);
     });
 
+    it('is not ready for a camera session while a later command waits', async () => {
+      const { element, peer } = await mount();
+      const ready: boolean[] = [];
+      const note = () => { ready.push(element['session'].lease['cameraSessionReady']()); };
+      const { jumpTo } = peer;
+      peer.jumpTo = function (this: typeof peer, ...args: Parameters<typeof jumpTo>) { note(); return jumpTo.apply(this, args); };
+      element.center = [20, 20];
+      expect(element.jumpTo({ center: [1, 1] })).to.equal(true);
+      expect(element.jumpTo({ center: [2, 2] })).to.equal(true);
+      await element.updateComplete;
+      await new Promise(resolve => setTimeout(resolve));
+      expect(ready).to.deep.equal([false, true]);
+    });
+
     it('queues a deferred fit for the next engine when the current one fails first', async () => {
       const { element, peer } = await mount();
       element.center = [20, 20];
