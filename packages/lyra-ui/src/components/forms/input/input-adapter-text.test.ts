@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-input.js';
 import type { LyraInput } from '../../lr-input.js';
@@ -26,15 +26,30 @@ describe('lr-input formatting adapters while typing', () => {
   });
 
   it('stops a pending settled event when debouncing is switched off', async () => {
-    const el = await fixture<LyraInput>(html`<lr-input label="Find" debounce="40"></lr-input>`);
-    const settled: string[] = [];
-    el.addEventListener('lr-input-settled', (event) => settled.push((event as CustomEvent<{ value: string }>).detail.value));
-    await type(el, 'a');
-    (el as unknown as { debounce: number }).debounce = 0;
-    await type(el, 'b');
-    await aTimeout(90);
-    expect(settled).to.deep.equal([]);
-    expect(el.value).to.equal('ab');
+    const delay = 60_000;
+    const armed: (() => void)[] = [];
+    const native = window.setTimeout;
+    // Each real key press is a round trip to the test runner, which can outlast a short debounce. So the
+    // debounce is a long one, and its recorded callback runs here when both keys are in.
+    window.setTimeout = ((handler: () => void, timeout?: number) => {
+      if (timeout === delay) armed.push(handler);
+      return native.call(window, handler, timeout);
+    }) as typeof window.setTimeout;
+    try {
+      const el = await fixture<LyraInput>(html`<lr-input label="Find" debounce=${delay}></lr-input>`);
+      const settled: string[] = [];
+      el.addEventListener('lr-input-settled', (event) => settled.push((event as CustomEvent<{ value: string }>).detail.value));
+      await type(el, 'a');
+      expect(armed.length, 'the first key waits').to.equal(1);
+      el.debounce = 0;
+      await type(el, 'b');
+      expect(armed.length, 'the second key does not wait').to.equal(1);
+      armed[0]!();
+      expect(settled).to.deep.equal([]);
+      expect(el.value).to.equal('ab');
+    } finally {
+      window.setTimeout = native;
+    }
   });
 
   it('still explains an unparsable number, even when every override is blank', async () => {

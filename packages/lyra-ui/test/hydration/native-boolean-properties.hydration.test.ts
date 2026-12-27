@@ -28,6 +28,15 @@ function shadowOf(document: Document, tagName: string): ShadowRoot {
 }
 
 describe('native boolean property bindings under SSR', () => {
+  // The files of these components, and the engine that the map leaves loading, can take longer than one
+  // test may last; here they have a budget of their own and no test waits for them.
+  before(async function loadRegistrations(this: Mocha.Context) {
+    this.timeout(60_000);
+    const names = ['details', 'sequence-playback', 'map', 'recurrence-input', 'permission-rules', 'prompt-studio',
+      'date-picker', 'pagination', 'data-grid', 'model-select', 'voice-picker'];
+    await Promise.all(names.map((name) => import(`/dist/components/lr-${name}.js`)));
+  });
+
   it('lr-details serves a closed native details element closed', async () => {
     const template = html`<lr-details summary="Shipping">Ships in two days</lr-details>`;
     const served = await ssrStaticDocument(template);
