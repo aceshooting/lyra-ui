@@ -3,6 +3,11 @@
 ---
 
 - `lr-help` has `open` and `disabled` properties: `open` shows or hides the explanation, and `disabled` closes it and disables the trigger.
+- `lr-virtual-list`: a jump to a row ends when the reader or the page scrolls, when its row or the data goes away, and when a newer jump starts. It no longer moves the list back later.
+- `lr-virtual-list`: replacing a focused row again and again no longer uses more memory.
+- `lr-page-rail`: when the document gets shorter during a jump to a page it no longer has, focus stays where it was.
+- `lr-virtual-list`: `scrollToIndex()` stops the smooth scroll of an earlier call also when its row is already in view, works on a list that is hidden at that moment, and takes `Infinity` as the last row. A list that is hidden and shown again keeps its place.
+- `lr-page-rail`: End and Page Down move the focus also when a style sheet sets `scroll-behavior: smooth` on the list.
 - `lr-sheet`: an open sheet that is moved in the page can again be closed with Escape or a click on the backdrop, and keeps focus and page scrolling locked. A sheet that closes during a drag opens at its snap point the next time.
 - `lr-virtual-list`: inside a closed shadow root, the focused row stays mounted while it is scrolled out of view and keeps the focus when rows change their order. The same applies to `lr-page-rail` and other components built on it.
 - `lr-agent-workspace`: a message with only `text` renders as it streams while its `status` is `'streaming'`; with the core entry, streaming text parts do too.

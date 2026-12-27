@@ -10,13 +10,14 @@ import { keyedContent } from '../../../internal/keyed-content.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { RowSlotPool } from './row-slot-pool.js';
 import { VIRTUAL_LIST_ROW_ATTRIBUTE } from './virtual-list-attributes.js';
 export { VIRTUAL_LIST_ROW_ATTRIBUTE, VIRTUAL_LIST_STICKY_ATTRIBUTE } from './virtual-list-attributes.js';
 /** Largest accepted overscan on either side of the visible range. */
 export const MAX_OVERSCAN_ROWS = 100;
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { nativePopoverSupported } from '../../../internal/native-popover.js';
-import { finiteAdd, finiteCount, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
+import { clampIndex, finiteAdd, finiteCount, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
@@ -54,6 +55,7 @@ import {
   VirtualListMeasurementsController,
   type VirtualListKey,
 } from './virtual-list-measurements.js';
+import { OwnScrollWatch } from './virtual-list-own-scroll.js';
 import type {
   LyraVirtualListRange,
   LyraVirtualListGroup,
@@ -495,15 +497,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #pinnedRow = -1;
   #renderedWindow: readonly RenderedWindowEntry<T>[] = [];
   #rowElements = new Map<string, HTMLElement>();
-  /** Recycled shadow-mode slot pool: surviving rows keep their slot/DOM element, departing rows
-   *  return their slot for immediate reuse by entering rows so scrolling never churns DOM nodes. */
-  #identityToSlot = new Map<string, number>();
-  #slotPoolFree: number[] = [];
+  readonly #slots = new RowSlotPool();
   /** Rows have keys of their own: a recycled wrapper then gets new content for another key. */
   #keyedContent = false;
-  #nextSlotId = 0;
-  #slotRefs: Array<(element: Element | undefined) => void> = [];
-  #slotElements: Array<HTMLElement | undefined> = [];
 
   readonly #releaseRowProjection = (): void => {
     this.#projection.projectionDeferred = false;
@@ -524,8 +520,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     activeItemId?: VirtualListKey;
     lastMeasurementGeneration: number;
   };
-  /** Where an unfinished smooth scroll to the active row is heading; undefined once it stands there. */
-  #holdDestination: number | undefined;
   protected measurementGeneration = 0;
   readonly #smoothScrollWait = new OwnedTimeout(this);
   #isFirstUpdate = true;
@@ -653,11 +647,77 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
   }
 
-  /** A position for rows that grew above the view, still to be reached once the list is taller. */
-  #cappedAnchor?: number | undefined;
+  /** A position for rows that grew above the view, still to be reached once the list is taller, and
+   *  the scroller's position until then. */
+  #cappedAnchor?: { target: number; from: number | undefined } | undefined;
+
+  /** A jump keeps correcting its position while rows are measured. It ends when it is settled, when
+   *  the reader or the application scrolls, when its row or data goes away, on a disconnect, and
+   *  when a newer jump replaces it. */
+  #endJump(): void {
+    this.pendingScrollCorrection = undefined;
+    this.#ownScroll.clear();
+    // The same events end a position that waits for the list to get taller.
+    this.#cappedAnchor = undefined;
+  }
+
+  /** A list without a box cannot scroll: a jump made meanwhile is carried out once it is shown. */
+  #replayHiddenJump(previousHeight: number): void {
+    if (previousHeight > 0 || this.viewportHeight <= 0 || !this.pendingScrollCorrection) return;
+    this.#ownScroll.clear();
+    this.measurementGeneration += 1;
+    super.requestUpdate();
+  }
+
+  readonly #ownScroll = new OwnScrollWatch(
+    this.scrollGeometry,
+    (index) => this.#rowElements.get(this.identityAt(index)) ?? this.#rowElements.values().next().value,
+    (index) => this.#measurements.offsetAt(index),
+  );
+
+  #recordOwnScroll(index: number, smooth: boolean, correction = false): void {
+    this.#ownScroll.sent(index, smooth, correction);
+    if (this.#ownScroll.smooth) this.#waitForSmoothScroll();
+  }
+
+  /** Focus makes the browser scroll by itself, in WebKit a little later. The event of a move from one
+   *  row to another does not leave the shadow root. */
+  readonly #onFocusIn = (event: Event): void => {
+    const pending = this.pendingScrollCorrection;
+    const row = pending && this.#rowElements.get(pending.identity);
+    if (!row) return;
+    const path = event.composedPath();
+    if (path.includes(row)) this.#ownScroll.focused = path[0] as HTMLElement;
+  };
+
+  /** The row a jump aims at, or -1 once it is gone. */
+  #jumpIndex(pending: NonNullable<typeof this.pendingScrollCorrection>): number {
+    const index =
+      pending.activeItemId !== undefined
+        ? this.#activeIndex
+        : isIndexedSource(this.#effectiveSource) || this.#measurements.uniformUnkeyed
+          ? pending.index
+          : (this.#measurements.identityIndices.get(pending.identity) ?? -1);
+    return index >= 0 && index < this.#itemCount && this.identityAt(index) === pending.identity ? index : -1;
+  }
+
+  /** Ends a jump after which somebody else has scrolled, before the render that would hide that. */
+  #endForeignJump(): void {
+    const pending = this.pendingScrollCorrection;
+    if (pending && this.#ownScroll.moved(pending.index)) this.#endJumpBeforeRender();
+  }
+
+  #endJumpBeforeRender(): void {
+    // `updated()` repeats the range that a held row kept back.
+    if (holdsActiveItem(this)) this.#lastEmittedStart = this.#lastEmittedEnd = -1;
+    this.#endJump();
+  }
 
   #anchorScroll(nextScrollTop: number): void {
+    this.#endForeignJump();
+    const pending = this.pendingScrollCorrection;
     this.applyScrollPosition(nextScrollTop);
+    if (pending) this.#recordOwnScroll(pending.index, false, true);
     this.#containerScrollTop = Math.max(0, nextScrollTop);
     this.#noteRawScrollTop(nextScrollTop);
   }
@@ -680,8 +740,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (!metrics) return;
     const previousScrollTop = this.#containerScrollTop;
     const previousStickyLine = this.#stickyLine;
-    const resized = this.viewportHeight !== metrics.viewportHeight;
+    const previousHeight = this.viewportHeight;
+    const resized = previousHeight !== metrics.viewportHeight;
     this.viewportHeight = metrics.viewportHeight;
+    this.#replayHiddenJump(previousHeight);
     if (this.#containerScrollTop !== metrics.scrollTop) {
       this.#containerScrollTop = metrics.scrollTop;
     }
@@ -788,10 +850,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #clearRowPool(): void {
-    this.#identityToSlot.clear();
-    this.#slotPoolFree.length = 0;
-    this.#nextSlotId = 0;
-    this.#slotElements.length = 0;
+    this.#slots.clear();
   }
 
   #syncRowElementMap(): void {
@@ -799,7 +858,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#rowElements.clear();
     for (let i = 0; i < this.#renderedWindow.length; i += 1) {
       const entry = this.#renderedWindow[i]!;
-      const el = this.#slotElements[entry.slotId];
+      const el = this.#slots.element(entry.slotId);
       if (el) {
         this.#rowElements.set(entry.identity, el);
         this.#projection.recordRowIdentity(el, entry.identity);
@@ -889,7 +948,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#groups.clearStickyObservation();
     this.#scrollFrame.cancel();
     this.#externalMetricsPending = false;
-    this.pendingScrollCorrection = undefined;
+    this.#endJump();
     this.#detachContainerListeners();
     this.#scrollListenerTarget = undefined;
   }
@@ -940,7 +999,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       changed.has('activeItemId') ||
       changed.has('scrollElement')
     ) {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
       this.#smoothScrollWait.cancel();
     } else if (this.pendingScrollCorrection) {
       this.pendingScrollCorrection.source = this.#effectiveSource;
@@ -1013,7 +1072,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       (this.#gridColumns &&
         (changed.has('viewportWidth') || changed.has('cellAspectRatio') || changed.has('cellGap')))
     ) {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
       const ratio = finiteNumber(this.cellAspectRatio, 1);
       const rowHeight = normalizeRowHeight(this.rowHeight);
       this.#measurements.fixedRowHeight = rowHeight === 'auto' ? null : rowHeight;
@@ -1033,6 +1092,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#measurements.offsetsDirty = false;
       this.#measurements.offsetDirtyStart = Infinity;
     }
+    const jump = this.pendingScrollCorrection;
+    if (jump && contentRefresh && this.#jumpIndex(jump) < 0) this.#endJumpBeforeRender();
+    this.#endForeignJump();
     if (changed.has('activeItemId') && !this.#isFirstUpdate && this.#composition.profile) {
       const index = this.#activeIndex;
       if (index >= 0) this.compositionScrollTarget = index;
@@ -1061,6 +1123,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#measurements.syncRowObservers(this.#renderedWindow, this.#rowElements);
     this.#measurements.syncGroupObservers(this.#groups.groupElements);
     this.#groups.syncStickyOverlay(this.#stickyResizeObserver);
+    // Before any event: a listener may scroll.
+    if (this.pendingScrollCorrection) this.#ownScroll.rendered(this.pendingScrollCorrection.index);
     if (changed.has('scrollElement') && !this.#isFirstUpdate) this.#attachContainerListeners();
     if (changed.has('activeItemId') && !this.#isFirstUpdate) this.#scrollActiveIntoView();
     const ownerDocument = this.ownerDocument;
@@ -1072,7 +1136,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const cappedAnchor = this.#cappedAnchor;
     this.#cappedAnchor = undefined;
     // A pending correction places its own row.
-    if (cappedAnchor !== undefined && !this.pendingScrollCorrection) this.#anchorScroll(cappedAnchor);
+    if (cappedAnchor && !this.pendingScrollCorrection &&
+      cappedAnchor.from === this.scrollGeometry.readNativePosition()?.top) this.#anchorScroll(cappedAnchor.target);
     this.maybeCorrectPendingScroll();
   }
 
@@ -1241,7 +1306,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           this.#measurements.beginResizeDelivery();
           if (widthChanged) this.#pendingViewportWidth = baseEntry.contentRect.width;
           if (this.viewportHeight !== height) {
+            const previousHeight = this.viewportHeight;
             this.viewportHeight = height;
+            this.#replayHiddenJump(previousHeight);
             this.#handleScrollPositionChange(false);
           }
         }
@@ -1255,6 +1322,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     scrollTarget.addEventListener('pointerdown', this.#onUserScrollIntent, { passive: true });
     scrollTarget.addEventListener('touchstart', this.#onUserScrollIntent, { passive: true });
     scrollTarget.addEventListener('keydown', this.#onUserScrollIntent);
+    this.renderRoot.addEventListener('focusin', this.#onFocusIn);
     this.#scrollListenerTarget = scrollTarget;
     if (external && isWindowScroller(external)) {
       external.addEventListener('resize', this.#invalidateExternalGeometry, { passive: true });
@@ -1275,6 +1343,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   #detachContainerListeners(): void {
     this.#smoothScrollWait.cancel();
+    this.#ownScroll.stop();
     this.scrollGeometry.clearRounding();
     this.#externalStyleObserver?.disconnect();
     this.#externalStyleObserver = undefined;
@@ -1286,6 +1355,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
     const target = this.#scrollListenerTarget;
     if (!target) return;
+    this.renderRoot.removeEventListener('focusin', this.#onFocusIn);
     target.removeEventListener('scroll', this.#onScroll);
     target.removeEventListener('wheel', this.#onUserScrollIntent);
     target.removeEventListener('pointerdown', this.#onUserScrollIntent);
@@ -1297,7 +1367,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (event.type === 'keydown' && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
     this.#waitForSmoothScroll();
     const held = holdsActiveItem(this);
-    this.pendingScrollCorrection = undefined;
+    this.#endJump();
     this.compositionScrollTarget = undefined;
     this.scrollGeometry.clearRounding();
     if (held) this.#reportRangeAfterHold();
@@ -1310,24 +1380,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#emitRangeChangeIfNeeded();
   }
 
-  /** Ends the hold for a move this list did not start and no input event announced, such as a
-   *  scrollbar drag or a caller's own `scrollTop`. The list's own instant scrolls are already
-   *  recorded when their event arrives, and its smooth scroll only ever approaches its target. */
-  #releaseHoldAfterForeignMove(previous: number, current: number): void {
-    const pending = this.pendingScrollCorrection;
-    if (!pending || !holdsActiveItem(this)) return;
-    if (this.#holdDestination !== undefined) {
-      const extent = this.#measurements.offsetAt(this.#itemCount);
-      const goal = Math.min(this.#holdDestination, Math.max(0, extent - this.viewportHeight));
-      const distance = Math.abs(current - goal);
-      if (distance <= Math.abs(previous - goal) + 1) {
-        if (distance <= 1) this.#holdDestination = undefined;
-        return;
-      }
-      this.#smoothScrollWait.cancel();
-    }
-    this.pendingScrollCorrection = undefined;
-    this.#reportRangeAfterHold();
+  #endReplacedJump(): void {
+    const held = holdsActiveItem(this);
+    this.#endJump();
+    if (held) this.#reportRangeAfterHold();
   }
 
   #onScroll = (_e: Event): void => {
@@ -1358,7 +1414,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       }
       this.#containerScrollTop = scrollTop;
       const moved = previousScrollTop !== scrollTop;
-      if (moved) this.#releaseHoldAfterForeignMove(previousScrollTop, scrollTop);
+      const pending = this.pendingScrollCorrection;
+      // A scrollbar drag or a caller's own `scrollTop` comes without an input event.
+      if (pending && this.#ownScroll.moved(pending.index)) this.#endReplacedJump();
       if (
         moved ||
         previousStickyLine !== this.#stickyLine ||
@@ -1379,7 +1437,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#anchorScroll(target);
       // The browser caps the move at the height before this render, which matters near the end.
       const reached = this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? target;
-      this.#cappedAnchor = reached < target - 1 ? target : undefined;
+      this.#cappedAnchor = reached < target - 1
+        ? { target, from: this.scrollGeometry.readNativePosition()?.top }
+        : undefined;
     }
     this.#measurements.offsetsDirty = true;
     this.measurementGeneration += 1;
@@ -1390,10 +1450,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const index = this.#activeIndex;
     if (index < 0) return;
     const behavior = motionScrollBehavior(this);
+    this.#ownScroll.focused = undefined;
     const target = this.#performScrollTo(index, 'auto', behavior);
     if (target === null && !wantsActiveItemHold(this)) return;
     this.beginPendingScrollCorrection(index, 'auto', this.activeItemId);
-    if (target !== null && behavior === 'smooth') this.#holdDestination = target;
   }
 
   /** Scrolls row `index` into view with optional `align` (`'start' | 'end' | 'auto'`) and `behavior`. */
@@ -1406,14 +1466,15 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   ): void {
     const n = this.#itemCount;
     if (n === 0) return;
-    const clamped = finiteInteger(index, 0, 0, n - 1);
+    const clamped = clampIndex(index, n);
     this.#setCompositionScrollTarget(clamped);
     const align = options?.align ?? 'auto';
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
+    this.#ownScroll.focused = undefined;
     if (this.#performScrollTo(clamped, align, behavior) !== null) {
       this.beginPendingScrollCorrection(clamped, align);
     } else {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
     }
   }
 
@@ -1423,12 +1484,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     align: 'start' | 'end' | 'auto',
     activeItemId?: VirtualListKey,
   ): void {
-    this.#holdDestination = undefined;
     if (
       this.#measurements.fixedRowHeight != null &&
-      !this.#groups.hasUnmeasuredGroupThrough(index)
+      !this.#groups.hasUnmeasuredGroupThrough(index) &&
+      (this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) > 0
     ) {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
       return;
     }
     this.pendingScrollCorrection = {
@@ -1447,6 +1508,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     index: number,
     align: 'start' | 'end' | 'auto',
     behavior: ScrollBehavior,
+    correction = false,
   ): number | null {
     const metrics = this.scrollGeometry.readScrollMetrics();
     if (!metrics) return null;
@@ -1464,15 +1526,31 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     else if (bottom > viewBottom) {
       target = wantsActiveItemHold(this) ? top - inset : bottom - metrics.viewportHeight;
     }
-    if (target === null) return null;
+    this.#cappedAnchor = undefined;
+    const interrupts = this.#ownScroll.running;
+    if (target === null) {
+      if (interrupts) {
+        // The row is in view only until the scroll of an earlier jump moves on.
+        this.#smoothScrollWait.cancel();
+        this.applyScrollPosition(viewTop, 'instant');
+        this.#recordOwnScroll(index, false);
+      } else this.#ownScroll.held(index);
+      return null;
+    }
     if (behavior === 'smooth') this.#waitForSmoothScroll();
     else this.#smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);
+    this.#recordOwnScroll(index, behavior === 'smooth', correction);
     return target;
   }
 
-  #waitForSmoothScroll(): void {
-    this.#smoothScrollWait.schedule(150, () => this.maybeCorrectPendingScroll());
+  #waitForSmoothScroll(delay = 150): void {
+    this.#smoothScrollWait.schedule(delay, () => {
+      const state = this.#ownScroll.settle(this.pendingScrollCorrection?.index);
+      if (state === 'waiting') this.#waitForSmoothScroll(50);
+      else if (state === 'foreign' && this.pendingScrollCorrection) this.#endReplacedJump();
+      else this.maybeCorrectPendingScroll();
+    });
   }
 
   /** @internal */
@@ -1490,30 +1568,30 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       pending.keyFunction !== this.keyFunction ||
       (pending.activeItemId !== undefined && !Object.is(pending.activeItemId, this.activeItemId))
     ) {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
       return;
     }
-    const index =
-      pending.activeItemId !== undefined
-        ? this.#activeIndex
-        : isIndexedSource(this.#effectiveSource) || this.#measurements.uniformUnkeyed
-          ? pending.index
-          : (this.#measurements.identityIndices.get(pending.identity) ?? -1);
-    if (index < 0 || index >= this.#itemCount || this.identityAt(index) !== pending.identity) {
-      this.pendingScrollCorrection = undefined;
+    const index = this.#jumpIndex(pending);
+    if (index < 0) {
+      this.#endJump();
       return;
     }
-    this.#performScrollTo(index, pending.align, 'instant');
+    if ((this.scrollGeometry.readScrollMetrics()?.viewportHeight ?? 0) <= 0) return;
+    // The scroll event of a newer move may still be on its way.
+    if (this.#ownScroll.moved(pending.index)) {
+      this.#endReplacedJump();
+      return;
+    }
+    this.#performScrollTo(index, pending.align, 'instant', true);
     pending.index = index;
     pending.lastMeasurementGeneration = this.measurementGeneration;
-    this.#holdDestination = undefined;
     if (
       !holdsActiveItem(this) &&
       (this.#measurements.fixedRowHeight != null ||
         this.#measurements.measuredHeights.has(pending.identity)) &&
       !this.#groups.hasUnmeasuredGroupThrough(index)
     ) {
-      this.pendingScrollCorrection = undefined;
+      this.#endJump();
     }
   }
 
@@ -1598,11 +1676,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           this.#rowElements.set(identity, element as HTMLElement);
           this.#projection.recordRowIdentity(element, identity);
         })
-      : ref(
-          (this.#slotRefs[slotId] ??= (element: Element | undefined) => {
-            this.#slotElements[slotId] = element as HTMLElement | undefined;
-          }),
-        );
+      : ref(this.#slots.ref(slotId));
     return html`<div
         part="row"
         ${rowRef}
@@ -1654,7 +1728,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       keyToken: string;
       slotId: number;
     }> = [];
-    const liveIdentities = projectionActive ? null : new Set<string>();
     const add = (i: number): void => {
       const item = this.#itemAt(i);
       const key =
@@ -1668,40 +1741,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           ? rowIdentity(keyToken, 0)
           : (this.#measurements.rowIdentities[i] ?? rowIdentity(keyToken, i));
       windowed.push({ item, index: i, identity, key, keyToken, slotId: -1 });
-      liveIdentities?.add(identity);
     };
     if (pinned >= 0 && pinned < this.renderStart) add(pinned);
     for (let i = this.renderStart; i <= this.renderEnd; i++) add(i);
     if (pinned > this.renderEnd) add(pinned);
 
-    if (liveIdentities) {
-      // Never recycle a departed row that still owns focus (e.g. a deleted focused item must unmount
-      // cleanly instead of keeping its button connected under an unrelated row's slot).
-      const activeFocusedRow = this.#projection.rowContaining(activeFocusFromHost(this));
-      for (const [oldId, oldSlot] of this.#identityToSlot) {
-        if (!liveIdentities.has(oldId)) {
-          this.#identityToSlot.delete(oldId);
-          if (activeFocusedRow && this.#slotElements[oldSlot] === activeFocusedRow) continue;
-          this.#slotPoolFree.push(oldSlot);
-        }
-      }
-      // Consume freed slots in FIFO (ascending) order so a jump keeps every slot in its existing
-      // DOM position with zero `insertBefore` moves.
-      let freeCursor = 0;
-      const freeCount = this.#slotPoolFree.length;
-      for (let i = 0; i < windowed.length; i += 1) {
-        const entry = windowed[i]!;
-        let slotId = this.#identityToSlot.get(entry.identity);
-        if (slotId === undefined) {
-          slotId = freeCursor < freeCount ? this.#slotPoolFree[freeCursor++]! : this.#nextSlotId++;
-          this.#identityToSlot.set(entry.identity, slotId);
-        }
-        entry.slotId = slotId;
-      }
-      if (freeCursor > 0) {
-        if (freeCursor >= freeCount) this.#slotPoolFree.length = 0;
-        else this.#slotPoolFree.splice(0, freeCursor);
-      }
+    if (!projectionActive) {
+      this.#slots.assign(windowed, this.#projection.rowContaining(activeFocusFromHost(this)));
     }
     this.#renderedWindow = windowed;
 

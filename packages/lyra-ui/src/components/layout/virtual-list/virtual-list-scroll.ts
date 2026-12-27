@@ -81,6 +81,30 @@ export class VirtualListScroll {
     return (target as Node).nodeType === ELEMENT_NODE_TYPE ? target : undefined;
   }
 
+  /** The scroller's own position and its largest one, untouched by where the list stands in it. */
+  readNativePosition(): { top: number; max: number } | null {
+    const external = this.externalScroller;
+    if (external && isWindowScroller(external)) {
+      const root = external.document?.scrollingElement;
+      return { top: external.scrollY, max: root ? root.scrollHeight - root.clientHeight : 0 };
+    }
+    const scroller = external ?? this.host.scrollContainer;
+    return scroller ? { top: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight } : null;
+  }
+
+  get container(): HTMLElement | undefined { return this.host.scrollContainer ?? undefined; }
+
+  /** Where the last `applyScrollPosition()` sent the scroller, in the scroller's own pixels. */
+  sentTo: number | undefined;
+
+  /** The distance of an element from the visible top of the scroller. */
+  placeOf(element: Element): number {
+    const external = this.externalScroller;
+    const top = element.getBoundingClientRect().top;
+    if (external && isWindowScroller(external)) return top;
+    return top - ((external ?? this.host.scrollContainer)?.getBoundingClientRect().top ?? 0);
+  }
+
   scrollScale(viewport: number, total = this.extent()): number {
     if (total <= MAX_SCROLL_EXTENT_PX) return 1;
     return Math.max(1, (total - viewport) / Math.max(1, MAX_SCROLL_EXTENT_PX - viewport));
@@ -279,6 +303,7 @@ export class VirtualListScroll {
       const base = this.host.scrollContainer;
       if (!base) return false;
       const next = Math.max(0, this.physicalScroll(finiteNumber(top, 0), base.clientHeight));
+      this.sentTo = next;
       if (behavior === undefined) base.scrollTop = next;
       else base.scrollTo({ top: next, behavior });
     } else {
@@ -293,10 +318,12 @@ export class VirtualListScroll {
         const options: ScrollToOptions = {
           top: Math.max(0, finiteNumber(external.scrollY + delta, 0)),
         };
+        this.sentTo = options.top;
         if (behavior !== undefined) options.behavior = behavior;
         external.scrollTo(options);
       } else {
         const next = Math.max(0, finiteNumber(external.scrollTop + delta, 0));
+        this.sentTo = next;
         if (behavior === undefined) external.scrollTop = next;
         else external.scrollTo({ top: next, behavior });
       }

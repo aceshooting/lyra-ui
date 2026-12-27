@@ -88,3 +88,110 @@ describe('lr-page-rail focus and foreign data', () => {
     el.remove();
   });
 });
+
+describe('lr-page-rail interrupted moves', () => {
+  const settle = async (el: LyraPageRail): Promise<void> => {
+    for (let index = 0; index < 10; index += 1) await frame();
+    await list(el).updateComplete;
+  };
+  const start = async (): Promise<LyraPageRail> => {
+    const el = await mount(500);
+    pages(el)[0]!.focus();
+    await el.updateComplete;
+    await list(el).updateComplete;
+    return el;
+  };
+  const visible = (el: LyraPageRail): boolean => {
+    const row = list(el).shadowRoot!.activeElement!.getBoundingClientRect();
+    const view = list(el).scrollContainer!.getBoundingClientRect();
+    return row.bottom > view.top && row.top < view.bottom;
+  };
+  const stops = (el: LyraPageRail): (string | null | undefined)[] => pages(el).filter(page => page.tabIndex === 0)
+    .map(page => page.closest('[data-row-index]')?.getAttribute('data-row-index'));
+
+  for (const late of [false, true]) {
+    it(`keeps one visible tab stop when the pages shrink ${late ? 'after the list updated' : 'in the same task'}`, async () => {
+      const el = await start();
+      press(el, 'End');
+      if (late) {
+        await el.updateComplete;
+        await list(el).updateComplete;
+      }
+      el.pageCount = 300;
+      await settle(el);
+      expect(stops(el)).to.deep.equal([focused(el)]);
+      expect(visible(el)).to.equal(true);
+    });
+  }
+
+  for (const late of [false, true]) {
+    it(`leaves the focus on a control that took it ${late ? 'while a page was being revealed' : 'in the same task'}`, async () => {
+      const el = await start();
+      const outside = document.createElement('button');
+      outside.textContent = 'After';
+      el.after(outside);
+      try {
+        press(el, 'End');
+        if (late) {
+          await el.updateComplete;
+          await list(el).updateComplete;
+        }
+        outside.focus();
+        await settle(el);
+        expect(document.activeElement === outside).to.equal(true);
+        expect(stops(el).length).to.equal(1);
+      } finally {
+        outside.remove();
+      }
+    });
+  }
+
+  it('moves focus to the last page also where a style sheet asks for smooth scrolling', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="200" page="1" style="--lr-page-rail-height: 240px"></lr-page-rail>`);
+    await waitUntil(() => pages(el).length > 0, 'pages shown');
+    for (let index = 0; index < 10; index += 1) await frame();
+    const scroller = list(el).scrollContainer!;
+    scroller.style.scrollBehavior = 'smooth';
+    pages(el)[0]!.focus();
+    press(el, 'End');
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(getComputedStyle(scroller).scrollBehavior).to.equal('smooth');
+    expect(focused(el)).to.equal('199');
+    expect(stops(el)).to.deep.equal(['199']);
+  });
+
+  for (const mode of ['open', 'closed'] as const) {
+    it(`moves focus inside a shadow root that is ${mode}, and leaves it on a neighbor there`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const root = host.attachShadow({ mode });
+      root.innerHTML = '<button>Neighbor</button><lr-page-rail page-count="500" style="block-size: 400px"></lr-page-rail>';
+      const el = root.querySelector<LyraPageRail>('lr-page-rail')!;
+      await el.updateComplete;
+      await waitUntil(() => pages(el).length > 0, 'pages shown');
+      await settle(el);
+      pages(el)[0]!.focus();
+      press(el, 'ArrowDown');
+      await settle(el);
+      expect([focused(el), ...stops(el)]).to.deep.equal(['1', '1']);
+      press(el, 'End');
+      await settle(el);
+      expect([focused(el), ...stops(el)]).to.deep.equal(['499', '499']);
+      press(el, 'Home');
+      root.querySelector('button')!.focus();
+      await settle(el);
+      expect(root.activeElement?.localName).to.equal('button');
+    });
+  }
+
+  it('shows the first page again when Home follows End at once', async () => {
+    const el = await start();
+    press(el, 'End');
+    await el.updateComplete;
+    await list(el).updateComplete;
+    press(el, 'Home');
+    await settle(el);
+    expect(focused(el)).to.equal('0');
+    expect(stops(el)).to.deep.equal(['0']);
+    expect(visible(el)).to.equal(true);
+  });
+});

@@ -783,6 +783,11 @@ export class VirtualListMeasurementsController<T> {
     if (!this.inResizeDelivery) this.applyPendingRowMeasurements();
   };
 
+  /** Rows of a list that is not displayed report no height. Their real one is still the last. */
+  private withoutBox(base: HTMLElement | undefined): boolean {
+    return base !== undefined && base.getClientRects().length === 0;
+  }
+
   applyPendingRowMeasurements(): void {
     if (this.pendingRowMeasurements.size === 0) return;
     const observations = [...this.pendingRowMeasurements];
@@ -790,6 +795,7 @@ export class VirtualListMeasurementsController<T> {
     if (this.fixedRowHeight != null) return;
     const base = this.deps.scrollContainer();
     const oldScrollTop = this.deps.rawScrollTop();
+    const hidden = this.withoutBox(base);
     let scrollAdjustment = 0;
     let changed = false;
     const indexed = isIndexedSource(this.deps.effectiveSource());
@@ -802,6 +808,7 @@ export class VirtualListMeasurementsController<T> {
       const index = indexed ? observation.index : this.identityIndices.get(key);
       if (index === undefined) continue;
       const { height } = observation;
+      if (hidden && height === 0) continue;
       if (indexed && (index < 0 || index >= count || this.deps.onHostIdentityAt(index) !== key)) {
         continue;
       }
@@ -852,10 +859,11 @@ export class VirtualListMeasurementsController<T> {
     const base = this.deps.scrollContainer();
     const oldScrollTop = this.deps.rawScrollTop();
     const measuredGroupHeights = this.deps.measuredGroupHeights();
+    const hidden = this.withoutBox(base);
     let scrollAdjustment = 0;
     let changed = false;
     for (const [index, height] of observations) {
-      if (!this.deps.hasGroupAt(index)) continue;
+      if (!this.deps.hasGroupAt(index) || (hidden && height === 0)) continue;
       const previous = measuredGroupHeights.get(index) ?? DEFAULT_GROUP_ESTIMATE_PX;
       if (Math.abs(previous - height) <= 0.5) continue;
       const oldRowTop = this.offsetAt(index);

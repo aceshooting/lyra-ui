@@ -24,7 +24,8 @@ import { styles } from './page-rail.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isInertInComposedTree } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -551,6 +552,22 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (generation === this.focusRepairGeneration) this.focusRepairPending = false;
   }
 
+  /** Whether another control took the focus while a page was being revealed. */
+  private focusLeftRail(): boolean {
+    const active = activeFocusFromHost(this);
+    return !!active && active !== this.ownerDocument.body && !composedContains(this, active);
+  }
+
+  /** The target page is gone: the tab stop and the view go back to the page that kept the focus. */
+  private abandonReveal(list: LyraVirtualList, generation: number): void {
+    const row = shadowFocusTarget(list)?.closest('[data-row-index]')?.getAttribute('data-row-index');
+    const count = this.effectivePageCount();
+    const page = row == null ? this.safePage : finiteInteger(Number(row) + 1, this.safePage, 1, Math.max(1, count));
+    this.rovingPage = page;
+    if (count > 0) list.scrollToIndex(page - 1, { align: 'auto', behavior: 'instant' });
+    this.finishFocusRepair(generation);
+  }
+
   private async focusVirtualPage(pageNumber: number, generation: number): Promise<void> {
     const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     if (!list) {
@@ -562,26 +579,35 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
 
     let index = this.focusRepairIndex(pageNumber);
     if (index === null) {
+      this.abandonReveal(list, generation);
+      return;
+    }
+    if (this.focusLeftRail()) {
+      // The page holds the tab stop, so it has to be rendered.
+      list.scrollToIndex(index, { align: 'auto', behavior: 'instant' });
       this.finishFocusRepair(generation);
       return;
     }
     let button = this.renderedPageButton(list, index);
     if (button) {
       button.focus();
+      // The focused row stays mounted wherever an earlier move scrolled to.
+      list.scrollToIndex(index, { align: 'auto', behavior: 'instant' });
       this.finishFocusRepair(generation);
       return;
     }
 
-    list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
+    list.scrollToIndex(index, { align: 'auto', behavior: 'instant' });
     for (let attempt = 0; attempt < 4; attempt++) {
       if (!(await this.ownerFrames.wait())) return;
       await list.updateComplete;
       if (!this.isCurrentFocusRepair(list, generation)) return;
       index = this.focusRepairIndex(pageNumber);
       if (index === null) {
-        this.finishFocusRepair(generation);
+        this.abandonReveal(list, generation);
         return;
       }
+      if (this.focusLeftRail()) break;
       button = this.renderedPageButton(list, index);
       if (button) {
         button.focus();
