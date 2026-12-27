@@ -95,6 +95,22 @@ export const Default: Story = {
   `,
 };
 
+/** Open a conversation at a saved row as soon as the list is attached. */
+export const OpenAtRow: Story = {
+  render: () => html`
+    <lr-virtual-list
+      style="max-width: 32rem; --lr-virtual-list-height: 20rem;"
+      .items=${messages}
+      .renderItem=${renderMessage}
+      .keyFunction=${keyFunction}
+      ${ref((element?: Element) => {
+        const list = element as LyraVirtualList | undefined;
+        if (list && !list.hasUpdated) list.scrollToIndex(950, { align: 'start', behavior: 'instant' });
+      })}
+    ></lr-virtual-list>
+  `,
+};
+
 export const FixedRowHeight: Story = {
   render: () => html`
     <lr-virtual-list

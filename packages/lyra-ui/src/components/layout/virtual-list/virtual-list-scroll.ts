@@ -85,14 +85,25 @@ export class VirtualListScroll {
     return (target as Node).nodeType === ELEMENT_NODE_TYPE ? target : undefined;
   }
 
-  /** Whether the list is not displayed inside an external scroller that is. The scroller's height
-   *  then does not tell that the list has no place in it. */
-  get hiddenInScroller(): boolean {
-    const external = this.externalScroller;
-    const base = this.host.scrollContainer;
-    if (!external || !withoutBox(base)) return false;
-    const box = isWindowScroller(external) ? external.document?.documentElement : external;
-    return !!box && !withoutBox(box);
+  /** The viewport may be visible even when the list inside it has no box. */
+  get hidden(): boolean {
+    return withoutBox(this.container);
+  }
+
+  get smoothByDefault(): boolean {
+    const scroller = this.externalScroller ?? this.container;
+    const element = scroller && isWindowScroller(scroller) ? scroller.document.documentElement : scroller;
+    return !!element && element.ownerDocument.defaultView?.getComputedStyle(element).scrollBehavior === 'smooth';
+  }
+
+  /** Stops a smooth scroll where it is. Firefox ignores a move to the place where the scroller already
+   *  is, so the result tells whether the scroller has room to move. */
+  stopSmoothScroll(scroller = this.externalScroller ?? this.container): boolean {
+    const box = scroller && isWindowScroller(scroller) ? scroller.document.scrollingElement : scroller;
+    if (!scroller || !box) return false;
+    const top = isWindowScroller(scroller) ? scroller.scrollY : scroller.scrollTop;
+    for (const next of [top >= 1 ? top - 1 : top + 1, top]) scroller.scrollTo({ top: next, behavior: 'instant' });
+    return box.scrollHeight > box.clientHeight;
   }
 
   readNativeTop(): number | undefined {
@@ -101,13 +112,11 @@ export class VirtualListScroll {
   }
 
   /** The scroller's own position and its largest one, untouched by where the list stands in it. */
-  readNativePosition(): { top: number; max: number } | null {
-    const external = this.externalScroller;
-    if (external && isWindowScroller(external)) {
-      const root = external.document?.scrollingElement;
-      return { top: external.scrollY, max: root ? root.scrollHeight - root.clientHeight : 0 };
+  readNativePosition(scroller = this.externalScroller ?? this.host.scrollContainer): { top: number; max: number } | null {
+    if (scroller && isWindowScroller(scroller)) {
+      const root = scroller.document?.scrollingElement;
+      return { top: scroller.scrollY, max: root ? root.scrollHeight - root.clientHeight : 0 };
     }
-    const scroller = external ?? this.host.scrollContainer;
     return scroller ? { top: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight } : null;
   }
 

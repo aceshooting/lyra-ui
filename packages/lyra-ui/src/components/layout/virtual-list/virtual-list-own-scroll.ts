@@ -1,54 +1,54 @@
 import { composedParentElement } from '../../../internal/active-element.js';
-import { withoutBox, type VirtualListScroll } from './virtual-list-scroll.js';
+import { isWindowScroller, withoutBox, type VirtualListScroll } from './virtual-list-scroll.js';
 
 /** The most that Chromium adds in the next frame after an instant move has replaced a smooth scroll:
  *  one step of it, which grows with the distance. */
 const LATE_STEP_PX = 150;
 const LATE_STEP_SHARE = 0.05;
-/** A smooth scroll covers less than this part of its whole distance in a millisecond. A late frame
- *  can add the way of one more. */
+/** A running smooth scroll moves within this many frames. */
+const STILL_FRAMES = 3;
+/** The largest share of its way that a smooth scroll covers in a millisecond, measured in WebKit. */
 const SMOOTH_SPEED = 0.007;
 const FRAME_MS = 17;
 
 interface OwnMove {
   /** Where the scroller was sent, in its own pixels. */
   goal: number;
-  /** The offset of the jump's row at that time. */
-  offset: number;
   /** Where the list started in the scroller. */
   origin: number;
   smooth: boolean;
-  /** The lowest end of the content seen during a smooth scroll: rows measured on the way can make the
-   *  list shorter for a moment, which stops the scroll there. */
-  cap: number;
   /** Signed distance that a replaced smooth scroll may still add. */
   slack: number;
   mark: { element: HTMLElement; row: string | undefined; place: number } | undefined;
-  /** Where a smooth scroll started, until it has left that place. */
-  start: number | undefined;
-  /** Where it stood still at the last look. */
-  last: number | undefined;
-  /** The whole way of a smooth scroll, signed. */
+  /** Where a smooth scroll was at the last look, and in how many later frames it was still there. */
+  last: number;
+  still: number;
+  time: number;
+  /** Whether a smooth scroll has moved at all. */
+  begun: boolean;
+  /** Whether it replaced another smooth scroll: Chromium then drops it at times. */
+  replaced: boolean;
+  /** The signed distance of a smooth scroll. */
   way: number;
-  seen: { top: number; max: number; time: number };
-  /** Whether the browser can stop a smooth scroll by itself: Firefox does when the content gets another
-   *  height on the way, Chromium at times when it replaced another smooth scroll. */
-  stoppable: boolean;
-  /** Whether it moved back, or faster than a smooth scroll does. */
-  leapt: boolean;
+  /** Whether somebody else has scrolled during a smooth scroll: with an input, back, or in a leap. */
+  left: boolean;
 }
 
 /**
- * Tells the list's own scroll position from one that the reader or the application has set.
+ * Tells the list's own scroll position from one that the reader or the application has set: only the
+ * place where the list sent the scroller is its own. A smooth scroll is judged once it stands still.
  *
  * Browsers also change the position by themselves. Scroll anchoring leaves every row where it is on
- * the screen, and focus brings the focused element into view: neither is a move of somebody else. A
- * smooth scroll is judged only once it stands still, by whether that is where it was sent.
+ * the screen, and focus brings the focused element into view: neither is a move of somebody else.
+ * Browsers can also stop a smooth scroll when the content gets another height, so the list keeps its
+ * height until its own smooth scroll has ended.
  */
 export class OwnScrollWatch {
   #move: OwnMove | undefined;
-  /** The goal of the last smooth scroll, while it may still run. */
-  #running: number | undefined;
+  /** The last smooth scroll and its scroller, while it may still run. */
+  #running: { move: OwnMove; scroller: Element | Window | undefined } | undefined;
+  /** Retry cancellation on reconnect in the same frame if the scroller had no range while the list was absent. */
+  #left: { scroller: Element | Window; time: number } | undefined;
   /** The scroller when a jump began to wait for a hidden list, with an element after the list. */
   #waiting: { top: number; after: Element | undefined; place: number } | undefined;
   /** An element of the jump's own row that has just received the focus. */
@@ -57,8 +57,24 @@ export class OwnScrollWatch {
   constructor(
     private readonly geometry: VirtualListScroll,
     private readonly rowFor: (index: number) => HTMLElement | undefined,
-    private readonly offsetAt: (index: number) => number,
   ) {}
+
+  #height = 0;
+  #heightHeld = false;
+
+  /** The height of the content for a render: the one from before while the list's own smooth scroll runs. */
+  holdHeight(measured: number): number {
+    this.#heightHeld = this.smooth && measured !== this.#height;
+    if (!this.#heightHeld) this.#height = measured;
+    return this.#height;
+  }
+
+  /** Whether the height was held, so that another render has to apply the measured one. */
+  releaseHeight(): boolean {
+    const held = this.#heightHeld;
+    this.#heightHeld = false;
+    return held;
+  }
 
   get running(): boolean { return this.#running !== undefined; }
   get smooth(): boolean { return this.#move?.smooth === true; }
@@ -74,13 +90,51 @@ export class OwnScrollWatch {
     this.#running = undefined;
   }
 
+  /** The reader scrolls, so what still moves is no longer the list's jump. */
+  yield(): void {
+    if (this.#running) this.#running.move.left = true;
+  }
+
+  /** The list has left the document, or its scroller: its jump ends, a scroll of somebody else does not. */
+  detach(): void {
+    const { move, scroller } = this.#running ?? {};
+    this.stop();
+    if (!move || !scroller) return;
+    const stays = isWindowScroller(scroller) || scroller.isConnected;
+    if (stays) {
+      const { top, max } = this.geometry.readNativePosition(scroller)!;
+      // Without the list the scroller can be too short for the place where the jump was: the browser moved it.
+      if (top < max - 1 || move.last <= max) this.#look(move, top);
+      // At its goal or past it, the jump itself has ended.
+      if (move.left || (move.last - move.goal) * Math.sign(move.way) > -1.5) return;
+      // It can also be too short to move at all.
+      if (this.geometry.stopSmoothScroll(scroller)) return;
+    }
+    this.#left = { scroller, time: this.#frameTime() };
+  }
+
+  /** Firefox goes on with a smooth scroll when the list or its scroller is added again in the same task. */
+  reconnect(): void {
+    const left = this.#left;
+    this.#left = undefined;
+    if (!left || left.scroller !== (this.geometry.externalScroller ?? this.geometry.container)) return;
+    if (left.time === this.#frameTime()) this.geometry.stopSmoothScroll();
+  }
+
+  #frameTime(): number {
+    return Number(this.geometry.container?.ownerDocument.timeline.currentTime);
+  }
+
   /** Records the scroller for a jump that waits until its hidden list is shown. */
-  wait(): void {
+  wait(innerTop: number): void {
     this.stop();
     const native = this.geometry.readNativePosition();
     if (!native) return;
-    const after = this.#elementAfter();
-    this.#waiting = { top: native.top, after, place: after ? this.geometry.placeOf(after) : 0 };
+    // An inner scroller without a box reports zero. Keep its last visible position.
+    const top = this.geometry.externalScroller ? native.top
+      : this.geometry.hidden ? innerTop : this.geometry.readScrollMetrics()?.scrollTop ?? innerTop;
+    const after = this.geometry.externalScroller ? this.#elementAfter() : undefined;
+    this.#waiting = { top, after, place: after ? this.geometry.placeOf(after) : 0 };
   }
 
   /** Whether somebody else has moved the scroller since `wait()`. Scroll anchoring moves it when the
@@ -88,7 +142,9 @@ export class OwnScrollWatch {
   movedWhileWaiting(): boolean {
     const waiting = this.#waiting;
     const native = this.geometry.readNativePosition();
-    if (!waiting || !native || Math.abs(native.top - waiting.top) <= 1.5) return false;
+    if (!waiting || !native) return false;
+    const top = this.geometry.externalScroller ? waiting.top : waiting.top / this.geometry.scrollScale(this.#viewport());
+    if (Math.abs(native.top - top) <= 1.5) return false;
     const { after, place } = waiting;
     return !after?.isConnected || Math.abs(this.geometry.placeOf(after) - place) > 1.5;
   }
@@ -115,27 +171,38 @@ export class OwnScrollWatch {
     // The browser caps a move at the height of this moment, also when the content grows on the way.
     const goal = Math.min(this.geometry.sentTo ?? native.top, native.max);
     const move: OwnMove = {
-      goal, offset: this.offsetAt(index), origin: this.#origin(native.top), smooth, cap: goal, slack: 0,
-      mark: this.#mark(index), start: native.top, last: undefined,
-      way: goal - native.top, seen: { ...native, time: performance.now() }, stoppable: running !== undefined, leapt: false,
+      goal, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
+      last: native.top, still: 0, time: this.#frameTime(), begun: false, replaced: running !== undefined,
+      way: goal - native.top, left: false,
     };
     // `scroll-behavior: smooth` in a style sheet also applies to a move that asked for nothing else.
     if (!smooth && this.#away(move, native)) move.smooth = true;
-    if (move.smooth) this.#running = goal;
+    if (move.smooth) this.#running = { move, scroller: this.geometry.externalScroller ?? this.geometry.container };
     else if (running !== undefined) {
-      const rest = running - goal;
+      const rest = running.move.goal - goal;
       move.slack = Math.sign(rest) * Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE);
     }
     else if (previous && !correction) move.slack = previous.slack;
     this.#move = move;
   }
 
+  get hasSlack(): boolean { return !!this.#move?.slack; }
+
+  /** Accept the one late browser step before application callbacks in the new frame. */
+  finishLateStep(index: number): void {
+    const move = this.#move;
+    if (!move?.slack) return;
+    this.moved(index);
+    move.slack = 0;
+  }
+
   /** Follows a smooth scroll at each scroll event, before anybody can scroll again. */
   scrolled(): void {
-    const move = this.#move;
-    if (!move?.smooth) return;
+    const move = this.#running?.move;
+    if (!move) return;
     const top = this.geometry.readNativeTop();
-    if (top !== undefined) this.#watch(move, { top, max: move.seen.max });
+    if (top === undefined) return;
+    this.#look(move, top);
   }
 
   /** Records that the list stays where it is for row `index`. */
@@ -149,10 +216,7 @@ export class OwnScrollWatch {
     const move = this.#move;
     const native = this.geometry.readNativePosition();
     if (!move || !native) return false;
-    if (move.smooth) {
-      this.#watch(move, native);
-      return false;
-    }
+    if (move.smooth) return false;
     if (this.#away(move, native) && !this.#sameMark(move) && !this.#focusScrolled()) return true;
     this.#adopt(move, index, native.top);
     return false;
@@ -162,53 +226,42 @@ export class OwnScrollWatch {
   rendered(index: number): void {
     const move = this.#move;
     const native = this.geometry.readNativePosition();
-    if (!move || !native) return;
-    if (move.smooth) this.#watch(move, native);
-    else this.#adopt(move, index, native.top);
+    if (move && native && !move.smooth) this.#adopt(move, index, native.top);
   }
 
   /** Judges a smooth scroll after a quiet moment. */
-  settle(index: number | undefined): 'own' | 'foreign' | 'stopped' | 'waiting' {
+  settle(index: number | undefined): 'own' | 'foreign' | 'dropped' | 'cancelled' | 'waiting' {
     const move = this.#move;
     const native = this.geometry.readNativePosition();
-    if (!move?.smooth || !native) {
-      this.#running = undefined;
-      return 'own';
-    }
-    // Rows measured on the way move the goal, by at most as much as they move the row. A change of
-    // the content before the list can stop the scroll.
-    const shift = index === undefined ? 0 : this.offsetAt(index) - move.offset;
-    const off = native.top - move.goal;
-    const reached = off >= Math.min(0, shift, move.cap - move.goal) - 1.5 && off <= Math.max(0, shift) + 1.5;
-    this.#watch(move, native);
-    const short = !reached && this.#away(move, native) &&
-      Math.abs(this.#origin(native.top) - move.origin) <= 1.5;
-    // Nobody has moved a scroller that never left its start.
-    const stopped = short && (move.start !== undefined || move.stoppable && !move.leapt);
-    if (short && !stopped) {
-      // A busy page can delay a step, so one more look decides.
-      if (move.last !== native.top) {
-        move.last = native.top;
-        return 'waiting';
+    if (move?.smooth && native) {
+      // Content that changed before the list moves the list, and the browser may move the scroller along.
+      const drift = this.#origin(native.top) - move.origin;
+      const off = native.top - move.goal;
+      if (this.#away(move, native) && (off < Math.min(0, drift) - 1.5 || off > Math.max(0, drift) + 1.5)) {
+        // A busy page can delay a step, so only rendered frames count.
+        this.#look(move, native.top);
+        if (move.still < STILL_FRAMES) return 'waiting';
+        const { begun, replaced } = move;
+        this.stop();
+        return begun ? 'foreign' : replaced ? 'dropped' : 'cancelled';
       }
-      this.stop();
-      return 'foreign';
+      move.smooth = false;
+      if (index !== undefined) this.#adopt(move, index, native.top);
     }
     this.#running = undefined;
-    move.smooth = false;
-    if (index !== undefined) this.#adopt(move, index, native.top);
-    return stopped ? 'stopped' : 'own';
+    return 'own';
   }
 
-  #watch(move: OwnMove, native: { top: number; max: number }): void {
-    move.cap = Math.min(move.cap, native.max);
-    if (move.start !== undefined && Math.abs(native.top - move.start) > 1) move.start = undefined;
-    const time = performance.now();
-    const step = (native.top - move.seen.top) * Math.sign(move.way);
-    if (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (time - move.seen.time + FRAME_MS) + 1.5) move.leapt = true;
-    if (Math.abs(native.max - move.seen.max) > 1) move.stoppable = true;
-    // Several looks can fall into one frame, so the time counts from the last movement.
-    move.seen = { ...native, time: Math.abs(step) > 0.5 ? time : move.seen.time };
+  #look(move: OwnMove, top: number): void {
+    const time = this.#frameTime();
+    const step = (top - move.last) * Math.sign(move.way);
+    if (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (time - move.time + FRAME_MS) + 1.5) move.left = true;
+    if (Math.abs(top - move.last) > 0.01) {
+      move.begun ||= Math.abs(top - move.last) > 1;
+      move.last = top;
+      move.still = 0;
+    } else if (time !== move.time) move.still += 1;
+    move.time = time;
   }
 
   #adopt(move: OwnMove, index: number, top: number): void {

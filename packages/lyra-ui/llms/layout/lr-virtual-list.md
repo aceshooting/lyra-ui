@@ -231,14 +231,18 @@ automatic scroll-into-view, for a host that needs to scroll to a specific row wi
 row is "active." `options.align` is `'start'`, `'end'`, or `'auto'` (default — no scroll at all when
 already fully visible); `options.behavior` (default `'smooth'`) is forced to `'instant'` under
 `prefers-reduced-motion: reduce`, so a consumer `scroll-behavior: smooth` cannot animate it. `index` is clamped to the effective source's `0…count-1` range.
+You can call `scrollToIndex()` as soon as you append the list. The last call before the first render
+uses the rows available at that render. A hidden list waits until it has a layout box, even when you
+hide and show it in one task. Removing the list or changing its scroller ends its smooth jump.
 In auto-height mode, estimate-based jumps are corrected as row and group-marker measurements arrive.
+During a smooth jump, the list keeps the scrollbar range stable and applies the measured height
+when scrolling stops.
 Measurements and scroll-anchor corrections apply together on the next frame.
 That correction is bound to the source, key function, and target identity and is canceled on a new
 target, data replacement, manual scroll intent, or disconnect, so late observations cannot pull a
-newer view back to stale content. A `scrollTop` set by the page ends a jump too, with two exceptions
-that look like the browser's own steps: a small scroll towards the target while a smooth jump is
-still running, and a scroll towards the target of a running smooth jump in the same task in which an
-instant jump replaces it. Set the position one frame after the instant jump instead.
+newer view back to stale content. A scroll by the page ends a jump too, also with `scroll-behavior: smooth`.
+One case looks like the browser's own step: an instant jump replaces a running smooth one, and in the same task
+the page scrolls towards the old target. Set the position one frame after the instant jump instead.
 `offsetForIndex(index)` returns the logical pixel top of row `index`; under an external
 `scrollElement` that space is unchanged — it
 measures from the top of the list itself, not from the top of the external scroller's content, and

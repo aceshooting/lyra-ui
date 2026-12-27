@@ -2,8 +2,6 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
-import { OwnScrollWatch } from './virtual-list-own-scroll.js';
-import type { VirtualListScroll } from './virtual-list-scroll.js';
 
 interface Setup {
   el: LyraVirtualList;
@@ -469,33 +467,6 @@ describe('moves that replace another move', () => {
     const place = row && row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     expect(place ?? 100, 'the row is not back at the start').to.be.greaterThan(40);
   });
-
-  // Firefox stops a smooth scroll when the content gets another height, but not at a fixed point.
-  for (const [name, tops, verdict] of [
-    ['a scroll that the browser stopped on its way', [50, 100], 'stopped'],
-    ['a scroll that never started', [0, 0], 'stopped'],
-    ['a scroll back by the application', [100, 40], 'foreign'],
-  ] as const) {
-    it(`takes ${name} after a change of height for ${verdict}`, () => {
-      let native = { top: 0, max: 9000 };
-      const geometry = {
-        sentTo: 1000,
-        readNativePosition: () => native,
-        readNativeTop: () => native.top,
-        readScrollMetrics: () => ({ viewportHeight: 200 }),
-      } as unknown as VirtualListScroll;
-      const watch = new OwnScrollWatch(geometry, () => undefined, () => 1000);
-      watch.sent(20, true);
-      for (const top of tops) {
-        native = { ...native, top };
-        watch.scrolled();
-      }
-      native = { ...native, max: 8000 };
-      let state = watch.settle(20);
-      if (state === 'waiting') state = watch.settle(20);
-      expect(state).to.equal(verdict);
-    });
-  }
 
   it('reaches the row of the last of several smooth jumps that follow each other at once', async () => {
     const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px"

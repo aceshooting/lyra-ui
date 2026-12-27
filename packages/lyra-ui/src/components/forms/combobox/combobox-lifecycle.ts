@@ -210,7 +210,6 @@ export class ComboboxLifecycleController {
       sourceDelay: () => state.sourceDelay,
       getLoading: () => host.loading,
       setLoading: (next) => { host.loading = next; },
-      isLoading: () => host.loading,
       isUpdatePending: () => host.isUpdatePending,
       queryText: () => state.query,
       meetsMinimumQuery: (query) => this.meetsMinimumQuery(query),

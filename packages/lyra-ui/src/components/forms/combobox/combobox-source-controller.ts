@@ -23,10 +23,9 @@ export interface ComboboxSourceBindings {
   readonly source: () => ComboboxSource | null;
   readonly staleResults: () => ComboboxStaleResults;
   readonly sourceDelay: () => number;
+  /** Whether the public `loading` is set, by the host or by a server request. */
   readonly getLoading: () => boolean;
   readonly setLoading: (next: boolean) => void;
-  /** Whether the public `loading` is set, by the host or by a server request. */
-  readonly isLoading?: () => boolean;
   readonly isUpdatePending: () => boolean;
   readonly queryText: () => string;
   readonly meetsMinimumQuery: (query: string) => boolean;
@@ -252,7 +251,7 @@ export class ComboboxSourceController {
     const request: ComboboxSourceRequest = { query, token, owner: ownerWindow, source };
     // Server loading spans the debounce delay until the host replaces the options.
     if (!source) {
-      if (!this.bindings.isLoading?.()) this.ownsServerLoading = true;
+      if (!this.bindings.getLoading()) this.ownsServerLoading = true;
       this.writeLoading(true);
     }
     if (immediate) {
