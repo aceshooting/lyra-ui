@@ -162,7 +162,7 @@ for (const rowHeight of [40, 'auto'] as const) describe(`a smooth jump that the 
     const drop = (step = 2): void => {
       scroller.scrollTo = ((options: ScrollToOptions): void => {
         if (options.behavior !== 'smooth') {
-          Element.prototype.scrollTo.call(scroller, options);
+          (Element.prototype.scrollTo as (options: ScrollToOptions) => void).call(scroller, options);
           return;
         }
         Reflect.deleteProperty(scroller, 'scrollTo');
