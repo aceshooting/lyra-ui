@@ -37,6 +37,9 @@ Published components no longer carry the selector code of their forced-colors ru
 - Server rendering: `components/lr-agent-workspace-core.js` renders its messages, composer and panels on the server, like `components/lr-agent-workspace.js`.
 - `lr-color-picker`, `lr-combobox`, `lr-locale-picker`, `lr-gantt` and `lr-heatmap` no longer carry English texts that they never show.
 - The elements of a removed iframe no longer stay in memory when the page has loaded no translations.
+- The elements of a removed iframe no longer stay in memory while a part of the base class or of the form controls has not loaded yet, or cannot be loaded.
+- An element moved out of a removed iframe shows English messages that were registered in between.
+- When one element fails on the first `setLyraLocale()` or `registerLyraLocale()`, the others still change their language. The call throws an `AggregateError`, as later calls do.
 
 `createScopedRegistry()` accepts `LyraTreeItem` in TypeScript, and any subclass that overrides `emit()` with its own event names. Before, `lr-tree-item` was refused with a type error. In a scope from `loadScopedRegistry()`, `createElement()` returns the type of the component, for example `LyraTree` for `lr-tree`, when your program includes that type; otherwise `LyraElement`, as before. If one variable holds elements of several tags, declare it as `LyraElement`.
 

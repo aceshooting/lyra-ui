@@ -56,6 +56,7 @@ import type { HeldServerControls } from './server-control-edits.js';
 import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
 import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
 import { ownerView } from './composed-tree.js';
+import { WeakList } from './weak-list.js';
 import type { LyraLocaleStrings } from './localization.js';
 import type { InstanceListener, LyraEmitArgs, LyraEmitOptions, LyraEmittedEvent, LyraEventMap } from './lyra-element-event-types.js';
 
@@ -227,7 +228,7 @@ interface PendingInheritedBaseline {
   hostDirChanged?: boolean;
 }
 let inheritedObserverMod: InheritedContextModule | undefined;
-let pendingInheritedHosts: Set<LyraElement<any>> | undefined;
+const pendingInheritedHosts = /* @__PURE__ */ new WeakList<LyraElement<any>>();
 let pendingInheritedBaselines: WeakMap<LyraElement<any>, PendingInheritedBaseline> | undefined;
 
 const DIRECTION_STYLE_HINT = /(?:^|[;\s])(?:direction|all)\s*:|--(?!lr-overlay-stack-index\s*:)/i;
@@ -251,10 +252,7 @@ function recordPendingContextValue<K extends 'locale' | 'direction'>(
 }
 
 function drainPendingInheritedHosts(mod: InheritedContextModule): void {
-  if (!pendingInheritedHosts || pendingInheritedHosts.size === 0) return;
-  const hosts = [...pendingInheritedHosts];
-  pendingInheritedHosts.clear();
-  for (const host of hosts) {
+  for (const host of pendingInheritedHosts.items()) {
     if (!host.isConnected || (host._lf & FLAG_INHERITED_CTX) === 0 || host._stopCtx) continue;
     const baseline = pendingInheritedBaselines?.get(host);
     if (baseline) pendingInheritedBaselines!.delete(host);
@@ -270,7 +268,7 @@ function drainPendingInheritedHosts(mod: InheritedContextModule): void {
 
 const loadInheritedObserver = /* @__PURE__ */ loadWhileNeeded(
   () => import('./inherited-context-observer.js'),
-  () => (pendingInheritedHosts?.size ?? 0) > 0,
+  () => pendingInheritedHosts.items().length > 0,
   (mod) => {
     inheritedObserverMod = mod;
     drainPendingInheritedHosts(mod);
@@ -586,7 +584,7 @@ function ensureInheritedContextObservation(host: LyraElement<any>): void {
     }
     return;
   }
-  (pendingInheritedHosts ??= new Set()).add(host);
+  pendingInheritedHosts.add(host);
   loadInheritedObserver();
 }
 
@@ -599,8 +597,6 @@ function ensureLocaleSubscription(host: LyraElement<any>): void {
 function enrollDeferredLocale(host: LyraElement<any>): void {
   // Only a disconnect takes a host out again, and a server-rendered element never disconnects.
   if (!host.isConnected || (host._lf & FLAG_DEFERRED_LOCALE) !== 0 || host._stopLoc) return;
-  // A DOM shim may have no documents; there is nothing to keep such a host in.
-  if (!host.ownerDocument) return;
   host._lf |= FLAG_DEFERRED_LOCALE;
   enrollDeferredLocaleHost(host);
 }
@@ -1091,7 +1087,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     this._stopLoc = undefined;
     this._stopCtx?.();
     this._stopCtx = undefined;
-    pendingInheritedHosts?.delete(this);
+    pendingInheritedHosts.delete(this);
     if ((this._lf & FLAG_LOCALE_CACHE) !== 0) invalidateLyraLocaleCache(this);
     super.disconnectedCallback();
   }
@@ -1529,8 +1525,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   /** @internal Upgrades a deferred default-English subscription on the first locale/catalog change. */
   upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void {
-    this._lf &= ~FLAG_DEFERRED_LOCALE;
+    // An element of a removed iframe stays marked: moved to a live document, it updates its text.
     if (!this.isConnected || ownerView(this) === null) return;
+    this._lf &= ~FLAG_DEFERRED_LOCALE;
     ensureLocaleCache(this);
     ensureLocaleSubscription(this);
     ensureInheritedContextObservation(this);

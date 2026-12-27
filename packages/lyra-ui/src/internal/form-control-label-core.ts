@@ -1,5 +1,6 @@
 import { registerFormControlLabelSupport } from './lyra-element.js';
 import { visibleText } from './visible-text.js';
+import { WeakList } from './weak-list.js';
 import { attributeOf, closestOf, localNameOf, nodeTypeOf, parentElementOf, querySelectorAllOf, querySelectorOf, safeNodeType } from './safe-dom-read.js';
 
 /**
@@ -132,7 +133,9 @@ interface LeanAssociationRoot {
   overflow: boolean;
 }
 
-const leanAssociationRoots = new Map<Node, LeanAssociationRoot>();
+const leanAssociationRoots = /* @__PURE__ */ new WeakMap<Node, LeanAssociationRoot>();
+/** Every entry of `leanAssociationRoots`, which cannot be listed itself. */
+const leanAssociationEntries = /* @__PURE__ */ new WeakList<LeanAssociationRoot>();
 
 function recordsContainLabel(records: readonly MutationRecord[]): boolean {
   let lastTarget: Node | undefined;
@@ -237,7 +240,7 @@ export function loadExternalLabelAssociation(): Promise<void> {
   return (indexedLabelAssociationLoad ??= importIndexedLabelAssociation().then(
     (indexed) => {
       indexedLabelAssociation = indexed;
-      for (const entry of [...leanAssociationRoots.values()]) migrateLeanAssociationRoot(entry, indexed);
+      for (const entry of leanAssociationEntries.items()) migrateLeanAssociationRoot(entry, indexed);
     },
     () => {
       indexedLabelAssociationLoad = undefined;
@@ -284,6 +287,7 @@ export function observeExternalLabelAssociations(
       created.observer.observe(root, ASSOCIATION_OBSERVER_OPTIONS);
     }
     leanAssociationRoots.set(root, (entry = created));
+    leanAssociationEntries.add(created);
   }
   const lean = entry;
   const subscription: LeanAssociationSubscription = { host, listener, labels: [] };
@@ -313,6 +317,7 @@ export function observeExternalLabelAssociations(
       if (lean.subscriptions.size > 0 || leanAssociationRoots.get(root) !== lean) return;
       lean.observer?.disconnect();
       leanAssociationRoots.delete(root);
+      leanAssociationEntries.delete(lean);
     },
   };
 }

@@ -293,7 +293,10 @@ it('does not keep the elements of a removed iframe', async () => {
     const collected = new Set();
     const NativeWeakRef = WeakRef;
     globalThis.WeakRef = class extends NativeWeakRef {
-      deref() { const target = super.deref(); return collected.has(target) ? undefined : target; }
+      deref() {
+        const target = super.deref();
+        return [target, target?.ownerDocument, target?.root].some((kept) => collected.has(kept)) ? undefined : target;
+      }
     };
     ${PROBE}
     const frame = document.createElement('iframe');
@@ -312,4 +315,41 @@ it('does not keep the elements of a removed iframe', async () => {
     return upgraded;
   `);
   expect(enrolled).to.deep.equal(['kept', 'moved']);
+});
+
+it('updates an element moved out of a removed iframe after English messages were registered', async () => {
+  const rendered = await inNewPage<string>(`
+    ${PROBE}
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const framed = create('framed');
+    frame.contentDocument.body.append(framed);
+    await settle(framed);
+    frame.remove();
+    registerLyraLocale('en', { close: 'Dismiss' });
+    document.body.append(framed);
+    await settle(framed);
+    return text(framed);
+  `);
+  expect(rendered).to.equal('Dismiss');
+});
+
+it('serves the other elements when one fails on the first locale change', async () => {
+  const result = await inNewPage<string[]>(`
+    ${PROBE}
+    class Failing extends Probe {
+      upgradeDeferredLocaleSubscription() { throw new Error('upgrade failure'); }
+    }
+    customElements.define('failing-probe', Failing);
+    const failing = document.createElement('failing-probe');
+    const other = create('other');
+    document.body.append(failing, other);
+    await settle(other);
+    let reported = 'nothing';
+    try { registerLyraLocale('fr', { close: 'Fermer' }); } catch (error) { reported = error.name; }
+    setLyraLocale('fr');
+    await settle(other);
+    return [reported, text(other)];
+  `);
+  expect(result).to.deep.equal(['AggregateError', 'Fermer']);
 });
