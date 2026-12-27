@@ -1163,12 +1163,13 @@ export function FormAssociated<
           ((this as unknown as LyraElement)._lf & FLAG_IN_PERFORM) !== 0) return;
       this.applyingConstraint = true;
       try {
-        if (name === 'readonly' && this.hasUpdated &&
+        if (name === 'readonly' &&
             (this.constructor as typeof LitElement).elementProperties.get('readonly')?.reflect === true) {
           this.toggleAttribute('readonly', Boolean((this as { readonly?: boolean }).readonly));
         }
         if (this.validityFollowsRender) {
-          if (!this.hasUpdated || !this.isUpdatePending) return;
+          // The first render is still to come; the control then answers from its own properties.
+          if (this.hasUpdated && !this.isUpdatePending) return;
           if (!this.getForm()) {
             this.constraintsStale = true;
             return;

@@ -290,7 +290,6 @@ export class LyraNumberInput extends LyraInputShared {
   private pendingTextEdit?: { text: string; value: string; unparsed: boolean };
   // The entry mode a draft was last shown under: a parsed draft re-formats when it changes.
   private draftMode?: string;
-  private localizedProbe?: HTMLInputElement;
 
   constructor() {
     super();
@@ -345,20 +344,11 @@ export class LyraNumberInput extends LyraInputShared {
     return value;
   }
 
-  /** A detached `type="number"` input carrying the live constraints, so a localized field keeps
-   *  the platform's own stepping, `valueAsNumber` and range/step/required validity. */
+  /** A localized field edits text, so a detached `type="number"` input keeps the platform's own
+   *  stepping, `valueAsNumber` and range/step/required validity. */
   protected override get constraintControl(): HTMLInputElement | null {
     const rendered = super.constraintControl;
-    if (!this.textEntry || !rendered) return rendered;
-    // Owned by the current document, so adoption never leaves the probe in the previous one.
-    let probe = this.localizedProbe;
-    if (probe?.ownerDocument !== this.ownerDocument) probe = this.localizedProbe = this.ownerDocument.createElement('input');
-    probe.type = 'number';
-    probe.min = this.min == null ? '' : String(this.min);
-    probe.max = this.max == null ? '' : String(this.max);
-    probe.step = this.step == null ? '' : String(this.step);
-    probe.required = this.required;
-    return probe;
+    return this.textEntry && rendered ? this.constraintProbe : rendered;
   }
 
   /** Whether the localized field holds typed text that did not parse when it was typed. */
@@ -489,7 +479,6 @@ export class LyraNumberInput extends LyraInputShared {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.ensureKeypadStyles();
-    this.localizedProbe = undefined;
     this.keypadAnnouncements.adopted();
   }
 

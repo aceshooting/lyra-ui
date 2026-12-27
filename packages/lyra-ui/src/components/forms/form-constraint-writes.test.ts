@@ -8,10 +8,15 @@ import '../lr-editable.js';
 import '../lr-file-input.js';
 import '../lr-input.js';
 import '../lr-key-value-input.js';
+import '../lr-known-date.js';
 import '../lr-markdown-editor.js';
+import '../lr-native-time-input.js';
 import '../lr-number-input.js';
 import '../lr-otp-input.js';
+import '../lr-phone-input.js';
 import '../lr-rating.js';
+import '../lr-recurrence-input.js';
+import '../lr-rich-text-editor.js';
 import '../lr-search-query-input.js';
 import '../lr-slider.js';
 import '../lr-textarea.js';
@@ -19,6 +24,7 @@ import '../lr-time-input.js';
 import '../lr-token-input.js';
 import '../lr-transfer-list.js';
 import '../lr-tree-select.js';
+import { adapter } from '../../../test/phone-input-fixtures.js';
 
 type Control = HTMLElement & {
   value: unknown; readonly: boolean; updateComplete: Promise<unknown>; checkValidity(): boolean;
@@ -261,3 +267,256 @@ for (const [name, value, property, constraint] of [
     });
   }
 }
+
+/** Creates the control in `form` and applies `values` in the task that connects it. */
+function connect(form: HTMLFormElement, name: string, values: Record<string, unknown>): Control {
+  const el = document.createElement(name) as Control;
+  el.setAttribute('name', 'x');
+  el.setAttribute('aria-label', 'X');
+  form.append(el);
+  Object.assign(el, values);
+  return el;
+}
+
+// Control, a valid value, a limit that the value breaks, and the native type with the same limit.
+// A native field has no rule for the length of a value from script, so length limits name no type.
+const FIRST_RENDER_LIMITS: readonly [name: string, value: object, limit: object, native?: string][] = [
+  ['input', { value: 'abc' }, { pattern: '[0-9]+' }, 'text'],
+  ['input', { value: 'abc' }, { pattern: '' }, 'text'],
+  ['input', { value: 'abc' }, { type: 'email' }, 'text'],
+  ['input', { value: 'abc' }, { type: 'url' }, 'text'],
+  ['input', { type: 'number', value: '3' }, { min: 5 }, 'number'],
+  ['input', { type: 'number', value: '3' }, { step: 2 }, 'number'],
+  ['input', { type: 'date', value: '2026-01-05' }, { max: '2026-01-01' }, 'date'],
+  ['input', { value: '' }, { required: true }, 'text'],
+  ['input', { value: 'abc' }, { minlength: 5 }],
+  ['input', { value: 'abc' }, { maxlength: 2 }],
+  ['number-input', { value: '3' }, { min: 5 }, 'number'],
+  ['number-input', { value: '3' }, { max: 1 }, 'number'],
+  ['number-input', { value: '3' }, { step: 2 }, 'number'],
+  ['number-input', { localized: true, value: '3' }, { min: 5 }, 'number'],
+  ['native-time-input', { value: '09:00' }, { min: '10:00' }, 'time'],
+  ['recurrence-input', { value: '0 9 * * *' }, { pattern: '[0-9]+' }, 'text'],
+  ['search-query-input', { value: '' }, { required: true }, 'text'],
+  ['time-input', { value: '09:00' }, { min: '10:00' }, 'time'],
+  ['time-input', { value: '09:01' }, { step: 3600 }, 'time'],
+  ['date-input', { value: '2026-01-05' }, { min: '2026-02-01' }, 'date'],
+  ['known-date', { value: '2026-01-05' }, { min: '2026-02-01' }, 'date'],
+  ['date-time-input', { value: '2026-01-01T09:00' }, { min: '2026-02-01T09:00' }, 'datetime-local'],
+  ['duration-input', { value: 300 }, { min: 99_999_999 }, 'number'],
+  ['duration-input', { value: 300 }, { max: 1 }, 'number'],
+  ['otp-input', { length: 4, value: '1234' }, { length: 6 }],
+  ['textarea', { value: 'abc' }, { minlength: 5 }],
+  ['textarea', { value: 'abc' }, { maxlength: 2 }],
+  ['chat-composer', { value: 'abc' }, { minlength: 5 }],
+  ['code-editor', { value: 'abc' }, { minlength: 5 }],
+  ['markdown-editor', { value: 'abc' }, { maxlength: 2 }],
+  ['rich-text-editor', { value: '<p>abc</p>' }, { minlength: 5 }],
+  ['token-input', { value: ['a'] }, { minTags: 3 }],
+  ['key-value-input', { entries: [{ key: 'a', value: '1' }] }, { keyPattern: '[0-9]+' }],
+];
+
+for (const [name, value, limit, native] of FIRST_RENDER_LIMITS) {
+  it(`lr-${name}: ${Object.keys(limit)[0]} ${JSON.stringify(Object.values(limit)[0])} counts before the first render`, async () => {
+    const form = await fixture<HTMLFormElement>('<form></form>');
+    const seen: string[] = [];
+    for (const type of ['input', 'change', 'lr-input', 'lr-change', 'invalid', 'lr-invalid']) {
+      form.addEventListener(type, () => seen.push(type), true);
+    }
+    let submits = 0;
+    form.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+    const el = connect(form, `lr-${name}`, { ...value });
+    expect(form.matches(':valid'), 'valid without the limit').to.equal(true);
+    Object.assign(el, limit);
+    const early = form.matches(':valid');
+    expect(seen, 'a limit fires nothing').to.deep.equal([]);
+    expect(el.hasAttribute('aria-invalid') || el.hasAttribute('data-invalid'), 'and shows nothing').to.equal(false);
+    form.requestSubmit();
+    expect([early, submits]).to.deep.equal([false, 0]);
+    await el.updateComplete;
+    expect(form.matches(':valid'), 'the first render gives the same answer').to.equal(false);
+    if (native === undefined) return;
+    const reference = document.createElement('input');
+    const { type = native, ...rest } = { ...value, ...limit } as Record<string, unknown>;
+    reference.type = String(type);
+    for (const [key, setting] of Object.entries(rest)) if (key !== 'value') reference.setAttribute(key, String(setting));
+    reference.value = String(rest['value']);
+    expect(reference.checkValidity(), 'native reference').to.equal(false);
+  });
+}
+
+it('a limit lifted before the first render lets the form through', async () => {
+  for (const [name, value, limit] of FIRST_RENDER_LIMITS) {
+    if (name === 'otp-input') continue;
+    const form = await fixture<HTMLFormElement>('<form></form>');
+    const el = connect(form, `lr-${name}`, { ...value });
+    const [property] = Object.keys(limit) as [string];
+    const previous = el[property];
+    Object.assign(el, limit);
+    expect(form.matches(':valid'), `${name} ${property}`).to.equal(false);
+    el[property] = previous;
+    expect(form.matches(':valid'), `${name} ${property} lifted`).to.equal(true);
+  }
+});
+
+it('a removed readonly counts before the first render', async () => {
+  for (const name of ['input', 'number-input', 'textarea', 'otp-input', 'time-input', 'date-input']) {
+    const form = await fixture<HTMLFormElement>('<form></form>');
+    form.innerHTML = `<lr-${name} name="x" label="X" required readonly></lr-${name}>`;
+    const el = form.firstElementChild as Control;
+    expect(form.matches(':valid'), `${name} readonly`).to.equal(true);
+    el.readonly = false;
+    expect(form.matches(':valid'), name).to.equal(false);
+  }
+});
+
+it('lr-input judges a value written after its type in a form outside the document', () => {
+  const form = document.createElement('form');
+  const el = connect(form, 'lr-input', { type: 'email', value: 'abc' });
+  expect(form.checkValidity(), 'no read of the field before').to.equal(false);
+  el.value = 'a@example.com';
+  expect(form.checkValidity()).to.equal(true);
+});
+
+it('lr-input judges a value with line breaks as its native input does, before the first render too', async () => {
+  for (const [value, required] of [['\n', true], ['\r\n', true], ['\n', false], ['a\nb', true]] as const) {
+    const form = await fixture<HTMLFormElement>('<form></form>');
+    let submits = 0;
+    form.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+    const el = connect(form, 'lr-input', { value, required });
+    form.requestSubmit();
+    const early = [form.matches(':valid'), submits];
+    await el.updateComplete;
+    const valid = value === 'a\nb';
+    expect([...early, form.matches(':valid')], JSON.stringify([value, required])).to.deep.equal([valid, valid ? 1 : 0, valid]);
+  }
+});
+
+it('lr-input applies an empty pattern to a value written later', async () => {
+  const { form, el } = await mount('<lr-input name="x" label="X" pattern=""></lr-input>');
+  const reference = document.createElement('input');
+  reference.setAttribute('pattern', '');
+  for (const value of ['abc', '', 'x']) {
+    el.value = reference.value = value;
+    expect(form.checkValidity(), value).to.equal(reference.checkValidity());
+  }
+});
+
+it('lr-input names the broken limit before the first render', async () => {
+  const form = await fixture<HTMLFormElement>('<form></form>');
+  const el = connect(form, 'lr-input', { type: 'email', value: 'abc' });
+  const early = el['validationMessage'];
+  await el.updateComplete;
+  expect(early).to.be.a('string').that.equals(el['validationMessage']);
+  expect(early).to.not.equal('');
+});
+
+const FRENCH = { value: '0621123456', adapter, defaultCountry: 'FR' };
+for (const order of [
+  ['value', 'adapter', 'defaultCountry'], ['value', 'defaultCountry', 'adapter'],
+  ['adapter', 'defaultCountry', 'value'], ['defaultCountry', 'value', 'adapter'],
+] as const) {
+  for (const rendered of [false, true]) {
+    it(`lr-phone-input sends the number in the task that sets ${order.join(', ')}${rendered ? ' after' : ' before'} the first render`, async () => {
+      const form = await fixture<HTMLFormElement>('<form></form>');
+      const el = connect(form, 'lr-phone-input', { required: true });
+      if (rendered) await el.updateComplete;
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'lr-input', 'lr-change']) form.addEventListener(type, () => events.push(type));
+      for (const key of order) el[key] = FRENCH[key];
+      const read = (): unknown[] => [new FormData(form).get('x'), form.matches(':valid'), el['country'], el['phoneStatus']];
+      const expected = ['+33621123456', true, 'FR', 'valid'];
+      expect(read()).to.deep.equal(expected);
+      await el.updateComplete;
+      expect(read()).to.deep.equal(expected);
+      expect(events).to.deep.equal([]);
+    });
+  }
+}
+
+it('lr-phone-input never keeps a number read while its countries are still being set', async () => {
+  const form = await fixture<HTMLFormElement>('<form></form>');
+  const detecting = {
+    parse: (input: string, country?: string) => country === 'BE'
+      ? { status: 'valid' as const, e164: `+32${input}`, country: 'BE', formatted: `BE ${input}` }
+      : { status: 'valid' as const, e164: `+1${input}`, country: 'US', formatted: `US ${input}` },
+  };
+  const el = connect(form, 'lr-phone-input', { value: '5550100' });
+  await el.updateComplete;
+  el['adapter'] = detecting;
+  expect(el['inputValue'], 'the text waits for the update').to.equal('5550100');
+  el['countries'] = [{ code: 'US', callingCode: '1' }, { code: 'BE', callingCode: '32' }];
+  el['country'] = 'BE';
+  expect(new FormData(form).get('x')).to.equal('+325550100');
+  await el.updateComplete;
+  expect([new FormData(form).get('x'), el['country'], el['inputValue']]).to.deep.equal(['+325550100', 'BE', 'BE 5550100']);
+});
+
+it('lr-phone-input keeps following its default value after its settings change', async () => {
+  const { form, el } = await mount('<lr-phone-input name="x" label="X" value="0621123456"></lr-phone-input>');
+  el['adapter'] = adapter;
+  el.setAttribute('value', '0621999999');
+  expect(new FormData(form).get('x')).to.equal('+352621999999');
+});
+
+for (const fails of [false, true]) {
+  for (const when of ['setting', 'value', 'update'] as const) {
+    it(`lr-phone-input keeps the text its adapter writes while it parses${fails ? ' and then throws' : ''}, from a ${when}`, async () => {
+      const form = await fixture<HTMLFormElement>('<form></form>');
+      const el = connect(form, 'lr-phone-input', { value: '621123456' });
+      if (when !== 'setting') el['adapter'] = { parse: () => ({ status: 'incomplete' }) };
+      await el.updateComplete;
+      let armed = when !== 'update';
+      const clearing = {
+        parse(input: string) {
+          if (!input) return { status: 'empty' };
+          if (armed) {
+            armed = false;
+            el.value = '';
+            if (fails) throw new Error('adapter');
+          }
+          return { status: 'valid', e164: `+352${input}` };
+        },
+      };
+      if (when === 'value') armed = false;
+      el['adapter'] = clearing;
+      if (when === 'value') { armed = true; el.value = '621000111'; }
+      if (when === 'update') armed = true;
+      const read = (): unknown[] => [el.value, el['inputValue'], new FormData(form).get('x'), form.checkValidity()];
+      if (when !== 'update') expect(read()).to.deep.equal(['', '', '', true]);
+      await el.updateComplete;
+      expect(read()).to.deep.equal(['', '', '', true]);
+    });
+  }
+}
+
+it('lr-phone-input accepts an adapter that sets the country while it parses', async () => {
+  const form = await fixture<HTMLFormElement>('<form></form>');
+  const el = connect(form, 'lr-phone-input', { value: '621123456', countries: adapter.countries });
+  el['adapter'] = {
+    parse: (input: string, country?: string) => { el['country'] = 'FR'; return adapter.parse(input, country); },
+  };
+  await el.updateComplete;
+  expect([el['country'], new FormData(form).get('x')]).to.deep.equal(['FR', '+33621123456']);
+});
+
+it('lr-phone-input validates the fallback country selected by an adapter that throws', async () => {
+  const form = await fixture<HTMLFormElement>('<form></form>');
+  const el = connect(form, 'lr-phone-input', { countries: adapter.countries, country: 'LU' });
+  el['adapter'] = {
+    parse(input: string, country?: string) {
+      if (country === 'FR') {
+        el['country'] = 'LU';
+        throw new Error('Unsupported country');
+      }
+      return adapter.parse(input, country);
+    },
+  };
+  el.value = '621123456';
+  await el.updateComplete;
+  el['country'] = 'FR';
+  const read = (): unknown[] => [el['country'], el['phoneStatus'], new FormData(form).get('x'), form.matches(':valid')];
+  expect(read()).to.deep.equal(['LU', 'valid', '+352621123456', true]);
+  await el.updateComplete;
+  expect(read()).to.deep.equal(['LU', 'valid', '+352621123456', true]);
+});

@@ -1,5 +1,6 @@
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getPlainDateTimeFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { finiteNumber } from '../../../internal/numbers.js';
 
 /** One detached native input per document, so a probe never outlives (or crosses into) the realm
  *  of the document a field was adopted into. */
@@ -70,3 +71,53 @@ export const boundConverter = {
         ? Number(value)
         : value,
 };
+
+/** The step of `native` as text for a message: a plain number, or a length of time with its unit. */
+export function formatNativeStep(doc: Document, locale: string, native: HTMLInputElement): string {
+  const unit = native.type === 'date' ? 'day' : native.type === 'number' ? undefined : 'second';
+  const fallback = unit === 'second' ? 60 : 1;
+  const probe = nativeProbe(doc, 'number');
+  probe.value = native.step;
+  const increment = finiteNumber(probe.valueAsNumber, fallback);
+  return getPlainNumberFormat(locale, {
+    maximumSignificantDigits: 21,
+    ...(unit && { style: 'unit', unit, unitDisplay: 'long' }),
+  }).format(increment > 0 ? increment : fallback);
+}
+
+/** The constraints a text field hands to a native input. */
+interface ConstrainedField {
+  readonly ownerDocument: Document;
+  readonly type: string;
+  readonly min?: string | number;
+  readonly max?: string | number;
+  readonly step?: string | number;
+  readonly pattern?: string;
+  readonly title: string;
+  readonly required: boolean;
+  readonly value: string;
+}
+
+/** Mirrors a template binding that omits an absent limit. */
+export function writeNativeLimit(native: HTMLInputElement, name: string, limit: string | number | undefined): void {
+  if (limit == null) native.removeAttribute(name);
+  else native.setAttribute(name, String(limit));
+}
+
+/** Writes the limits that `field` has right now to `native`, which no render may have done yet. An
+ *  empty pattern still constrains the value, so only a missing limit removes its attribute. */
+export function writeNativeLimits(native: HTMLInputElement, field: ConstrainedField, type = field.type): void {
+  if (native.type !== type) native.type = type;
+  for (const name of ['min', 'max', 'step', 'pattern'] as const) writeNativeLimit(native, name, field[name]);
+}
+
+/** A detached native input that holds the value of `field` under its current constraints. It is
+ *  `probe` again unless the field moved to another document. */
+export function constrainedProbe(field: ConstrainedField, probe?: HTMLInputElement): HTMLInputElement {
+  const native = probe?.ownerDocument === field.ownerDocument ? probe : field.ownerDocument.createElement('input');
+  writeNativeLimits(native, field);
+  native.title = field.title;
+  native.required = field.required;
+  native.value = field.value;
+  return native;
+}

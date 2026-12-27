@@ -2,7 +2,7 @@ import { describesRequired, renderFormControlHintError } from '../../../internal
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
@@ -24,7 +24,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
-import { boundConverter, formatNativeBound, nativeProbe, readTemporalValue, temporalValueText } from './native-input-probe.js';
+import { boundConverter, constrainedProbe, formatNativeBound, formatNativeStep, nativeProbe, readTemporalValue, temporalValueText, writeNativeLimit, writeNativeLimits } from './native-input-probe.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -45,8 +45,7 @@ import {
   blankNumberConverter,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
-import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
-import { finiteCount, finiteDuration, finiteNumber } from '../../../internal/numbers.js';
+import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   dispatchNativeEvent,
@@ -712,6 +711,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.#constraintProbe = undefined;
     this.#hostDescription.adopted();
   }
 
@@ -768,6 +768,13 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  supplies a typed control of its own. `null` before the first render. */
   protected get constraintControl(): HTMLInputElement | null {
     return this.#inputEl ?? null;
+  }
+
+  #constraintProbe?: HTMLInputElement;
+  /** @internal A detached native control that holds `value` under the current constraints, for when
+   *  the rendered `<input>` cannot answer: before the first render, or while it edits another text. */
+  protected get constraintProbe(): HTMLInputElement {
+    return (this.#constraintProbe = constrainedProbe(this, this.#constraintProbe));
   }
 
   /** The internal native `<input>` element, for direct DOM access — mirrors `<lr-textarea>`'s own `input` getter. */
@@ -902,10 +909,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (count === 0) return;
     // Property writes can precede Lit's render. Native stepping must use those current constraints
     // and the current live value in the same call, including removal of a previous bound.
-    native.type = this.type;
-    native.min = this.min == null ? '' : String(this.min);
-    native.max = this.max == null ? '' : String(this.max);
-    native.step = this.step == null ? '' : String(this.step);
+    writeNativeLimits(native, this);
     native.value = this.value;
     try {
       if (direction === 'up') native.stepUp(count);
@@ -958,12 +962,25 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.value = this.valueFromNativeText(input.value);
   }
 
+  /** Whether a native input would keep the value and judge only `required`; it strips line breaks. */
+  get #isPlainText(): boolean {
+    return this.type === 'text' && this.pattern == null && !/[\r\n]/.test(this.value);
+  }
+
+  #isUnconstrainedText(native: HTMLInputElement | null): boolean {
+    return (
+      this.#isPlainText && native === this.#inputEl && native !== null && native.type === 'text'
+      && !this.required && this.minlength == null && this.maxlength == null
+      && !this.match && !this.effectiveDisabled && !this.readonly && !this.hasExtraValidation
+      && this.internals.validity.valid && this.internals.willValidate
+    );
+  }
+
   /**
    * Bridges the internal native `<input>`'s own browser-computed constraint validation (format for
    * `type="email"`, range/step for `type="number"`) into this element's `ElementInternals`, instead
    * of hand-rolling a second regex-based check — a real native input of the right `type` already
-   * computes `typeMismatch`/`rangeUnderflow`/`rangeOverflow`/`stepMismatch` correctly. Falls back to
-   * required and declarative match checks before the first render. A missing required value uses
+   * computes `typeMismatch`/`rangeUnderflow`/`rangeOverflow`/`stepMismatch` correctly. A missing required value uses
    * `fieldRequired`. Type, length, range, step and pattern errors identify the failed constraint.
    * Unrecognized input uses `valueInvalid`, and a declarative match failure uses `matchMismatch`.
    *
@@ -980,23 +997,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * `internal/length-constraints.ts`). `patternMismatch` needs no such handling — the platform
    * applies `pattern` to script-assigned values too.
    *
-   * Barred controls short-circuit first, through the same `isBarredFromValidation()` predicate the
-   * base mixin uses.
-   *
    * The declarative `match` constraint (see its own doc comment) is checked last, and only once
-   * every other constraint above already reports valid — a confirm field that is merely empty (and
-   * `required`) reports `valueMissing`, not a mismatch, exactly like a hand-written comparison
-   * would prioritize "did you fill this in" over "does it agree with the other field".
+   * every other constraint above already reports valid: a confirm field that is merely empty (and
+   * `required`) reports `valueMissing`, not a mismatch.
    */
-  #isUnconstrainedText(native: HTMLInputElement | null): boolean {
-    return (
-      this.type === 'text' && native === this.#inputEl && native !== null && native.type === 'text'
-      && !this.required && this.minlength == null && this.maxlength == null && !this.pattern
-      && !this.match && !this.effectiveDisabled && !this.readonly && !this.hasExtraValidation
-      && this.internals.validity.valid && this.internals.willValidate
-    );
-  }
-
   protected override updateValidity(): void {
     let native = this.constraintControl;
     // Every value write ends here, so a native read or edit later in the same task sees it. A
@@ -1024,24 +1028,22 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       setValidity({});
       return;
     }
-    if (!native) {
-      if (this.required && this.value === '') {
-        setValidity({ valueMissing: true }, () => this.#validationText(this.localize('fieldRequired')));
-      } else {
-        checkMatchOrValid();
+    // A form can read this field before its first render, when the native control is missing or, in
+    // server markup, still has the server's constraints.
+    if (!this.hasUpdated) native = isServer || this.#isPlainText ? null : this.constraintProbe;
+    if (native) {
+      if (native.disabled !== this.effectiveDisabled) native.disabled = this.effectiveDisabled;
+      if (native.readOnly !== this.readonly) native.readOnly = this.readonly;
+      if (native.required !== this.required) native.required = this.required;
+      if (native.value !== this.value) {
+        // Text the host has not seen stays in the field; a copy judges the host value instead.
+        native = native.cloneNode(false) as HTMLInputElement;
+        native.value = this.value;
       }
-      return;
     }
-    if (native.disabled !== this.effectiveDisabled) native.disabled = this.effectiveDisabled;
-    if (native.readOnly !== this.readonly) native.readOnly = this.readonly;
-    if (native.required !== this.required) native.required = this.required;
-    if (native.value !== this.value) {
-      // Text the host has not seen stays in the field; a copy judges the host value instead.
-      native = native.cloneNode(false) as HTMLInputElement;
-      native.value = this.value;
-    }
-    const sanitizedAway = this.value !== '' && native.value === '';
-    const v = native.validity;
+    const sanitizedAway = this.value !== '' && native?.value === '';
+    const missing = this.required && this.value === '';
+    const v: Partial<ValidityState> = native?.validity ?? { valid: !missing, valueMissing: missing };
     const own = LENGTH_CONSTRAINED_TYPES.includes(this.type)
       ? lengthViolations(this.value, this.minlength, this.maxlength)
       : { tooShort: false, tooLong: false };
@@ -1083,9 +1085,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   /** Resolve again on locale changes, using the same flag snapshot as ElementInternals. */
-  #constraintMessage(native: HTMLInputElement, flags: ValidityStateFlags): string {
+  #constraintMessage(native: HTMLInputElement | null, flags: ValidityStateFlags): string {
     if (flags.valueMissing) return this.localize('fieldRequired');
-    if (flags.typeMismatch) {
+    if (flags.typeMismatch && native) {
       if (native.type === 'email') return this.localize('inputEmailMismatch');
       if (native.type === 'url') return this.localize('inputUrlMismatch');
     }
@@ -1107,6 +1109,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
         });
       }
     }
+    if (!native) return '';
     const fmt = (val: string): string => formatNativeBound(this.ownerDocument, this.effectiveLocale, native.type, val);
     if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
       return this.localize('timeInputRangeMessage', undefined, { min: fmt(native.min), max: fmt(native.max) });
@@ -1114,16 +1117,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (flags.rangeUnderflow) return this.localize('inputMinimum', undefined, { min: fmt(native.min) });
     if (flags.rangeOverflow) return this.localize('inputMaximum', undefined, { max: fmt(native.max) });
     if (flags.stepMismatch) {
-      const unit = native.type === 'date' ? 'day' : native.type === 'number' ? undefined : 'second';
-      const fallback = unit === 'second' ? 60 : 1;
-      const probe = nativeProbe(this.ownerDocument, 'number');
-      probe.value = native.step;
-      const increment = finiteNumber(probe.valueAsNumber, fallback);
-      const step = getPlainNumberFormat(this.effectiveLocale, {
-        maximumSignificantDigits: 21,
-        ...(unit && { style: 'unit', unit, unitDisplay: 'long' }),
-      }).format(increment > 0 ? increment : fallback);
-      return this.localize('inputStepMismatch', undefined, { step });
+      return this.localize('inputStepMismatch', undefined, { step: formatNativeStep(this.ownerDocument, this.effectiveLocale, native) });
     }
     if (flags.patternMismatch) {
       const title = native.title.trim();
@@ -1197,6 +1191,13 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   protected override updated(changed: PropertyValues): void {
     this.#nativeText.rendered(this.#inputEl, this.nativeInputText);
+    // Hydration keeps the server's attributes, also where a limit changed since.
+    if (this.hydratingServerShadow && this.#inputEl) {
+      writeNativeLimits(this.#inputEl, this, this.nativeInputType);
+      writeNativeLimit(this.#inputEl, 'minlength', normalizeLengthLimit(this.minlength));
+      writeNativeLimit(this.#inputEl, 'maxlength', this.nativeMaxLength);
+      writeNativeLimit(this.#inputEl, 'title', this.title || undefined);
+    }
     super.updated(changed);
     if (changed.has('match') && this.match) this.#ensureMatchController();
     if (changed.has('debounce') && !this.#effectiveDebounceMs) this.#settledDebounce?.cancel();

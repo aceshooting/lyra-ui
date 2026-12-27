@@ -128,6 +128,70 @@ describe('text entered before hydration', () => {
     });
   }
 
+  for (const [tag, template, limit] of [
+    ['lr-input', html`<form><lr-input name="f" label="F" value="abc"></lr-input></form>`, { pattern: '[0-9]+' }],
+    ['lr-input', html`<form><lr-input name="f" label="F" value="abc" pattern="[0-9]+"></lr-input></form>`, { pattern: '[a-z]+' }],
+    ['lr-number-input', html`<form><lr-number-input name="f" label="F" value="3"></lr-number-input></form>`, { min: 5 }],
+    ['lr-textarea', html`<form><lr-textarea name="f" label="F" value="abc"></lr-textarea></form>`, { minlength: 5 }],
+    ['lr-input', html`<form><lr-input name="f" label="F" value="abc"></lr-input></form>`, { type: 'email' }],
+  ] as [string, Template, { pattern?: string }][]) {
+    it(`${tag} applies ${JSON.stringify(limit)} set on the served page before it hydrates`, async () => {
+      let early: boolean | undefined;
+      let node!: HTMLInputElement;
+      const form = await upgradeServed(template, (page) => { node = native(page, tag); }, (page) => {
+        Object.assign(page.querySelector(tag)!, limit);
+        early = page.matches(':valid');
+      });
+      const valid = limit.pattern === '[a-z]+';
+      expect([early, form.matches(':valid')]).to.deep.equal([valid, valid]);
+      expect(native(form, tag) === node, 'the served control is kept').to.equal(true);
+    });
+  }
+
+  it('uses the length limits and pattern hint set before hydration', async () => {
+    const form = await upgradeServed(
+      html`<form><lr-input name="f" value="aa" title="old" pattern="[0-9]+" minlength="1" maxlength="2"></lr-input></form>`,
+      () => {},
+      (page) => { Object.assign(page.querySelector('lr-input')!, { title: 'digits only', minlength: 2.5, maxlength: 8 }); },
+    );
+    const control = native(form, 'lr-input');
+    expect([control.minLength, control.maxLength, control.title]).to.deep.equal([2, 8, 'digits only']);
+    expect(form.querySelector('lr-input')!.validationMessage).to.include('digits only');
+  });
+
+  it('removes native limits cleared before hydration', async () => {
+    const form = await upgradeServed(
+      html`<form><lr-input name="f" value="aa" title="old" minlength="1" maxlength="2"></lr-input></form>`,
+      () => {},
+      (page) => { Object.assign(page.querySelector('lr-input')!, { title: '', minlength: undefined, maxlength: undefined }); },
+    );
+    const control = native(form, 'lr-input');
+    expect([control.minLength, control.maxLength, control.title]).to.deep.equal([-1, -1, '']);
+  });
+
+  it('leaves room for formatting added before hydration', async () => {
+    const form = await upgradeServed(
+      html`<form><lr-input name="f" value="aa" maxlength="2"></lr-input></form>`,
+      () => {},
+      (page) => { Object.assign(page.querySelector('lr-input')!, { formatValue: (text: string) => '[' + text + ']' }); },
+    );
+    const control = native(form, 'lr-input');
+    expect([control.maxLength, control.value, new FormData(form).get('f')]).to.deep.equal([-1, '[aa]', 'aa']);
+  });
+
+  it('lr-phone-input keeps an edited number when its adapter is set before it hydrates', async () => {
+    const adapter = {
+      parse: (input: string) => ({ status: 'valid', e164: `+352${input.replace(/\D/g, '')}`, formatted: input }),
+    };
+    const form = await upgradeServed(
+      html`<form><lr-phone-input name="f" label="F" default-country="LU" value="621000111"></lr-phone-input></form>`,
+      (page) => { native(page, 'lr-phone-input', 'input').value = '621123456'; },
+      (page) => { Object.assign(page.querySelector('lr-phone-input')!, { adapter }); },
+    );
+    expect(new FormData(form).get('f')).to.equal('+352621123456');
+    expect(native(form, 'lr-phone-input', 'input').value.replace(/\D/g, '')).to.equal('621123456');
+  });
+
   it('reports only the control that was edited', async () => {
     const events: string[] = [];
     const form = await upgradeServed(

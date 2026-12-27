@@ -1,3 +1,4 @@
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { toAsciiDigits } from '../../../internal/unicode-digits.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -18,7 +19,7 @@ import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage }
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabilities.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
 import { scopeOf } from '../../../internal/definition-registry.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
@@ -69,6 +70,9 @@ import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraPhoneInputSelectionDirection = LyraSelectionDirection;
+
+/** Settings that decide how the same text reads as a number. */
+const PARSE_SETTINGS: ReadonlySet<unknown> = new Set(['adapter', 'countries', 'country', 'defaultCountry']);
 
 export interface LyraPhoneInputEventDetail {
   /** Canonical E.164 value, or an empty string until the current input is valid. */
@@ -516,8 +520,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     }
     this.compositionPending = false;
     this.compositionCommitted = false;
-    const parsed = this.parse(raw);
-    this.applyParsed(raw, parsed);
+    this.applyText(raw);
     // A write that restores the last rendered text (a listener rejecting an edit) is invisible to
     // the template binding, so the native input follows here rather than on the next render.
     if (this.inputElement && this.inputElement.value !== this.editableValue) {
@@ -558,7 +561,57 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.explicitCountry = this.resolveCountry(this.availableCountries);
   }
 
-  private applyParsed(raw: string, parsed: LyraPhoneNumberParseResult): void {
+  /** Avoid a nested parse when the adapter selects a country or the result supplies one. */
+  private parsing = false;
+  private readonly textWrites = new VetoWriteGuard();
+
+  /**
+   * A form reads the submitted number and its validity without asking, so both follow a changed
+   * adapter or country in the task that writes it. Until the next update, more of these settings can
+   * still change. Only that update therefore rewrites the shown text and the country, so a number
+   * read with half of the settings leaves no trace.
+   */
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    if (!PARSE_SETTINGS.has(args[0]) || this.parsing || !this.editableValue) return;
+    this.withParsed(this.editableValue, (parsed) => {
+      this.status = parsed.status;
+      const { dirty } = this.captureLiveValueCheckpoint();
+      // Derived from what the element already holds, so it never counts as a newer value.
+      writeDefault(this, () => this.restoreLiveValueCheckpoint({ value: parsed.status === 'valid' ? parsed.e164! : '', dirty }));
+      this.setAttribute('data-phone-status', parsed.status);
+    });
+  }
+
+  /** Parses `text` and hands the result to `use`, unless the adapter stored a newer text meanwhile. */
+  private withParsed(text: string, use: (parsed: LyraPhoneNumberParseResult) => void): void {
+    const outer = this.parsing;
+    const mark = this.textWrites.open();
+    this.parsing = true;
+    try {
+      // An adapter may switch to a fallback before returning or throwing. Give the new
+      // settings one pass, without looping if the adapter keeps switching countries.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { adapter, country } = this;
+        const parsed = this.parse(text);
+        if (this.textWrites.touchedSince(mark)) return;
+        if (this.adapter === adapter && this.country === country) {
+          use(parsed);
+          return;
+        }
+      }
+      use({ status: 'invalid' });
+    } finally {
+      this.parsing = outer;
+    }
+  }
+
+  private applyText(raw: string): void {
+    this.withParsed(raw, (parsed) => this.storeParsed(raw, parsed));
+  }
+
+  private storeParsed(raw: string, parsed: LyraPhoneNumberParseResult): void {
+    markVetoGuardWrite(this.textWrites);
     this.editableValue = parsed.formatted ?? toAsciiDigits(raw);
     this.status = parsed.status;
     if (parsed.country) {
@@ -737,8 +790,11 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       // Re-reading the same text under a new configuration is not an edit: a pristine control
       // keeps following its default value.
       const { dirty } = this.captureLiveValueCheckpoint();
-      this.applyParsed(this.editableValue, this.parse(this.editableValue));
-      this.restoreLiveValueCheckpoint({ value: this.captureLiveValueCheckpoint().value, dirty });
+      const text = this.editableValue;
+      this.withParsed(text, (parsed) => {
+        this.storeParsed(text, parsed);
+        this.restoreLiveValueCheckpoint({ value: this.captureLiveValueCheckpoint().value, dirty });
+      });
     }
   }
 
@@ -786,7 +842,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   private commitTypedText(input: HTMLInputElement): void {
     const caret = input.selectionStart;
     const digitsBeforeCaret = caret == null ? null : digitsBefore(input.value, caret);
-    this.applyParsed(input.value, this.parse(input.value));
+    this.applyText(input.value);
     this.syncFormattedValue(input, digitsBeforeCaret);
   }
 
@@ -813,7 +869,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       return;
     }
     this.country = normalizeCountry((event.currentTarget as HTMLSelectElement).value);
-    this.applyParsed(this.editableValue, this.parse(this.editableValue));
+    this.applyText(this.editableValue);
     // A country pick is a committed user choice, and listeners read the reformatted text from the
     // native input before the next render reaches it.
     this.touched = true;
@@ -893,7 +949,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     setNativeRangeText(input, replacement, start, end, selectMode);
     const caret = input.selectionStart;
     const digitsBeforeCaret = caret == null ? null : digitsBefore(input.value, caret);
-    this.applyParsed(input.value, this.parse(input.value));
+    this.applyText(input.value);
     this.syncFormattedValue(input, digitsBeforeCaret);
   }
 
