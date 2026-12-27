@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createCatalog } from './catalog.js';
-import { DevtoolsEventLog, branchIds, catalogRoles, flattenTree, formatJson, nodeById, redactJson, sensitivePointers, summarizeDetail } from './devtools-model.js';
+import { DevtoolsEventLog, branchIds, catalogRoles, captureDetail, displayDetail, flattenTree, formatJson, nodeById, redactJson, sensitivePointers, summarizeDetail } from './devtools-model.js';
 import type { LyraGenNode } from './types.js';
 
 const tree: LyraGenNode = {
@@ -77,6 +77,21 @@ describe('devtools redaction', () => {
     assert.equal(state.token, 'abc');
     assert.deepEqual(redactJson({ secretTree: { deep: 'x' } }, new Set(['/secretTree']), '***'), { secretTree: '***' });
     assert.equal(redactJson('whole', new Set(['']), '***'), '***');
+  });
+
+  it('relocalizes masked positions without changing literal keys or values and caps expanded text', () => {
+    const name = '#0;';
+    const note = '\0';
+    const summary = captureDetail({ payload: { token: 'sample', [name]: '#1;', note }, copy: 'sample' }, { token: 'sample' }, new Set(['/token']));
+    assert.ok(!summary.includes('sample'));
+    const scalar = captureDetail('sample', { token: 'sample' }, new Set(['/token']));
+    for (const mask of ['[redacted]', 'A "quote"', '$&', '']) {
+      assert.equal(displayDetail(scalar, mask, ''), JSON.stringify(mask));
+      assert.deepEqual(JSON.parse(displayDetail(summary, mask, '')), { payload: { token: mask, [name]: '#1;', note }, copy: mask });
+    }
+    const long = displayDetail(summary, 'x'.repeat(5000), '');
+    assert.equal(long.length, 4001);
+    assert.ok(long.endsWith('…'));
   });
 
   it('masks copies of sensitive values elsewhere in an event detail', () => {

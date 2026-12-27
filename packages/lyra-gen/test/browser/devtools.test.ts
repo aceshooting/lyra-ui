@@ -325,6 +325,40 @@ describe('lr-gen-devtools', () => {
     expect(panelText(inspector)).to.contain('lr-gen-warning');
   });
 
+  it('updates only the localized parts of previously recorded events', async () => {
+    const { target, inspector } = await setup();
+    inspector.clearLog();
+    const detail = { payload: { token: 'initial-secret', name: '[redacted]' } };
+    target.dispatchEvent(new CustomEvent('lr-gen-action', { detail }));
+    target.dispatchEvent(new CustomEvent('lr-gen-warning', { detail: { missing: undefined } }));
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain(LYRA_GEN_DEVTOOLS_STRINGS.genDevtoolsUnreadable);
+    detail.payload.name = 'changed';
+    inspector.strings = { genDevtoolsRedacted: 'Hidden', genDevtoolsUnreadable: 'Unavailable' };
+    await inspector.updateComplete;
+    const rows = shadow(inspector).querySelectorAll('tbody td pre');
+    expect(rows[0]!.textContent).to.equal('Unavailable');
+    expect(rows[1]!.textContent).to.equal(JSON.stringify({ payload: { token: 'Hidden', name: '[redacted]' } }, null, 2));
+  });
+
+  it('selects the event count form by capacity and honors both kinds of override', async () => {
+    const { target, inspector } = await setup();
+    inspector.clearLog();
+    target.dispatchEvent(new CustomEvent('lr-gen-warning', { detail: {} }));
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('1 of 200 entries');
+    inspector.logCapacity = 1;
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.contain('1 of 1 entry');
+    inspector.strings = { genDevtoolsEventCount: '{count}/{capacity}' };
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.contain('1/1');
+    inspector.strings = { genDevtoolsEventCount: { one: 'Single', other: 'Multiple' } };
+    inspector.logCapacity = 2;
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.contain('Multiple');
+  });
+
   it('masks numeric secrets copied into event details', async () => {
     const { target, inspector } = await setup();
     target.controlled = true;

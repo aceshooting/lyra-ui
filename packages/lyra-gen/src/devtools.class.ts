@@ -1,9 +1,10 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { resolveLyraScopedString } from '@aceshooting/lyra-ui/localization.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devtools-strings.js';
-import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, inspectableDocument, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
+import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, inspectableDocument, isSensitiveNode, nodeById, redactJson, sensitivePointers, captureDetail, displayDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
 import { HARD_LIMIT_VALUES } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { styles } from './devtools.styles.js';
@@ -14,6 +15,10 @@ import type { JsonValue, LyraGenNode } from './types.js';
 
 /** Inspector tabs, in display order. */
 export type LyraGenDevtoolsTab = 'tree' | 'revision' | 'state' | 'live' | 'events' | 'catalog';
+// Keep the exported string catalog compatible with callers using its flat templates.
+const EVENT_COUNT = Object.freeze({
+  genDevtoolsEventCount: Object.freeze({ one: '{count} of {capacity} entry', other: LYRA_GEN_DEVTOOLS_STRINGS.genDevtoolsEventCount }),
+});
 const TABS: readonly LyraGenDevtoolsTab[] = ['tree', 'revision', 'state', 'live', 'events', 'catalog'];
 const TAB_LABELS: Readonly<Record<LyraGenDevtoolsTab, LyraGenDevtoolsStringKey>> = {
   tree: 'genDevtoolsTabTree',
@@ -122,7 +127,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     if (type === 'lr-gen-ready') this.lastReady = detail as LyraGenReady;
     if (type === 'lr-gen-state-change') this.lastState = { change: detail as LyraGenStateChange, bindingState: target.bindingState };
     const state = (type === 'lr-gen-state-change' ? this.admit((detail as LyraGenStateChange | null)?.values) : this.currentState()) ?? {};
-    this.log.push({ type, time: Date.now(), summary: summarizeDetail(detail, state, this.pointers(), this.localize('genDevtoolsRedacted'), this.localize('genDevtoolsUnreadable'), target.limits) });
+    this.log.push({ type, time: Date.now(), summary: captureDetail(detail, state, this.pointers(), target.limits) });
     this.requestUpdate('revisionTick', null);
     // A state change or error can show, hide or replace the inspected element, not only a new revision.
     this.applyHighlight();
@@ -539,17 +544,22 @@ export class LyraGenDevtoolsElement extends LyraElement {
   private renderEvents(): TemplateResult {
     const entries = this.log.entries();
     const time = this.timeFormatter();
+    const mask = this.text('genDevtoolsRedacted');
+    const fallback = this.text('genDevtoolsUnreadable');
+    const count = resolveLyraScopedString(this, 'genDevtoolsEventCount', EVENT_COUNT, this.strings, undefined, {
+      count: this.formatNumber(entries.length), capacity: this.formatNumber(this.log.capacity), pluralCount: this.log.capacity,
+    });
     return html`
       <section>
         <h3>${this.text('genDevtoolsEventLog')}</h3>
-        <p class="quiet">${this.text('genDevtoolsEventCount', { count: this.formatNumber(entries.length), capacity: this.formatNumber(this.log.capacity) })}</p>
+        <p class="quiet">${count}</p>
         <button part="action" type="button" ?disabled=${!entries.length} @click=${() => this.clearLog()}>${this.text('genDevtoolsClearLog')}</button>
       </section>
       <section>
         ${entries.length ? html`
           <table>
             <thead><tr><th scope="col">${this.text('genDevtoolsEventTime')}</th><th scope="col">${this.text('genDevtoolsEventType')}</th><th scope="col">${this.text('genDevtoolsEventDetail')}</th></tr></thead>
-            <tbody>${[...entries].reverse().map(entry => html`<tr><td><time datetime=${new Date(entry.time).toISOString()}>${time.format(entry.time)}</time></td><td><code>${entry.type}</code></td><td><pre>${entry.summary}</pre></td></tr>`)}</tbody>
+            <tbody>${[...entries].reverse().map(entry => html`<tr><td><time datetime=${new Date(entry.time).toISOString()}>${time.format(entry.time)}</time></td><td><code>${entry.type}</code></td><td><pre>${displayDetail(entry.summary, mask, fallback)}</pre></td></tr>`)}</tbody>
           </table>` : html`<p class="quiet">${this.text('genDevtoolsNoEvents')}</p>`}
       </section>
     `;

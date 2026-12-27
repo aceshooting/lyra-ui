@@ -104,7 +104,7 @@ export interface DevtoolsEventInput {
   readonly type: DevtoolsEventType;
   /** Milliseconds since the Unix epoch. */
   readonly time: number;
-  /** Already-redacted, display-ready detail. */
+  /** Bounded, redacted detail with mask positions for displayDetail. */
   readonly summary: string;
 }
 export interface DevtoolsEventEntry extends DevtoolsEventInput {
@@ -225,17 +225,23 @@ export function formatJson(value: unknown, maxLength = 20000, fallback = ''): st
   return text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
 }
 
+const DETAIL_LIMIT = 4000;
+
 /**
- * An event detail rendered for the log: sensitive state paths are masked wherever the detail
- * carries a `values` or `payload` object, and copies of sensitive string or number values anywhere
- * else are masked too.
+ * Only bounded, masked text survives capture. JSON escapes control characters, so a raw NUL
+ * can stand for a mask and the empty string for an unreadable detail, even for caller text
+ * containing those exact values.
  */
-export function summarizeDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, mask: string, fallback = '', limits?: Partial<LyraGenLimits>): string {
-  // Masking walks the detail, so it is read once as bounded JSON; an unreadable detail shows `fallback`.
+export function captureDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, limits?: Partial<LyraGenLimits>): string {
   const admitted = snapshotJson(detail, limits);
-  if (!admitted.ok) return fallback;
-  if (pointers.size === 0) return formatJson(admitted.value, 4000, fallback);
+  if (!admitted.ok) return '';
+  if (pointers.size === 0) return formatJson(admitted.value, DETAIL_LIMIT);
   let current: JsonValue = admitted.value;
+  // Pick a temporary marker absent from all JSON keys and values before masking by path or copy.
+  const used = new Set(JSON.stringify(current).match(/#\d+;/gu));
+  let index = 0;
+  while (used.has(`#${index};`)) index++;
+  const mask = `#${index};`;
   // State-shaped members (a state change's `values`, a submit action's `payload`) are masked by path.
   if (isRecord(current)) {
     const record: Record<string, JsonValue> = { ...current };
@@ -243,7 +249,27 @@ export function summarizeDetail(detail: unknown, state: JsonValue, pointers: Rea
     current = record;
   }
   const secrets = sensitiveStrings(state, pointers);
-  return formatJson(secrets.size ? maskCopies(current, secrets, mask) : current, 4000, fallback);
+  const text = JSON.stringify(secrets.size ? maskCopies(current, secrets, mask) : current, null, 2).replaceAll(JSON.stringify(mask), '\0');
+  return text.length > DETAIL_LIMIT ? text.slice(0, DETAIL_LIMIT) + '…' : text;
+}
+
+/** Expand only captured mask positions, stopping when translated text fills the display budget. */
+export function displayDetail(summary: string, mask: string, fallback: string): string {
+  if (!summary) return fallback;
+  if (!summary.includes('\0')) return summary;
+  const quoted = JSON.stringify(mask);
+  let text = '';
+  for (const [index, part] of summary.split('\0').entries()) {
+    if (index > 0) text += quoted;
+    text += part;
+    if (text.length > DETAIL_LIMIT) return text.slice(0, DETAIL_LIMIT) + '…';
+  }
+  return text;
+}
+
+/** Display-ready detail for callers that already know the desired language. */
+export function summarizeDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, mask: string, fallback = '', limits?: Partial<LyraGenLimits>): string {
+  return displayDetail(captureDetail(detail, state, pointers, limits), mask, fallback);
 }
 
 interface DevtoolsRole {
