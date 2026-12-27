@@ -169,8 +169,6 @@ export function deepActiveElement(
   return deepActiveElementIn(doc);
 }
 
-export { composedContains, collectFocusableElements };
-
 /**
  * Collects every `[autofocus]` element inside `root`, walking slots and nested open shadow roots
  * exactly as the focusable collector does. `autofocus` is a global attribute, so it is honoured on

@@ -76,21 +76,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/internal/source-window-controller.ts",
-    "to": "src/components/layout/virtual-list/virtual-list.class.ts",
-    "unresolvedTo": "../components/layout/virtual-list/virtual-list.class.js",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "internal-types-not-to-components"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/internal/tool-param-schema.ts",
     "to": "src/components/agent-tools/tool-param-form/tool-param-types.ts",
     "unresolvedTo": "../components/agent-tools/tool-param-form/tool-param-types.js",

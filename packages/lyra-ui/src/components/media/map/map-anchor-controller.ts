@@ -19,15 +19,14 @@ import { deferredPlaceSession as place, type DeferredPlacementSession } from '..
 import { getInheritedPropertyDescriptor } from '../../../internal/data-descriptors.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair, focusFirstAvailable,
-  type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
+  collectFocusableElements, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { reserveOverlayOrder } from '../../../internal/overlay-order.js';
 import {
   collectAutofocusElements,
-  collectFocusableElements,
-  composedContains,
   observeOverlayStack,
   type OverlayStackEntrySnapshot,
 } from '../../../internal/overlay-stack.js';

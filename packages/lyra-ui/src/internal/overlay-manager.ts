@@ -11,12 +11,11 @@ import { acquireScrollLock } from './scroll-lock.js';
 import {
   acquireOverlayRoutingSuspension,
   activateOverlayStack,
-  composedContains,
   observeOverlayStack,
   type OverlayStackEntrySnapshot,
   type OverlayStackSnapshot,
 } from './overlay-stack.js';
-import { flattenedParentElement } from './composed-tree.js';
+import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isShadowRootNode } from './dom-guards.js';
 import {
   assignedSlotOf,

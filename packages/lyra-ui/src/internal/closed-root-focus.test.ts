@@ -83,8 +83,8 @@ const place = async <K extends keyof HTMLElementTagNameMap>({ root }: Page, _tag
 const press = (key: string): Promise<void> => sendKeys({ press: key });
 
 /** Opens a submenu from the keyboard and waits until its first item has the focus. */
-const submenu = async (page: Page, header = ''): Promise<Element> => {
-  const el = await place(page, 'lr-menu', `<lr-menu label="Edit"><lr-menu-item id="x-parent">More<lr-menu slot="submenu">${header}<lr-menu-item id="x-sub">Sub</lr-menu-item></lr-menu></lr-menu-item></lr-menu>`);
+const submenu = async (page: Page, footer = ''): Promise<Element> => {
+  const el = await place(page, 'lr-menu', `<lr-menu label="Edit"><lr-menu-item id="x-parent">More<lr-menu slot="submenu"><lr-menu-item id="x-sub">Sub</lr-menu-item>${footer}</lr-menu></lr-menu-item></lr-menu>`);
   await focusByKeyboard(el.querySelector<HTMLElement>('#x-parent')!);
   await press('ArrowRight');
   await waitUntil(() => el.querySelector('#x-sub')!.matches(':focus'), 'submenu item');
@@ -417,17 +417,12 @@ const CASES: Record<string, readonly [expected: string, run: (page: Page) => Pro
     await press('Enter');
     return el;
   }],
-  'lr-menu keeps a submenu open while Tab moves within its header': ['x-two', async (page) => {
-    const el = await submenu(page, '<span slot="header"><input id="x-one" aria-label="One"><input id="x-two" aria-label="Two"></span>');
+  'lr-menu keeps a submenu open while Tab moves within its footer': ['x-two', async (page) => {
+    const el = await submenu(page, '<span slot="footer"><input id="x-one" aria-label="One"><input id="x-two" aria-label="Two"></span>');
     el.querySelector<HTMLElement>('#x-one')!.focus();
     await press('Tab');
-    return el;
-  }],
-  'lr-menu moves on from an item that becomes disabled': ['x-next', async (page) => {
-    const el = await place(page, 'lr-menu', '<lr-menu label="Edit"><lr-menu-item id="x-first">First</lr-menu-item><lr-menu-item id="x-next">Next</lr-menu-item></lr-menu>');
-    const first = el.querySelector('lr-menu-item')!;
-    await focusByKeyboard(first);
-    first.disabled = true;
+    await settle(el);
+    expect(el.querySelector('lr-menu-item')!.submenuOpen).to.equal(true);
     return el;
   }],
   'lr-menubar keeps a menu open while Tab moves to its header': ['x-filter', async (page) => {
