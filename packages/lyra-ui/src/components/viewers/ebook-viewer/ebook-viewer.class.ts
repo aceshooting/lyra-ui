@@ -292,7 +292,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private lastSearchLocale = '';
   private searchGeneration = 0;
   private pendingSearchResetEvent = false;
-  private anchorOperationGeneration = 0;
   /** CFI most recently assigned by a peer `relocated` callback. Tracking the value rather than a
    * boolean lets a controlled consumer replace `location` synchronously from
    * `lr-location-change`: only the peer's exact CFI is suppressed as a display loop. */
@@ -759,11 +758,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     return { rendition, generation: this.generation, ownerView };
   }
 
-  protected override cancelPendingAnchor(): void {
-    this.anchorOperationGeneration++;
-    super.cancelPendingAnchor();
-  }
-
   protected override replaceAnchor(): void {
     this.anchors.end();
     super.replaceAnchor();
@@ -876,52 +870,36 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   // -- anchor-target: applyAnchor per kind ---------------------------------------------------------
 
-  override async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    const operation = ++this.anchorOperationGeneration;
-    const request = this.anchors.jump(this.anchorAssignment === undefined);
-    const generation = this.generation;
+  override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    this.anchors.jump(this.anchorAssignment === undefined);
+    return super.scrollToAnchor(target);
+  }
+
+  protected override anchorThrew(error: unknown): boolean {
+    // An anchor assigned before the book opened is retried against the book that then loads,
+    // so the failure is judged against that live attempt. A render can also fail before any attempt.
+    const attempt = this.anchorAttempt?.operation === this.anchorGeneration
+      ? this.anchorAttempt
+      : { generation: this.generation, book: this.book, rendition: this.rendition };
     const ownerView = this.ownerDocument.defaultView;
-    const book = this.book;
-    const rendition = this.rendition;
-    try {
-      // Deliberately the mixin's `performScrollToAnchor()`, not `super.scrollToAnchor()`: the
-      // mixin's own `scrollToAnchor()` now wraps a throwing `applyAnchor()` in its OWN safety net,
-      // which would otherwise catch this
-      // call's throw before it ever reaches the catch block below -- making this component's own
-      // localized rendition-failure alert unreachable. `performScrollToAnchor()` is the same
-      // retry/generation logic
-      // with no safety net of its own, so this override's behavior is otherwise unchanged.
-      const performScrollToAnchor = (
-        Object.getPrototypeOf(LyraEbookViewer.prototype) as unknown as {
-          performScrollToAnchor(anchorTarget: LyraAnchor | string): Promise<boolean>;
-        }
-      ).performScrollToAnchor;
-      return await performScrollToAnchor.call(this, target);
-    } catch (error) {
-      // An anchor assigned before the book opened is retried against the book that then loads,
-      // so the failure is judged against that live attempt rather than the pre-load snapshot.
-      const attempt = this.anchorAttempt?.operation === operation
-        ? this.anchorAttempt
-        : { generation, book, rendition };
-      if (
-        operation !== this.anchorOperationGeneration
-        || !request.newest
-        || !ownerView
-        || !this.isCurrentLoad(attempt.generation, ownerView)
-        || this.book !== attempt.book
-        || this.rendition !== attempt.rendition
-      ) return false;
-      if (attempt.rendition) this.reportRenditionFailure(error, attempt.rendition, attempt.generation, ownerView);
-      this.emit('lr-anchor-result', { found: false });
-      return false;
-    }
+    // The failure is only worth a message while the viewer still follows this jump.
+    if (
+      !this.anchors.request?.newest
+      || !ownerView
+      || !attempt.rendition
+      || !this.isCurrentLoad(attempt.generation, ownerView)
+      || this.book !== attempt.book
+      || this.rendition !== attempt.rendition
+    ) return false;
+    this.reportRenditionFailure(error, attempt.rendition, attempt.generation, ownerView);
+    return true;
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     // A `src` assigned in this task has retired the open book before its teardown runs.
     const book = this.currentBook();
     const rendition = book ? this.rendition : undefined;
-    const operation = this.anchorOperationGeneration;
+    const operation = this.anchorGeneration;
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!this.isConnected || !rendition || !ownerView) return false;
@@ -930,7 +908,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     if (anchor.kind === 'cfi') {
       if (!request.claim()) return false;
       await this.show(() => rendition.display(anchor.cfi));
-      return operation === this.anchorOperationGeneration
+      return operation === this.anchorGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
         && this.currentBook() === book;
@@ -939,7 +917,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       const cfi = await this.findTextQuoteCfi(anchor, operation);
       if (!cfi) return false;
       if (
-        operation !== this.anchorOperationGeneration
+        operation !== this.anchorGeneration
         || !this.isCurrentLoad(generation, ownerView)
         || rendition !== this.rendition
         || this.currentBook() !== book
@@ -947,7 +925,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         return false;
       if (!request.claim()) return false;
       await this.show(() => rendition.display(cfi));
-      return operation === this.anchorOperationGeneration
+      return operation === this.anchorGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
         && this.currentBook() === book;
@@ -958,7 +936,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** First spine hit of the trimmed quote carrying all its prefix/suffix context, else the best hit. */
   private async findTextQuoteCfi(
     anchor: { readonly quote: string; readonly prefix?: string; readonly suffix?: string },
-    operation = this.anchorOperationGeneration,
+    operation = this.anchorGeneration,
   ): Promise<string | null> {
     const book = this.currentBook();
     const generation = this.generation;
@@ -972,7 +950,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const work = new ViewerSearchWorkBudget();
     const spine = projectSpineItems(book);
     // A newer anchor operation supersedes this scan as well as a replaced book.
-    const current = (): boolean => operation === this.anchorOperationGeneration
+    const current = (): boolean => operation === this.anchorGeneration
       && this.isCurrentLoad(generation, ownerView) && this.currentBook() === book;
     for (const item of spine.items) {
       if (!current()) return null;

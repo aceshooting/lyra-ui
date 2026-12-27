@@ -689,6 +689,8 @@ export const TABLE_VIEWER_SOURCE_MESSAGE_KEYS = {
 interface TabularSourceHooks {
   source(): LyraTabularSource | LyraWorkbookSource | undefined;
   cancelAnchor(): void;
+  /** Ends the running jump for a search or another sheet; it then reports `found: false`. */
+  yieldAnchor(): void;
   /** Gives a search or step that starts now its place in the order among anchor jumps. */
   beginSearch(): void;
   /** Lets the newest search or step move the table, unless a later jump already has. */
@@ -1063,7 +1065,7 @@ export class TableViewerSourceController implements ReactiveController {
       const tabs = this.hooks.workbook && this.sheets.length > 1 ? this.hooks.renderSheetTabs?.(
           this.sheets.map(sheet => sheet.name), this.sheetIndex, index => {
             if (Number.isInteger(index) && index >= 0 && index < this.sheets.length && index !== this.sheetIndex) {
-              this.hooks.cancelAnchor();
+              this.hooks.yieldAnchor();
               try { if (this.selectSheet(index)) this.notify(); } catch (error) { this.fail(error); }
             }
           },
@@ -1137,7 +1139,7 @@ export class TableViewerSourceController implements ReactiveController {
 
   private beginSearchChange(): number | undefined {
     const intent = ++this.searchIntent;
-    this.hooks.cancelAnchor();
+    this.hooks.yieldAnchor();
     // Abort callbacks can synchronously start a newer search or clear operation.
     for (const channel of ['search', 'reveal'] as const) {
       if (intent !== this.searchIntent) return undefined;

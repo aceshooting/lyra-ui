@@ -39,7 +39,7 @@ class DecliningStubAnchorTarget extends DocumentAnchorTarget(StubAnchorTargetBas
 
 /** No override of `scrollToAnchor()` itself (unlike `lr-ebook-viewer`) -- exercises the mixin's
  *  OWN default safety net for a throwing `applyAnchor()`, per `anchor-target.ts`'s
- *  `scrollToAnchor()`/`performScrollToAnchor()` split. */
+ *  `scrollToAnchor()` and its `catch`. */
 class ThrowingStubAnchorTarget extends DocumentAnchorTarget(StubAnchorTargetBase) {
   protected override async applyAnchor(_anchor: LyraAnchor): Promise<boolean> {
     throw new Error('applyAnchor boom');
@@ -324,7 +324,7 @@ describe('DocumentAnchorTarget mixin', () => {
   });
 
   it('scrollToAnchor degrades a throwing applyAnchor to a resolved false and still emits lr-anchor-result', async () => {
-    // Regression for the mixin's default scrollToAnchor()/performScrollToAnchor() safety net
+    // Regression for the mixin's default scrollToAnchor() safety net
     // when applyAnchor() throws: the failure must not leave scrollToAnchor()'s documented
     // "always reports a definite
     // result" contract broken by rejecting instead of resolving.

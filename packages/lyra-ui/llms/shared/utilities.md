@@ -64,6 +64,10 @@ readonly string[] | readonly T[]`. A catalog is homogeneous: use string shorthan
   `scrollToAnchor(target)` without importing the internal mixin. The event map types the shared
   `lr-highlight-activate`, `lr-text-select`, and `lr-anchor-result` listener vocabulary; a concrete
   viewer can support only the events it actually emits, as documented on that component.
+  Every jump emits exactly one `lr-anchor-result`, and `scrollToAnchor()` resolves to its `found`.
+  A jump that a search, a page change or another move ends reports `found: false`. A jump that a
+  newer jump, a newly assigned `anchor`, a new source or a disconnect replaces resolves `false`
+  without an event.
   The exact structural contract is `LyraAnchorTarget { highlights: readonly LyraHighlight[];
 activeHighlightId: string | null; anchor: LyraAnchor | string | null; readonly anchorKinds:
 readonly LyraAnchorKind[]; scrollToAnchor(target: LyraAnchor | string): Promise<boolean> }`.

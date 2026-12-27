@@ -235,13 +235,10 @@ describe("scrollToAnchor (ebook)", () => {
     }
   });
 
-  it("keeps its own catch/localized-alert path in control (not the mixin generic safety net) when applyAnchor throws directly", async () => {
-    // The anchor-target default scrollToAnchor() degrades a throwing applyAnchor() to a
-    // resolved `false` for the ~13 adopters that don't override scrollToAnchor() themselves (see
-    // anchor-target-throw-safety.contract.test.ts). lr-ebook-viewer's own scrollToAnchor()
-    // override calls `super.performScrollToAnchor()` (not `super.scrollToAnchor()`) precisely so
-    // it never reaches that generic safety net -- this proves its own catch (reportRenditionFailure
-    // + the localized [part="error"] alert) still runs, exactly once, when THIS component's own
+  it("shows its localized alert when applyAnchor throws directly", async () => {
+    // The anchor-target scrollToAnchor() degrades a throwing applyAnchor() to a resolved `false`
+    // (see anchor-target-throw-safety.contract.test.ts). This proves that the `anchorThrew()` of
+    // lr-ebook-viewer (the localized [part="error"] alert) also runs, exactly once, when its own
     // applyAnchor throws directly rather than by an awaited rejected rendition.display() call.
     const fake = fakeBookWithFeatures({ "ch1.xhtml": "hello" });
     __setEpubJsForTesting(fake.factory as never);
@@ -273,7 +270,7 @@ describe("scrollToAnchor (ebook)", () => {
         await el.updateComplete;
         expect(
           resultCount,
-          "lr-anchor-result should fire exactly once, from the override's own catch"
+          "lr-anchor-result should fire exactly once"
         ).to.equal(1);
         expect(found).to.be.false;
         expect(

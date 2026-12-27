@@ -133,6 +133,43 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     }
   }
 
+  for (const [name, query, errors] of [
+    ['fails alone', undefined, ['render']],
+    ['fails while a search without a match runs', 'absent', []],
+    ['fails after a search has moved', 'needle', []],
+  ] as const) {
+    it(`reports the result of a jump that ${name}`, async () => {
+      const held = await prepare();
+      const seen: boolean[] = [];
+      held.el.addEventListener('lr-anchor-result', (event) => { seen.push(event.detail.found); });
+      held.hold(true);
+      const jump = held.el.scrollToAnchor({ kind: 'cfi', cfi: cfi(5) });
+      await waitUntil(() => held.waits.length > 0, 'the jump displays its place');
+      const [display] = held.waits.splice(0);
+      if (query === 'needle') held.hold(false);
+      if (query) void held.el.search(query);
+      await twoFrames();
+      display!.reject();
+      const answer = await jump;
+      await twoFrames();
+      expect({ answer, seen, errors: held.errors }).to.deep.equal({ answer: false, seen: [false], errors });
+      for (const wait of held.waits.splice(0)) wait.resolve();
+    });
+  }
+
+  it('reports the result of a jump without a book when the render fails', async () => {
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer></lr-ebook-viewer>`);
+    const seen: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { seen.push(event.detail.found); });
+    Object.defineProperty(el, 'render', { configurable: true, value() {
+      Reflect.deleteProperty(el, 'render');
+      throw new Error('render failure');
+    } });
+    el.requestUpdate();
+    expect(await el.scrollToAnchor({ kind: 'cfi', cfi: cfi(5) })).to.equal(false);
+    expect(seen).to.deep.equal([false]);
+  });
+
   it('a replaced book does not answer for a search of the former one', async () => {
     const held = await prepare();
     held.hold(true);

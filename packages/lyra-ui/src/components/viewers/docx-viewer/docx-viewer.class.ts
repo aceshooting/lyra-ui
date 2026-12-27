@@ -619,18 +619,19 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private beginAnchor(): NavigationRequest {
     this.takeInAnchor();
     this.anchorRequest?.withdraw();
-    return (this.anchorRequest = this.navigation.begin(() => this.retireAnchor()));
+    return (this.anchorRequest = this.navigation.begin(() => this.replaceAnchor()));
   }
 
-  private retireAnchor(): void {
+  protected override replaceAnchor(): void {
     this.anchorRequest?.withdraw();
-    super.cancelPendingAnchor();
+    super.replaceAnchor();
   }
 
   /** Unlike a newer request, this leaves an assignment that waits for its update to be applied. */
   protected override cancelPendingAnchor(): void {
     this.assignedAnchor = undefined;
-    this.retireAnchor();
+    this.anchorRequest?.withdraw();
+    super.cancelPendingAnchor();
   }
 
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {

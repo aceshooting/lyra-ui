@@ -8,16 +8,15 @@ import type { LyraAnchorTarget } from './anchor-target.js';
 
 /**
  * Contract-level regression for the `DocumentAnchorTarget` mixin's DEFAULT `scrollToAnchor()`
- * safety net (see `anchor-target.ts`'s `scrollToAnchor()`/`performScrollToAnchor()` split).
+ * safety net (see the `catch` of `scrollToAnchor()` in `anchor-target-base.ts`).
  *
  * Background: `anchor-target.ts` documents `scrollToAnchor()` as "always reports a definite
  * result" -- it must resolve to a boolean and emit `lr-anchor-result`, never reject silently. A
  * per-viewer `applyAnchor()` override throwing (a bug, a synchronous DOM exception, an unhandled
  * peer-library error) used to break that contract for every adopter except `lr-ebook-viewer`,
- * which handles failures via its own `scrollToAnchor()` override (see `ebook-viewer.test.ts`'s
- * "scrollToAnchor (ebook)" suite). A blanket try/catch around every `applyAnchor()` call site was
- * rejected because it makes that override's own catch -- which reports a localized
- * rendition-failure alert -- unreachable.
+ * which reports failures itself (see `ebook-viewer-scroll-anchor.test.ts`). A blanket try/catch
+ * around every `applyAnchor()` call site was rejected because it hides the error from
+ * `anchorThrew()`, where that viewer shows its localized rendition-failure alert.
  *
  * This parameterized test covers the other adopters without duplicating a near-identical test in
  * every component file, following `viewer-owner-fetch.test.ts`'s multi-tag pattern. It deliberately

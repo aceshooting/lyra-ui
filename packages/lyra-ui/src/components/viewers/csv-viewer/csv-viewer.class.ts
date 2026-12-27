@@ -342,6 +342,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   private readonly provider = new TableViewerSourceController(this, this.table, {
     source: () => this.dataSource,
     cancelAnchor: () => this.cancelPendingAnchor(),
+    yieldAnchor: () => this.yieldAnchor(),
     beginSearch: () => this.jump.beginSearch(this.anchorMark()),
     claimForSearch: () => this.claimFromAnchors(this.jump.mark),
     workbook: false,

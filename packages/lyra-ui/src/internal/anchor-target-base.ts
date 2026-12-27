@@ -64,9 +64,12 @@ declare class DocumentAnchorTargetHooks {
   protected claimForAnchor(generation: number): boolean;
   /** @internal Ends every jump so far, also an assigned `anchor` that waits for its update. */
   protected replaceAnchor(): void;
+  /** @internal Ends the running jump because another move took over; that jump reports `found: false`. */
+  protected yieldAnchor(): void;
+  /** @internal A jump failed with `error`. Returns whether the viewer has announced that itself. */
+  protected anchorThrew(error: unknown): boolean;
   protected applyAnchor(anchor: LyraAnchor): Promise<boolean>;
   protected computeSelectionAnchor(range: Range, text: string): LyraAnchor | null;
-  protected performScrollToAnchor(target: LyraAnchor | string, generation?: number): Promise<boolean>;
   protected selectionShadowRoots(contentRoot: Element): ShadowRoot[];
   protected bindTextSelection(contentRoot: Element): void;
   protected unbindTextSelection(): void;
@@ -169,6 +172,8 @@ export function DocumentAnchorTargetBase(
 
     protected anchorGeneration = 0;
     protected movedAnchorGeneration = 0;
+    /** The generation of a jump that another move ended, until a newer jump or a new source replaces it. */
+    private yieldedAnchor?: number;
     protected anchorAssignment: 'waiting' | 'replaced' | undefined;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
@@ -183,6 +188,7 @@ export function DocumentAnchorTargetBase(
       if (args[0] !== 'anchor' || (this.anchor ?? null) === (args[1] ?? null)) return;
       // The assignment that this one replaces keeps the place `anchorMark()` counted for it.
       if (this.anchorAssignment === 'waiting') this.anchorGeneration++;
+      this.yieldedAnchor = undefined;
       this.anchorAssignment = 'waiting';
     }
 
@@ -224,8 +230,14 @@ export function DocumentAnchorTargetBase(
       this.cancelAnchorRetry();
     }
 
-    /** @internal Cancels pending document navigation before a source replacement or refresh. */
+    /** @internal Cancels pending document navigation before a source replacement or refresh. Such a
+     *  jump ends without a result; `yieldAnchor()` is for a move inside the same document. */
     protected cancelPendingAnchor(): void {
+      this.stopAnchor();
+      this.yieldedAnchor = undefined;
+    }
+
+    private stopAnchor(): void {
       // The request that replaced an assignment ends here too, so the assignment counts again.
       if (this.anchorAssignment === 'replaced') this.anchorAssignment = undefined;
       this.anchorGeneration++;
@@ -234,6 +246,7 @@ export function DocumentAnchorTargetBase(
 
     /** Starts a jump; an assigned anchor that waits for its update keeps its older place. */
     private nextAnchorGeneration(): number {
+      this.yieldedAnchor = undefined;
       return (this.anchorGeneration = this.anchorMark() + 1);
     }
 
@@ -254,9 +267,25 @@ export function DocumentAnchorTargetBase(
       return true;
     }
 
+    protected yieldAnchor(): void {
+      const ended = this.yieldedAnchor ?? this.anchorMark();
+      this.stopAnchor();
+      this.yieldedAnchor = ended;
+    }
+
     protected replaceAnchor(): void {
-      this.cancelPendingAnchor();
+      const unapplied = this.anchorAssignment === 'waiting' && this.anchor != null;
+      this.yieldAnchor();
       this.anchorAssignment = 'replaced';
+      if (!unapplied) return;
+      // No jump will run for this assignment, so nothing else reports its result.
+      const ended = this.yieldedAnchor;
+      const report = (): void => { if (this.yieldedAnchor === ended) this.settleAnchor(ended!, undefined, false); };
+      void this.updateComplete.then(report, report);
+    }
+
+    protected anchorThrew(_error: unknown): boolean {
+      return false;
     }
 
     /** Per-viewer hook: attempts to resolve+scroll to one raw anchor, returning whether it
@@ -289,74 +318,50 @@ export function DocumentAnchorTargetBase(
     }
 
     /**
-     * Public entry point. Delegates to `performScrollToAnchor()` and adds ONE thing on top: a
-     * throwing `applyAnchor()` (a per-viewer bug, a synchronous DOM exception, an unhandled peer-
-     * library rejection, ...) still degrades to a resolved `false` and still emits
-     * `lr-anchor-result:{found:false}`, instead of leaving this method's documented "always
-     * reports a definite result" contract broken by an unhandled rejection.
-     *
-     * This safety net deliberately lives HERE and not inside `performScrollToAnchor()` (or deeper,
-     * around the `applyAnchor()` call site itself): `lr-ebook-viewer` overrides this method and
-     * calls `super.performScrollToAnchor()` -- not `super.scrollToAnchor()` -- specifically so its
-     * own override's own catch (which reports a localized rendition-failure alert) keeps first and
-     * only refusal of its own `applyAnchor()`'s throw. A catch anywhere inside
-     * `performScrollToAnchor()` would run before that override's `super` call ever returns,
-     * making its own catch unreachable. See `performScrollToAnchor()`'s own doc comment.
+     * Resolves to the `found` of the one `lr-anchor-result` this jump emits. A throwing
+     * `applyAnchor()` counts as not found, and so does a jump that a search, a page change or
+     * another move ended. Only a jump that a newer jump, a newly assigned `anchor`, a new source or
+     * a disconnect replaced resolves `false` without an event.
      */
     async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-      const generation = this.nextAnchorGeneration();
-      try {
-        return await this.performScrollToAnchor(target, generation);
-      } catch {
-        if (generation !== this.anchorGeneration) return false;
-        this.announceAnchorResult(undefined, false);
-        this.emit('lr-anchor-result', { found: false });
-        return false;
-      }
-    }
-
-    /**
-     * The real `scrollToAnchor()` body, split out so a subclass that overrides the public method
-     * (currently only `lr-ebook-viewer`) can invoke this directly via
-     * `super.performScrollToAnchor()` and keep its OWN catch in full control of a throwing
-     * `applyAnchor()` -- entirely bypassing `scrollToAnchor()`'s safety-net catch above. Only
-     * `scrollToAnchor()` calls this with an explicit `generation` (already bumped there, before any
-     * `await`); an overriding subclass's call omits it and gets a freshly bumped one here instead,
-     * matching this method's pre-split behavior exactly -- `lr-ebook-viewer`'s own override is
-     * therefore unaffected in every other respect (retry timing, generation-guard semantics,
-     * announcements, event emission all still happen).
-     */
-    protected async performScrollToAnchor(
-      target: LyraAnchor | string,
-      generation: number = this.nextAnchorGeneration(),
-    ): Promise<boolean> {
       // Bump the generation *before* cancelling the previous retry wait -- cancellation resolves
       // a suspended `resolveWithRetry()` loop's pending Promise from a superseded call, scheduling
       // that loop's continuation (a microtask) to re-check the generation next. Bumping first
       // guarantees that check always sees the new value: it can only run after this call's own
       // synchronous statements finish, by which point the bump has already happened either way.
+      const generation = this.nextAnchorGeneration();
       this.cancelAnchorRetry();
       this.anchorAssignment = 'replaced';
-      await this.updateComplete;
-      if (generation !== this.anchorGeneration) return false;
-
-      const highlightId = typeof target === 'string' ? target : undefined;
-      const anchor = typeof target === 'string' ? this.highlights.find((h) => h.id === target)?.anchor : target;
-
-      if (!anchor) {
-        // An unresolvable highlight id still reports a definite (negative) result instead of
-        // leaving a caller's `lr-anchor-result` listener waiting indefinitely.
-        this.announceAnchorResult(undefined, false);
-        this.emit('lr-anchor-result', { found: false });
-        return false;
+      let anchor: LyraAnchor | undefined;
+      let found = false;
+      let announced = false;
+      try {
+        await this.updateComplete;
+        if (generation === this.anchorGeneration) {
+          anchor = typeof target === 'string' ? this.highlights.find((h) => h.id === target)?.anchor : target;
+          // An unresolvable highlight id still reports a definite (negative) result.
+          found = anchor ? await this.resolveWithRetry(anchor, generation) : false;
+          if (found && typeof target === 'string' && target && generation === this.anchorGeneration) this.activeHighlightId = target;
+        }
+      } catch (error) {
+        found = false;
+        if (generation === this.anchorGeneration) announced = this.anchorThrew(error);
       }
+      return this.settleAnchor(generation, anchor, found, announced);
+    }
 
-      const ok = await this.resolveWithRetry(anchor, generation);
-      if (generation !== this.anchorGeneration) return false;
-      if (ok && highlightId) this.activeHighlightId = highlightId;
-      this.announceAnchorResult(anchor, ok);
-      this.emit('lr-anchor-result', { found: ok });
-      return ok;
+    /** Reports the end of a jump, unless something that answers for itself has replaced it. */
+    private settleAnchor(generation: number, anchor: LyraAnchor | undefined, found: boolean, announced = false): boolean {
+      if (this.yieldedAnchor === generation) {
+        // The move that took over is what the user follows now, so this result is not announced.
+        this.yieldedAnchor = undefined;
+        found = false;
+      } else {
+        if (generation !== this.anchorGeneration || (!found && this.anchorAssignment === 'waiting')) return false;
+        if (!announced) this.announceAnchorResult(anchor, found);
+      }
+      this.emit('lr-anchor-result', { found });
+      return found;
     }
 
     private async resolveWithRetry(anchor: LyraAnchor, generation: number): Promise<boolean> {

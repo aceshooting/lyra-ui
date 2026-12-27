@@ -284,7 +284,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     activeSearchIndex: () => this.activeSearchIndex,
     setActiveSearchIndex: (index) => { this.activeSearchIndex = index; },
     effectiveMaxBytes: () => this.effectiveMaxBytes,
-    cancelPendingAnchor: () => this.cancelPendingAnchor(),
+    yieldAnchor: () => this.yieldAnchor(),
     resetCopyFeedback: () => this.resetCopyFeedback(),
     hasCopyFeedback: () => this.copyFeedback !== undefined,
     showCopyFeedback: (key, ok) => this.copyFeedback.show(key, ok),
@@ -797,7 +797,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   /** Clears the search query, active match and highlights, cancels any pending anchor, and emits `lr-search-change`. */
   clearSearch(): void {
-    this.cancelPendingAnchor();
+    this.yieldAnchor();
     if (this.treeSource !== undefined) {
       this.sourceController.clearSearch();
       return;

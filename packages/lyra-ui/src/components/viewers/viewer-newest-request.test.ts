@@ -362,7 +362,7 @@ describe('the newest request decides the place in a viewer', () => {
           await act(el);
           await aTimeout(200); // wait-reason: a jump that was not found is tried again in the meantime
           await twoFrames();
-          expect({ place: place(), results }).to.deep.equal(searchLast ? { place: 'needle', results: [] } : { place: 'r350', results: [true] });
+          expect({ place: place(), results }).to.deep.equal(searchLast ? { place: 'needle', results: [false] } : { place: 'r350', results: [true] });
         });
       }
     }

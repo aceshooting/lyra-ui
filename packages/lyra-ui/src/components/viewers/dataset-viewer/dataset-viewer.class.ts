@@ -402,6 +402,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   private readonly provider = new TableViewerSourceController(this, this.tableController, {
     source: () => this.dataSource,
     cancelAnchor: () => this.cancelPendingAnchor(),
+    yieldAnchor: () => this.yieldAnchor(),
     beginSearch: () => this.jump.beginSearch(this.anchorMark()),
     claimForSearch: () => this.claimFromAnchors(this.jump.mark),
     workbook: false,

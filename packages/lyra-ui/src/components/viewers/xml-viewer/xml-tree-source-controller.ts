@@ -47,7 +47,8 @@ export interface XmlTreeSourceHooks {
   readonly activeSearchIndex: () => number;
   readonly setActiveSearchIndex: (index: number) => void;
   readonly effectiveMaxBytes: () => number;
-  readonly cancelPendingAnchor: () => void;
+  /** Ends the running jump because the viewer moves on; it then reports `found: false`. */
+  readonly yieldAnchor: () => void;
   readonly resetCopyFeedback: () => void;
   readonly hasCopyFeedback: () => boolean;
   readonly showCopyFeedback: (key: string, ok: boolean) => void;
@@ -101,7 +102,7 @@ export class XmlTreeSourceController implements ReactiveController {
         revealFirst: true,
         beforeStep: () => {
           this.#sourceAnchorTask = undefined;
-          this.hooks.cancelPendingAnchor();
+          this.hooks.yieldAnchor();
         },
         cursor: () => this.hooks.activeSearchIndex(),
         setCursor: (index) => this.hooks.setActiveSearchIndex(index),
@@ -135,15 +136,16 @@ export class XmlTreeSourceController implements ReactiveController {
     return typeof query === 'string' && query.length <= VIEWER_SEARCH_QUERY_LIMIT && query.trim() ? query : '';
   }
 
+  /** Also runs for a new query or locale; a new source has already ended the jump by itself. */
   onSourceRebind(): void {
-    this.hooks.cancelPendingAnchor();
+    this.hooks.yieldAnchor();
     this.invalidateSourceSearch();
   }
 
   revealSourceKey(key: string): Promise<boolean> {
     this.#searchController?.supersedeSteps();
     this.#sourceAnchorTask = undefined;
-    this.hooks.cancelPendingAnchor();
+    this.hooks.yieldAnchor();
     return this.sourceHost.reveal(key);
   }
 
@@ -165,7 +167,7 @@ export class XmlTreeSourceController implements ReactiveController {
   }
 
   async search(query: string): Promise<number> {
-    this.hooks.cancelPendingAnchor();
+    this.hooks.yieldAnchor();
     const source = this.host.treeSource;
     this.hooks.setSearchQuery(query);
     this.invalidateSourceSearch();
@@ -231,7 +233,7 @@ export class XmlTreeSourceController implements ReactiveController {
 
   readonly cancelSourceAnchor = (): void => {
     if (this.host.treeSource === undefined) return;
-    this.hooks.cancelPendingAnchor();
+    this.hooks.yieldAnchor();
     this.#searchController?.supersedeSteps();
     if (this.#sourceAnchorTask) {
       this.#sourceAnchorTask = undefined;

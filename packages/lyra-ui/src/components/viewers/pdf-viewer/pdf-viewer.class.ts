@@ -1136,7 +1136,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.finder.cancelAnchor();
     this.#anchorRequest = this.#navigation.begin(() => {
       this.finder.cancelAnchor();
-      this.cancelPendingAnchor();
+      this.yieldAnchor();
     });
     return super.scrollToAnchor(target);
   }
