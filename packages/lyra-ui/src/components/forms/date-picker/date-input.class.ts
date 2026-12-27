@@ -809,6 +809,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   private _granularity: LyraDatePickerGranularity = 'day';
   private reconciledWeekStart?: number;
+  /** The week that a changed first weekday re-reads until the next update: the value before the first
+   *  such change and the weekday it started on, or no weekday when the value itself was just written. */
+  private weekSource?: { readonly value: string; readonly start: number | undefined };
 
   /** Select one day, whole week, month (YYYY-MM) or year (YYYY). Month and year select one period in either mode.
    * Changing it keeps the selected period: a month or year becomes its first day (or month), a day its
@@ -826,12 +829,22 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this._granularity = normalizeGranularity(next);
     if (this._granularity === old) return;
     this.#reconcilePeriodValue();
+    this.weekSource = { value: this.value, start: undefined };
     this.requestUpdate('granularity', old);
   }
 
-  #reconcilePeriodValue(rebaseFromWeekStart?: number): void {
+  /** Applies a changed first weekday to the value now, because a form reads it without asking. */
+  #followWeekStart(): void {
+    const firstDay = resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
+    if (!this.weekSource && firstDay === this.reconciledWeekStart) return;
+    const source = this.weekSource ??= { value: this.value, start: this.reconciledWeekStart };
+    this.reconciledWeekStart = firstDay;
+    this.#reconcilePeriodValue(source.start === firstDay ? undefined : source.start, source.value);
+  }
+
+  #reconcilePeriodValue(rebaseFromWeekStart?: number, week?: string): void {
     const { dirty, value: current } = this.captureLiveValueCheckpoint();
-    let source = dirty ? current : this.defaultValue;
+    let source = dirty ? week ?? current : this.defaultValue;
     if (dirty && rebaseFromWeekStart !== undefined && source) {
       source = rebaseWeekSourceValue(source, rebaseFromWeekStart);
     }
@@ -991,6 +1004,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       this.#setTypedBadInput(false);
     }
     super.value = normalized;
+    if (normalized !== old) this.weekSource = { value: normalized, start: undefined };
     // Keep a partial range visible but submit an empty string for the named field.
     this.internals.setFormValue(
       this.#isIncompleteRangeValue(normalized) ? '' : normalized
@@ -1175,10 +1189,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return formatDateInputDisplayText(this.value, this.#formatContext);
   }
 
-  /** A form reads the stored validity, so the settings that allow an open range apply at once. */
+  /** A form reads the stored value and validity, so these settings apply at once. */
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     super.requestUpdate(...args);
-    if ((args[0] !== 'allowOpenBounds' && args[0] !== 'presets') || !this.renderRoot) return;
+    if (!this.renderRoot) return;
+    if ((args[0] === 'firstDayOfWeek' || args[0] === 'locale') && this.granularity === 'week') this.#followWeekStart();
+    if (args[0] !== 'allowOpenBounds' && args[0] !== 'presets') return;
     this.updateValidity();
     this.syncCustomStates();
   }
@@ -1196,6 +1212,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     } else {
       this.reconciledWeekStart = undefined;
     }
+    this.weekSource = undefined;
     this.popup.willUpdate(changed);
   }
 

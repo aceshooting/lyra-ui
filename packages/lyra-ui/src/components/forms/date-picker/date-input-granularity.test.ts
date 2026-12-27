@@ -114,6 +114,35 @@ describe('lr-date-input selection granularity', () => {
     expect(new FormData(form).get('span')).to.equal('');
   });
 
+  const WEEK_STARTS: readonly [string, string, Partial<LyraDateInput>[]][] = [
+    ['firstDayOfWeek', '2026-01-04/2026-01-10', [{ firstDayOfWeek: 'sun' }]],
+    ['locale', '2026-01-04/2026-01-10', [{ locale: 'en-US' }]],
+    ['firstDayOfWeek twice', '2026-01-04/2026-01-10', [{ firstDayOfWeek: 'thu' }, { firstDayOfWeek: 'sun' }]],
+    ['firstDayOfWeek and back', '2026-01-05/2026-01-11', [{ firstDayOfWeek: 'thu' }, { firstDayOfWeek: 'mon' }]],
+    ['a value and then firstDayOfWeek twice', '2026-01-11/2026-01-17', [{ value: '2026-01-14' }, { firstDayOfWeek: 'thu' }, { firstDayOfWeek: 'sun' }]],
+  ];
+  for (const [label, week, writes] of WEEK_STARTS) {
+    for (const mode of ['single', 'range'] as const) {
+      it(`submits the week that ${label} gives in the same task, in ${mode} mode`, async () => {
+        const form = await fixture<HTMLFormElement>(html`<form><lr-date-input name="span" mode=${mode} granularity="week"
+          locale="en-GB" min="2026-01-05"></lr-date-input></form>`);
+        const host = form.querySelector<LyraDateInput>('lr-date-input')!;
+        host.value = '2026-01-05/2026-01-11';
+        await host.updateComplete;
+        let submits = 0;
+        form.addEventListener('submit', (event) => { event.preventDefault(); submits += 1; });
+        for (const write of writes) Object.assign(host, write);
+        const read = (): unknown[] => [host.value, new FormData(form).get('span'), form.matches(':valid')];
+        const early = read();
+        form.requestSubmit();
+        expect(submits).to.equal(early[2] ? 1 : 0);
+        await host.updateComplete;
+        expect(early).to.deep.equal(read());
+        expect(host.value).to.equal(mode === 'range' && 'value' in writes[0]! ? week.slice(0, 10) : week);
+      });
+    }
+  }
+
   it('expands one typed date to a single week and round-trips its displayed range', async () => {
     const host = await fixture<LyraDateInput>(html`<lr-date-input granularity="week" date-format="DD/MM/YYYY"
       first-day-of-week="mon"></lr-date-input>`);
