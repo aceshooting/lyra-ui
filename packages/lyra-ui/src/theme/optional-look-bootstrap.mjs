@@ -117,7 +117,7 @@
         if (field === 'look') loader.failed = value;
         root.setAttribute(attribute, safeValue);
         if (field === 'surface') clearOwnedSurface();
-        try { window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested: value, applied: field === 'accent' ? null : safeValue } })); } catch { /* A failed notification never blocks the fallback. */ }
+        try { window.dispatchEvent(Object.defineProperty(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested: value, applied: field === 'accent' ? null : safeValue } }), Symbol.for('lyra-ui.event'), { value: true })); } catch { /* A failed notification never blocks the fallback. */ }
       } else if (loaded && field === 'surface' && getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() === '1') {
         clearOwnedSurface();
       }

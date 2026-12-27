@@ -3,6 +3,8 @@ import '../../lr-highlight-layer.js';
 import type { LyraHighlightLayer, HighlightLayerItem } from '../../lr-highlight-layer.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { toRgba } from '../../../../test/color-contrast.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const ITEMS: HighlightLayerItem[] = [
@@ -20,6 +22,28 @@ describe('lr-highlight-layer remediation', () => {
     const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${[{ id: 'wide', rects }]}></lr-highlight-layer>`);
     expect(el.items[0]!.rects.length).to.equal(1_000);
     expect(el.shadowRoot!.querySelectorAll('[part="rect"]').length).to.equal(1_000);
+  });
+
+  it('reports in itemsTruncated that items or rectangles were left out', async () => {
+    const rect = { x: 1, y: 1, width: 1, height: 1 };
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+    expect(el.itemsTruncated, 'everything kept').to.equal(false);
+    el.items = [{ id: 'full', rects: Array.from({ length: 1_000 }, () => rect) }];
+    expect(el.itemsTruncated, 'at the rectangle limit').to.equal(false);
+    el.items = [{ id: 'wide', rects: Array.from({ length: 1_001 }, () => rect) }];
+    expect(el.itemsTruncated, 'over the rectangle limit').to.equal(true);
+    el.items = el.items;
+    expect(el.itemsTruncated, 'the kept snapshot assigned again').to.equal(true);
+    el.items = [{ id: ' ', rects: [rect] }, { id: 'bad', rects: [{ ...rect, x: Number.NaN }] }];
+    expect(el.itemsTruncated, 'invalid records are no limit').to.equal(false);
+    expectDevWarning(collectionTruncationWarningKey(el.localName, 'items'));
+    el.items = Array.from({ length: 10_001 }, (_, index) => ({ id: `item-${index}`, rects: [] }));
+    expect(el.itemsTruncated, 'over the item limit').to.equal(true);
+    el.items = Array.from({ length: 9_000 }, (_, index) => ({ id: `item-${index}`, rects: [{ ...rect }] }));
+    expect(el.items.length, 'the value budget keeps fewer').to.be.lessThan(9_000);
+    expect(el.itemsTruncated, 'over the value budget').to.equal(true);
+    el.items = [];
+    expect(el.itemsTruncated, 'cleared').to.equal(false);
   });
 
   it('keeps the snapshot and flash on identity reassignment and clears the flash on replacement or disconnect', async () => {

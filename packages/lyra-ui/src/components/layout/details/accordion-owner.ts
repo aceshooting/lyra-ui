@@ -84,12 +84,14 @@ export function requestAccordionItemTransition<
 >(
   item: TItem,
   expanded: boolean,
-  source: AccordionItemTransitionSource
+  source: AccordionItemTransitionSource,
+  superseded?: () => boolean
 ): boolean | undefined {
   return ownerContext<TItem, object>(item)?.requestTransition(
     item,
     expanded,
-    source
+    source,
+    superseded
   );
 }
 

@@ -12,6 +12,8 @@
 - `lr-virtual-list`: a row with its own key no longer takes over the content elements of a row that scrolled away, so an open `<details>` or a typed value cannot appear in another row.
 - `lr-virtual-list`: a `ref()` or async directive in a row with its own key is told when the row scrolls away. `lr-page-rail` releases the thumbnail of such a page again.
 - `lr-virtual-list`: a render during `scrollToIndex()` no longer stops the scroll short of its row. In `lr-page-rail`, the End and PageDown keys reach their page in Safari again.
+- `lr-virtual-list`: when rows above the view turn out taller than estimated near the end of the list, the view keeps its place.
+- `lr-page-rail`: when the document gets shorter during a jump to a page it no longer has, focus stays where it was.
 - `lr-stepper`: hidden steps no longer count in the total after a step change.
 - `lr-help`: the `open` attribute matches `open` after a refused change.
 - `lr-message-actions`: the reveal has no transition with reduced motion.
@@ -34,3 +36,4 @@
 - `lr-markdown`: `lr-text-select` no longer reports text that was replaced while the code for quotes was loading.
 - A select, menu or other popup inside a dialog, sheet, tour or command palette paints its own surface level (`--lr-color-surface-container-high`) instead of the level of the dialog. This is visible only in themes where both levels differ; `--lr-overlay-surface` still sets both.
 - `lr-context-menu`: `--lr-context-menu-min-inline-size` no longer widens a popup that is opened inside the menu.
+- `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-help`, `lr-details`, `lr-accordion-item`, `lr-time-input`, `lr-date-input` and `lr-context-menu`: a listener of the cancelable open or close event can ask for the opposite state. Before, `hide()` or `open = false` during `lr-show` was ignored and the element opened anyway, and the same happened to a reopening during `lr-hide`.

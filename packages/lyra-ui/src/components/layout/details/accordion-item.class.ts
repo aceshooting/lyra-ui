@@ -7,6 +7,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../internal/heading-level.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { tag } from '../../../internal/prefix.js';
@@ -155,6 +156,7 @@ export class LyraAccordionItem extends LyraElement {
     '[part~="accordion-item"]'
   );
   private readonly transitionGate = new OverlayTransitionGate();
+  private readonly preflight = new ModalOpenRequest();
   /** Projects the host `aria-describedby` onto the trigger, following late ids and adoption.
    *  Installed only while the host names description targets, so an undescribed item (the
    *  common case in a long accordion) stays observer-free. */
@@ -189,6 +191,8 @@ export class LyraAccordionItem extends LyraElement {
   }
   set expanded(next: boolean) {
     const normalized = Boolean(next);
+    // From a listener of the running request, a write of the current state asks to keep it.
+    this.preflight.coalesce(normalized);
     if (normalized === this._expanded) return;
     if (!this.hasUpdated) {
       this.applyExpandedState(normalized);
@@ -306,9 +310,13 @@ export class LyraAccordionItem extends LyraElement {
     return this.transitionGate.request(expanded, async () => {
       if (expanded === this._expanded) return;
       const parent = this.parentNode;
-      const accepted = ownerPreflight
+      const superseded = (): boolean => this.preflight.superseded(expanded);
+      this.preflight.begin(expanded);
+      const accepted = (ownerPreflight
         ? ownerPreflight()
-        : !this.disabled && requestAccordionItemTransition(this, expanded, source) !== false && !this.disabled;
+        : !this.disabled && requestAccordionItemTransition(this, expanded, source, superseded) !== false && !this.disabled)
+        && !superseded();
+      this.preflight.finish();
       if (!accepted || this.parentNode !== parent) {
         this.syncExpandedAttribute();
         return;
@@ -326,11 +334,13 @@ export class LyraAccordionItem extends LyraElement {
 
   /** Expands the accordion item with animation. Disabled or expanded items are unchanged. */
   expand(): Promise<void> {
+    this.preflight.coalesce(true);
     return this.transitionTo(true, 'programmatic');
   }
 
   /** Collapses the accordion item with animation. Disabled or collapsed items are unchanged. */
   collapse(): Promise<void> {
+    this.preflight.coalesce(false);
     return this.transitionTo(false, 'programmatic');
   }
 

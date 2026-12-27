@@ -10,6 +10,7 @@ import {
 } from '../../../theme/theme.js';
 import { GEMSTONES, type GemstoneKey } from '../../../theme/gemstones-data.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { brandLyraEvent } from '../../../internal/lyra-event-brand.js';
 
 const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
 const OPTIONAL_LOOK_LOADER_KEY = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
@@ -234,10 +235,11 @@ function dispatchOwnerStyleChange(ownerDocument: Document, detail: LyraStyleChan
   const view = ownerDocument.defaultView;
   if (!view) return;
   const EventCtor = view.CustomEvent ?? CustomEvent;
-  view.dispatchEvent(new EventCtor('lr-style-change', { detail }));
+  view.dispatchEvent(brandLyraEvent(new EventCtor('lr-style-change', { detail })));
 }
 
-/** Applies style choices directly to `ownerDocument.documentElement` and dispatches on `ownerDocument.defaultView`. */
+/** @internal Applies style choices directly to `ownerDocument.documentElement` and dispatches on
+ *  `ownerDocument.defaultView`; exported for tests. */
 export function applyOwnerDocumentStyle(
   ownerDocument: Document,
   choices: LyraStyleChoices,

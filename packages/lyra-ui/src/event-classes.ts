@@ -5178,6 +5178,17 @@ export class LyraStopEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-style-change` event; `event instanceof LyraStyleChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraStyleChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-style-change']>> {
+  static override get eventName(): 'lr-style-change' { return 'lr-style-change'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-style-change']>, options?: LyraEventOptions) {
+    super('lr-style-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-style-error` event; `event instanceof LyraStyleErrorEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -5196,6 +5207,17 @@ export class LyraStyleErrorClearEvent extends LyraEvent<LyraEventDetailOf<LyraGl
   static override get eventName(): 'lr-style-error-clear' { return 'lr-style-error-clear'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-style-error-clear']>, options?: LyraEventOptions) {
     super('lr-style-error-clear', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-style-fallback` event; `event instanceof LyraStyleFallbackEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraStyleFallbackEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-style-fallback']>> {
+  static override get eventName(): 'lr-style-fallback' { return 'lr-style-fallback'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-style-fallback']>, options?: LyraEventOptions) {
+    super('lr-style-fallback', detail, options);
   }
 }
 

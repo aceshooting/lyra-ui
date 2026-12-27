@@ -1,5 +1,5 @@
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from './lyra-element.js';
 import { observeInheritedContext, recordInheritedDirectionRead } from './inherited-context-observer.js';
@@ -99,7 +99,8 @@ it("re-resolves locale and direction when reconnected under a different ancestor
   // previously consumed sensitivities, compare against the former rendered context and schedule
   // the render -- reading a test-only getter here would mask the stale-output bug.
   sections[1]!.append(el);
-  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  // The observer that compares both contexts loads on demand and can arrive after the move.
+  await waitUntil(() => el.renderCalls > firstRenderCalls, "the reconnect schedules a render");
   await el.updateComplete;
   expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl|x-two");
   expect(el.renderCalls).to.equal(firstRenderCalls + 1);

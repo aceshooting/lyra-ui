@@ -254,7 +254,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set open(next: boolean) {
     const normalized = Boolean(next);
     if (!normalized) this.cancelPendingTransition();
-    if (normalized === this._open) return;
+    if (normalized === this._open) {
+      if (this.hasUpdated) this.disclosure.keep(normalized);
+      return;
+    }
     if (!this.hasUpdated) {
       this.applyOpenState(normalized);
       return;
@@ -702,6 +705,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.syncInteractionTrigger();
     if (this.open) {
+      this.disclosure.keep(true);
       this.activateTooltipOverlay();
       this.position();
       return;
@@ -912,13 +916,19 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.triggerAria = undefined;
   }
 
+  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask for a reversal. */
+  private followInteraction(next: boolean): void {
+    if (this.disclosure.requesting) return;
+    if (next) void this.show();
+    else void this.hide();
+  }
+
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
     if (this.disabled || (next && this.triggerExpanded())) return;
     const delay = this.interactionDelay(next);
     if (delay <= 0) {
-      if (next) void this.show();
-      else void this.hide();
+      this.followInteraction(next);
       return;
     }
     const view = this.ownerDocument.defaultView;
@@ -1067,9 +1077,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (this.disabled) return;
     if (!this.opensOn('click')) return;
     this.syncTriggerA11y();
-    if (touch && !touch.wasOpen) void this.show();
-    else if (this._open) void this.hide();
-    else void this.show();
+    this.followInteraction((touch !== undefined && !touch.wasOpen) || !this._open);
   };
 
   private onPopupEnter = (event: Event): void => {
@@ -1093,7 +1101,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       return;
     }
     this.cancelPendingTransition();
-    void this.show();
+    this.followInteraction(true);
   };
 
   private onPopupLeave = (event: Event): void => {

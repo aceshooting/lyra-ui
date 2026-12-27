@@ -1,7 +1,7 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { HIGHLIGHT_TONES } from '../../../internal/highlight-collection.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -60,11 +60,12 @@ function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
 
 /** Projects the owned-collection snapshot of `items`: frozen arrays and records of own data
  * properties only, so no read below can run caller code or throw. */
-function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
+function snapshotItems(value: unknown, onLimit: () => void): readonly HighlightLayerItem[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
   const output: HighlightLayerItem[] = [];
   const seenIds = new Set<string>();
   const length = Math.min(value.length, MAX_ITEMS);
+  if (value.length > length) onLimit();
   for (let index = 0; index < length; index += 1) {
     const candidate: unknown = value[index];
     if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
@@ -77,6 +78,7 @@ function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
     seenIds.add(id);
     const rects: SafePercentRect[] = [];
     const rectCount = Math.min(rawRects.length, MAX_ITEM_RECTS);
+    if (rawRects.length > rectCount) onLimit();
     for (let rectIndex = 0; rectIndex < rectCount; rectIndex += 1) {
       const rect = sanitizePercentRect(rawRects[rectIndex]);
       if (rect === undefined) continue;
@@ -164,14 +166,23 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
 
 
   private _items: readonly HighlightLayerItem[] = Object.freeze([]);
+  private limitReached = false;
   /** Highlight records in caller reading order. IDs are trimmed and must be nonempty; the first
    * record for an ID is retained and blank or later duplicate records are ignored. */
   @property({ attribute: false })
   get items(): readonly HighlightLayerItem[] { return this._items; }
   set items(value: readonly HighlightLayerItem[]) {
     const previous = this._items;
-    this._items = snapshotItems(value);
+    this.limitReached = false;
+    this._items = snapshotItems(value, () => { this.limitReached = true; });
     this.requestUpdate('items', previous);
+  }
+  /** Read-only: whether the latest `items` assignment lost highlights or rectangles to a limit: more
+   *  than 10,000 items, more than 1,000 `rects` positions in one item, or more than 50,000 values in
+   *  total. Also true when an item could not be copied. Records with an invalid ID or coordinates
+   *  do not count. */
+  get itemsTruncated(): boolean {
+    return this.limitReached || publicCollectionTruncation(this, 'items') !== undefined;
   }
   /** Domain identity of the currently active highlight. */
   @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;

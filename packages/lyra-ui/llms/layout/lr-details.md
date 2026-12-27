@@ -57,7 +57,8 @@ non-empty name in one document or shadow root are mutually exclusive; when an op
 `size`, or removing its attribute, normalizes to its default (property and reflected attribute
 alike); removing `summary` or `name` restores the empty default. A host `aria-describedby` describes
 the native summary and follows ids that appear or change later. A `lr-show`/`lr-hide` listener that
-disconnects or moves the element abandons the transition: nothing commits and no later event fires.
+disconnects or moves the element, or asks for the opposite state, abandons the transition: nothing
+commits and no later event fires.
 
 `lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so its
 content is not assigned, laid out, painted or exposed to assistive technology, and components inside

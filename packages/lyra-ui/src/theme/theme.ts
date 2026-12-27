@@ -10,6 +10,7 @@
 import { isPlainDataRecord, readOwnDataValue } from '../internal/data-descriptors.js';
 import type { Rgb } from '../internal/color-math.js';
 import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
+import { brandLyraEvent } from '../internal/lyra-event-brand.js';
 import { finiteRange } from '../internal/numbers.js';
 import { failedSheetFields, loadStyleSheets, optionalLookLoader, sheetValue, stylesheetError, type OptionalLookLoader } from '../internal/optional-style-sheets.js';
 import { LOOK_SLOTTED_INPUTS as STYLE_SLOTTED } from '../internal/portable-look-inputs.js';
@@ -444,11 +445,13 @@ export interface LyraStyleFallback {
   readonly applied: string | null;
   readonly error: Error;
 }
+/** Events that the style functions dispatch on `window`. */
+export interface LyraStyleEventMap {
+  'lr-style-change': CustomEvent<LyraStyleChangeDetail>;
+  'lr-style-fallback': CustomEvent<Omit<LyraStyleFallback, 'error'> & { readonly error?: Error }>;
+}
 declare global {
-  interface WindowEventMap {
-    'lr-style-change': CustomEvent<LyraStyleChangeDetail>;
-    'lr-style-fallback': CustomEvent<Omit<LyraStyleFallback, 'error'> & { readonly error?: Error }>;
-  }
+  interface WindowEventMap extends LyraStyleEventMap {}
 }
 
 
@@ -1012,10 +1015,13 @@ function diagnoseStyleSheets(element: Element, state: StyleState, fields?: Reado
     }
   }
 }
+function dispatchStyleEvent<Name extends keyof LyraStyleEventMap>(name: Name, detail: LyraStyleEventMap[Name]['detail']): void {
+  window.dispatchEvent(brandLyraEvent(new CustomEvent(name, { detail })));
+}
 function emitStyleChange(state: StyleState, changed: (LyraStyleField | 'resolvedMode')[]): LyraStyleChangeDetail {
   const style = styleSnapshot(state, typeof window === 'undefined' ? undefined : window);
   const detail = Object.freeze({ style, changed: Object.freeze(changed) });
-  if (typeof document !== 'undefined') window.dispatchEvent(new CustomEvent('lr-style-change', { detail }));
+  if (typeof document !== 'undefined') dispatchStyleEvent('lr-style-change', detail);
   return detail;
 }
 /** Selects independent axes on the document root. Omitted fields keep their choices; null resets, except accent null clears. */
@@ -1292,7 +1298,7 @@ export async function retryLyraStyle(axis?: LyraStyleFallback['axis']): Promise<
     const state = readStyleState();
     const stillSelected = sheetValue(state, field) === requested;
     if (loaded === false) {
-      if (stillSelected) window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested, applied, error } }));
+      if (stillSelected) dispatchStyleEvent('lr-style-fallback', { axis: field, requested, applied, error });
       return;
     }
     // The loader clears its own failure record on load; an unconfigured sheet has nothing to wait for.

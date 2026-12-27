@@ -167,6 +167,10 @@ inside the synchronous handler.
   tree-shakable and side-effect free. Components never import them. Their names match the
   aliases in `@aceshooting/lyra-ui/events`, so choose one subpath per file. Events from elements
   adopted by another window retain its `CustomEvent` constructor and still match.
+- **Style events on `window`.** The style functions, the page bootstrap and `lr-style-panel` dispatch
+  `lr-style-change` (`detail: { style, changed }`) and `lr-style-fallback`
+  (`detail: { axis, requested, applied, error? }`). Their classes are `LyraStyleChangeEvent` and
+  `LyraStyleFallbackEvent`; `@aceshooting/lyra-ui/theme.js` exports `LyraStyleEventMap`.
 - **Shared names.** Global entries for `lr-select`, `lr-selection-change` and other shared names
   union the dispatchers' types. To access more than their common `detail` fields, index one
   component's map.

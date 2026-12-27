@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { settlePopupTransition } from '../../../internal/anchored-overlay-runtime.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 
 type DisclosureLifecycleEvent = 'lr-show' | 'lr-hide' | 'lr-after-show' | 'lr-after-hide';
@@ -37,6 +38,7 @@ export class AnchoredDisclosureController implements ReactiveController {
   private token = 0;
   private animation?: Animation;
   private readonly gate = new OverlayTransitionGate();
+  private readonly preflight = new ModalOpenRequest();
 
   constructor(private readonly options: AnchoredDisclosureOptions) {
     options.host.addController(this);
@@ -51,23 +53,36 @@ export class AnchoredDisclosureController implements ReactiveController {
     return this.options.isOpen();
   }
 
+  /** Whether `lr-show` or `lr-hide` is being dispatched. A pointer or focus interaction that a
+   *  listener causes meanwhile is not a request to reverse the transition. */
+  get requesting(): boolean {
+    return this.preflight.active;
+  }
+
+  /** Records an `open` write that equals the committed state: made by a listener of the running
+   *  `lr-show` or `lr-hide`, it asks to keep that state. */
+  keep(open: boolean): void {
+    this.preflight.coalesce(open);
+  }
+
   /**
-   * Opens unless a listener cancels `lr-show`, `refuse()` returns true (checked after the
+   * Opens unless a listener cancels `lr-show`, asks to close again, `refuse()` returns true (checked after the
    * event, for example a peer that will not close), or a connected host is detached or adopted
    * during preflight. A vetoed or aborted open re-syncs the `open` attribute.
    */
   show(refuse?: () => boolean): Promise<void> {
     const { host } = this.options;
+    this.preflight.coalesce(true);
     if (this.open) return Promise.resolve();
     return this.gate.request(true, () => {
       const wasConnected = host.isConnected;
       const ownerDocument = host.ownerDocument;
-      if (
-        this.options.emit('lr-show', true) ||
-        this.leftOriginDocument(wasConnected, ownerDocument) ||
-        refuse?.() === true ||
-        this.leftOriginDocument(wasConnected, ownerDocument)
-      ) {
+      const abandoned = (): boolean =>
+        this.preflight.superseded(true) || this.leftOriginDocument(wasConnected, ownerDocument);
+      this.preflight.begin(true);
+      const refused = this.options.emit('lr-show', true) || abandoned() || refuse?.() === true || abandoned();
+      this.preflight.finish();
+      if (refused) {
         this.syncOpenAttribute();
         return;
       }
@@ -78,14 +93,19 @@ export class AnchoredDisclosureController implements ReactiveController {
     });
   }
 
-  /** Closes unless a listener cancels `lr-hide`; `beforeClose` runs once the close is committed. */
+  /** Closes unless a listener cancels `lr-hide` or asks to open again; `beforeClose` runs once the
+   *  close is committed. */
   hide(beforeClose?: () => void): Promise<void> {
     const { host } = this.options;
+    this.preflight.coalesce(false);
     if (!this.open) return Promise.resolve();
     return this.gate.request(false, () => {
       const wasConnected = host.isConnected;
       const ownerDocument = host.ownerDocument;
-      if (this.options.emit('lr-hide', true)) {
+      this.preflight.begin(false);
+      const refused = this.options.emit('lr-hide', true) || this.preflight.superseded(false);
+      this.preflight.finish();
+      if (refused) {
         this.syncOpenAttribute();
         return;
       }

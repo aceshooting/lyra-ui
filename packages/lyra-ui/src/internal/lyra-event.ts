@@ -5,7 +5,7 @@
 // `event instanceof LyraChangeEvent` is true for exactly what `emit('lr-change')` dispatched,
 // without any component paying for the class module.
 
-const BRAND = Symbol.for('lyra-ui.event');
+import { brandLyraEvent, LYRA_EVENT_BRAND as BRAND } from './lyra-event-brand.js';
 
 /** Options a Lyra event constructor accepts; events always bubble and are composed. */
 export interface LyraEventOptions {
@@ -67,12 +67,10 @@ export function createLyraEvent(
   options?: LyraEventOptions,
 ): CustomEvent {
   if (realmConstructor === globalThis.CustomEvent) return new LyraEvent(type, detail, options);
-  const event = new realmConstructor(type, {
+  return brandLyraEvent(new realmConstructor(type, {
     detail,
     bubbles: true,
     composed: true,
     cancelable: options?.cancelable ?? false,
-  });
-  Object.defineProperty(event, BRAND, { value: true });
-  return event;
+  }));
 }

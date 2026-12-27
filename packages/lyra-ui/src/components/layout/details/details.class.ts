@@ -7,6 +7,7 @@ import { LYRA_SIZE_VALUES } from '../../../internal/variants.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions, type ScrollRegionTarget } from '../../../internal/scroll-region.js';
@@ -230,6 +231,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     '[part~="base"]'
   );
   private readonly transitionGate = new OverlayTransitionGate();
+  private readonly preflight = new ModalOpenRequest();
   private _open = false;
   private readonly contentId = nextId('details-content');
   private contentGateMode: ContentGateMode = 'until-found';
@@ -246,7 +248,11 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
-    if (normalized === this._open) return;
+    if (normalized === this._open) {
+      // From a listener of the running `lr-show` or `lr-hide` this asks to keep the state.
+      this.preflight.coalesce(normalized);
+      return;
+    }
     // Before the first render this is initial markup state, not a transition.
     if (!this.hasUpdated) {
       this.applyOpenState(normalized);
@@ -410,6 +416,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Expand the panel. The promise resolves after `lr-after-show`; vetoed or disabled requests
    *  resolve without changing state. */
   show(): Promise<void> {
+    this.preflight.coalesce(true);
     return this.showWithSource('programmatic');
   }
 
@@ -431,28 +438,31 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     }
     // `lr-show` is the veto point and opening is the default action, so this runs through the
     // library's one request/commit helper rather than a hand-written `defaultPrevented` branch.
-    // No write-tracking guard is passed: `open`'s setter routes straight back into `show()`/
-    // `hide()`, so a listener cannot resolve this transition by assigning the property, and
-    // treating such a write as a veto would change the shipped lifecycle.
+    // No write-tracking guard is passed: an `open` write towards the running transition is not a
+    // veto. `preflight` records the last request of a listener, and only an opposite one abandons
+    // this transition.
     let opened = false;
     const detached = this.detachWatch();
+    this.preflight.begin(true);
     requestThenCommit({
       requestDetail: null,
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-show', detail, init),
       commit: () => {
         // A listener that detached or adopted the host abandoned this disclosure.
-        if (detached()) return;
+        if (detached() || this.preflight.superseded(true)) return;
         // A named group's peers get their own veto before this panel opens; a peer that refuses
         // to close rejects this request too, so the root never holds two open group members.
         if (this.disabled) return;
         if (!this.closeNamedPeers() || this.disabled) return;
-        // A peer's own lr-hide listener can detach this host just as an lr-show listener can.
-        if (detached()) return;
+        // A peer's own lr-hide listener can detach this host or ask it to stay closed, just as an
+        // lr-show listener can.
+        if (detached() || this.preflight.superseded(true)) return;
         this.applyOpenState(true);
         opened = true;
       },
     });
+    this.preflight.finish();
     if (!opened) this.syncOpenAttribute();
     return opened;
   }
@@ -460,6 +470,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Collapse the panel. The promise resolves after `lr-after-hide`; vetoed requests resolve
    *  without changing state. */
   hide(): Promise<void> {
+    this.preflight.coalesce(false);
     return this.hideWithSource('programmatic');
   }
 
@@ -480,16 +491,18 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     // `false`, so branching on it would announce `lr-after-hide` for a transition that never ran.
     let closed = false;
     const detached = this.detachWatch();
+    this.preflight.begin(false);
     requestThenCommit({
       requestDetail: null,
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-hide', detail, init),
       commit: () => {
-        if (detached()) return;
+        if (detached() || this.preflight.superseded(false)) return;
         this.applyOpenState(false);
         closed = true;
       },
     });
+    this.preflight.finish();
     if (!closed) this.syncOpenAttribute();
     return closed;
   }

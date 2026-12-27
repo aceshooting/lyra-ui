@@ -299,6 +299,7 @@ import type { LyraSvgViewerEventMap } from './components/viewers/svg-viewer/svg-
 import type { LyraXmlViewerEventMap } from './components/viewers/xml-viewer/xml-viewer.class.js';
 import type { LyraAnchorTargetEventMap } from './internal/anchor-target-base.js';
 import type { LyraTextViewerTargetEventMap } from './internal/text-viewer-target.js';
+import type { LyraStyleEventMap } from './theme/theme.js';
 
 /**
  * `lr-action` — dispatched by `<lr-todo-list>`; detail `LyraTodoListEventMap['lr-action']`.
@@ -4112,6 +4113,12 @@ export type LyraStopEvent =
   | LyraPromptInputEventMap['lr-stop'];
 
 /**
+ * `lr-style-change` — dispatched by `LyraStyleEventMap`; detail
+ * `LyraStyleEventMap['lr-style-change']`.
+ */
+export type LyraStyleChangeEvent = LyraStyleEventMap['lr-style-change'];
+
+/**
  * `lr-style-error` — dispatched by `<lr-style-panel>`; detail
  * `LyraStylePanelEventMap['lr-style-error']`.
  */
@@ -4122,6 +4129,12 @@ export type LyraStyleErrorEvent = LyraStylePanelEventMap['lr-style-error'];
  * `LyraStylePanelEventMap['lr-style-error-clear']`.
  */
 export type LyraStyleErrorClearEvent = LyraStylePanelEventMap['lr-style-error-clear'];
+
+/**
+ * `lr-style-fallback` — dispatched by `LyraStyleEventMap`; detail
+ * `LyraStyleEventMap['lr-style-fallback']`.
+ */
+export type LyraStyleFallbackEvent = LyraStyleEventMap['lr-style-fallback'];
 
 /**
  * `lr-submit` — dispatched by 5 components: `<lr-agent-workspace>`, `<lr-chat-composer>`,
@@ -5176,8 +5189,10 @@ export interface LyraGlobalEventMap {
   'lr-step-select': LyraStepSelectEvent;
   'lr-stepper-orientation-change': LyraStepperOrientationChangeEvent;
   'lr-stop': LyraStopEvent;
+  'lr-style-change': LyraStyleChangeEvent;
   'lr-style-error': LyraStyleErrorEvent;
   'lr-style-error-clear': LyraStyleErrorClearEvent;
+  'lr-style-fallback': LyraStyleFallbackEvent;
   'lr-submit': LyraSubmitEvent;
   'lr-suggestion-select': LyraSuggestionSelectEvent;
   'lr-tab-change': LyraTabChangeEvent;

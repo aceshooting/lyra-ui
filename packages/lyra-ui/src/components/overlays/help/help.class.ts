@@ -188,6 +188,9 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     if (normalized === this.open) {
       // A refused attribute write leaves no property change for Lit to reflect.
       if (next && !normalized) this.toggleAttribute('open', false);
+      // From a listener of the running `lr-show` or `lr-hide` this asks to keep the state.
+      const popover = this.popoverEl;
+      if (popover?.hasUpdated) popover.open = normalized;
       return;
     }
     if (!this.hasUpdated) {

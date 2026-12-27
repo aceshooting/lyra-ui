@@ -344,9 +344,12 @@ it('reports the source as assigned when an image is opened before the change ren
 });
 
 it('suppresses spurious host blur and focus events when moving focus between media card controls', async () => {
+  // Stays loading without a network. An address that cannot be reached fails at any moment, and the
+  // card then shows its message instead of the player.
+  const src = URL.createObjectURL(new MediaSource());
   const wrap = await fixture<HTMLDivElement>(html`
     <div>
-      <lr-media-card src="https://example.test/clip.mp4" mime-type="video/mp4" filename="clip.mp4"></lr-media-card>
+      <lr-media-card src=${src} mime-type="video/mp4" filename="clip.mp4"></lr-media-card>
       <button id="outside" type="button">Outside</button>
     </div>
   `);
@@ -374,4 +377,5 @@ it('suppresses spurious host blur and focus events when moving focus between med
 
   outside.focus();
   expect(hostBlur).to.equal(1);
+  URL.revokeObjectURL(src);
 });

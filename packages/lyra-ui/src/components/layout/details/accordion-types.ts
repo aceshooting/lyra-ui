@@ -26,7 +26,9 @@ export interface AccordionItemOwnerContext<
   readonly requestTransition: (
     item: TItem,
     expanded: boolean,
-    source: AccordionItemTransitionSource
+    source: AccordionItemTransitionSource,
+    /** Whether a listener has asked for the opposite state since the request started. */
+    superseded?: () => boolean
   ) => boolean;
   readonly transitionSettled: (item: TItem, expanded: boolean) => void;
   /** `upgraded` is true when the item element has just upgraded after the owner bound it. */

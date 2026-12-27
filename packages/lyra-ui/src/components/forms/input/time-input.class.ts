@@ -41,6 +41,7 @@ import {
   activateNonmodalOverlay,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   dispatchNativeEvent,
@@ -1129,11 +1130,15 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private joinVisibilityRequest?: () => Promise<void>;
+  private readonly preflight = new ModalOpenRequest();
 
   private requestVisibility(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
+    const refused = next && (isLiveDisabled(this) || this.readonly || this.withoutPicker);
+    const requesting = this.preflight.coalesce(next && !refused);
+    if (requesting && this.joinVisibilityRequest) return this.joinVisibilityRequest();
     if (this._open === next) return this.visibilityPromise;
     if (this.joinVisibilityRequest) return this.joinVisibilityRequest();
-    if (next && (isLiveDisabled(this) || this.readonly || this.withoutPicker)) {
+    if (refused) {
       this.syncOpenAttribute();
       return Promise.resolve();
     }
@@ -1154,10 +1159,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private applyVisibilityRequest(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (announce) {
       // A disabled picker must close, so its `lr-hide` cannot be vetoed.
-      const vetoed = (next
+      this.preflight.begin(next);
+      const prevented = (next
         ? this.emit('lr-show', null, { cancelable: true })
         : this.emit('lr-hide', null, { cancelable: !isLiveDisabled(this) })).defaultPrevented;
-      if (vetoed) {
+      const superseded = this.preflight.superseded(next);
+      this.preflight.finish();
+      if (prevented || superseded) {
         this.syncOpenAttribute();
         return Promise.resolve();
       }

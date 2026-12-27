@@ -4877,6 +4877,7 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'topLayer'
       | 'value'
+      | 'withClear'
       | 'withoutFlags',
       {
         countries: LyraCountryCatalog | null | undefined;
@@ -4922,6 +4923,7 @@ export interface LyraComponentTypeMap {
       'positioning-strategy'?: LyraCountryPicker['positioningStrategy'];
       'top-layer'?: LyraCountryPicker['topLayer'];
       'value'?: LyraCountryPicker['defaultValue'];
+      'with-clear'?: LyraCountryPicker['withClear'];
       'without-flags'?: LyraCountryPicker['withoutFlags'];
     };
   };
@@ -5004,7 +5006,8 @@ export interface LyraComponentTypeMap {
       | 'spellcheck'
       | 'strings'
       | 'topLayer'
-      | 'value',
+      | 'value'
+      | 'withClear',
       {
         currencies: LyraCurrencyCatalog | null | undefined;
         form: HTMLFormElement | string | null;
@@ -5048,6 +5051,7 @@ export interface LyraComponentTypeMap {
       'positioning-strategy'?: LyraCurrencyPicker['positioningStrategy'];
       'top-layer'?: LyraCurrencyPicker['topLayer'];
       'value'?: LyraCurrencyPicker['defaultValue'];
+      'with-clear'?: LyraCurrencyPicker['withClear'];
     };
   };
   'lr-dashboard-grid': {
@@ -9721,6 +9725,8 @@ export interface LyraComponentTypeMap {
       | 'allowReorder'
       | 'allowSecret'
       | 'appearance'
+      | 'autocapitalize'
+      | 'autocorrect'
       | 'customError'
       | 'defaultValue'
       | 'disabled'
@@ -9740,6 +9746,7 @@ export interface LyraComponentTypeMap {
       | 'reorderable'
       | 'required'
       | 'size'
+      | 'spellcheck'
       | 'strings'
       | 'value'
       | 'valueFormat'
@@ -18854,7 +18861,8 @@ export interface LyraComponentTypeMap {
       | 'timeZones'
       | 'topLayer'
       | 'triggerDisplay'
-      | 'value',
+      | 'value'
+      | 'withClear',
       {
         defaultValue: string | null;
         form: HTMLFormElement | string | null;
@@ -18910,6 +18918,7 @@ export interface LyraComponentTypeMap {
       'top-layer'?: LyraTimeZonePicker['topLayer'];
       'trigger-display'?: LyraTimeZonePicker['triggerDisplay'];
       'value'?: LyraTimeZonePicker['defaultValue'];
+      'with-clear'?: LyraTimeZonePicker['withClear'];
     };
   };
   'lr-timeline': {
@@ -20265,7 +20274,8 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'topLayer'
       | 'units'
-      | 'value',
+      | 'value'
+      | 'withClear',
       {
         defaultValue: string | null;
         form: HTMLFormElement | string | null;
@@ -20310,6 +20320,7 @@ export interface LyraComponentTypeMap {
       'positioning-strategy'?: LyraUnitPicker['positioningStrategy'];
       'top-layer'?: LyraUnitPicker['topLayer'];
       'value'?: LyraUnitPicker['defaultValue'];
+      'with-clear'?: LyraUnitPicker['withClear'];
     };
   };
   'lr-usage-badge': {

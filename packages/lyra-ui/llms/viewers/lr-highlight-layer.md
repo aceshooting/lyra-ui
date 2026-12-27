@@ -14,13 +14,18 @@ same units relative to the rendered page.
 **Properties:** `items: HighlightLayerItem[] = []` (attribute: false), with IDs trimmed and required
 to be nonempty and the first item retained when IDs repeat; at most the first 10,000 items and, per
 item, the first 1,000 `rects` positions are read, all within the shared 50,000-value deep snapshot
-budget of one assignment; `activeHighlightId: string | null = null`
+budget of one assignment (`itemsTruncated` tells when something was left out); `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`), and `withoutInteraction: boolean = false` (attribute
 `without-interaction`, reflected) — turns off click/keyboard activation. A rectangle is eligible
 only when `x`/`y`/`width`/`height` are finite numbers and both dimensions are nonnegative; an item
 with a missing/non-array `rects` collection and each invalid rectangle are omitted from paint, focus,
 and activation. With `without-interaction`, the base is `aria-hidden` pure paint with no group role,
 accessible name, or controls. If every rectangle is invalid, no shadow subtree is rendered.
+
+**Getters:** `itemsTruncated: boolean` (read-only, JS-only) — true when the latest `items` assignment
+lost highlights or rectangles to one of the limits above, or when an item could not be copied. Records
+with an invalid ID or invalid coordinates do not count. Read it after the assignment, for example to
+say beside the document that not all highlights are shown.
 
 **Methods:** `flash(id)` briefly re-triggers the flash styling for an already-rendered rect (e.g. a
 re-click of the same source citation). Reassigning the original array or the snapshot returned

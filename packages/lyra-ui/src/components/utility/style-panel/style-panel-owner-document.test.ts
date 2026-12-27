@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LyraStyleChangeEvent } from '../../../event-classes.js';
 import '../../lr-style-panel.js';
 import type { LyraStylePanel } from '../../lr-style-panel.js';
 import {
@@ -103,7 +104,9 @@ it('isolates style reads, writes, resets, and lr-style-change events to the ifra
   window.addEventListener('lr-style-change', onParentChange);
 
   const frameEvents: LyraStyleChangeDetail[] = [];
+  const classMatches: boolean[] = [];
   const onFrameChange = (event: Event) => {
+    classMatches.push(event instanceof LyraStyleChangeEvent);
     frameEvents.push((event as CustomEvent<LyraStyleChangeDetail>).detail);
   };
   frameWin.addEventListener('lr-style-change', onFrameChange);
@@ -159,6 +162,7 @@ it('isolates style reads, writes, resets, and lr-style-change events to the ifra
     expect(frameDoc.documentElement.getAttribute('data-lr-look')).to.equal('shadcn');
     expect(parentEvents).to.equal(0);
 
+    expect(classMatches.length > 0 && classMatches.every(Boolean), 'events of the panel match their class').to.equal(true);
     // External lr-style-change on iframe window syncs panel; parent window event is ignored.
     const nextStyle = { ...frameEvents.at(-1)!.style, mode: 'dark' as const, resolvedMode: 'dark' as const };
     frameWin.dispatchEvent(new frameWin.CustomEvent('lr-style-change', { detail: { style: nextStyle, changed: ['mode'] } }));

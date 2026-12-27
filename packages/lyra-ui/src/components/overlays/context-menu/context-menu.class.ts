@@ -5,6 +5,7 @@ import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import {
   composedParentElement,
   deepActiveElementIn as deepActiveElement,
@@ -265,6 +266,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   private anchorRect?: DOMRect;
   private watchCleanup?: () => void;
   private pendingOpen?: OpenRequest;
+  private readonly preflight = new ModalOpenRequest();
   private expectingInnerShow = false;
   private silentClose = false;
   private closingForMove = false;
@@ -290,6 +292,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     if (this.disabled || !this.isConnected) return;
     const contextElement = point.contextElement;
     if (this.open) {
+      this.preflight.coalesce(true);
       if (options?.returnFocusTo) this.returnFocusTo = options.returnFocusTo;
       this.shell?.showAt(
         { x: point.x, y: point.y, contextElement },
@@ -314,6 +317,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   /** Closes the menu and resolves after `lr-after-hide`, or once a new open supersedes the close.
    *  Focus returns to the captured target unless `focusTrigger` is `false`. No-op when closed. */
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
+    this.preflight.coalesce(false);
     return this.shell?.hide(options) ?? Promise.resolve();
   }
 
@@ -615,9 +619,9 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const shell = this.shell;
     if (this.disabled || !this.isConnected || this.open || !shell) return false;
     request = { ...request, returnFocusTo: request.returnFocusTo ?? this.relatedFocusTarget(request) };
-    const inPreflight = this.pendingOpen !== undefined;
     this.pendingOpen = request;
-    if (inPreflight) return false;
+    if (this.preflight.coalesce(true)) return false;
+    this.preflight.begin(true);
     this.silentClose = false;
     const event = this.emit('lr-show', {
       source: request.source,
@@ -627,8 +631,10 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
       clientY: request.y,
       originalEvent: request.originalEvent,
     }, { cancelable: true });
-    // A synchronous showAt() updates the destination of this same cancelable preflight.
-    const accepted = this.pendingOpen;
+    // A synchronous showAt() updates the destination of this same cancelable preflight, and a
+    // synchronous hide() abandons it.
+    const accepted = this.preflight.superseded(true) ? undefined : this.pendingOpen;
+    this.preflight.finish();
     this.pendingOpen = undefined;
     if (event.defaultPrevented || !accepted || this.disabled || !this.isConnected) return false;
     const { x, y, anchor, returnFocusTo } = accepted;
@@ -705,10 +711,13 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     if (event.target !== this.shell) return;
     event.stopPropagation();
     if (this.silentClose) return;
+    this.preflight.begin(false);
     const hide = this.emit('lr-hide', null, { cancelable: true });
-    if (hide.defaultPrevented) {
+    const superseded = this.preflight.superseded(false);
+    this.preflight.finish();
+    if (hide.defaultPrevented || superseded) {
       event.preventDefault();
-      if (this.closingForMove) this.stopWatching();
+      if (this.closingForMove && !superseded) this.stopWatching();
       return;
     }
     setCustomState(this.contextMenuInternals, 'open', false);

@@ -140,14 +140,25 @@ describe('<lr-log-viewer> rows', () => {
 
   it('outlines rows in forced colors, where a fill would hide the text selection', async () => {
     const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
-    el.style.setProperty('--lr-transition-fast', '0s');
     if (!(await enterForcedColors())) return;
     try {
-      const plain = getComputedStyle(all(el, 'row')[1]!).backgroundColor;
       all(el, 'row')[1]!.click();
       await elementUpdated(el);
-      const style = getComputedStyle(part(el, 'row-selected'));
-      expect([style.backgroundColor, style.outlineStyle]).to.deep.equal([plain, 'solid']);
+      const row = part(el, 'row-selected');
+      const style = getComputedStyle(row);
+      const system = (color: string): string => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = color;
+        document.body.append(probe);
+        const value = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return value;
+      };
+      // The row changes its color over time, so the final color counts.
+      void style.backgroundColor;
+      await Promise.all(row.getAnimations().map((animation) => animation.finished));
+      expect([style.backgroundColor, style.outlineStyle]).to.deep.equal([system('Canvas'), 'solid']);
+      expect(style.backgroundColor).to.not.equal(system('Highlight'));
     } finally {
       await setForcedColors('none');
     }

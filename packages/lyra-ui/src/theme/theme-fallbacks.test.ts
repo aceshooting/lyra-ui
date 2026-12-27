@@ -11,6 +11,7 @@ import {
   setLyraStyle,
   startLyraStyle,
 } from './theme.js';
+import { LyraEvent, LyraStyleChangeEvent, LyraStyleFallbackEvent } from '../event-classes.js';
 
 const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
 type Slot = Record<symbol, unknown>;
@@ -96,6 +97,27 @@ describe('startup style fallbacks', () => {
       expect(changes).to.deep.equal([['surface']]);
     } finally {
       window.removeEventListener('lr-style-change', listener as EventListener);
+    }
+  });
+
+  it('dispatches events that their published classes recognise', async () => {
+    const seen: Event[] = [];
+    const listener = (event: Event): void => { seen.push(event); };
+    window.addEventListener('lr-style-change', listener);
+    window.addEventListener('lr-style-fallback', listener);
+    try {
+      setLyraStyle({ density: 'touch' });
+      install([['density', 'touch']], false);
+      await retryLyraStyle();
+      const [change, fallback] = seen;
+      expect(seen.length).to.equal(2);
+      expect(change instanceof LyraStyleChangeEvent && change.detail.style.density).to.equal('touch');
+      expect(fallback instanceof LyraStyleFallbackEvent && fallback.detail.axis).to.equal('density');
+      expect(change instanceof LyraEvent).to.equal(true);
+      expect(change instanceof LyraStyleFallbackEvent).to.equal(false);
+    } finally {
+      window.removeEventListener('lr-style-change', listener);
+      window.removeEventListener('lr-style-fallback', listener);
     }
   });
 

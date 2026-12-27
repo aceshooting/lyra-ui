@@ -64,3 +64,22 @@ export const OverText: Story = {
     </div>
   `,
 };
+
+/** `itemsTruncated` tells the page that a limit left out highlights or rectangles. */
+export const TooManyRectangles: Story = {
+  render: () => html`
+    <figure style="position:relative; width:320px; margin:0;">
+      <div style="width:320px; height:200px; background:var(--lr-color-surface-raised);"></div>
+      <lr-highlight-layer without-interaction></lr-highlight-layer>
+    </figure>
+    <p role="status"></p>
+  `,
+  play: ({ canvasElement }) => {
+    const layer = canvasElement.querySelector('lr-highlight-layer')!;
+    layer.items = [{
+      id: 'matches',
+      rects: Array.from({ length: 1_200 }, (_, index) => ({ x: (index % 40) * 2.5, y: Math.floor(index / 40) * 3.3, width: 2, height: 2 })),
+    }];
+    canvasElement.querySelector('p')!.textContent = layer.itemsTruncated ? 'Not all highlights are shown.' : '';
+  },
+};

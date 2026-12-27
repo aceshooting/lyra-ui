@@ -13,6 +13,7 @@ import {
 import { composedContains } from '../../../internal/composed-tree.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
@@ -49,7 +50,7 @@ export class DateInputPopupManager {
   private placedTopLayer?: boolean;
   private placedDirection?: 'ltr' | 'rtl';
   private notifyPopupSettlement = false;
-  private requestingOpen = false;
+  private readonly preflight = new ModalOpenRequest();
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private forcingClose = false;
   private restorePopupFocusOnClose = false;
@@ -75,14 +76,15 @@ export class DateInputPopupManager {
   changeOpen(next: boolean, notify: boolean, restoreFocus = false): Promise<void> {
     const old = this.hooks.getOpen();
     const opening = next && !this.host.readonly && !this.hooks.isDisabled();
+    const requesting = this.preflight.coalesce(opening);
     if (
       notify &&
       this.transitionCompletion?.opening === opening &&
-      (opening === old || this.requestingOpen)
+      (opening === old || requesting)
     ) {
       return this.transitionCompletion.promise;
     }
-    if (opening === old || (notify && this.requestingOpen)) {
+    if (opening === old || (notify && requesting)) {
       if (next !== old) this.host.toggleAttribute('open', old);
       return Promise.resolve();
     }
@@ -92,7 +94,7 @@ export class DateInputPopupManager {
     const settled = new Promise<void>((resolve) => { finish = resolve; });
     this.transitionCompletion = { opening, promise: settled };
     if (live && notify) {
-      this.requestingOpen = true;
+      this.preflight.begin(opening);
       try {
         const request = opening
           ? this.hooks.emitShowHide('lr-show', true)
@@ -101,6 +103,7 @@ export class DateInputPopupManager {
         if (
           !this.host.isConnected ||
           this.hooks.getOpen() !== old ||
+          this.preflight.superseded(opening) ||
           (opening ? blocked || request.defaultPrevented : !blocked && request.defaultPrevented)
         ) {
           this.host.toggleAttribute('open', this.hooks.getOpen());
@@ -109,7 +112,7 @@ export class DateInputPopupManager {
           return settled;
         }
       } finally {
-        this.requestingOpen = false;
+        this.preflight.finish();
       }
     }
     // Only an accepted reversal supersedes the earlier direction's waiters.

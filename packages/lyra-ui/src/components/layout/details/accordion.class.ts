@@ -664,13 +664,14 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   #handleOwnedItemTransition = (
     item: LyraAccordionItem,
     expanded: boolean,
-    source: AccordionItemTransitionSource
+    source: AccordionItemTransitionSource,
+    superseded?: () => boolean
   ): boolean => {
     if (!this.#isLiveMember(item) || item.disabled) return false;
     if (!expanded && source === 'user' && this.mode === 'single') return false;
 
     if (expanded) {
-      if (!this.#emitToggleVeto(item, false) || !this.#isLiveMember(item) || item.disabled) return false;
+      if (!this.#emitToggleVeto(item, false) || superseded?.() || !this.#isLiveMember(item) || item.disabled) return false;
       return this.mode === 'multiple' || this.#collapseSiblings(item);
     }
     return this.#emitToggleVeto(item, true) && this.#isLiveMember(item) &&

@@ -490,6 +490,7 @@ test('current shared chart tooltip ownership preserves all historical sites as e
   const context = await readCurrentCompatibilityContext();
   const inventory = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/component-inventory.json', import.meta.url), 'utf8'));
   const ledger = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/lyra-renames.json', import.meta.url), 'utf8'));
+  const { exportDeprecations } = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/component-metadata.json', import.meta.url), 'utf8'));
   const cases = createMemberMigrationCases(context, ledger);
   assert.equal(cases.length, 390);
   const shared = cases.filter(item => item.key.name === '--lr-chart-tooltip-text');
@@ -497,7 +498,9 @@ test('current shared chart tooltip ownership preserves all historical sites as e
     'lr-bar-chart', 'lr-box-plot', 'lr-bubble-chart', 'lr-chart', 'lr-doughnut-chart',
     'lr-histogram', 'lr-line-chart', 'lr-pie-chart', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-scatter-chart',
   ]);
-  const contract = buildMigrationContract(inventory, { renameLedger: ledger, lyraVersion: context.packageVersion, compatibilityContext: context });
+  const contract = buildMigrationContract(inventory, {
+    renameLedger: ledger, exportDeprecations, lyraVersion: context.packageVersion, compatibilityContext: context,
+  });
   for (const item of shared) {
     assert.equal(item.automatic, false, item.id);
     assert.equal(item.sharedTargetReview, true, item.id);
@@ -540,11 +543,14 @@ test('current shared chunk event ownership preserves exact manual decisions and 
   const context = await readCurrentCompatibilityContext();
   const inventory = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/component-inventory.json', import.meta.url), 'utf8'));
   const ledger = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/lyra-renames.json', import.meta.url), 'utf8'));
+  const { exportDeprecations } = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/component-metadata.json', import.meta.url), 'utf8'));
   const cases = createMemberMigrationCases(context, ledger);
   assert.equal(cases.length, 390);
   const shared = cases.filter(item => item.key.kind === 'event' && item.key.name === 'lr-expand' && item.rule?.to === 'lr-toggle');
   assert.deepEqual(shared.map(item => item.key.tag).sort(), ['lr-chunk-inspector', 'lr-entity-dossier', 'lr-memory-panel', 'lr-provenance-panel']);
-  const contract = buildMigrationContract(inventory, { renameLedger: ledger, lyraVersion: context.packageVersion, compatibilityContext: context });
+  const contract = buildMigrationContract(inventory, {
+    renameLedger: ledger, exportDeprecations, lyraVersion: context.packageVersion, compatibilityContext: context,
+  });
   for (const item of shared) {
     assert.equal(item.automatic, false, item.id);
     assert.equal(item.sharedTargetReview, true, item.id);

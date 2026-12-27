@@ -292,7 +292,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && this.canOpen;
-    if (normalized === this._open) return;
+    if (normalized === this._open) {
+      if (this.hasUpdated) this.disclosure.keep(normalized);
+      return;
+    }
     // Before the first render this is initial markup state, not a transition.
     if (!this.hasUpdated) {
       this.setOpen(normalized);
@@ -518,8 +521,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     isInsideLightDismissBoundary: (path) => this.isInsideLightDismissBoundary(path),
     syncTriggerA11y: () => this.syncTriggerA11y(),
     onExternalTriggerKeyDown: (event) => this.onTriggerKeyDown(event),
-    show: () => this.show(),
-    hide: (options) => this.hide(options),
+    show: () => (this.disclosure.requesting ? Promise.resolve() : this.show()),
+    hide: (options) => (this.disclosure.requesting ? Promise.resolve() : this.hide(options)),
   });
 
   override attributeChangedCallback(
@@ -949,6 +952,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.peers.syncMembership();
     this.syncInteractionTrigger();
     if (this.open) {
+      this.disclosure.keep(true);
       this.updatePopoverRestoreFocusTarget();
       this.positionPopup();
       return;
@@ -1187,7 +1191,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         this.callReturnFocusTo = returnFocusTo;
         this.updatePopoverRestoreFocusTarget();
       }
-      return Promise.resolve();
+      return this.disclosure.show();
     }
     if (!returnFocusTo) return this.disclosure.show(() => !this.peers.closePeers());
     const previous = this.callReturnFocusTo;
