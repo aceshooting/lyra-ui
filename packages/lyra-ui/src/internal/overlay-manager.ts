@@ -1,7 +1,11 @@
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal, isPageHelperRegion } from './native-modal-context.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
-import type { DeferredFocusReturnPass } from './deferred-focus-return.js';
+import {
+  scheduleDeferredFocusReturn,
+  type DeferredFocusReturnPass,
+  type DeferredFocusReturnRequest,
+} from './deferred-focus-return.js';
 import type { RenderedStateController } from './rendered-state.js';
 import { acquireScrollLock } from './scroll-lock.js';
 import {
@@ -601,6 +605,17 @@ function inertOutsideAllowedPaths(
   }
 }
 
+/** The stack calls this on its own copy of the options, so a caller may reuse and change its object. */
+function onFocusReturn(this: OverlayActivationOptions, landed: boolean): void {
+  const pass = this.deferredReturn?.();
+  if (!pass) return;
+  scheduleDeferredFocusReturn({
+    ...pass,
+    host: this.host as DeferredFocusReturnRequest['host'],
+    landedIsFallback: pass.landedIsFallback ?? landed,
+  });
+}
+
 /**
  * Adds an overlay to the document stack. Modal entries load inerting, rendered-state tracking, and
  * optional scroll locking; `modal: false` retains the historical API while using the lean adapter.
@@ -612,7 +627,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     !options.suspendWhenUnrendered &&
     !options.lockScroll
   ) {
-    return activateNonmodalOverlay(options);
+    return activateNonmodalOverlay({ ...options, onFocusReturn });
   }
 
   const modal = options.modal !== false;
@@ -623,6 +638,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   let { scrollbarWidth } = options;
   const coreHandle = activateOverlayStack({
     ...options,
+    onFocusReturn,
     initiallySuspended: options.suspendWhenUnrendered === true,
     modal,
     trapFocus: options.trapFocus !== false,

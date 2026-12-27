@@ -10,9 +10,7 @@ import {
   recordClosedOverlayTargets,
   recordOpenerSurroundings,
   registerOverlayOpenerHooks,
-  scheduleDeferredFocusReturn,
   targetNearRemoved,
-  type DeferredFocusReturnPass,
 } from './deferred-focus-return.js';
 import {
   collectComposedAutofocusElements,
@@ -32,8 +30,6 @@ const STACK_PROPERTY = '--lr-overlay-stack-index';
 const STACK_BASE_PROPERTY = '--lr-overlay-stack-base';
 const STACK_BASE = 1000;
 const STACK_STEP = 2;
-
-type DeferredHost = Parameters<typeof scheduleDeferredFocusReturn>[0]['host'];
 
 type OverlayResourceRelease = () => void;
 
@@ -80,10 +76,10 @@ export interface OverlayStackActivationOptions {
   onDeactivate?: () => void;
   /** The popup does not consume an outside press (a tooltip): the overlay below still reacts to it. */
   passesPress?: boolean;
-  /** Resolved right after the synchronous focus return of a deactivation that restores focus: the
-   *  deferred pass for a target the host only re-shows afterward, or `undefined` to skip it. Any
-   *  pass still pending for the host is abandoned by every activation and deactivation. */
-  deferredReturn?: () => DeferredFocusReturnPass | undefined;
+  /** Runs right after the synchronous focus return of a deactivation that restores focus, unless
+   *  focus was left where the user had moved it. `landed` tells whether anything took the focus. A
+   *  deferred pass scheduled here is abandoned by every later activation and deactivation. */
+  onFocusReturn?: (landed: boolean) => void;
 }
 
 interface OverlayEntry {
@@ -970,19 +966,9 @@ function deactivateEntry(
   deferResourceRelease = false,
 ): (() => void) | undefined {
   if (!entry.active) return undefined;
-  const host = entry.options.host;
-  cancelDeferredFocusReturn(host);
+  cancelDeferredFocusReturn(entry.options.host);
   const { release, outcome } = deactivateActiveEntry(entry, restoreFocus, deferResourceRelease);
-  if (restoreFocus && outcome !== 'preserved') {
-    const pass = entry.options.deferredReturn?.();
-    if (pass) {
-      scheduleDeferredFocusReturn({
-        ...pass,
-        host: host as DeferredHost,
-        landedIsFallback: pass.landedIsFallback ?? (outcome === 'moved' || outcome === 'fallback'),
-      });
-    }
-  }
+  if (restoreFocus && outcome !== 'preserved') entry.options.onFocusReturn?.(outcome !== 'none');
   return release;
 }
 
