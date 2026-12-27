@@ -50,3 +50,4 @@
 - `lr-popover`, `lr-dropdown`, `lr-tooltip` and `lr-context-menu`: setting `disabled` in a listener of `lr-show` keeps them closed, and in a listener of `lr-hide` they close even when the event is cancelled. `lr-hide` is not cancelable while they are disabled.
 - `lr-popover` and `lr-tooltip`: `showAt()` and `show({ returnFocusTo })` in a listener of `lr-show` set where the opening appears and where focus returns.
 - `lr-time-input` and `lr-date-input`: a listener of `lr-show` that moves the field to another document ends the opening.
+- `lr-chat-viewport`: adding a message to a long transcript no longer checks every earlier message again.

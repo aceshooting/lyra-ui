@@ -48,4 +48,5 @@
 - `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.
 - `lr-icon` and `lr-image-viewer`: the error page of a failed request is no longer downloaded.
 - `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
+- `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
 - `lr-pdf-viewer` and `lr-pptx-viewer`: a page or slide change by the reader or the application is no longer undone by an older anchor jump or search that finishes later.

@@ -345,6 +345,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (this.listenedVirtualList) this.scheduleGrowthTick();
     else this.onContentMutations(records);
   });
+  private readonly slotMutationObserver = new OwnedMutationObserver(this, records => {
+    if (records.some((record) => record.target.parentNode === this)) this.sawOtherChange = true;
+  });
   private readonly announcements = new AnnouncementSinkController(this);
   private announcementGeneration = 0;
 
@@ -395,6 +398,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   /** Flattened message list, rebuilt only after a slotchange / update / public read invalidates it. */
   private messageElementsCache: HTMLElement[] | null = null;
+  /** Whether the last flattened list held more than one message, so an addition keeps the mode. */
+  private hasSeveralMessages = false;
+  /** What the mutation observers have seen since the last slotchange: added messages, which they
+   *  have handled, or a removal or a changed slot, which only a look at every message can follow. */
+  private sawAddition = false;
+  private sawOtherChange = false;
 
   private get messageElements(): HTMLElement[] {
     return (this.messageElementsCache ??= this.collectMessageElements());
@@ -413,14 +422,17 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
           : [element],
       );
     }
-    return elements.filter(
+    const messages = elements.filter(
       (element) => !element.hasAttribute('data-lr-chat-viewport-unread-boundary'),
     ) as HTMLElement[];
+    this.hasSeveralMessages = messages.length > 1;
+    return messages;
   }
 
   private get virtualListEl(): LyraVirtualList | null {
-    const [only, ...rest] = this.messageElements;
-    return only && rest.length === 0 && 'scrollToIndex' in only && 'scrollContainer' in only
+    const messages = this.messageElements;
+    const only = messages[0];
+    return only && messages.length === 1 && 'scrollToIndex' in only && 'scrollContainer' in only
       ? (only as unknown as LyraVirtualList)
       : null;
   }
@@ -1109,8 +1121,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (e.composedPath()[0] === this.listenedVirtualList) this.onScroll();
   };
 
-  private onSlotChange = (): void => {
+  private onSlotChange = (event: Event): void => {
     this.messageElementsCache = null;
+    if (this.onlyAddedMessages(event)) return;
     this.announceNewProjectedNodes();
     const wasVirtual = this.armedMode === 'virtual';
     this.armObservers();
@@ -1119,6 +1132,18 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // actually flipped, so an ordinary slotchange stays as cheap as before.
     if ((this.armedMode === 'virtual') !== wasVirtual) this.requestUpdate();
   };
+
+  /** Whether this slotchange only reports children that the mutation observer, which runs first, has
+   *  handled. Checking every message again would make a growing transcript cost more per message. */
+  private onlyAddedMessages(event: Event): boolean {
+    const slot = this.contentSlot;
+    // The event of a forwarded slot has that slot as its target.
+    const only = event.target === slot && this.armedMode === 'slotted' && this.hasSeveralMessages &&
+      this.sawAddition && !this.sawOtherChange;
+    this.sawAddition = false;
+    this.sawOtherChange = false;
+    return only;
+  }
 
   private scheduleGrowthTick(): void {
     if (this.growthFrame.pending) return;
@@ -1182,9 +1207,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.scheduleGrowthTick();
     }
     const sink = this.announcementSink;
-    if (!sink) return;
+    const slot = this.contentSlot;
     for (const record of records) {
-      for (const node of record.addedNodes) {
+      if (record.removedNodes?.length) this.sawOtherChange = true;
+      for (const node of record.addedNodes ?? []) {
+        if (slot && node.nodeType === Node.ELEMENT_NODE && (node as Element).assignedSlot === slot) {
+          this.sawAddition = true;
+          if (!sink && !isUnreadBoundaryNode(node)) this.knownProjectedNodes.add(node);
+        }
+        if (!sink) continue;
         if (this.knownProjectedNodes.has(node) || isUnreadBoundaryNode(node)) {
           continue;
         }
@@ -1375,6 +1406,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     } else {
       const content = this.contentEl;
       if (content) this.contentResizeObserver.observe(content);
+      this.slotMutationObserver.observe(this, { subtree: true, attributeFilter: ['slot'] });
       this.contentMutationObserver.observe(this, { childList: true });
     }
     const scrollEl = this.scrollEl;
@@ -1390,6 +1422,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.scrollResizeObserver.clear();
     this.contentResizeObserver.clear();
     this.contentMutationObserver.clear();
+    this.slotMutationObserver.clear();
     if (this.landed) this.landing = false;
     this.setReadingAnchor(undefined);
     this.followedHeight = undefined;

@@ -944,6 +944,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
     const ownerWin = this.ownerDocument.defaultView;
     const detector = await createNativeBarcodeDetector(formats, ownerWin);
+    // Moved to another window meanwhile: the next scan needs a detector of that window.
+    if (this.ownerDocument.defaultView !== ownerWin) return detector;
     this.cachedDetector = detector;
     this.cachedDetectorKey = key;
     return detector;

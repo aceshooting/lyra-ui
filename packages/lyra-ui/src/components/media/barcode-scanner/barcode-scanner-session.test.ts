@@ -199,6 +199,51 @@ describe('lr-barcode-scanner camera sessions', () => {
     expect((decoded as Element | undefined)?.localName).to.equal('img');
   });
 
+  it('does not keep a detector of the window it left', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other window"></iframe>`);
+    const used: string[] = [];
+    let release = (): void => {};
+    const install = (view: object, name: string, supported: () => Promise<string[]>): (() => void) => {
+      const own = Object.getOwnPropertyDescriptor(view, 'BarcodeDetector');
+      class Detector {
+        static getSupportedFormats = supported;
+        async detect(): Promise<unknown[]> { used.push(name); return []; }
+      }
+      Object.defineProperty(view, 'BarcodeDetector', { configurable: true, value: Detector });
+      return () => { if (own) Object.defineProperty(view, 'BarcodeDetector', own); else Reflect.deleteProperty(view, 'BarcodeDetector'); };
+    };
+    const undo = [
+      install(window, 'old', () => new Promise((resolve) => { release = () => resolve(['qr_code']); })),
+      install(frame.contentWindow!, 'new', async () => ['qr_code']),
+    ];
+    const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+    try {
+      el.formats = ['qr_code'];
+      const first = el.scanImage(document.createElement('canvas'));
+      frame.contentDocument!.body.append(el);
+      release();
+      await first;
+      used.length = 0;
+      await el.scanImage(document.createElement('canvas'));
+      expect(used).to.deep.equal(['new']);
+    } finally {
+      el.remove();
+      for (const restoreDetector of undo) restoreDetector();
+    }
+  });
+
+  it('starts once it has a window when it was started without one', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    const parent = el.parentElement!;
+    document.implementation.createHTMLDocument('').body.append(el);
+    expect(await el.start()).to.equal(false);
+    expect([el.active, el.paused, el.state, cameras.requests.length]).to.deep.equal([true, false, 'idle', 0]);
+    parent.append(el);
+    await waitUntil(() => el.state === 'scanning', 'the session starts in the new window');
+    el.stop();
+  });
+
   it('keeps a name for its region when the label is blank', async () => {
     const el = await mount();
     el.label = '  ';
