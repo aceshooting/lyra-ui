@@ -138,6 +138,12 @@ const mapWorkerAssetPlugin = {
     context.type = 'text/javascript';
     context.body = readFileSync(join(dirname(workerEntry), match[1]), 'utf8');
   },
+  // The worker's modules import each other by relative URL, which the browser resolves itself. The served path does
+  // not exist on disk, so the Node lookup of each import always failed, and the server repeated it for every map:
+  // under load the worker then took over ten seconds to start.
+  resolveImport({ source, context }) {
+    if (context.path.startsWith('/__lyra-map-worker__/') && /^\.\.?\//.test(source)) return source;
+  },
 };
 
 const mouseButtons = new Set(['left', 'middle', 'right']);

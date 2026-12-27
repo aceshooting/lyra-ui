@@ -194,6 +194,18 @@ function inspectConfig(options) {
   return JSON.parse(result.stdout);
 }
 
+test('serves the map worker graph without a Node lookup for its relative imports', () => {
+  const plugin = createWebTestRunnerConfig().plugins.find((candidate) => candidate.name === 'lyra-map-worker-assets');
+  const worker = { path: '/__lyra-map-worker__/worker.mjs' };
+  plugin.serve(worker);
+  assert.equal(worker.status, 200);
+  const source = /["'](\.\/modules\/[^"']+)["']/.exec(worker.body)?.[1];
+  assert.ok(source, 'the worker imports its modules by relative URL');
+  assert.equal(plugin.resolveImport({ source, context: worker }), source);
+  assert.equal(plugin.resolveImport({ source: 'bare-package', context: worker }), undefined);
+  assert.equal(plugin.resolveImport({ source, context: { path: '/src/lyra.ts' } }), undefined);
+});
+
 test('caps coverage browser sessions without changing ordinary test concurrency', () => {
   assert.deepEqual(inspectConfig({ coverage: true }), {
     coverage: true,
