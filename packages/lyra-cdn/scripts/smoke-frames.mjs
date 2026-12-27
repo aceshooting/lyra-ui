@@ -15,6 +15,14 @@ const page = (attributes, body = '') => `<!doctype html><title>Page</title><body
 const pages = {
   '/page.html': [page(`integrity="${integrity}" crossorigin="anonymous"`)],
   '/nonce.html': [page('nonce="abc"'), "script-src 'nonce-abc' 'strict-dynamic'"],
+  '/plain.html': [page('')],
+  '/malformed.html': ['<!doctype html><title>Page</title><body><script data-lyra-loader data-lyra-autoload="false" src="http://[::invalid"></script></body>'],
+  '/frame.xhtml': ['<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Frame</title></head><body></body></html>', undefined, 'application/xhtml+xml'],
+  '/frame.svg': ['<svg xmlns="http://www.w3.org/2000/svg"></svg>', undefined, 'image/svg+xml'],
+  '/strict.xhtml': ['<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Frame</title></head><body></body></html>', "script-src 'none'", 'application/xhtml+xml'],
+  '/sandboxed.html': ['<!doctype html><title>Frame</title><body></body>', 'sandbox allow-same-origin'],
+  '/outer.html': ['<!doctype html><title>Outer</title><body><iframe src="/blank.html"></iframe></body>'],
+  '/slow.html': ['<!doctype html><title>Frame</title><body><img alt="" src="/never.png"></body>'],
   '/blank.html': ['<!doctype html><title>Frame</title><body></body>'],
   '/strict.html': ['<!doctype html><title>Frame</title><body></body>', "script-src 'none'"],
   '/manual.html': ['<!doctype html><title>Frame</title><body><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import * as loader from "/lyra-ui.loader.js"; window.loader = loader;</script></body>'],
@@ -23,9 +31,11 @@ const pages = {
 };
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
+  // An image that stays pending keeps its page from completing.
+  if (path === '/never.png') return;
   if (pages[path]) {
-    const [body, policy] = pages[path];
-    response.writeHead(200, { 'content-type': 'text/html', ...(policy ? { 'content-security-policy': policy } : {}) }).end(body);
+    const [body, policy, type = 'text/html'] = pages[path];
+    response.writeHead(200, { 'content-type': type, ...(policy ? { 'content-security-policy': policy } : {}) }).end(body);
     return;
   }
   const file = normalize(join(root, path));
@@ -35,6 +45,7 @@ const server = createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, resolve));
 const origin = `http://localhost:${server.address().port}`;
+const otherOrigin = `http://127.0.0.1:${server.address().port}`;
 const engine = process.env.LYRA_CDN_BROWSER ?? 'chromium';
 const browser = await playwright[engine].launch();
 try {
@@ -286,6 +297,32 @@ try {
     };
   });
   assert.deepEqual(late, { lateShadowRoot: true, rejectedStart: true, events: 1 }, `${engine}: late elements in a frame with a watch of its own`);
+  for (const stoppedFirst of ['page', 'frame']) {
+    const counts = await peers.tab.evaluate(async (stops) => {
+      const frame = await window.frameOf({ src: '/manual.html' });
+      const doc = frame.contentDocument;
+      const loaders = { page: await import('/lyra-ui.loader.js'), frame: frame.contentWindow.loader };
+      const loaded = [];
+      doc.addEventListener('lr-autoload-loaded', (event) => loaded.push(event.detail.tag));
+      await loaders.page.start(doc, { events: true });
+      await loaders.frame.start(doc, { events: true });
+      const count = async (tag, expected) => {
+        window.add(frame, tag);
+        const found = () => loaded.filter((entry) => entry === tag).length;
+        for (let turn = 0; turn < 300 && found() < expected; turn++) await new Promise((resolve) => setTimeout(resolve, 50));
+        // wait-reason: one event too many would arrive now.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return found();
+      };
+      const both = await count('lr-badge', 2);
+      loaders[stops].stop();
+      const one = await count('lr-card', 1);
+      loaders[stops === 'page' ? 'frame' : 'page'].stop();
+      frame.remove();
+      return { both, one };
+    }, stoppedFirst);
+    assert.deepEqual(counts, { both: 2, one: 1 }, `${engine}: each watch with events reports a tag, ${stoppedFirst} stops first`);
+  }
   const automatic = await peers.tab.evaluate(async () => {
     const { start, stop } = await import('/lyra-ui.loader.js');
     const frame = await window.frameOf({ src: '/own-none.html' });
@@ -309,6 +346,128 @@ try {
   });
   assert.equal(inherited, true, 'the script carries the nonce of the page');
   assert.deepEqual(nonce.failures, []);
+
+  const lives = await open('/page.html');
+  await lives.tab.evaluate(() => { window.soon = (promise) => Promise.race([window.message(promise), new Promise((resolve) => setTimeout(resolve, 8000, 'pending'))]); });
+  const moved = await lives.tab.evaluate(async (other) => {
+    const { discover, start, stop } = await import('/lyra-ui.loader.js');
+    const answers = [];
+    for (const method of [discover, start]) for (const wait of [0, 20, 100, 300]) {
+      const frame = await window.frameOf({ src: '/blank.html' });
+      window.add(frame, 'lr-button', 'lr-gen-devtools');
+      const doc = frame.contentDocument;
+      const landed = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+      const answer = window.soon(method(doc));
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      frame.src = `${other}/blank.html`;
+      // A scan that is quicker than the navigation finds its elements.
+      answers.push((await answer).startsWith('resolved [') ? 'resolved' : await answer);
+      await landed;
+      stop();
+      answers.push(await window.soon(discover(doc)));
+      frame.remove();
+    }
+    return answers;
+  }, otherOrigin);
+  assert.deepEqual(moved, Array.from({ length: 8 }, () => ['resolved', 'resolved []']).flat(), `${engine}: a frame that shows another origin ends its scan`);
+
+  const removedBefore = await lives.tab.evaluate(async () => {
+    const { discover, start, stop } = await import('/lyra-ui.loader.js');
+    const answers = [];
+    for (const method of [discover, start]) {
+      const frame = await window.frameOf({ src: '/blank.html' });
+      window.add(frame, 'lr-button', 'lr-gen-devtools');
+      const doc = frame.contentDocument;
+      frame.remove();
+      answers.push(await window.soon(method(doc)));
+      stop();
+    }
+    return answers;
+  });
+  assert.deepEqual(removedBefore, ['resolved []', 'resolved []'], `${engine}: the document of a removed frame has nothing to load`);
+
+  const foreign = await lives.tab.evaluate(async (other) => {
+    const { discover, start, stop } = await import('/lyra-ui.loader.js');
+    const frame = await window.frameOf({ src: `${other}/blank.html` });
+    const observed = [];
+    const Native = window.MutationObserver;
+    window.MutationObserver = class extends Native {
+      observe(target, options) { observed.push(target.nodeName); return super.observe(target, options); }
+    };
+    try {
+      const answers = [frame.contentDocument, await start(frame.contentDocument), await discover(frame.contentDocument)];
+      return { answers, observed };
+    } finally {
+      stop();
+      window.MutationObserver = Native;
+      frame.remove();
+    }
+  }, otherOrigin);
+  assert.deepEqual(foreign, { answers: [null, [], []], observed: [] }, `${engine}: a frame of another origin leaves the page alone`);
+
+  const quick = await lives.tab.evaluate(async () => {
+    const { discover, start, stop } = await import('/lyra-ui.loader.js');
+    const timed = async (doc) => {
+      const from = performance.now();
+      const text = await window.message(discover(doc));
+      return { text, quick: performance.now() - from < 3000 };
+    };
+    const outer = await window.frameOf({ src: '/outer.html', sandbox: 'allow-same-origin' });
+    const header = await window.frameOf({ src: '/sandboxed.html' });
+    const slow = document.createElement('iframe');
+    slow.src = '/slow.html';
+    document.body.append(slow);
+    while (slow.contentWindow.location.pathname !== '/slow.html' || slow.contentDocument.readyState !== 'interactive') await new Promise((resolve) => setTimeout(resolve, 5));
+    const from = performance.now();
+    const answer = start(slow.contentDocument);
+    stop();
+    const stopped = { found: await answer, quick: performance.now() - from < 1000 };
+    // wait-reason: a load that goes on would install the loader after the frame is given five seconds.
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    stopped.left = Object.getOwnPropertySymbols(slow.contentWindow).filter((key) => key.description?.includes('lyra-cdn')).length;
+    slow.remove();
+    return { nested: await timed(outer.contentDocument.querySelector('iframe').contentDocument), header: await timed(header.contentDocument), stopped };
+  });
+  for (const name of ['nested', 'header']) {
+    assert.match(quick[name].text, /sandbox/, `${engine}: ${name} sandbox`);
+    assert.equal(quick[name].quick, true, `${engine}: ${name} sandbox is reported at once`);
+  }
+  assert.deepEqual(quick.stopped, { found: [], quick: true, left: 0 }, `${engine}: stop() ends a start() that waits for its frame`);
+  assert.deepEqual(lives.failures, []);
+
+  const formats = await open('/plain.html');
+  for (const src of ['/frame.xhtml', '/frame.svg']) {
+    const result = await formats.tab.evaluate(async (address) => {
+      const { discover, start, stop } = await import('/lyra-ui.loader.js');
+      const frame = await window.frameOf({ src: address });
+      const doc = frame.contentDocument;
+      const put = (tag) => (doc.body ?? doc.documentElement).appendChild(doc.createElementNS('http://www.w3.org/1999/xhtml', tag));
+      const button = put('lr-button');
+      const found = await window.message(discover(doc));
+      await start(doc);
+      const badge = put('lr-badge');
+      for (let turn = 0; turn < 200 && !badge.shadowRoot; turn++) await new Promise((resolve) => setTimeout(resolve, 50));
+      stop();
+      return { found: found.includes('lr-button'), rendered: Boolean(button.shadowRoot), late: Boolean(badge.shadowRoot), scripts: doc.querySelectorAll('script').length };
+    }, src);
+    assert.deepEqual(result, { found: true, rendered: true, late: true, scripts: 0 }, `${engine}: ${src}`);
+  }
+  const strict = await formats.tab.evaluate(async () => {
+    const { discover } = await import('/lyra-ui.loader.js');
+    const frame = await window.frameOf({ src: '/strict.xhtml' });
+    return window.message(discover(frame.contentDocument));
+  });
+  assert.match(strict, /its Content-Security-Policy refuses the script/);
+  assert.deepEqual(formats.failures, []);
+
+  const malformed = await open('/malformed.html');
+  const fallback = await malformed.tab.evaluate(async () => {
+    const { discover } = await import('/lyra-ui.loader.js');
+    const frame = await window.frameOf({ src: '/blank.html' });
+    window.add(frame, 'lr-button');
+    return window.message(discover(frame.contentDocument));
+  });
+  assert.match(fallback, /^resolved \[.*"lr-button"/, `${engine}: a loader tag with a malformed address`);
   console.log(`lyra-cdn frame scans passed in ${engine}.`);
 } finally {
   await browser.close();

@@ -347,6 +347,8 @@ async function defineTag(
   if (existing) return existing;
 
   const optionalPeers = optionalPeersFor(tag);
+  const ownerDocument = ownerDocumentFor(context.root);
+  const inWindow = Boolean(ownerDocument?.defaultView);
   const pending = (async () => {
     emit(context, 'lr-autoload-preload', {
       tag,
@@ -360,6 +362,8 @@ async function defineTag(
         loadDefinitionChildren(tag, context),
       ]);
       if (!context.active) return;
+      // The frame was removed while the modules loaded: Chromium would never settle `whenDefined()`.
+      if (inWindow && !ownerDocument?.defaultView) return;
       defineChildren(registry, children);
       if (!registry.get(tag)) registry.define(tag, constructor);
       await registry.whenDefined(tag);
@@ -624,7 +628,7 @@ function prepareDiscoveryBatch(
       if (!tag) continue;
       const integration = integrationFor?.(tag);
       if (!AUTOLOADER_TAG_SET.has(tag)) {
-        if (integration && registryForRoot(element) === globalRegistry) {
+        if (integration && globalRegistry && registryForRoot(element) === globalRegistry) {
           definedElements.push({
             element,
             depth: elementDepths.get(element)!,

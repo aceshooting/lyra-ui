@@ -34,6 +34,8 @@ const FRAME_SCAN_HASH = '#lyra-frame-scan';
 /** Where each window keeps the functions of its own copy of this module. */
 const WINDOW_API = Symbol.for('@aceshooting/lyra-cdn/loader');
 const FRAME_POLL_MS = 50;
+const FRAME_PROBE_POLLS = 10;
+const FRAME_ERROR_MS = 1000;
 const FRAME_READY_MS = 5000;
 const FRAME_LOAD_MS = 30_000;
 
@@ -77,8 +79,33 @@ const delay = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, m
 /** True for the document of a frame or another window; a document without a window is scanned here. */
 const inOtherWindow = (doc) => typeof window !== 'undefined' && Boolean(doc?.defaultView) && doc.defaultView !== window;
 
+/** The loader functions of the window of `doc`, which may show a page of another origin meanwhile. */
+function apiOf(doc) {
+  try {
+    return doc.defaultView?.[WINDOW_API];
+  } catch {
+    return undefined;
+  }
+}
+
 /** True once the frame was removed, or shows another document. */
-const isGone = (doc) => doc.defaultView?.document !== doc;
+function isGone(doc) {
+  try {
+    return doc.defaultView?.document !== doc;
+  } catch {
+    // Firefox keeps the window, which now belongs to another origin.
+    return true;
+  }
+}
+
+/**
+ * After a failed load: true when `doc` goes away now. A frame that starts to navigate cancels its
+ * loads a moment before it shows the next page. Ends early once `isKnown()`.
+ */
+async function leaves(doc, isKnown = () => false) {
+  for (const end = Date.now() + FRAME_ERROR_MS; !isKnown() && !isGone(doc) && Date.now() < end;) await delay(FRAME_POLL_MS);
+  return isGone(doc);
+}
 
 /**
  * The result of `scan`, which runs in the window of `doc`, or undefined once that document goes away:
@@ -93,7 +120,7 @@ async function whilePresent(doc, scan) {
     const result = await Promise.race([scan(), gone]);
     return isGone(doc) ? undefined : result;
   } catch (error) {
-    if (isGone(doc)) return undefined;
+    if (await leaves(doc)) return undefined;
     throw error;
   } finally {
     settled = true;
@@ -103,68 +130,122 @@ async function whilePresent(doc, scan) {
 /**
  * The functions of the loader inside the window of `doc`. A browser may refuse an element whose class
  * comes from another window, so that window runs its own copy: the one it already has, or this same
- * script appended to it. Resolves to undefined when the document goes away meanwhile.
+ * script appended to it. Resolves to undefined when the document goes away meanwhile, or when every
+ * caller has given up before the script is added.
  */
-function loaderOf(doc) {
+function loaderOf(doc, isCancelled = () => false) {
   let pending = pendingFrames.get(doc);
   if (!pending) {
-    pending = loadInto(doc).finally(() => pendingFrames.delete(doc));
+    const callers = [];
+    pending = { callers, loaded: loadInto(doc, () => callers.every((cancelled) => cancelled())).finally(() => pendingFrames.delete(doc)) };
     pendingFrames.set(doc, pending);
   }
-  return pending;
+  pending.callers.push(isCancelled);
+  return pending.loaded;
 }
 
-async function loadInto(doc) {
-  const api = () => doc.defaultView?.[WINDOW_API];
-  // The frame may load the library itself; its own copy is used then.
-  for (const end = Date.now() + FRAME_READY_MS; !isGone(doc) && !api() && doc.readyState !== 'complete' && Date.now() < end;) await delay(FRAME_POLL_MS);
-  if (isGone(doc)) return undefined;
-  if (api()) return api();
-
+/** The address, integrity and nonce to load this same file with, taken from the loader's own tag. */
+function ownSource() {
   const own = ownScript();
-  const sameFile = Boolean(own?.src) && fileName(new URL(own.src, document.baseURI)) === fileName(new URL(import.meta.url));
-  const src = sameFile ? new URL(own.src, document.baseURI).href : import.meta.url;
+  let url;
+  try {
+    url = own?.src ? new URL(own.src, document.baseURI) : undefined;
+  } catch {
+    // A tag marked as the loader's may still have a malformed address.
+  }
+  const sameFile = url !== undefined && fileName(url) === fileName(new URL(import.meta.url));
+  return { own, src: sameFile ? url.href : import.meta.url, integrity: sameFile ? own.integrity : '' };
+}
+
+/**
+ * Which scripts `doc` runs: 'module', 'classic' (WebKit runs no module script in a document that is
+ * not HTML) or 'none' (a sandbox). A script with an empty address loads nothing, and fires `error`
+ * exactly where scripts of its kind run.
+ */
+async function scriptSupport(doc, append) {
+  let modules = false;
+  let classic = false;
+  const probes = [
+    append((script) => { script.type = 'module'; script.src = ''; }, () => { modules = true; }),
+    append((script) => { script.src = ''; }, () => { classic = true; }),
+  ];
+  // Both answers come at once; a document that runs scripts but no modules gives only the second.
+  for (let turn = 0; turn < FRAME_PROBE_POLLS && !modules && !isGone(doc); turn++) await delay(FRAME_POLL_MS);
+  for (const probe of probes) probe.remove();
+  if (modules) return 'module';
+  return classic ? 'classic' : 'none';
+}
+
+async function loadInto(doc, isCancelled) {
+  // `loaderOf()` adds its caller first.
+  await undefined;
+  // The frame may load the library itself; its own copy is used then.
+  for (const end = Date.now() + FRAME_READY_MS; !isCancelled() && !isGone(doc) && !apiOf(doc) && doc.readyState !== 'complete' && Date.now() < end;) await delay(FRAME_POLL_MS);
+  if (isCancelled() || isGone(doc)) return undefined;
+  if (apiOf(doc)) return apiOf(doc);
+
+  const { own, src, integrity } = ownSource();
   const failure = (reason, cause) => new Error(`[lr-loader] Unable to load ${src} in the frame: ${reason}`, { cause });
-  const sandbox = doc.defaultView.frameElement?.getAttribute('sandbox');
-  if (typeof sandbox === 'string' && !/(?:^|\s)allow-scripts(?:\s|$)/i.test(sandbox)) throw failure('its sandbox attribute does not allow scripts.');
+  const append = (prepare, onError) => {
+    const script = doc.createElementNS('http://www.w3.org/1999/xhtml', 'script');
+    script.addEventListener('error', onError);
+    try {
+      prepare(script);
+    } catch (error) {
+      throw failure('the frame does not accept the script address (Trusted Types).', error);
+    }
+    (doc.head ?? doc.documentElement ?? doc).append(script);
+    return script;
+  };
+
+  const support = await scriptSupport(doc, append);
+  if (isCancelled() || isGone(doc)) return undefined;
+  if (apiOf(doc)) return apiOf(doc);
+  if (support === 'none') throw failure('its sandbox attribute does not allow scripts. The sandbox may also come from an outer frame or from its Content-Security-Policy.');
+  if (support === 'classic' && integrity) throw failure('this browser runs no module scripts in a document that is not HTML, so it cannot check the integrity of the file.');
 
   let outcome;
   let refused = false;
   const onViolation = (event) => { refused ||= String(event.effectiveDirective || event.violatedDirective || '').startsWith('script-src'); };
   doc.addEventListener('securitypolicyviolation', onViolation);
-  const script = doc.createElementNS('http://www.w3.org/1999/xhtml', 'script');
+  let script;
   try {
-    script.addEventListener('load', () => { outcome = 'load'; });
-    script.addEventListener('error', () => { outcome = 'error'; });
-    script.setAttribute(FRAME_SCAN, '');
-    script.type = 'module';
-    if (own?.crossOrigin != null) script.crossOrigin = own.crossOrigin;
-    if (own?.nonce) script.nonce = own.nonce;
-    if (sameFile && own.integrity) script.integrity = own.integrity;
-    try {
-      script.src = src.replace(/#.*$/, '') + FRAME_SCAN_HASH;
-    } catch (error) {
-      throw failure('the frame does not accept the script address (Trusted Types).', error);
-    }
-    (doc.head ?? doc.documentElement ?? doc).append(script);
-    // A document that goes away fires no event, so it is checked as well.
-    for (const end = Date.now() + FRAME_LOAD_MS; !outcome && !isGone(doc) && Date.now() < end;) await delay(FRAME_POLL_MS);
+    const address = src.replace(/#.*$/, '') + FRAME_SCAN_HASH;
+    script = append((element) => {
+      element.addEventListener('load', () => { outcome = 'load'; });
+      element.setAttribute(FRAME_SCAN, '');
+      if (own?.nonce) element.nonce = own.nonce;
+      if (support === 'classic') {
+        element.textContent = `{ const script = document.currentScript; import(${JSON.stringify(address)}).then(() => script.dispatchEvent(new Event('load')), () => script.dispatchEvent(new Event('error'))); }`;
+        return;
+      }
+      element.type = 'module';
+      if (own?.crossOrigin != null) element.crossOrigin = own.crossOrigin;
+      if (integrity) element.integrity = integrity;
+      element.src = address;
+    }, () => { outcome = 'error'; });
+    // A document that goes away fires no event, and neither does a refused inline script.
+    const ended = () => outcome !== undefined || isGone(doc) || (support === 'classic' && refused);
+    for (const end = Date.now() + FRAME_LOAD_MS; !ended() && Date.now() < end;) await delay(FRAME_POLL_MS);
+    // The report of a refused script may follow the error event too.
+    if (outcome === 'error') await leaves(doc, () => refused);
     if (isGone(doc)) return undefined;
-    if (api()) return api();
-    // The report of a refused script may follow the error event.
-    if (outcome === 'error' && !refused) await delay(FRAME_POLL_MS);
+    if (apiOf(doc)) return apiOf(doc);
     if (refused) throw failure('its Content-Security-Policy refuses the script. Allow the address or the nonce of the page in script-src.');
     throw failure(outcome ? 'the file did not load or did not run.' : 'it did not answer in time.');
   } finally {
-    script.remove();
+    script?.remove();
     doc.removeEventListener('securitypolicyviolation', onViolation);
   }
 }
 
-/** The document a scan of `root` belongs to, which may be the one of a frame; the page's own without a root. */
+/**
+ * The document a scan of `root` belongs to, which may be the one of a frame; the page's own without a
+ * root. `null`, the `contentDocument` of a frame of another origin, has none.
+ */
 function documentOf(root) {
-  if (root?.nodeType === 9) return root;
-  return root?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
+  if (root === undefined) return typeof document === 'undefined' ? undefined : document;
+  return root?.nodeType === 9 ? root : root?.ownerDocument ?? undefined;
 }
 
 /**
@@ -352,7 +433,7 @@ function run() {
 }
 
 // A copy that a page loaded into this frame only for its scans does not start by itself.
-const frameScanOnly = typeof document !== 'undefined' && document.querySelector(`script[${FRAME_SCAN}]`) !== null && !ownScript();
+const frameScanOnly = import.meta.url.endsWith(FRAME_SCAN_HASH) || typeof document !== 'undefined' && document.querySelector(`script[${FRAME_SCAN}]`) !== null && !ownScript();
 if (typeof document !== 'undefined' && !frameScanOnly) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
   else run();
@@ -394,11 +475,19 @@ export async function start(root, options) {
   stop();
   const script = ownScript();
   const doc = documentOf(root);
+  if (!doc) return [];
   const scan = resolveScanOptions(script, options);
   if (inOtherWindow(doc)) {
-    const generation = runGeneration;
-    const frame = await loaderOf(doc);
-    if (!frame || generation !== runGeneration) return [];
+    let stopped = false;
+    const ended = new Promise((resolve) => { watchedFrame = { stop() { stopped = true; resolve(); } }; });
+    const starting = watchedFrame;
+    let frame;
+    try {
+      frame = await Promise.race([loaderOf(doc, () => stopped), ended]);
+    } finally {
+      if (watchedFrame === starting) watchedFrame = undefined;
+    }
+    if (!frame || stopped) return [];
     const watching = frame.watch(root, scan);
     watchedFrame = watching;
     const discovered = await whilePresent(doc, () => watching.found);
@@ -420,6 +509,7 @@ export async function start(root, options) {
 export async function discover(root, options) {
   const script = ownScript();
   const doc = documentOf(root);
+  if (!doc) return [];
   const scan = resolveScanOptions(script, options);
   if (inOtherWindow(doc)) {
     const frame = await loaderOf(doc);

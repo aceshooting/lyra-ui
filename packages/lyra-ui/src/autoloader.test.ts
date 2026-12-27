@@ -411,6 +411,23 @@ describe('autoloader', () => {
     expect(await scan({ optionalPeers: 'all' })).to.deep.equal(['lr-first', 'lr-second', 'lr-third']);
   });
 
+  for (const method of ['discover', 'start'] as const) for (const moment of ['before the scan', 'while a module loads'] as const) {
+    it(`${method}() ends without a definition when its frame is removed ${moment}`, async () => {
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Removed"></iframe>`);
+      const doc = frame.contentDocument!;
+      const registry = frame.contentWindow!.customElements;
+      doc.body.append(doc.createElement('lr-badge'));
+      if (moment === 'before the scan') frame.remove();
+      else doc.addEventListener('lr-autoload-preload', () => frame.remove());
+      const scan = method === 'discover' ? discover(doc, { events: true }) : start(doc, { events: true });
+      // wait-reason: only a scan that never ends reaches this limit.
+      const answer = await Promise.race([scan, aTimeout(3000).then(() => 'pending')]);
+      stop();
+      expect(answer).to.deep.equal([]);
+      expect(registry.get('lr-badge') === undefined).to.equal(true);
+    });
+  }
+
   it('runs an independent watch beside the one of the page, each with its own peers and end', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Two watches"></iframe>`);
     const doc = frame.contentDocument!;

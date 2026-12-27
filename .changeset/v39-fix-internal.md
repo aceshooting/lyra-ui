@@ -23,7 +23,7 @@ Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `
 
 In a scoped registry, a data tree, an unknown or created option, default dashboard cells and toasts now use the elements of the scope. Before, `<lr-tree>` failed there with a `data` array. A scoped hierarchy source and a scoped searchable picker no longer register `<lr-virtual-list>` or `<lr-combobox>` for the page.
 
-The autoloader, `allDefined()` and `diagnoseLyraHydration()` ignore SVG and MathML elements with the name of a component. The events of the autoloader are instances of `LyraEvent` and of their event classes, such as `LyraAutoloadLoadedEvent`.
+The autoloader, `allDefined()` and `diagnoseLyraHydration()` ignore SVG and MathML elements with the name of a component. `discover()` and `start()` of the autoloader give an empty list for the document of a removed frame; in Chromium they never finished. The events of the autoloader are instances of `LyraEvent` and of their event classes, such as `LyraAutoloadLoadedEvent`.
 
 Published components no longer carry the selector code of their forced-colors rules or the development warnings of deprecated names. The first load of `lr-button`, `lr-input`, `lr-select` and `lr-combobox` is 0.5 to 0.7 KB smaller (gzip).
 

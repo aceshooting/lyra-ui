@@ -73,9 +73,13 @@ They share the loader's chunks, so a page still has one Lit and one element regi
   this file keeps its one copy. The call fails with a message when the frame's
   `Content-Security-Policy` or `sandbox` refuses the script, and resolves to an empty list when the
   frame is removed or navigates. `stop()` in the page ends only the watch that the page started; a
-  watch that the frame runs itself continues, and each of the two uses its own options. Give
-  elements in a frame objects of that frame: `<lr-gen-view>` accepts only plain JSON of its own
-  window, so pass `frame.contentWindow.JSON.parse(JSON.stringify(value))`.
+  watch that the frame runs itself continues, and each of the two uses its own options. When both
+  watch with `events: true`, the frame's document gets each loading event twice, once from each
+  watch. WebKit runs no module scripts in an XHTML or SVG frame and cannot check `integrity` there,
+  so with that attribute the call fails with a message. `null`, the `contentDocument` of a frame of
+  another origin, gives an empty list. Give elements in a frame objects of that frame:
+  `<lr-gen-view>` accepts only plain JSON of its own window, so pass
+  `frame.contentWindow.JSON.parse(JSON.stringify(value))`.
 - `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak
   markers. The default is 2000; a blank or invalid value keeps it.
 - `data-lyra-loader`: marks the loader's own tag. The loader finds its tag by URL, also when the

@@ -124,6 +124,16 @@ describe('registryForRoot', () => {
     expect(registryForRoot(el)).to.equal(undefined);
   });
 
+  it('ignores the registry that the document of a removed frame keeps', async () => {
+    const frame = (await fixture(html`<iframe title="Removed"></iframe>`)) as HTMLIFrameElement;
+    const removed = frame.contentDocument!;
+    const el = removed.body.appendChild(removed.createElement('div'));
+    expect(registryForRoot(el) === frame.contentWindow!.customElements).to.equal(true);
+    frame.remove();
+    expect(registryForRoot(el) === undefined).to.equal(true);
+    expect(registryForRoot(removed) === undefined).to.equal(true);
+  });
+
   it('prefers an element own scoped registry over its containing root registry', async () => {
     const el = (await fixture(html`<div></div>`)) as HTMLElement;
     const directRegistry = {} as unknown as CustomElementRegistry;
