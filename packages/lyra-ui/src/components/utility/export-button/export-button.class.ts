@@ -1139,7 +1139,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   /** Activates the native trigger button. */
   override click(): void {
-    if (deferClick(this)) return;
+    if (this.loading || deferClick(this)) return;
     this.triggerEl?.click();
   }
 

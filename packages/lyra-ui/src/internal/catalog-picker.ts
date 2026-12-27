@@ -1,3 +1,4 @@
+import type { ReactiveControllerHost } from 'lit';
 import { deepActiveElementIn } from './active-element.js';
 import { setNativeRangeText } from './native-text-control.js';
 import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
@@ -151,7 +152,7 @@ interface CatalogPickerChangeDetail {
 /** The popup lifecycle a catalog picker reports: two requests and their settled outcomes. */
 export type CatalogPickerPopupEvent = 'lr-show' | 'lr-hide' | PopupLifecycleEvent;
 
-interface CatalogPickerHost extends HTMLElement {
+interface CatalogPickerHost extends HTMLElement, ReactiveControllerHost {
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly effectiveDisabled: boolean;
   readonly updateComplete: Promise<boolean>;

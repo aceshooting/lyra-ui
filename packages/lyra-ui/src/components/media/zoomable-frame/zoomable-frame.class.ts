@@ -422,8 +422,8 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   /** Activate the internal iframe only while interaction is enabled. */
   override click(): void {
-    if (deferClick(this)) return;
-    if (this.isConnected && !this.withoutInteraction && !this.iframe?.inert) this.iframe?.click();
+    if (this.withoutInteraction || deferClick(this)) return;
+    if (this.isConnected && !this.iframe?.inert) this.iframe?.click();
   }
 
   // Bound to focusin/focusout rather than focus/blur. Firefox does not dispatch focus/blur on an

@@ -83,6 +83,122 @@ describe('click() before the first render', () => {
     }
   }
 
+  /** Runs `act` on a new `tag` inside `box`, and counts the calls that get past `deferClick()`. */
+  async function replays(tag: string, box: HTMLElement, act: (el: any) => void): Promise<number> {
+    const el = create(tag) as any;
+    let dispatched = 0;
+    // Each of these forwards to the control in its shadow root or focuses it.
+    for (const type of ['click', 'focusin']) el.addEventListener(type, () => { dispatched += 1; });
+    box.append(el);
+    expect(el.hasUpdated, 'acts before the first render').to.equal(false);
+    act(el);
+    await settled(el);
+    await nextFrame();
+    el.shadowRoot?.activeElement?.blur?.();
+    return dispatched;
+  }
+
+  for (const [name, expected, act] of [
+    ['is removed and inserted again', 0, (button, box) => { button.click(); button.remove(); box.append(button); }],
+    ['is clicked again after its return', 1, (button, box) => { button.click(); button.click(); button.remove(); box.append(button); button.click(); }],
+    ['moves to another parent', 0, (button, box) => { button.click(); box.appendChild(document.createElement('p')).append(button); }],
+    ['returns twice', 1, (button, box) => { for (let turn = 0; turn < 3; turn += 1) { button.remove(); box.append(button); button.click(); } }],
+  ] as [string, number, (button: HTMLElement, box: HTMLElement) => void][]) {
+    it(`counts only the calls of the current connection when an lr-button ${name}`, async () => {
+      const box = await fixture<HTMLElement>(html`<div></div>`);
+      expect(await replays('lr-button', box, (button) => act(button, box))).to.equal(expected);
+    });
+  }
+
+  it('drops the remaining calls when a listener moves the button', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    let clicks = 0;
+    await replays('lr-button', box, (button) => {
+      button.addEventListener('click', () => { clicks += 1; button.remove(); box.append(button); });
+      button.click();
+      button.click();
+    });
+    expect(clicks).to.equal(1);
+  });
+
+  for (const [tag, bar] of [
+    ['lr-time-zone-picker', 'fieldset'], ['lr-signature-pad', 'fieldset'], ['lr-graph-query-builder', 'fieldset'],
+    ['lr-export-button', 'loading'], ['lr-zoomable-frame', 'withoutInteraction'],
+  ] as const) {
+    it(`ignores a call on ${tag} that ${bar} bars, also when it ends before the first render`, async () => {
+      const box = await fixture<HTMLFieldSetElement>(html`<fieldset style="inline-size:600px"></fieldset>`);
+      let calls = 0;
+      await replays(tag, box, (el) => {
+        const target = bar === 'fieldset' ? box : el;
+        const property = bar === 'fieldset' ? 'disabled' : bar;
+        target[property] = true;
+        el.click();
+        target[property] = false;
+        // Only a replay calls it from here on.
+        const click = el.click;
+        el.click = () => { calls += 1; click.call(el); };
+      });
+      expect(calls).to.equal(0);
+    });
+  }
+
+  it('reports the error of a throwing click() and still makes the next call', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    const original = window.reportError;
+    const reported: unknown[] = [];
+    const rejected: unknown[] = [];
+    const onRejection = (event: PromiseRejectionEvent): void => { event.preventDefault(); rejected.push(event.reason); };
+    window.addEventListener('unhandledrejection', onRejection);
+    window.reportError = (error) => { reported.push(error); };
+    let calls = 0;
+    try {
+      await replays('lr-button', box, (button) => {
+        button.click();
+        button.click();
+        button.click = () => { calls += 1; if (calls === 1) throw new Error('first'); };
+      });
+    } finally {
+      window.reportError = original;
+      window.removeEventListener('unhandledrejection', onRejection);
+    }
+    expect(reported.map(String)).to.deep.equal(['Error: first']);
+    expect(rejected).to.deep.equal([]);
+    expect(calls).to.equal(2);
+  });
+
+  const group = (names: string[]): HTMLElement & { active: string } => {
+    const el = document.createElement('lr-tab-group') as HTMLElement & { active: string };
+    for (const name of names) el.append(Object.assign(document.createElement('lr-tab'), { panel: name, textContent: name }));
+    for (const name of names) el.append(Object.assign(document.createElement('lr-tab-panel'), { name, textContent: name }));
+    return el;
+  };
+  for (const [name, expected, act] of [
+    ['in a new group', 'b', (tab) => tab.click()],
+    ['that is disabled', 'a', (tab) => { (tab as HTMLElement & { disabled: boolean }).disabled = true; tab.click(); }],
+    ['whose group is removed and inserted again', 'a', (tab, box) => { const el = tab.parentElement!; tab.click(); el.remove(); box.append(el); }],
+  ] as [string, string, (tab: HTMLElement, box: HTMLElement) => void][]) {
+    it(`selects ${expected} after a call on an lr-tab ${name}`, async () => {
+      const box = await fixture<HTMLElement>(html`<div></div>`);
+      const el = group(['a', 'b']);
+      box.append(el);
+      act(el.children[1] as HTMLElement, box);
+      await settled(el as unknown as SampleComponent);
+      await nextFrame();
+      expect(el.active).to.equal(expected);
+    });
+  }
+
+  it('selects an lr-tab that is added to a rendered group and clicked at once', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    const el = group(['a']);
+    box.append(el);
+    await settled(el as unknown as SampleComponent);
+    const tab = Object.assign(document.createElement('lr-tab'), { panel: 'b', textContent: 'b' });
+    el.append(tab, Object.assign(document.createElement('lr-tab-panel'), { name: 'b' }));
+    tab.click();
+    await waitUntil(() => el.active === 'b', 'the new tab is selected');
+  });
+
   it('submits the form of an lr-button once', async () => {
     const form = await fixture<HTMLFormElement>(html`<form></form>`);
     let submits = 0;

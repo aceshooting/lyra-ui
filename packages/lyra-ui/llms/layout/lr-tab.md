@@ -21,7 +21,8 @@ Removing the `panel` or `href` attribute restores `''`.
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a
 hidden, disabled or inert tab, or a descriptor outside an upgraded group, is not focusable and is left
-alone. `blur(): void` removes focus from that button when it has it.
+alone. `blur(): void` removes focus from that button when it has it. `click(): void` selects the tab as
+a click on that button does; a call before the group has rendered takes effect once it has.
 
 **Events:** `lr-close` (no detail) — the Lyra-convention mapping of Shoelace's `sl-close`, emitted
 when the close affordance is clicked or Delete is pressed on the focused owning tab. It bubbles, is

@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { deferClick } from '../../../internal/deferred-click.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -13,6 +14,7 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 
 
 interface TabFocusOwner extends Element {
+  readonly hasUpdated: boolean;
   readonly updateComplete: Promise<boolean>;
   focusTabElement(element: Element, options?: FocusOptions): boolean;
   blurTabElement(element: Element): void;
@@ -166,6 +168,12 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
     const owner = this.owner;
     if (owner) owner.blurTabElement(this);
     else super.blur();
+  }
+
+  /** Activates the tab as a click on its rendered button does. */
+  override click(): void {
+    // The group renders the button, which a click on this element reaches through its slot.
+    if (!deferClick(this, this.owner)) super.click();
   }
 
   /** @internal Owning-group seam for the focused tab's `Delete` shortcut. */
