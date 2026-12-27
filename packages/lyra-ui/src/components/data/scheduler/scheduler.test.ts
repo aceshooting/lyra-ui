@@ -1,5 +1,5 @@
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
+import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -430,13 +430,28 @@ describe('<lr-scheduler>', () => {
   });
 });
 
-it('reads the theme scrollbar tokens on every gridded row', async () => {
+it('uses themed scrollbars but keeps the header, all-day row and body gutters aligned', async () => {
   const el = await mount();
+  const selector = '[part="day-headers"], [part="all-day-row"], [part="body"]';
+  const rows = root(el).querySelectorAll<HTMLElement>(selector);
+  expect(Array.from(rows, row => row.getAttribute('part'))).to.deep.equal(['day-headers', 'all-day-row', 'body']);
+  for (const row of rows) {
+    expect(readScrollbarWidth(row, selector)).to.equal('auto');
+    expect(getComputedStyle(row).scrollbarGutter).to.equal('stable');
+    expect(readScrollbarColor(row) ?? 'auto').to.equal('auto');
+  }
+
+  const colors = 'rgb(255, 0, 0) rgb(0, 0, 255)';
   el.style.setProperty('--lr-theme-scrollbar-width', 'thin');
   el.style.setProperty('--lr-theme-scrollbar-gutter', 'auto');
-  for (const part of ['day-headers', 'all-day-row', 'body']) {
-    const row = root(el).querySelector<HTMLElement>(`[part="${part}"]`);
-    if (row) expect(readScrollbarWidth(row, '[part="day-headers"], [part="all-day-row"], [part="body"]'), part).to.equal('thin');
+  el.style.setProperty('--lr-theme-scrollbar-color', colors);
+  for (const row of rows) {
+    const part = row.getAttribute('part')!;
+    expect(readScrollbarWidth(row, selector), part).to.equal('thin');
+    expect(getComputedStyle(row).scrollbarGutter, part).to.equal('stable');
+    const color = readScrollbarColor(row);
+    if (color === null) expect(CSS.supports('scrollbar-color', 'red blue')).to.equal(false);
+    else expect(color, part).to.equal(colors);
   }
 });
 

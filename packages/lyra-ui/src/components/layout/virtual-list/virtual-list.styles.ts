@@ -1,4 +1,5 @@
 import { css, unsafeCSS } from 'lit';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 import { tag } from '../../../internal/prefix.js';
 import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
@@ -22,12 +23,7 @@ export const styles = css`
     overflow-y: auto;
     /* A fast fling must not scroll the page behind this list at either end. */
     overscroll-behavior: contain;
-    /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
-       viewport's own previous literal ('auto') as the fallback, so a consumer who never sets the
-       --lr-theme-* input on an ancestor sees no change. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
   }
   /* An external scrollElement hands the scrollport to a consumer-owned ancestor: this element
      stops scrolling and grows to the list's whole virtual extent, so the ancestor's own scrollbar

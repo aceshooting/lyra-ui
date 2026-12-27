@@ -104,6 +104,23 @@ try {
   assert.equal(result.stylesheets, 1);
   assert.ok(result.removedBytes > 0);
   assert.doesNotMatch(await readFile(path.join(styles, 'theme.css'), 'utf8'), /published CSS comment|0px 0px/);
+
+  // Only static calls to the shared scrollbar helper should turn into declarations.
+  const internal = path.join(fixture, 'internal');
+  await mkdir(internal);
+  await writeFile(path.join(internal, 'themed-scrollbar.styles.js'),
+    'export function themedScrollbar(gutter = "auto") { return { cssText: "scrollbar-gutter:" + gutter + ";" }; }');
+  const scrollbar = path.join(styles, 'scrollbar.js');
+  const importLine = "import{css}from'lit';import{themedScrollbar}from'../internal/themed-scrollbar.styles.js';";
+  await writeFile(scrollbar, importLine + "export const styles=css`.a{${themedScrollbar()}}.b{${themedScrollbar('stable')}}`;");
+  await compactBuildCss(fixture);
+  const expanded = await readFile(scrollbar, 'utf8');
+  assert.match(expanded, /scrollbar-gutter:auto/u);
+  assert.match(expanded, /scrollbar-gutter:stable/u);
+  assert.doesNotMatch(expanded, /themedScrollbar|themed-scrollbar/u);
+  await writeFile(scrollbar, importLine + 'export const styles=gutter=>css`.c{${themedScrollbar(gutter)}}`;');
+  await compactBuildCss(fixture);
+  assert.match(await readFile(scrollbar, 'utf8'), /themedScrollbar\(gutter\)/u);
 } finally {
   await rm(fixture, { recursive: true, force: true });
 }

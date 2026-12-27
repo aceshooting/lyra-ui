@@ -11,6 +11,7 @@ import {
 } from '../../../internal/form-control.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 export const styles: CSSResultGroup = [
   formControlAppearance,
   css`  :host {
@@ -80,12 +81,7 @@ export const styles: CSSResultGroup = [
     contain-intrinsic-inline-size: var(--lr-size-20rem);
     contain-intrinsic-block-size: var(--_lr-code-editor-resolved-min-block);
     overflow: auto;
-    /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
-       scrollport's own previous literal ('auto') as the fallback, so a consumer who never sets the
-       --lr-theme-* input on an ancestor sees no change. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
     min-block-size: var(--_lr-code-editor-resolved-min-block);
     border: var(--lr-border-width-thin) solid
       var(--lr-code-editor-border, var(--_lr-form-control-border-color));

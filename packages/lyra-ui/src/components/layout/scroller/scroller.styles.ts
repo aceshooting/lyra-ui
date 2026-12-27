@@ -2,6 +2,7 @@ import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingOffsetFrom, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 
 export const styles = css`
   :host {
@@ -44,12 +45,7 @@ export const styles = css`
     overflow: auto;
     overscroll-behavior-inline: contain;
     scroll-behavior: var(--_lr-motion-scroll, smooth);
-    /* Opt-in theme-level scrollbar hooks (see internal/tokens.styles.ts) -- each reads
-       --lr-theme-scrollbar-* directly, with this viewport's own previous literal as the fallback,
-       so nothing changes for a consumer who never sets the theme input. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
   }
 
   /* Leaves room around slotted items for their focus rings on the cross axis without moving them. */

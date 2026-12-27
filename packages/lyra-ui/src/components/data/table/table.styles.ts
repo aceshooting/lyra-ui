@@ -4,6 +4,7 @@ import { css, type CSSResultGroup } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/data-state-renderer.styles.js';
 
 // Resolved where they are used and not once on the host, so a token set through ::part() counts there.
@@ -52,12 +53,7 @@ export const styles: CSSResultGroup = [css`
     border: var(--lr-table-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-table-radius, var(--lr-radius-container));
     background: ${surface};
-    /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
-       scrollport's own previous literal ('auto') as the fallback, so a consumer who never sets the
-       --lr-theme-* input on an ancestor sees no change. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
   }
   [part='row-limit'] {
     padding: var(--lr-space-s);

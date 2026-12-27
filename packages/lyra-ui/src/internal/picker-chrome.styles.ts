@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { themedScrollbar } from './themed-scrollbar.styles.js';
 import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
 import { iconCentring } from './icon-centring.styles.js';
 import {
@@ -141,8 +142,6 @@ export const pickerLoadRetryStyles = css`
 export const pickerPopupScrollbarStyles = css`
   [part='tree'],
   [part='list-viewport'] {
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
   }
 `;

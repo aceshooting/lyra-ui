@@ -1,4 +1,5 @@
 import { activeFill, disclosureChevron, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.styles.js';
@@ -182,13 +183,7 @@ export const styles = css`
     block-size: 100%;
     max-block-size: var(--lr-code-block-max-height, none);
     overflow: auto;
-    /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
-       scrollport's own previous literal ('auto') as the fallback, so a consumer who never sets the
-       --lr-theme-* input on an ancestor sees no change. Shared with lr-code-block-core, which
-       reuses this stylesheet. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
   }
   [part='body']:focus-visible {
     /* Negative (inward) so the ring isn't clipped by this element's own

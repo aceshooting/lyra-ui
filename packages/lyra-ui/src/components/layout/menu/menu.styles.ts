@@ -1,4 +1,5 @@
 import { css, type CSSResultGroup } from 'lit';
+import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
 import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
@@ -148,11 +149,7 @@ export const styles: CSSResultGroup = [css`
     );
     overflow-x: hidden;
     overflow-y: auto;
-    /* Opt-in theme-level scrollbar hooks, read directly with this list's previous 'auto' as the
-       fallback, so nothing changes until an ancestor or :root sets the --lr-theme-* input. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
     /* Density hooks read only through var() fallbacks, so a theme wrapper or the menu itself can
        retune them; unset they are the spacing this list always used. */
     gap: var(--lr-menu-gap, 0);

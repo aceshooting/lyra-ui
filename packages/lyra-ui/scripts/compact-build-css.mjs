@@ -216,6 +216,7 @@ export const PURE_STYLE_HELPERS = new Set([
   'hoverFillTowardText',
   'hoverTint',
   'nativeSelectOption',
+  'themedScrollbar',
   'webkitSearchInputReset',
 ]);
 const PURE_ARRAY_METHODS = new Set(['filter', 'join', 'map']);
@@ -371,20 +372,24 @@ function literalValue(node) {
   return result;
 }
 
-/**
- * Writes the text of each forced-colors helper call with literal arguments into the template that
- * interpolates it, so a browser does not load the selector parser behind those helpers. A call
- * outside a template becomes a template of its own; a call with any other argument stays.
- */
 export function expandForcedColors(source, helpers, filename = 'module.js') {
-  if (!source.includes('forced-colors.styles.js')) return source;
+  return expandStyleCalls(source, helpers, filename, 'forced-colors.styles.js', FORCED_COLORS_HELPER);
+}
+
+/**
+ * Write calls with literal arguments into the interpolating template. This keeps small
+ * declaration groups out of the runtime and avoids shipping the forced-color selector parser.
+ * Outside a template a static call becomes a template of its own. Dynamic arguments stay.
+ */
+function expandStyleCalls(source, helpers, filename, moduleName, allowed) {
+  if (!source.includes(moduleName)) return source;
   const program = parseCssModule(source, filename);
   const { imports } = moduleBindings(program);
   const declaration = program.body.find((node) =>
-    node.type === 'ImportDeclaration' && node.source.value.endsWith('/forced-colors.styles.js'));
+    node.type === 'ImportDeclaration' && node.source.value.endsWith('/' + moduleName));
   if (!declaration) return source;
   const names = new Set(declaration.specifiers
-    .filter(({ local, imported }) => imported?.name === local.name && FORCED_COLORS_HELPER.test(local.name))
+    .filter(({ local, imported }) => imported?.name === local.name && allowed.test(local.name))
     .map(({ local }) => local.name));
   const expandable = (node) => {
     if (node?.type !== 'CallExpression' || node.callee.type !== 'Identifier' || !names.has(node.callee.name)) return undefined;
@@ -541,11 +546,17 @@ export async function compactBuildCss(directory) {
   const helperFile = path.join(directory, FORCED_COLORS_MODULE);
   const forcedColors = existsSync(helperFile) ? await import(pathToFileURL(helperFile).href) : undefined;
 
+  const scrollbarFile = path.join(directory, 'internal/themed-scrollbar.styles.js');
+  const scrollbars = existsSync(scrollbarFile) ? await import(pathToFileURL(scrollbarFile).href) : undefined;
+
   await mapLimit(modules, COMPACT_CONCURRENCY, async (file) => {
     const source = await readFile(file, 'utf8');
     if (!/css/iu.test(source) && !source.includes('Object.freeze')) return;
     const relative = path.relative(directory, file);
-    const expanded = forcedColors ? expandForcedColors(source, forcedColors, relative) : source;
+    let expanded = forcedColors ? expandForcedColors(source, forcedColors, relative) : source;
+    if (scrollbars && expanded.includes('themedScrollbar')) {
+      expanded = expandStyleCalls(expanded, scrollbars, relative, 'themed-scrollbar.styles.js', /^themedScrollbar$/u);
+    }
     const result = compactCssModule(expanded, relative);
     templates += result.templates;
     minifiedTemplates += result.minifiedTemplates;

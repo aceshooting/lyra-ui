@@ -1,4 +1,5 @@
 import { css, type CSSResultGroup } from 'lit';
+import { themedScrollbar } from './themed-scrollbar.styles.js';
 import { forcedColorsPart } from './forced-colors.styles.js';
 import { disabledControl } from './interactive-control.styles.js';
 import { glassSurfaceFor } from './glass-surface.styles.js';
@@ -58,9 +59,7 @@ const listboxPopupChrome = css`
     );
     overflow-y: auto;
     overflow-x: hidden;
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
+    ${themedScrollbar()}
     inline-size: max-content;
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurface}
