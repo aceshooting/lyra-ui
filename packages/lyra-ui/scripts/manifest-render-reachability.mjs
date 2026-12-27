@@ -109,6 +109,7 @@ function unshadowedReferences(program) {
   const cached = moduleReferenceCache.get(program);
   if (cached) return cached;
   const calls = new Set();
+  const memberCalls = [];
   const tables = new WeakSet();
   const visit = (node, shadowed) => {
     if (!node || typeof node !== "object") return;
@@ -124,6 +125,8 @@ function unshadowedReferences(program) {
     const inner = scope && scope.size > 0 ? [...shadowed, scope] : shadowed;
     if (node.type === "CallExpression" && node.callee?.type === "Identifier" &&
       !inner.some(names => names.has(node.callee.name))) calls.add(node.callee.name);
+    const member = node.type === "CallExpression" ? memberPath(node.callee) : undefined;
+    if (member && !inner.some(names => names.has(member.name))) memberCalls.push(member);
     if (node.type === "ForOfStatement" && node.right.type === "Identifier" &&
       !inner.some(names => names.has(node.right.name))) tables.add(node.right);
     for (const [key, value] of Object.entries(node)) {
@@ -133,7 +136,7 @@ function unshadowedReferences(program) {
     }
   };
   visit(program, []);
-  const references = { calls, tables };
+  const references = { calls, memberCalls, tables };
   moduleReferenceCache.set(program, references);
   return references;
 }
@@ -299,65 +302,184 @@ function siblingProgram(modulePath, sources) {
 
 const moduleExportName = (node) => node?.name ?? node?.value;
 
-/** The module and name behind an import binding of `program`. */
-function importedBinding(modulePath, program, localName, sources) {
+/** Name of an object or member key that is known without running code. */
+function literalKey(key, computed) {
+  if (!computed) return key.type === "PrivateIdentifier" ? undefined : String(moduleExportName(key));
+  return key.type === "Literal" && typeof key.value === "string" ? key.value : undefined;
+}
+
+/** `a.b['c']` as root identifier and path. An unknown key ends the path; its expression is in `computed`. */
+function memberPath(node) {
+  const keys = [];
+  const computed = [];
+  let current = unwrapExpr(node);
+  while (current?.type === "MemberExpression") {
+    const key = literalKey(current.property, current.computed);
+    if (key === undefined && current.computed) computed.push(current.property);
+    keys.unshift(key);
+    current = unwrapExpr(current.object);
+  }
+  if (current?.type !== "Identifier") return undefined;
+  const unknown = keys.indexOf(undefined);
+  return { name: current.name, path: unknown < 0 ? keys : keys.slice(0, unknown), computed };
+}
+
+/** Every name that a pattern binds, with the path of its value inside the destructured value. */
+function patternPaths(pattern, path = []) {
+  if (pattern?.type === "Identifier") return [{ name: pattern.name, path }];
+  if (pattern?.type === "AssignmentPattern") return patternPaths(pattern.left, path);
+  if (pattern?.type !== "ObjectPattern") return [...patternNames(pattern, new Set())].map(name => ({ name, path }));
+  return pattern.properties.flatMap(item => {
+    if (item.type === "RestElement") return patternPaths(item.argument, path);
+    const key = literalKey(item.key, item.computed);
+    return key === undefined
+      ? [...patternNames(item.value, new Set())].map(name => ({ name, path }))
+      : patternPaths(item.value, [...path, key]);
+  });
+}
+
+/** The module and name behind an import binding of `program`; `name` is undefined for a namespace. */
+function importedBinding(modulePath, program, localName, kind, sources) {
   for (const statement of program.body) {
     if (statement.type !== "ImportDeclaration") continue;
-    const specifier = statement.specifiers.find(item => item.type === "ImportSpecifier" && item.local.name === localName);
-    if (!specifier) continue;
+    const specifier = statement.specifiers.find(item => item.local.name === localName);
+    if (!specifier || kind === "value" && isTypeOnly(statement, specifier)) continue;
     const target = resolveSibling(modulePath, statement.source.value, sources);
-    return target && { target, name: moduleExportName(specifier.imported) };
+    return target && { target, name: specifierName(specifier) };
   }
   return undefined;
 }
 
-/** Top-level declaration node of `name`: a function, a class, a type alias or a variable's initializer. */
-function topLevelDeclaration(program, name) {
+const isTypeOnly = (statement, specifier) =>
+  [statement.importKind, statement.exportKind, specifier.importKind, specifier.exportKind].includes("type");
+
+function specifierName(specifier) {
+  if (specifier.type === "ImportNamespaceSpecifier") return undefined;
+  return specifier.type === "ImportDefaultSpecifier" ? "default" : moduleExportName(specifier.imported);
+}
+
+/** Types and values have separate names, and an overload signature is not the function. */
+function declares(declaration, kind) {
+  if (!declaration || declaration.type === "TSDeclareFunction") return false;
+  return ["TSTypeAliasDeclaration", "TSInterfaceDeclaration"].includes(declaration.type) === (kind === "type");
+}
+
+/** Top-level type or value `name`: its declaration or initializer, and the path of the value inside it. */
+function topLevelDeclaration(program, name, kind) {
   for (const statement of program.body) {
-    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-    if (declaration?.type === "VariableDeclaration") {
-      const variable = declaration.declarations.find(item => item.id.type === "Identifier" && item.id.name === name);
-      if (variable) return variable.init ?? undefined;
-    } else if (declaration?.id?.name === name) return declaration;
+    const declaration = ["ExportNamedDeclaration", "ExportDefaultDeclaration"].includes(statement.type)
+      ? statement.declaration : statement;
+    if (!declares(declaration, kind)) continue;
+    if (declaration.type === "VariableDeclaration") {
+      for (const variable of declaration.declarations) {
+        const binding = patternPaths(variable.id).find(item => item.name === name);
+        if (binding) return { declaration: variable.init ?? undefined, path: binding.path };
+      }
+    } else if (declaration.id?.name === name) return { declaration, path: [] };
   }
   return undefined;
 }
 
-/** Follows re-exports to the module that declares `name`: `{ modulePath, program, declaration }`. */
-function resolveExportedDeclaration(modulePath, name, sources, seen = new Set()) {
+/** What `name` means at the top level of a module; see `resolveExportedDeclaration` for the result. */
+function resolveName({ modulePath, program }, name, kind, sources, seen) {
+  const local = topLevelDeclaration(program, name, kind);
+  if (local) return { modulePath, program, ...local };
+  const imported = importedBinding(modulePath, program, name, kind, sources);
+  if (!imported) return undefined;
+  return imported.name === undefined
+    ? { namespace: imported.target }
+    : resolveExportedDeclaration(imported.target, imported.name, kind, sources, seen);
+}
+
+/**
+ * Follows re-exports to the module that declares the type or value `name`:
+ * `{ modulePath, program, declaration, path }`, or `{ namespace: modulePath }`.
+ */
+function resolveExportedDeclaration(modulePath, name, kind, sources, seen = new Set()) {
   const key = `${modulePath}\0${name}`;
   if (seen.has(key)) return undefined;
   seen.add(key);
   const program = siblingProgram(modulePath, sources);
   if (!program) return undefined;
-  const follow = (specifier, imported) => {
-    const target = resolveSibling(modulePath, specifier, sources);
-    return target && resolveExportedDeclaration(target, imported, sources, seen);
-  };
+  const module = { modulePath, program };
   for (const statement of program.body) {
+    if (statement.type === "ExportDefaultDeclaration" && name === "default" && kind === "value") {
+      return { ...module, declaration: statement.declaration, path: [] };
+    }
     if (statement.type !== "ExportNamedDeclaration") continue;
     if (statement.declaration) {
+      if (!declares(statement.declaration, kind)) continue;
       const names = statement.declaration.type === "VariableDeclaration"
-        ? statement.declaration.declarations.map(item => item.id.name)
+        ? statement.declaration.declarations.flatMap(item => [...patternNames(item.id, new Set())])
         : [statement.declaration.id?.name];
-      if (names.includes(name)) return { modulePath, program, declaration: topLevelDeclaration(program, name) };
+      if (names.includes(name)) return { ...module, ...topLevelDeclaration(program, name, kind) };
       continue;
     }
     const specifier = statement.specifiers.find(item => moduleExportName(item.exported) === name);
-    if (!specifier) continue;
+    if (!specifier || kind === "value" && isTypeOnly(statement, specifier)) continue;
     const local = moduleExportName(specifier.local);
-    if (statement.source) return follow(statement.source.value, local);
-    const imported = importedBinding(modulePath, program, local, sources);
-    return imported
-      ? resolveExportedDeclaration(imported.target, imported.name, sources, seen)
-      : { modulePath, program, declaration: topLevelDeclaration(program, local) };
+    if (!statement.source) return resolveName(module, local, kind, sources, seen);
+    const target = resolveSibling(modulePath, statement.source.value, sources);
+    return target && resolveExportedDeclaration(target, local, kind, sources, seen);
   }
   for (const statement of program.body) {
-    if (statement.type !== "ExportAllDeclaration" || statement.exported) continue;
-    const found = follow(statement.source.value, name);
+    if (statement.type !== "ExportAllDeclaration") continue;
+    const named = statement.exported ? moduleExportName(statement.exported) : undefined;
+    if (named === undefined ? name === "default" : named !== name) continue;
+    const target = resolveSibling(modulePath, statement.source.value, sources);
+    if (!target) continue;
+    if (named !== undefined) return { namespace: target };
+    const found = resolveExportedDeclaration(target, name, kind, sources, seen);
     if (found) return found;
   }
   return undefined;
+}
+
+/** An object literal behind casts and `Object.freeze()`. */
+function unwrapTable(node) {
+  const current = unwrapExpr(node);
+  const callee = current?.type === "CallExpression" ? memberPath(current.callee) : undefined;
+  return callee?.name === "Object" && callee.path.join() === "freeze" ? unwrapTable(current.arguments[0]) : current;
+}
+
+/**
+ * The declarations that a member path of a resolved name can mean. A missing table entry means none;
+ * a value that is not a table is returned whole, because its members are not known.
+ */
+function followPath(found, path, sources, seen = []) {
+  if (!found) return [];
+  if (found.namespace) {
+    return path.length === 0 ? []
+      : followPath(resolveExportedDeclaration(found.namespace, path[0], "value", sources), path.slice(1), sources, seen);
+  }
+  const { modulePath, program, declaration } = found;
+  const fullPath = [...found.path ?? [], ...path];
+  const at = (node) => ({ modulePath, program, declaration: node });
+  if (fullPath.length === 0) return [at(declaration)];
+  if (seen.includes(declaration)) return [];
+  const next = [...seen, declaration];
+  const table = unwrapTable(declaration);
+  if (["Identifier", "MemberExpression"].includes(table?.type)) {
+    const member = memberPath(table);
+    if (member?.computed.length === 0) {
+      return followPath(resolveName(found, member.name, "value", sources), [...member.path, ...fullPath], sources, next);
+    }
+  }
+  if (table?.type !== "ObjectExpression") return [at(declaration)];
+  const [key, ...rest] = fullPath;
+  const results = [];
+  // The last entry of a name wins; a later spread or unknown key may replace it.
+  for (const item of table.properties.toReversed()) {
+    if (item.type === "SpreadElement") {
+      results.push(...followPath(at(item.argument), fullPath, sources, next));
+      continue;
+    }
+    const itemKey = literalKey(item.key, item.computed);
+    if (itemKey !== undefined && itemKey !== key) continue;
+    results.push(...followPath(at(item.value), rest, sources, next));
+    if (itemKey === key) break;
+  }
+  return results;
 }
 
 /** Whether running a declaration can reach a literal `import()` of the controller module. */
@@ -365,17 +487,9 @@ function reachesControllerImport({ modulePath, program, declaration }, controlle
   if (!declaration || seen.has(declaration)) return false;
   seen.add(declaration);
   let found = false;
-  const followName = (name, property) => {
-    const local = topLevelDeclaration(program, name);
-    if (local) {
-      const table = unwrapExpr(local);
-      const member = property !== undefined && table.type === "ObjectExpression" &&
-        table.properties.find(item => item.type === "Property" && !item.computed && moduleExportName(item.key) === property);
-      return reachesControllerImport({ modulePath, program, declaration: member ? member.value : local }, controllerPath, sources, seen);
-    }
-    const imported = importedBinding(modulePath, program, name, sources);
-    const target = imported && resolveExportedDeclaration(imported.target, imported.name, sources);
-    return Boolean(target) && reachesControllerImport(target, controllerPath, sources, seen);
+  const follow = (name, path) => {
+    found ||= followPath(resolveName({ modulePath, program }, name, "value", sources), path, sources)
+      .some(target => reachesControllerImport(target, controllerPath, sources, seen));
   };
   const visit = (node, shadowed) => {
     if (found || !node || typeof node !== "object") return;
@@ -391,17 +505,25 @@ function reachesControllerImport({ modulePath, program, declaration }, controlle
       for (const parameter of node.params) patternNames(parameter, scope);
       for (const item of lexicalNodes(node.body, child => child.type === "VariableDeclarator")) patternNames(item.id, scope);
       inner = [...shadowed, scope];
-    }
+    } else if (node.type === "CatchClause") inner = [...shadowed, patternNames(node.param, new Set())];
     const visible = (name) => !inner.some(names => names.has(name));
-    if (node.type === "Identifier") {
-      if (visible(node.name)) found = followName(node.name);
+    if (["Identifier", "MemberExpression"].includes(node.type)) {
+      const member = memberPath(node);
+      if (!member) {
+        visit(node.object, inner);
+        if (node.computed) visit(node.property, inner);
+        return;
+      }
+      if (visible(member.name)) follow(member.name, member.path);
+      for (const key of member.computed) visit(key, inner);
       return;
     }
-    if (node.type === "MemberExpression" && !node.computed) {
-      if (node.object.type === "Identifier") {
-        if (visible(node.object.name)) found = followName(node.object.name, node.property.name);
-      } else visit(node.object, inner);
-      return;
+    if (node.type === "VariableDeclarator" && node.id.type === "ObjectPattern") {
+      const member = memberPath(node.init);
+      if (member?.computed.length === 0) {
+        if (visible(member.name)) for (const { path } of patternPaths(node.id)) follow(member.name, [...member.path, ...path]);
+        return;
+      }
     }
     for (const [key, value] of Object.entries(node)) {
       if (["parent", "id", "params"].includes(key) || key === "key" && !node.computed) continue;
@@ -413,16 +535,24 @@ function reachesControllerImport({ modulePath, program, declaration }, controlle
   return found;
 }
 
+/** `Name` or `namespace.Name` of a type reference. */
+function typeReferenceName(node) {
+  const { typeName } = node;
+  if (typeName?.type === "Identifier") return typeName.name;
+  return typeName?.type === "TSQualifiedName" && typeName.left.type === "Identifier"
+    ? `${typeName.left.name}.${typeName.right.name}` : undefined;
+}
+
 /**
- * Local names of `typeof import(controller)` aliases that come from a sibling module of loaders. This
+ * Names of `typeof import(controller)` aliases that come from a sibling module of loaders. This
  * module must also call an export of a sibling that reaches the `import()` of the controller module.
  */
 function siblingLoaderTypeAliases(modulePath, program, controllerPath, sources) {
   const aliases = new Set();
-  const { calls } = unshadowedReferences(program);
+  const { memberCalls } = unshadowedReferences(program);
   const typeNames = new Set();
   visitAst(program, (node) => {
-    if (node.type === "TSTypeReference" && node.typeName?.type === "Identifier") typeNames.add(node.typeName.name);
+    if (node.type === "TSTypeReference") typeNames.add(typeReferenceName(node));
   });
   const called = [];
   for (const statement of program.body) {
@@ -430,22 +560,28 @@ function siblingLoaderTypeAliases(modulePath, program, controllerPath, sources) 
     const target = resolveSibling(modulePath, statement.source.value, sources);
     if (!target || target === controllerPath) continue;
     for (const specifier of statement.specifiers) {
-      if (specifier.type !== "ImportSpecifier") continue;
-      const name = moduleExportName(specifier.imported);
-      const typeOnly = statement.importKind === "type" || specifier.importKind === "type";
-      if (!typeOnly && calls.has(specifier.local.name)) called.push({ target, name });
-      if (!typeNames.has(specifier.local.name)) continue;
-      const found = resolveExportedDeclaration(target, name, sources);
-      const query = found?.declaration?.type === "TSTypeAliasDeclaration" ? found.declaration.typeAnnotation : undefined;
-      if (query?.type !== "TSTypeQuery" || query.exprName?.type !== "TSImportType") continue;
-      if (resolveSibling(found.modulePath, query.exprName.source?.value ?? "", sources) === controllerPath) aliases.add(specifier.local.name);
+      const name = specifierName(specifier);
+      const local = specifier.local.name;
+      if (!isTypeOnly(statement, specifier)) {
+        for (const call of memberCalls) {
+          if (call.name === local) called.push({ target, path: name === undefined ? call.path : [name, ...call.path] });
+        }
+      }
+      for (const typeName of typeNames) {
+        const exported = name === undefined
+          ? typeName?.startsWith(`${local}.`) && typeName.slice(local.length + 1)
+          : typeName === local && name;
+        if (!exported) continue;
+        const found = resolveExportedDeclaration(target, exported, "type", sources);
+        const query = found?.declaration?.type === "TSTypeAliasDeclaration" ? found.declaration.typeAnnotation : undefined;
+        if (query?.type !== "TSTypeQuery" || query.exprName?.type !== "TSImportType") continue;
+        if (resolveSibling(found.modulePath, query.exprName.source?.value ?? "", sources) === controllerPath) aliases.add(typeName);
+      }
     }
   }
   if (aliases.size === 0) return aliases;
-  const loads = called.some(({ target, name }) => {
-    const found = resolveExportedDeclaration(target, name, sources);
-    return Boolean(found) && reachesControllerImport(found, controllerPath, sources);
-  });
+  const loads = called.some(({ target, path }) => followPath({ namespace: target }, path, sources)
+    .some(found => reachesControllerImport(found, controllerPath, sources)));
   return loads ? aliases : new Set();
 }
 
@@ -492,8 +628,7 @@ function moduleLazyHostController(program, classes, specifier, importedName, sib
     }
     return (
       typeNode.type === "TSTypeReference" &&
-      typeNode.typeName?.type === "Identifier" &&
-      moduleTypeAliases.has(typeNode.typeName.name)
+      moduleTypeAliases.has(typeReferenceName(typeNode))
     );
   };
   const ownCall = (node) =>

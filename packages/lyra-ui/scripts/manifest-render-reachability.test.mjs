@@ -555,6 +555,76 @@ for (const [name, component, loaders] of [
   });
 }
 
+const loaderTable = "{ header: () => import('./header.js'), footer: () => import('./footer.js') }";
+const headerType = "export type HeaderModule = typeof import('./header.js');";
+const namespaceComponent = siblingLoaderComponent
+  .replace("import { cached, loadHeader, type HeaderModule }", "import * as loading")
+  .replace("mod: HeaderModule", "mod: loading.HeaderModule")
+  .replace("cached ? this.createHeader(cached) : loadHeader()", "loading.loadHeader()");
+const defaultComponent = siblingLoaderComponent
+  .replace("{ cached, loadHeader, type HeaderModule }", "loadHeader, { cached, type HeaderModule }");
+const loaderBody = (body, table = loaderTable) =>
+  `${headerType} const loaders = ${table}; export let cached; export function loadHeader() { ${body} }`;
+const importedTable = (imported, call) =>
+  `${imported} ${headerType} export let cached; export function loadHeader() { return ${call}; }`;
+const tableModule = `export const loaders = ${loaderTable}; export default loaders;`;
+
+for (const [name, loaders, component = siblingLoaderComponent, table = tableModule] of [
+  ["a literal computed entry", loaderBody("return loaders['header']();")],
+  ["a computed entry that is not known", loaderBody("return loaders[kind]();")],
+  ["a frozen table", loaderBody("return loaders.header();", `Object.freeze(${loaderTable})`)],
+  ["a nested table", loaderBody("return loaders.lazy.header();", `{ lazy: ${loaderTable} }`)],
+  ["a spread table", `const base = ${loaderTable}; ${loaderBody("return loaders.header();", "{ other: 1, ...base }")}`],
+  ["an entry destructured in the loader", loaderBody("const { header } = loaders; return header();")],
+  ["a catch parameter with another name", loaderBody("try { return loaders.header(); } catch (error) { report(error); }")],
+  ["an imported table", importedTable("import { loaders } from './table.js';", "loaders.header()")],
+  ["a default import of a table", importedTable("import table from './table.js';", "table.header()")],
+  ["a namespace import of a table", importedTable("import * as tables from './table.js';", "tables.loaders.header()")],
+  ["a namespace re-export of a table", importedTable("import { tables } from './index.js';", "tables.loaders.header()")],
+  ["a value and a type with one name", `const HeaderModule = 1; ${headerType} export let cached;
+    type loadHeader = () => Promise<HeaderModule>; export function loadHeader() { return import('./header.js'); }`],
+  ["an overloaded loader", `${headerType} export let cached; export function loadHeader(): Promise<HeaderModule>;
+    export function loadHeader(force?: boolean) { return import('./header.js'); }`],
+  ["a destructured export", `${headerType} const loaders = ${loaderTable}; export let cached; export const { header: loadHeader } = loaders;`],
+  ["a namespace import in the component", loaderBody("return loaders.header();"), namespaceComponent],
+  ["a default function", `${headerType} export let cached; export default function () { return import('./header.js'); }`, defaultComponent],
+  ["a default name", `${loaderBody("return loaders.header();")} export default loadHeader;`, defaultComponent],
+  ["a table called by the component", `${headerType} export let cached; export const loadHeader = ${loaderTable};`,
+    siblingLoaderComponent.replace("loadHeader().then", "loadHeader.header().then")],
+]) {
+  test(`render reachability follows a sibling loader through ${name}`, () => {
+    const sources = moduleLazySources(component).set("src/loaders.ts", loaders).set("src/table.ts", table)
+      .set("src/index.ts", "export * as tables from './table.js';");
+    assert.match(renderSurfaceFor("src/example.ts", sources), /'module-lazy-owned'/);
+  });
+}
+
+for (const [name, loaders, component = siblingLoaderComponent] of [
+  ["a missing entry", loaderBody("return loaders.missing();")],
+  ["another literal computed entry", loaderBody("return loaders['footer']();")],
+  ["another entry of a frozen table", loaderBody("return loaders.footer();", `Object.freeze(${loaderTable})`)],
+  ["another entry of a nested table", loaderBody("return loaders.lazy.footer();", `{ lazy: ${loaderTable} }`)],
+  ["another entry of a spread table", `const base = ${loaderTable}; ${loaderBody("return loaders.footer();", "{ ...base }")}`],
+  ["an entry that a later one replaces", loaderBody("return loaders.header();", `{ ...${loaderTable}, header: () => import('./footer.js') }`)],
+  ["another entry destructured in the loader", loaderBody("const { footer } = loaders; return footer();")],
+  ["another entry of an imported table", importedTable("import { loaders } from './table.js';", "loaders.footer()")],
+  ["another entry of a default import", importedTable("import table from './table.js';", "table.footer()")],
+  ["another entry of a namespace import", importedTable("import * as tables from './table.js';", "tables.loaders.footer()")],
+  ["another destructured export", `${headerType} const loaders = ${loaderTable}; export let cached; export const { footer: loadHeader } = loaders;`],
+  ["a shadowing catch parameter", loaderBody("try { return later(); } catch (loaders) { return loaders.header(); }")],
+  ["a type-only import of the table", importedTable("import type { loaders } from './table.js';", "loaders.header()")],
+  ["a table that refers to itself", loaderBody("return loaders.header();", "{ ...loaders }")],
+  ["another export of a namespace import", `${loaderBody("return loaders.footer();")} export const other = loaders.header;`, namespaceComponent],
+  ["a shadowed namespace import", loaderBody("return loaders.header();"), namespaceComponent.replace("ensure()", "ensure(loading)")],
+  ["another entry called by the component", `${headerType} export let cached; export const loadHeader = ${loaderTable};`,
+    siblingLoaderComponent.replace("loadHeader().then", "loadHeader.footer().then")],
+]) {
+  test(`render reachability rejects a sibling loader with ${name}`, () => {
+    const sources = moduleLazySources(component).set("src/loaders.ts", loaders).set("src/table.ts", tableModule);
+    assert.doesNotMatch(renderSurfaceFor("src/example.ts", sources), /'module-lazy-owned'/);
+  });
+}
+
 for (const [name, component] of [
   ["missing annotation", moduleLazyControllerComponent.replace("// @renderController HeaderController", "")],
   ["wrong dynamic import", moduleLazyControllerComponent.replace("import('./header.js')", "import('./other.js')")],
