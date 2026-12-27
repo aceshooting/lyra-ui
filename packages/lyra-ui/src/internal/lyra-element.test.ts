@@ -914,6 +914,41 @@ it("emit() preserves an inert owner document creator realm and exact event optio
 
 customElements.define(tag("demo-after-update"), DemoAfterUpdate);
 
+it('supports subclass initializers and the first requestUpdate during Lit construction', async () => {
+  class WithMessages extends LyraElement {}
+  WithMessages.addInitializer(el => {
+    (el as WithMessages).strings = { close: 'Schließen' };
+  });
+  customElements.define(tag('initial-messages'), WithMessages);
+  const initialized = new WithMessages();
+  expect(initialized.strings.close).to.equal('Schließen');
+  expect(new Proxy(initialized, {}).strings.close).to.equal('Schließen');
+  expect(LyraElement.prototype.strings).to.deep.equal({});
+
+  let firstMessage: unknown;
+  let signal: AbortSignal | undefined;
+  let calls = 0;
+  class FirstRequest extends LyraElement {
+    protected static override readonly defaultStrings = { close: 'Close' };
+
+    override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>) {
+      if (firstMessage === undefined) {
+        firstMessage = this.strings.close ?? this.localize('close');
+        signal = this.beginAbortableLoad();
+        this.scheduleAfterUpdate(() => {
+          calls++;
+        });
+      }
+      super.requestUpdate(...args);
+    }
+  }
+  customElements.define(tag('initial-request'), FirstRequest);
+  await fixture<FirstRequest>(html`<lr-initial-request></lr-initial-request>`);
+  expect(firstMessage).to.equal('Close');
+  expect(signal?.aborted).to.equal(false);
+  expect(calls).to.equal(1);
+});
+
 it('keeps the winning strings assignment on reentrant writes and tracks source bags weakly', async () => {
   const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
   const winner = { close: 'Winner' };

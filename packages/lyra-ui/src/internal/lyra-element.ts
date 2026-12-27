@@ -279,45 +279,52 @@ const loadInheritedObserver = /* @__PURE__ */ loadWhileNeeded(
 type HydrationModule = typeof import('./lyra-element-hydration.js');
 let hydrationMod: HydrationModule | undefined;
 let hydrationLoad: Promise<HydrationModule | undefined> | undefined;
-let pendingStaleNodes: WeakMap<LyraElement<any>, number> | undefined;
-let pendingServerWrites: WeakMap<LyraElement<any>, PendingServerDataWrite[]> | undefined;
-let pendingHydrationSeeds: WeakMap<LyraElement<any>, Set<() => void>> | undefined;
+interface PendingHydration {
+  stale?: number;
+  writes?: PendingServerDataWrite[];
+  seeds?: Set<() => void>;
+}
+
+// A host can receive all three before recovery code arrives. Consume the records together,
+// whether the server render is kept or discarded after a failed import.
+let hydrationBuffers: WeakMap<LyraElement<any>, PendingHydration> | undefined;
+
+function hydrationBuffer(host: LyraElement<any>): PendingHydration {
+  const buffers = (hydrationBuffers ??= new WeakMap());
+  let pending = buffers.get(host);
+  if (!pending) buffers.set(host, (pending = {}));
+  return pending;
+}
+
+function takeHydrationBuffer(host: LyraElement<any>): PendingHydration | undefined {
+  const pending = hydrationBuffers?.get(host);
+  if (pending) hydrationBuffers!.delete(host);
+  return pending;
+}
 
 function loadHydrationRecovery(): Promise<HydrationModule | undefined> {
-  if (hydrationMod) return Promise.resolve(hydrationMod);
-  hydrationLoad ??= import('./lyra-element-hydration.js').then(
+  return (hydrationLoad ??= import('./lyra-element-hydration.js').then(
     (mod) => {
       hydrationMod = mod;
-      hydrationLoad = undefined;
       return mod;
     },
     () => {
       hydrationLoad = undefined;
       return undefined;
     },
-  );
-  return hydrationLoad;
+  ));
 }
 
 function flushBufferedHydrationState(host: LyraElement<any>, mod: HydrationModule): void {
-  const stale = pendingStaleNodes?.get(host);
-  if (stale !== undefined) pendingStaleNodes!.delete(host);
-  const writes = pendingServerWrites?.get(host);
-  if (writes) pendingServerWrites!.delete(host);
-  const seeds = pendingHydrationSeeds?.get(host);
-  if (seeds) pendingHydrationSeeds!.delete(host);
-  if (stale !== undefined || writes || seeds) {
-    mod.applyBufferedHydrationState(host as unknown as HydrationHost, stale, writes, seeds);
+  const pending = takeHydrationBuffer(host);
+  if (pending) {
+    mod.applyBufferedHydrationState(host as unknown as HydrationHost, pending.stale, pending.writes, pending.seeds);
   }
 }
 
 /** Replaces the server markup when the hydration module could not be loaded. */
 function dropServerRender(host: LyraElement<any>): void {
-  const seeds = pendingHydrationSeeds?.get(host);
-  const stale = pendingStaleNodes?.get(host);
-  pendingHydrationSeeds?.delete(host);
-  pendingServerWrites?.delete(host);
-  pendingStaleNodes?.delete(host);
+  const { seeds, stale } = takeHydrationBuffer(host) ?? {};
   host.hydratingServerShadow = false;
   if (replaceServerRender(host, stale)) host._lf |= FLAG_SERVER_RENDER_DROPPED;
   if (seeds) drainHydrationSeeds(seeds);
@@ -933,7 +940,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const count = this.shadowRoot.childNodes.length;
       if (hydrationMod) hydrationMod.recordStaleServerNodes(this as unknown as HydrationHost, count);
       else {
-        (pendingStaleNodes ??= new WeakMap()).set(this, count);
+        hydrationBuffer(this).stale = count;
         void loadHydrationRecovery();
       }
     }
@@ -1286,10 +1293,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       if (hydrationMod) {
         hydrationMod.noteServerlessDataWrite(this as unknown as HydrationHost, args[0]);
       } else if (args[0] !== undefined) {
-        const map = (pendingServerWrites ??= new WeakMap());
-        let list = map.get(this);
-        if (!list) map.set(this, (list = []));
-        list.push({
+        (hydrationBuffer(this).writes ??= []).push({
           name: args[0],
           wasConnected: this.isConnected,
           hadDeferHydration: this.hasAttribute('defer-hydration'),
@@ -1448,10 +1452,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (hydrationMod) {
       hydrationMod.queueHydrationSeed(this as unknown as HydrationHost, seed);
     } else {
-      const map = (pendingHydrationSeeds ??= new WeakMap());
-      let seeds = map.get(this);
-      if (!seeds) map.set(this, (seeds = new Set()));
-      seeds.add(seed);
+      (hydrationBuffer(this).seeds ??= new Set()).add(seed);
       void loadHydrationRecovery().then((mod) => {
         if (!mod) return;
         flushBufferedHydrationState(this, mod);
