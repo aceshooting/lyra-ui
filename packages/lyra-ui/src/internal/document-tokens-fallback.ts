@@ -29,7 +29,7 @@ export interface DocumentLayerState extends ScopeState {
   rootSheet?: CSSStyleSheet;
   /**
    * The sentinel resolves to this layer from a sheet whose rules cannot be read (cross-origin). It
-   * is trusted while such a sheet applies. It is read again when none does, when a media query changes,
+   * is trusted while all those sheets apply. It is read again when one does not, when a media query changes,
    * and on `adoptLyraTokens(document)`.
    */
   unreadableProvider: boolean;
@@ -110,8 +110,13 @@ function layerRules(rule: CSSRule): CSSRuleList | undefined {
 export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typeof tokenReaders): DocumentTokenRuntime {
   const { documentStates, rootStates, verifiedSinceCheckpoint, unfilled } = store;
   const [documentOf, isSentinelRule, mediaApplies, sheetApplies, resolvedSentinel, sheetText, rootKeyCss, isChromiumView, onRootChange, adopt] = readers;
-  /** The place of the top-level rule that carried the sentinel last. Only a shortcut: every check reads that rule again. */
-  const lastIndex = new WeakMap<CSSStyleSheet, number>();
+  /** The place in a sheet or group of the rule that carried the sentinel last. Only a shortcut: every check reads that rule again. */
+  const lastIndex = new WeakMap<CSSStyleSheet | CSSRule, number>();
+  /**
+   * The number of rules of a sheet without the sentinel, until the next check that is not a mere
+   * connect. Out of date it costs a second copy, never the tokens.
+   */
+  let withoutLayer = new WeakMap<CSSStyleSheet, number>();
   /** This library's own sheets, which may still wait for their text. */
   const ownSheets = new WeakSet<CSSStyleSheet>();
   const libraryRoots = new WeakMap<ShadowRoot, boolean>();
@@ -149,8 +154,16 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
   function ruleCarriesLayer(rule: CSSRule | undefined, view: Window): boolean {
     if (!rule || rule.type === 1) return isSentinelRule(rule);
     const layer = layerRules(rule);
-    const rules = layer ?? (rule.type === 4 || rule.type === 12 ? (rule as CSSGroupingRule).cssRules : []);
-    return Array.from(rules).some((inner) => ruleCarriesLayer(inner, view)) && (!!layer || groupApplies(rule, view));
+    const rules = layer ?? (rule.type === 4 || rule.type === 12 ? (rule as CSSGroupingRule).cssRules : undefined);
+    return !!rules && listCarriesLayer(rule, rules, view) && (!!layer || groupApplies(rule, view));
+  }
+
+  function listCarriesLayer(owner: CSSStyleSheet | CSSRule, rules: CSSRuleList, view: Window): boolean {
+    if (ruleCarriesLayer(rules[lastIndex.get(owner) ?? -1], view)) return true;
+    let index = rules.length - 1;
+    while (index >= 0 && !ruleCarriesLayer(rules[index], view)) index--;
+    lastIndex.set(owner, index);
+    return index >= 0;
   }
 
   function mediaMatches(view: Window, media: string): boolean {
@@ -192,11 +205,14 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
   function carriesLayer(sheet: CSSStyleSheet, view: Window): boolean {
     const rules = sheet.cssRules;
     if (!rules.length) return ownSheets.has(sheet);
-    if (ruleCarriesLayer(rules[lastIndex.get(sheet) ?? -1], view)) return true;
-    let index = rules.length - 1;
-    while (index >= 0 && !ruleCarriesLayer(rules[index], view)) index--;
-    lastIndex.set(sheet, index);
-    return index >= 0;
+    if (withoutLayer.get(sheet) === rules.length) return false;
+    const asked = askedMedia;
+    askedMedia = false;
+    const carries = listCarriesLayer(sheet, rules, view);
+    // A query around the sentinel can match later, also while nobody checks this root.
+    if (!carries && !askedMedia) withoutLayer.set(sheet, rules.length);
+    askedMedia ||= asked;
+    return carries;
   }
 
   function importChainApplies(scope: Document | ShadowRoot, sheet: CSSStyleSheet, view: Window): boolean {
@@ -270,9 +286,10 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
     return !!(doc.documentElement as HTMLElement | null)?.style?.getPropertyValue(DOCUMENT_TOKEN_SENTINEL);
   }
 
-  /** Whether one of `sheets` is known to have carried the sentinel, or the root itself has it, and applies. */
-  function unjudgedApplies(doc: Document, state: DocumentLayerState, sheets: readonly CSSStyleSheet[] = []): boolean {
-    return inlineSentinel(doc) || sheets.some((sheet) => state.unjudged?.includes(sheet) && importChainApplies(doc, sheet, doc.defaultView!));
+  /** Whether nothing has changed since the root resolved the sentinel from a place that cannot be judged. */
+  function stillTrusted(doc: Document, state: DocumentLayerState): boolean {
+    const sheets = state.unjudged ?? [];
+    return inlineSentinel(doc) || (sheets.length > 0 && sheets.every((sheet) => importChainApplies(doc, sheet, doc.defaultView!)));
   }
 
   function layerState(doc: Document): DocumentLayerState | undefined {
@@ -356,7 +373,8 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
         adopt(doc, key);
       }
     };
-    if (check === 'connect' && state.unreadableProvider && !unjudgedApplies(doc, state, state.unjudged)) check = 'load';
+    if (check === 'connect' && state.unreadableProvider && !stillTrusted(doc, state)) check = 'load';
+    if (check !== 'connect') withoutLayer = new WeakMap();
     if (check === 'explicit') state.provider = undefined;
     if (state.provider && !providerApplies(doc, state.provider)) state.provider = undefined;
     if (!state.provider && check !== 'connect') state.provider = findProvider(doc, state.sheet);
@@ -372,7 +390,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
         return;
       }
       state.unreadableProvider = false;
-    } else if (check !== 'connect' && unjudgedApplies(doc, state, unjudged) && withdraw(doc, state.sheet)) {
+    } else if (check !== 'connect' && (inlineSentinel(doc) || unjudged.some((sheet) => state.unjudged?.includes(sheet))) && withdraw(doc, state.sheet)) {
       // The sheet that carried the sentinel before applies again. The own copy hides whether it does so now.
       if (trustsUnjudged(doc, state)) {
         state.unreadableProvider = true;
@@ -391,6 +409,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typ
     let local = rootStates.get(root);
     if (!local) rootStates.set(root, (local = {}));
     askedMedia = false;
+    if (refresh) withoutLayer = new WeakMap();
     if (refresh || (local.provider && !providerApplies(root, local.provider))) local.provider = undefined;
     if (!local.provider) local.provider = findProvider(root, state.rootSheet);
     if (askedMedia) (state.responsiveRoots ??= new Set()).add((local.root ??= new WeakRef(root)));

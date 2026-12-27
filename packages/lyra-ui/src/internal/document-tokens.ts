@@ -112,10 +112,10 @@ function documentOf(root: Document | ShadowRoot): Document {
   return root.nodeType === 9 ? (root as Document) : (root as ShadowRoot).ownerDocument;
 }
 
-/** Whether `rule` is the rule with the sentinel as the generators write it. Any other selector may match less than the root. */
+/** Whether `rule` puts the sentinel on the root, by the first entry of its selector. Any other selector may match less than the root. */
 function isSentinelRule(rule: CSSRule | undefined): boolean {
   const { selectorText, style } = (rule ?? {}) as CSSStyleRule;
-  return (selectorText === ':root' || selectorText === ':where(:root)') &&
+  return /^(:root|:where\(:root\))(,|$)/.test(selectorText) &&
     style.getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() === DOCUMENT_TOKEN_LAYER_ID;
 }
 

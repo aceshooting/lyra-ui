@@ -71,6 +71,7 @@ const sheets: Record<string, readonly [Sheet, Copies]> = {
   'a root rule far from the end': [{ css: `${ROOT} ${OTHER.repeat(6)}` }, always],
   'a root rule in :where()': [{ css: `:where(:root) { ${MARK} --lr-space-m: 7px; }` }, always],
   'a named layer with more rules': [{ css: `@layer tokens { ${OTHER} ${ROOT} ${OTHER} }` }, always],
+  'a selector list that starts with the root': [{ css: `:root, :host, .app { ${MARK} --lr-space-m: 7px; }` }, always],
   'a layer named like a custom property': [{ css: `@layer --vendor { ${ROOT} }` }, always],
   'an anonymous layer with more rules': [{ css: `@layer { ${OTHER} ${ROOT} }` }, always],
   'layers in a layer': [{ css: `@layer a { @layer b { @layer { @layer c { ${OTHER} ${ROOT} } } } }` }, always],
@@ -105,7 +106,8 @@ const sheets: Record<string, readonly [Sheet, Copies]> = {
   'a rule that excludes the root': [{ css: `:not(.app, :root, .other) { ${MARK} }` }, never],
   // A selector other than the generators' own gets a second copy, even where it matches the root now.
   'an html rule': [{ css: `html { ${MARK} }` }, never],
-  'a selector list with the root': [{ css: `:where(.app), :root { ${MARK} }` }, never],
+  'a selector list with the root further on': [{ css: `:where(.app), :root { ${MARK} }` }, never],
+  'a list with narrower forms of the root': [{ css: `:root.app, .other :root, :root[lang="x"] { ${MARK} }` }, never],
   'an attribute whose text names html': [{ css: `[data-tags="css, html, js"] { ${MARK} }` }, never],
   'an attribute whose text names the root': [{ css: `[data-x="a, :root, b"] { ${MARK} }` }, never],
   'a container rule': [{ css: `@container (min-width: 1px) { ${ROOT} }` }, never],
@@ -217,22 +219,70 @@ describe('document token layer: a remembered stylesheet that changes', () => {
     });
   }
 
-  it('supplies tokens at the next connect after a sheet that cannot be read was removed', async () => {
-    const seen = await inNewPage<Look[]>(`${PAGE}
-      const style = document.head.appendChild(document.createElement('style'));
-      style.textContent = root;
-      const sheet = style.sheet;
-      Object.defineProperty(sheet, 'cssRules', { get() { throw new DOMException('no access', 'SecurityError'); } });
+  for (const beside of [false, true]) {
+    it(`supplies tokens at the next connect after a sheet that cannot be read was removed${beside ? ', beside another one that stays' : ''}`, async () => {
+      const seen = await inNewPage<Look[]>(`${PAGE}
+        const add = (text) => {
+          const style = document.head.appendChild(document.createElement('style'));
+          style.textContent = text;
+          Object.defineProperty(style.sheet, 'cssRules', { get() { throw new DOMException('no access', 'SecurityError'); } });
+          return style;
+        };
+        ${beside ? 'add(other);' : ''}
+        const style = add(root);
+        await connect();
+        await pause(200);
+        await connect();
+        const seen = [lookAt(document)];
+        style.remove();
+        await connect();
+        seen.push(lookAt(document));
+        return seen;
+      `);
+      expect(seen).to.deep.equal([PAGES, OWN]);
+    });
+  }
+
+  it('does not read all rules again at each connect', async () => {
+    const reads = await inNewPage<number[]>(`${PAGE}
       await connect();
-      await pause(200);
-      await connect();
-      const seen = [lookAt(document)];
-      style.remove();
-      await connect();
-      seen.push(lookAt(document));
-      return seen;
+      const rules = '.a { color: red; }'.repeat(300);
+      const result = [];
+      for (const text of [rules, '@layer app { ' + rules + root + ' }', '@layer app { ' + root + rules + ' }']) {
+        const host = document.body.appendChild(document.createElement('div'));
+        const shadow = host.attachShadow({ mode: 'open' });
+        shadow.innerHTML = '<style>' + text + '</style><section class="lr-dark"><b></b></section>';
+        const start = async () => { tokens.ensureLyraTokens(shadow.querySelector('b')); await pause(20); };
+        await start();
+        const type = Object.getOwnPropertyDescriptor(CSSRule.prototype, 'type');
+        let count = 0;
+        Object.defineProperty(CSSRule.prototype, 'type', { ...type, get() { count++; return type.get.call(this); } });
+        await start();
+        Object.defineProperty(CSSRule.prototype, 'type', type);
+        result.push(count);
+      }
+      return result;
     `);
-    expect(seen).to.deep.equal([PAGES, OWN]);
+    for (const count of reads) expect(count).to.be.below(20);
+  });
+
+  it('finds a token sheet whose query matched while its application root was out of the document', async () => {
+    const seen = await inNewPage<number[]>(`${PAGE}
+      window.frameElement.style.width = '600px';
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadow = host.attachShadow({ mode: 'open' });
+      shadow.innerHTML = '<style>@media (min-width: 900px) { ' + root + ' }</style><section class="lr-dark"><b></b></section>';
+      const start = async () => { tokens.ensureLyraTokens(shadow.querySelector('b')); await tokens.lyraTokenLayerPending(); await pause(20); };
+      await start();
+      const seen = [shadow.adoptedStyleSheets.length];
+      host.remove();
+      window.frameElement.style.width = '1000px';
+      await pause(200);
+      document.body.append(host);
+      await start();
+      return [...seen, shadow.adoptedStyleSheets.length];
+    `);
+    expect(seen).to.deep.equal([1, 0]);
   });
 
   it('watches the media query again in the next document of the same frame', async () => {
