@@ -145,6 +145,28 @@ it('a composition that changes after the load still ends an earlier focus and re
   expect(await revealed).to.equal(false);
 });
 
+it('a page assigned after the composition is kept, and ends an earlier focus', async () => {
+  const { graph, release } = await waitingGraph('list');
+  const focused = request();
+  async function request() { return (await focusGraphSourceComposition(graph, 'node:3')) === undefined; }
+  graph.sourcePageNumber = 2;
+  release();
+  expect(await focused).to.equal(true);
+  await waitUntil(() => graph.shadowRoot!.querySelector('[data-source-key="node:1"]'), 'the second page is shown');
+  await graph.updateComplete;
+  expect(graph.sourcePageNumber).to.equal(2);
+});
+
+it('a composition that changes after a page was assigned starts at the first page', async () => {
+  const { graph, release } = await waitingGraph('list');
+  graph.sourcePageNumber = 2;
+  setGraphSourceComposition(graph, profile('later'));
+  release();
+  await waitUntil(() => graph.shadowRoot!.querySelector('[data-source-key="node:0"]'), 'the first page is shown');
+  await graph.updateComplete;
+  expect(graph.sourcePageNumber).to.equal(1);
+});
+
 it('a source assigned with its own page after the last one was cleared starts at that page', async () => {
   const { graph, release } = await waitingGraph('list', false);
   graph.graphSource = undefined;
@@ -159,12 +181,32 @@ it('a source assigned with its own page after the last one was cleared starts at
 
 for (const view of ['list', '3d'] as const) {
   describe(`lr-knowledge-graph-explorer in the ${view} view while the source code loads`, () => {
-    const mount = async () => {
+    const mount = async (page = 1) => {
       const release = holdSourceCode();
       const explorer = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer view=${view}
-        .sourcePageSize=${1} .graphSource=${source()}></lr-knowledge-graph-explorer>`);
+        .sourcePageSize=${1} .sourcePageNumber=${page} .graphSource=${source()}></lr-knowledge-graph-explorer>`);
       return { explorer, release, child: explorer.shadowRoot!.querySelector<LyraGraph>('[part="graph"]')! };
     };
+
+    for (const [when, start, change, page] of [
+      ['starts at its own page', 2, () => undefined, 2],
+      ['keeps a page assigned meanwhile', 1, (explorer: LyraKnowledgeGraphExplorer) => { explorer.sourcePageNumber = 3; }, 3],
+      ['starts at the first page after a search', 3, async (explorer: LyraKnowledgeGraphExplorer) => {
+        explorer.query = 'Node';
+        await explorer.updateComplete;
+        explorer.requestUpdate();
+        await explorer.updateComplete;
+      }, 1],
+    ] as const) {
+      it(when, async () => {
+        const { explorer, release, child } = await mount(start);
+        await change(explorer);
+        release();
+        await waitUntil(() => child.shadowRoot!.querySelector(`[data-source-key="node:${page - 1}"]`), `page ${page} is shown`);
+        await explorer.updateComplete;
+        expect([explorer.sourcePageNumber, child.sourcePageNumber]).to.deep.equal([page, page]);
+      });
+    }
 
     it('reveals a record', async () => {
       const { explorer, release, child } = await mount();

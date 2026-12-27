@@ -100,11 +100,14 @@ export class GraphSourceRuntime {
   }
 
   onCompositionChanged(): void {
-    if (this.#profile) this.bridge.sourceNavigation++;
+    if (this.#profile) {
+      this.bridge.sourceNavigation++;
+      this.#resetPage();
+    }
     this.applyPendingComposition();
   }
 
-  /** Applies a composition set before this code loaded. Requests made since then stay current. */
+  /** Applies a composition set before this code loaded. Requests and pages set since then stay current. */
   applyPendingComposition(): void {
     const profile = this.#profile;
     if (profile) this.#applySourceQuery({ ...EMPTY_SOURCE_QUERY, search: profile.search, nodeTypes: profile.nodeTypes });
@@ -324,14 +327,18 @@ export class GraphSourceRuntime {
 
   #setSourceQuery(query: LyraGraphSourceQuery): void {
     this.bridge.sourceNavigation++;
+    this.#resetPage();
     this.#applySourceQuery(query);
+  }
+
+  #resetPage(): void {
+    this.#sourceSyncing = true;
+    this.host.sourcePageNumber = 1;
+    this.#sourceSyncing = false;
   }
 
   #applySourceQuery(query: LyraGraphSourceQuery): void {
     this.#sourceQuery = Object.freeze({ ...query, nodeTypes: Object.freeze([...query.nodeTypes]) });
-    this.#sourceSyncing = true;
-    this.host.sourcePageNumber = 1;
-    this.#sourceSyncing = false;
     this.#sourcePageInputs = undefined;
     this.syncGraphSource();
     this.host.requestUpdate('sourceState', null);

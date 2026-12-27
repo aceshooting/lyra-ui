@@ -48,6 +48,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
   #failureAnnounced = false;
   #preBound?: readonly [GraphSource, number];
   #compositionDirty = false;
+  #composed = false;
   #normalizedGraphModel?: NormalizedGraphModel;
   #normalizedGraphSources?: readonly [
     readonly LyraGraphNode[],
@@ -71,8 +72,15 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       if (this.#runtime) {
         this.#runtime.onCompositionChanged();
       } else {
+        const profile = this.#sourceComposition.profile;
+        // As in the loaded runtime, a new filter starts at the first page. The first filter of a graph
+        // that has not rendered its source keeps the page assigned with it.
+        if (profile) {
+          if (this.#composed || this.#pageSize !== undefined) this.host.sourcePageNumber = 1;
+          this.#intent++;
+        }
+        this.#composed = !!profile;
         this.#compositionDirty = true;
-        if (this.#sourceComposition.profile) this.#intent++;
         if (this.sourceMode) void this.#ensureRuntime();
         this.host.requestUpdate('sourceState', null);
       }

@@ -241,11 +241,13 @@ export class KnowledgeGraphSourceController implements ReactiveController {
       this.#sourceChildBinding = undefined;
       return;
     }
+    const added = this.sourceChild !== graph;
     this.sourceChild = graph;
     const size = normalizeSourcePageSize(this.host.sourcePageSize);
     const page = normalizeSourcePageNumber(this.host.sourcePageNumber, size);
     if (graph.sourcePageSize !== size) graph.sourcePageSize = size;
-    if (graph.sourcePageNumber !== page) graph.sourcePageNumber = page;
+    // Later pages reach the graph when they are assigned; a new search has its own first page there.
+    if (added && graph.sourcePageNumber !== page) graph.sourcePageNumber = page;
     if (this.host.graphSource === undefined) {
       this.hooks.composition.set(graph, undefined);
       if (graph.graphSource !== undefined) graph.graphSource = undefined;
