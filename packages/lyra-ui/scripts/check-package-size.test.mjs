@@ -602,7 +602,7 @@ test('derives metrics from npm pack JSON without trusting its entryCount alias',
   );
 });
 
-test('retains seven scaffold files above the reviewed required-artifact inventory', () => {
+test('retains room for new components above the reviewed required-artifact inventory', () => {
   const actualBudgets = JSON.parse(
     readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'),
   );
@@ -616,30 +616,30 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    4_109,
+    4_111,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
     fileBudget.nextComponentArtifactHeadroom,
-    7,
-    'the existing scaffold reserve must remain unchanged',
+    5,
+    'the reserve leaves room for the files of new components',
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
     4_116,
-    'the complete inventory retains exactly seven scaffold files',
+    'the complete inventory plus the reserve',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 34_038_247],
+    [9_999_999, 34_144_256],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 34_002_247,
-    headroomBytes: 36_000,
+    reviewedMeasurementBytes: 34_126_164,
+    headroomBytes: 18_092,
     targetAt25PercentBytes: 28_882_563,
   });
 
@@ -736,7 +736,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [4_109, 4_116, 4_117]) {
+  for (const fileCount of [4_111, 4_116, 4_117]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,

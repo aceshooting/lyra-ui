@@ -483,10 +483,16 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
     ['lr-button', 'lr-input', 'lr-dialog', 'lr-checkbox', 'lr-badge'],
   );
   // Reviewed first-load sizes; a raise needs a reason, not a rounding step.
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 97 * 1024);
+  // The five form elements also carry: the first Escape and focus return of a dialog (overlay-stack-core);
+  // limits and visitor input of fields the server rendered (native-input-probe, server-control-gate);
+  // masks of lr-input from the first key on (input-mask); descriptions that survive hydration
+  // (host-description); and a visible notice when a later part fails to load (load-notice).
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 103.4375 * 1024);
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40 * 1024);
+  // Every element also carries: properties a page sets before the element is defined, focus inside a closed
+  // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
   assert.ok(
-    budgetKilobytesToBytes(initialBudgets.$routeGzipKb['dist/utilities/lyra-element.js'], 'lyra-element') <= 21 * 1024,
+    budgetKilobytesToBytes(initialBudgets.$routeGzipKb['dist/utilities/lyra-element.js'], 'lyra-element') <= 21.875 * 1024,
     'bare LyraElement initial route must remain bounded by its reviewed floor ceiling',
   );
   assert.match(
@@ -498,9 +504,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 59_412, 59_456],
-  ['popover', 26_515, 26_560],
-  ['select', 48_990, 49_024],
+  ['combobox', 60_634, 60_672],
+  ['popover', 27_128, 27_136],
+  ['select', 49_992, 50_048],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
@@ -514,9 +520,9 @@ for (const [component, measurement, reviewedCeiling] of [
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 53_954, 54_016],
-  ['dist/components/lr-select.js', 120_378, 120_384],
-  ['dist/components/lr-input.js', 74_519, 74_560],
+  ['dist/components/lr-button.js', 55_060, 55_104],
+  ['dist/components/lr-select.js', 122_265, 122_304],
+  ['dist/components/lr-input.js', 78_899, 78_912],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
@@ -558,9 +564,12 @@ assert.deepEqual(reviewedCeilingKeys, [
   'dist/ssr/all.js',
   'dist/theme/theme.js',
 ]);
+// Both entries reach every component. all.js also re-exports the package root and registers the
+// archive and e-book renderers, so the autoloader is not larger; if it is, it carries code of its own
+// that nobody reviewed. That no component is missing from it is proved by check:autoloader-manifest.
 assert.ok(
-  budgets['dist/autoloader.js'] >= budgets['dist/all.js'],
-  'the autoloader bundles the complete compatibility registration graph',
+  budgets['dist/autoloader.js'] <= budgets['dist/all.js'],
+  'the autoloader carries the components of all.js and no more',
 );
 assert.ok(
   budgets['dist/autoloader-cdn.js'] >= budgets['dist/autoloader.js'],

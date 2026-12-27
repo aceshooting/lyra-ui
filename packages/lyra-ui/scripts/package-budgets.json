@@ -1,5 +1,5 @@
 {
-  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 34,002,247-byte estimate, which includes the legacy document readers, the new names beside the deprecated ones, windowed trees, progressive Markdown, runtime hardening, and the three new v39 components (lr-audio-player, lr-barcode-scanner, lr-org-chart), and its archive fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and seven files for the next component. Review only exceeded ceilings against fresh measurements.",
+  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 34,126,164-byte archive, which includes the legacy document readers, the new names beside the deprecated ones, windowed trees, progressive Markdown, runtime hardening, and the three new v39 components (lr-audio-player, lr-barcode-scanner, lr-org-chart) and the 38 to 39 migration data, and its pnpm archive fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and five files for the next component. Review only exceeded ceilings against fresh measurements.",
   "baseline": {
     "packedBytes": 7829794,
     "unpackedBytes": 38510084,
@@ -9,8 +9,8 @@
   "unpackedBudgetPolicy": {
     "strategy": "measured-required-artifact-exception",
     "exceptionReason": "required-public-artifacts-exceed-25-percent-target",
-    "reviewedMeasurementBytes": 34002247,
-    "headroomBytes": 36000,
+    "reviewedMeasurementBytes": 34126164,
+    "headroomBytes": 18092,
     "targetAt25PercentBytes": 28882563
   },
   "packedBudgetPolicy": {
@@ -21,13 +21,13 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 366,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 1243,
-    "nextComponentArtifactHeadroom": 7,
+    "measuredEntrypointRemainder": 1245,
+    "nextComponentArtifactHeadroom": 5,
     "entrypointHeadroom": 1250
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 34038247,
+    "unpackedBytes": 34144256,
     "fileCount": 4116
   },
   "companions": {
