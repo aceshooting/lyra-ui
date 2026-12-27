@@ -4,6 +4,7 @@
 
 - `lr-help` has `open` and `disabled` properties: `open` shows or hides the explanation, and `disabled` closes it and disables the trigger.
 - `lr-sheet`: an open sheet that is moved in the page can again be closed with Escape or a click on the backdrop, and keeps focus and page scrolling locked. A sheet that closes during a drag opens at its snap point the next time.
+- `lr-virtual-list`: inside a closed shadow root, the focused row stays mounted while it is scrolled out of view and keeps the focus when rows change their order. The same applies to `lr-page-rail` and other components built on it.
 - `lr-agent-workspace`: a message with only `text` renders as it streams while its `status` is `'streaming'`; with the core entry, streaming text parts do too.
 - `lr-comment-thread`: focus and an open edit stay on their comment when another comment or reaction arrives before it.
 - `lr-chat-viewport`: a scroll up with the keyboard stops following also while an answer is streaming.

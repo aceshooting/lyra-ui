@@ -1,7 +1,7 @@
 import { html, nothing, render, type RootPart } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { VIRTUAL_LIST_ROW_ATTRIBUTE } from './virtual-list-attributes.js';
 import type { LyraVirtualListRowProjection } from './virtual-list-types.js';
@@ -152,7 +152,7 @@ export class VirtualListProjectionController<T> {
    * and uniform-unkeyed identities resolve in O(1) from the row's index and verified identity.
    */
   focusedRowOutsideWindow(includeInside = false): number {
-    const node = this.rowContaining(deepActiveElementIn(this.host.ownerDocument));
+    const node = this.rowContaining(activeFocusFromHost(this.host));
     if (!node) return -1;
     const n = this.deps.itemCount();
     let index: number;
@@ -191,7 +191,7 @@ export class VirtualListProjectionController<T> {
    * commit without scrolling the retained row into view.
    */
   beginRowCommit(): void {
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     this.rowCommitFocus = active && this.rowContaining(active) ? active : null;
     this._committingRows = true;
   }
@@ -202,7 +202,7 @@ export class VirtualListProjectionController<T> {
     this._committingRows = false;
     if (!focused?.isConnected) return;
     const ownerDocument = this.host.ownerDocument;
-    const now = deepActiveElementIn(ownerDocument);
+    const now = activeFocusFromHost(this.host);
     const dropped =
       now === null || now === ownerDocument.body || now === ownerDocument.documentElement;
     if (!dropped || !this.rowContaining(focused)) return;

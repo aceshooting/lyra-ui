@@ -18,7 +18,7 @@ import { motionScrollBehavior } from '../../../internal/motion.js';
 import { nativePopoverSupported } from '../../../internal/native-popover.js';
 import { finiteAdd, finiteCount, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   holdsActiveItem,
@@ -1677,7 +1677,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (liveIdentities) {
       // Never recycle a departed row that still owns focus (e.g. a deleted focused item must unmount
       // cleanly instead of keeping its button connected under an unrelated row's slot).
-      const activeFocusedRow = this.#projection.rowContaining(deepActiveElementIn(this.ownerDocument));
+      const activeFocusedRow = this.#projection.rowContaining(activeFocusFromHost(this));
       for (const [oldId, oldSlot] of this.#identityToSlot) {
         if (!liveIdentities.has(oldId)) {
           this.#identityToSlot.delete(oldId);
