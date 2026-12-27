@@ -31,7 +31,7 @@ import {
   type VirtualAnchor,
 } from '../../../internal/positioner-geometry.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
@@ -684,7 +684,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private shouldRestoreFocusAfterEscape(): boolean {
     if (this.virtualAnchor) return (this.callReturnFocusTo ?? this.returnFocusTo) != null;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     return safelyComposedContains(this, active);
   }
 
@@ -856,7 +856,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.cleanup = operation;
     void operation.ready.then((positioned) => {
       if (!positioned && this.cleanup === operation && this.open) {
-        this.restoreFocusOnClose = safelyComposedContains(this, deepActiveElementIn(this.ownerDocument));
+        this.restoreFocusOnClose = safelyComposedContains(this, activeFocusFromHost(this));
         void this.forceClose();
       }
     });
@@ -1006,7 +1006,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private isTriggerHeld(trigger: HTMLElement): boolean {
     if (isHovered(trigger)) return true;
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = activeFocusFromHost(this);
     return safelyComposedContains(trigger, active);
   }
 
@@ -1152,7 +1152,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   };
 
   private retainsPopupInteraction(event: Event): boolean {
-    if (event.type === 'mouseleave') return this.isPopupTarget(deepActiveElementIn(this.ownerDocument));
+    if (event.type === 'mouseleave') return this.isPopupTarget(activeFocusFromHost(this));
     return (
       this.opensOn('hover') &&
       (isHovered(this.triggerElement) || this.renderRoot.querySelector('[part~="popup"]:hover') !== null)

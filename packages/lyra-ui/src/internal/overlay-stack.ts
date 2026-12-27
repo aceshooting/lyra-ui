@@ -2,7 +2,7 @@ import { scheduleFrameOrHidden } from './owner-animation-frame.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal } from './native-modal-context.js';
 import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
-import { deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost, deepActiveElementIn } from './active-element.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import {
   cancelDeferredFocusReturn,
@@ -130,9 +130,10 @@ interface OverlayDocumentState {
   onClick: (event: Event) => void;
   /** The view {@link onPress} and {@link onClick} listen on. */
   pressView?: Window | null | undefined;
-  /** The topmost overlay when the current press began. A popup closes on `pointerdown`, so by the
-   *  `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
-  pressed?: OverlayEntry | undefined;
+  /** The current press and the topmost overlay when it began. A popup closes on `pointerdown`, so by
+   *  the `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
+  press?: { readonly owner: OverlayEntry | undefined } | undefined;
+  onPressEnd: (event: Event) => void;
   /** Scripted clicks being dispatched: a listener of one can make another. */
   scriptedClicks: Set<Event>;
   flushDepth: number;
@@ -184,7 +185,7 @@ export function collectAutofocusElements(root: Element | ShadowRoot): HTMLElemen
 function tryFocus(target: HTMLElement | null, available = false): boolean {
   if (!target || !(available || isComposedFocusAvailable(target))) return false;
   target.focus();
-  const active = deepActiveElement(target.ownerDocument);
+  const active = activeFocusFromHost(target);
   return active === target || composedContains(target, active);
 }
 
@@ -216,7 +217,8 @@ function auxiliaryRoots(entry: OverlayEntry): HTMLElement[] {
   );
 }
 
-function entryContainsFocus(entry: OverlayEntry, panel: HTMLElement, active: Element | null): boolean {
+function entryContainsFocus(entry: OverlayEntry, panel: HTMLElement): boolean {
+  const active = activeFocusFromHost(panel);
   if (!entry.options.auxiliaryRoots) return composedContains(panel, active);
   return active !== null && isComposedFocusAvailable(active) &&
     [panel, ...auxiliaryRoots(entry)].some((root) => composedContains(root, active));
@@ -250,31 +252,41 @@ function precedes(first: readonly Element[], second: readonly Element[]): boolea
   return Boolean(second[index] && first[index]!.compareDocumentPosition(second[index]!) & 4);
 }
 
+/** A tooltip with nothing in it that can take the focus. */
+function isTextTooltip(entry: OverlayEntry): boolean {
+  const panel = entry.options.panel();
+  return entry.options.passesPress === true && (!panel || collectFocusableElements(panel).length === 0);
+}
+
+/** Whether nothing outside the stack, such as a native modal dialog, keeps the focus from `entry`. */
+function mayTakeFocus(entry: OverlayEntry): boolean {
+  return entry.active && entry.registered && entry.state.routingSuspensions.size === 0 && ownsNativeModalContext(entry);
+}
+
 /** The open overlay that takes over the focus: the topmost one, past tooltips that only show text. */
 function focusSuccessor(state: OverlayDocumentState): OverlayEntry | undefined {
   for (let index = state.stack.length - 1; index >= 0; index -= 1) {
     const entry = state.stack[index]!;
-    if (!entry.options.passesPress) return entry;
-    const panel = entry.options.panel();
-    if (panel && collectFocusableElements(panel).length > 0) return entry;
+    if (!isTextTooltip(entry)) return entry;
   }
   return undefined;
 }
 
-/** Whether an overlay above `entry` holds the focus. One that contains the panel does not count. */
-function focusHeldAbove(entry: OverlayEntry, panel: HTMLElement, active: Element | null): boolean {
+/** Whether an overlay above `entry` owns the focus, also while it leaves it on its trigger. A tooltip
+ *  owns the focus only while it holds it. An overlay that contains the panel does not count. */
+function focusOwnedAbove(entry: OverlayEntry, panel: HTMLElement): boolean {
   return entry.state.stack.some((above) => {
     if (above.stackOrder <= entry.stackOrder) return false;
     const root = above.options.panel();
-    return root !== null && !composedContains(root, panel) && entryContainsFocus(above, root, active);
+    if (root && composedContains(root, panel)) return false;
+    return !above.options.passesPress || (root !== null && entryContainsFocus(above, root));
   });
 }
 
 function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   const panel = entry.options.panel();
   if (!panel) return;
-  const active = deepActiveElement(entry.state.document);
-  if (preserveCurrent && entryContainsFocus(entry, panel, active)) return;
+  if (preserveCurrent && entryContainsFocus(entry, panel)) return;
 
   if (entry.initialFocusDecision === undefined) {
     entry.initialFocusDecision = entry.options.beforeInitialFocus?.() !== false;
@@ -340,7 +352,7 @@ function retryPendingAutofocus(
   const scanAll = pending.length === 0 && candidates.length === 0;
   if (!pending.length && !scanAll) return;
   const doc = entry.state.document;
-  const fallback = deepActiveElement(doc);
+  const fallback = activeFocusFromHost(panel);
   const generation = entry.suspendGeneration;
   const customElementsInPanel = scanAll ? composedCustomElements(panel) : pending;
   if (scanAll && customElementsInPanel.length === 0) return;
@@ -352,9 +364,9 @@ function retryPendingAutofocus(
     }
   }
   const attempt = (): void => {
-    if (!entry.active || (requireTopmost && !entry.handle.isTopmost()) ||
+    if (!mayTakeFocus(entry) || (requireTopmost ? !entry.handle.isTopmost() : focusOwnedAbove(entry, panel)) ||
         generation !== entry.suspendGeneration ||
-        entry.options.panel() !== panel || deepActiveElement(doc) !== fallback) return;
+        entry.options.panel() !== panel || activeFocusFromHost(panel) !== fallback) return;
     const nextCandidates = collectAutofocusElements(panel);
     const targets = pending.length
       ? nextCandidates.filter(candidate => pending.includes(candidate))
@@ -370,7 +382,7 @@ function retryPendingAutofocus(
   }
 }
 
-function handleTab(state: OverlayDocumentState, entry: OverlayEntry, event: KeyboardEvent): void {
+function handleTab(entry: OverlayEntry, event: KeyboardEvent): void {
   const panel = entry.options.panel();
   if (!panel) return;
   const focusable = entryTabStops(entry, panel);
@@ -380,7 +392,7 @@ function handleTab(state: OverlayDocumentState, entry: OverlayEntry, event: Keyb
     return;
   }
 
-  const active = deepActiveElement(state.document);
+  const active = activeFocusFromHost(panel);
   // safe: focusable.length === 0 returns early above, so both ends exist.
   const first = focusable[0]!;
   const last = focusable[focusable.length - 1]!;
@@ -448,6 +460,20 @@ function notifyStackObservers(state: OverlayDocumentState): void {
   for (const observer of state.observers) observer(snapshot);
 }
 
+/** How long after its release a press can still be followed by its click. */
+const PRESS_CLICK_WAIT_MS = 500;
+
+/** A pointer that comes back with no button down was released outside, which not every browser reports. */
+const PRESS_END_EVENTS = ['pointerup', 'pointercancel', 'pointerover'] as const;
+
+/** The topmost overlay that reacts to presses. */
+function pressOwner(state: OverlayDocumentState): OverlayEntry | undefined {
+  for (let index = state.stack.length - 1; index >= 0; index -= 1) {
+    if (!state.stack[index]!.options.passesPress) return state.stack[index];
+  }
+  return undefined;
+}
+
 function startState(state: OverlayDocumentState): void {
   if (state.started) return;
   state.started = true;
@@ -455,6 +481,7 @@ function startState(state: OverlayDocumentState): void {
   state.pressView = state.document.defaultView;
   // On the window, ahead of every popup's own outside-press listener on the document.
   state.pressView?.addEventListener('pointerdown', state.onPress, true);
+  for (const type of PRESS_END_EVENTS) state.pressView?.addEventListener(type, state.onPressEnd, true);
   state.pressView?.addEventListener('click', state.onClick, true);
 }
 
@@ -462,9 +489,10 @@ function stopState(state: OverlayDocumentState): void {
   state.started = false;
   state.document.removeEventListener('keydown', state.onKeyDown);
   state.pressView?.removeEventListener('pointerdown', state.onPress, true);
+  for (const type of PRESS_END_EVENTS) state.pressView?.removeEventListener(type, state.onPressEnd, true);
   state.pressView?.removeEventListener('click', state.onClick, true);
   state.pressView = undefined;
-  state.pressed = undefined;
+  state.press = undefined;
 }
 
 /** Whether no native modal dialog covers the entry: either none is open, or the entry's panel is
@@ -502,7 +530,7 @@ function createState(doc: Document): OverlayDocumentState {
       entry.options.onEscape();
     } else if (event.key === 'Tab') {
       if (entry.options.trapFocus !== false) {
-        handleTab(state, entry, event);
+        handleTab(entry, event);
         return;
       }
       entry.options.onTab?.();
@@ -515,23 +543,34 @@ function createState(doc: Document): OverlayDocumentState {
       if (
         trapping && trappingPanel && !event.defaultPrevented &&
         (!nativeModal || composedContains(nativeModal, trappingPanel)) &&
-        entryContainsFocus(trapping, trappingPanel, deepActiveElement(doc))
+        entryContainsFocus(trapping, trappingPanel)
       ) {
-        handleTab(state, trapping, event);
+        handleTab(trapping, event);
       }
     }
   };
+  // Ends the press that is under way now, never a later one that starts before the timer runs.
+  const endPress = (delay?: number): void => {
+    const { press } = state;
+    if (press) setTimeout(() => { if (state.press === press) state.press = undefined; }, delay);
+  };
   state.onPress = (event: Event) => {
-    state.pressed = undefined;
-    // A scripted click has no press of its own, so only real presses count.
-    if (!event.isTrusted) return;
-    for (let index = state.stack.length - 1; index >= 0 && !state.pressed; index -= 1) {
-      if (!state.stack[index]!.options.passesPress) state.pressed = state.stack[index];
-    }
+    const { button, isPrimary } = event as PointerEvent;
+    // Scripted presses and further fingers leave the press that is under way alone.
+    if (!event.isTrusted || isPrimary === false) return;
+    // Only the main button makes a click.
+    state.press = button > 0 ? undefined : { owner: pressOwner(state) };
+  };
+  state.onPressEnd = (event: Event) => {
+    const { buttons, isPrimary } = event as PointerEvent;
+    if (!event.isTrusted || isPrimary === false || (event.type === 'pointerover' && buttons > 0)) return;
+    if (event.type === 'pointercancel') state.press = undefined;
+    // No click follows a release outside the window. The click of a tap can take 350 ms to arrive.
+    else endPress(PRESS_CLICK_WAIT_MS);
   };
   state.onClick = (event: Event) => {
     if (event.isTrusted) {
-      setTimeout(() => { state.pressed = undefined; });
+      endPress();
       return;
     }
     state.scriptedClicks.add(event);
@@ -855,9 +894,10 @@ function ensureOverlayOpenerHooks(): void {
     resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
     claims: (doc) => {
       const state = states.get(doc);
+      const stack = state?.stack ?? [];
       return {
-        modals: [...(state?.routingSuspensions ?? [])],
-        popups: (state?.stack ?? []).filter((entry) => !entry.options.passesPress),
+        modals: [...(state?.routingSuspensions ?? []), ...stack.filter((entry) => entry.options.modal)],
+        popups: stack.filter((entry) => !isTextTooltip(entry)),
       };
     },
   });
@@ -871,12 +911,13 @@ function restoreEntryFocus(
   availableBeforeCleanup: boolean,
 ): FocusReturnOutcome {
   const doc = entry.state.document;
-  const active = deepActiveElement(doc);
+  const { host } = entry.options;
+  const active = activeFocusFromHost(host);
   const panel = entry.options.panel();
   const insideClosing =
     active !== null &&
-    (composedContains(entry.options.host, active) ||
-      (panel !== null && entryContainsFocus(entry, panel, active)));
+    (composedContains(host, active) ||
+      (panel !== null && entryContainsFocus(entry, panel)));
   // A control that only became focus-available because `unregisterEntry` lifted this modal's
   // inerting was unavailable while the overlay was active, so treat it as lost rather than an
   // intentional outside focus move.
@@ -899,10 +940,10 @@ function restoreEntryFocus(
     return 'preserved';
   }
   const target = resolveRestoreFocusTarget(entry);
-  if (deepActiveElement(doc) !== active) return 'preserved';
+  if (activeFocusFromHost(host) !== active) return 'preserved';
   if (tryFocus(target)) return 'moved';
   const fallbacks = closedOverlayTargetsFor(target);
-  if (deepActiveElement(doc) !== active) return 'preserved';
+  if (activeFocusFromHost(host) !== active) return 'preserved';
   if (fallbacks.some((fallback) => tryFocus(fallback))) return 'fallback';
   if (target && !target.isConnected) {
     // When another overlay still sits beneath this one, never escape into document siblings
@@ -949,7 +990,7 @@ function deactivateActiveEntry(
 ): { readonly release: (() => void) | undefined; readonly outcome: FocusReturnOutcome } {
   // Read before any cleanup: unregistering can run consumer hooks, lift inerting, and move focus.
   const docBeforeCleanup = entry.state.document;
-  const activeBeforeCleanup = deepActiveElement(docBeforeCleanup);
+  const activeBeforeCleanup = activeFocusFromHost(entry.options.host);
   const availableBeforeCleanup =
     activeBeforeCleanup !== null &&
     activeBeforeCleanup !== docBeforeCleanup.body &&
@@ -959,6 +1000,7 @@ function deactivateActiveEntry(
     (composedContains(entry.options.host, activeBeforeCleanup) || isComposedFocusAvailable(activeBeforeCleanup));
   const heldFocus = panelHoldsFocus(entry);
   rebaseReturnTargets(entry);
+  const ownedFocus = focusSuccessor(entry.state) === entry;
   const wasTopmost = unregisterEntry(entry, deferResourceRelease);
   const deferredResourceRelease = entry.deferredResourceRelease;
   entry.deferredResourceRelease = undefined;
@@ -966,7 +1008,8 @@ function deactivateActiveEntry(
   entry.manuallySuspended = false;
   entry.suspendGeneration++;
   entry.options.onDeactivate?.();
-  if (!wasTopmost) return { release: deferredResourceRelease, outcome: 'none' };
+  // A tooltip that only shows text can be open above an overlay that still owns the focus.
+  if (!wasTopmost && !ownedFocus) return { release: deferredResourceRelease, outcome: 'none' };
   if (restoreFocus) {
     const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup);
     return { release: deferredResourceRelease, outcome };
@@ -981,7 +1024,7 @@ function deactivateActiveEntry(
     focusEntry(next);
   } else if (next.options.trapFocus) {
     const doc = entry.state.document;
-    const active = deepActiveElement(doc);
+    const active = activeFocusFromHost(entry.options.host);
     if (!entry.options.host.isConnected || (active && active !== doc.body && active !== doc.documentElement)) {
       focusEntry(next);
     } else {
@@ -990,7 +1033,7 @@ function deactivateActiveEntry(
       // control. Reclaiming now would yank focus to the trap's first stop and defeat that Tab;
       // wait out the move, then reclaim only if focus really was lost.
       const reclaim = (): void => {
-        if (next.handle.isTopmost()) focusEntry(next);
+        if (mayTakeFocus(next) && focusSuccessor(next.state) === next) focusEntry(next);
       };
       const view = doc.defaultView;
       if (view) view.setTimeout(reclaim, 0);
@@ -1002,7 +1045,7 @@ function deactivateActiveEntry(
 
 function panelHoldsFocus(entry: OverlayEntry): boolean {
   const panel = entry.options.panel();
-  return panel !== null && entryContainsFocus(entry, panel, deepActiveElement(entry.state.document));
+  return panel !== null && entryContainsFocus(entry, panel);
 }
 
 /**
@@ -1019,7 +1062,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
   const doc = (options.host as unknown as { readonly ownerDocument?: Document | null }).ownerDocument;
   if (!doc) return createInactiveOverlayHandle();
   ensureOverlayOpenerHooks();
-  const active = deepActiveElement(doc);
+  const active = activeFocusFromHost(options.host);
   const captured = active && typeof (active as HTMLElement).focus === 'function' ? (active as HTMLElement) : null;
   const entry = {} as OverlayEntry;
   entry.options = options;
@@ -1046,11 +1089,8 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       if (entry.handle.isTopmost()) focusEntry(entry);
     },
     focusAutofocus: () => {
-      if (!entry.active || !entry.registered || entry.state.routingSuspensions.size > 0) return false;
       const panel = entry.options.panel();
-      if (!panel) return false;
-      const active = deepActiveElement(entry.state.document);
-      if (entryContainsFocus(entry, panel, active) || focusHeldAbove(entry, panel, active)) return false;
+      if (!panel || !mayTakeFocus(entry) || entryContainsFocus(entry, panel) || focusOwnedAbove(entry, panel)) return false;
       const candidates = collectAutofocusElements(panel);
       if (focusAutofocusTarget(panel, candidates)) return true;
       retryPendingAutofocus(entry, panel, candidates, false);
@@ -1098,11 +1138,8 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
     },
     isTopmost: () => {
       return (
-        entry.active &&
-        entry.registered &&
-        entry.state.routingSuspensions.size === 0 &&
-        entry.state.stack[entry.state.stack.length - 1] === entry &&
-        ownsNativeModalContext(entry)
+        mayTakeFocus(entry) &&
+        entry.state.stack[entry.state.stack.length - 1] === entry
       );
     },
     isActive: () => entry.active,
@@ -1110,8 +1147,10 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       if (!entry.handle.isTopmost() || !entry.options.onBackdrop) return false;
       // A scripted click has no press of its own. It leaves the owner of a real press that is still
       // under way to the click of that press; its event phase is 0 again once its dispatch has ended.
-      const { pressed, scriptedClicks } = entry.state;
-      if (pressed && pressed !== entry && ![...scriptedClicks].some((click) => click.eventPhase !== 0)) return false;
+      // A press that began while this overlay was still opening belongs to one below it.
+      const owner = entry.state.press?.owner;
+      if (owner && owner.stackOrder > entry.stackOrder &&
+        ![...entry.state.scriptedClicks].some((click) => click.eventPhase !== 0)) return false;
       entry.options.onBackdrop();
       return true;
     },

@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { findDeclarativeAction, isDeclarativeActionInert } from '../../../internal/declarative-overlay-action.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
@@ -330,7 +330,7 @@ export class PopoverInteractionController {
   /** Whether focus currently resides inside the popup surface (excluding its trigger). */
   hasFocusWithinPopup(): boolean {
     // The document reports only the outermost shadow host when focus sits inside a shadow root.
-    const active = deepActiveElementIn(this.host.ownerDocument);
+    const active = activeFocusFromHost(this.host);
     if (active === null) return false;
     const trigger = this.hooks.triggerElement();
     if (trigger && composedContains(trigger, active)) return false;

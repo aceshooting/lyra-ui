@@ -64,6 +64,107 @@ describe('which overlay owns the focus', () => {
     expect(focused()).to.equal('tip-in');
   });
 
+  it('a popup below does not take the focus from the trigger of a popup above that leaves it there', async () => {
+    await fixture(html`<div>${popup('a')}${popup('b', false)}</div>`);
+    const a = open('a');
+    byId('b-trigger').focus();
+    open('b');
+    expect(a.focusAutofocus()).to.equal(false);
+    expect(focused()).to.equal('b-trigger');
+  });
+
+  it('a late autofocus control does not take the focus once an external modal is open', async () => {
+    const tag = 'test-late-autofocus';
+    if (!customElements.get(tag)) {
+      customElements.define(tag, class extends HTMLElement {
+        private done!: () => void;
+        readonly updateComplete = new Promise<void>((resolve) => { this.done = resolve; });
+        reveal(): void {
+          this.attachShadow({ mode: 'open' }).innerHTML = '<input>';
+          this.done();
+        }
+      });
+    }
+    await fixture(html`<div><button id="outside">Outside</button><section id="a-host"><div id="a-panel" tabindex="-1">
+      <test-late-autofocus id="late" autofocus></test-late-autofocus></div></section></div>`);
+    byId('outside').focus();
+    open('a', { restoreFocusTo: null }).focusAutofocus();
+    const release = acquireOverlayRoutingSuspension(document);
+    try {
+      byId<HTMLElement & { reveal(): void }>('late').reveal();
+      await twoFrames();
+      expect(focused()).to.equal('outside');
+    } finally {
+      release();
+    }
+  });
+
+  it('returns the focus when a popup closes below a tooltip that only shows text', async () => {
+    await fixture(html`<div>${popup('a')}<section id="tip-host"><div id="tip-panel">Text</div></section></div>`);
+    const a = open('a');
+    byId('a-in').focus();
+    open('tip', { passesPress: true });
+    close('a', a);
+    expect(focused()).to.equal('a-trigger');
+  });
+
+  it('a modal below a tooltip that only shows text takes lost focus back', async () => {
+    await fixture(html`<div>${popup('d')}<section id="tip-host"><div id="tip-panel">Text</div></section>${popup('hint')}</div>`);
+    const modal = activateOverlayStack({
+      host: byId('d-host'), panel: () => byId('d-panel'), onEscape: () => undefined, modal: true, trapFocus: true,
+    });
+    handles.push(modal);
+    modal.focusInitial();
+    open('tip', { passesPress: true });
+    const hint = open('hint');
+    byId('d-in').blur();
+    hint.deactivate({ restoreFocus: false });
+    await waitUntil(() => focused() === 'd-in');
+  });
+
+  for (const tooltip of [false, true]) {
+    it(`finds the focus inside a closed shadow root, with ${tooltip ? 'an interactive tooltip' : 'a popup'} above`, async () => {
+      const host = await fixture<HTMLDivElement>(html`<div></div>`);
+      const root = host.attachShadow({ mode: 'closed' });
+      const part = (id: string): string => `<section id="${id}-host"><div id="${id}-panel" tabindex="-1">
+        <button id="${id}-in" autofocus>In</button></div></section>`;
+      root.innerHTML = `<button id="trigger">Open</button>${part('a')}${part('b')}`;
+      const get = (id: string): HTMLElement => root.getElementById(id)!;
+      const activate = (id: string, passesPress = false): OverlayStackHandle => {
+        const handle = activateOverlayStack({
+          host: get(`${id}-host`), panel: () => get(`${id}-panel`), onEscape: () => undefined,
+          modal: false, trapFocus: false, passesPress,
+        });
+        handles.push(handle);
+        return handle;
+      };
+      get('trigger').focus();
+      const a = activate('a'), b = activate('b', tooltip);
+      expect([b.focusAutofocus(), a.focusAutofocus(), root.activeElement?.id]).to.deep.equal([true, false, 'b-in']);
+      b.deactivate({ restoreFocus: false });
+      expect(root.activeElement?.id).to.equal('a-in');
+      a.deactivate();
+      expect(root.activeElement?.id).to.equal('trigger');
+    });
+  }
+
+  it('finds the focus on content of a component inside a closed shadow root', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<button id="trigger">Open</button><div id="component"><button id="content">In</button></div>';
+    const component = root.getElementById('component')!;
+    component.attachShadow({ mode: 'open' }).innerHTML = '<div id="panel" tabindex="-1"><slot></slot></div>';
+    root.getElementById('trigger')!.focus();
+    const handle = activateOverlayStack({
+      host: component, panel: () => component.shadowRoot!.querySelector<HTMLElement>('#panel'),
+      onEscape: () => undefined, modal: false, trapFocus: false,
+    });
+    handles.push(handle);
+    root.getElementById('content')!.focus();
+    handle.deactivate();
+    expect(root.activeElement?.id).to.equal('trigger');
+  });
+
   it('the close of one tooltip does not disturb the next one', async () => {
     await fixture(html`<div>${popup('one')}${popup('two')}</div>`);
     byId('one-trigger').focus();
@@ -126,6 +227,34 @@ describe('which overlay owns the focus', () => {
       <button id="fallback">Fallback</button><section id="closed"></section>${popup('b', false)}</div>`);
     return Object.assign(byId('closed'), { updateComplete: Promise.resolve(true) });
   };
+
+  it('an interactive tooltip opened from the fallback target stops a late return', async () => {
+    const host = await deferred();
+    byId('fallback').focus();
+    scheduleDeferredFocusReturn({ host, candidates: () => [byId('opener')], landedIsFallback: true });
+    open('b', { passesPress: true });
+    await twoFrames();
+    expect(focused()).to.equal('fallback');
+  });
+
+  it('a modal that opened since stops the return of lost focus', async () => {
+    const host = await deferred();
+    scheduleDeferredFocusReturn({ host, candidates: () => [byId('opener')] });
+    handles.push(activateOverlayStack({
+      host: byId('b-host'), panel: () => byId('b-panel'), onEscape: () => undefined, modal: true, trapFocus: true,
+    }));
+    await twoFrames();
+    expect(focused()).to.equal('body');
+  });
+
+  it('a control that had the focus since and was removed stops the return', async () => {
+    const host = await deferred();
+    scheduleDeferredFocusReturn({ host, candidates: () => [byId('opener')] });
+    byId('other').focus();
+    byId('other').remove();
+    await twoFrames();
+    expect(focused()).to.equal('body');
+  });
 
   it('a return that survives the removal of its host reaches the control beside a removed opener', async () => {
     const host = await deferred();
@@ -205,8 +334,9 @@ describe('which overlay owns the focus', () => {
     expect(focused()).to.equal('fallback');
   });
 
-  it('a tooltip that opens on the fallback does not stop the late return', async () => {
+  it('a tooltip that only shows text does not stop the late return', async () => {
     const host = await deferred();
+    byId('b-in').remove();
     byId('fallback').focus();
     scheduleDeferredFocusReturn({ host, candidates: () => [byId('opener')], landedIsFallback: true });
     open('b', { passesPress: true });

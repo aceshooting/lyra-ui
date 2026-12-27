@@ -1,4 +1,4 @@
-import { composedParentElement, deepActiveElementIn } from './active-element.js';
+import { activeFocusFromHost, composedParentElement, deepActiveElementIn } from './active-element.js';
 import { assignedSlotOf } from './composed-tree.js';
 import {
   cachedImageMapImageFor,
@@ -559,7 +559,7 @@ export function focusFirstAvailable(
     if (!isComposedFocusAvailable(candidate)) continue;
     if (options) candidate.focus(options);
     else candidate.focus();
-    const focused = deepActiveElementIn(candidate.ownerDocument);
+    const focused = activeFocusFromHost(candidate);
     if (focused === candidate || composedContains(candidate, focused)) return true;
   }
   return false;

@@ -4,7 +4,7 @@ import {
   declaredDefaultConverter,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import {
   resolveOverlayAccessibleTrigger,
   resolveOverlayInteractionTrigger,
@@ -256,14 +256,14 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   }
 
   protected override onPopupPositioned(): void {
-    const focusBefore = deepActiveElementIn(this.ownerDocument);
+    const focusBefore = activeFocusFromHost(this);
     super.onPopupPositioned();
     // Same rule as the base class's autofocus: a surface a hover or keyboard-focus interaction
     // opened must not pull the caret into its menu.
     if (this.openedByInteraction) return;
     // An authored [autofocus] control (a filter field in a consumer menu's header) that the base
     // class just focused wins over the menu's active item.
-    if (deepActiveElementIn(this.ownerDocument) !== focusBefore) return;
+    if (activeFocusFromHost(this) !== focusBefore) return;
     const menu = this.menuEngine;
     if (!menu?.dropdownOpen) return;
     // The contained engine establishes the correct roving tabindex synchronously while the outer

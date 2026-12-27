@@ -111,11 +111,16 @@ export function composedParentElement(element: Element): Element | null {
   return flattenedParentElement(element);
 }
 
-/** Reads from the host's own tree first, including closed application shadow roots. */
+/** Reads from the host's own tree first, then from each tree around it, so a closed shadow root on
+ *  the way does not hide the focused element. */
 export function activeFocusFromHost(host: Element): Element | null {
-  const root = host.getRootNode() as Document | ShadowRoot;
-  const local = deepActiveElementIn(root);
-  return local ?? (root === host.ownerDocument ? null : deepActiveElementIn(host.ownerDocument));
+  for (let node: Element | undefined = host; node; ) {
+    const root = node.getRootNode() as Document | ShadowRoot;
+    const active = deepActiveElementIn(root);
+    if (active || root === host.ownerDocument) return active;
+    node = (root as Partial<ShadowRoot>).host;
+  }
+  return deepActiveElementIn(host.ownerDocument);
 }
 
 /** True while focus is still on `origin` (inside `host`), or has dropped to no target / `body` /

@@ -66,7 +66,7 @@ import {
   resolveOverlayInteractionTrigger,
   type OverlayVirtualRect,
 } from '../../../internal/overlay-shared.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import {
   normalizeTriggerList,
   POPUP_ROLE,
@@ -873,7 +873,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (this.open) {
       const released = previous && next && this.openedByInteraction && !this.interactions.pinned &&
         ![next, this].some(isHovered) &&
-        !this.interactions.isWithinPopoverSurface(deepActiveElementIn(this.ownerDocument));
+        !this.interactions.isWithinPopoverSurface(activeFocusFromHost(this));
       if (released || !this.resolveAnchor()) {
         void this.forceClose({ focusTrigger: false });
         return;
@@ -892,7 +892,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       panel: () => this.renderRoot.querySelector('[part~="popup"]') as HTMLElement | null,
       onEscape: () => {
         const doc = this.ownerDocument;
-        const activeBefore = deepActiveElementIn(doc);
+        const activeBefore = activeFocusFromHost(this);
         const insideBoundary =
           activeBefore !== null &&
           (this.isInsideLightDismissBoundary([activeBefore]) ||
@@ -902,7 +902,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         void this.hide({ focusTrigger: true });
         // When Escape dismissed a popover while focus sat on its own external anchor or boundary
         // (not inside the host), return focus to the trigger unless a close listener moved focus.
-        if (insideBoundary && !this.open && deepActiveElementIn(doc) === activeBefore) {
+        if (insideBoundary && !this.open && activeFocusFromHost(this) === activeBefore) {
           const resolved = typeof target === 'function' ? target() : target;
           if (resolved?.isConnected && resolved.ownerDocument === doc) {
             this.interactions.runWithSuppressedFocusOpen(() => {

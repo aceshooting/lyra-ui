@@ -6,9 +6,7 @@ import {
 } from './focus-navigation.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
-import { deepActiveElementIn } from './active-element.js';
-
-const deepActiveElement = (doc: Document): Element | null => deepActiveElementIn(doc);
+import { activeFocusFromHost } from './active-element.js';
 
 type FocusReturnCandidate = HTMLElement | null | undefined;
 
@@ -33,7 +31,7 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
 const closedOverlayTargets = new WeakMap<HTMLElement, () => readonly HTMLElement[]>();
 let openerOwnerRecorder: ((opener: HTMLElement, host: HTMLElement) => void) | undefined;
 let dynamicClosedOverlayResolver: ((opener: HTMLElement) => readonly HTMLElement[]) | undefined;
-/** What may own the focus of a document: external modals, and popups other than tooltips. */
+/** What may own the focus of a document: modals, and popups other than tooltips that only show text. */
 interface FocusClaims {
   readonly modals: readonly unknown[];
   readonly popups: readonly unknown[];
@@ -138,7 +136,7 @@ export function targetNearRemoved(
  *  or `null` when focus was on nothing focusable or already inside `host`. */
 export function captureFocusReturnOpener(host: HTMLElement): HTMLElement | null {
   const doc = host.ownerDocument;
-  const active = deepActiveElement(doc) as HTMLElement | null;
+  const active = activeFocusFromHost(host) as HTMLElement | null;
   if (
     !active ||
     active === doc.body ||
@@ -202,7 +200,8 @@ export interface DeferredFocusReturnRequest {
  * registered during that event -- has already landed. It acts only while focus is still stranded:
  * lost to `<body>`, still on a close-produced fallback target, or inside the region `stranded`
  * names. Focus the user or host deliberately moved elsewhere in the meantime is never taken back.
- * An external modal that opened since ends the pass, and a popup that opened since keeps the focus on
+ * A control that had the focus in between and lost it, for example because it was removed, ends the pass.
+ * A modal that opened since also ends it, and a popup that opened since keeps the focus on
  * the fallback target it may have opened from.
  * It then focuses the first candidate that can hold focus -- never `<body>` or the document element,
  * where lost focus already sits -- or invokes the optional component-owned fallback when none can.
@@ -215,6 +214,7 @@ export interface DeferredFocusReturnRequest {
 class DeferredFocusReturn {
   private generation = 0;
   private cancelFrame?: () => void;
+  private stopWatching?: (() => void) | undefined;
   private survivesDisconnect = false;
 
   /** Abandons any pending pass. When `preserveSurviving` is set (host disconnect after a settled
@@ -224,6 +224,7 @@ class DeferredFocusReturn {
     if (preserveSurviving && this.survivesDisconnect) return;
     this.generation++;
     this.survivesDisconnect = false;
+    this.stopWatching?.();
     const cancel = this.cancelFrame;
     this.cancelFrame = undefined;
     cancel?.();
@@ -236,7 +237,16 @@ class DeferredFocusReturn {
     const { host } = request;
     const doc = host.ownerDocument;
     const view = doc.defaultView;
-    const landed = deepActiveElement(doc);
+    const landed = activeFocusFromHost(host);
+    const isStranded = (active: Element): boolean => request.stranded?.(active) ?? composedContains(host, active);
+    let movedOn = false;
+    const onFocusIn = (): void => {
+      const active = activeFocusFromHost(host);
+      movedOn ||= active !== null && active !== landed && active !== doc.body && !isStranded(active);
+    };
+    doc.addEventListener('focusin', onFocusIn, true);
+    const stopWatching = (): void => { doc.removeEventListener('focusin', onFocusIn, true); };
+    this.stopWatching = stopWatching;
     const claimed = focusClaims(doc);
     const surviveDisconnect = request.surviveDisconnect === true;
     this.survivesDisconnect = surviveDisconnect;
@@ -248,11 +258,12 @@ class DeferredFocusReturn {
       (request.isCurrent?.() ?? true);
     const run = (): void => {
       this.cancelFrame = undefined;
+      stopWatching();
       if (generation === this.generation) this.survivesDisconnect = false;
-      if (!current()) return;
-      const active = deepActiveElement(doc);
+      if (!current() || movedOn) return;
+      const active = activeFocusFromHost(host);
       const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
-      const inHost = active !== null && (request.stranded ? request.stranded(active) : composedContains(host, active));
+      const inHost = active !== null && isStranded(active);
       const claims = focusClaims(doc);
       if (claims.modals.some((modal) => !claimed.modals.includes(modal))) return;
       const stranded = lost || inHost || (request.landedIsFallback === true && active === landed &&
@@ -268,7 +279,7 @@ class DeferredFocusReturn {
         // A resolver must not throw out of a deferred frame callback.
         return;
       }
-      if (!current() || deepActiveElement(doc) !== active) return;
+      if (!current() || activeFocusFromHost(host) !== active) return;
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) =>
@@ -287,6 +298,7 @@ class DeferredFocusReturn {
       await Promise.resolve(host.updateComplete).catch(() => undefined);
       if (request.settled) await request.settled.catch(() => undefined);
       if (!current()) {
+        stopWatching();
         if (generation === this.generation) this.survivesDisconnect = false;
         return;
       }
