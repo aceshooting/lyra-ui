@@ -289,7 +289,7 @@ matching native `:invalid`; `required`/`optional` keep publishing.
 paints the library's shared required marker — the same `::after` rule every labelled control in
 the library uses, not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
-here exactly as they do on `lr-input`. See `llms/shared.md` → "The required-field marker".
+here exactly as they do on `lr-input`. See `llms/shared/forms-and-accessibility.md` → "The required-field marker".
 
 **Themeable custom properties:** `--lr-file-input-gap` (default `var(--lr-space-xs)`) — gap between
 the dropzone's slotted children; `--lr-file-input-radius` (default `var(--lr-radius)`) — corner

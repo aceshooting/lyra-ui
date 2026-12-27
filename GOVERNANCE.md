@@ -56,7 +56,7 @@ Releases use Changesets and semantic versioning. CI qualification is necessary b
 authorize publication: a release manager also verifies that the qualified commit and published
 artifact are identical. Component `stable` and `experimental` labels communicate design maturity;
 both remain protected by semver after publication. The detailed status and deprecation policy is in
-[`packages/lyra-ui/llms/shared.md`](packages/lyra-ui/llms/shared.md).
+[`packages/lyra-ui/llms/shared/imports-and-registration.md`](packages/lyra-ui/llms/shared/imports-and-registration.md#component-status-versioning-and-deprecation).
 
 ## Changes to governance
 

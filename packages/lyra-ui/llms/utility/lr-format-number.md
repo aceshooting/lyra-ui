@@ -18,7 +18,7 @@ Shared by the formatters (`lr-format-number`, `lr-format-date`, `lr-format-durat
 `lr-relative-time`): each is text-only — a `display: inline` host that inherits the surrounding color and font, with **no CSS parts, no events, and
 no themeable custom properties of its own** — rendering one formatted string into its shadow root.
 Locale comes from the shared `effectiveLocale` (this element's own `locale`, else the nearest
-inherited `lang`; see `llms/shared.md`) and is passed to `Intl` as `undefined` when it resolves
+inherited `lang`; see `llms/shared/localization-and-rtl.md`) and is passed to `Intl` as `undefined` when it resolves
 empty; that resolves to the active `setLyraLocale()` locale, else English. Every `Intl` instance is pulled from the shared
 memoized `internal/intl-cache.ts` (one instance per locale + options pair, LRU-capped), so these are
 cheap to use per row in a large table or feed.

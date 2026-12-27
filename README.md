@@ -496,7 +496,7 @@ published `since` version. Both statuses receive normal semver protection once p
 experimental means the design is still under review, not that breaking changes can ship in a minor
 release. A deprecation names its replacement, rationale, deprecation version, and earliest removal
 version, and remains available for the entire following major release line. The full policy is in
-[`packages/lyra-ui/llms/shared.md#component-status-versioning-and-deprecation`](./packages/lyra-ui/llms/shared.md#component-status-versioning-and-deprecation).
+[`packages/lyra-ui/llms/shared/imports-and-registration.md#component-status-versioning-and-deprecation`](./packages/lyra-ui/llms/shared/imports-and-registration.md#component-status-versioning-and-deprecation).
 Every release passes the same CI gate as every PR.
 
 If Lyra UI works for you after trying it, a star on the

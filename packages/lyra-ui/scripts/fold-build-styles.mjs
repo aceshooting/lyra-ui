@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { visitAst } from './lib/ast.mjs';
+import { childNodes, visitAst } from './lib/ast.mjs';
 
 function namedImports(node) {
   return node.type === 'ImportDeclaration' && !node.attributes?.length && node.specifiers.length > 0 &&
@@ -10,85 +10,138 @@ function cssLiteral(node) {
   return node?.type === 'TaggedTemplateExpression' && node.tag.type === 'Identifier' && node.tag.name === 'css';
 }
 
-// Fragment modules stay in place, including the pure annotations on their Lit initializers.
-// A fragment read can move past subsequent imports only if it reads a stable CSSResult.
-function cssConstant(init) {
-  if (cssLiteral(init)) return true;
-  const fn = init?.callee?.expression;
-  return init?.type === 'CallExpression' && !init.arguments.length && fn?.type === 'ArrowFunctionExpression' &&
-    !fn.async && !fn.params.length && cssLiteral(fn.body);
-}
+const LIT_CSS = new Set(['css', 'unsafeCSS']);
 
-// Only the one-argument string builders are movable. Check the emitted body too, so a change
-// such as consulting the DOM, tracking usage or delegating to another helper prevents folding.
-function fillBuilder(fn) {
-  if (!['activeFill', 'hoverFill'].includes(fn.id.name) || fn.async || fn.generator ||
-      fn.params.length !== 1 || fn.params[0].type !== 'Identifier' || fn.body.body.length !== 1) return false;
-  const statement = fn.body.body[0];
-  const call = statement.argument;
-  const result = call?.arguments?.[0];
-  return statement.type === 'ReturnStatement' && call?.type === 'CallExpression' &&
-    call.callee.type === 'Identifier' && call.callee.name === 'unsafeCSS' && fn.params[0].name !== 'unsafeCSS' &&
-    call.arguments.length === 1 && result.type === 'TemplateLiteral' &&
-    result.expressions.every(expr => expr.type === 'Identifier' && expr.name === fn.params[0].name);
-}
+// What a sheet may interpolate, and what a fragment or helper may additionally be built from. Together
+// with `pure` below these can only combine constants, so the result is the same wherever the module
+// graph evaluates them. The only property a sheet reads is the `cssText` of a helper's result.
+const SHEET_NODES = [
+  'ArrayExpression', 'BinaryExpression', 'CallExpression', 'ConditionalExpression', 'Identifier', 'Literal', 'ObjectExpression',
+  'ParenthesizedExpression', 'Property', 'TaggedTemplateExpression', 'TemplateElement', 'TemplateLiteral', 'UnaryExpression',
+];
+const FRAGMENT_NODES = new Set([
+  ...SHEET_NODES, 'ArrayPattern', 'ArrowFunctionExpression', 'AssignmentPattern', 'BlockStatement',
+  'ChainExpression', 'FunctionDeclaration', 'IfStatement', 'LogicalExpression', 'MemberExpression', 'ObjectPattern',
+  'ReturnStatement', 'VariableDeclaration', 'VariableDeclarator',
+]);
+const SHEET_NODE_SET = new Set(SHEET_NODES);
+// Methods that return a new value; anything else a helper calls must be a verified function.
+const PURE_METHODS = new Set(['concat', 'every', 'filter', 'includes', 'join', 'map', 'replace', 'replaceAll', 'slice', 'some', 'split', 'startsWith', 'trim']);
 
-function fragmentBindings(program) {
-  const bindings = new Map();
-  const [lit, ...body] = program.body;
-  if (!lit || !namedImports(lit) || lit.source.value !== 'lit') return bindings;
-  const imports = new Set(lit.specifiers.map(specifier => specifier.local.name));
-  const exports = body.pop();
-  if (exports?.type !== 'ExportNamedDeclaration' || exports.source) return bindings;
-  const names = new Set(exports.specifiers.filter(item => item.exported.name === item.local.name).map(item => item.local.name));
-  for (const node of body) {
-    if (node.type === 'FunctionDeclaration') {
-      if (imports.has('unsafeCSS') && names.has(node.id.name) && fillBuilder(node)) bindings.set(node.id.name, 'fill');
-    } else if (node.kind === 'const' && imports.has('css')) {
-      for (const { id, init } of node.declarations) {
-        if (names.has(id.name) && cssConstant(init)) bindings.set(id.name, 'fragment');
-      }
-    } else return new Map();
+function patternNames(node) {
+  switch (node?.type) {
+    case 'Identifier': return [node.name];
+    case 'AssignmentPattern': return patternNames(node.left);
+    case 'ArrayPattern': return node.elements.flatMap(patternNames);
+    case 'ObjectPattern': return node.properties.flatMap(property => patternNames(property.value));
+    default: return [];
   }
-  return bindings;
 }
 
-function safeInterpolation(expression, bindings) {
-  if (expression.type === 'Identifier') return bindings.get(expression.name) === 'fragment';
-  return expression.type === 'CallExpression' && expression.callee.type === 'Identifier' &&
-    bindings.get(expression.callee.name) === 'fill' && expression.arguments.length === 1 &&
-    expression.arguments[0].type === 'Literal' && typeof expression.arguments[0].value === 'string';
+const helperText = node => node.type === 'MemberExpression' && !node.computed && node.property.name === 'cssText' && node.object.type === 'CallExpression';
+
+/** Whether `node` reads only `bindings`, its own parameters and its own constants, and changes nothing. */
+function pure(node, bindings, nodes = FRAGMENT_NODES) {
+  function check(child, scope, parent) {
+    const callee = child.type === 'CallExpression' ? child.callee : undefined;
+    if (!(nodes.has(child.type) || helperText(child)) || child.async || child.generator || child.method ||
+        (child.type === 'Property' && child.kind !== 'init') ||
+        (child.type === 'VariableDeclaration' && child.kind !== 'const') ||
+        (child.type === 'UnaryExpression' && child.operator === 'delete') ||
+        (child.type === 'TaggedTemplateExpression' && !cssLiteral(child)) ||
+        (callee?.type === 'MemberExpression' && (callee.computed || !PURE_METHODS.has(callee.property.name)))) return false;
+    if (child.type === 'Identifier') {
+      if (!parent?.computed && (parent?.property === child || (parent?.key === child && !parent.shorthand))) return true;
+      return scope.has(child.name) || (nodes === FRAGMENT_NODES && child.name === 'undefined');
+    }
+    // A parameter or a block-local constant cannot vouch for a free read in an outer scope.
+    if (child.params) {
+      scope = new Set(scope);
+      if (child.id) scope.add(child.id.name);
+      for (const param of child.params) for (const name of patternNames(param)) scope.add(name);
+    }
+    if (child.type === 'BlockStatement') {
+      scope = new Set(scope);
+      for (const statement of child.body) {
+        for (const item of statement.declarations ?? []) for (const name of patternNames(item.id)) scope.add(name);
+      }
+    }
+    return childNodes(child).every(item => check(item, scope, child));
+  }
+  return check(node, new Set(bindings.keys()));
 }
 
-/** Inspect the emitted single-export sheet. Only Lit and direct, verified CSS leaves can move. */
-export function staticStyleTemplate({ file, program }, byPath, directory) {
+/**
+ * The exported names of a style module that always hold the same value; `undefined` when the module
+ * imports anything but Lit's `css` and `unsafeCSS` and other style modules. Such a module never
+ * reaches a component, so no import cycle can expose one of its bindings before it is set. A binding
+ * that reads the page, keeps state or calls an unverified helper is left out.
+ */
+function fragmentModule(file, byPath, seen) {
+  if (seen.has(file)) return seen.get(file);
+  seen.set(file, undefined); // a cycle between style modules is not verified
+  const program = byPath.get(file)?.program;
+  if (!program || !file.endsWith('.styles.js')) return undefined;
+  const known = new Map();
+  const declared = new Map();
+  const exported = new Set();
+  for (const node of program.body) {
+    if (node.type === 'ImportDeclaration') {
+      if (!styleImports(node, file, byPath, seen, known)) return undefined;
+      continue;
+    }
+    if (node.type === 'ExportNamedDeclaration' && node.source) return undefined;
+    const declaration = node.type === 'ExportNamedDeclaration' ? node.declaration : node;
+    const items = declaration?.type === 'FunctionDeclaration' ? [[declaration.id, declaration]]
+      : declaration?.type === 'VariableDeclaration' && declaration.kind === 'const'
+        ? declaration.declarations.map(({ id, init }) => [id, init]) : [];
+    if (declaration && !items.length) return undefined;
+    for (const [id, value] of items) {
+      if (id.type !== 'Identifier') return undefined;
+      declared.set(id.name, value);
+      if (declaration !== node) exported.add(id.name);
+    }
+    for (const { local, exported: name } of node.specifiers ?? []) if (local.name === name.name) exported.add(name.name);
+  }
+  for (let found = true; found;) {
+    found = false;
+    for (const [name, value] of declared) {
+      if (known.has(name) || !pure(value, known)) continue;
+      known.set(name, 'binding');
+      found = true;
+    }
+  }
+  const result = new Set([...exported].filter(name => known.has(name)));
+  seen.set(file, result);
+  return result;
+}
+
+/** Adds the verified names of one import to `bindings`; false when it leaves the style modules. */
+function styleImports(node, file, byPath, seen, bindings) {
+  if (!namedImports(node)) return false;
+  const available = node.source.value === 'lit' ? LIT_CSS
+    : node.source.value.startsWith('.') && fragmentModule(path.resolve(path.dirname(file), node.source.value), byPath, seen);
+  // The literal-only shortcut emits Lit's css tag. A local helper of that name is not interchangeable.
+  if (!available || node.specifiers.some(({ local }) => LIT_CSS.has(local.name) !== (available === LIT_CSS))) return false;
+  for (const { local } of node.specifiers) if (available.has(local.name)) bindings.set(local.name, 'binding');
+  return true;
+}
+
+/** Inspect the emitted single-export sheet. Only Lit and verified style modules can move. */
+export function staticStyleTemplate({ file, program }, byPath, seen = new Map()) {
   const imports = program.body.slice(0, -2);
   const declaration = program.body.at(-2);
   const exported = program.body.at(-1);
   const styles = declaration?.declarations?.[0];
   const binding = exported?.specifiers?.[0];
   if (declaration?.kind !== 'const' || declaration.declarations.length !== 1 || styles.id.name !== 'styles' ||
-      !cssLiteral(styles.init) || exported.type !== 'ExportNamedDeclaration' || exported.source ||
+      !(cssLiteral(styles.init) || styles.init.type === 'ArrayExpression') || exported.type !== 'ExportNamedDeclaration' || exported.source ||
       exported.specifiers.length !== 1 || binding.local.name !== 'styles' || binding.exported.name !== 'styles') return;
   const bindings = new Map();
-  for (const node of imports) {
-    if (!namedImports(node)) return;
-    if (node.source.value === 'lit') {
-      if (node.specifiers.length !== 1 || node.specifiers[0].local.name !== 'css') return;
-      bindings.set('css', 'tag');
-      continue;
-    }
-    const target = path.resolve(path.dirname(file), node.source.value);
-    if (!node.source.value.startsWith('.') || !target.endsWith('.styles.js') ||
-        path.dirname(target) !== path.resolve(directory, 'internal') || !byPath.has(target)) return;
-    const available = fragmentBindings(byPath.get(target).program);
-    for (const { local } of node.specifiers) {
-      if (!available.has(local.name)) return;
-      bindings.set(local.name, available.get(local.name));
-    }
-  }
-  const quasi = styles.init.quasi;
-  if (bindings.get('css') !== 'tag' || !quasi.expressions.every(expr => safeInterpolation(expr, bindings))) return;
+  if (!imports.every(node => styleImports(node, path.resolve(file), byPath, seen, bindings) &&
+      node.specifiers.every(({ local }) => bindings.has(local.name)))) return;
+  const { quasi } = styles.init; // absent for a sheet that is an array of fragments
+  if (!pure(styles.init, bindings, SHEET_NODE_SET)) return;
   return { bindings, quasi, id: styles.id, end: declaration.end };
 }
 
@@ -97,7 +150,7 @@ export function staticStyleTemplate({ file, program }, byPath, directory) {
 export function foldedStyleSource(template, source, consumer, specifier) {
   const { bindings, quasi, id, end } = template;
   const local = specifier.local.name;
-  const literal = bindings.size === 1;
+  const literal = quasi?.expressions.length === 0 && bindings.size === 1;
   const names = literal ? new Set(['lyraStaticStyleCss']) : bindings;
   // Keep interpolated sheets separate if another module could read them during a cycle,
   // for example through a re-export. Only allow reads in the emitted static style array.

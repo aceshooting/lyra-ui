@@ -3,7 +3,7 @@
 A throttled screen-reader announcement helper, split into a DOM-free coalescing engine (the
 `Announcer` class), the shared light-DOM region a flush writes into (`acquireAnnouncementSink()`),
 and a real custom element that composes both. The two helpers are public — part of the curated,
-semver-covered `utilities/` surface documented in `llms/shared.md`, not internals:
+semver-covered `utilities/` surface documented in `llms/shared/utilities.md`, not internals:
 
 The Basic example’s controls announce through its sibling live region; both first and repeated
 messages appear in the visible log and the light-DOM announcement sink.

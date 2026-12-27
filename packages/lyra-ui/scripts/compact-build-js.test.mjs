@@ -622,6 +622,40 @@ try {
   assert.equal(await readFile(fragments, 'utf8'), shared, 'shared declarations and pure annotations remain intact');
   for (const [name, source] of Object.entries(rejected)) assert.equal(await readFile(stylePath(name), 'utf8'), source);
   assert.deepEqual(await fold(), []);
+
+  // Fragments built from other style modules move too, as long as every value is constant.
+  await writeFile(path.join(internal, 'icon.styles.js'), 'import{css,unsafeCSS}from"lit";import{ring}from"./interactive-control.styles.js";' +
+    'const cache=new Map;const names=["a","b"];const area=/* @__PURE__ */(()=>css`${ring}inline-size:1px;`)();' +
+    'function icon(selector,{color="red"}={}){const all=names.map(name=>`${selector} ${name}`).join(", ");return unsafeCSS(`${all}{color:${color};${area.cssText}}`)}' +
+    'function cached(key){return cache.get(key)}function page(){return unsafeCSS(document.title)}function shadow(){const list=names.map(document=>document);return unsafeCSS(document.title)}export{area,cached,icon,page,shadow};');
+  await writeFile(path.join(internal, 'stateful.styles.js'), 'import{css}from"lit";import{open}from"./open.js";const outer=css`${open}`;export{outer};');
+  await writeFile(path.join(internal, 'open.js'), 'export const open=1;');
+  const icons = names => `import{css}from"lit";import{${names}}from"../../../internal/icon.styles.js";const styles=`;
+  await writeFile(path.join(internal, 'custom.styles.js'), 'function css(){return "different"}export{css};');
+  const moved = {
+    nested: literal.replace('color:red', 'color:${css`red`}'),
+    list: icons('area,icon') + '[css`a{${area}}`,icon("b",{color:"blue"})];export{styles};',
+    text: icons('icon') + 'css`a{${icon("b").cssText}}`;export{styles};',
+  };
+  const kept = {
+    cache: icons('cached') + 'css`${cached("b")}`;export{styles};',
+    customTag: literal.replace('from"lit"', 'from"../../../internal/custom.styles.js"'),
+    scoped: icons('shadow') + 'css`${shadow()}`;export{styles};',
+    dynamicValue: literal.replace('color:red', 'color:${Date.now()}'),
+    document: icons('page') + 'css`${page()}`;export{styles};',
+    outside: 'import{css}from"lit";import{outer}from"../../../internal/stateful.styles.js";const styles=css`${outer}`;export{styles};',
+    call: icons('icon') + '[css`a{}`,register(icon("b"))];export{styles};',
+  };
+  for (const [name, source] of Object.entries({ ...moved, ...kept })) {
+    await mkdir(path.dirname(stylePath(name)));
+    await writeFile(stylePath(name), source);
+    await writeFile(classPath(name), 'import{styles as sheet}from"./' + name + '.styles.js";' + element);
+  }
+  assert.deepEqual((await fold()).sort(), Object.keys(moved).sort().map(name => `components/forms/${name}/${name}.styles.js`));
+  for (const [name, source] of Object.entries(moved)) {
+    assert.equal(await readFile(classPath(name), 'utf8'), source.replace('const styles=', 'const sheet=').replace('export{styles};', '') + element);
+  }
+  for (const [name, source] of Object.entries(kept)) assert.equal(await readFile(stylePath(name), 'utf8'), source);
 } finally {
   await rm(styleFixture, { recursive: true, force: true });
 }

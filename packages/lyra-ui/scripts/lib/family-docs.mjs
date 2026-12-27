@@ -4,6 +4,7 @@
 // changes what is generated or checked.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { readSharedGuides } from './shared-references.mjs';
 
 const ORDER_FILE = 'order.json';
 
@@ -50,9 +51,14 @@ export const assembleFamilyDoc = (files) => files.map((file, index) => (index ? 
 
 /**
  * Reads an authored document by its logical path. `llms/<family>.md` names the assembled family
- * reference when the family is a directory; any other path, or a single-file family, is read as is.
+ * reference when the family is a directory, and `llms/shared.md` the text of all shared guides, whose
+ * published page is only an index; any other path, or a single-file family, is read as is.
  */
 export function readAuthoredDoc(packageDir, documentPath) {
+  if (documentPath === 'llms/shared.md') {
+    const text = readSharedGuides(packageDir);
+    if (text !== undefined) return text;
+  }
   const family = /^llms\/([a-z-]+)\.md$/u.exec(documentPath)?.[1];
   return family && hasFamilyDocs(packageDir, family)
     ? assembleFamilyDoc(readFamilyDocFiles(packageDir, family))

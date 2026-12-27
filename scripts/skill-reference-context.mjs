@@ -4,25 +4,15 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFil
 import path from 'node:path';
 
 import { changelogArchiveUrl } from '../packages/lyra-ui/scripts/archive-changelog.mjs';
+import { headingAnchors } from '../packages/lyra-ui/scripts/lib/heading-anchors.mjs';
 import { SHARED_TOPICS } from '../packages/lyra-ui/scripts/shared-topics.mjs';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 export const FAMILY_SUMMARY_LINK_SUFFIX =
   '; family-wide breaking-change summaries: [llms-full.txt](../../llms-full.txt)';
 
-// The skill omits the combined llms/shared.md compatibility assembly; its prose pointers are
-// routed to the focused topic guides instead.
-const SHARED_POLICY_POINTER = 'maturity and deprecation policy in `llms/shared.md`';
-const SHARED_POLICY_POINTER_STANDALONE =
-  'maturity and deprecation policy in `llms/shared/imports-and-registration.md`';
-const SHARED_BEHAVIOR_POINTER = 'TS types): `llms/shared.md`';
-const SHARED_BEHAVIOR_POINTER_STANDALONE =
-  'TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)';
-const INDEX_COMPAT_SENTENCE =
-  'The combined\ncompatibility guide remains at `llms/shared.md`. ';
-const INDEX_EXPORT_DEPRECATION_POINTER = 'under the deprecation policy in\n`llms/shared.md`.';
-const INDEX_EXPORT_DEPRECATION_POINTER_STANDALONE =
-  'under the deprecation policy in\n`llms/shared/imports-and-registration.md`.';
+// The skill omits llms/shared.md, the index that keeps old links working; no reference may point at it.
+const INDEX_COMPAT_SENTENCE = 'Old links to\n`llms/shared.md` still work: it lists every shared heading with its guide. ';
 
 /** Appended to the standalone skill's trimmed CHANGELOG.md so older history stays reachable. */
 export const STANDALONE_CHANGELOG_POINTER =
@@ -97,17 +87,15 @@ function filesUnder(directory, predicate, files = []) {
 
 function assertNoSharedAssemblyPointer(text, label) {
   if (text.includes('shared.md')) {
-    throw new Error(`${label} still points at the omitted llms/shared.md assembly.`);
+    throw new Error(`${label} still points at the omitted llms/shared.md index.`);
   }
 }
 
 export function rewriteStandaloneIndexReference(text) {
   if (countOccurrences(text, INDEX_COMPAT_SENTENCE) !== 1) {
-    throw new Error('Expected exactly one llms/shared.md compatibility sentence in llms/index.md.');
+    throw new Error('Expected exactly one llms/shared.md sentence in llms/index.md.');
   }
-  const rewritten = text
-    .replace(INDEX_COMPAT_SENTENCE, '')
-    .replaceAll(INDEX_EXPORT_DEPRECATION_POINTER, INDEX_EXPORT_DEPRECATION_POINTER_STANDALONE);
+  const rewritten = text.replace(INDEX_COMPAT_SENTENCE, '');
   assertNoSharedAssemblyPointer(rewritten, 'Standalone index.md');
   return rewritten;
 }
@@ -120,44 +108,9 @@ export function rewriteStandaloneComponentReference(text, label = 'component ref
       `${label} has ${linked.length} llms-full.txt Markdown link target(s), but ${exactSuffixes} exact family-summary suffix(es).`,
     );
   }
-  const rewritten = text
-    .replaceAll(FAMILY_SUMMARY_LINK_SUFFIX, '')
-    .replaceAll(SHARED_POLICY_POINTER, SHARED_POLICY_POINTER_STANDALONE)
-    .replaceAll(SHARED_BEHAVIOR_POINTER, SHARED_BEHAVIOR_POINTER_STANDALONE)
-    // Any other prose mention names the topic directory; the index lists each focused guide.
-    .replaceAll('`llms/shared.md`', '`llms/shared/`');
+  const rewritten = text.replaceAll(FAMILY_SUMMARY_LINK_SUFFIX, '');
   assertNoSharedAssemblyPointer(rewritten, label);
   return rewritten;
-}
-
-function headingAnchors(text) {
-  const anchors = new Set();
-  const used = new Map();
-  for (const match of text.matchAll(/^#{1,6}\s+(.+?)\s*#*$/gmu)) {
-    // Construct an identifier from permitted code points; this is not HTML sanitization.
-    // Complete tag spans contribute no text, while an unmatched opener is ordinary punctuation.
-    const heading = match[1].toLowerCase();
-    const identifier = [];
-    let canCloseTag = true;
-    for (let index = 0; index < heading.length;) {
-      const character = String.fromCodePoint(heading.codePointAt(index));
-      if (character === '<' && canCloseTag) {
-        const end = heading.indexOf('>', index + 1);
-        if (end >= 0) {
-          index = end + 1;
-          continue;
-        }
-        canCloseTag = false;
-      }
-      if (/^[\p{L}\p{N}_ -]$/u.test(character)) identifier.push(character);
-      index += character.length;
-    }
-    const base = identifier.join('').trim().replaceAll(' ', '-');
-    const count = used.get(base) ?? 0;
-    used.set(base, count + 1);
-    anchors.add(`${base}${count ? `-${count}` : ''}`);
-  }
-  return anchors;
 }
 
 /**

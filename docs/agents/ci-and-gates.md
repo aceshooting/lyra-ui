@@ -849,9 +849,9 @@ sorted entry names plus a sha256 per entry, never by bytes: deflate output depen
 (Python linked against zlib-ng writes different bytes than stock zlib for identical content), so a
 byte diff failed on a runner whose zlib differed from the committer's. Those paths are GENERATED; never
 hand-edit them. `packages/lyra-ui/llms-full.txt` is the GENERATED concatenation of the authored
-`llms/<family>/<tag>.md`, `llms/shared/*.md` (through the generated `llms/shared.md` compatibility
-assembly) and `llms/00-*.md` sources (`pnpm run llms`); it is a repository archive, not an npm package
-path, and `package.sh` ships the focused shared routes in the standalone reference tree as well.
+`llms/<family>/<tag>.md`, `llms/shared/*.md` and `llms/00-*.md` sources (`pnpm run llms`); it is a repository archive, not an npm package
+path. The generated `llms/shared.md` only lists the headings of the shared guides with links; the build
+fails when an anchor in `scripts/fixtures/shared-guide-anchors.json` is missing from it. `package.sh` ships the focused shared routes in the standalone reference tree as well.
 
 ## CI topology at a glance
 

@@ -234,7 +234,7 @@ From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or nar
   [tool-call blocks](./llms/components/lr-tool-call-block.md).
 - **Languages and typography.** 81 optional catalogs in `@aceshooting/lyra-translations` plus built-in English
   ([`locales.json`](./locales.json), [import guide](./llms/shared/localization-and-rtl.md#ready-made-catalogs-aceshootinglyra-translationslocalejs)) and
-  [typography utilities](./llms/shared.md#typography).
+  [typography utilities](./llms/shared/native-styles-and-utilities.md#typography).
 - **Reproducible benchmarks.** Open-source head-to-head Chromium CDP runtime and ESM bundle-size
   comparisons against 14 UI, chart, data-grid, virtual-list, and graph libraries live in
   [aceshooting/lyra-ui-benchmarks](https://github.com/aceshooting/lyra-ui-benchmarks).
@@ -425,7 +425,7 @@ release function (safe to call twice); the handle is document-scoped, nestable a
 ## For AI agents / LLMs
 
 [`llms.txt`](./llms.txt) is the entry index: [`llms/index.md`](./llms/index.md) routes a tag to its import path,
-`llms/components/<tag>.md` is one component's API, `llms/shared/<topic>.md` (combined as
+`llms/components/<tag>.md` is one component's API, `llms/shared/<topic>.md` (indexed in
 [`llms/shared.md`](./llms/shared.md)) covers cross-cutting topics, and [`llms/tokens.md`](./llms/tokens.md),
 [`llms/peers.md`](./llms/peers.md) and [`llms/migration.md`](./llms/migration.md) cover tokens, optional peers and
 `wa-*`/`sl-*` rules; `llms-full.txt`, attached to each GitHub release rather than the npm package, concatenates everything. Family files and `llms/shared/*.md` are authored, the rest
@@ -501,11 +501,11 @@ profile); `setLyraStyle({ look: "lyra", surface: "solid", accent: null })` selec
 declared once per document and re-derived only at **theme scopes** (`.lr-light`/`.lr-dark`, `data-lr-theme`, style-axis
 boundaries, or any element marked `data-lr-theme-scope`), so retheme through the `--lr-theme-*` inputs on `:root` or a
 theme scope, for example `:root { --lr-theme-color-brand-fill-loud: #60a5fa; }`; an input on a plain wrapper no longer
-re-derives components below it ([theme scopes](./llms/shared.md#theme-scopes), `lyra-ui-migrate --rule=theme-scopes`) ([where an override reaches](./llms/shared.md#where-an-override-actually-reaches),
+re-derives components below it ([theme scopes](./llms/shared/styles-and-tokens.md#theme-scopes), `lyra-ui-migrate --rule=theme-scopes`) ([where an override reaches](./llms/shared/token-contracts.md#where-an-override-actually-reaches),
 [tokens](./llms/tokens.md)). `theme.css` declares `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`,
 so an unlayered rule wins (name all six if you declare the order). Canvas components repaint on observable theme
 changes; otherwise call `invalidateLyraTheme(root?)` from `@aceshooting/lyra-ui/utilities/theme.js`. Optional
-`native.css` and `utilities.css` bring the tokens to light DOM ([details](./llms/shared.md#optional-native-styles-and-css-utilities));
+`native.css` and `utilities.css` bring the tokens to light DOM ([details](./llms/shared/native-styles-and-utilities.md#optional-native-styles-and-css-utilities));
 `design-tokens.json` is the DTCG export for tooling.
 
 **Internationalization.** Every built-in string, including `aria-label`s, resolves through one runtime, app-wide or
@@ -529,7 +529,7 @@ navigation. `lang`/`locale` never change direction: pair `lang="ar"`, `"he"` or 
 Every component carries `stable` or `experimental` status and its first published `since` version; both get
 normal semver protection once published. A deprecation names its replacement, version, rationale and earliest
 removal: deprecated in major M, available through the whole M+1 line, removable no earlier than M+2
-([policy](./llms/shared.md#component-status-versioning-and-deprecation)).
+([policy](./llms/shared/imports-and-registration.md#component-status-versioning-and-deprecation)).
 
 ## SSR & Declarative Shadow DOM
 

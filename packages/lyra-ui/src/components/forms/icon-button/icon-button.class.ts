@@ -235,7 +235,7 @@ function childrenOf(node: Node, name: string): Iterator<Node> {
  *   Set it directly on this element, set `--lr-icon-button-size-scope` on any ancestor to resize
  *   one subtree, or set `--lr-theme-icon-button-size` to resize every icon button in the
  *   application at once. Only the two ancestor levers keep the coarse-pointer hit-area floor;
- *   see `llms/shared.md`.
+ *   see `llms/shared/token-contracts.md`.
  * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the native button.
  * @cssprop [--lr-icon-button-padding-inline=0] - Logical inline padding of the native button, for
  *   a trigger that carries a short text label (a currency, unit or locale code) instead of a

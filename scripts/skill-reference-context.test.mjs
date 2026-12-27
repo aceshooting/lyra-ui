@@ -221,23 +221,17 @@ test('context rewrites are exact and fail closed on drift', () => {
   const packageIndex = readFileSync(path.join(packageRoot, 'llms', 'index.md'), 'utf8');
   const standaloneIndex = rewriteStandaloneIndexReference(packageIndex);
   assert.doesNotMatch(standaloneIndex, /shared\.md/u);
-  const indexWithExportDeprecations = `${packageIndex}\nunder the deprecation policy in\n\`llms/shared.md\`.\n`;
-  const standaloneWithExportDeprecations = rewriteStandaloneIndexReference(indexWithExportDeprecations);
-  assert.doesNotMatch(standaloneWithExportDeprecations, /shared\.md/u);
-  assert.ok(standaloneWithExportDeprecations.includes('`llms/shared/imports-and-registration.md`.'));
+  assert.ok(standaloneIndex.includes('## Library-wide topics'));
+  const policy = '[maturity and deprecation policy](../shared/imports-and-registration.md)';
+  assert.equal(rewriteStandaloneComponentReference(policy), policy);
+  assert.throws(() => rewriteStandaloneIndexReference(`${packageIndex}\nsee \`llms/shared.md\`.\n`), /omitted llms\/shared\.md index/u);
   assert.throws(
-    () => rewriteStandaloneIndexReference(packageIndex.replace('remains at `llms/shared.md`', 'remains elsewhere')),
-    /Expected exactly one llms\/shared\.md compatibility sentence/u,
+    () => rewriteStandaloneIndexReference(packageIndex.replace('`llms/shared.md` still work', 'the old guide still work')),
+    /Expected exactly one llms\/shared\.md sentence/u,
   );
   assert.throws(
     () => rewriteStandaloneComponentReference('- see llms/shared.md for details'),
-    /omitted llms\/shared\.md assembly/u,
-  );
-  assert.equal(
-    rewriteStandaloneComponentReference(
-      '- **Status** `stable` since `4.0.0` \u2014 see the maturity and deprecation policy in `llms/shared.md`',
-    ),
-    '- **Status** `stable` since `4.0.0` \u2014 see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`',
+    /omitted llms\/shared\.md index/u,
   );
 
   const component =
@@ -371,7 +365,7 @@ test('staged standalone references preserve package truth in their own link cont
   assert.equal(
     existsSync(path.join(referencesRoot, 'shared.md')),
     false,
-    'the skill omits the combined shared.md assembly',
+    'the skill omits the shared.md index',
   );
   assert.equal(
     readFileSync(path.join(referencesRoot, 'index.md'), 'utf8'),

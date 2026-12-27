@@ -185,5 +185,5 @@ duplicate of anything an automated gate found, and will not have been found any 
   internal contract these guarantees are implemented against.
 - [`docs/agents/component-qualification.md`](agents/component-qualification.md) — what a component
   must show before it may claim `stable`.
-- [`packages/lyra-ui/llms/shared.md`](../packages/lyra-ui/llms/shared.md) — the consumer-facing
+- [`packages/lyra-ui/llms/shared/forms-and-accessibility.md`](../packages/lyra-ui/llms/shared/forms-and-accessibility.md#accessibility-contract) — the consumer-facing
   accessibility contract in the API reference.

@@ -411,9 +411,10 @@ export async function pruneEmptyBuildJavaScript(directory, manifest, { foldStati
   const protectedFiles = new Set();
   const styles = new Map();
   const byPath = new Map(modules.map(module => [path.resolve(module.file), module]));
+  const styleModules = new Map();
   for (const { file, program } of modules) {
     if (!foldStaticStyles || !file.endsWith('.styles.js') || !path.relative(directory, file).startsWith('components' + path.sep)) continue;
-    const template = staticStyleTemplate({ file, program }, byPath, directory);
+    const template = staticStyleTemplate({ file, program }, byPath, styleModules);
     if (template && !existsSync(file.replace(/\.js$/u, '.d.ts'))) {
       styles.set(path.resolve(file), { template, references: new Set() });
     }

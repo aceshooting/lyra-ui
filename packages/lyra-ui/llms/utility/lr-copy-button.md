@@ -195,7 +195,7 @@ import type {
   rendering.
 - Copy affordance strings are localizable: `copy` (`'Copy'`), `copied` (`'Copied!'`) and
   `copyFailed` (`'Copy failed'`), overridable per instance through `.strings` or app-wide through
-  `registerLyraLocale()` (see `llms/shared.md`). Explicit `*-label` properties take precedence.
+  `registerLyraLocale()` (see `llms/shared/localization-and-rtl.md`). Explicit `*-label` properties take precedence.
 - Native `dir`/`lang` remain inherited global attributes. The component is not form-associated.
 - Use `size="2xs"` or `size="xs"` for dense metadata or action rows. A selected tier follows the
   shared form-control height, font and radius inputs (`--lr-theme-form-control-height-<tier>`,

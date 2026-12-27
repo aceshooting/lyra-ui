@@ -3,7 +3,7 @@
 // sections listed in llms/<family>/order.json. A section's family must match its source directory.
 // pnpm run llms writes these files.
 //   llms-full.txt             single-file reference published since v1
-//   llms/shared.md            legacy combined guide
+//   llms/shared.md            index of the shared guides
 //   llms/index.md             tags, imports and one-line purposes
 //   llms/<family>.md          stable family routes linking to the component sections
 //   llms/components/<tag>.md per-tag facts and prose, or a link to the primary sibling's prose
@@ -48,7 +48,7 @@ import { buildLyraRenameReference, escapeCell } from './lib/lyra-rename-referenc
 import { readCurrentCompatibilityContextSync } from './check-published-compatibility.mjs';
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
 import { SHARED_TOPICS } from './shared-topics.mjs';
-import { assembleSharedGuides } from './lib/shared-references.mjs';
+import { assembleSharedGuides, buildSharedIndex } from './lib/shared-references.mjs';
 import { walk } from './lib/fs-walk.mjs';
 import { createFenceTracker } from './lib/markdown-fences.mjs';
 import { assembleFamilyDoc, hasFamilyDocs, readFamilyDocFiles } from './lib/family-docs.mjs';
@@ -1109,7 +1109,7 @@ export function buildExportDeprecationsSection(records) {
     '',
     'These package exports, stylesheets and global DOM contracts still work but are deprecated. Each names its',
     'replacement and the earliest release that may remove it, under the deprecation policy in',
-    '`llms/shared.md`.',
+    '`llms/shared/imports-and-registration.md`.',
     '',
     ...lines,
     '',
@@ -1163,11 +1163,12 @@ function buildIndex(sectionsByFamily, tagFacts, exportDeprecations = [], integra
     'their owning family path and do not register the tag. Companion-package elements list their',
     'full package import specifier instead of a `lyra-ui` alias.',
     '',
-    '**Library-wide topics.**',
+    '## Library-wide topics',
+    '',
     ...SHARED_TOPICS.map(([name, title]) => `- ${title} (\`llms/shared/${name}.md\`)`),
     '',
-    'The combined',
-    'compatibility guide remains at `llms/shared.md`. Design tokens: `llms/tokens.md`.',
+    'Old links to',
+    '`llms/shared.md` still work: it lists every shared heading with its guide. Design tokens: `llms/tokens.md`.',
     'Optional peers: `llms/peers.md`. Safe `wa-*`/`sl-*` migration: `llms/migration.md`.',
     '',
     '**Size.** `~N KiB gzip` is the measured standalone cost of importing that one registration entry',
@@ -1275,7 +1276,7 @@ export function buildComponentFile(
   const themeableWhere = facts.companionPackage
     ? `\`packages/${companionDirectory}/custom-elements.json\``
     : isPrimary
-      ? "this component's own `@csspart`/`@cssprop` list below"
+      ? "`@csspart`/`@cssprop` below"
       : `\`${primaryTag}.md\``;
   return [
     GENERATED(section.source ?? `llms/${facts.family}/`),
@@ -1285,7 +1286,7 @@ export function buildComponentFile(
     facts.companionPackage
       ? `- **Import** \`import '${facts.importPath}';\` (registers the tag; ships in \`${facts.companionPackage}\`)`
       : `- **Import** \`import '@aceshooting/lyra-ui/components/${tag}.js';\` ` +
-        '(stable tag alias; registers the tag)',
+        '(stable alias, registers tag)',
     compoundUsageRegistrations.length
       ? '- **Compound usage registrations** ' +
         compoundUsageRegistrations
@@ -1297,11 +1298,10 @@ export function buildComponentFile(
         ` — required by the consumer-supplied child tags in this reference; usage-only, not ` +
         `registration dependencies of \`${tag}\``
       : null,
-    `- **Class** \`${facts.className}\`, also available unregistered from` +
+    `- **Class** \`${facts.className}\`, unregistered from` +
       ` \`${facts.classImportPath ?? facts.importPath.replace(/\.js$/, '.class.js')}\``,
-    `- **Family** \`components/${facts.family}/\` — see \`llms/index.md\` for its siblings`,
-    `- **Status** \`${facts.status}\` since \`${facts.since}\` — see the maturity and deprecation` +
-      ' policy in `llms/shared.md`',
+    `- **Family** \`components/${facts.family}/\` [siblings](../index.md)`,
+    `- **Status** \`${facts.status}\` since \`${facts.since}\` — [maturity and deprecation policy](../shared/imports-and-registration.md)`,
     facts.companionPackage
       ? `- **Release history** \`${facts.companionPackage}\` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/${companionDirectory}/CHANGELOG.md)`
       : '- **Release history** [CHANGELOG.md](../../CHANGELOG.md)' +
@@ -1312,14 +1312,13 @@ export function buildComponentFile(
     optionalPeerLine(tag, peers),
     cssPartNames.length || cssPropNames.length
       ? `- **Themeable via** ${cssPartNames.length} part${cssPartNames.length === 1 ? '' : 's'}, ${cssPropNames.length} custom propert${cssPropNames.length === 1 ? 'y' : 'ies'} — see ${themeableWhere}`
-      : '- **Themeable via** nothing component-specific — inherits only the shared surface',
+      : '- **Themeable via** shared surface only',
     partTokens.length
       ? '- **Tokens by part** (prefer these over a `::part()` rule) ' +
         partTokens.map(({ part, tokens }) => `\`${part}\`: ${tokens.map((t) => `\`${t}\``).join(', ')}`).join('; ')
       : null,
     documentedWithLine,
-    '- **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types):' +
-      ' `llms/shared.md`',
+    '- [Shared guides](../index.md#library-wide-topics)',
     '',
     ...(isPrimary ? ['---', '', relocateMarkdownLinks(section.text, 'llms', 'llms/components'), ''] : []),
   ]
@@ -1361,24 +1360,26 @@ export function relocateMarkdownLinks(text, fromDir, toDir) {
     .join('');
 }
 
-/** Assemble the stable combined route from the focused guides. */
+/** The combined text of the focused guides, for llms-full.txt, and the published index of its headings. */
 export function buildSharedReferences() {
-  const assembled = assembleSharedGuides((name) => read('llms', 'shared', `${name}.md`));
+  const readGuide = (name) => read('llms', 'shared', `${name}.md`);
+  const assembled = assembleSharedGuides(readGuide);
   const compatibility =
     `${GENERATED('llms/shared/*.md')}\n${relocateMarkdownLinks(assembled, 'llms/shared', 'llms')}\n`;
   const sourceChangelog = '[CHANGELOG.md](../CHANGELOG.md)';
   const occurrences = compatibility.split(sourceChangelog).length - 1;
   if (occurrences !== 1) {
-    throw new Error(`Expected exactly one ${sourceChangelog} in assembled llms/shared.md, found ${occurrences}.`);
+    throw new Error(`Expected exactly one ${sourceChangelog} in the assembled shared guides, found ${occurrences}.`);
   }
-  return { compatibility };
+  const published = JSON.parse(read('scripts', 'fixtures', 'shared-guide-anchors.json')).anchors;
+  return { compatibility, index: `${GENERATED('llms/shared/*.md')}\n${buildSharedIndex(readGuide, published)}\n` };
 }
 
 export function rewriteSharedLinksForRoot(text) {
   const occurrences = text.split(SHARED_CHANGELOG_LINK).length - 1;
   if (occurrences !== 1) {
     throw new Error(
-      `Expected exactly one ${SHARED_CHANGELOG_LINK} in llms/shared.md, found ${occurrences}.`,
+      `Expected exactly one ${SHARED_CHANGELOG_LINK} in the assembled shared guides, found ${occurrences}.`,
     );
   }
   return relocateMarkdownLinks(text, 'llms', '.');
@@ -1477,7 +1478,7 @@ export function build({ write = true } = {}) {
     'whole catalog. `llms/index.md` maps every tag to its family and entry point.',
     '',
     '- **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks,' +
-      ' SSR, packaging (`llms/shared.md`)',
+      ' SSR, packaging (`llms/shared/`)',
     ...FAMILIES.map(([family, title]) => {
       const tags = (sectionsByFamily.get(family) ?? []).flatMap((s) => s.tags).length;
       return `- **${title}** — ${tags} tags in \`components/${family}/\``;
@@ -1512,7 +1513,7 @@ export function build({ write = true } = {}) {
   const artifacts = new Map([
     [path.join(packageDir, 'llms-full.txt'), full],
     [path.join(packageDir, 'llms.txt'), `${shortIndex.join('\n').trimEnd()}\n`],
-    [path.join(llmsDir, 'shared.md'), `${shared}\n`],
+    [path.join(llmsDir, 'shared.md'), sharedReferences.index],
     [
       path.join(llmsDir, 'index.md'),
       buildIndex(

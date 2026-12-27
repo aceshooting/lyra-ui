@@ -128,7 +128,7 @@ one detail specific to this component: `[part="legend"]` owns the marker, while
 `[part="form-control-label"]` owns only the label content inside that legend. A
 `::part(form-control-label)` rule therefore cannot retheme the marker; use the three public marker
 properties above. With no label the legend is hidden and nothing is painted. Full description in
-`llms/shared.md` → "The required-field marker".
+`llms/shared/forms-and-accessibility.md` → "The required-field marker".
 
 **CSS states:** `:state(blank)` while the composite value is empty/incomplete;
 `:state(disabled)` for direct or fieldset-cascaded disablement; plus the shared validation states

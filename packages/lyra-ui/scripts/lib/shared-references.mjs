@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { SHARED_COMPAT_ORDER, SHARED_TOPICS } from '../shared-topics.mjs';
+import { headingAnchors } from './heading-anchors.mjs';
 import { createFenceTracker } from './markdown-fences.mjs';
 
 export function splitSharedSections(text, sourcePath) {
@@ -27,7 +30,7 @@ export function splitSharedSections(text, sourcePath) {
   return sections;
 }
 
-// The focused guides keep old deep links as pointers. The combined guide keeps the original
+// The focused guides keep old deep links as pointers. The combined text keeps the original
 // sections instead, including the style subsections at their original heading depth.
 function replacePointer(source, name, content = '') {
   const start = `<!-- focused-${name}:start -->`;
@@ -98,4 +101,61 @@ export function assembleSharedGuides(readGuide) {
     .replace(/\n{3,}/gu, '\n\n')
     .replace(/\]\(\.\/(?:styles-and-tokens|token-contracts|theme-runtime|utilities|data-and-ai-contracts|runtime-and-component-contracts)\.md#/gu, '](#')
     .trimEnd();
+}
+
+const readGuideOf = (packageDir) => (name) => readFileSync(path.join(packageDir, 'llms', 'shared', `${name}.md`), 'utf8');
+
+/** The text `llms/shared.md` stands for, from the guides; undefined for a package without them. */
+export function readSharedGuides(packageDir) {
+  return existsSync(path.join(packageDir, 'llms', 'shared')) ? assembleSharedGuides(readGuideOf(packageDir)) : undefined;
+}
+
+const outsideFences = (source) => {
+  const fence = createFenceTracker();
+  return source.split('\n').filter((line) => !fence(line).fenced);
+};
+const isHeading = (line) => /^#{1,6} /u.test(line);
+const headingText = (line) => line.replace(/^#+ /u, '').trim();
+const ANCHOR_ALIAS = /^<a id="([^"]+)"><\/a>$/u;
+
+/**
+ * `llms/shared.md`: every heading of the combined text, each with a link to the guide that holds the
+ * section, so that a link to an anchor of the former combined guide still leads to its text.
+ * `publishedAnchors` are the anchors that page has already been published with.
+ */
+export function buildSharedIndex(readGuide, publishedAnchors) {
+  const guideByHeading = new Map();
+  for (const [name] of SHARED_TOPICS) {
+    // A pointer block repeats the headings of the guide it points to.
+    const own = readGuide(name).replace(/<!-- focused-([a-z-]+):start -->[\s\S]*?<!-- focused-\1:end -->/gu, '');
+    for (const line of outsideFences(own).filter(isHeading)) {
+      if (!guideByHeading.has(headingText(line))) guideByHeading.set(headingText(line), name);
+    }
+  }
+  const available = new Set();
+  const lines = [
+    '# Shared guides: index',
+    '',
+    'This page lists every section of the shared guides with a link to the guide that holds its text.',
+    '',
+  ];
+  for (const line of outsideFences(assembleSharedGuides(readGuide))) {
+    const alias = ANCHOR_ALIAS.exec(line)?.[1];
+    if (alias) {
+      available.add(alias);
+      lines.push(line, '');
+    }
+    if (!isHeading(line)) continue;
+    const guide = guideByHeading.get(headingText(line)) ?? (headingText(line) === 'Exported TypeScript contracts' ? 'events-and-types' : undefined);
+    const [anchor] = headingAnchors(line);
+    if (!guide || available.has(anchor)) throw new Error(`llms/shared.md cannot link "${headingText(line)}" to one guide.`);
+    available.add(anchor);
+    lines.push(line, '', `[${guide}.md](./shared/${guide}.md#${anchor})`, '');
+  }
+  const missing = publishedAnchors.filter((anchor) => !available.has(anchor));
+  if (missing.length) {
+    throw new Error(`llms/shared.md loses published anchors: ${missing.join(', ')}. ` +
+      'Put `<a id="old-anchor"></a>` above the renamed heading in its guide.');
+  }
+  return lines.join('\n').trimEnd();
 }

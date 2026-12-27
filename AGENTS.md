@@ -47,8 +47,8 @@ packages/lyra-ui/                 @aceshooting/lyra-ui, the library
   llms.txt                        consumer entry index
   llms/<family>/<tag>.md          AUTHORED, one file per component section; edit these and list new ones
                                   in <family>/order.json
-  llms/shared/*.md                AUTHORED focused cross-cutting guides; build-llms assembles
-                                  the compatibility route at llms/shared.md
+  llms/shared/*.md                AUTHORED focused cross-cutting guides; build-llms writes
+                                  llms/shared.md, an index that keeps its old anchors
   llms/00-*                       AUTHORED generated-reference intro prose
   llms-full.txt, llms/{index,tokens,peers,migration,<family>}.md, llms/components/<tag>.md
                                   GENERATED; never edit, CI diffs them

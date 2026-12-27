@@ -65,6 +65,40 @@ test('consolidates declarations, rewrites relative module references, preserves 
   assert.deepEqual(consolidateBuildDeclarations(root), { removed: 0, rewritten: 0 });
 });
 
+test('a server entry shares the types of its component', (t) => {
+  const { root, write, exports } = fixture(t);
+  exports['./ssr/all.js'] = { types: './dist/ssr/all.d.ts', default: './dist/ssr/all.js' };
+  exports['./components/lr-alpha.js'].node = './dist/ssr/alpha.js';
+  write('package.json', JSON.stringify({ exports }));
+  write('dist/ssr/alpha.js', "import '../components/lr-beta.js';\nexport * from '../components/lr-alpha.js';\n");
+  write('dist/ssr/alpha.d.ts', "import '../components/lr-beta.js';\nexport * from '../components/lr-alpha.js';\n");
+  write('dist/ssr/all.d.ts', "import './alpha.js';\nexport * from '../ssr.js';\n");
+  assert.equal(consolidateBuildDeclarations(root).removed, 4);
+  assert.equal(existsSync(join(root, 'dist/ssr/alpha.d.ts')), false);
+  assert.equal(existsSync(join(root, 'dist/ssr/alpha.js')), true, 'the runtime entry stays');
+  assert.match(readFileSync(join(root, 'dist/ssr/all.d.ts'), 'utf8'), /import "\.\.\/components\/forms\/alpha\/alpha\.js"/);
+});
+
+test('preserves server types when an import or export does not match the registration', (t) => {
+  const { root, write, exports } = fixture(t);
+  exports['./components/lr-alpha.js'].node = './dist/ssr/alpha.js';
+  write('package.json', JSON.stringify({ exports }));
+  const file = 'dist/ssr/alpha.d.ts';
+  write(file, "import 'other'; export * from '../components/lr-alpha.js';");
+  assert.throws(() => consolidateBuildDeclarations(root), /not a transparent re-export/);
+  write('dist/components/lr-other.d.ts', 'export declare class Other {}');
+  write(file, "export * from '../components/lr-other.js';");
+  assert.throws(() => consolidateBuildDeclarations(root), /do not share one declaration/);
+  assert.equal(existsSync(join(root, file)), true);
+});
+
+test('rejects a server entry with types of its own before any mutation', (t) => {
+  const { root, write } = fixture(t);
+  write('dist/ssr/alpha.d.ts', "export * from '../components/lr-alpha.js';\nexport declare const server: true;\n");
+  assert.throws(() => consolidateBuildDeclarations(root), /server entry is not a transparent re-export/);
+  assert.equal(existsSync(join(root, 'dist/components/lr-alpha.d.ts')), true);
+});
+
 for (const [name, path, source, error] of [
   ['named catalog exports', 'dist/translations/fr/forms.d.ts', 'export declare const strings: {};', /public declaration/],
   ['catalog global augmentation', 'dist/translations/fr/forms.d.ts', 'declare global { interface Window { foo: string } } export {};', /public declaration/],

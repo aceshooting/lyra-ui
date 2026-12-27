@@ -244,10 +244,7 @@ test('the README names every inventoried tag and shared docs keep the virtualize
     path.join(repoRoot, 'packages/lyra-ui/README.md'),
     'utf8'
   );
-  const shared = readFileSync(
-    path.join(repoRoot, 'packages/lyra-ui/llms/shared.md'),
-    'utf8'
-  );
+  const shared = readAuthoredDoc(path.join(repoRoot, 'packages/lyra-ui'), 'llms/shared.md');
   const inventory = JSON.parse(
     readFileSync(
       path.join(repoRoot, 'packages/lyra-ui/scripts/fixtures/component-inventory.json'),
@@ -263,14 +260,11 @@ test('the README names every inventoried tag and shared docs keep the virtualize
 });
 
 test('the authored provider-neutral AI import example compiles against the shipped source entry', () => {
-  const shared = readFileSync(
-    path.join(repoRoot, 'packages/lyra-ui/llms/shared.md'),
-    'utf8'
-  );
+  const shared = readAuthoredDoc(path.join(repoRoot, 'packages/lyra-ui'), 'llms/shared.md');
   const section = shared
     .split('## Provider-neutral AI types: `@aceshooting/lyra-ui/ai`')[1]
     ?.split('\n## ')[0];
-  assert.ok(section, 'shared.md must contain the provider-neutral AI section');
+  assert.ok(section, 'the shared guides must contain the provider-neutral AI section');
   assert.match(section, /monotonic `generation`/u);
   assert.match(section, /strictly increasing `sequence`/u);
   assert.match(section, /DEFAULT_AGENT_STREAM_LIMITS/u);
@@ -342,7 +336,7 @@ test('the authored provider-neutral AI import example compiles against the shipp
     assert.equal(
       result.status,
       0,
-      `shared.md AI example must compile against src/ai/index.ts:\n${result.stdout}${result.stderr}`
+      `the shared AI example must compile against src/ai/index.ts:\n${result.stdout}${result.stderr}`
     );
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

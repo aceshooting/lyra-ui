@@ -37,6 +37,31 @@ export function consolidateBuildDeclarations(packageDir) {
     redirects.set(file, target);
   }
 
+  // A server entry repeats its component's types, and package.json sends `types` to the component.
+  const publishedTypes = new Set(Object.values(pkg.exports).map((route) => resolve(packageDir, route?.types ?? '')));
+  const serverRoutes = new Map(Object.values(pkg.exports)
+    .filter(route => typeof route?.node === 'string' && route.node.startsWith('./dist/ssr/'))
+    .map(route => [resolve(packageDir, route.node.replace(/\.js$/u, '.d.ts')), route]));
+  const serverEntries = new Map();
+  const serverDirectory = resolve(packageDir, 'dist/ssr');
+  for (const name of existsSync(serverDirectory) ? readdirSync(serverDirectory) : []) {
+    const file = join(serverDirectory, name);
+    if (!name.endsWith('.d.ts') || publishedTypes.has(file)) continue;
+    const { body } = parse(file, readFileSync(file, 'utf8'));
+    const [reexport, ...others] = body.filter(node => !(node.type === 'ImportDeclaration' && !node.specifiers.length &&
+      /^\.(?:\.\/components\/lr-|\/)[a-z0-9-]+\.js$/u.test(node.source.value)));
+    invariant(reexport?.type === 'ExportAllDeclaration' && !reexport.exported && !others.length && reexport.source.value.startsWith('.'),
+      `server entry is not a transparent re-export: ${file}`);
+    const target = declarationTarget(file, reexport.source.value);
+    invariant(redirects.has(target) || existsSync(target), `missing component declaration ${target}`);
+    const route = serverRoutes.get(file);
+    const types = redirects.get(target) ?? target;
+    invariant(route?.types && resolve(packageDir, route.types) === types &&
+      route.default && resolve(packageDir, route.default) === target.replace(/\.d\.ts$/u, '.js'),
+      `server and browser exports do not share one declaration: ${file}`);
+    serverEntries.set(file, types);
+  }
+
   // Validate every candidate before changing any file. A future public catalog export must not
   // silently disappear merely because its source lives beside today's side-effect catalogs.
   for (const [file, target] of redirects) {
@@ -54,6 +79,8 @@ export function consolidateBuildDeclarations(packageDir) {
       invariant(body.length === 1 && body[0].type === 'ExportAllDeclaration' && !body[0].exported && body[0].source.value.startsWith('.') && declarationTarget(file, body[0].source.value) === target, `alias is not a transparent re-export: ${file}`);
     }
   }
+
+  for (const [file, target] of serverEntries) redirects.set(file, target);
 
   const rewrites = [];
   function visitDirectory(directory) {

@@ -237,7 +237,7 @@ non-empty,
 `[part="form-control-label"]` paints the library's shared required marker — the same `::after` rule
 every labelled control in the library uses, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it here
-exactly as they do on `lr-input` (see `llms/shared.md` → "The required-field marker"). With no visible label there
+exactly as they do on `lr-input` (see `llms/shared/forms-and-accessibility.md` → "The required-field marker"). With no visible label there
 is nothing to mark and no stray glyph is rendered. Correspondingly, while the picker is barred from
 constraint validation — its own `disabled` or `readonly`, or an ancestor `<fieldset disabled>` — it
 reports no violation and publishes neither `:state(invalid)` nor

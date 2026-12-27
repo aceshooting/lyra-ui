@@ -194,7 +194,7 @@ with the library's shared required marker — the same `::after` rule and the sa
 every labelled control in the library uses (`--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset`), so retuning or
 suppressing the marker application-wide reaches this form's fields
-too (see `llms/shared.md` → "The required-field marker"). Requiredness here is **per field**, not per host:
+too (see `llms/shared/forms-and-accessibility.md` → "The required-field marker"). Requiredness here is **per field**, not per host:
 the host carries no `required` attribute, so the marker keys off a `data-required` attribute the
 component sets on each `[part="field"]` wrapper. That attribute is component-owned bookkeeping —
 never write it, and note that `::part(field)[data-required]` is invalid CSS (an attribute selector

@@ -18,7 +18,7 @@ import type { LyraToastItem } from '../components/overlays/toast/toast-item.clas
  * `selector` must match an element reachable from `root` (connection), and that element's tag must
  * already be registered with a constructor the element is actually an instance of (upgrade) -- an
  * element present in markup before its class registers (the SSR/hydration case documented in
- * `llms/shared.md`'s hydration section) is not considered a match until it upgrades. Watches for
+ * `llms/shared/frameworks-and-ssr.md`'s hydration section) is not considered a match until it upgrades. Watches for
  * both via `MutationObserver` (new elements arriving) and `customElements.whenDefined()` (an
  * already-connected-but-not-yet-upgraded element finishing registration) instead of polling on a
  * timer, so resolution is driven by the actual DOM/registry events rather than a sampling interval.

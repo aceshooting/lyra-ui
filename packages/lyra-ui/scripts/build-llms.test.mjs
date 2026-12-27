@@ -5,6 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readAuthoredDoc, readFamilyDocFiles } from './lib/family-docs.mjs';
+import { headingAnchors } from './lib/heading-anchors.mjs';
+import { buildSharedIndex } from './lib/shared-references.mjs';
 import {
   build,
   buildComponentFile,
@@ -664,7 +666,7 @@ assert.ok(readmePassiveTransclusion, 'the README must disclose the passive trans
 assert.equal(
   sharedPassiveTransclusion?.replace(/\s+/gu, ' '),
   readmePassiveTransclusion.replace(/\s+/gu, ' '),
-  'README.md and llms/shared.md must retain identical passive transclusion security prose',
+  'README.md and the shared guides must retain identical passive transclusion security prose',
 );
 assert.match(
   layoutReference,
@@ -1036,9 +1038,25 @@ assert.match(
   /^- \*\*Optional peers\*\* any one of `fflate` \+ `saxes`; `xlsx` — see `llms\/peers\.md`$/mu,
 );
 assert.ok(index, 'build({ write: false }) must produce llms/index.md');
+assert.ok(headingAnchors(index).has('library-wide-topics'));
+assert.ok(primaryFixtureFile.includes('](../index.md#library-wide-topics)'));
+assert.ok(primaryFixtureFile.includes('](../shared/imports-and-registration.md)'));
 const sharedArtifact = [...artifacts].find(([file]) => file.endsWith('/llms/shared.md'))?.[1];
 const shortIndex = [...artifacts].find(([file]) => file.endsWith('/llms.txt'))?.[1];
-assert.equal(sharedArtifact, `${sharedReference.trimEnd()}\n`, 'llms/shared.md must be the generated compatibility assembly');
+{
+  const guide = (name) => readFileSync(new URL(`../llms/shared/${name}.md`, import.meta.url), 'utf8');
+  const published = JSON.parse(readFileSync(new URL('./fixtures/shared-guide-anchors.json', import.meta.url), 'utf8')).anchors;
+  assert.deepEqual([...headingAnchors('### Catalogs: `<locale>/<family>.js`')], ['catalogs-localefamilyjs']);
+  const links = [...sharedArtifact.matchAll(/^\[([a-z0-9-]+)\.md\]\(\.\/shared\/\1\.md#(\S+)\)$/gmu)];
+  for (const [, name, anchor] of links) assert.ok(headingAnchors(guide(name)).has(anchor), `${name}.md has #${anchor}`);
+  const anchors = new Set([...headingAnchors(sharedArtifact), ...[...sharedArtifact.matchAll(/<a id="([^"]+)">/gu)].map((match) => match[1])]);
+  assert.deepEqual(published.filter((anchor) => !anchors.has(anchor)), [], 'llms/shared.md keeps every published anchor');
+  assert.equal(links.length, headingAnchors(sharedArtifact).size - 1, 'every section heading has its link');
+  assert.match(sharedArtifact, /^\[token-contracts\.md\]\(\.\/shared\/token-contracts\.md#elevation\)$/mu, 'the guide with the text, not one that points to it');
+  assert.throws(() => buildSharedIndex(guide, [...published, 'a-lost-anchor']), /loses published anchors: a-lost-anchor/u);
+  const packageDir = fileURLToPath(new URL('..', import.meta.url));
+  assert.ok(readAuthoredDoc(packageDir, 'llms/shared.md').includes('Every public `lr-*` component records a status'), 'checks read the text, not the index');
+}
 for (const [topic] of SHARED_TOPICS) {
   assert.ok(shortIndex?.includes(`./llms/shared/${topic}.md`), `generated llms.txt must expose the ${topic} route`);
 }
@@ -1065,7 +1083,7 @@ for (const oldHeading of [
   '## Exported TypeScript contracts',
   '### Host accessible names and compatibility properties',
 ]) {
-  assert.equal(sharedReference.split(oldHeading).length - 1, 1, `${oldHeading} must remain on the legacy route`);
+  assert.equal(sharedReference.split(oldHeading).length - 1, 1, `${oldHeading} must remain in the combined text`);
 }
 const focusedStyles = readFileSync(new URL('../llms/shared/styles-and-tokens.md', import.meta.url), 'utf8');
 const nativeStyles = readFileSync(new URL('../llms/shared/native-styles-and-utilities.md', import.meta.url), 'utf8');
@@ -1092,8 +1110,8 @@ for (const [destination, firstContract] of [
 ]) {
   assert.ok(focusedEvents.includes(`](./${destination}.md)`), `events-and-types.md must link to ${destination}.md`);
   assert.ok(!focusedEvents.includes(firstContract), `events-and-types.md must not duplicate ${firstContract}`);
-  assert.ok(sharedReference.includes(firstContract), `combined llms/shared.md must retain ${firstContract}`);
-  assert.ok(!sharedReference.includes(`./${destination}.md`), `combined llms/shared.md must not leave ${destination}.md pointers`);
+  assert.ok(sharedReference.includes(firstContract), `the combined text must retain ${firstContract}`);
+  assert.ok(!sharedReference.includes(`./${destination}.md`), `the combined text must not leave ${destination}.md pointers`);
 }
 assert.doesNotMatch(sharedReference, /<!-- focused-[a-z-]+:(?:start|end) -->/u);
 assert.ok(sharedReference.indexOf('## Theming and design tokens') <

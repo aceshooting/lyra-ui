@@ -77,7 +77,7 @@ Three consumer-settable properties replace it, retune its colour, or suppress it
 `--lr-form-control-required-offset` (default `0`). Each is an inline `var()` fallback rather than a
 `:host` declaration, so setting one on any ancestor — `:root` included — reaches every marker at
 once. Full description, worked examples, and why the content string is never localized by the
-library: `llms/shared.md` → "The required-field marker".
+library: `llms/shared/forms-and-accessibility.md` → "The required-field marker".
 
 ## Field and group label typography
 
@@ -191,7 +191,7 @@ Every form-associated control matches `:state(disabled)` while it is disabled in
 lr-textarea:state(disabled) { opacity: 0.6; }
 ```
 
-Full description in `llms/shared.md` → "CSS custom states".
+Full description in `llms/shared/forms-and-accessibility.md` → "CSS custom states".
 
 `lr-select`, `lr-checkbox`, `lr-switch`, `lr-radio-group` and `lr-checkbox-group` deliberately
 have no `readonly`, matching their native counterparts, which have none either; `lr-combobox`,

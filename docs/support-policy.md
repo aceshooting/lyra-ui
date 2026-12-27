@@ -191,7 +191,7 @@ claim true, plus a test that proves it.
   to report an accessibility bug.
 - [`SECURITY.md`](../SECURITY.md) — which released versions receive security fixes, and how to
   report a vulnerability privately.
-- [`packages/lyra-ui/llms/shared.md`](../packages/lyra-ui/llms/shared.md#component-status-versioning-and-deprecation)
+- [`packages/lyra-ui/llms/shared/imports-and-registration.md`](../packages/lyra-ui/llms/shared/imports-and-registration.md#component-status-versioning-and-deprecation)
   — component status, semver, and the deprecation window.
 - [`docs/agents/component-qualification.md`](agents/component-qualification.md) — the internal
   evidence a component must show before claiming `stable`.

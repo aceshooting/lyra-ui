@@ -27,7 +27,7 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 - [llms/index.md](./llms/index.md): component count, tags, imports, and descriptions.
 - [llms/components/&lt;tag&gt;.md](./llms/components/): component API and examples, for example
   `llms/components/lr-table.md`.
-- [Library-wide behavior](./llms/shared.md) combines the following focused guides.
+- [Library-wide behavior](./llms/shared.md): index of all sections in the following focused guides.
 - [Imports and registration](./llms/shared/imports-and-registration.md) covers version policy,
   entry points, the autoloader and scoped registries.
 - [Upgrade v29 to v30](./llms/shared/v29-to-v30-migration.md) and
@@ -105,7 +105,7 @@ description to an external service — never do it as a silent side effect of no
 `searched_for` (the terms tried). `name`/`email` are accepted but optional contact fields — ask the
 user before adding either, and never invent, guess, or reuse one from context. The response's
 `matches` often names an existing component — read it before telling the user the gap is real. See
-`llms/shared.md`'s "When no component fits, file it" for the full payload, response shape, and
+`llms/shared/testing-and-utilities.md`'s "When no component fits, file it" for the full payload, response shape, and
 privacy rules.
 
 ## Component catalog
