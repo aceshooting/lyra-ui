@@ -89,7 +89,7 @@ const subjects: Record<string, Subject> = {
             const box = body().getBoundingClientRect();
             const walker = document.createTreeWalker(body(), NodeFilter.SHOW_TEXT);
             const range = document.createRange();
-            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
               for (const word of ['alpha', 'needle', 'other', 'jump', 'later']) {
                 const at = node.data.indexOf(word);
                 if (at < 0) continue;

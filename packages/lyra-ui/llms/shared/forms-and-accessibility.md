@@ -53,6 +53,10 @@ first arrives are replayed when it does, so pages that never use external labels
   whenever `required` is set and `value === ''`, re-run on every `value`/`required` change and once
   from `connectedCallback()` — so `checkValidity()`/`reportValidity()`/`:invalid`/`:user-invalid`
   reflect actual constraint state.
+- **Limits before the first render.** Wait for `updateComplete` before you submit a form in the same
+  task in which you added a field and set its limits. Until the first render, the form can send a
+  value that breaks them. This affects `pattern`, `type` and `minlength` on `lr-input`, `minlength`
+  on `lr-textarea`, and `min` on `lr-number-input`.
 - **`setCustomValidity(message: string): void`** — the consumer channel for an error no client-side
   constraint can express: a server-side rejection ("that email is already registered"), a
   cross-field rule, a business constraint. A non-empty `message` raises `customError` and becomes
