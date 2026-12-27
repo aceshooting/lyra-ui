@@ -316,6 +316,21 @@ describe('parseVCards parameter quoting and quoted-printable cost', () => {
     }
   });
 
+  it('takes the encoding from the last encoding parameter, not from text in quotes', () => {
+    const name = (line: string): string => first(parseVCards(`BEGIN:VCARD\r\nVERSION:2.1\r\n${line}\r\nFN:Alice\r\nEND:VCARD`)).fn;
+    for (const line of [
+      'NOTE;X-FOO="a;QUOTED-PRINTABLE":hello=', 'NOTE;X-FOO="a;ENCODING=QUOTED-PRINTABLE;b":hello=',
+      'NOTE;QUOTED-PRINTABLE;ENCODING=8BIT:hello=', 'NOTE;ENCODING=QUOTED-PRINTABLE;7BIT:hello=', 'NOTE;X-FOO=QUOTED-PRINTABLE:hello=',
+      'NOTE;X-FOO="a"b;8BIT:hello QUOTED-PRINTABLE=',
+    ]) expect(name(line), line).to.equal('Alice');
+    for (const line of ['NOTE;8BIT;ENCODING="quoted-printable":hello=', 'NOTE;X-FOO="a;8BIT";QUOTED-PRINTABLE:hello=']) {
+      expect(name(`${line}\r\nFN:Bob`), line).to.equal('Alice');
+    }
+    for (const parameter of ['BASE64', 'ENCODING=BASE64']) {
+      expect(() => name(`FN;${parameter}:SGVsbG8=`), parameter).to.throw(/unsupported encoding BASE64/);
+    }
+  });
+
   it('finds the value after a colon quoted in a folded parameter', () => {
     const contact = first(parseVCards('BEGIN:VCARD\nVERSION:4.0\nFN:A\nTEL;X-NOTE="a\n :b";\n TYPE=home\n :+352\nEND:VCARD'));
     expect(contact.tel).to.deep.equal([{ value: '+352', types: ['home'] }]);

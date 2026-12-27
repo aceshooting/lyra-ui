@@ -119,6 +119,14 @@ describe('msg-parser unit tests', () => {
     expect(display('"Open; Bob <bob@example.test>'), 'a quote that never closes').to.deep.equal([
       { name: '"Open' }, { name: 'Bob', address: 'bob@example.test' },
     ]);
+    expect(display('Bob "The, Boss" Smith <b@x.test>; Jane Doe <j@x.test>'), 'quotes inside a name').to.deep.equal([
+      { name: 'Bob "The, Boss" Smith', address: 'b@x.test' }, { name: 'Jane Doe', address: 'j@x.test' },
+    ]);
+    expect(display('"Smith, Bob" <"a,b"@x.test>; "Smith, \\"Bob\\"" <b@x.test>, "Doe; Jane"'), 'a quoted address and escaped quotes').to.deep.equal([
+      { name: 'Smith, Bob', address: '"a,b"@x.test' }, { name: 'Smith, "Bob"', address: 'b@x.test' }, { name: 'Doe; Jane' },
+    ]);
+    expect(display('Pipe 5" <p@x.test>; Pipe 6" <q@x.test>'), 'inch marks').to.have.length(2);
+    expect(display(`"${'\\"'.repeat(100_000)}; Bob <b@x.test>`).at(-1), 'many quotes that never close').to.deep.equal({ name: 'Bob', address: 'b@x.test' });
   });
 
   it('falls back to transport headers, display To/Cc, Windows-1252 codepage, and BOM-prefixed HTML', () => {

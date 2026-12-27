@@ -714,7 +714,7 @@ direction listens for `lr-text-select` on the viewer and hands `detail.anchor` t
   exceeding a ceiling replaces the document with the localized `documentPreviewResourceTooLarge` message. The tabular
   viewers expose overridable `max-bytes` (up to 250 MiB), `max-rows` (up to 100,000), and `max-columns` (up to 10,000)
   attributes, and changing limits on an already-loaded `src` re-applies them to the retained bytes locally without
-  refetching (unless a previous load failed or was refused as too large). `<lr-document-preview>` caps only its
+  refetching (unless the source was not read completely, for example because it exceeded `max-bytes`). `<lr-document-preview>` caps only its
   text/JSON fetch, not the `image` path.
 
 ## Development

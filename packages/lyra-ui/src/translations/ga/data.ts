@@ -189,7 +189,7 @@ const strings: LyraLocaleStrings = {
   orgChartMinimapLabel: 'Forbhreathnú ar an gcairt eagraíochta',
   orgChartMinimapViewport: 'Limistéar infheicthe',
   orgChartZoomAnnouncement: 'Zúmáil {percent}%',
-  orgChartLimit: 'Ag taispeáint na chéad {count} nód as {total}.',
+  orgChartLimit: 'Ag taispeáint an chéad {count} nód as {total}.',
   orgChartExpandAll: 'Leathnaigh uile',
   orgChartCollapseAll: 'Laghdaigh uile',
   orgChartStatusActive: 'Gníomhach',

@@ -139,6 +139,13 @@ function parseTransportHeader(headers: string | undefined, name: string): string
   return value || undefined;
 }
 
+/** A name without the quotes around it; `null` when they do not enclose all of it. */
+function unquotedName(name: string): string | null {
+  const quoted = /^\x22((?:[^\x22\\]|\\[^])*)\x22$/.exec(name);
+  if (quoted) return quoted[1]!.replace(/\\([^])/g, '$1').trim();
+  return /^'[^]*'$/.test(name) && name.length > 1 ? name.slice(1, -1).trim() : null;
+}
+
 function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
@@ -152,23 +159,43 @@ function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
     if (open >= 0) {
       const candidate = bounded.slice(open + 1, close);
       const at = candidate.indexOf('@');
-      if (at > 0 && at < candidate.length - 1 && !/[<>\s]/.test(candidate)) {
-        let name = bounded.slice(0, open).trim();
-        if (name.startsWith('"') || name.startsWith('\'')) name = name.slice(1);
-        if (name.endsWith('"') || name.endsWith('\'')) name = name.slice(0, -1);
-        name = name.trim();
+      if (at > 0 && at < candidate.length - 1 && !/[<>\s]/.test(candidate.replace(/^\x22(?:[^\x22\\]|\\[^])*\x22/, ''))) {
+        const written = bounded.slice(0, open).trim();
+        // A single quote mark at one end is a leftover, not part of the name.
+        const name = unquotedName(written) ?? written.replace(/^\x22([^\x22]*)$|^([^\x22]*)\x22$/, '$1$2').trim();
         return name ? { name, address: candidate } : { address: candidate };
       }
     }
   }
-  return bounded.includes('@') ? { address: bounded } : { name: bounded };
+  if (bounded.includes('@')) return { address: bounded };
+  const name = unquotedName(bounded) ?? bounded;
+  return name ? { name } : undefined;
+}
+
+/** Splits recipients at `;` and `,` outside quotes. A quote opens only at the start of a word, so an
+ *  inch mark does not, and one that never closes is an ordinary character. */
+function* displayParts(raw: string): Generator<string> {
+  const quote = /\x22(?:[^\x22\\]|\\[^])*\x22/y;
+  let start = 0;
+  let closes = true;
+  for (let index = 0; index < raw.length; index += 1) {
+    const character = raw[index]!;
+    if (character === ';' || character === ',') {
+      yield raw.slice(start, index);
+      start = index + 1;
+    } else if (closes && character === '"' && (index === start || /[\s<(]/.test(raw[index - 1]!))) {
+      quote.lastIndex = index;
+      closes = quote.test(raw);
+      if (closes) index = quote.lastIndex - 1;
+    }
+  }
+  yield raw.slice(start);
 }
 
 function parseDisplayList(raw: string | undefined): PostalAddressApi[] {
   if (!raw) return [];
   const list: PostalAddressApi[] = [];
-  // A quoted name such as "Last, First" holds separators of its own.
-  for (const [part] of raw.matchAll(/\s*\x22(?:[^\x22\\]|\\[^])*\x22[^;,]*|[^;,]+/g)) {
+  for (const part of displayParts(raw)) {
     const parsed = parseDisplayAddress(part);
     if (parsed) list.push(parsed);
     if (list.length >= MAX_MSG_RECIPIENTS) break;

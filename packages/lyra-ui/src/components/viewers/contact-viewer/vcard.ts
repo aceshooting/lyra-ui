@@ -194,8 +194,10 @@ function splitUnescaped(value: string, separator: string): string[] {
   return parts;
 }
 
-/** The encodings of readable text; vCard 2.1 also permits them without `ENCODING=`. */
-const BARE_ENCODINGS = new Set(['quoted-printable', '8bit', '7bit']);
+/** The encodings of readable text. */
+const TEXT_ENCODINGS = new Set(['quoted-printable', '8bit', '7bit']);
+/** The encodings vCard 2.1 permits without `ENCODING=`. */
+const BARE_ENCODINGS = new Set([...TEXT_ENCODINGS, 'base64']);
 
 function parseProperty(line: string): ParsedProperty {
   const colon = propertyColon(line);
@@ -233,7 +235,7 @@ function parseProperty(line: string): ParsedProperty {
   }
 
   const encoding = parameters.get('ENCODING')?.at(-1)?.toUpperCase();
-  if (encoding && !BARE_ENCODINGS.has(encoding.toLowerCase())) {
+  if (encoding && !TEXT_ENCODINGS.has(encoding.toLowerCase())) {
     throw malformed(`unsupported encoding ${encoding}`);
   }
   const charset = parameters.get('CHARSET')?.at(-1) ?? 'utf-8';
@@ -252,7 +254,18 @@ function structured(value: string, count: number): string[] {
 
 function isQuotedPrintable(line: string): boolean {
   const colon = propertyColon(line);
-  return colon > 0 && /;\s*(?:ENCODING\s*=\s*)?"?QUOTED-PRINTABLE"?\s*[;:]/i.test(line.slice(0, colon + 1));
+  if (colon <= 0) return false;
+  const head = line.slice(0, colon);
+  if (!/QUOTED-PRINTABLE/i.test(head)) return false;
+  // As in parseProperty(), the last encoding counts; properties that are never decoded must not throw here.
+  let encoding = '';
+  for (const parameter of splitOutsideQuotes(head, ';').slice(1)) {
+    const named = /^\s*ENCODING\s*=/i.exec(parameter);
+    const value = parameter.slice(named?.[0].length ?? 0).replaceAll('"', '');
+    const item = value.slice(value.lastIndexOf(',') + 1).trim().toLowerCase();
+    if (named || BARE_ENCODINGS.has(value.trim().toLowerCase())) encoding = item;
+  }
+  return encoding === 'quoted-printable';
 }
 
 /** Joins each logical line once, bounding its length while it grows. */
