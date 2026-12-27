@@ -142,24 +142,25 @@ it('reveals wheel keyboard destinations inside the column without scrolling an o
 it('projects a bounded seconds grid once and reuses it on a chrome-only update', async () => {
   const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="12" step="1"
     min="00:00:01" max="23:59:58" value="08:14:30"></lr-time-input>`);
-  const seam = input as unknown as { getPickerGridIndex(): { masks: Uint32Array } };
-  const original = seam.getPickerGridIndex.bind(seam);
+  const cache = (input as unknown as { pickerColumnCache: { gridIndex(...grid: unknown[]): unknown; index: unknown } }).pickerColumnCache;
+  const original = cache.gridIndex.bind(cache);
   let calls = 0;
-  let firstIndex: { masks: Uint32Array } | undefined;
-  seam.getPickerGridIndex = () => {
+  cache.gridIndex = (...grid) => {
     calls += 1;
-    const index = original();
-    firstIndex ??= index;
-    return index;
+    return original(...grid);
   };
   await input.show();
   expect(calls).to.equal(1);
+  const { index } = cache;
 
   input.label = 'Choose a time';
   await input.updateComplete;
 
   expect(calls).to.equal(1);
-  expect(seam.getPickerGridIndex() === firstIndex).to.equal(true);
+  input.value = '08:14:31';
+  await input.updateComplete;
+  expect(calls, 'another value projects the columns again').to.equal(2);
+  expect(cache.index === index, 'from the same grid').to.equal(true);
   const options = (column: string) => input.shadowRoot!
     .querySelectorAll(`[data-column="${column}"][role="option"]`).length;
   expect([options('hour'), options('minute'), options('second'), options('dayPeriod')])

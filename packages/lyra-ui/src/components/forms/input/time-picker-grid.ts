@@ -357,3 +357,27 @@ export function projectTimePickerColumns(
   }
   return columns;
 }
+
+/** One picker's columns: the grid index is rebuilt only for another grid, the columns also for
+ *  another value or selection. */
+export class TimePickerColumnCache {
+  private index?: TimePickerGridIndex;
+  private last?: { key: string; columns: ReadonlyMap<TimeSegmentName, (number | TimeDayPeriod)[]> };
+
+  columns(params: Omit<ProjectTimeColumnsParams, 'getGridIndex'>): ReadonlyMap<TimeSegmentName, (number | TimeDayPeriod)[]> {
+    const { order, selection, step, min, max, defaultValue, value } = params;
+    const key = JSON.stringify([step, min, max, defaultValue, value, order, selection]);
+    if (this.last?.key !== key) {
+      const columns = projectTimePickerColumns({ ...params, getGridIndex: () => this.gridIndex(step, min, max, defaultValue) });
+      this.last = { key, columns };
+    }
+    return this.last!.columns;
+  }
+
+  private gridIndex(step: number | 'any', min: string, max: string, defaultValue: string | number): TimePickerGridIndex {
+    if (this.index?.key !== `${step}|${min}|${max}|${defaultValue}`) {
+      this.index = buildTimePickerGridIndex(step, min, max, defaultValue);
+    }
+    return this.index!;
+  }
+}

@@ -70,27 +70,24 @@ import {
   type TimePatternPart,
 } from './time-input-shared.js';
 import {
-  buildTimePickerGridIndex,
   getTimePeriodLabels,
   getTimeSegmentModel,
-  projectTimePickerColumns,
+  TimePickerColumnCache,
   type TimeDayPeriod as DayPeriod,
-  type TimePickerGridIndex,
   type TimeSegmentModel,
   type TimeSegmentName as SegmentName,
 } from './time-picker-grid.js';
 import {
   applyDraftSegmentValue,
   blankTimeDraft as blankDraft,
-  buildLocaleDigitMap,
   dayPeriodForTypedKey,
-  digitForTypedKey,
   formatTimeConstraintDisplay,
   nextSteppedSegmentValue,
   padTimeSegment as pad,
   segmentBoundsFor,
   segmentNumericValueFor,
   timeNumberFormatter,
+  TypedDigitReader,
   type TimeDraft,
 } from './time-segment-editor.js';
 import { containsElement, hourFormatConverter, placementConverter } from './time-input-boundaries.js';
@@ -483,8 +480,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private genuineValue = '';
   private digitBuffer = '';
   private digitSegment?: SegmentName;
-  private inputDigitLocale = '';
-  private inputDigitMap?: Map<string, string>;
+  private readonly typedDigits = new TypedDigitReader();
   private pendingSegmentFocus?: SegmentName;
   private restoringSegmentFocus = false;
   private restoringPopupFocus = false;
@@ -506,8 +502,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private visibilityPromise: Promise<void> = Promise.resolve();
   private segmentOrderKey = '';
   private segmentModelCache?: TimeSegmentModel;
-  private pickerGridIndex?: TimePickerGridIndex;
-  private pickerColumnsCache?: { key: string; values: ReadonlyMap<SegmentName, (number | DayPeriod)[]> };
+  private readonly pickerColumnCache = new TimePickerColumnCache();
   /** Each column's keyboard-roved option, recorded against the selection it roved away from so a
    *  later selection change in that column hands the tab stop back to the selected option. */
   private readonly rovedOptions = new Map<SegmentName, { value: number | DayPeriod; selected: number | DayPeriod | null }>();
@@ -793,17 +788,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return timeNumberFormatter(this.effectiveLocale, minimumIntegerDigits)(value);
   }
 
-  /** Accepts decimal digits of any script and the active numbering system's single-key digit glyphs. */
-  private inputDigit(key: string): string | undefined {
-    if (/^[0-9]$/.test(key)) return key;
-    const locale = this.effectiveLocale;
-    if (!this.inputDigitMap || this.inputDigitLocale !== locale) {
-      this.inputDigitMap = buildLocaleDigitMap(locale);
-      this.inputDigitLocale = locale;
-    }
-    return digitForTypedKey(key, this.inputDigitMap);
-  }
-
   /** Formats a canonical constraint value through the same locale pattern as the segment UI. Only
    *  a valid `min` or `max` can be violated, so the value always parses. */
   private displayTime(value: string): string {
@@ -955,7 +939,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       return;
     }
     if (shouldIgnoreNavigationKey(event)) return;
-    const digit = this.inputDigit(event.key);
+    const digit = this.typedDigits.read(event.key, this.effectiveLocale);
     if (digit !== undefined && !this.readonly) {
       event.preventDefault();
       this.acceptDigit(name, digit);
@@ -1550,31 +1534,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       : this.renderSegment(part.type, invalid);
   }
 
-  private getPickerGridIndex(): TimePickerGridIndex {
-    const key = `${this.step}|${this.min}|${this.max}|${this.stepBase}`;
-    if (this.pickerGridIndex?.key !== key) {
-      this.pickerGridIndex = buildTimePickerGridIndex(this.step, this.min, this.max, this.stepBase);
-    }
-    return this.pickerGridIndex;
-  }
-
   private pickerColumns(order: readonly SegmentName[]): ReadonlyMap<SegmentName, (number | DayPeriod)[]> {
-    const selection = order.map((name) => name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name));
-    const key = JSON.stringify([this.step, this.min, this.max, this.stepBase, this.value, order, selection]);
-    if (this.pickerColumnsCache?.key === key) return this.pickerColumnsCache.values;
-    const columns = projectTimePickerColumns({
+    return this.pickerColumnCache.columns({
       order,
-      selection,
+      selection: order.map((name) => this.columnSelection(name)),
       twelveHour: this.usesTwelveHour,
       step: this.step,
       min: this.min,
       max: this.max,
       defaultValue: this.stepBase,
       value: this.value,
-      getGridIndex: () => this.getPickerGridIndex(),
     });
-    this.pickerColumnsCache = { key, values: columns };
-    return columns;
   }
 
   private onColumnKeyDown = (event: KeyboardEvent): void => {

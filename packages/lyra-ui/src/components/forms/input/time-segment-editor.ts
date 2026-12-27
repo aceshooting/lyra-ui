@@ -39,7 +39,7 @@ export function timeNumberFormatter(
   }
 }
 
-export function buildLocaleDigitMap(locale: string): Map<string, string> {
+function buildLocaleDigitMap(locale: string): Map<string, string> {
   const digits = new Map<string, string>();
   try {
     const formatter = getNumberFormat(locale, { useGrouping: false });
@@ -54,11 +54,22 @@ export function buildLocaleDigitMap(locale: string): Map<string, string> {
   return digits;
 }
 
-/** The ASCII digit that `key` types, in any script or as a digit glyph of the locale's own map. */
-export function digitForTypedKey(key: string, localeDigits: ReadonlyMap<string, string>): string | undefined {
-  // An empty map means that the locale has no formatter: its segments show ASCII digits only.
-  const value = localeDigits.size ? unicodeDigitValue(key) : undefined;
-  return localeDigits.get(key) ?? (value === undefined ? undefined : String(value));
+/** Reads typed digits: decimal digits of any script and the single-key digit glyphs of the locale. */
+export class TypedDigitReader {
+  private locale?: string;
+  private digits: ReadonlyMap<string, string> = new Map();
+
+  /** The ASCII digit that `key` types, if any. */
+  read(key: string, locale: string): string | undefined {
+    if (/^[0-9]$/.test(key)) return key;
+    if (this.locale !== locale) {
+      this.digits = buildLocaleDigitMap(locale);
+      this.locale = locale;
+    }
+    // An empty map means that the locale has no formatter: its segments show ASCII digits only.
+    const value = this.digits.size ? unicodeDigitValue(key) : undefined;
+    return this.digits.get(key) ?? (value === undefined ? undefined : String(value));
+  }
 }
 
 export function formatTimeConstraintDisplay(
