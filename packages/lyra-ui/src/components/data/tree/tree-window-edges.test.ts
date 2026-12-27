@@ -159,7 +159,7 @@ describe('rows of a windowed tree', () => {
     if (!('onbeforematch' in document.body)) this.skip();
     const tree = await mount(flat(600));
     const find = tree.shadowRoot!.querySelector('.find-text')!;
-    await waitUntil(() => find.childElementCount === 600);
+    await waitUntil(() => find.querySelectorAll(':scope > * > *').length === 600);
     tree.data = flat(3);
     await settled(tree);
     expect(windowed(tree)).to.equal(false);

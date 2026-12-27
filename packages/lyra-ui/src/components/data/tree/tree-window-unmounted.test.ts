@@ -230,7 +230,8 @@ describe('pending lazy rows of a windowed tree', () => {
   it('does not keep excluded rows mounted either', async () => {
     const tree = await mount(branch(600));
     const items = row(tree, 'root')!.childItems();
-    for (let top = 0; top < 14_000; top += 250) {
+    // Less than the height of the mounted rows, so that every row gets its turn.
+    for (let top = 0; top < 14_000; top += 500) {
       for (const item of tree.querySelectorAll<LyraTreeItem>('lr-tree-item')) if (item.nodeId !== 'root') item.inert = true;
       await scroll(tree, top);
       expect(mountedRows(tree)).to.be.at.most(LIMIT);

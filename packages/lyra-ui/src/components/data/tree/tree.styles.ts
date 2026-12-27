@@ -71,8 +71,7 @@ export const styles = css`
     pointer-events: none;
     color: transparent;
   }
-  .find-text > * {
-    position: absolute;
+  .find-text > * > * {
     white-space: nowrap;
   }
   [part='limit'] {

@@ -452,7 +452,7 @@ describe('LyraTree and TreeWindow coverage edges', () => {
     const findContainer = findHost.shadowRoot!.querySelector('.find-text')!;
     if ('onbeforematch' in document.body) {
       await waitUntil(() => findContainer.childElementCount > 0);
-      const firstCopy = findContainer.firstElementChild!;
+      const firstCopy = findContainer.firstElementChild!.firstElementChild!;
       findHost.data = flat(550).slice(1);
       await settled(findHost);
       firstCopy.dispatchEvent(new Event('beforematch', { bubbles: true }));

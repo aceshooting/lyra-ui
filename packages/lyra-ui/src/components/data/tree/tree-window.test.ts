@@ -375,15 +375,33 @@ describe('large data trees', () => {
     if (!('onbeforematch' in document.body)) this.skip();
     const { tree } = await mount(flat(1000));
     const find = tree.shadowRoot!.querySelector('.find-text')!;
-    await waitUntil(() => find.childElementCount === 1000);
-    const match = [...find.children].find((entry) => entry.textContent === 'Row 900')!;
+    const entries = (): HTMLElement[] => [...find.querySelectorAll<HTMLElement>(':scope > * > *')];
+    await waitUntil(() => entries().length === 1000);
+    expect(entries().map((entry) => entry.textContent)).to.deep.equal(flat(1000).map((node) => node.label));
+    const match = entries()[900]!;
+    const group = match.parentElement!;
     expect(match.getAttribute('hidden')).to.equal('until-found');
-    expect(find.firstElementChild!.getAttribute('hidden')).to.equal('');
+    expect(entries()[0]!.getAttribute('hidden')).to.equal('');
     match.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    // What the browser does next: it shows the match with everything around it, then scrolls there.
+    match.removeAttribute('hidden');
+    group.removeAttribute('hidden');
+    expect(match.getBoundingClientRect().top - find.getBoundingClientRect().top).to.be.greaterThan(900 * 15);
     await waitUntil(() => item(tree, 'n900') !== undefined);
-    expect(match.getAttribute('hidden')).to.equal('');
-    tree.data = flat(700);
-    await waitUntil(() => find.childElementCount === 700);
+    expect([match.getAttribute('hidden'), group.getAttribute('hidden')]).to.deep.equal(['', 'until-found']);
+    tree.data = [...flat(700).slice(1), ...flat(1)];
+    await waitUntil(() => entries().length === 700);
+    expect(entries().map((entry) => entry.textContent)).to.deep.equal(tree.data.map((node) => node.label));
+    expect(find.childElementCount).to.equal(14);
+  });
+
+  it('keeps the text for find-in-page in hidden groups, whose rows cost no layout', async function () {
+    if (!('onbeforematch' in document.body)) this.skip();
+    const { tree } = await mount(flat(5000));
+    const groups = tree.shadowRoot!.querySelector('.find-text')!.children;
+    await waitUntil(() => groups.length > 0);
+    expect(groups.length).to.equal(100);
+    expect([...groups].every((group) => group.getAttribute('hidden') === 'until-found' && group.childElementCount === 50)).to.equal(true);
   });
 
   it('does not walk or render rows again for a scroll inside the window', async () => {

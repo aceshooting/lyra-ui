@@ -71,7 +71,9 @@ for (const [form, [count, place]] of Object.entries(forms)) {
               if (change().children) expect(states[0]).to.equal(act === 'expandAll');
               return [states, log];
             };
-            expect(await run(false)).to.deep.equal(await run(true));
+            // Side by side: both mostly wait for the same frames.
+            const [atOnce, later] = await Promise.all([run(false), run(true)]);
+            expect(atOnce).to.deep.equal(later);
           });
         }
       }
@@ -368,9 +370,11 @@ for (const [form, count] of [['small', 10], ['windowed', 300]] as const) {
     it('collapseAll() ends when every event brings a new open branch', async () => {
       const { tree } = await mount(many(count, { expanded: true }));
       let next = 0;
-      tree.maxNodes = 1000;
+      // Room for 20 more branches: every event assigns all nodes again.
+      tree.maxNodes = count * 2 + 40;
       tree.addEventListener('lr-collapse', () => { tree.data = [...tree.data, ...many(1, { expanded: true }, `n${next++}-`)]; });
       expect(await inTime(tree.collapseAll())).to.equal('settled');
+      expect(next).to.be.greaterThan(count);
     });
 
     it('reports an open branch that is hidden when everything closes', async () => {
