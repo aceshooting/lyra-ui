@@ -329,6 +329,10 @@ export class LyraRadioGroup extends FormAssociated(
   // arrives, or a user/host selection, reset or restore supersedes it, so a renderer that assigns
   // the group before its options' own values still lands on the intended radio.
   private pendingSelection?: string | null;
+  /** Whether the selection was set on the group or by a later choice, not only by authored `checked`. */
+  private selectionDecided = false;
+  /** Radios in the markup that were not defined yet when the group connected. */
+  private readonly undefinedRadios = new WeakSet<Element>();
   private hadShoelaceDefaultValue = false;
   private trackedFocus?: { readonly radio: LyraRadio; readonly snapshot: ComposedFocusRepairSnapshot };
 
@@ -350,6 +354,7 @@ export class LyraRadioGroup extends FormAssociated(
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.selectGuard);
     this._radioValueDirty = true;
+    this.selectionDecided = true;
     this.selectValue(next ?? null);
   }
 
@@ -375,6 +380,7 @@ export class LyraRadioGroup extends FormAssociated(
       this.reflectingRadioDefaultValue = false;
     }
     if (!this._radioValueDirty) {
+      this.selectionDecided = this._hasDefaultValue;
       this.selectValue(this._hasDefaultValue ? this._radioDefaultValue : null);
       this._radioValueDirty = false;
     }
@@ -434,6 +440,9 @@ export class LyraRadioGroup extends FormAssociated(
 
   override connectedCallback(): void {
     super.connectedCallback();
+    for (const radio of this.radioElements()) {
+      if (typeof (radio as Partial<LyraRadio>).setGroupOwner !== 'function') this.undefinedRadios.add(radio);
+    }
     this.syncRadios();
     this.armMembershipObserver();
     this.runs.schedule();
@@ -545,7 +554,7 @@ export class LyraRadioGroup extends FormAssociated(
     );
   }
 
-  private radios(): LyraRadio[] {
+  private radioElements(): Element[] {
     // The document-less Lit server host has no light-DOM query API. Non-default attributes still
     // run these synchronous setter paths during SSR, where an empty option collection is the only
     // state available; connection and slot reconciliation restore normal browser propagation.
@@ -553,7 +562,11 @@ export class LyraRadioGroup extends FormAssociated(
       querySelectorAll?: (selectors: string) => NodeListOf<Element>;
     }).querySelectorAll;
     if (typeof querySelectorAll !== 'function') return [];
-    return [...querySelectorAll.call(this, RADIO_TAGS().join(','))].filter(
+    return [...querySelectorAll.call(this, RADIO_TAGS().join(','))];
+  }
+
+  private radios(): LyraRadio[] {
+    return this.radioElements().filter(
       (radio) => this.ownsRadio(radio) && typeof (radio as Partial<LyraRadio>).setGroupOwner === 'function',
     ) as LyraRadio[];
   }
@@ -670,6 +683,7 @@ export class LyraRadioGroup extends FormAssociated(
   /** @internal Reconciles one radio's synchronous DOM reparenting before observer delivery. */
   reconcileRadio(radio: LyraRadio): boolean {
     if (!this.ownsRadio(radio)) return false;
+    if (this.keepsSelectionOver(radio)) return true;
     this.syncRadios(radio.checked ? radio : undefined);
     return true;
   }
@@ -680,11 +694,20 @@ export class LyraRadioGroup extends FormAssociated(
     this.managedRadios.delete(radio);
     this.syncRadios();
   }
+  /** The `checked` attribute of a radio defined after the group is as old as the group's own
+   *  selection, which decides on the server too. Restores that selection and returns `true`. */
+  private keepsSelectionOver(radio: LyraRadio): boolean {
+    if (this.syncingRadios || !this.selectionDecided || radio.hasUpdated ||
+        !radio.checkedByAttribute || !this.undefinedRadios.has(radio)) return false;
+    if (radio.checked) this.selectValue(this.pendingSelection === undefined ? this._radioValue : this.pendingSelection);
+    return true;
+  }
   /** @internal Reconciles silent programmatic, reset, and restored checked-state changes. */
   radioCheckedChanged(radio: LyraRadio): void {
-    if (this.syncingRadios || !this.ownsRadio(radio)) return;
+    if (this.syncingRadios || !this.ownsRadio(radio) || this.keepsSelectionOver(radio)) return;
     markVetoGuardWrite(this.selectGuard);
     this._radioValueDirty = true;
+    if (!radio.checkedByAttribute) this.selectionDecided = true;
     if (radio.checked) this.pendingSelection = undefined;
     this.syncRadios(radio.checked ? radio : undefined);
   }
@@ -714,6 +737,7 @@ export class LyraRadioGroup extends FormAssociated(
               this.ownerDocument !== ownerDocument) return;
           this._radioValueDirty = true;
           this.setInteracted(true);
+          this.selectionDecided = true;
           this.pendingSelection = undefined;
           this.syncingRadios = true;
           try {
@@ -934,6 +958,7 @@ export class LyraRadioGroup extends FormAssociated(
       this.syncingRadios = false;
     }
     if (this._hasDefaultValue) this.pendingSelection = this._radioDefaultValue;
+    this.selectionDecided = this._hasDefaultValue;
     this.setInteracted(false);
     this.syncRadios();
     this.requestUpdate();
@@ -944,6 +969,7 @@ export class LyraRadioGroup extends FormAssociated(
   ): void {
     void reason;
     this._radioValueDirty = true;
+    this.selectionDecided = true;
     this.setInteracted(false);
     this.selectValue(typeof state === 'string' ? state : null);
     this.requestUpdate();
