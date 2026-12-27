@@ -50,3 +50,4 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - `lr-markdown` no longer reports a selection of text that was replaced while its quote code failed to load.
 - `lr-code-editor` asks again for highlighting code that could not be loaded when the text changes, at most every two seconds. Before, only a new focus did.
 - `lr-agent-question`: Accept works again for a question without fields when the form of an earlier question could not load. `updateComplete` of such a question no longer waits for the earlier form.
+- A component in a scoped registry that lacks one of its inner elements says that the part could not be loaded, also when the page itself has or loads that element. Nothing is imported for the page.

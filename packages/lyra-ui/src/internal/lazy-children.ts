@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import { sharedBrowserRegistry } from './browser-registry.js';
-import { isDefinedForRoot, registryForRoot, type LyraDefinitionRoot } from './definition-registry.js';
+import { missingInScope, isDefinedForRoot, registryForRoot, scopeOf, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 
@@ -50,7 +50,7 @@ export function defineLazyChildren(owner: string, loaders: LazyChildLoaders): vo
  * this document and put back, with its content and the properties it was given.
  */
 function upgradeForeignChildren(root: ParentNode): void {
-  if ((root as Partial<Node>).ownerDocument === document) return;
+  if ((root as Partial<Node>).ownerDocument === document || scopeOf(root as ParentNode & LyraDefinitionRoot)) return;
   for (const child of root.querySelectorAll(':not(:defined)')) {
     const { parentNode, nextSibling } = child;
     // An earlier turn may have upgraded it along with the element around it.
@@ -75,12 +75,15 @@ function upgradeForeignChildren(root: ParentNode): void {
  * `false` when any of the awaited imports failed. A root that contains none of the remaining
  * children costs one selector query, so hosts that update often still gate the call on a cheap
  * condition for the state that renders those children.
+ * A root in a scoped registry has only the definitions of that scope. Nothing is imported for it:
+ * the promise resolves `false` while the scope lacks a child, whatever the page has.
  */
 export function loadLazyChildren(
   owner: string | LazyChildLoaders,
   root: ParentNode | null | undefined,
 ): Promise<boolean> | undefined {
   if (!root || typeof root.querySelector !== 'function') return undefined;
+  if (scopeOf(root as ParentNode & LyraDefinitionRoot)) return lackingInScope(owner, root);
   let children: LazyChildren | undefined;
   if (typeof owner === 'string') {
     children = owners.get(owner);
@@ -137,6 +140,33 @@ export function loadLazyChildren(
       .then(() => results.every(Boolean)));
 }
 
+/** The child names of `owner`, or `undefined` for an owner whose loaders are not installed. */
+const childNames = (owner: string | LazyChildLoaders): readonly string[] | undefined =>
+  typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
+
+/** The undefined children of `owner` in `root`. A scope is usually built from classes alone, which
+ *  installs no loaders; there every undefined element of this library belongs to the owner. */
+function undefinedChildren(owner: string | LazyChildLoaders, root: ParentNode): Element[] {
+  const names = childNames(owner);
+  if (names) return names.length ? Array.from(root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','))) : [];
+  if (!scopeOf(root as ParentNode & LyraDefinitionRoot)) return [];
+  return Array.from(root.querySelectorAll(':not(:defined)')).filter((child) => child.localName.startsWith(tag('')));
+}
+
+/** Records the children that the scope of `root` lacks; `undefined` when it has all of them. */
+function lackingInScope(owner: string | LazyChildLoaders, root: ParentNode): Promise<boolean> | undefined {
+  const names = [...new Set(undefinedChildren(owner, root).map((child) => child.localName))];
+  const missing = missingInScope(root as ParentNode & LyraDefinitionRoot, names);
+  if (!missing.length) return undefined;
+  const failed = failedChildren.get(root) ?? new Set<string>();
+  failedChildren.set(root, failed);
+  for (const name of missing) {
+    if (DEV_DIAGNOSTICS && !failed.has(name)) devWarn(`Lyra: the scoped registry has no definition for <${name}>. Include its class in this registry.`);
+    failed.add(name);
+  }
+  return Promise.resolve(false);
+}
+
 /** The children of a root whose load failed. One that is still on its way is not missing yet. */
 const failedChildren = new WeakMap<ParentNode, Set<string>>();
 
@@ -182,11 +212,9 @@ function isRenderedIn(child: Element, host: object): boolean {
 
 /** The children of `owner` in `root` that `host` really renders now and whose code failed to load. */
 function missingLazyChildren(host: object, owner: string | LazyChildLoaders, root: ParentNode | null | undefined): Element[] {
-  const names = typeof owner === 'string' ? owners.get(owner)?.names : Object.keys(owner);
   const failed = root ? failedChildren.get(root) : undefined;
-  if (!root || !names?.length || !failed?.size) return [];
-  const missing = root.querySelectorAll(names.map((name) => `${tag(name)}:not(:defined)`).join(','));
-  return Array.from(missing).filter((child) => failed.has(child.localName) && isRenderedIn(child, host)
+  if (!root || !failed?.size) return [];
+  return undefinedChildren(owner, root).filter((child) => failed.has(child.localName) && isRenderedIn(child, host)
     // A definition upgrades a disconnected child only once it is connected.
     && (child.isConnected || !isDefinedForRoot(root as ParentNode & LyraDefinitionRoot, child.localName)));
 }
@@ -198,9 +226,8 @@ function missingLazyChild(host: object, owner: string | LazyChildLoaders, root: 
 
 /** Whether every undefined child of `owner` in `root` failed already, so that none asks for its first load. */
 function onlyFailedChildren(owner: string | LazyChildLoaders, root: ParentNode): boolean {
-  const names = typeof owner === 'string' ? owners.get(owner)?.names ?? [] : Object.keys(owner);
   const failed = failedChildren.get(root);
-  return names.every((name) => failed?.has(tag(name)) || !root.querySelector(`${tag(name)}:not(:defined)`));
+  return undefinedChildren(owner, root).every((child) => failed?.has(child.localName));
 }
 
 /** Calls `run` once anyone defines `child`. The registry keeps its promise for the life of the page,
