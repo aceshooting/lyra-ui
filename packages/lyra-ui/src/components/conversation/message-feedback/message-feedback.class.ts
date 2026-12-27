@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';

@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';

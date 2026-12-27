@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';

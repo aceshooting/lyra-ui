@@ -24,7 +24,7 @@ import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { verticalOrientationConverter } from '../../../internal/shared-unions.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';

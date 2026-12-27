@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ltrIsolate } from '../../../internal/bidi.js';

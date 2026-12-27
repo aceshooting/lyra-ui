@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { html, isServer, nothing, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';

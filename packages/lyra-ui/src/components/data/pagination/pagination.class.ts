@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';

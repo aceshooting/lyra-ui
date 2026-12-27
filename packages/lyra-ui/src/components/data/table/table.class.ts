@@ -1,5 +1,5 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';

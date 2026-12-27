@@ -1,5 +1,5 @@
 import { requestFromComposite } from '../../../internal/request-commit.js';
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
 import { renderLoadNotice } from '../../../internal/load-notice.js';
 import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';

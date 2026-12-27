@@ -1,6 +1,6 @@
 export type {} from '../../utility/json-viewer/json-viewer.class.js';
 export type {} from '../../forms/button/button.class.js';
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { ApprovalArguments } from '../approval-arguments.js';

@@ -1,6 +1,6 @@
 export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../forms/switch/switch.class.js';
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';

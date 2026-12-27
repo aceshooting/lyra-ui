@@ -1,5 +1,18 @@
 import { activeElementIn } from './active-element.js';
-import { registerServerControlSupport, type HeldServerControls } from './lyra-element.js';
+
+/** Reads and writes of a server-rendered root's native controls, held until the hydrating update ends. */
+export interface HeldServerControls {
+  /** Releases the controls. After a completed update (`rendered`) it also replays the visitor's edits. */
+  release(rendered: boolean): void;
+  /** Set by a provisional hold: settles when the full one has loaded or cannot load. */
+  readonly pending?: Promise<void>;
+  /**
+   * Called right before the hydrating render, and before the served markup is dropped. Takes the
+   * visitor's newest choices, which that render can overwrite, and lets the full hold, once loaded,
+   * replace a provisional one with what the component wrote so far.
+   */
+  handOver(): HeldServerControls | undefined;
+}
 
 type NativeControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type NativeState = string | boolean;
@@ -10,6 +23,9 @@ const stateProperty = (node: NativeControl): 'checked' | 'value' =>
   node.type === 'checkbox' || node.type === 'radio' ? 'checked' : 'value';
 const readState = (node: NativeControl): NativeState =>
   (node as HTMLInputElement)[stateProperty(node)];
+/** What the visitor sees, also while the property of a held control answers with the served state. */
+const nativeState = (node: NativeControl): NativeState =>
+  Reflect.get(Object.getPrototypeOf(node) as object, stateProperty(node), node) as NativeState;
 const writeState = (node: NativeControl, state: NativeState): void => {
   (node as unknown as Record<string, NativeState>)[stateProperty(node)] = state;
 };
@@ -74,7 +90,7 @@ interface HeldValueEntry {
   readonly property: 'checked' | 'value';
   readonly shown: NativeState;
   readonly served: NativeState;
-  readonly picked: NativeState;
+  picked: NativeState;
   readonly occurrenceIndex: number;
   held: NativeState;
 }
@@ -87,9 +103,20 @@ interface InspectedValueEntry {
   readonly target: NativeControl | undefined;
 }
 
-function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
+/**
+ * Keeps what a visitor entered into a server-rendered native control before its component arrived.
+ * The hydrating render otherwise writes the server's value back over it. The control keeps its text,
+ * caret and focus, and once that render is complete the component receives the native `input` event
+ * (and `change` and `blur` when the visitor has already left), so value, form value, validity and
+ * interaction state are those of real typing. A different value the application assigned before the
+ * first update wins.
+ *
+ * Loaded by `server-control-gate.ts` for server-rendered fields only.
+ */
+export function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
   const valueEntries: HeldValueEntry[] = [];
   const deferredReleases: ((rendered: boolean) => void)[] = [];
+  const selects = new Map<HTMLSelectElement, string>();
   const signatureCounts = new Map<string, number>();
   const active = activeElementIn(root);
 
@@ -104,9 +131,10 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
     // `value` attribute tells what the component rendered there.
     const served = node.localName === 'textarea' && shown === '' ? root.host.getAttribute('value') ?? '' : shown;
     if (isSelect(node)) {
-      const chosen = node.value;
-      if (chosen === shown) continue;
+      selects.set(node, node.value);
       deferredReleases.push((rendered) => {
+        const chosen = selects.get(node)!;
+        if (chosen === shown) return;
         const target = node.isConnected ? node : counterpart(root, node, occurrenceIndex);
         if (!rendered || !target || target.disabled || (target.value !== chosen && target.value !== served)) return;
         target.value = chosen;
@@ -147,7 +175,12 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
   }
   if (!valueEntries.length && !deferredReleases.length) return undefined;
 
-  return {
+  const hold: HeldServerControls = {
+    handOver: () => {
+      for (const entry of valueEntries) if (root.contains(entry.node)) entry.picked = nativeState(entry.node);
+      for (const node of selects.keys()) if (root.contains(node)) selects.set(node, node.value);
+      return hold;
+    },
     release: (rendered) => {
       // Phase 1a: unwrap every held control and identify radio groups whose selection the
       // application overrode (or whose visitor-chosen option is now disabled/readonly) before
@@ -235,16 +268,5 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
       for (const release of deferredReleases) release(rendered);
     },
   };
-}
-
-/**
- * Keeps what a visitor entered into a server-rendered native control before its component arrived.
- * The hydrating render otherwise writes the server's value back over it. The control keeps its text,
- * caret and focus, and once that render is complete the component receives the native `input` event
- * (and `change` and `blur` when the visitor has already left), so value, form value, validity and
- * interaction state are those of real typing. A different value the application assigned before the
- * first update wins.
- */
-export function installServerControlSupport(): void {
-  registerServerControlSupport(holdServerControls);
+  return hold;
 }

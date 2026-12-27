@@ -4,6 +4,14 @@ import { inNewPage } from '../new-page.js';
 
 const EDITS = 'internal/server-control-edits';
 const HYDRATION = 'internal/lyra-element-hydration';
+/** Markup of a server-rendered form, with its shadow roots, as a page would receive it. */
+const servedMarkup = async (template: unknown): Promise<string> => {
+  const served = await ssrStaticDocument(template as Parameters<typeof ssrStaticDocument>[0]);
+  return served.body.getHTML({
+    serializableShadowRoots: true,
+    shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
+  });
+};
 const template = html`<form>
   <lr-input name="text" label="Text" value="server" required></lr-input>
   <lr-input name="cleared" label="Cleared" value="server"></lr-input>
@@ -16,11 +24,7 @@ const template = html`<form>
 describe('text entered before hydration when a module cannot be loaded', () => {
   for (const blocked of [[], [EDITS], [HYDRATION], [EDITS, HYDRATION]]) {
     it(`is kept without ${blocked.length ? blocked.map((path) => path.split('/')[1]).join(' and ') : 'a missing module'}`, async () => {
-      const served = await ssrStaticDocument(template);
-      const markup = served.body.getHTML({
-        serializableShadowRoots: true,
-        shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
-      });
+      const markup = await servedMarkup(template);
       const result = await inNewPage<Record<string, unknown>>(`
         const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
         const form = document.adoptNode(page.querySelector('form'));
@@ -57,6 +61,63 @@ describe('text entered before hydration when a module cannot be loaded', () => {
   }
 });
 
+// These render native fields without being form controls themselves.
+describe('edits of other server-rendered components when a module cannot be loaded', () => {
+  const widgets = html`<form>
+    <lr-date-picker value="2026-06-15" caption-layout="dropdown"></lr-date-picker>
+    <lr-command-palette open></lr-command-palette>
+    <lr-sequence-playback item-count="10" current-index="2" with-rate></lr-sequence-playback>
+  </form>`;
+  for (const blocked of [[], [EDITS], [HYDRATION]]) {
+    it(`are kept without ${blocked[0]?.split('/').at(-1) ?? 'a missing module'}`, async () => {
+      const markup = await servedMarkup(widgets);
+      const result = await inNewPage<Record<string, unknown>>(`
+        const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
+        const form = document.adoptNode(page.querySelector('form'));
+        document.body.append(form);
+        const [picker, palette, playback] = form.children;
+        const part = (host, name) => host.shadowRoot.querySelector('[part="' + name + '"]');
+        part(picker, 'month-select').value = '8';
+        part(palette, 'input').value = 'billing';
+        part(playback, 'slider').value = '7';
+        part(playback, 'rate').value = '2';
+        await load('hydration.ts');
+        await Promise.all(['date-picker', 'command-palette', 'sequence-playback'].map((name) => load('components/lr-' + name + '.ts')));
+        for (const host of form.children) await settle(host);
+        return {
+          month: part(picker, 'month-select').value,
+          query: [palette.query, part(palette, 'input').value],
+          playback: [playback.currentIndex, playback.playbackRate, part(playback, 'rate').value],
+        };
+      `, { blocked });
+      expect(result).to.deep.equal({ month: '8', query: ['billing', 'billing'], playback: [6, 2, '2'] });
+    });
+  }
+});
+
+describe('the module that keeps edits', () => {
+  const loaded = `performance.getEntriesByType('resource').some(({ name }) => name.includes('${EDITS}'))`;
+
+  it('is not requested by a client-rendered page', async () => {
+    expect(await inNewPage<boolean>(`
+      await load('components/lr-pagination.ts');
+      const host = document.createElement('lr-pagination');
+      document.body.append(host);
+      await settle(host);
+      return ${loaded};
+    `)).to.equal(false);
+  });
+
+  it('is requested with the definition on a hydrating page, before any element connects', async () => {
+    expect(await inNewPage<boolean>(`
+      await load('hydration.ts');
+      await load('components/lr-pagination.ts');
+      for (let turn = 0; turn < 40 && !${loaded}; turn += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+      return ${loaded};
+    `)).to.equal(true);
+  });
+});
+
 describe('masked text entered before the first component of a page hydrates', () => {
   const masked = html`<form>
     <lr-input name="typed" label="Typed" mask="999-999" value="123456"></lr-input>
@@ -65,11 +126,7 @@ describe('masked text entered before the first component of a page hydrates', ()
   </form>`;
   for (const blocked of [[], ['components/forms/input/input-staged-keypad-runtime'], [EDITS], [HYDRATION]]) {
     it(`is kept without ${blocked[0]?.split('/').at(-1) ?? 'a missing module'}`, async () => {
-      const served = await ssrStaticDocument(masked);
-      const markup = served.body.getHTML({
-        serializableShadowRoots: true,
-        shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
-      });
+      const markup = await servedMarkup(masked);
       const result = await inNewPage<Record<string, unknown>>(`
         const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
         const form = document.adoptNode(page.querySelector('form'));

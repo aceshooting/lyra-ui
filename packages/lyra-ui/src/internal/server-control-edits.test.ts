@@ -5,7 +5,7 @@ import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
 import { LyraElement } from './lyra-element.js';
 import { liveBooleanProperty } from './native-boolean-property.js';
 import { tag } from './prefix.js';
-import { installServerControlSupport } from './server-control-edits.js';
+import { installServerControlSupport } from './server-control-gate.js';
 
 // Lit is not patched for hydration here, so each host re-renders over the served markup. The edit
 // then has to move to the control that replaced the visitor's; test/hydration covers adoption.

@@ -2,6 +2,8 @@
 export interface NewPageOptions {
   /** Paths from `src/` without extension whose import fails, as a chunk missing after a deploy does. */
   readonly blocked?: readonly string[];
+  /** One such path whose import waits until the page calls `releaseChunk()`, and then loads or fails. */
+  readonly held?: { readonly path: string; readonly fails: boolean };
   /** Markup placed in the page before any module runs. */
   readonly head?: string;
 }
@@ -13,21 +15,25 @@ const sourceUrl = (path: string): string => new URL(`../src/${path}`, import.met
  * structured-cloneable result. For library state that belongs to the page and never goes back: a
  * registered locale, an on-demand chunk that has loaded.
  *
- * In `body`, `load(path)` imports a module from `src/`, and `settle(element)` waits until an
+ * In `body`, `releaseChunk()` lets a held chunk go, `load(path)` imports a module from `src/`, and `settle(element)` waits until an
  * element has no update left, including one that a late chunk requests.
  */
-export async function inNewPage<T>(body: string, { blocked = [], head = '' }: NewPageOptions = {}): Promise<T> {
+export async function inNewPage<T>(body: string, { blocked = [], held, head = '' }: NewPageOptions = {}): Promise<T> {
   const frame = document.createElement('iframe');
   document.body.append(frame);
   try {
     const doc = frame.contentDocument!;
     const view = frame.contentWindow!;
-    if (blocked.length) {
+    if (blocked.length || held) {
+      const heldCode = (extension: string): string => 'await globalThis.heldChunk; ' +
+        (held!.fails ? 'throw new Error("chunk unavailable")' : `export * from ${JSON.stringify(`${sourceUrl(`${held!.path}.${extension}`)}?released`)}`);
       const importMap = doc.createElement('script');
       importMap.type = 'importmap';
       importMap.textContent = JSON.stringify({
-        imports: Object.fromEntries(blocked.flatMap((path) => ['ts', 'js'].map((extension) =>
-          [sourceUrl(`${path}.${extension}`), 'data:text/javascript,throw new Error("chunk unavailable")']))),
+        imports: Object.fromEntries(['ts', 'js'].flatMap((extension) => [
+          ...blocked.map((path) => [sourceUrl(`${path}.${extension}`), 'data:text/javascript,throw new Error("chunk unavailable")']),
+          ...(held ? [[sourceUrl(`${held.path}.${extension}`), `data:text/javascript,${encodeURIComponent(heldCode(extension))}`]] : []),
+        ])),
       });
       doc.head.append(importMap);
     }
@@ -48,6 +54,8 @@ export async function inNewPage<T>(body: string, { blocked = [], head = '' }: Ne
         await new Promise((resolve) => setTimeout(resolve, 50));
         while (!(await element.updateComplete));
       };
+      let releaseChunk;
+      globalThis.heldChunk = new Promise((resolve) => { releaseChunk = resolve; });
       try {
         window.postMessage({ value: await (async () => { ${body} })() });
       } catch (error) {

@@ -97,7 +97,7 @@ describe('seeds deferred past a hydrating first render', () => {
     expect([el.ran.length, el.isConnected]).to.deep.equal([0, false]);
   });
 
-  it('buffers pre-load serverless writes, recovers mismatched hydration via retry, and survives hydration/control loader failures', async () => {
+  it('buffers pre-load serverless writes, recovers mismatched hydration via retry, releases held controls, and survives a failed hydration chunk', async () => {
     // 1. Real Lit hydration support in an isolated iframe: buffer pre-load object writes (both
     //    inside a hydrated ancestor and without one), read hydrating locale before chunk load,
     //    flush buffered writes, and recover from a hydration mismatch error cleanly.
@@ -108,11 +108,11 @@ describe('seeds deferred past a hydrating first render', () => {
       const view = frame1.contentWindow!;
       const hydrationUrl = new URL('../hydration.ts', import.meta.url).href;
       const lyraUrl = new URL('./lyra-element.ts', import.meta.url).href;
+      const gateUrl = new URL('./server-control-gate.ts', import.meta.url).href;
       const result = new Promise<{
         recoveredText: string;
         preLoadLocale: string;
         detachedUpdated: boolean;
-        loaderRetried: boolean;
         heldReleased: boolean;
       }>((resolve, reject) => {
         view.addEventListener('message', (event) => resolve(event.data), { once: true });
@@ -123,13 +123,9 @@ describe('seeds deferred past a hydrating first render', () => {
       script.textContent = `
         try {
           await import(${JSON.stringify(hydrationUrl)});
-          const { LyraElement, registerServerControlLoader, registerServerControlSupport } = await import(${JSON.stringify(lyraUrl)});
-
-          let loaderAttempts = 0;
-          registerServerControlLoader(() => {
-            loaderAttempts += 1;
-            return Promise.reject(new Error('controls loader failed'));
-          });
+          const { LyraElement } = await import(${JSON.stringify(lyraUrl)});
+          const { installServerControlSupport } = await import(${JSON.stringify(gateUrl)});
+          installServerControlSupport();
 
           class HydrateDataProbe extends LyraElement {
             static properties = { items: { attribute: false } };
@@ -163,18 +159,20 @@ describe('seeds deferred past a hydrating first render', () => {
           await el.updateComplete;
           const recoveredText = (el.shadowRoot.textContent ?? '').trim();
 
-          // Register server control support and verify heldServerControls releases when shouldUpdate is false.
-          let releasedWith;
-          registerServerControlSupport(() => ({
-            release(rendered) { releasedWith = rendered; },
-          }));
+          // A native field is held during the first update and released even when shouldUpdate is false.
+          let heldDuringUpdate;
           class SkipUpdateProbe extends LyraElement {
-            shouldUpdate() { return false; }
+            shouldUpdate() {
+              heldDuringUpdate = Object.hasOwn(this.shadowRoot.querySelector('input'), 'value');
+              return false;
+            }
             render() { return 'skipped'; }
           }
           customElements.define('lr-skip-update-probe', SkipUpdateProbe);
           const skipEl = document.createElement('lr-skip-update-probe');
-          skipEl.attachShadow({ mode: 'open' });
+          skipEl.attachShadow({ mode: 'open' }).innerHTML = '<input>';
+          const skippedInput = skipEl.shadowRoot.querySelector('input');
+          skippedInput.value = 'typed';
           document.body.append(skipEl);
           await skipEl.updateComplete;
 
@@ -182,8 +180,7 @@ describe('seeds deferred past a hydrating first render', () => {
             recoveredText,
             preLoadLocale,
             detachedUpdated: detached.hasUpdated === true,
-            loaderRetried: loaderAttempts >= 1,
-            heldReleased: releasedWith === false,
+            heldReleased: heldDuringUpdate && !Object.hasOwn(skippedInput, 'value') && skippedInput.value === 'typed',
           });
         } catch (error) {
           window.postMessage({ error: String(error?.stack ?? error) });
@@ -194,7 +191,6 @@ describe('seeds deferred past a hydrating first render', () => {
         recoveredText: 'fresh',
         preLoadLocale: 'en',
         detachedUpdated: true,
-        loaderRetried: true,
         heldReleased: true,
       });
     } finally {

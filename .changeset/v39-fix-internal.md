@@ -59,3 +59,4 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - A part that could not load is requested once instead of twice when it fails, for example in `lr-document-viewer` and `lr-agent-run`.
 - `lr-knowledge-graph-explorer`, `lr-tool-timeline`, `lr-eval-run` and `lr-phone-input` with `flags` take their parts from the scoped registry they are in and no longer register them for the whole page.
 - Code that runs inside a frame no longer takes the registry of that frame for a working one after the frame was removed.
+- A server-rendered field that the visitor changes while the page still loads code keeps the last change, also when that code cannot be loaded. For a select, checkbox or radio, an earlier choice could come back. A radio choice made before then also gives way to a newer choice of the application.

@@ -973,6 +973,17 @@ test('bare LyraElement keeps deferred context, hydration, cross-document style, 
   );
 });
 
+test('server-control edits load on demand for every component', () => {
+  const internalDir = path.join(packageDir, 'src', 'internal');
+  const edits = path.join(internalDir, 'server-control-edits.ts');
+  assert.ok(existsSync(edits));
+  const everyComponent = staticValueImportClosure(path.join(packageDir, 'src/all.ts'));
+  assert.ok(everyComponent.has(path.join(internalDir, 'server-control-gate.ts')));
+  assert.ok(!everyComponent.has(edits), 'client-only pages must not load the edit support');
+  assert.ok(!staticValueImportClosure(path.join(internalDir, 'lyra-element-hydration.ts')).has(edits),
+    'components without native fields must not pay for the edit support while hydrating');
+});
+
 test('lr-button keeps server-control edits and focus-navigation actionability out of its static module graph', () => {
   const internalDir = path.join(packageDir, 'src', 'internal');
   const reachable = staticValueImportClosure(path.join(packageDir, 'src/components/lr-button.ts'));

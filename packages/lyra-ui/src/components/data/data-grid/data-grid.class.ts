@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';

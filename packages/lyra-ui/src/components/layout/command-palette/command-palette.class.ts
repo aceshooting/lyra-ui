@@ -1,4 +1,4 @@
-import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { html as staticHtml, literal } from 'lit/static-html.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
