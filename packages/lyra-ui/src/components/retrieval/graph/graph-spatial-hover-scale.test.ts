@@ -110,9 +110,10 @@ it('batches consecutive spatial edges with matching paint at n=10000 edges', asy
 
 it('reuses admitted dash patterns across spatial frames at n=10000 edges', async () => {
   (globalThis as { litIssuedWarnings?: Set<string> }).litIssuedWarnings?.add(collectionTruncationWarningKey('lr-graph', 'edges'));
+  // A dash longer than the line gives each edge one stroke. Short dashes would only time the browser's painting.
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" node-labels="none"
     .nodes=${[{ id: 'a', position: { x: -30, y: 0, z: 0 } }, { id: 'b', position: { x: 30, y: 0, z: 0 } }]}
-    .edges=${Array.from({ length: 10000 }, (_, i) => ({ id: `e${i}`, source: 'a', target: 'b', dash: [4, 2] }))}></lr-graph>`);
+    .edges=${Array.from({ length: 10000 }, (_, i) => ({ id: `e${i}`, source: 'a', target: 'b', dash: [4000, 2000] }))}></lr-graph>`);
   await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: { draw(): void } }).spatial;
   const context = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!.getContext('2d')!;
@@ -128,6 +129,7 @@ it('reuses admitted dash patterns across spatial frames at n=10000 edges', async
   try {
     work.draw(); first = false; work.draw();
     recordScaleMeasurement('lr-graph', 'n=10000 spatial dash reuse', { copies, retained: graph.edges.length });
+    expect(retained.size, 'the first frame paints dashes').to.be.greaterThan(0);
     expect(copies).to.equal(0);
   } finally { context.setLineDash = original; }
 });
