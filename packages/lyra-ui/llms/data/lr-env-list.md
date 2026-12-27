@@ -26,7 +26,8 @@ to the real unmasked value); and `lr-copy-error` (frozen readonly
 `detail: { ok: false, text, reason, error }`). Failure is announced through the localized `copyFailed` string
 in the owning document's shared polite live region; copy intent is never announced as success.
 
-**CSS parts:** `base` (the `<dl>` root), `name` (the `<dt>` text), `value-cell` (the `<dd>` wrapping
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the `<dl>` root), `name` (the `<dt>` text), `value-cell` (the `<dd>` wrapping
 an entry's value text and buttons), `value` (carries `data-masked`), `reveal-button`,
 `copy-button`, and `limit` (a localized note shown when more entries exist than the first 500
 rendered rows, counting both retained entries past that render cap and input beyond the

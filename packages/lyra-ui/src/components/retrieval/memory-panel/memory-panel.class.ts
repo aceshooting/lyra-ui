@@ -15,6 +15,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import {
   getOwnDataDescriptor,
   hasUnsafeOwnDescriptor,
@@ -283,6 +284,7 @@ const TIER_TONE: Record<Tier, 'success' | 'warning' | 'danger'> = {
  * @event lr-relation-activate - Surfaced unchanged from the provenance panel.
  * @event lr-chunk-open - A chunk of an expanded item's provenance was opened. `detail: { memoryId,
  * scope, chunkId, sourceId, anchor? }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root wrapper.
  * @csspart empty - The all-empty `lr-empty` state, shown when both lists are empty.
  * @csspart section - One of the two (short-term/long-term) sections; carries `data-scope`.
@@ -410,7 +412,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   protected static override readonly identityCollectionProperties =
     Object.freeze(['shortTerm', 'longTerm']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-add',
     'lr-chunk-open',
@@ -508,7 +510,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'memory-panel');
+    ensureLazyChildren(this, 'memory-panel', true);
     const pending = this.pendingControlledFocus;
     if (pending === undefined) return;
     this.pendingControlledFocus = undefined;
@@ -1072,7 +1074,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
         tabindex="-1"
         aria-label=${groupLabel ?? nothing}
       >
-        <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
+        ${renderMissingNotice(this)}<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
 
@@ -1083,7 +1085,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
         tabindex="-1"
         aria-label=${groupLabel ?? nothing}
       >
-        ${this.renderSection('short-term', shortTerm)}
+        ${renderMissingNotice(this)}${this.renderSection('short-term', shortTerm)}
         ${this.renderSection('long-term', longTerm)}
       </div>
     `;

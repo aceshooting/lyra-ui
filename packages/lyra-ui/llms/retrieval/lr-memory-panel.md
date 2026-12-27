@@ -74,7 +74,8 @@ memoryPanel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 
 **Slots:** none.
 
-**CSS parts:** `base`, `empty` (the all-empty `lr-empty`, shown when both lists are empty),
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `empty` (the all-empty `lr-empty`, shown when both lists are empty),
 `section` (one of the two, carries `data-scope`), `section-header`, `heading` (a section's visible
 heading text), `section-empty`, `list` (`role="list"`, omitted while that section is empty), `item`
 (`role="listitem"`, carries `data-id`/`data-scope` and a stable `tabindex="-1"` so focus has

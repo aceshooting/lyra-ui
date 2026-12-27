@@ -213,7 +213,8 @@ controls are disabled.
 **Slots:** `first-icon`, `previous-icon`, `next-icon`, and `last-icon` replace the corresponding
 directional glyph while leaving its localized accessible name on the owning control.
 
-**CSS parts:** `base` and `pagination` are aliases on the same navigation wrapper; `summary`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` and `pagination` are aliases on the same navigation wrapper; `summary`,
 `controls`, `pages`, `button`, `page`, `page-current`, `ellipsis`,
 `first-button`, `first-icon`, `previous-button`, `previous-icon`, `page-field`, `label`, `page-input`,
 `page-count`, `page-error`, `next-button`, `next-icon`, `last-button`, `last-icon`, `page-size`,

@@ -11,6 +11,7 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 import { projectIngestionPresentation, ingestionActionKey, type IngestionPresentationProjection,
@@ -226,6 +227,7 @@ const DEFAULT_VIRTUALIZE_AT = 100;
  * not announce on source browsing, refresh or reconnect, even with announce. Row retry/cancel
  * events still request host actions; provider-load retry only reloads the current page.
  *
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart source-status - Provider loading/error text.
  * @csspart source-retry - Retry the current provider page.
  * @csspart source-pagination - Provider page navigation.
@@ -321,7 +323,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     'items',
   ]);
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
 
   /** The queue to render, in display order. Controlled and never mutated by this component --
    *  pass a new array (e.g. as ingestion progresses) to update it. Assign a new array to update: mutating an array and assigning it again does not. */
@@ -545,7 +547,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'ingestion-queue');
+    ensureLazyChildren(this, 'ingestion-queue', true);
     this.restoreActionFocus();
     if (this.sourceMode) {
       const status = this.sourceFailed ? this.localize('tableLoadFailed')
@@ -1005,7 +1007,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const pending = this.sourcePages.state.pending;
     const label = retrievalSemanticLabel(this, retrievalLabelOr(this.label, this.localize('ingestionQueueLabel')));
     return html`<div part="base" role=${retrievalSemanticRole(this, 'region') ?? nothing} aria-label=${label ?? nothing} aria-busy=${pending ? 'true' : 'false'}>
-      ${failed || pending ? html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>` : nothing}
+      ${renderMissingNotice(this)}${failed || pending ? html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>` : nothing}
       ${failed ? html`<button type="button" part="source-retry" @click=${() => this.onSourceRetry(retrySource, retryState)}>${this.localize('retry')}</button>` : nothing}
       ${failed || pending ? nothing : this.sourceRows.length ? this.renderRows(this.sourceRows) : html`<div part="list" tabindex="-1"><lr-empty part="empty" heading=${this.localize('ingestionQueueEmpty')}></lr-empty></div>`}
       <lr-pagination part="source-pagination" format="compact" .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)}
@@ -1030,7 +1032,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         role=${regionRole ?? nothing}
         aria-label=${ariaLabel ?? nothing}
       >
-        ${this.renderInputLimit()}
+        ${renderMissingNotice(this)}${this.renderInputLimit()}
         <div part="failure-live" class="sr-only" aria-hidden="true">
           ${this.failureLiveText}
         </div>
@@ -1049,7 +1051,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         role=${regionRole ?? nothing}
         aria-label=${ariaLabel ?? nothing}
       >
-        ${this.renderInputLimit()}
+        ${renderMissingNotice(this)}${this.renderInputLimit()}
         <div part="failure-live" class="sr-only" aria-hidden="true">
           ${this.failureLiveText}
         </div>

@@ -8,6 +8,7 @@ Such a control hides the form's own property. Opening a modal overlay, an anchor
 
 Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes` or `querySelector` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard.
 
+- `lr-flow-canvas` and `lr-knowledge-graph-explorer` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded.
 - Server rendering: importing one component entry in Node also registers the elements it loads later in a browser. Before, for example `lr-agent-run` or `lr-table` alone rendered their inner elements empty, unless `ssr/all.js` was imported.
 - The autoloader applies `optionalPeers` to the elements inside a component too: `lr-dashboard-grid` no longer loads `lr-markdown` when its peers are not allowed.
 - A component first created in a document without a window, and then moved into a page, uses constructed stylesheets there. Its `<style>` elements stayed before, and a strict `style-src` policy blocked them.

@@ -123,7 +123,8 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 `lr-page-change` fires when the reader opens another page of `withPagination`, with
 `{ page, pageSize, offset }`; `page` already has the new value then.
 
-**CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `limit`, `list`, `item`, `name`, `status`, `detail`, `content` (wrapper of the
 `renderContent` output), `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, `action-icon`, `pagination` (the page controls), and `empty`.

@@ -98,7 +98,8 @@ name and detail shape as `lr-graph`'s own event, so one host handler serves both
 
 **Slots:** none.
 
-**CSS parts:** `base` (the stable root; it owns `role="group"` and the fallback name unless a
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the stable root; it owns `role="group"` and the fallback name unless a
 non-empty host `aria-label` owns the component, while a nested `role="list"` owns the rows below
 `virtualizeAt`), `group-header` (only when `groupByRelation`; above
 `virtualizeAt` this is the internal virtual-list's own group label, re-exported under the same

@@ -13,6 +13,7 @@ import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEve
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -282,6 +283,7 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  *   has applied it through `setLyraLocale()`. `detail: LyraLocaleChangeDetail` (`{ value, previousValue,
  *   direction }`), so the host can set the document `lang` and `dir`. A control in `slot="language"`
  *   keeps its own events instead.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The `role="group"` container holding every control.
  * @csspart mode - The colour mode `lr-segmented`.
  * @csspart look - The look `lr-select`.
@@ -397,7 +399,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Event details (including the `changed` list) are detached and frozen before dispatch. */
   protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change', 'lr-style-error-clear']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Child value requests and change events stay inside the panel, which reports its own. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
@@ -711,10 +713,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       this.accentBuilt ||
       (this.launcherCollapse === 'compact' && this.launcherTrigger === 'button')
     ) {
-      ensureLazyChildren(this, 'style-panel');
+      ensureLazyChildren(this, 'style-panel', true);
     }
     if (this.layout === 'launcher' || parseAxes(this.axes).includes('custom-accent')) {
-      ensureLazyChildren(this, STYLE_PANEL_CHILDREN);
+      ensureLazyChildren(this, STYLE_PANEL_CHILDREN, true);
     }
   }
 
@@ -1304,7 +1306,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       @focusin=${this.onSelectInteraction}
       @keydown=${this.onSelectInteraction}
       @lr-show=${this.onSelectInteraction}
-      @lr-activate=${this.onAxisActivateDelegated}>${rendered}</div>${tooltips.map(({ id, label }) =>
+      @lr-activate=${this.onAxisActivateDelegated}>${rendered}${renderMissingNotice(this)}</div>${tooltips.map(({ id, label }) =>
       html`<lr-tooltip class="launcher-tooltip" for=${id} content=${label} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}></lr-tooltip>`)}`;
   }
 
@@ -1332,7 +1334,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       @focusin=${this.onSelectInteraction}
       @keydown=${this.onSelectInteraction}
       @lr-show=${this.onSelectInteraction}
-      @lr-activate=${this.onAxisActivateDelegated}>${repeat(axes, axis => axis, axis => this.renderAxis(axis, axes))}${this.withoutReset
+      @lr-activate=${this.onAxisActivateDelegated}>${renderMissingNotice(this)}${repeat(axes, axis => axis, axis => this.renderAxis(axis, axes))}${this.withoutReset
       ? nothing
       : this.renderReset()}</div>`;
   }

@@ -5,6 +5,7 @@ export type {} from '../../forms/button/button.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { resolveTitleHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -121,6 +122,7 @@ function typeBadgeStyle(color: string | undefined): Record<string, string> {
  * @slot - Extra body content below the property rows (e.g. a `lr-neighbor-list`).
  * @slot actions - Extra header actions alongside the built-in focus button.
  * @event lr-entity-select - The built-in focus button was activated. `detail: { entityId }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The outer bordered container.
  * @csspart header - The header row wrapping the type badge, title, and actions.
  * @csspart type-badge - The resolved entity-type badge.
@@ -182,7 +184,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     'types',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Semantic level of the title heading, matching the other retrieval panels; `none` keeps the
    *  visible title without heading semantics. Unset, the host `aria-level` (or level 3) applies. */
@@ -248,13 +250,13 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'entity-card');
+    ensureLazyChildren(this, 'entity-card', true);
   }
 
   override render(): TemplateResult {
     if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base">
-        <lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
+        ${renderMissingNotice(this)}<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const entity = this.entity;
@@ -273,7 +275,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     // literal joined into this template. The community *value* stays slotted because it's rich
     // content (a chip), which the default slot handles by design.
     return html`<div part="base">
-        <div part="header">
+        ${renderMissingNotice(this)}<div part="header">
           ${badgeLabel
             ? html`<lr-badge
                 part="type-badge"

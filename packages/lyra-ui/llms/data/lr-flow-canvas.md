@@ -317,7 +317,8 @@ with a warning. Opposite-side companion slots share wrapping rails in narrow all
 `graphSource` set, the rails sit over the viewport and never cover the source navigator, and
 authored cards receive the same pushed node, selection and decoration state as in array mode.
 
-**CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
 `arrowhead`, `list`, `list-layer` (the nodes of one layer), `list-item` (carries `data-layer-start` when it opens a layer) and
 `list-relation` (the list presentation), `stub`
 (a dangling-edge stub line), `connection-line` (in-progress connect gesture), `node`, `empty`,

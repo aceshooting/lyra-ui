@@ -45,7 +45,8 @@ when server-rendering populated lists).
   modified and middle clicks on a link keep their browser behavior and do not emit the event, so a
   listener that always calls `preventDefault()` does not block opening a new tab.
 
-**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
 button covering a row with `row-activation`), `avatar`, `title`, `metadata`, `excerpt`,
 `unread-marker`, and `empty`.
 

@@ -45,6 +45,7 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChatThread, ThreadListGrouping } from './thread-list-types.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import {
@@ -207,6 +208,7 @@ export interface LyraThreadListEventMap {
  *   `role="listitem"`, since `[part="list"]` is `role="list"` in this mode and `lr-conversation-item`
  *   deliberately doesn't self-apply that role (see its own class doc).
  * @slot empty - Replaces the built-in empty state.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart source-status - Provider loading text.
  * @csspart source-pagination - Provider record-page navigation.
  * @slot error - Replaces the built-in failed-load state, including its retry button, while `error`
@@ -434,7 +436,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   ]);
   protected static override readonly identityCollectionProperties = Object.freeze(['threads']);
 
-  static override styles = [LyraElement.styles, contextualSizes, srOnly, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, contextualSizes, srOnly, styles];
 
   private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
   private readonly hostDescription = new HostDescriptionController(this, () =>
@@ -849,7 +851,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       this.sourcePageChangePending = false;
       this.emit('lr-source-page-change', rejectZeroBasedPage({ pageNumber: this.sourcePageNumber }));
     }
-    ensureLazyChildren(this, THREAD_LIST_CHILDREN);
+    ensureLazyChildren(this, THREAD_LIST_CHILDREN, true);
     this.syncInputLimitAnnouncement();
     const pending = this.sourceMode && this.sourcePages.state.pending && !this.error;
     const status = pending
@@ -1413,7 +1415,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               onClear: this.onClearSearch,
             })
           : nothing}
-        ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
+        ${renderMissingNotice(this)}${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
         ${this.dataMode ? this.renderDataList() : this.renderSlottedList(label)}
       </div>
     `;

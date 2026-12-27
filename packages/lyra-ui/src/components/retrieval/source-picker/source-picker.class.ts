@@ -17,6 +17,7 @@ import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { focusFirstAvailable, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { styles } from './source-picker.styles.js';
@@ -108,6 +109,7 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  * fired after every toggle including select-all. Also fires when a `sources` reassignment prunes
  * a previously-selected id that is no longer a valid leaf. Not fired when a consumer sets
  * `selectedSourceIds` directly; that assignment is normalized silently.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root wrapper.
  * @csspart search - The built-in filter `lr-input`, omitted while `withoutSearch` is set.
  * @csspart select-all - The header select-all row, omitted while `withoutSelectAll` is set.
@@ -174,7 +176,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     'selectedSourceIds',
   ]);
 
-  static override styles = [LyraElement.styles, srOnly, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, srOnly, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-selection-change-request',
     'lr-selection-change',
@@ -524,7 +526,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'source-picker');
+    ensureLazyChildren(this, 'source-picker', true);
     const pending = this.pendingFocusIndex;
     if (pending !== undefined) {
       this.pendingFocusIndex = undefined;
@@ -841,7 +843,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         </div>`;
       }
       return html`<div part="base" tabindex="-1">
-        <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
+        ${renderMissingNotice(this)}<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const rows = this.visibleRows();
@@ -858,7 +860,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
     return html`
       <div part="base" tabindex="-1">
-        ${!this.withoutSearch
+        ${renderMissingNotice(this)}${!this.withoutSearch
           ? html`<lr-input .strings=${this.strings}
               part="search"
               .size=${this.size ?? 'm'}

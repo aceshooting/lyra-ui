@@ -165,7 +165,8 @@ draft, and emits `lr-feedback-change` `{ rating: null }`) or
 `<textarea>`'s native `focus` and `blur` are re-dispatched as bubbling, composed host events.
 `lr-toolbar-actions-change` is the no-detail coordination event emitted when the provider's logical
 toolbar actions change availability or order.
-**CSS parts:** `base` (the root), `thumbs` (wrapper around both thumb buttons), `up-button`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the root), `thumbs` (wrapper around both thumb buttons), `up-button`,
 `down-button`, `panel` (the inline detail disclosure, only rendered when `reasons` is non-empty or
 `commentable` is set), `reasons` (the reason-chip group), `comment` (the comment `<textarea>`),
 `comment-hint` (optional helper text beneath the comment textarea), `comment-count` (live character

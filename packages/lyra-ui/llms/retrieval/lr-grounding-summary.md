@@ -69,7 +69,8 @@ summary emits `lr-claim-select` (`detail: { claim }`) when a claim is activated.
 
 **Slots:** none.
 
-**CSS parts:** `base` (the `role="group"` root unless a non-empty host label owns the component),
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the `role="group"` root unless a non-empty host label owns the component),
 `stats` (the claim-count/coverage/confidence `lr-stat`
 row), `warnings` (omitted when there are none), `warnings-heading`, `warnings-count`,
 `warnings-list` (a `<ul>`), `warning` (one `<li>`), `evidence` (omitted when `citations` is empty),

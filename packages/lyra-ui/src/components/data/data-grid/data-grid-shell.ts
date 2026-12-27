@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { renderMissingNotice } from '../../../internal/missing-notice.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { DataGridBody } from './data-grid-body.js';
@@ -190,8 +191,8 @@ export function runDataGridUpdated<Row>(
   changed: PropertyValues,
   deps: DataGridShellDeps<Row>,
 ): void {
-  if (host.withColumnsMenu) ensureLazyChildren(host, DATA_GRID_MENU_CHILDREN);
-  if (host.paginate || host.error) ensureLazyChildren(host, 'data-grid');
+  if (host.withColumnsMenu) ensureLazyChildren(host, DATA_GRID_MENU_CHILDREN, true);
+  if (host.paginate || host.error) ensureLazyChildren(host, 'data-grid', true);
   ensureDataGridLazyChunks(deps);
   deps.cells.recordRender();
   deps.editing.afterUpdate();
@@ -457,7 +458,7 @@ export function renderDataGridShell<Row>(
             </div>
           `
         : nothing}
-      ${deps.bodyView.renderPager()}
+      ${renderMissingNotice(host)}${deps.bodyView.renderPager()}
       <div part="live-region" class="sr-only" aria-hidden="true">${deps.liveText()}</div>
       ${deps.model.selectionEnabled
         ? html`<span id="select-row-label" hidden>${deps.services.localize('select')}</span>`

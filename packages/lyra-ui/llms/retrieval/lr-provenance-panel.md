@@ -51,7 +51,8 @@ panel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 
 **Slots:** none.
 
-**CSS parts:** `base`, `section`, `header` (a section's disclosure `<button>`), `toggle` (the header's
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `section`, `header` (a section's disclosure `<button>`), `toggle` (the header's
 chevron; rotated while expanded, mirrored under RTL), `count` (a section's
 full item-count badge), `body` (stable `aria-controls` target; heavy rows mount only while expanded),
 `limit` (localized notice above 500 rows per section), `entity-row` (the wrapping row of entity chips

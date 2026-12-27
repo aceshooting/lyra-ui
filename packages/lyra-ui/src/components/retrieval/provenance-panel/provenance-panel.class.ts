@@ -40,6 +40,7 @@ import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { tag } from '../../../internal/prefix.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -146,6 +147,7 @@ export type LyraProvenancePanelDisclosureDetail =
  * @customElement lr-provenance-panel
  * @event lr-retrieval-disclosure-change - A section or chunk disclosure changed. Detail includes
  *   `kind`, `section`, `expanded`, and `chunkId` for a chunk.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart limit - Localized notice when a section contains more than 500 rows.
  * @event lr-entity-select - Surfaced unchanged from an embedded entity chip, community card or
  *   relationship path strip. `detail: { entityId, occurrenceIndex? }`; only the path strip sets
@@ -199,7 +201,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
     'types',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Provenance model whose entity, relationship, community, and chunk sections are rendered. */
   @property({ attribute: false }) provenance: Readonly<LyraProvenance> | null =
@@ -266,7 +268,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'provenance-panel');
+    ensureLazyChildren(this, 'provenance-panel', true);
     const repair = this.relationshipFocus;
     this.relationshipFocus = null;
     if (repair?.candidate.isConnected) applyComposedFocusRepair(repair);
@@ -342,7 +344,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
-        <lr-empty
+        ${renderMissingNotice(this)}<lr-empty
           part="empty"
           .strings=${this.strings}
           heading=${this.localize('provenanceEmpty')}
@@ -356,7 +358,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
-        ${this.renderSection(
+        ${renderMissingNotice(this)}${this.renderSection(
           'entities',
           entities.length,
           () => html`<div part="entity-row" class="entity-row">

@@ -141,7 +141,8 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. `design-actions` places application actions at the end of the launcher's design dialog and is absent when the launcher has no design dialog. `axis-actions-{axis}` places per-axis controls (such as an inline reset or retry action) immediately after the named axis control (for example `axis-actions-look` or `axis-actions-accent`) in both panel and launcher layouts. All slots become inert when the panel is disabled; `language`, `end`, and `design-actions` are absent in panel layout. Slotted controls retain their own event targets and labels.
 
-**CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
 `accent-picker`, `clear-accent`, `compact-trigger` (when `launcher-collapse="compact"` and
 `launcher-trigger="button"`), `reset`. Opt-in controls expose `contrast`, `motion`, `shape`,

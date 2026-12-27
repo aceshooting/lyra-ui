@@ -85,7 +85,8 @@ Use `lr-input` for edits shared by both builders. The condition builder emits it
 The form-associated graph query builder also emits `lr-change` for a committed query.
 
 **Events:** `lr-input`, `lr-add-condition`, `lr-remove-condition`; all details and nested model
-snapshots are readonly and frozen. **CSS parts:** `base`, `conditions`,
+snapshots are readonly and frozen. **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `actions`, `add-button`,
 `add-group-button`, `groups`, `group`, `group-header`, `remove-group-button`, `remove-button`,
 `limit`, `empty`.

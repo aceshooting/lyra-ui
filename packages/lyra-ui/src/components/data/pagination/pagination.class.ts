@@ -1,6 +1,7 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -144,6 +145,7 @@ const STEP_PARTS = {
  *   composed native `FocusEvent`, preserving its focus payload.
  * @event {FocusEvent} focus - Re-dispatched from an internal pagination control as one bubbling,
  *   composed native `FocusEvent`, preserving its focus payload.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - Compatibility name for the navigation wrapper; use `pagination`.
  * @csspart pagination - The navigation wrapper. It is the same node as `base`.
  * @csspart summary - The item-range summary.
@@ -243,7 +245,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     installServerControlSupport();
   }
 
-  static override styles = [LyraElement.styles, sizes, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, sizes, styles];
 
   /** The currently applied page. Controlled; this component never mutates it. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
@@ -609,7 +611,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Only the page-jump field composes a child element (the localized number field).
-    if (this.indeterminate || this.format === 'compact') ensureLazyChildren(this, 'pagination');
+    if (this.indeterminate || this.format === 'compact') ensureLazyChildren(this, 'pagination', true);
     if (!changed.has('page') || this.pendingFocusPage === undefined) return;
     const requestedPage = this.pendingFocusPage;
     // Read from the host's own tree (closed application roots included) and treat any focus inside
@@ -977,7 +979,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
           ${showEdges ? this.renderStepButton('last') : nothing}
           ${this.renderPageSize()}
         </div>
-        <span part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</span>
+        ${renderMissingNotice(this)}<span part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</span>
       </nav>`;
   }
 }

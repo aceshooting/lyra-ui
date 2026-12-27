@@ -17,7 +17,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeChatComposerStatus } from '../../../internal/chat-composer-status.js';
 import type { ChatComposerStatus, ChatComposerWrap } from '../chat-composer/chat-composer.class.js';
 import type { AgentRunCancelDetail, AgentRunMetric } from '../../agent-tools/agent-run/agent-run.class.js';
@@ -163,6 +164,7 @@ const INPUT_LIMIT_PROPERTIES = Object.keys(INPUT_LIMIT_LABELS) as ReadonlyArray<
  * @event lr-run-cancel - Forwarded from the built-in agent run.
  * @event lr-run-retry - Forwarded from the built-in agent run.
  * @event lr-render-error - Forwarded from composed message renderers (including `fenceRenderers` failures on `message.text` and `message.parts`). `detail: { error }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart input-limit - Notices for collections of which only a part is kept or shown.
  * @cssprop [--lr-agent-workspace-radius] - Corner radius of the base surface.
  * @cssprop [--lr-agent-workspace-bg] - Background color of the base surface.
@@ -238,7 +240,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   ]);
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['messages', 'tools']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Forwarded to each message's Markdown; see `lr-markdown`'s `streamingRender`. A message with only
    *  `text` streams while its `status` is `'streaming'`. */
@@ -448,9 +450,9 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncRegionLabel();
-    ensureLazyChildren(this, 'agent-workspace-shell');
+    ensureLazyChildren(this, 'agent-workspace-shell', true);
     if (!this.withoutDetails && !this.slots.hasResolved('details') && this.hasBuiltInDetails) {
-      ensureLazyChildren(this, 'agent-workspace');
+      ensureLazyChildren(this, 'agent-workspace', true);
     }
     // The transcript's window moves with every message, so only its start is announced.
     const windowed = this.hiddenMessageCount > 0;
@@ -758,10 +760,10 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     const hasHeaderActions = this.slots.has('header-actions');
     return html`
       <div part="base" role="region" aria-label=${label}>
-        <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions}>
+        <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions && !hasMissingLazyChildren(this)}>
           ${heading ? this.renderHeading(heading) : nothing}
           ${inputLimits.map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}
-          <span part="header-actions" ?hidden=${!hasHeaderActions} @lr-input=${this.stopOwnedEvent}
+          ${renderMissingNotice(this)}<span part="header-actions" ?hidden=${!hasHeaderActions} @lr-input=${this.stopOwnedEvent}
             ><slot name="header-actions"></slot
           ></span>
         </div>

@@ -177,7 +177,8 @@ page and sort events stay inside `lr-knowledge-base`.
 **Slots:** `error` — replaces the nested table's built-in failed-load state, including its retry
 button, while the host error or a current provider failure is shown.
 
-**CSS parts:** `base`, `toolbar` (heading + "Add source" row), `heading` (the heading text),
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `toolbar` (heading + "Add source" row), `heading` (the heading text),
 `create-button` (omitted while `without-create` is set), `summary` (omitted while `without-summary`
 is set or the accepted current collection is empty; provider pending/failure uses `source-status`),
 `summary-stat`, `source-status` (localized provider loading/failed-summary status), `table`, `name-cell`, `source-name`, `source-type` (omitted when `type` is

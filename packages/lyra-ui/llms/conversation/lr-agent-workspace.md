@@ -194,7 +194,8 @@ tail, while retrieval, context, and citation inputs retain a bounded prefix. Loc
 built-in transcript, which renders the newest 500 messages, leaves earlier ones out. Initial
 and reconnect notices are quiet; a later changed omission is politely announced.
 
-**CSS parts:** `base`, `header`, `heading`, `header-actions`, `body`, `conversation`, `viewport` (the
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `header`, `heading`, `header-actions`, `body`, `conversation`, `viewport` (the
 composed `lr-chat-viewport`), `messages`, `messages-empty`, `details`, `details-content`, `section`
 (one run/tools/retrieval/grounding/context section), `section-heading`, `composer`,
 `composer-input` (the composed `lr-chat-composer`), `message`, `input-limit` (original collection

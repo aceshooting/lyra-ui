@@ -69,7 +69,8 @@ and desynchronize it from the tree; `lr-selection-change` is the host-level repo
 
 **Slots:** none.
 
-**CSS parts:** `base`, `search` (the built-in filter `lr-input`, omitted while `without-search` is
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `search` (the built-in filter `lr-input`, omitted while `without-search` is
 set), `select-all` (omitted while `without-select-all` is set), `select-all-control` (the shared `lr-checkbox` semantic
 owner), `summary` ("{selected} of {total} selected"), `tree`
 (`role="tree"`), `item` (`role="treeitem"`; selection appears only through tri-state

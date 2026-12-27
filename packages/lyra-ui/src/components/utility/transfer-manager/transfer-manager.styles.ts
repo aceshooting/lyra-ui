@@ -36,7 +36,7 @@ export const styles = css`
     border-radius: 0;
     background: transparent;
   }
-  [part='header'], [part='summary'], [part='limit'], [part='panel'] {
+  [part='header'], [part='summary'], [part='limit'], [part='load-error'], [part='panel'] {
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   [part='summary'], [part='metrics'] {
@@ -69,7 +69,7 @@ export const styles = css`
     margin: 0;
     font-size: var(--lr-font-size-sm);
   }
-  :host([embedded]) [part='limit'] { padding-inline: 0; }
+  :host([embedded]) :is([part='limit'], [part='load-error']) { padding-inline: 0; }
   [part='list'] {
     list-style: none;
     padding: 0;

@@ -12,6 +12,7 @@ import type { LyraStreamPhase } from '../../../internal/shared-unions.js';
 import { styles } from './stream-status.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_streamInterrupted, LYRA_DEFAULT_streamRecoverAnnounce, LYRA_DEFAULT_streamResume, LYRA_DEFAULT_streamStallAnnounce, LYRA_DEFAULT_streamStallClearedAnnounce, LYRA_DEFAULT_streamStalled, LYRA_DEFAULT_streamStatusConnecting, LYRA_DEFAULT_streamStatusIdle, LYRA_DEFAULT_streamStatusStalled } from '../../../internal/default-strings/conversation.generated.js';
@@ -106,6 +107,7 @@ export interface LyraStreamStatusEventMap {
  * @slot - Custom copy shown only while `phase === 'stalled'` (e.g. "Taking longer than usual…"). A sensible built-in default is used when nothing is slotted.
  * @slot actions - A stop/retry button row. Always present in the template regardless of phase; visibility is driven by whether anything is slotted.
  * @event lr-resume - Requests host-managed resume of an interrupted, resumable connection. `detail: null`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart resume - The interrupted connection's resume button.
  * @event lr-stall - Fired after the connected element enters the effective `stalled` phase.
  * @event lr-recover - Fired after the connected element leaves the effective `stalled` phase.
@@ -152,7 +154,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   private _connectionState: StreamConnectionState = 'idle';
 
@@ -228,7 +230,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
     super.updated(changed);
     const previous = this.lastRenderedPhase;
     const current = this.phase;
-    if (current === 'interrupted' && this.resumable) ensureLazyChildren(this, STREAM_STATUS_CHILDREN);
+    if (current === 'interrupted' && this.resumable) ensureLazyChildren(this, STREAM_STATUS_CHILDREN, true);
     this.lastRenderedPhase = current;
     this.toggleAttribute('data-stalled', current === 'stalled');
 
@@ -409,7 +411,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
                 : this.localize('streamStalled')}
             </div>`
           : nothing}
-        ${this.phase === 'interrupted' && this.resumable
+        ${renderMissingNotice(this)}${this.phase === 'interrupted' && this.resumable
           ? html`<lr-button .strings=${this.strings} class="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
               @click=${this.requestResume}>${this.localize('streamResume')}</lr-button>`
           : nothing}

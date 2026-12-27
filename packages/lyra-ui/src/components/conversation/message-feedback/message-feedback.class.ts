@@ -52,6 +52,7 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_feedbackCommentLabel, LYRA_DEFAULT_feedbackCommentPlaceholder, LYRA_DEFAULT_feedbackCommentTooLong, LYRA_DEFAULT_feedbackNegative, LYRA_DEFAULT_feedbackPositive, LYRA_DEFAULT_feedbackReasonsLabel, LYRA_DEFAULT_feedbackSingleReasonDescription, LYRA_DEFAULT_feedbackSubmit, LYRA_DEFAULT_feedbackSubmitted } from '../../../internal/default-strings/conversation.generated.js';
@@ -205,6 +206,7 @@ interface PendingMessageFeedbackSubmission {
  * @slot comment-hint - Custom helper text below the optional comment `<textarea>` (replaces
  *   `comment-hint`).
  * @slot error - Custom inline error message (replaces `error-text`).
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root.
  * @csspart thumbs - The wrapper around both thumb buttons.
  * @csspart up-button - The thumbs-up toggle button.
@@ -300,7 +302,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['detail', 'detailByRating', 'reasonIds']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-feedback-submit-request',
     'lr-feedback-withdraw-request',
@@ -675,7 +677,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (this.detailReasons.length > 0) {
-      ensureLazyChildren(this, MESSAGE_FEEDBACK_CHILDREN);
+      ensureLazyChildren(this, MESSAGE_FEEDBACK_CHILDREN, true);
     }
     if (!this.panelOpen && !this.panelHidden) {
       if (this.isConnected) void this.settlePanelHidden();
@@ -1244,6 +1246,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                 @keydown=${this.onPanelKeyDown}
               >
                 <div class="panel-inner">
+                  ${renderMissingNotice(this)}
                   ${this.detailReasons.length > 0
                     ? html`
                         ${singleReason ? html`<span id=${this.reasonDescriptionId} class="reason-description">${this.localize('feedbackSingleReasonDescription')}</span>` : nothing}

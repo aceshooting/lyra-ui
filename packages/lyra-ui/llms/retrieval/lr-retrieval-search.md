@@ -81,7 +81,8 @@ scope: string[] }`) — a chip's remove button was activated; the complete alrea
 
 **Slots:** none.
 
-**CSS parts:** `base` (the `role="search"` landmark unless a non-empty host label owns the
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the `role="search"` landmark unless a non-empty host label owns the
 component), `row`, `query`, `mode` (omitted while `withoutMode` is set), `submit` (reads
 "Search" while idle, "Cancel" while `loading`), `filters` (omitted entirely when both `filters` and
 `scope` are empty; the composed `lr-chip-group` renders the one named "Active filters" group

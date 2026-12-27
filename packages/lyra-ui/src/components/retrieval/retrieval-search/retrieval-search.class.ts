@@ -7,6 +7,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -109,6 +110,7 @@ export interface LyraRetrievalSearchEventMap {
  *   it resolved (`detail: { reason: 'superseded' }`, fired immediately before the new `lr-search`).
  * @event lr-filters-change - A `filters`/`scope` chip's remove button was activated. `detail`: the
  *   complete updated `{ filters, scope }` state.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root search shell. It owns `role="search"` and the fallback name unless a
  *   non-empty host `aria-label` makes the host the sole overall owner.
  * @csspart row - The row holding the query field, mode selector, and submit/cancel button.
@@ -162,7 +164,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     'scope',
   ]);
 
-  static override styles = [LyraElement.styles, contextualSizes, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, contextualSizes, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-search',
     'lr-filters-change',
@@ -327,7 +329,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'retrieval-search');
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'retrieval-search', true);
     const wasMounting = this.isMounting;
     this.isMounting = false;
     // Either live branch below retires the still-pending opt-in mount announcement: without the
@@ -535,7 +537,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
         role=${searchRole ?? nothing}
         aria-label=${label ?? nothing}
       >
-        <div part="row">
+        ${renderMissingNotice(this)}<div part="row">
           <lr-input .strings=${this.strings}
             part="query"
             type="search"

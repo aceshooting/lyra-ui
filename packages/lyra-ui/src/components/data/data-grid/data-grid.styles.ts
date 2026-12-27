@@ -119,6 +119,10 @@ export const styles = css`
     border-radius: 0;
   }
 
+  [part="load-error"] {
+    padding: var(--lr-space-s) var(--lr-space-m);
+    border-block-start: var(--_lr-dg-border);
+  }
   [part="paste-limit"],
   [part="tree-limit"],
   [part="row-limit"] {

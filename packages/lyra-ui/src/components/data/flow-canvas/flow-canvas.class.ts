@@ -6,7 +6,8 @@ import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -193,6 +194,7 @@ export interface LyraFlowCanvasEventMap {
  * @event lr-selection-delete - `detail: { nodeIds, edgeIds }`; Delete/Backspace on an editable, non-readonly canvas only.
  * @event lr-viewport-change - `detail: { x, y, zoom }`.
  * @event lr-layout-change - `detail: { positions, truncated }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root wrapper.
  * @csspart source-navigator - Complete source records and paging controls.
  * @csspart source-controls - Source query and page controls.
@@ -345,7 +347,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
 
   private _graphSource?: FlowCanvasSource;
   #lastRecordStatus?: string;
@@ -981,7 +983,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.#modelNodes.length === 0 && !this.#hasSource) ensureLazyChildren(this, 'flow-canvas');
+    if (this.#modelNodes.length === 0 && !this.#hasSource) ensureLazyChildren(this, 'flow-canvas', true);
     this.toggleAttribute('data-list-presentation', this.listShown);
     const loadFailed = this.#loadFailed;
     if (loadFailed && !this.#loadFailureShown) this.#announcements.announcePolite(this.localize('graphSourceSceneError'));
@@ -1364,8 +1366,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         ${this.#loadFailed
           ? renderFlowLoadFailure((key) => this.localize(key), this.#retryLoad)
           : this.#hasSource ? this.source.renderSceneStatus() : nothing}
-        ${!this.#hasSource && (inputLimit || this.layoutTruncated)
+        ${!this.#hasSource && (inputLimit || this.layoutTruncated || hasMissingLazyChildren(this))
           ? html`<div class="limits">
+              ${renderMissingNotice(this)}
               ${inputLimit
                 ? html`<div part="input-limit" role="note">${this.localize('flowCanvasInputLimit')}</div>`
                 : nothing}

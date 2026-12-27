@@ -19,6 +19,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { tag } from '../../../internal/prefix.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -288,6 +289,7 @@ function normalizeTimestamp(value: unknown): Date | undefined {
  * (it intercepts the table's own `lr-retry-request`, re-proposes its own cancelable one, and only then
  * clears `error`) so the outer property never drifts out of sync with the table's internal state.
  *
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart source-status - Localized provider loading or failed-summary status.
  * @customElement lr-knowledge-base
  * @event lr-sort-request - Source mode only: cancelable original table sort proposal.
@@ -395,7 +397,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   protected static override readonly identityCollectionObjectProperties = Object.freeze(['dataSource']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   private _dataSource?: KnowledgeBaseSource;
   private sourceEpoch = 0;
@@ -760,7 +762,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'knowledge-base');
+    ensureLazyChildren(this, 'knowledge-base', true);
     const sources = this.sourceMode ? this.sourceRows : this.normalizedSources;
     if (
       sources.length > 0 &&
@@ -1033,7 +1035,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
               </lr-button>`
             : nothing}
         </div>
-        ${source && !this.sourceResult
+        ${renderMissingNotice(this)}${source && !this.sourceResult
           ? html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>`
           : !this.withoutSummary && sources.length > 0 ? this.renderSummary(sources) : nothing}
         ${source && !this.sourceTableShown && !this.error ? nothing : html`

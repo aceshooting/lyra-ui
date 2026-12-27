@@ -2,6 +2,7 @@
 "@aceshooting/lyra-ui": patch
 ---
 
+- `lr-env-list`, `lr-message-feedback`, `lr-notification-list`, `lr-pagination`, `lr-stream-status`, `lr-thread-list` and `lr-transfer-manager` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded. Before, that place stayed empty.
 - `lr-filter-bar`: relayed `focus` and `blur` events of its controls stay inside the bar; use `focusin` and `focusout`. Native `input` and `change` still leave it.
 - `lr-step` and `lr-stepper`: when a prefixed and an unprefixed custom property are both set, the prefixed one (`--lr-stepper-marker-size`, `--lr-stepper-connector-*`, `--lr-stepper-step-gap`, `--lr-step-pulse-color`) now wins. Remove it where you want the unprefixed value.
 - `lr-model-settings-panel`: a temperature that the panel corrects after a write from the application no longer emits `lr-change`. This applies to a new range or step, and to a `temperature` outside the range: with the default range, `temperature = 5` becomes `2` silently. Before you store the value, await `updateComplete` and read `temperature`. A change by the user still emits `lr-change`.

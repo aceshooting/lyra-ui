@@ -7,6 +7,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { SnapshotProperty, type SnapshotPropertyHost } from '../../../internal/collection-source-tracker.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
@@ -117,6 +118,7 @@ export interface LyraEnvListEventMap {
  *   the real (unmasked) value.
  * @event lr-copy-error - A clipboard write failed. Frozen detail:
  *   `{ ok: false, text, reason, error }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The `<dl>` root.
  * @csspart name - The `<dt>` name text.
  * @csspart value-cell - The `<dd>` wrapping one entry's value text and its buttons; buttons live
@@ -157,7 +159,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
@@ -262,7 +264,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.entries.length === 0) ensureLazyChildren(this, 'env-list');
+    if (this.entries.length === 0) ensureLazyChildren(this, 'env-list', true);
     const dropped = this.droppedReveals;
     if (dropped.length === 0) return;
     this.droppedReveals = [];
@@ -337,7 +339,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     if (this.entries.length === 0) {
       return html`
         <div part="base" data-empty role="group" aria-label=${this.accessibleLabel}>
-          <lr-empty heading=${this.localize('noData')}></lr-empty>
+          ${renderMissingNotice(this)}<lr-empty heading=${this.localize('noData')}></lr-empty>
         </div>
         ${this.renderLimit()}
       `;

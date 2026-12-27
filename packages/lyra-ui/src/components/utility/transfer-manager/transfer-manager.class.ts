@@ -17,6 +17,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraPaginationChangeDetail } from '../../data/pagination/pagination.class.js';
@@ -101,6 +102,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @event lr-transfer-action - Requests a custom per-row action supplied in `transfer.actions`. Detail is `{ transferId, actionId }`.
  * @event lr-page-change - The reader opened another page of `with-pagination`. Detail is
  *   `{ page, pageSize, offset }`; `page` already has the new value.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The named transfer region.
  * @csspart header - The disclosure header.
  * @csspart disclosure - The expand or collapse button.
@@ -166,7 +168,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   /** @internal A rate older than this without a new snapshot no longer measures the connection. */
   static staleRateMs = 10_000;
   protected static override collectionSupport = eventCollectionSupport;
@@ -368,7 +370,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.namesIcons || this.pagerShown) ensureLazyChildren(this, 'transfer-manager');
+    if (this.namesIcons || this.pagerShown) ensureLazyChildren(this, 'transfer-manager', this.pagerShown); // a missing icon hides nothing
     if (!this.isConnected) return;
     if (this.pagerHadFocus) {
       const row = this.renderRoot.querySelector<HTMLElement>('[part="item"]');
@@ -629,7 +631,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const label = hostAriaLabel(this) ?? this.localize('transferManagerLabel');
     const limit = this.omitted > 0 ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing;
     if (this.embedded) {
-      return html`<section part="base" aria-label=${label}>${limit}<div part="panel">${this.renderList()}</div></section>`;
+      return html`<section part="base" aria-label=${label}>${renderMissingNotice(this)}${limit}<div part="panel">${this.renderList()}</div></section>`;
     }
     const count = this.rows.length;
     const countLabel = this.localize('transferManagerCount', undefined, { count: this.formatLocaleNumber(count), pluralCount: count });
@@ -649,7 +651,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       percent === undefined ? nothing : html` <span>${bdi(percent)}</span>`
     }</button></div><div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>${
       this.collapsed || !count ? nothing : this.metrics(this.summary)
-    }</div>${limit}<div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${
+    }</div>${renderMissingNotice(this)}${limit}<div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${
       repeat(this.bulkActions, action => action, action => this.actionButton(action))
     }</div>${this.renderList()}`}</div></section>`;
   }

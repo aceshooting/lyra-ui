@@ -236,6 +236,11 @@ export const styles = css`
     z-index: var(--lr-layer-content);
     max-inline-size: calc(100% - 2 * var(--lr-space-s));
   }
+  .limits > [part='load-error'] {
+    padding: var(--lr-space-2xs) var(--lr-space-s);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+  }
   [part='input-limit'],
   [part='layout-limit'] {
     padding: var(--lr-space-2xs) var(--lr-space-s);

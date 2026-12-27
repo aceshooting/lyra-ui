@@ -12,6 +12,7 @@ import { guard } from 'lit/directives/guard.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
@@ -109,6 +110,7 @@ const CONTROL_GROUPS: readonly string[] = ['run', 'metric', 'slice'];
  * @event lr-slice-change-request - An evaluation slice was activated; the host decides whether to
  *   change `slice`. `detail: { slice }`.
  * @event lr-run-activate - An evaluation run was activated. Frozen `detail: { runId, run }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart input-limit - Original run admission-loss notice.
  * @csspart slices-limit - Notice of available slices outside the bounded controls.
  * @csspart base - The named dashboard region.
@@ -167,7 +169,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     'lr-run-activate',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Metric definitions shown as controls and used to format run values. */
   @property({ attribute: false }) metrics: readonly LyraRagEvaluationMetric[] =
@@ -306,7 +308,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     const chartFocus = this.chartFocus;
     this.chartFocus = null;
     if (chartFocus && !chartFocus.owner.isConnected) applyComposedFocusRepair(chartFocus, () => this.focusFallbacks());
-    ensureLazyChildren(this, 'rag-eval-dashboard');
+    ensureLazyChildren(this, 'rag-eval-dashboard', true);
     // A detached update must not become the baseline the next connection stays quiet against.
     if (!this.isConnected) return;
     const derived = this.derivationCache;
@@ -507,7 +509,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
       aria-label=${label ?? nothing}
       tabindex="-1"
     >
-      ${inputLimitNote}
+      ${inputLimitNote}${renderMissingNotice(this)}
       ${runs.length
         ? html`<div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
           ${this.renderSlices(derived.visibleSlices, slices.length)}

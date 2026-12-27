@@ -60,7 +60,8 @@ stays put.
 
 **Slots:** none.
 
-**CSS parts:** `base` (the result wrapper; it is the `role="group"` named by `label` only for a
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base` (the result wrapper; it is the `role="group"` named by `label` only for a
 standalone, populated inspector, and carries neither role nor name in the empty state, when
 `ordinalIndex` is set, or when a non-empty host `aria-label` makes the host the owner), `chunk` (one chunk row; carries `role="listitem"` only
 below `virtualize-at` — while virtualized the surrounding `lr-virtual-list` row supplies that role

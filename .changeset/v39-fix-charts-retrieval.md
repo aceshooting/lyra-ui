@@ -2,6 +2,7 @@
 "@aceshooting/lyra-ui": minor
 ---
 
+- `lr-chunk-inspector`, `lr-entity-card`, `lr-grounding-summary`, `lr-ingestion-queue`, `lr-knowledge-base`, `lr-memory-panel`, `lr-neighbor-list` and `lr-provenance-panel` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded. Before, that place stayed empty.
 - `lr-entity-card` and `lr-entity-dossier`: use `without-focus`; `without-focus-button` is deprecated and keeps working until 41.0.0.
 - `lr-chart-3d`: use `selected-key` (`selectedKey`); `selected-id` (`selectedId`) is deprecated and keeps working until 41.0.0.
 - `lr-histogram-core`: the bar colors have their own tokens, `--lr-histogram-fill-color-1` to `--lr-histogram-fill-color-6`. The shorter `--fill-color-1` to `--fill-color-6` still work when they are not set.

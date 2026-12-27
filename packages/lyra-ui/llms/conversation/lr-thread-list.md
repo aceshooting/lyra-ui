@@ -295,7 +295,8 @@ was activated, only rendered while `error` is set or a `dataSource` page fails; 
 - `lr-thread-drag-end` carries the same detail shape when the original managed row receives the
   native drag-end event. The ID is the one captured at drag start. The native transfer's
   `dropEffect` reports the browser's final operation.
-**CSS parts:** `base`, `search`/`search-input` (the search field wrapper and `<input
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `search`/`search-input` (the search field wrapper and `<input
 type="search">`), `clear-button` (clears the search field; rendered only while it has a value,
 mirroring `<lr-input>`'s own `clearable` contract's part name), `list` (the list region), `empty`,
 `limit` (original thread input-loss notice),

@@ -4,6 +4,7 @@ export type {} from '../../overlays/overlay/popover.class.js';
 export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -211,7 +212,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @csspart pinned - The pinned-nodes row, only rendered while `pinnedNodeIds` is non-empty.
  * @csspart pinned-heading - The pinned-nodes row's leading label.
  * @csspart path - The composed `lr-path-strip`, or its loading/error status, while `path` is non-empty.
- * @csspart load-error - Message that the details cannot open because their code could not load.
+ * @csspart load-error - Message that the details cannot open, or that another inner element is missing, because its code could not load.
  * @csspart source-status - Source filter error or all-types-hidden status.
  * @csspart source-clear - Restores unfiltered source navigation.
  * @csspart detail-neighbors - The details neighborhood, source-bound only while details are open.
@@ -727,7 +728,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       const hasDetails = this.graphSource !== undefined
         ? Boolean(this.sourceController.sourceEntity && this.sourceController.sourceDetailsOpen)
         : Boolean(this.selectedNodeId && this.index.nodeById.has(this.selectedNodeId));
-      if (hasPinned || hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer');
+      if (hasPinned || hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer', true);
       // Another update must not ask: a load that succeeds there would remove the notice while the
       // details stay closed. The next activation opens them.
       // A click can open them before this update, and its own request must keep its activation.
@@ -1077,7 +1078,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
         ${this.graphSource !== undefined && sourceFilter.empty
           ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent()) return; this.hiddenTypes = []; this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes }); }}>${this.localize('graphExplorerClearTypes')}</button>`
           : nothing}
-        ${this.popoverPart.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing}
+        ${this.popoverPart.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : renderMissingNotice(this)}
         ${this.inputLimitMessages().map((message) => html`<p part="input-limit" role="note">${message}</p>`)}
         ${detailsLimit
           ? html`<p part="details-limit" role="note">${this.localize('graphDataListLimit', undefined, {

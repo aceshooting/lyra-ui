@@ -59,7 +59,8 @@ usual…" — falls back to a built-in default message when nothing is slotted),
 stop/retry button row; always present in the template regardless of `phase` — its wrapper's
 visibility is driven purely by whether anything is slotted into it, not by `phase`)
 
-**CSS parts:** `base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
 `actions`, `resume` (built-in interrupted resume button)
 
 **Themeable custom properties:** `--lr-color-text-quiet` (idle dot color),

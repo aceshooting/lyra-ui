@@ -429,7 +429,8 @@ including its retry button, while `error` is set).
 Grid search and column-filter inputs forward `spellcheck`, `autocapitalize`, and `autocorrect` (`autocorrect: boolean = true`, attribute `on` or `off`; unset by default, which leaves it to the browser and reads as `true`; the string property `autoCorrect` is deprecated). The default text search matches without case or accents and announces the filtered count. Selection and expansion inputs inspect at most 100,000 key entries per assignment.
 The composed pager inherits the `--lr-pagination-*` tokens, including `--lr-pagination-current-bg`, `--lr-pagination-hover-bg` and `--lr-pagination-active-bg`. The grid exports its page field as `page-input`.
 
-**CSS parts:** `body`, `cell`, `cell-selected`, `cell-editing` and `cell-invalid` (added to a data
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`body`, `cell`, `cell-selected`, `cell-editing` and `cell-invalid` (added to a data
 cell's part list for the range, an open editor and an invalid draft), `cell-editor` (the native
 `input`/`select`), `cell-editor-error`, `column-menu`, `column-menu-button`, `columns-menu`, `data-grid`,
 `drag-ghost`, `ellipsis`, `empty`, `error-row` (the single full-width row that replaces the body

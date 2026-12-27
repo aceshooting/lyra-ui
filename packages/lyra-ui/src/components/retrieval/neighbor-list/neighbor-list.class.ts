@@ -5,6 +5,7 @@ import type { GraphSource, LyraGraphNode } from '../../../internal/graph-model.j
 import type { LyraGraphSourceQuery, LyraGraphSourceSummary, LyraSourceRecord } from '../../../data-sources.js';
 import { SourcePageController } from '../../../internal/source-page-controller.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { findSourceRow } from '../../../internal/source-row.js';
@@ -135,6 +136,7 @@ export interface LyraNeighborListEventMap {
  * @event lr-node-expand - A row's expand button was activated (only rendered when `expandable`).
  * `detail: { nodeId }`.
  * @cssprop [--lr-neighbor-list-node-hover-bg=var(--lr-color-brand-quiet)] - Background of the hovered control.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The stable root wrapper across empty, populated and virtualized states. It owns
  *   `role="group"` and the fallback name unless a non-empty host `aria-label` owns the component;
  *   a nested list owns the row semantics in non-virtualized mode.
@@ -185,7 +187,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     'types',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Neighbor relationships to render, including direction, relation, and target node data. */
   @property({ attribute: false }) rows: readonly LyraNeighborRow[] = [];
@@ -674,7 +676,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const total = this.sourceTotal;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}
-      >${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => `${this.sourceEpoch}:${row.key}`, (row, index) => {
+      >${renderMissingNotice(this)}${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => `${this.sourceEpoch}:${row.key}`, (row, index) => {
         const visible = row.value.label || row.value.id;
         const custom = normalizeLabel(row.value.accessibleLabel);
         const name = custom === undefined ? visible
@@ -696,7 +698,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, NEIGHBOR_LIST_CHILDREN);
+    ensureLazyChildren(this, NEIGHBOR_LIST_CHILDREN, true);
     if (this.graphSource !== undefined) {
       const state = this.sourcePages.state;
       const status = this.sourceError || state.error ? 'error' : state.pending ? 'loading' : 'ready';
@@ -734,7 +736,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
         part="base"
         role=${role ?? nothing}
         aria-label=${label ?? nothing}
-      >${this.renderInputLimit()}<lr-empty part="empty"
+      >${renderMissingNotice(this)}${this.renderInputLimit()}<lr-empty part="empty"
           ><span slot="heading"
             >${this.localize('neighborListEmpty')}</span
           ></lr-empty
@@ -743,7 +745,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     }
     if (sorted.length > this.effectiveVirtualizeAt) {
       return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
-          >${this.renderInputLimit()}<lr-virtual-list
+          >${renderMissingNotice(this)}${this.renderInputLimit()}<lr-virtual-list
             exportparts="row:row, node-label:node-label, direction:direction, relation:relation, node-meta:node-meta, expand-button:expand-button, group:group-header"
             .items=${guard([sorted], () => sorted)}
             .renderItem=${this.renderRow}
@@ -769,7 +771,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     );
     // Flush bindings: a preserving inherited `white-space` would render template indentation.
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
-      >${this.renderInputLimit()}<div role="list"
+      >${renderMissingNotice(this)}${this.renderInputLimit()}<div role="list"
         >${repeat(sorted, relationshipKey, (row, i) => {
           const group = groupsByStartIndex.get(i);
           // `role="presentation"` (not `role="heading"`) -- ARIA's `list` role only owns

@@ -11,6 +11,7 @@ import { ref } from 'lit/directives/ref.js';
 import { setSourcePageScope } from '../../../internal/source-page-scope.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { CancelEventDetail, RetryEventDetail } from '../../../ai/types.js';
@@ -90,6 +91,7 @@ export interface LyraKnowledgeBaseAdminEventMap {
  * @event lr-source-delete - Forwarded source deletion request. `detail: { sourceId }`.
  * @event lr-ingestion-retry - Forwarded ingestion retry request.
  * @event lr-ingestion-cancel - Forwarded ingestion cancel request.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart input-limit - Original collection admission-loss notice.
  * @csspart base - The root admin wrapper.
  * @csspart heading - The visible heading.
@@ -123,7 +125,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
 
   protected static override readonly identityCollectionObjectProperties = Object.freeze(['dataSource', 'ingestionSource']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   private _dataSource?: KnowledgeBaseSource;
   private _ingestionSource?: IngestionQueueSource;
@@ -299,7 +301,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'knowledge-base-admin');
+    ensureLazyChildren(this, 'knowledge-base-admin', true);
     const notice = this.renderedInputNotice;
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
     this.lastInputNotice = notice;
@@ -384,7 +386,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     return html`<section part="base">
       <div part="heading" ?hidden=${!visibleLabel} role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
       ${notice ? html`<p part="input-limit" role="note">${notice}</p>` : nothing}
-      <div part="tabs" role="tablist" aria-label=${tablistLabel}>
+      ${renderMissingNotice(this)}<div part="tabs" role="tablist" aria-label=${tablistLabel}>
         <button
           part="tab"
           id=${this.tabId('sources')}

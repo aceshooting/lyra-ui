@@ -95,7 +95,8 @@ that moves an invalid or newly-hidden tab back to Sources is not a user activati
 
 **Slots:** `settings` — host-owned KB configuration controls.
 
-**CSS parts:** `base`, `heading`, `tabs`, `tab`, `panel`, `settings`, `input-limit`.
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `heading`, `tabs`, `tab`, `panel`, `settings`, `input-limit`.
 
 **Themeable custom properties:** `--lr-knowledge-base-admin-tab-selected-border-color` (default
 `var(--lr-color-brand)`) and `--lr-knowledge-base-admin-tab-selected-color` (default

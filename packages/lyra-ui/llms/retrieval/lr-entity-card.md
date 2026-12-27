@@ -43,7 +43,8 @@ number; communityId?: string }`; field names deliberately mirror `lr-graph`'s `L
 **Slots:** default (extra body content below the property rows, e.g. a `lr-neighbor-list`),
 `actions` (extra header actions alongside the built-in focus button).
 
-**CSS parts:** `base`, `header`, `type-badge`, `title` (`role="heading" aria-level="3"` by default),
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `header`, `type-badge`, `title` (`role="heading" aria-level="3"` by default),
 `description`, `properties`, `property` (one key/value row), `degree`, `community`, `actions`,
 `focus-button`, `limit` (localized `role="note"` notice shown when `properties` has more than 500
 entries), `empty` (shown when `entity` is `null`).

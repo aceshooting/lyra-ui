@@ -99,6 +99,8 @@ export const styles = css`
     padding: var(--lr-space-s) var(--lr-space-m);
   }
 
+  [part='load-error'] { padding: var(--lr-space-s) var(--lr-space-m); }
+
   .limit {
     margin: 0;
     padding: var(--lr-space-s) var(--lr-space-m);

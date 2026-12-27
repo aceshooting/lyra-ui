@@ -48,7 +48,8 @@ later changed omissions are politely announced.
 `lr-run-activate` (frozen `{ runId, run }`). All are controlled intents; the component does not mutate the
 corresponding selection properties.
 
-**CSS parts:** `base`, `heading`, `slices`, `slice`, `slice-selected`, `metrics`, `metric`,
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
+`base`, `heading`, `slices`, `slice`, `slice-selected`, `metrics`, `metric`,
 `metric-selected`, `metric-category` (the caller-supplied category rendered visibly on each metric),
 `chart`, `metric-unavailable` (an unmatched controlled `metricId`), `runs`, `runs-heading`, `run`,
 `limit` (localized notice that only the most recent 500

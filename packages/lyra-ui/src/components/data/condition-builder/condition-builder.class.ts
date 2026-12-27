@@ -20,6 +20,7 @@ import { trashIcon } from '../../../internal/icons.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import {
   DEFAULT_MAX_DEPTH,
   EMPTY_FIELDS,
@@ -147,6 +148,7 @@ export interface LyraConditionBuilderEventMap {
  * @event lr-input - `detail: { value }` — the full current value, after any user-driven change.
  * @event lr-add-condition - Frozen `detail: { condition }` — a row seeded with the first field was appended.
  * @event lr-remove-condition - `detail: { conditionId }` — a row was removed.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The outer wrapper.
  * @csspart combinator - The AND/OR combinator `lr-select`, rendered for 2+ conditions when no combinator is fixed.
  * @csspart conditions - The wrapper around the condition rows.
@@ -225,7 +227,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-input',
@@ -673,7 +675,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     super.updated(changed);
     const limit = this.limitText();
     this.announcements.transition('condition-limit', limit ? 'limited' : 'ready', limit, 'polite', true);
-    ensureLazyChildren(this, 'condition-builder');
+    ensureLazyChildren(this, 'condition-builder', true);
     const pendingFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
     if (!this.disabled && pendingFocus?.retains()) {
@@ -1068,7 +1070,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         aria-label=${hostAriaLabel(this) ?? this.localize('queryBuilderLabel')}
         aria-invalid=${validationIssues.length > 0 ? 'true' : 'false'}
       >
-        ${!hasFields
+        ${renderMissingNotice(this)}${!hasFields
           ? html`<p part="empty">${this.localize('queryBuilderNoFields')}</p>`
           : html`
               ${!this.fixedCombinator && rootBranchCount > 1 ? this.renderCombinator(value.combinator) : nothing}

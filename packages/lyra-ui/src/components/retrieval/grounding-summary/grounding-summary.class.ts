@@ -32,6 +32,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import {
   MAX_RENDERED_CLAIMS,
   projectGroundedCitation,
@@ -234,6 +235,7 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  * @event lr-citation-open - An evidence citation badge's full-preview affordance was triggered
  *   (double-click, or Space). `detail: { citation }`.
  * @event lr-claim-select - A composed claim-evidence row was activated. `detail: { claim }`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The root wrapper. It owns `role="group"` and the fallback name unless a
  *   non-empty host `aria-label` makes the host the sole overall owner. Programmatically focusable
  *   (`tabindex="-1"`) as the last focus-repair target.
@@ -310,7 +312,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     'citations',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-citation-select',
     'lr-citation-open',
@@ -566,7 +568,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'grounding-summary');
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'grounding-summary', true);
     const repair = this.focusRepair;
     this.focusRepair = undefined;
     if (repair) {
@@ -633,7 +635,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
-        <lr-empty
+        ${renderMissingNotice(this)}<lr-empty
           part="empty"
           .strings=${this.strings}
           heading=${this.localize('groundingSummaryEmpty')}
@@ -665,7 +667,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
-        <div part="stats">
+        ${renderMissingNotice(this)}<div part="stats">
           <lr-stat
             .strings=${this.strings}
             label=${this.localize('groundingSummarySupportedLabel')}

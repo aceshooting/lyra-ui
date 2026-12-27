@@ -14,6 +14,7 @@ import {
   applyComposedFocusRepair, captureComposedFocusRepair, repairComposedFocus, type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -121,6 +122,7 @@ interface NotificationRowCopy {
  * @event lr-notification-read-request - Requests that the host mark the unread IDs in
  *   frozen `detail: { ids }` read. Both the individual and bulk actions use this event.
  * @slot empty - Replaces the default empty-state text.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - Outer notification panel.
  * @csspart header - Panel heading and bulk action.
  * @csspart label - Visible panel label.
@@ -159,7 +161,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
   protected static override readonly immutableEventDetails = Object.freeze(['lr-notification-read-request']);
@@ -229,7 +231,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.renderRoot) return;
-    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
+    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list', true);
     const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     if (changed.has('items')) this.repairItemFocus(heading);
     // Switching a mode, or a row between link and button, replaces the focused control.
@@ -275,7 +277,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
       if (action?.hasUpdated === false) void action.updateComplete!.then(restore);
       else restore();
     }
-    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
+    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list', true);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -404,7 +406,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
             <lr-button data-read-all size="s" appearance="plain" .locale=${locale} .strings=${this.strings}
               @click=${() => this.requestRead()} wrap>${this.localize('notificationListMarkAllRead')}</lr-button>` : nothing}
         </div>
-        ${projection.visible.length ? html`
+        ${renderMissingNotice(this)}${projection.visible.length ? html`
           <ul part="list" role="list" ?data-avatars=${projection.anyAvatar}>
             ${repeat(projection.visible, projectedNotificationId, (entry, index) => this.renderItem(entry, index, projection.anyAvatar, copy, locale))}
           </ul>${projection.truncated ? html`

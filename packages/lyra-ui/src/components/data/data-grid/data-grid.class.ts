@@ -13,6 +13,7 @@ import {
 } from '../../../internal/converters.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { missingNoticeStyles } from '../../../internal/missing-notice.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -237,6 +238,7 @@ import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFA
  *   fired before `lr-row-select`. Vetoing it leaves the selection unchanged and suppresses `lr-row-select`.
  * @event lr-row-expand-request - Cancelable row expansion proposal with `{ row, rowKey, expanded }`,
  *   fired before `lr-row-expand` or `lr-row-collapse`. Vetoing it leaves the row unchanged.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart page-summary - The localized range for the current page.
  * @csspart page-input - The compact pager's page-jump input.
  * @event lr-page-change - Fired after a user changes the one-based page or page size, and after a
@@ -430,7 +432,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   protected static override readonly immutableEventDetails = DATA_GRID_IMMUTABLE_EVENTS;
   protected static override readonly identityEventDetailProperties = DATA_GRID_IDENTITY_EVENT_PROPERTIES;
-  static override styles = [LyraElement.styles, sizes, srOnly, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, sizes, srOnly, styles];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {

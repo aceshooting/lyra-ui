@@ -15,6 +15,7 @@ import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import {
@@ -149,6 +150,7 @@ const CHUNK_INSPECTOR_SORT = literalSetConverter<ChunkInspectorSort>(['score', '
  * sourceId, anchor? }`.
  * @event lr-toggle - A chunk's text toggle was activated, expanding or collapsing it.
  *   `detail: { expanded, itemId }`; `expandedChunkIds` already reflects it.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The result wrapper. It owns `role="group"` and the fallback name unless a
  *   non-empty host `aria-label` makes the host the sole overall owner. Programmatically focusable
  *   (`tabindex="-1"`) as the last focus-repair target.
@@ -214,7 +216,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     'expandedChunkIds',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-chunk-open',
   ]);
@@ -647,7 +649,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
       });
     }
     // Only the virtualized path renders the lazily registered list, so other updates skip the query.
-    if (this.sortedChunks().length > this.effectiveVirtualizeAt) ensureLazyChildren(this, 'chunk-inspector');
+    if (this.sortedChunks().length > this.effectiveVirtualizeAt) ensureLazyChildren(this, 'chunk-inspector', true);
   }
 
   override render(): TemplateResult {
@@ -681,7 +683,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
         tabindex="-1"
         role=${groupRole ?? nothing}
         aria-label=${embedded ? nothing : label ?? nothing}
-      >${sorted.length > this.effectiveVirtualizeAt
+      >${renderMissingNotice(this)}${sorted.length > this.effectiveVirtualizeAt
           ? html`<lr-virtual-list
               exportparts="chunk:chunk, chunk-current:chunk-current, score:score, score-current:score-current, score-bar:score-bar, score-fill:score-fill, score-fill-success:score-fill-success, score-fill-warning:score-fill-warning, score-fill-danger:score-fill-danger, open-button:open-button, title:title, text:text, text-clamped:text-clamped, toggle:toggle"
               .items=${sorted}
