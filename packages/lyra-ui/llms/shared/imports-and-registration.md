@@ -102,14 +102,6 @@ correctly, one request later.
 Family barrels register their family. Registration-free `.class.js` entries retain the owning
 family/component path, exposing source organization.
 
-New application code can import any component through its stable tag-shaped path:
-
-```js
-import "@aceshooting/lyra-ui/components/lr-context-menu.js";
-import "@aceshooting/lyra-ui/components/lr-menubar.js";
-import "@aceshooting/lyra-ui/components/lr-tool-call-block.js";
-```
-
 `llms/index.md` lists tags and implementation modules; stable aliases and family barrels resolve
 through component exports.
 
@@ -449,9 +441,7 @@ each package's own dependencies, so map only the entries you import:
 ```
 
 Pin an exact version for production, and import `components/lr-<tag>.js` instead of the autoloader
-when the page uses only a few tags. Add `data-lyra-autoloader` to the autoloader `<script>` if the
-CDN serves the entry behind a wrapper URL. Without an import map, use the full CDN URL in each
-`import`. `startLoader`/`stopLoader` are accepted aliases of the autoloader's `start`/`stop`.
+when the page uses only a few tags. Without an import map, use the full CDN URL in each `import`. `startLoader`/`stopLoader` are accepted aliases of the autoloader's `start`/`stop`.
 
 ## Optional native scoped registries
 

@@ -356,6 +356,7 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
     controls.map(({ tagName, name }) => tagName ?? name).sort(),
     [
       'LyraCatalogPickerBase',
+      'LyraCatalogPickerElement',
       'LyraInputShared',
       'lr-chat-composer',
       'lr-checkbox-group',
