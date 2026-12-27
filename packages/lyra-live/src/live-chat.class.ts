@@ -377,6 +377,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.provisional = false;
     this.notSaved = undefined;
     this.renderMs = undefined;
+    this.renderStarted = undefined;
     this.error = undefined;
     this.pending = undefined;
     this.conversationId = undefined;
@@ -388,7 +389,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.viewTitle = title;
     this.replay = false;
     this.provisional = provisional;
-    this.renderStarted = performance.now();
+    this.renderStarted = view && performance.now();
+    if (!view) this.renderMs = undefined;
     return this.view;
   }
 
@@ -440,7 +442,6 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const view = navigationView(outcome.view);
     this.showView(view || undefined, outcome.title);
     if (view) return;
-    this.renderMs = undefined;
     await this.focusChips(false, undone);
   }
 
@@ -989,7 +990,6 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           this.showView(undefined, '');
           // The table of an earlier step goes too, one from this turn stays.
           if (this.data === data) this.data = undefined;
-          this.renderMs = undefined;
         }
         this.finishTurn(id, text, event, performance.now() - started, components);
         if (emptied) void this.focusChips(true);
@@ -1103,6 +1103,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private onReady(event: Event): void {
     const detail = (event as CustomEvent<LyraGenReady>).detail;
+    const { view } = this;
+    // The canvas was emptied or got its next revision, and the element only has to render it.
+    if (!view || (detail?.surfaceId === view.surfaceId && detail.revision < view.revision)) return;
     this.focusLink.noteReady(detail, this.liveView);
     if (this.withMetrics && this.renderStarted !== undefined) {
       const ms = Math.max(0, performance.now() - this.renderStarted);

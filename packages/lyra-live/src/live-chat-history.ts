@@ -243,6 +243,8 @@ export class LiveHistoryController implements ReactiveController {
                   element.locale = locale;
                 }
                 observer?.disconnect();
+                // It ended while the dialog was loading.
+                if (ended()) dismiss();
                 return;
               }
             }

@@ -408,6 +408,37 @@ describe('lr-live-chat history reads', () => {
     }
   });
 
+  it('leaves no confirmation behind when the store or the element goes while the dialog loads', async () => {
+    const deleted: string[] = [];
+    const store: ConversationStore = { ...memoryStore(), list: async () => [summary('shared', 'hosted')], delete: async id => { deleted.push(id); } };
+    const { observe } = MutationObserver.prototype;
+    for (const leave of [
+      (element: LyraLiveChatElement) => { element.history = memoryStore(); },
+      (element: LyraLiveChatElement) => { element.withoutHistory = true; },
+      (element: LyraLiveChatElement) => { element.remove(); },
+    ]) {
+      const element = await openHistory(store);
+      // The element watches the body from right before the dialog loads until it is there.
+      const loading = new Promise<void>(resolve => {
+        MutationObserver.prototype.observe = function (target, options) {
+          observe.call(this, target, options);
+          if (target === document.body && options?.childList && !options.subtree) { leave(element); resolve(); }
+        };
+      });
+      try {
+        shadow(element, '[data-delete="shared"]')!.click();
+        await loading;
+      } finally {
+        MutationObserver.prototype.observe = observe;
+      }
+      // wait-reason: the dialog comes after this, and must go again.
+      await settle();
+      await waitUntil(() => document.querySelector('[class*="lr-live-confirm-"]') === null, 'the confirmation is gone');
+      expect(deleted).to.deep.equal([]);
+      element.remove();
+    }
+  });
+
   it('an entry still on screen after the store changed opens and deletes nothing in the new store', async () => {
     const asked: string[] = [];
     const named = (name: string): ConversationStore => ({

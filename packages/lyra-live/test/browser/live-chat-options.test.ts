@@ -9,7 +9,7 @@ import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, textStream, waitFor } from './fake-transport.js';
+import { doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-options';
 const view = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'lyra-live', revision: 1, root: { id: 'root', type: 'text', text: 'A' } };
@@ -181,6 +181,25 @@ describe('lr-live-chat options', () => {
     shadow(element, '[data-action="back"]')!.click();
     await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'costs', 'the undone choice has the focus');
     expect([shadow(element, '.canvas-empty') === null, shadow(element, '[part~="metrics"]') === null]).to.deep.equal([false, true]);
+  });
+
+  it('a dashboard that is ready when the conversation ends reports nothing over the empty canvas or for a stored one', async () => {
+    const entry = { conversationId: 'stored-1', provider: 'fake', model: 'model-a', mode: 'hosted' as const };
+    const store = memoryStore([{ ...entry, firstPrompt: 'Stored', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', turns: 1 }], [{ ...entry, id: 'record-1', createdAt: '2026-01-01T00:00:00.000Z', prompt: 'Stored', reply: 'Answer', dashboards: [{ title: 'Stored', view }], toolCalls: [], usage: { input: 1, output: 1 }, usageSource: 'provider' }]);
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'dashboard', title: 'Live', view } as unknown as LiveWireEvent, doneEvent('Q', 'A')]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" with-metrics .catalog=${initialCatalog} .transport=${transport} .history=${store}></lr-live-chat>`);
+    let ready = 0;
+    element.addEventListener('lr-gen-ready', () => { if (++ready === 1) element.reset(); }, { capture: true });
+    await submit(element, 'Q');
+    await waitUntil(() => ready === 1, 'the dashboard is ready');
+    await elementUpdated(element);
+    expect([shadow(element, '.canvas-empty') === null, shadow(element, '[part~="metrics"]') === null]).to.deep.equal([false, true]);
+    shadow(element, '[data-action="history"]')!.click();
+    await waitFor(element, '[part~="history-open"]');
+    shadow(element, '[part~="history-open"]')!.click();
+    await waitUntil(() => ready === 2, 'the stored dashboard is ready');
+    await elementUpdated(element);
+    expect(shadow(element, '[part~="metrics"]') === null, 'a stored dashboard has no render time').to.equal(true);
   });
 
   it('forwards effort picker changes, header reset clicks, composer input resets, and ignores no-op mode switches', async () => {

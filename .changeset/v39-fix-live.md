@@ -54,3 +54,5 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - Shortened texts (stored prompts and replies, labels, summaries, table cells, file names) never end in half a character.
 - A server answers a model it is configured with but leaves out of a `/config` list with `modelsTruncated: true`; the protocol now says so.
 - The Rust file store and the starter's JSON store keep their limit when stored conversations cannot be listed or removed: the new conversation is refused and not kept, and that costs no stored one. A further turn of a stored conversation needs no room. Dropped conversations that a crash leaves behind are deleted at the next start.
+- `<lr-live-chat>`: the question whether to delete a conversation no longer stays open when the element leaves the page or gets another history while that dialog loads.
+- `<lr-live-chat with-metrics>`: a dashboard that is ready while the canvas is emptied no longer shows its render time or announces itself.

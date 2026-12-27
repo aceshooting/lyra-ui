@@ -433,6 +433,7 @@ export const styles: CSSResultGroup = [
         border-color: ButtonText;
       }
       :host(:disabled) [part~='pane'] {
+        opacity: 1;
         border-color: GrayText;
       }
       [part='item'][aria-disabled='true'] {
@@ -463,6 +464,12 @@ export const styles: CSSResultGroup = [
         background-color: Highlight;
         border-color: HighlightText;
         color: HighlightText;
+      }
+      /* A disabled row keeps its check mark, in the color of its text. */
+      [part='item'][aria-disabled='true'] [part~='item-checkbox'] {
+        background-color: Canvas;
+        border-color: GrayText;
+        color: GrayText;
       }
     }
   `,

@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
@@ -512,6 +512,42 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
       expect(getComputedStyle(description).color).to.equal(system.color);
       // The engine owns the contrast of its own Highlight pair; the assertions above pin its use.
       await expect(el).to.be.accessible({ ignoredRules: ['color-contrast'] });
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('paints a checked row in the disabled system colors while the host or its fieldset is disabled', async function () {
+    if (!await enterForcedColors()) return this.skip();
+    try {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset>
+        <lr-transfer-list label="Fields" .items=${[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]}></lr-transfer-list>
+        <i style="forced-color-adjust: none; color: GrayText; background-color: Canvas"></i>
+        <i style="forced-color-adjust: none; color: HighlightText; background-color: Highlight"></i>
+      </fieldset>`);
+      const el = fieldset.querySelector<LyraTransferList>('lr-transfer-list')!;
+      await el.updateComplete;
+      const row = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="item"]')!;
+      row().click();
+      await el.updateComplete;
+      const paint = (element: Element): string[] => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor];
+      const [disabled, enabled] = [...fieldset.querySelectorAll('i')].map(paint);
+      const expectPaint = async (expected: string[], message: string): Promise<void> => {
+        await waitUntil(() => {
+          const box = row().querySelector('[part~="item-checkbox-checked"]');
+          return box !== null && paint(box).join() === expected.join();
+        }, message);
+        expect(getComputedStyle(el.shadowRoot!.querySelector('[part~="pane"]')!).opacity, message).to.equal('1');
+      };
+      await expectPaint(enabled!, 'enabled');
+      el.disabled = true;
+      await expectPaint(disabled!, 'disabled host');
+      el.disabled = false;
+      await expectPaint(enabled!, 'enabled again');
+      fieldset.disabled = true;
+      await expectPaint(disabled!, 'disabled fieldset');
+      fieldset.disabled = false;
+      await expectPaint(enabled!, 'enabled after the fieldset');
     } finally {
       await setForcedColors('none');
     }

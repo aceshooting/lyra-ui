@@ -102,3 +102,4 @@
 - `lr-tree`: when a listener removes the tree, `expandAll()`, `collapseAll()` and `updateComplete` end, and no more row events are sent.
 - `lr-tree`: `collapseAll()` in a tree of more than 500 nodes also sends the row events of open branches with `hidden`.
 - `lr-tree`: an item kept from before no longer changes another branch that takes over its `id` after the data was cleared in the same task.
+- `lr-transfer-list`: in forced colors, a checked row of a disabled list has the disabled system color. It kept the highlight color before.
