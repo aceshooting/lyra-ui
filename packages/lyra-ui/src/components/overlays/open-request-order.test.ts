@@ -1,6 +1,6 @@
 import { aTimeout, expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
-import { focusAfterPointer } from '../../../test/wtr-focus.js';
+import { focusAfterPointer, focusByKeyboard } from '../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../test/wtr-media.js';
 import '../lr-accordion.js';
 import '../lr-accordion-item.js';
@@ -265,6 +265,23 @@ describe('the last request of a listener decides', () => {
       await waitUntil(() => seen.includes('lr-after-show'), 'the opening completes');
       await aTimeout(delay + 60);
       expect([el['open'], ...seen]).to.deep.equal([true, 'lr-show', 'lr-after-show']);
+      expect(document.activeElement === other, 'focus stays where the listener put it').to.equal(true);
+    });
+  }
+
+  for (const [name, markup] of Object.entries(besideFocus)) for (const [showDelay, hideDelay] of [[0, 0], [40, 0], [0, 40]] as const) {
+    it(`${name}: opened by keyboard focus that a listener of lr-show takes away, it closes again (${showDelay}, ${hideDelay})`, async () => {
+      const home = await fixture<HTMLElement>(html`<div><button id="other">Other</button>${markup}</div>`);
+      const el = home.querySelector<Subject>(name)!, other = home.querySelector<HTMLElement>('#other')!;
+      Object.assign(el, { showDelay, hideDelay });
+      await settle(el);
+      const seen: string[] = [];
+      for (const type of ['lr-show', 'lr-hide', 'lr-after-hide']) el.addEventListener(type, () => seen.push(type));
+      el.addEventListener('lr-show', () => { other.focus(); }, { once: true });
+      await focusByKeyboard(el.querySelector<HTMLElement>('button') ?? el.shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!);
+      await waitUntil(() => seen.includes('lr-after-hide'), 'it closes');
+      await aTimeout(80);
+      expect([el['open'], ...seen]).to.deep.equal([false, 'lr-show', 'lr-hide', 'lr-after-hide']);
       expect(document.activeElement === other, 'focus stays where the listener put it').to.equal(true);
     });
   }

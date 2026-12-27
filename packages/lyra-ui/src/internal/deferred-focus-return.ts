@@ -33,15 +33,23 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
 const closedOverlayTargets = new WeakMap<HTMLElement, () => readonly HTMLElement[]>();
 let openerOwnerRecorder: ((opener: HTMLElement, host: HTMLElement) => void) | undefined;
 let dynamicClosedOverlayResolver: ((opener: HTMLElement) => readonly HTMLElement[]) | undefined;
+/** What may own the focus of a document: external modals, and popups other than tooltips. */
+interface FocusClaims {
+  readonly modals: readonly unknown[];
+  readonly popups: readonly unknown[];
+}
+let focusClaims: (doc: Document) => FocusClaims = () => ({ modals: [], popups: [] });
 
 /** Registers overlay-stack hooks so nonmodal and contained openers record closed-overlay owners
  *  without adding a circular import into this leaf module. */
 export function registerOverlayOpenerHooks(hooks: {
   readonly recordOwners: (opener: HTMLElement, host: HTMLElement) => void;
   readonly resolveDynamicOwners: (opener: HTMLElement) => readonly HTMLElement[];
+  readonly claims: (doc: Document) => FocusClaims;
 }): void {
   openerOwnerRecorder = hooks.recordOwners;
   dynamicClosedOverlayResolver = hooks.resolveDynamicOwners;
+  focusClaims = hooks.claims;
 }
 
 /** Records how to find the return targets of the overlays whose popup held `opener`, or forgets
@@ -194,6 +202,8 @@ export interface DeferredFocusReturnRequest {
  * registered during that event -- has already landed. It acts only while focus is still stranded:
  * lost to `<body>`, still on a close-produced fallback target, or inside the region `stranded`
  * names. Focus the user or host deliberately moved elsewhere in the meantime is never taken back.
+ * An external modal that opened since ends the pass, and a popup that opened since keeps the focus on
+ * the fallback target it may have opened from.
  * It then focuses the first candidate that can hold focus -- never `<body>` or the document element,
  * where lost focus already sits -- or invokes the optional component-owned fallback when none can.
  * Without such a fallback, an opener that was removed hands lost focus to the control nearest to
@@ -227,6 +237,7 @@ class DeferredFocusReturn {
     const doc = host.ownerDocument;
     const view = doc.defaultView;
     const landed = deepActiveElement(doc);
+    const claimed = focusClaims(doc);
     const surviveDisconnect = request.surviveDisconnect === true;
     this.survivesDisconnect = surviveDisconnect;
     // An adopted host belongs to another document now; this pass must not move focus in either.
@@ -242,7 +253,10 @@ class DeferredFocusReturn {
       const active = deepActiveElement(doc);
       const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
       const inHost = active !== null && (request.stranded ? request.stranded(active) : composedContains(host, active));
-      const stranded = lost || inHost || (request.landedIsFallback === true && active === landed);
+      const claims = focusClaims(doc);
+      if (claims.modals.some((modal) => !claimed.modals.includes(modal))) return;
+      const stranded = lost || inHost || (request.landedIsFallback === true && active === landed &&
+        claims.popups.every((popup) => claimed.popups.includes(popup)));
       if (!stranded) return;
       let candidates: readonly FocusReturnCandidate[];
       // Focus that landed on an unrelated control is not pulled to a closed overlay's trigger.

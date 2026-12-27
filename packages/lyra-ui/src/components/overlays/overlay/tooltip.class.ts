@@ -926,16 +926,28 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.triggerAria = undefined;
   }
 
-  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask to open or close. */
+  private leftWhileRequesting = false;
+
+  /** A listener of `lr-show` or `lr-hide` that moves focus or clicks does not ask to open or close. An
+   *  interaction that ended during `lr-show` closes what it opened, since nothing else would. */
   private followInteraction(next: boolean): void {
     if (this.disclosure.requesting) return;
-    if (next) void this.show();
-    else void this.hide();
+    if (!next) {
+      void this.hide();
+      return;
+    }
+    this.leftWhileRequesting = false;
+    void this.show();
+    if (this._open && this.leftWhileRequesting) this.requestTransition(false);
   }
 
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
-    if (this.disabled || this.disclosure.requesting || (next && this.triggerExpanded())) return;
+    if (this.disclosure.requesting) {
+      this.leftWhileRequesting = !next;
+      return;
+    }
+    if (this.disabled || (next && this.triggerExpanded())) return;
     const delay = this.interactionDelay(next);
     if (delay <= 0) {
       this.followInteraction(next);
@@ -943,10 +955,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     }
     const view = this.ownerDocument.defaultView;
     if (!view) return;
-    this.delayTimer.schedule(view, delay, next ? 'show' : 'hide', () => {
-      if (next) void this.show();
-      else void this.hide();
-    });
+    this.delayTimer.schedule(view, delay, next ? 'show' : 'hide', () => { this.followInteraction(next); });
     if (next) this.syncTriggerA11y();
   }
 

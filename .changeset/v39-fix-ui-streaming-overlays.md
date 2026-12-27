@@ -54,3 +54,7 @@
 - `lr-org-chart`: a zoom that a listener takes back is not announced, and neither is a disabled person whom a listener selects.
 - `lr-org-chart`: a branch that was closed during a search is shown for its match again after `collapsedKeys` has been set without it, or `expandAll()`, `expandTo()`, `focusNode()` or the `*` key has opened it.
 - `lr-dialog`: when a script clicks somewhere else while the user presses the backdrop, only the popup that owns the press closes. Before, the dialog could close together with it.
+- `lr-popover`, `lr-tooltip` and `lr-sheet`: one that finishes opening below another popup no longer takes the focus out of it.
+- When a popup or dialog closes while a text tooltip is open below it, the focus goes to the next popup or, if the opener was removed, near its old place. Before, it could be lost.
+- The focus return after a popup or dialog has closed no longer takes the focus from a third-party modal, or from the trigger of a popup, that opened in the meantime.
+- `lr-tooltip`, `lr-popover` and `lr-help`: when hover or keyboard focus opens them and a listener of `lr-show` moves the focus away, they close again. Before, they could stay open.

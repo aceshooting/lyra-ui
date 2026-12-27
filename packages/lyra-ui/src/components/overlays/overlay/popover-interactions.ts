@@ -95,6 +95,8 @@ export class PopoverInteractionController {
   openedByInteraction = false;
   pinned = false;
   private suppressTriggerFocusOpen = false;
+  /** The focus or pointer left while `lr-show` was dispatched. */
+  private leftWhileRequesting = false;
   private readonly delayTimer = new OverlayDelayTimer();
   private readonly outsidePress: DocumentPointerListener;
 
@@ -187,15 +189,21 @@ export class PopoverInteractionController {
    */
   requestDelayedTransition(next: boolean, deferImmediate = false): void {
     // Decided here and not when the delay ends: the event that moved the focus is over by then.
-    if (this.hooks.requesting()) return;
+    if (this.hooks.requesting()) {
+      this.leftWhileRequesting = !next;
+      return;
+    }
     this.cancelPendingTransition();
     if (next && (this.hooks.open() || !this.hooks.canOpen())) return;
     const commit = (): void => {
       if (next) {
         if (this.hooks.open() || !this.hooks.canOpen()) return;
         this.openedByInteraction = true;
+        this.leftWhileRequesting = false;
         void this.hooks.show();
         if (!this.hooks.open()) this.openedByInteraction = false;
+        // A listener of `lr-show` took the focus away, so nothing else would close it again.
+        else if (this.leftWhileRequesting) this.requestDelayedTransition(false);
       } else {
         // The user has already moved the pointer or focus away. Do not send focus back.
         void this.hooks.hide({ focusTrigger: false });

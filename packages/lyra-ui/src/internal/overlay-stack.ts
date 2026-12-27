@@ -250,6 +250,26 @@ function precedes(first: readonly Element[], second: readonly Element[]): boolea
   return Boolean(second[index] && first[index]!.compareDocumentPosition(second[index]!) & 4);
 }
 
+/** The open overlay that takes over the focus: the topmost one, past tooltips that only show text. */
+function focusSuccessor(state: OverlayDocumentState): OverlayEntry | undefined {
+  for (let index = state.stack.length - 1; index >= 0; index -= 1) {
+    const entry = state.stack[index]!;
+    if (!entry.options.passesPress) return entry;
+    const panel = entry.options.panel();
+    if (panel && collectFocusableElements(panel).length > 0) return entry;
+  }
+  return undefined;
+}
+
+/** Whether an overlay above `entry` holds the focus. One that contains the panel does not count. */
+function focusHeldAbove(entry: OverlayEntry, panel: HTMLElement, active: Element | null): boolean {
+  return entry.state.stack.some((above) => {
+    if (above.stackOrder <= entry.stackOrder) return false;
+    const root = above.options.panel();
+    return root !== null && !composedContains(root, panel) && entryContainsFocus(above, root, active);
+  });
+}
+
 function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   const panel = entry.options.panel();
   if (!panel) return;
@@ -542,6 +562,7 @@ export function observeOverlayStack(
 
 /** Suspends Escape/Tab ownership while an external modal owns the document. */
 export function acquireOverlayRoutingSuspension(doc: Document): () => void {
+  ensureOverlayOpenerHooks();
   const state = stateFor(doc);
   const token = Symbol();
   let active = true;
@@ -832,6 +853,13 @@ function ensureOverlayOpenerHooks(): void {
   registerOverlayOpenerHooks({
     recordOwners: recordOpenerOwners,
     resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
+    claims: (doc) => {
+      const state = states.get(doc);
+      return {
+        modals: [...(state?.routingSuspensions ?? [])],
+        popups: (state?.stack ?? []).filter((entry) => !entry.options.passesPress),
+      };
+    },
   });
 }
 
@@ -862,7 +890,7 @@ function restoreEntryFocus(
     !active.isConnected ||
     staleInertFocus ||
     !isComposedFocusAvailable(active);
-  const next = entry.state.stack[entry.state.stack.length - 1];
+  const next = focusSuccessor(entry.state);
   if (!lost) {
     // Focus already sits on a connected, focusable control outside the closing overlay (an
     // outside click or a synchronous close-listener focus move). Never yank it back; only a
@@ -947,7 +975,7 @@ function deactivateActiveEntry(
   // while focus sits elsewhere (a hover-closed tooltip or panel, with focus in an unrelated field) must
   // leave that focus alone rather than pull it into an unrelated overlay beneath. A focus-trapping
   // overlay beneath still reclaims focus, since keeping focus inside it is its contract.
-  const next = entry.state.stack[entry.state.stack.length - 1];
+  const next = focusSuccessor(entry.state);
   if (!next) return { release: deferredResourceRelease, outcome: 'none' };
   if (heldFocus) {
     focusEntry(next);
@@ -1022,7 +1050,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       const panel = entry.options.panel();
       if (!panel) return false;
       const active = deepActiveElement(entry.state.document);
-      if (entryContainsFocus(entry, panel, active)) return false;
+      if (entryContainsFocus(entry, panel, active) || focusHeldAbove(entry, panel, active)) return false;
       const candidates = collectAutofocusElements(panel);
       if (focusAutofocusTarget(panel, candidates)) return true;
       retryPendingAutofocus(entry, panel, candidates, false);
