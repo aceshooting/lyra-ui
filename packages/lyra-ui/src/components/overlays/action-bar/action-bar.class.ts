@@ -25,6 +25,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { closeIcon } from '../../../internal/icons.js';
+import { holdSlideIn } from '../../../internal/registered-animation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -481,6 +482,12 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     active.deactivate({ restoreFocus });
   }
 
+  private readonly slideHold = {
+    capture: true,
+    handleEvent: (event: PointerEvent): void => holdSlideIn(event, (animation) =>
+      ((animation as CSSAnimation).animationName ?? '').startsWith('lr-action-bar-enter')),
+  };
+
   private async completeShowTransition(generation: number): Promise<void> {
     const toolbar = this.toolbar;
     const view = this.ownerDocument.defaultView;
@@ -763,6 +770,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
       role="toolbar"
       tabindex="-1"
       aria-label=${toolbarLabel ?? nothing}
+      @pointerdown=${this.slideHold}
       @keydown=${this.onToolbarKeyDown}
       @focusin=${this.onToolbarFocusIn}
       @focusout=${this.onToolbarFocusOut}

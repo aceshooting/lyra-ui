@@ -14,6 +14,7 @@ import { subscribeInheritedAttributes } from '../../../internal/inherited-attrib
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
+import { heldSlideFinished, holdSlideIn } from '../../../internal/registered-animation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
 import { getSegmenter } from '../../../internal/intl-cache.js';
@@ -672,6 +673,14 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.startTimer();
   }
 
+  private readonly slideHold = {
+    capture: true,
+    handleEvent: (event: PointerEvent): void => {
+      if (this.hiding || this.afterShowEmitted) return;
+      holdSlideIn(event, (animation) => (animation as CSSTransition).transitionProperty === 'transform');
+    },
+  };
+
   private async completeShow(): Promise<void> {
     if (
       this.showCompletionRunning ||
@@ -685,6 +694,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.showCompletionRunning = true;
     const generation = this.showCompletionGeneration;
     await this.waitForVisualCompletion('show');
+    // A press can hold the slide for longer than its own time.
+    const held = heldSlideFinished(this.shadowRoot?.querySelector('[part="toast-item"]'));
+    if (held) await held;
     this.showCompletionRunning = false;
     if (
       generation !== this.showCompletionGeneration ||
@@ -1206,6 +1218,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         data-lr-glass-surface
         ?hidden=${!this.surfaceMounted}
         ?inert=${!this.interactionReady}
+        @pointerdown=${this.slideHold}
         @pointerenter=${this.onPointerEnter}
         @pointerleave=${this.onPointerLeave}
         @focusin=${this.onFocusIn}

@@ -115,7 +115,8 @@ const PRESS_ENDS = [
 ] as const;
 const FRAMES = ['iframe', 'frame', 'object', 'embed'];
 
-function holdWhilePressed(target: HTMLElement, animation: Animation): Animation {
+/** `press` is a press that is under way already. */
+function holdWhilePressed(target: HTMLElement, animation: Animation, press?: PointerEvent): Animation {
   const view = target.ownerDocument.defaultView;
   if (!view) return animation;
   /** Set for as long as the animation is held. */
@@ -163,7 +164,26 @@ function holdWhilePressed(target: HTMLElement, animation: Animation): Animation 
   };
   target.addEventListener('pointerdown', hold, true);
   animation.finished.then(stop, stop);
+  if (press) hold(press);
   return animation;
+}
+
+const held = new WeakSet<Animation>();
+
+/** `holdWhilePressed` for a surface that a stylesheet slides in, called by its capturing `pointerdown`
+ *  listener. It costs nothing before a press. */
+export function holdSlideIn(event: PointerEvent, isSlide: (animation: Animation) => boolean): void {
+  const target = event.currentTarget as HTMLElement;
+  for (const animation of target.getAnimations()) {
+    if (animation.playState !== 'running' || held.has(animation) || !isSlide(animation)) continue;
+    held.add(animation);
+    holdWhilePressed(target, animation, event);
+  }
+}
+
+/** The end of a slide of `target` that a press held and that is still on its way. */
+export function heldSlideFinished(target: Element | null | undefined): Promise<unknown> | undefined {
+  return target?.getAnimations?.().find((animation) => held.has(animation))?.finished.catch(() => undefined);
 }
 
 /** Reads everything one animation needs and returns the step that starts it. */

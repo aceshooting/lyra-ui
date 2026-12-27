@@ -1,5 +1,6 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,
@@ -289,4 +290,100 @@ describe('DeferredFocusReturn frame cancellation', () => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     expect(document.activeElement === sibling).to.equal(true);
   });
+});
+
+describe('a press while the focus return waits', () => {
+  afterEach(() => resetMouse());
+
+  const setup = async (closed = false) => {
+    const outer = await fixture<HTMLDivElement>(html`<div></div>`);
+    const root = closed ? outer.attachShadow({ mode: 'closed' }) : outer;
+    root.innerHTML = `
+      <button id="trigger">Open</button>
+      <p id="text">Plain text</p>
+      <section id="host"><p id="inside">Text of the surface</p></section>`;
+    const part = (id: string): HTMLElement => root.querySelector<HTMLElement>(`#${id}`)!;
+    const host = Object.assign(part('host'), { updateComplete: Promise.resolve(true) });
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => { settle = resolve; });
+    const aim = async (id: string): Promise<void> => {
+      const box = part(id).getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [box.x + 10, box.y + box.height / 2] });
+    };
+    const schedule = (): void => scheduleDeferredFocusReturn({ host, candidates: () => [part('trigger')], settled });
+    const finish = async (): Promise<string> => {
+      settle();
+      await aTimeout(100);
+      const active = (root instanceof ShadowRoot ? root.activeElement : null) ?? document.activeElement!;
+      return active.id || active.localName;
+    };
+    await focusByKeyboard(part('trigger'));
+    return { part, aim, schedule, finish };
+  };
+
+  for (const closed of [false, true]) {
+    const place = closed ? ', in a closed shadow root' : '';
+
+    it(`ends it on plain text outside the surface${place}`, async () => {
+      const { aim, schedule, finish } = await setup(closed);
+      schedule();
+      await aim('text');
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'up' });
+      expect(await finish()).to.equal('body');
+    });
+
+    it(`keeps it for a press inside the surface, and for a script that removes the focus${place}`, async () => {
+      const { part, aim, schedule, finish } = await setup(closed);
+      schedule();
+      await aim('inside');
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'up' });
+      part('trigger').blur();
+      part('text').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      part('text').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(await finish()).to.equal('trigger');
+    });
+
+    it(`keeps it when the press itself closed the surface${place}`, async () => {
+      const { part, aim, schedule, finish } = await setup(closed);
+      await aim('text');
+      part('text').addEventListener('pointerdown', schedule, { once: true });
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'up' });
+      expect(await finish()).to.equal('trigger');
+    });
+  }
+
+  for (const target of ['input', 'p', null]) {
+    it(target ? `leaves the focus in the page around a frame after a press on its <${target}>` : 'returns the focus inside a frame that kept it', async () => {
+      const root = await fixture<HTMLDivElement>(html`
+        <div><input aria-label="Name" /><p>Plain text</p><iframe title="Surface"></iframe></div>
+      `);
+      const frame = root.querySelector('iframe')!;
+      const inner = frame.contentDocument!;
+      inner.body.innerHTML = '<button id="trigger">Open</button><section></section>';
+      const trigger = inner.querySelector<HTMLElement>('#trigger')!;
+      const host = Object.assign(inner.querySelector<HTMLElement>('section')!, { updateComplete: Promise.resolve(true) });
+      let settle!: () => void;
+      const settled = new Promise<void>((resolve) => { settle = resolve; });
+      frame.focus();
+      trigger.focus();
+      await waitUntil(() => inner.hasFocus(), 'the frame has the focus');
+      scheduleDeferredFocusReturn({ host, candidates: () => [trigger], settled });
+      if (target) {
+        const box = root.querySelector(target)!.getBoundingClientRect();
+        await sendMouse({ type: 'move', position: [box.x + 10, box.y + box.height / 2] });
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'up' });
+        await waitUntil(() => !inner.hasFocus(), 'the page around the frame has the focus');
+      }
+      trigger.blur();
+      settle();
+      await aTimeout(100);
+      expect(inner.hasFocus(), 'focus in the frame').to.equal(!target);
+      expect(inner.activeElement?.id).to.equal(target ? '' : 'trigger');
+      if (target === 'input') expect(document.activeElement?.localName).to.equal('input');
+    });
+  }
 });

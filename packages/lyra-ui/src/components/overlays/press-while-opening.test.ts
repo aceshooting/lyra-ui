@@ -1,13 +1,15 @@
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import { setReducedMotion } from '../../../test/wtr-media.js';
 import { resetMouse, sendMouse } from '../../../test/wtr-mouse.js';
+import '../lr-action-bar.js';
 import '../lr-dialog.js';
 import '../lr-drawer.js';
 import '../lr-navigation-menu.js';
 import '../lr-navigation-menu-item.js';
 import '../lr-popover.js';
 import '../lr-sheet.js';
+import '../lr-toast-item.js';
 
 type Surface = HTMLElement & { show(): Promise<void>; open: boolean };
 
@@ -221,5 +223,69 @@ describe('a press while an overlay slides in', () => {
     await waitUntil(() => hidden === 1, 'the dialog reports that it is closed');
     await sendMouse({ type: 'up' });
     expect(slides(dialog).length).to.equal(0);
+  });
+
+  /** Surfaces that a stylesheet slides in: the edge of the button that moves away, and the moving element. */
+  const styled: [string, 'top' | 'bottom', string, (root: HTMLElement) => Element | null | undefined][] = [
+    ['lr-toast-item', 'top', '<lr-toast-item duration="0" style="--lr-toast-show-duration: 60s">Saved <button>Undo</button></lr-toast-item>',
+      (root) => root.querySelector('lr-toast-item')!.shadowRoot!.querySelector('[part="toast-item"]')],
+    ['lr-action-bar', 'bottom', `<lr-action-bar open count="2" style="${SLOW}"><button>Archive</button></lr-action-bar>`,
+      (root) => root.querySelector('lr-action-bar')!.shadowRoot!.querySelector('[part="toolbar"]')],
+  ];
+  for (const [name, side, markup, moving] of styled) {
+    it(`counts for the pressed button in ${name}`, async () => {
+      const root = await fixture<HTMLElement>(html`<div style="padding: 60px; inline-size: 400px"></div>`);
+      root.innerHTML = markup;
+      const target = root.querySelector<HTMLElement>('button')!;
+      // The slide alone: a toast also fades in.
+      const slide = (): Animation[] => (moving(root)?.getAnimations() ?? [])
+        .filter((one) => (one as CSSTransition).transitionProperty !== 'opacity');
+      const started = (): boolean => slide().length > 0 && slide().every((one) => one.playState === 'running' && Number(one.currentTime) > 0);
+      await waitUntil(started, 'the slide runs');
+      let clicks = 0;
+      target.addEventListener('click', () => { clicks += 1; });
+      const box = target.getBoundingClientRect();
+      const y = side === 'top' ? Math.ceil(box.top) + 1 : Math.floor(box.bottom) - 1;
+      await sendMouse({ type: 'move', position: [Math.round(box.x + box.width / 2), y] });
+      await sendMouse({ type: 'down' });
+      expect(slide().map((one) => one.playState).filter((state) => state !== 'paused')).to.deep.equal([]);
+      await nextFrame();
+      for (const one of slide()) if (one.playState === 'running') one.finish();
+      await nextFrame();
+      await sendMouse({ type: 'up' });
+      expect(clicks).to.equal(1);
+      await waitUntil(() => slide().every((one) => one.playState !== 'paused'), 'the slide goes on after the release');
+    });
+  }
+
+  it('sends lr-after-show of a toast after a slide that a press held, and holds neither another motion nor the way out', async () => {
+    const root = await fixture<HTMLElement>(html`<div style="padding: 60px; inline-size: 400px"></div>`);
+    root.innerHTML = '<lr-toast-item duration="0" style="--lr-toast-show-duration: 300ms; --lr-toast-hide-duration: 60s">Saved <button>Undo</button></lr-toast-item>';
+    const toast = root.querySelector('lr-toast-item')!;
+    await toast.updateComplete;
+    const surface = toast.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+    const slide = (): Animation | undefined =>
+      surface.getAnimations().find((one) => (one as CSSTransition).transitionProperty === 'transform');
+    let shown = 0;
+    toast.addEventListener('lr-after-show', () => { shown += 1; });
+    const box = root.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(box.x + 210), Math.round(box.y + 84)] });
+    await waitUntil(() => slide()?.playState === 'running', 'the slide runs');
+    const other = surface.animate([{ outlineOffset: '0px' }, { outlineOffset: '1px' }], 60_000);
+    await sendMouse({ type: 'down' });
+    expect(slide()?.playState).to.equal('paused');
+    expect(other.playState).to.equal('running');
+    await aTimeout(500);
+    expect(shown, 'while the slide is held').to.equal(0);
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => shown === 1, 'the toast reports that it is shown');
+    expect(slide() === undefined).to.equal(true);
+    other.cancel();
+
+    void toast.hide();
+    await waitUntil(() => slide()?.playState === 'running', 'the way out runs');
+    await sendMouse({ type: 'down' });
+    expect(slide()?.playState).to.equal('running');
+    await sendMouse({ type: 'up' });
   });
 });

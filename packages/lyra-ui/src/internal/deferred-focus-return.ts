@@ -200,6 +200,8 @@ export interface DeferredFocusReturnRequest {
  * registered during that event -- has already landed. It acts only while focus is still stranded:
  * lost to `<body>`, still on a close-produced fallback target, or inside the region `stranded`
  * names. Focus the user or host deliberately moved elsewhere in the meantime is never taken back.
+ * A press outside the closed surface ends the pass too, as it takes the focus itself; so does focus that
+ * left the surface's frame for the page around it.
  * A control that had the focus in between and lost it, for example because it was removed, ends the pass.
  * A modal that opened since also ends it, and a popup that opened since keeps the focus on
  * the fallback target it may have opened from.
@@ -243,6 +245,9 @@ class DeferredFocusReturn {
     const focusNow = (): Element | null => activeFocusFromHost(origin());
     const isStranded = (active: Element): boolean => request.stranded?.(active) ?? composedContains(host, active);
     let movedOn = false;
+    // In a frame, focusing takes the focus from the page around it, where the user can have gone meanwhile.
+    // A top-level page has no focus while its window is in the background, and still needs the return.
+    const framed = view !== null && view !== view.top && doc.hasFocus();
     const onFocusIn = (): void => {
       const active = focusNow();
       movedOn ||= active !== null && active !== landed && active !== doc.body && !isStranded(active);
@@ -255,7 +260,31 @@ class DeferredFocusReturn {
       node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
     }
     for (const root of roots) root.addEventListener('focusin', onFocusIn, true);
-    const stopWatching = (): void => { for (const root of roots) root.removeEventListener('focusin', onFocusIn, true); };
+    // A press on plain text takes the focus away without a `focusin`. The focus moves with `mousedown`,
+    // which a touch that scrolls never sends. A press that closed the surface began before.
+    let press: Event | undefined;
+    let outside = false;
+    const onPress = (event: Event): void => {
+      if (!event.isTrusted) return;
+      if (event.type === 'mousedown') movedOn ||= outside;
+      else {
+        press = event;
+        locatePress(event);
+      }
+    };
+    // The window sees only the host of a closed shadow root around the surface; each root sees further in.
+    const locatePress = (event: Event): void => {
+      if (event === press) outside = !isStranded(event.composedPath()[0] as Element);
+    };
+    for (const type of ['pointerdown', 'mousedown']) view?.addEventListener(type, onPress, true);
+    for (const root of roots) root.addEventListener('pointerdown', locatePress, true);
+    const stopWatching = (): void => {
+      for (const root of roots) {
+        root.removeEventListener('focusin', onFocusIn, true);
+        root.removeEventListener('pointerdown', locatePress, true);
+      }
+      for (const type of ['pointerdown', 'mousedown']) view?.removeEventListener(type, onPress, true);
+    };
     this.stopWatching = stopWatching;
     const claimed = focusClaims(doc);
     const surviveDisconnect = request.surviveDisconnect === true;
@@ -270,7 +299,7 @@ class DeferredFocusReturn {
       this.cancelFrame = undefined;
       stopWatching();
       if (generation === this.generation) this.survivesDisconnect = false;
-      if (!current() || movedOn) return;
+      if (!current() || movedOn || (framed && !doc.hasFocus())) return;
       const active = focusNow();
       const lost = !active || active === doc.body || active === doc.documentElement || !active.isConnected;
       const inHost = active !== null && isStranded(active);
