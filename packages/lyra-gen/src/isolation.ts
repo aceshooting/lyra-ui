@@ -4,7 +4,7 @@ import { escapePointerSegment } from './schema.js';
 import { admitJson, limitsKey, resolveLimitValues, validateAdmittedValue, type NodeAdmissions } from './json-admission.js';
 import { isCreatedCatalog } from './catalog-trust.js';
 import { isContentUrlProperty, validateContentProperties, validateFieldPurpose } from './content-admission.js';
-import { parsePointer } from './references.js';
+import { parsePointer, registerBinding } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { conditionallyRequiredName, ownAccessibleName } from './accessible-name.js';
@@ -93,11 +93,13 @@ export function isRepairableCode(code: string, path: string): boolean {
 }
 const identityPattern = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 const validatedViews = new WeakSet<LyraGenView>();
+/** The role each isolation marker replaced, by node id (none for a type that was not a string). */
+type MarkerRoles = ReadonlyMap<string, string | undefined>;
 /** Views produced by this module that contain isolation markers; only these may be re-validated with their markers. */
-const isolatedViews = new WeakSet<object>();
+const isolatedViews = new WeakMap<object, MarkerRoles>();
 /** Validated views whose tree differs from the supplied input (block expansion or isolation). */
 const rewrittenViews = new WeakSet<object>();
-const NO_MARKERS: ReadonlySet<string> = new Set();
+const NO_MARKERS: MarkerRoles = new Map();
 const markersIn = (root: JsonValue | undefined): { readonly nodeId: string; readonly path: string }[] => {
   const found: { nodeId: string; path: string }[] = [];
   const walk = (node: JsonValue | undefined, path: string): void => {
@@ -158,7 +160,7 @@ export function validatePatchedView(next: import('./types.js').LyraGenView, prev
   const checked = validateCanonicalView(next, catalog, options, previous);
   if (!checked.ok || rewrittenViews.has(checked.value)) return checked;
   validatedViews.add(next);
-  if (checked.isolated) isolatedViews.add(next);
+  if (checked.isolated) isolatedViews.set(next, trustedMarkers(checked.value));
   else if (checked.diagnostics.length === 0) rememberValid(next, catalog, resolveLimitValues(options.limits));
   return { ...checked, value: next };
 }
@@ -214,9 +216,8 @@ function outermostPath(path: string, candidates: ReadonlySet<string>): string | 
 }
 
 /** Only a view admitted by this module can carry existing isolation markers into revalidation. */
-function trustedMarkers(input: unknown): ReadonlySet<string> {
-  if (!input || typeof input !== 'object' || !isolatedViews.has(input)) return NO_MARKERS;
-  return new Set(markersIn((input as LyraGenView).root as unknown as JsonValue).map(marker => marker.nodeId));
+function trustedMarkers(input: unknown): MarkerRoles {
+  return (typeof input === 'object' && input !== null ? isolatedViews.get(input) : undefined) ?? NO_MARKERS;
 }
 
 /**
@@ -237,7 +238,7 @@ export function validateCanonicalView(input: unknown, catalog: import('./types.j
 }
 
 /** Returns undefined only with a cache, when the incremental pass cannot prove an identical result. */
-function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions, limits: Readonly<Required<import('./types.js').LyraGenLimits>>, allowedMarkers: ReadonlySet<string>, cache: ViewValidationCache | undefined): import('./types.js').LyraGenValidationResult | undefined {
+function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions, limits: Readonly<Required<import('./types.js').LyraGenLimits>>, allowedMarkers: MarkerRoles, cache: ViewValidationCache | undefined): import('./types.js').LyraGenValidationResult | undefined {
   const admitted = admitJson(input, limits, cache?.nodes).result;
   if (!admitted.ok) return cache ? undefined : admitted;
   const view = admitted.value;
@@ -621,7 +622,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (errorCount === startErrors) return expand(value, component.expand, path, depth, parent, inForm);
       }
     }
-    // A trusted marker stands for a child that was isolated here; its role was checked before that.
+    // A trusted marker stands for a child that was isolated here; its role was checked before that and still counts.
     const isMarker = (child: JsonValue): boolean => object(child) && child['type'] === LYRA_GEN_ISOLATED_TYPE && typeof child['id'] === 'string' && allowedMarkers.has(child['id']);
     // A repeat's single child is a template, not a counted child.
     if ((component.minChildren !== undefined || component.maxChildren !== undefined || component.childLimits) && value['repeat'] === undefined) {
@@ -630,10 +631,9 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const childPath = `${path}/children`;
         if (component.minChildren !== undefined && kids.length < component.minChildren) issue('children.min', childPath, `This component needs at least ${component.minChildren} ${component.minChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Add children up to the minimum of ${component.minChildren}.`);
         if (component.maxChildren !== undefined && kids.length > component.maxChildren) issue('children.max', childPath, `This component accepts at most ${component.maxChildren} ${component.maxChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Remove children down to the maximum of ${component.maxChildren}, or split the content across another container.`);
-        const markers = kids.filter(isMarker).length;
         for (const [role, limit] of Object.entries(component.childLimits ?? {})) {
-          const have = kids.filter(child => object(child) && child['type'] === role).length;
-          if (limit.min !== undefined && have + markers < limit.min) issue('children.role-min', childPath, `This component needs at least ${limit.min} ${role} ${limit.min === 1 ? 'child' : 'children'}; it has ${have}.`, `Add ${role} children up to the minimum of ${limit.min}.`);
+          const have = kids.filter(child => object(child) && (isMarker(child) ? allowedMarkers.get(child['id'] as string) : child['type']) === role).length;
+          if (limit.min !== undefined && have < limit.min) issue('children.role-min', childPath, `This component needs at least ${limit.min} ${role} ${limit.min === 1 ? 'child' : 'children'}; it has ${have}.`, `Add ${role} children up to the minimum of ${limit.min}.`);
           if (limit.max !== undefined && have > limit.max) issue('children.role-max', childPath, `This component accepts at most ${limit.max} ${role} ${limit.max === 1 ? 'child' : 'children'}; it has ${have}.`, `Remove ${role} children down to the maximum of ${limit.max}.`);
         }
       }
@@ -688,13 +688,20 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   for (const read of queryReads) if (!ownedBy(bindings, read.pointer)) raise('query.unowned', read.path, 'Query parameters must read a state path owned by a binding in this view.', () => ownershipHint(read.pointer, 'Query parameters'));
   // Every failure is known, so only the diagnostics that are returned get their hint.
   for (const [diagnostic, hint] of deferred) { const text = hint(); if (text) Object.assign(diagnostic, { hint: text }); }
+  /** The type written at a node path; blocks are expanded only below the paths that are isolated. */
+  const authoredType = (path: string): string | undefined => {
+    let node = view['root'];
+    for (const index of path.split('/children/').slice(1)) node = (node as Record<string, JsonValue[]>)['children']![Number(index)];
+    const type = (node as Record<string, JsonValue>)['type'];
+    return typeof type === 'string' ? type : undefined;
+  };
   const finish = (finalRoot: JsonValue | undefined, warnings: readonly LyraGenDiagnostic[], contained: ReadonlyMap<string, readonly LyraGenDiagnostic[]>): LyraGenValidationResult => {
     const rewritten = finalRoot !== view['root'];
     const final = (rewritten ? Object.freeze({ ...view, root: finalRoot }) : view) as unknown as LyraGenView;
     validatedViews.add(final);
     if (rewritten) rewrittenViews.add(final);
     const isolated: LyraGenIsolation[] = markersIn(finalRoot).map(marker => Object.freeze({ nodeId: marker.nodeId, path: marker.path, diagnostics: Object.freeze([...(contained.get(marker.path) ?? [])]) }));
-    if (isolated.length) isolatedViews.add(final);
+    if (isolated.length) isolatedViews.set(final, new Map(isolated.map(({ nodeId, path }) => [nodeId, contained.has(path) ? authoredType(path) : allowedMarkers.get(nodeId)])));
     else if (!rewritten && warnings.length === 0) rememberValid(final, catalog, limits);
     return isolated.length ? { ok: true, value: final, diagnostics: warnings, isolated: Object.freeze(isolated) } : { ok: true, value: final, diagnostics: warnings };
   };
@@ -790,18 +797,6 @@ export function propertyProblems(component: import('./types.js').LyraGenComponen
     const hint = typeof entry['hint'] === 'string' && entry['hint'].trim() ? entry['hint'].slice(0, 320) : undefined;
     return hint === undefined ? { path, message } : { path, message, hint };
   });
-}
-
-/** Record a pointer and its proper prefixes; an existing ancestor, descendant or exact owner conflicts. */
-function registerBinding(owned: Set<string>, ancestors: Set<string>, pointer: string): boolean {
-  let unique = !owned.has(pointer) && !ancestors.has(pointer);
-  owned.add(pointer);
-  for (let end = pointer.lastIndexOf('/'); end > 0; end = pointer.lastIndexOf('/', end - 1)) {
-    const ancestor = pointer.slice(0, end);
-    if (owned.has(ancestor)) unique = false;
-    ancestors.add(ancestor);
-  }
-  return unique;
 }
 
 /** The id of the first node in this subtree (itself included) whose binding owns, or lies within, the pointer; bounded by node count. */

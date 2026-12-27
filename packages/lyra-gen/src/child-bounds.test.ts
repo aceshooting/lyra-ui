@@ -92,6 +92,28 @@ test('a view with isolated children under a typed parent stays valid and patchab
   assert.deepEqual([again.ok, again.diagnostics.filter(item => item.severity === 'error')], [true, []]);
   const patched = applyViewPatch(isolated.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'replace', nodeId: 'm1', node: { id: 'm1', type: 'stat', text: 'y' } }] }, catalog);
   assert.deepEqual(patched.diagnostics.filter(item => item.severity === 'error'), []);
+  // A marker counts for the role it replaced only: a board without any panel is refused, and so is a third panel.
+  const m = { id: 'm', type: 'metrics', props: { nope: 1 }, children: [stat('m1'), stat('m2')] } as LyraGenNode;
+  const other = validateView(view(board(panel('a'), m)), catalog, { recovery: 'isolate' });
+  assert.ok(other.ok);
+  assert.deepEqual(other.isolated?.map(item => item.nodeId), ['m']);
+  const removed = applyViewPatch(other.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'remove', nodeId: 'a' }] }, catalog);
+  assert.deepEqual(removed.diagnostics.map(item => item.code), ['children.role-min']);
+  const first = applyViewPatch(isolated.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'replace', nodeId: 'm', node: panel('m') }] }, catalog);
+  assert.ok(first.ok, JSON.stringify(first.diagnostics));
+  const third = applyViewPatch(first.value, { surfaceId: 's', expectedRevision: 1, operations: [{ op: 'insert', parentId: 'root', node: panel('p3') }] }, catalog);
+  assert.deepEqual(third.diagnostics.map(item => item.code), ['children.role-max']);
   // A marker that no validation produced is still refused.
   assert.equal(validateView(structuredClone(isolated.value), catalog).ok, false);
+});
+
+test('one replaced child does not stand in for two required roles', () => {
+  const { board: parent, ...others } = catalog.components;
+  const both = createCatalog({ id: catalog.id, version: catalog.version, components: { ...others, board: { ...parent!, optionalChildren: [], childLimits: { panel: { min: 1 }, metrics: { min: 1 } } } } });
+  const start = view(board(panel('p'), { id: 'm', type: 'metrics', props: { nope: 1 }, children: [stat('m1'), stat('m2')] } as LyraGenNode));
+  const isolated = validateView(start, both, { recovery: 'isolate' });
+  assert.ok(isolated.ok);
+  assert.deepEqual(isolated.isolated?.map(item => item.nodeId), ['m']);
+  const removed = applyViewPatch(isolated.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'remove', nodeId: 'p' }] }, both);
+  assert.deepEqual(removed.diagnostics.map(item => item.code), ['children.role-min']);
 });

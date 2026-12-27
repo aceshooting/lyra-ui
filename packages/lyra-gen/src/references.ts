@@ -89,3 +89,15 @@ export function resolveReferences(input: unknown, context: LyraGenReferenceConte
   const resolved = walk(snapshot.value);
   return failureResult ?? snapshotJson(resolved, context.limits);
 }
+
+/** Record a pointer and its proper prefixes; an existing ancestor, descendant or exact owner conflicts. */
+export function registerBinding(owned: Set<string>, ancestors: Set<string>, pointer: string): boolean {
+  let unique = !owned.has(pointer) && !ancestors.has(pointer);
+  owned.add(pointer);
+  for (let end = pointer.lastIndexOf('/'); end > 0; end = pointer.lastIndexOf('/', end - 1)) {
+    const ancestor = pointer.slice(0, end);
+    if (owned.has(ancestor)) unique = false;
+    ancestors.add(ancestor);
+  }
+  return unique;
+}

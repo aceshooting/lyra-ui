@@ -64,86 +64,112 @@ export interface SettledDetail {
 }
 
 interface SettleWaiter {
+  /** Unknown for a waiter from before there was a document. */
   readonly surfaceId: string | undefined;
+  /** Without one, the next revision that is not itself replaced. */
   readonly revision: number | undefined;
   /** Waits for the document that was assigned at the call, not for a later revision. */
   readonly assigned: boolean;
   readonly resolve: (detail: SettledDetail) => void;
 }
 
+const sameIdentity = (a: ViewIdentity | undefined, b: ViewIdentity | undefined): boolean =>
+  a !== undefined && b !== undefined && a.surfaceId === b.surfaceId && a.revision === b.revision;
+
 /**
- * Tracks per-revision settlement and `whenSettled()` waiters. Claiming a settlement before emitting
- * a preceding lifecycle event (such as `lr-gen-ready`) prevents a reentrant disconnect or reparent
- * inside that listener from turning a ready revision into `interrupted` or double-settling it.
+ * How the committed revisions of a view end, for `lr-gen-settled` and `whenSettled()`. At most one
+ * admission runs: `begin()` starts it, `settle()` ends it, and `assign()` ends it as `superseded`
+ * once another document takes its place. Every step first records its outcome and answers the
+ * waiters, then returns what the host announces, so a listener that replaces the document or moves
+ * the element finds a finished step.
  */
 export class RevisionSettlement {
-  pending?: ViewIdentity;
-  /** A revision that already settled and is admitted again: its outcome answers waiters, without another event. */
-  readmitted?: ViewIdentity;
-  last?: SettledDetail;
+  /** The revision being admitted; `announced` once its outcome is due as an event whatever it is. */
+  private admission?: ViewIdentity & { readonly announced: boolean };
+  /** How the latest admission ended, and the highest revision of its surface that ended. */
+  private last?: SettledDetail;
+  private highest?: SettledDetail;
   private readonly waiters: SettleWaiter[] = [];
 
-  whenSettled(
-    committed: ViewIdentity | undefined,
-    hasPendingAdmission: boolean,
-    revision?: number,
-  ): Promise<SettledDetail> {
-    const pending = this.pending;
-    const target = revision ?? committed?.revision ?? pending?.revision;
-    const targetSurface = committed?.surfaceId ?? pending?.surfaceId;
-    const last = this.last;
-    // A settled revision only answers for the surface it belongs to; another surface waits for its own.
-    const sameSurface = last !== undefined && last.surfaceId === targetSurface;
-    // A revision pending again (re-armed by a reconnect or a queued re-admission) waits for its new outcome.
-    const reAdmittingTarget = hasPendingAdmission && (target === undefined || target === committed?.revision);
-    const awaitingAgain = (pending !== undefined && pending.surfaceId === targetSurface && pending.revision === target) || reAdmittingTarget;
-    if (last && sameSurface && !awaitingAgain && last.revision === target) return Promise.resolve(last);
-    if (last && sameSurface && target !== undefined && target < last.revision) {
-      return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
-    }
-    return new Promise(resolve => { this.waiters.push({ surfaceId: targetSurface, revision: target, assigned: committed !== undefined && target === committed.revision, resolve }); });
+  /** The revision being admitted, if any. */
+  get running(): ViewIdentity | undefined { return this.admission; }
+
+  /** How `identity` ended when it was the latest to end. */
+  outcomeOf(identity: ViewIdentity): SettledOutcome | undefined {
+    return sameIdentity(this.last, identity) ? this.last!.outcome : undefined;
   }
 
-  /** Atomically claim the armed revision, and record a pending one as `last`, before emitting preceding events. */
-  claim(outcome: SettledOutcome): { readonly detail: SettledDetail; readonly repeated: boolean } | undefined {
-    const { pending } = this;
-    const identity = pending ?? this.readmitted;
-    if (!identity) return undefined;
-    this.pending = undefined;
-    this.readmitted = undefined;
-    const detail: SettledDetail = { surfaceId: identity.surfaceId, revision: identity.revision, outcome };
-    if (pending) this.last = detail;
-    return { detail, repeated: !pending };
-  }
-
-  /** Resolve matching waiters for a claimed settlement and emit `lr-gen-settled`, unless the revision had settled before. */
-  finish(claimed: ReturnType<RevisionSettlement['claim']>, emit: (detail: SettledDetail) => void): void {
-    if (!claimed) return;
-    const { detail, repeated } = claimed;
-    for (const waiter of this.waiters.splice(0)) {
-      if (waiter.surfaceId !== undefined && waiter.surfaceId !== detail.surfaceId) {
-        this.waiters.push(waiter);
-        continue;
+  /** `document` is the one a call without a revision asks about. `unadmitted`: that document or another input of its admission still waits for an update. */
+  whenSettled(document: ViewIdentity | undefined, unadmitted: boolean, revision?: number): Promise<SettledDetail> {
+    const surfaceId = document?.surfaceId;
+    const target = revision ?? document?.revision;
+    const assigned = document !== undefined && target === document.revision;
+    if (document && surfaceId !== undefined && target !== undefined) {
+      const wanted = { surfaceId, revision: target };
+      if (!(assigned && unadmitted) && !sameIdentity(this.admission, wanted)) {
+        const ended = [this.last, this.highest].find(detail => sameIdentity(detail, wanted));
+        if (ended) return Promise.resolve(ended);
+        if (!assigned && target < this.floor(document)) return Promise.resolve({ ...wanted, outcome: 'superseded' });
       }
-      if (waiter.revision === undefined || waiter.revision === detail.revision) waiter.resolve(detail);
-      else if (waiter.revision < detail.revision) {
-        waiter.resolve({ surfaceId: detail.surfaceId, revision: waiter.revision, outcome: 'superseded' });
-      } else this.waiters.push(waiter);
     }
-    if (!repeated) emit(detail);
+    return new Promise(resolve => { this.waiters.push({ surfaceId, revision: target, assigned, resolve }); });
   }
 
-  /** Answer waiters whose document was replaced by `document` before its admission, which no settlement will name. */
-  release(document: ViewIdentity | undefined): void {
+  /**
+   * `document` is now the assigned one and `shown` the one to admit (none during a preview): ends the
+   * admission of another revision, and answers waiters whose revision can no longer be admitted.
+   */
+  assign(document: ViewIdentity | undefined, shown: ViewIdentity | undefined): readonly SettledDetail[] {
+    const ended = this.admission && !sameIdentity(this.admission, shown) ? this.settle('superseded') : [];
+    this.answer(waiter => {
+      const { surfaceId = document?.surfaceId, revision } = waiter;
+      if (surfaceId === undefined || revision === undefined) return undefined;
+      const skipped = waiter.assigned
+        ? !sameIdentity(shown, { surfaceId, revision })
+        : document?.surfaceId === surfaceId && revision !== document.revision && revision < this.floor(document);
+      return skipped ? { surfaceId, revision, outcome: 'superseded' } : undefined;
+    });
+    return ended;
+  }
+
+  /** Revisions below this one, other than `document` itself, were skipped. */
+  private floor(document: ViewIdentity): number {
+    return this.highest?.surfaceId === document.surfaceId ? Math.max(this.highest.revision, document.revision) : document.revision;
+  }
+
+  /** Admit `identity`; without `announced`, only an outcome that differs from its recorded one is an event. */
+  begin(identity: ViewIdentity, announced: boolean): void {
+    this.admission = {
+      surfaceId: identity.surfaceId,
+      revision: identity.revision,
+      announced: announced || (sameIdentity(this.admission, identity) && this.admission!.announced),
+    };
+  }
+
+  /** End the running admission, if any; returns the details to announce. */
+  settle(outcome: SettledOutcome): readonly SettledDetail[] {
+    const { admission } = this;
+    if (!admission) return [];
+    this.admission = undefined;
+    const detail: SettledDetail = { surfaceId: admission.surfaceId, revision: admission.revision, outcome };
+    // Ending a repeated admission early leaves the recorded outcome of the revision as it is.
+    const recorded = admission.announced || ((outcome === 'ready' || outcome === 'error') && this.outcomeOf(admission) !== outcome);
+    if (recorded) {
+      this.last = detail;
+      if (this.highest?.surfaceId !== detail.surfaceId || this.highest.revision <= detail.revision) this.highest = detail;
+    }
+    this.answer(({ surfaceId, revision }) =>
+      (surfaceId ?? detail.surfaceId) === detail.surfaceId && (revision === detail.revision || (revision === undefined && outcome !== 'superseded')) ? detail : undefined);
+    return recorded ? [detail] : [];
+  }
+
+  /** Resolve the waiters `detailFor` has an answer for and keep the others. */
+  private answer(detailFor: (waiter: SettleWaiter) => SettledDetail | undefined): void {
     for (const waiter of this.waiters.splice(0)) {
-      const { surfaceId, revision, assigned } = waiter;
-      if (!assigned || surfaceId === undefined || revision === undefined || (document?.surfaceId === surfaceId && document.revision >= revision)) this.waiters.push(waiter);
-      else waiter.resolve({ surfaceId, revision, outcome: 'superseded' });
+      const detail = detailFor(waiter);
+      if (detail) waiter.resolve(detail);
+      else this.waiters.push(waiter);
     }
-  }
-
-  settle(outcome: SettledOutcome, emit: (detail: SettledDetail) => void): void {
-    this.finish(this.claim(outcome), emit);
   }
 }
 
@@ -376,8 +402,9 @@ export function staticDefinitionsIn(root: LyraGenNode, definitionOf: (node: Lyra
 /** Build the exported snapshot tree from a committed preparation root, omitting hidden, isolated and failed nodes. */
 export function convertExportTree(prepared: PreparedNode, failedNodes: ReadonlyMap<string, LyraGenNode>): LyraGenNode | undefined {
   const { record } = prepared;
-  // A failed node shows its fallback, not its props, so it is omitted like an isolated one.
-  if (record.hidden || record.node.type === LYRA_GEN_ISOLATED_TYPE || failedNodes.has(record.node.id)) return undefined;
+  // A failed node shows its fallback, not its props, so it is omitted like an isolated one. One that
+  // still loads stays: an export asked for early is complete.
+  if (record.hidden || (!record.ready && prepared.loading.status === 'error') || record.node.type === LYRA_GEN_ISOLATED_TYPE || failedNodes.has(record.node.id)) return undefined;
   const children = prepared.children.map(child => convertExportTree(child, failedNodes)).filter((child): child is LyraGenNode => child !== undefined);
   const props = record.preparedInputs?.values ?? record.node.props;
   return {

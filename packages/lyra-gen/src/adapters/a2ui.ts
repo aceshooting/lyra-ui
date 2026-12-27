@@ -3,6 +3,7 @@ import type { A2uiDataValue } from './a2ui-state.js';
 export type { A2uiDataValue, A2uiDataObject } from './a2ui-state.js';
 import { a2uiAllowedSlotsForRole, a2uiModelProperties, a2uiModelRequired } from './a2ui-v1-names.js';
 import { firstMessage, pointerSegment, safeKey } from '../json-admission.js';
+import { registerBinding } from '../references.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from '../types.js';
 
@@ -188,6 +189,17 @@ function outcome<T>(work: () => T): LyraGenResult<T> {
 function checked(value: unknown, schema: LyraGenSchema, limits: LyraGenLimits, path: string): void {
   const result = validateSchema(value, schema, limits);
   if (!result.ok) fail('a2ui-schema', firstMessage(result.diagnostics, 'Schema validation failed.'), path);
+}
+/** Refuse a view in which two inputs write the same data, as the view validation does; the protocol itself allows it. */
+function requireSingleOwners(root: LyraGenNode): void {
+  const owned = new Set<string>(); const ancestors = new Set<string>();
+  const visit = (node: LyraGenNode, path: string): void => {
+    for (const [property, bound] of Object.entries(node.bindings ?? {})) {
+      if (!registerBinding(owned, ancestors, bound)) fail('identity.binding', 'State paths must have exactly one nonoverlapping owner.', `${path}/bindings/${pointerSegment(property)}`);
+    }
+    node.children?.forEach((child, index) => visit(child, `${path}/children/${index}`));
+  };
+  visit(root, '/root');
 }
 function textValue(value: A2uiDataValue): string {
   return value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -557,6 +569,7 @@ export class A2uiProcessor {
       if (!VIEW_IDENTITY.test(surface.surfaceId)) fail('a2ui-surface-id', 'A view needs a surface ID of 1 to 128 letters, digits, "_", ".", ":" or "-" that starts with a letter or digit.', '/surfaceId');
       const convert = (node: A2uiResolvedNode): LyraGenNode => catalog['components'][node['component']]!.toNode(node, node.children.map(convert));
       const view: LyraGenView = { version: '1', catalog: catalog.viewCatalog, surfaceId: surface['surfaceId'], revision: surface.revision, root: convert(resolved.root) };
+      requireSingleOwners(view.root);
       return { view, diagnostics: resolved.diagnostics };
     });
     return result.ok ? { ok: true, value: result.value.view, diagnostics: result.value.diagnostics } : result;

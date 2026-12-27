@@ -35,7 +35,8 @@ version-specific Lyra identity. It does not rename the basic catalog or pretend
 that every basic component has an equivalent. Dynamic property bindings, child
 lists and event actions use the stable wire shapes. Only bindings declared by the
 reviewed view catalog become writable. The exported schema contains no executable
-callbacks. Pass the `toView` result through the ordinary view catalog validator
+callbacks. `toView()` refuses a surface in which two inputs write the same path (`identity.binding`),
+since every state path of a view has one owner. Pass its result through the ordinary view catalog validator
 before rendering; that layer enforces child composition, action authorization,
 URL sinks and accessible names.
 

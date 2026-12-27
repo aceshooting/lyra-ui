@@ -493,7 +493,8 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
         forgetLiveRefusals: () => {},
         retryFailedQueries: () => {},
         definitionOf: node => initialCatalog.components[node.type]!,
-        settleSuperseded: () => {},
+        announceSettled: () => {},
+        stillAdmitting: () => true,
         emitWarning: () => {},
         rejectView: diagnostics => { host.invalid = true; rejected.push(diagnostics); },
         rejected,
@@ -670,6 +671,10 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
     const plainRec: RenderedNode = { node: plainNode, definition: initialCatalog.components['text']!, element: document.createElement('p'), ready: true, defaults: new Map(), assigned: new Set() };
     const prepared: PreparedNode = { record: plainRec, next: plainRec, loading: { status: 'ready', generation: 1 }, fresh: false, children: [], canAssemble: false };
     expect(convertExportTree(prepared, new Map())).to.deep.equal({ id: 'p', type: 'text' });
+    for (const status of ['error', 'loading'] as const) {
+      const unready: PreparedNode = { ...prepared, record: { ...plainRec, ready: false }, loading: { status, generation: 1 } };
+      expect(convertExportTree(unready, new Map())?.id, status).to.equal(status === 'error' ? undefined : 'p');
+    }
     expect(liveNodeTextOf(plainRec)).to.equal('');
 
     // assignProperties handles record.prepared === undefined.
@@ -731,7 +736,7 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
       settlement: new RevisionSettlement(), readinessTask: undefined, readinessErrorGeneration: undefined,
       emittedReady: undefined, readyView: undefined,
       definitionOf: () => altTextDef, stopReadiness: () => {}, setReadiness: () => {},
-      settle: () => {}, emitReady: () => {}, emitSettled: () => {}, report: () => {}, requestUpdate: () => {},
+      settle: () => {}, emitReady: () => {}, announceSettled: () => {}, report: () => {}, requestUpdate: () => {},
     };
     evaluateReadiness(readinessHost);
   });

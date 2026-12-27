@@ -46,7 +46,18 @@ whose child property write or adapter throws ends in error state and is not retr
 its inputs (document, catalog, state, live data, query results, limits, functions or locale)
 changes. Previous query runs are aborted as soon as the view becomes empty or is rejected.
 To await or time a revision whatever its outcome, listen for `lr-gen-settled` or call
-`whenSettled(revision?)`; they report `ready`, `error`, `interrupted` or `superseded`.
+`whenSettled(revision?)`; they report `ready`, `error`, `interrupted` or `superseded`. A revision that
+another document replaces before it rendered is `superseded` at once, also when it was never admitted.
+An equal document that replaces a ready one answers `whenSettled()` with `ready` and fires nothing;
+other content under a revision that was ready is an `error`, with its event.
+A `partial` that covers a document which has not rendered replaces it in the same way, and removing the
+element before an equal copy of a ready document rendered keeps `ready`.
+`whenSettled()` without a document waits for the next revision that is not itself replaced.
+
+The view creates the elements of a catalog with `document.createElement()`, so their tags, and those
+a role's `load()` defines, belong to the page's global custom element registry. That also holds for a
+view that itself lives in a scoped registry: a tag that only the scope defines stays an element
+without behavior. Define such components globally, or give them another tag there.
 
 An accepted view starts loading the component modules of all its roles at once, including those of
 nested nodes and `repeat` templates, and shows each component as its module arrives.

@@ -518,7 +518,7 @@ export interface GenViewReadinessHost {
   setReadiness(status: 'empty' | 'loading' | 'ready' | 'error' | 'interrupted'): void;
   settle(outcome: SettledDetail['outcome']): void;
   emitReady(detail: ReadinessReadyDetail): void;
-  emitSettled(detail: SettledDetail): void;
+  announceSettled(details: readonly SettledDetail[]): void;
   report(key: keyof typeof LYRA_GEN_STRINGS, code: string): void;
   requestUpdate(): void;
 }
@@ -600,11 +600,11 @@ export function evaluateReadiness(host: GenViewReadinessHost): void {
       : { surfaceId: accepted.surfaceId, revision: accepted.revision };
     host.emittedReady = detail;
     host.readyView = accepted;
-    // Claim ready settlement before emitting lr-gen-ready so a reentrant disconnect or reparent
-    // inside that listener cannot retroactively turn this ready revision into 'interrupted'.
-    const settledDetail = host.settlement.claim('ready');
+    // The revision settles before lr-gen-ready, so a listener that replaces the document or removes
+    // the element can no longer change its outcome.
+    const ended = host.settlement.settle('ready');
     host.emitReady(detail);
-    host.settlement.finish(settledDetail, entry => host.emitSettled(entry));
+    host.announceSettled(ended);
   }).catch(() => {
     if (!current()) return;
     host.readinessErrorGeneration = generation;

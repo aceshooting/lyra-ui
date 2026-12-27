@@ -29,3 +29,8 @@
 - `DashboardStore` saves a draft as it was at the call, also when the host changes the object while the save runs.
 - A line of exactly `maxLineLength` is accepted when its CRLF ending arrives in two pieces.
 - A2UI: a component that takes its accessible name from an ancestor is accepted while that name is a data binding without a value yet.
+- `<lr-gen-view>`: `whenSettled()` always agrees with `lr-gen-settled`. A replacement that never got its first update resolves `interrupted` when the element is removed, a skipped revision resolves `superseded` at once instead of waiting for the next one to load, a document that a newer `partial` covers before the first frame resolves `superseded` instead of staying pending, removing the element after an equal copy of a ready document was assigned keeps `ready`, a call during a repeated admission waits for its outcome, and after new content under a ready revision was refused it reports `error`, which now also fires the event.
+- `<lr-gen-view>`: a document or other input that an `lr-gen-error` or `lr-gen-settled` listener assigns is shown. It was lost when the event came during an update.
+- `exportDisplayedView()` leaves out a component that failed to load, since the reader sees its notice and not its content.
+- With `recovery: 'isolate'`, a replaced component counts for its own role only: removing the last valid child of a required role is refused again.
+- A2UI v0.9.1: `toView()` refuses a surface whose inputs write the same data path with `identity.binding`. It returned a view that no `<lr-gen-view>` accepts.

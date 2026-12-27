@@ -20,6 +20,7 @@ import {
   viewIdentity,
   type LoadState,
   type RevisionSettlement,
+  type SettledDetail,
 } from './gen-view-helpers.js';
 import type {
   JsonValue,
@@ -74,7 +75,9 @@ export interface GenViewAdmissionHost {
   forgetLiveRefusals(): void;
   retryFailedQueries(): void;
   definitionOf(node: LyraGenNode): LyraGenComponent;
-  settleSuperseded(): void;
+  announceSettled(details: readonly SettledDetail[]): void;
+  /** Whether the element is still connected and its inputs are those this update read. */
+  stillAdmitting(): boolean;
   emitWarning(diagnostics: readonly LyraGenDiagnostic[], isolated: readonly string[]): void;
   rejectView(diagnostics: readonly LyraGenDiagnostic[]): void;
 }
@@ -179,8 +182,27 @@ function validateSurfaceState(
   return undefined;
 }
 
-/** Validate and accept the current view source or binding state, or clear or reject it. */
-export function admitViewTransition(host: GenViewAdmissionHost, changed: PropertyValues): void {
+function validateSource(host: GenViewAdmissionHost, source: LyraGenView, catalog: LyraGenCatalog): ReturnType<typeof validateView> {
+  const validation = { limits: host.resolvedLimits, recovery: host.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
+  return host.legacy
+    ? validateView(source, catalog, { ...validation, legacy: true, normalize: true })
+    : validateCanonicalView(source, catalog, validation);
+}
+
+/** Whether the assigned document has the content of the committed view, under the same surface and revision. */
+export function repeatsCommitted(host: GenViewAdmissionHost): boolean {
+  const { committed, viewSource, catalog } = host;
+  if (!committed || !viewSource || !isUsableCatalog(catalog)) return false;
+  const result = validateSource(host, viewSource, catalog);
+  return result.ok && result.value.surfaceId === committed.view.surfaceId && result.value.revision === committed.view.revision
+    && !conflictsWithRevision(committed.view, result.value);
+}
+
+/**
+ * Validate and accept the current view source or binding state, or clear or reject it. Returns `false`
+ * without doing so when a listener of a replaced revision changed the inputs or removed the element.
+ */
+export function admitViewTransition(host: GenViewAdmissionHost, changed: PropertyValues): boolean {
   const reAdmitState = (changed.has('bindingState') || changed.has('controlled'))
     && (!host.accepted || host.invalid || host.acceptedSource !== host.viewSource)
     && Boolean(host.viewSource);
@@ -190,25 +212,17 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
 
   if (fullAdmission || stateAdmission) {
     const document = host.previewing ? undefined : viewIdentity(host.document);
-    if (changed.has('document') || changed.has('partial')) {
-      const pending = host.settlement.pending ?? host.settlement.readmitted;
-      if (pending && !(document && document.surfaceId === pending.surfaceId && document.revision === pending.revision)) {
-        host.settleSuperseded();
-      }
-      if (changed.has('document')) host.settlement.release(viewIdentity(host.document));
-    }
+    const ended = changed.has('document') || changed.has('partial') ? host.settlement.assign(viewIdentity(host.document), document) : [];
     const reAdmittingInput = changed.has('catalog') || changed.has('limits') || changed.has('recovery')
       || changed.has('legacy') || changed.has('bindingState') || changed.has('controlled');
-    if (document && !host.settlement.pending) {
-      const last = host.settlement.last;
-      const sameSettled = last?.surfaceId === document.surfaceId && last.revision === document.revision;
-      const alreadyReady = sameSettled && last?.outcome === 'ready';
-      const alreadySettled = sameSettled && (last?.outcome === 'ready' || last?.outcome === 'error');
-      if (reAdmittingInput || (changed.has('document') && !alreadyReady) || (changed.has('partial') && !alreadySettled)) {
-        host.settlement.pending = { surfaceId: document.surfaceId, revision: document.revision };
-      } else {
-        host.settlement.readmitted = { surfaceId: document.surfaceId, revision: document.revision };
-      }
+    if (document) {
+      const outcome = host.settlement.outcomeOf(document);
+      host.settlement.begin(document, reAdmittingInput || (changed.has('document') && outcome !== 'ready')
+        || (changed.has('partial') && outcome !== 'ready' && outcome !== 'error'));
+    }
+    if (ended.length) {
+      host.announceSettled(ended);
+      if (!host.stillAdmitting()) return false;
     }
   }
 
@@ -232,18 +246,15 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       host.acceptedPreview = false;
       host.invalid = false;
       host.clearReportedCut();
-      return;
+      return true;
     }
     if (!isUsableCatalog(host.catalog)) {
       host.rejectView([{ code: 'view.catalog', path: '', message: 'Active catalog is missing or invalid.', severity: 'error' }]);
-      return;
+      return true;
     }
     const catalog = host.catalog;
-    const validation = { limits: host.resolvedLimits, recovery: host.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
-    const result = host.legacy
-      ? validateView(host.viewSource, catalog, { ...validation, legacy: true, normalize: true })
-      : validateCanonicalView(host.viewSource, catalog, validation);
-    if (!result.ok) { host.rejectView(result.diagnostics); return; }
+    const result = validateSource(host, host.viewSource, catalog);
+    if (!result.ok) { host.rejectView(result.diagnostics); return true; }
     const rendered = host.accepted;
     // Previews never move the committed baseline: state and revision checks always compare against
     // the last committed view, however many previews rendered since.
@@ -253,11 +264,11 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
     host.setPreviewNodes(new Set(preview ? previewNodeIds(host.partial) : []));
     if (!preview && conflictsWithRevision(previous, result.value)) {
       host.rejectView([{ code: 'revision.conflict', path: '/revision', message: 'A view revision cannot move backwards.', severity: 'error' }]);
-      return;
+      return true;
     }
     try {
       const stateInput = snapshotJson(host.bindingState, host.resolvedLimits);
-      if (!stateInput.ok) { host.rejectView(stateInput.diagnostics); return; }
+      if (!stateInput.ok) { host.rejectView(stateInput.diagnostics); return true; }
       const baseState = base?.state;
       const sameSurface = previous !== undefined && baseState !== undefined && previous.surfaceId === result.value.surfaceId;
       const fresh = !sameSurface || changed.has('bindingState') || host.controlled || changed.has('catalog');
@@ -267,7 +278,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       else if (preview || result.value.revision <= previous.revision) state = baseState;
       else {
         const reconciled = reconcileSurfaceState(baseState, previous, result.value);
-        if (!reconciled.ok) { host.rejectView(reconciled.diagnostics); return; }
+        if (!reconciled.ok) { host.rejectView(reconciled.diagnostics); return true; }
         state = reconciled.value;
       }
       if (rendered?.surfaceId !== result.value.surfaceId) host.nodes.clear();
@@ -305,7 +316,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
     host.cancelConfirmations();
     host.clearFailedNodes(readsStateOrItem);
     const supplied = snapshotJson(host.bindingState, host.resolvedLimits);
-    if (!supplied.ok) { host.rejectView(supplied.diagnostics); return; }
+    if (!supplied.ok) { host.rejectView(supplied.diagnostics); return true; }
     try {
       const nextState = createSurfaceState(host.accepted, supplied.value, host.resolvedLimits);
       host.localState = nextState;
@@ -318,6 +329,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       host.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]);
     }
   }
+  return true;
 }
 
 /**

@@ -14,6 +14,7 @@ const record = (element: LyraGenViewElement): LyraGenSettled[] => {
   element.addEventListener('lr-gen-settled', event => seen.push((event as CustomEvent<LyraGenSettled>).detail));
   return seen;
 };
+const named = (seen: readonly LyraGenSettled[]): string[] => seen.map(({ surfaceId, revision, outcome }) => `${surfaceId}:${revision}:${outcome}`);
 
 describe('lr-gen-view revision settlement', () => {
   it('fires lr-gen-settled ready after lr-gen-ready and resolves whenSettled for a rendered revision', async () => {
@@ -269,5 +270,210 @@ describe('lr-gen-view revision settlement', () => {
     element.remove();
     expect(await interrupted).to.equal('interrupted');
     release();
+  });
+
+  type Ending = `${string}:${number}:${LyraGenSettledOutcome}` | 'pending';
+  /** What becomes of a waiter from before the step (`early`) and of one taken after it (`late`), and the events. */
+  interface Transition {
+    readonly name: string;
+    readonly step: (element: LyraGenViewElement) => void;
+    /** For a revision that is still being admitted. */
+    readonly early: Ending;
+    readonly late: Ending;
+    /** For a waiter from between the step and its update, where it differs. */
+    readonly between?: Ending;
+    readonly events: readonly Ending[];
+    /** For one that was ready before, where they differ. */
+    readonly settled?: { readonly late?: Ending; readonly events: readonly Ending[] };
+  }
+  const invalid = (revision: number): LyraGenView => view(revision, { id: 'leaf', type: 'unknown' });
+  const preview = (revision: number): NonNullable<LyraGenViewElement['partial']> => ({ view: view(revision, leaf('preview')), partialNodes: ['preview'], sequence: 1, receivedCodeUnits: 0 });
+  const reconnect = (element: LyraGenViewElement): void => { const parent = element.parentNode!; element.remove(); parent.append(element); };
+  const transitions: readonly Transition[] = [
+    { name: 'an equal document', step: element => { element.document = structuredClone(view(2)); }, early: 'settled:2:ready', late: 'settled:2:ready', events: ['settled:2:ready'], settled: { events: [] } },
+    { name: 'other content under the same revision', step: element => { element.document = view(2, { ...leaf(), text: 'y' }); }, early: 'settled:2:error', late: 'settled:2:error', events: ['settled:2:error'] },
+    { name: 'a higher revision', step: element => { element.document = view(3); }, early: 'settled:2:superseded', late: 'settled:3:ready', events: ['settled:2:superseded', 'settled:3:ready'], settled: { events: ['settled:3:ready'] } },
+    { name: 'a higher revision that is invalid', step: element => { element.document = invalid(3); }, early: 'settled:2:superseded', late: 'settled:3:error', events: ['settled:2:superseded', 'settled:3:error'], settled: { events: ['settled:3:error'] } },
+    { name: 'a lower revision', step: element => { element.document = view(1); }, early: 'settled:2:superseded', late: 'settled:1:error', events: ['settled:2:superseded', 'settled:1:error'], settled: { events: ['settled:1:error'] } },
+    { name: 'another surface', step: element => { element.document = view(0, leaf(), 'other'); }, early: 'settled:2:superseded', late: 'other:0:ready', events: ['settled:2:superseded', 'other:0:ready'], settled: { events: ['other:0:ready'] } },
+    { name: 'no document', step: element => { element.document = undefined; }, early: 'settled:2:superseded', late: 'pending', events: ['settled:2:superseded'], settled: { events: [] } },
+    { name: 'removal', step: element => element.remove(), early: 'settled:2:interrupted', late: 'settled:2:interrupted', events: ['settled:2:interrupted'], settled: { late: 'settled:2:ready', events: [] } },
+    { name: 'removal and reconnection', step: reconnect, early: 'settled:2:interrupted', late: 'settled:2:ready', events: ['settled:2:interrupted', 'settled:2:ready'], settled: { events: [] } },
+    { name: 'an equal document and removal', step: element => { element.document = structuredClone(view(2)); element.remove(); }, early: 'settled:2:interrupted', late: 'settled:2:interrupted', events: ['settled:2:interrupted'], settled: { late: 'settled:2:ready', events: [] } },
+    { name: 'a newer preview', step: element => { element.partial = preview(3); }, early: 'settled:2:superseded', between: 'settled:2:superseded', late: 'pending', events: ['settled:2:superseded'], settled: { events: [] } },
+    { name: 'a newer preview and removal', step: element => { element.partial = preview(3); element.remove(); }, early: 'settled:2:superseded', late: 'pending', events: ['settled:2:superseded'], settled: { events: [] } },
+    { name: 'a preview of the same revision', step: element => { element.partial = preview(2); }, early: 'settled:2:ready', late: 'settled:2:ready', events: ['settled:2:ready'], settled: { events: [] } },
+    { name: 'a newer preview that is cleared again', step: element => { element.partial = preview(3); element.partial = undefined; }, early: 'settled:2:ready', late: 'settled:2:ready', events: ['settled:2:ready'], settled: { events: [] } },
+    { name: 'a higher revision and removal', step: element => { element.document = view(3); element.remove(); }, early: 'settled:2:superseded', late: 'settled:3:interrupted', events: ['settled:2:superseded', 'settled:3:interrupted'], settled: { events: ['settled:3:interrupted'] } },
+    { name: 'another surface and removal', step: element => { element.document = view(0, leaf(), 'other'); element.remove(); }, early: 'settled:2:superseded', late: 'other:0:interrupted', events: ['settled:2:superseded', 'other:0:interrupted'], settled: { events: ['other:0:interrupted'] } },
+    { name: 'removal and then a higher revision', step: element => { element.remove(); element.document = view(3); }, early: 'settled:2:interrupted', late: 'pending', events: ['settled:2:interrupted'], settled: { events: [] } },
+    { name: 'a higher revision, removal and reconnection', step: element => { element.document = view(3); reconnect(element); }, early: 'settled:2:superseded', late: 'settled:3:ready', events: ['settled:2:superseded', 'settled:3:interrupted', 'settled:3:ready'], settled: { events: ['settled:3:interrupted', 'settled:3:ready'] } },
+  ];
+  class Paced extends HTMLElement { static gate: Promise<unknown> = Promise.resolve(); get updateComplete(): Promise<unknown> { return Paced.gate; } }
+
+  for (const running of ['first admitted', 'admitted again', 'ready'] as const) {
+    it(`answers early and late waiters the same way as the event after each change of a revision that is ${running}`, async () => {
+      if (!customElements.get('gen-settled-paced')) customElements.define('gen-settled-paced', Paced);
+      const paced = createCatalog({ id: 'settled', version: '1', components: { leaf: { tag: 'gen-settled-paced', properties: {}, text: true } } });
+      const ending = (promise: Promise<LyraGenSettled>): Promise<Ending> =>
+        // wait-reason: a hanging promise must fail the assertion quickly instead of timing out the test.
+        Promise.race([promise.then(({ surfaceId, revision, outcome }): Ending => `${surfaceId}:${revision}:${outcome}`), new Promise<Ending>(resolve => { setTimeout(resolve, 300, 'pending'); })]);
+      const futures: Promise<Ending>[] = [];
+      for (const { name, step, early, between, late, events, settled } of transitions) {
+        Paced.gate = Promise.resolve();
+        const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${paced} .document=${view(running === 'first admitted' ? 1 : 2)}></lr-gen-view>`);
+        await element.whenSettled();
+        let release = (): void => {};
+        if (running !== 'ready') {
+          Paced.gate = new Promise<void>(resolve => { release = resolve; });
+          element.document = structuredClone(view(2));
+          await element.updateComplete;
+          expect(element.status, name).to.equal('loading');
+        }
+        const seen: string[] = [];
+        element.addEventListener('lr-gen-settled', event => { const { surfaceId, revision, outcome } = (event as CustomEvent<LyraGenSettled>).detail; seen.push(`${surfaceId}:${revision}:${outcome}`); });
+        const before = [element.whenSettled(), element.whenSettled(2)].map(ending);
+        futures.push(ending(element.whenSettled(9)));
+        step(element);
+        const after = [ending(element.whenSettled())];
+        // A second update shows a waiter that comes while the replacement is being admitted.
+        if (element.isConnected) await element.updateComplete;
+        after.push(ending(element.whenSettled()));
+        release();
+        const [expectedLate, expectedEvents] = running === 'first admitted' ? [late, events] : [settled?.late ?? late, settled?.events ?? events];
+        expect(await Promise.all(after), `${name}: late`).to.deep.equal([(running !== 'ready' && between) || expectedLate, expectedLate]);
+        expect(await Promise.all(before), `${name}: early`).to.deep.equal(running === 'ready' ? ['settled:2:ready', 'settled:2:ready'] : [early, early]);
+        expect(seen, `${name}: events`).to.deep.equal(expectedEvents);
+        if (late !== 'pending') expect(await ending(element.whenSettled()), `${name}: afterwards`).to.equal(expectedLate);
+        element.remove();
+      }
+      expect(await Promise.all(futures), 'a later revision').to.deep.equal(transitions.map(() => 'pending'));
+    });
+  }
+
+  it('answers a skipped revision at once and keeps the outcome of a claimed one', async () => {
+    let release!: () => void;
+    const slow = createCatalog({ id: 'settled', version: '1', components: { leaf: { tag: 'span', properties: {}, text: true, load: () => new Promise<void>(resolve => { release = resolve; }) } } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${slow}></lr-gen-view>`);
+    element.document = view(1);
+    const skipped = element.whenSettled();
+    element.document = view(2);
+    const current = element.whenSettled();
+    await element.updateComplete;
+    expect([await outcomeOf(skipped), await outcomeOf(element.whenSettled(1)), element.status]).to.deep.equal(['superseded', 'superseded', 'loading']);
+    const seen = record(element);
+    element.addEventListener('lr-gen-ready', () => { element.document = undefined; element.remove(); }, { once: true });
+    release();
+    expect(await outcomeOf(current)).to.equal('ready');
+    expect(seen.map(({ outcome }) => outcome)).to.deep.equal(['ready']);
+  });
+
+  it('answers a waiter whose document never got its first update before a newer preview or a removal', async () => {
+    for (const remove of [false, true]) {
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
+      const seen = record(element);
+      element.document = view(1);
+      const hidden = element.whenSettled();
+      element.partial = preview(2);
+      if (remove) element.remove();
+      expect(await outcomeOf(hidden), `preview, removed: ${remove}`).to.equal('superseded');
+      expect(seen).to.deep.equal([]);
+      element.remove();
+    }
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(1)}></lr-gen-view>`);
+    await element.whenSettled();
+    const seen = record(element);
+    element.document = structuredClone(view(1));
+    const copied = element.whenSettled();
+    element.remove();
+    expect([await outcomeOf(copied), await outcomeOf(element.whenSettled()), seen]).to.deep.equal(['ready', 'ready', []]);
+    element.partial = preview(2);
+    expect(await outcomeOf(element.whenSettled(1)), 'the ready revision under a preview').to.equal('ready');
+  });
+
+  it('keeps the outcome of a ready revision on removal for equal content only', async () => {
+    const changed = view(1, { ...leaf(), text: 'other' });
+    for (const [assigned, captured, late, events] of [
+      [[changed], 'interrupted', 'interrupted', ['settled:1:interrupted']],
+      [[structuredClone(view(1)), undefined], 'ready', 'ready', []],
+      [[changed, undefined], 'ready', 'ready', []],
+    ] as const) {
+      const original = view(1);
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${original}></lr-gen-view>`);
+      await element.whenSettled();
+      const seen = record(element);
+      element.document = assigned[0];
+      const waiter = element.whenSettled();
+      if (assigned.length > 1) element.document = original;
+      const parent = element.parentNode!;
+      element.remove();
+      expect([await outcomeOf(waiter), await outcomeOf(element.whenSettled()), named(seen)]).to.deep.equal([captured, late, events]);
+      parent.append(element);
+      expect(await outcomeOf(element.whenSettled()), 'after reconnection').to.equal(assigned.length > 1 ? 'ready' : 'error');
+      element.remove();
+    }
+  });
+
+  it('answers a revision that a higher one skipped, also after a lower document', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(5)}></lr-gen-view>`);
+    await element.whenSettled();
+    element.document = view(1);
+    const answers = [element.whenSettled(), element.whenSettled(3), element.whenSettled(5)].map(outcomeOf);
+    expect(await Promise.all(answers)).to.deep.equal(['error', 'superseded', 'ready']);
+    expect(await outcomeOf(element.whenSettled(3))).to.equal('superseded');
+    const next = element.whenSettled(6);
+    element.document = view(6);
+    expect(await outcomeOf(next)).to.equal('ready');
+  });
+
+  it('admits what a listener of a replaced revision assigns under its own revision, and nothing once it removed the element', async () => {
+    for (const removes of [false, true]) {
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(0)}></lr-gen-view>`);
+      await element.whenSettled();
+      const parent = element.parentNode!;
+      let release = (): void => {};
+      Object.defineProperty(element.elementForNode('leaf')!, 'updateComplete', { configurable: true, value: new Promise<void>(resolve => { release = resolve; }) });
+      const seen = record(element);
+      let errors = 0;
+      element.addEventListener('lr-gen-error', () => { errors++; });
+      element.addEventListener('lr-gen-settled', () => { if (removes) element.remove(); else element.document = invalid(3); }, { once: true });
+      element.document = view(1);
+      const first = outcomeOf(element.whenSettled());
+      await element.updateComplete;
+      expect(element.status).to.equal('loading');
+      element.document = view(2);
+      const second = outcomeOf(element.whenSettled());
+      expect([await first, await second]).to.deep.equal(['superseded', removes ? 'interrupted' : 'superseded']);
+      release();
+      if (removes) parent.append(element);
+      expect(await outcomeOf(element.whenSettled())).to.equal(removes ? 'ready' : 'error');
+      expect([named(seen), errors]).to.deep.equal(removes
+        ? [['settled:1:superseded', 'settled:2:interrupted', 'settled:2:ready'], 0]
+        : [['settled:1:superseded', 'settled:2:superseded', 'settled:3:error'], 1]);
+      element.remove();
+    }
+  });
+
+  it('admits a document that a listener assigns while another one is being refused or replaced', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
+    element.addEventListener('lr-gen-error', () => { element.document = view(3); }, { once: true });
+    element.document = invalid(2);
+    await element.updateComplete;
+    expect(await outcomeOf(element.whenSettled(3))).to.equal('ready');
+    expect(element.status).to.equal('ready');
+  });
+
+  it('exports no content behind the fallback of a component that failed to load', async () => {
+    const failing = createCatalog({ id: 'settled', version: '1', components: {
+      stack: { tag: 'div', properties: {}, children: true },
+      leaf: { tag: 'span', properties: {}, text: true },
+      broken: { tag: 'span', properties: {}, text: true, load: () => Promise.reject(new Error('offline')) },
+    } });
+    const broken: LyraGenNode = { id: 'broken', type: 'broken', text: 'never shown' };
+    for (const [root, shown] of [[broken, undefined], [{ id: 'root', type: 'stack', children: [leaf(), broken] }, ['leaf']]] as const) {
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${failing} .document=${view(1, root as LyraGenNode)}></lr-gen-view>`);
+      expect(await outcomeOf(element.whenSettled())).to.equal('error');
+      expect(element.exportDisplayedView()?.root.children?.map(({ id }) => id)).to.deep.equal(shown);
+    }
   });
 });

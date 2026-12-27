@@ -5,6 +5,7 @@ import test from 'node:test';
 import { A2uiProcessor, a2uiClientCapabilities, createA2uiCatalog, exportA2uiCatalog } from './a2ui.js';
 import type { A2uiCatalog, A2uiComponentDefinition, A2uiResolvedNode } from './a2ui.js';
 import { A2UI_CANDIDATE_PROFILE, exportA2uiCandidateCatalog } from './a2ui-candidate.js';
+import { validateView } from '../runtime.js';
 import type { JsonObject, LyraGenCatalog, LyraGenNode, LyraGenResult } from '../types.js';
 
 const owner = { ownerId: 'agent-one' };
@@ -211,6 +212,18 @@ test('exports Lyra-owned stable/candidate catalog identities and never implicitl
   components(p, [{ id: 'root', component: 'stack', children: ['greeting'] }, { id: 'greeting', component: 'text', text: 'Hello' }]);
   const view = accepted(p.toView('main'));
   assert.deepEqual(view.catalog, { id: reviewed.id, version: reviewed.version }); assert.equal(view.root.children?.[0]?.text, 'Hello');
+});
+
+test('a view is refused when two inputs write the same data, or data within each other', () => {
+  const catalog = createA2uiCatalog(reviewed);
+  for (const [other, ok] of [['/shared', false], ['/shared/name', false], ['/own', true]] as const) {
+    const p = new A2uiProcessor({ catalogs: [catalog] });
+    accepted(p.process({ version: 'v0.9.1', createSurface: { surfaceId: 'main', catalogId: catalog.id } }, owner));
+    components(p, [{ id: 'root', component: 'stack', children: ['a', 'b'] }, { id: 'a', component: 'input', value: { path: '/shared' } }, { id: 'b', component: 'input', value: { path: other } }]);
+    const view = p.toView('main');
+    if (ok) assert.deepEqual(validateView(accepted(view), reviewed).diagnostics, []);
+    else assert.deepEqual(view.diagnostics.map(({ code, path }) => [code, path]), [['identity.binding', '/root/children/1/bindings/value']]);
+  }
 });
 
 test('keeps literal action arrays literal instead of evaluating their object members', () => {

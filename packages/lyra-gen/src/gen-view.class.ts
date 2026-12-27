@@ -23,6 +23,7 @@ import { changedQueries, QueryRuns, type LyraGenQueryProvider, type LyraGenQuery
 import { placeChildren, type RenderedNode } from './rendered-node.js';
 import {
   admitViewTransition,
+  repeatsCommitted,
   parseResetPointers,
   resetFormState,
   resetOwnedState,
@@ -303,16 +304,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   get status(): LyraGenViewStatus {
     if (!this.viewSource) return 'empty';
     if (!this.isConnected) return 'interrupted';
-    if (
-      this.viewSource !== this.processedDocument ||
-      this.catalog !== this.processedCatalog ||
-      this.bindingState !== this.processedBindingState ||
-      this.limits !== this.processedLimits ||
-      this.recovery !== this.processedRecovery ||
-      this.legacy !== this.processedLegacy ||
-      this.controlled !== this.processedControlled
-    ) return 'loading';
-    return this.readinessStatus;
+    return this.unadmitted ? 'loading' : this.readinessStatus;
   }
 
   /**
@@ -321,14 +313,20 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * that already ended resolves at once, and a lower one that never rendered resolves `superseded`.
    */
   whenSettled(revision?: number): Promise<LyraGenSettled> {
-    const committed = this.previewing ? undefined : viewIdentity(this.document);
-    return this.settlement.whenSettled(committed, this.hasPendingAdmission(committed), revision);
+    // While detached, only a document assigned since then still waits for its admission.
+    const unadmitted = this.isConnected ? this.unadmitted : this.document !== this.detachedDocument;
+    const document = viewIdentity(this.document);
+    if (!this.previewing) return this.settlement.whenSettled(document, unadmitted, revision);
+    // Under a preview the document only counts while it is being admitted, or for a call that names how it ended.
+    const { running } = this.settlement;
+    const outcome = !running && document && document.revision === revision ? this.settlement.outcomeOf(document) : undefined;
+    return document && outcome ? Promise.resolve({ ...document, outcome }) : this.settlement.whenSettled(running, unadmitted, revision);
   }
 
-  private hasPendingAdmission(committed: ViewIdentity | undefined): boolean {
-    if (!this.isConnected || this.previewing || !committed) return false;
+  /** Whether the shown document or another input of its admission changed since the last update read them. */
+  private get unadmitted(): boolean { return this.viewSource !== this.processedDocument || this.unadmittedInputs; }
+  private get unadmittedInputs(): boolean {
     return (
-      this.viewSource !== this.processedDocument ||
       this.catalog !== this.processedCatalog ||
       this.limits !== this.processedLimits ||
       this.recovery !== this.processedRecovery ||
@@ -339,13 +337,18 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private readonly settlement = new RevisionSettlement();
+  /** The document of the last disconnection, which that disconnection settled. */
+  private detachedDocument?: LyraGenView;
   private readonly containment = new SurfaceEventContainment();
   /** Rendered elements a `visible` condition currently hides. */
   private readonly conditionHidden = new WeakSet<HTMLElement>();
   /** Rendered elements whose `aria-busy="true"` was applied by this view for a partial preview. */
   private readonly partialBusy = new WeakSet<HTMLElement>();
   private settle(outcome: LyraGenSettledOutcome): void {
-    this.settlement.settle(outcome, detail => { this.emit('lr-gen-settled', detail); });
+    this.announceSettled(this.settlement.settle(outcome));
+  }
+  private announceSettled(details: readonly LyraGenSettled[]): void {
+    for (const detail of details) this.emit('lr-gen-settled', detail);
   }
 
   private get previewing(): boolean {
@@ -392,6 +395,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private processedLegacy = false;
   private processedControlled = false;
   private readonly pendingChanges = new Set<PropertyKey>();
+  /** Whether a listener changed the inputs while the last update admitted them, so nothing of it renders. */
+  private admissionDropped = false;
   private limitsCache?: { readonly input?: Partial<LyraGenLimits>; readonly value: Readonly<Required<LyraGenLimits>> };
   private get resolvedLimits(): Readonly<Required<LyraGenLimits>> {
     const cache = this.limitsCache;
@@ -462,10 +467,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, this.viewStyles, this.adoptedViewStyles);
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
     const document = this.previewing ? undefined : viewIdentity(this.document);
-    const last = this.settlement.last;
-    if (document && !this.settlement.pending && !this.invalid && !(last?.outcome === 'ready' && last.surfaceId === document.surfaceId && last.revision === document.revision)) {
-      this.settlement.pending = { surfaceId: document.surfaceId, revision: document.revision };
-    }
+    if (document && !this.settlement.running && !this.invalid && this.settlement.outcomeOf(document) !== 'ready') this.settlement.begin(document, true);
     this.requestUpdate();
   }
 
@@ -476,14 +478,17 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.stopRender();
     this.stopReadiness();
     this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
-    if (!this.settlement.pending && !this.previewing) {
-      const pendingDoc = viewIdentity(this.document);
-      if (pendingDoc && (this.document !== this.processedDocument || this.pendingChanges.size > 0)) {
-        this.settlement.pending = { surfaceId: pendingDoc.surfaceId, revision: pendingDoc.revision };
-      }
-    }
-    this.settle('interrupted');
-    this.settlement.release(viewIdentity(this.document));
+    // A document still waiting for its first update ends here too, after the one it replaces.
+    const document = this.previewing ? undefined : viewIdentity(this.document);
+    const ended = [...this.settlement.assign(viewIdentity(this.document), document)];
+    const { running } = this.settlement;
+    const recorded = document && this.settlement.outcomeOf(document);
+    // A copy of a ready document adds nothing to its outcome, and one that was taken back even less.
+    const kept = recorded !== undefined
+      && (!this.unadmitted || (recorded === 'ready' && !this.unadmittedInputs && repeatsCommitted(this.admissionHost())));
+    if (document && (this.unadmitted || (kept && !running))) this.settlement.begin(document, !kept);
+    ended.push(...this.settlement.settle(kept && !running ? recorded : 'interrupted'));
+    this.detachedDocument = this.document;
     this.cancelConfirmations();
     this.queries.stop();
     this.liveNodeTexts.clear();
@@ -494,6 +499,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.cancelFrame = undefined;
     this.finishFrame?.();
     this.finishFrame = undefined;
+    this.announceSettled(ended);
   }
 
   private stopRender(): void {
@@ -535,6 +541,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     super.willUpdate(changed);
     if (!this.isConnected) {
       for (const key of changed.keys()) this.pendingChanges.add(key);
+      if (changed.has('document') || changed.has('partial')) {
+        const document = viewIdentity(this.document);
+        this.settlement.assign(document, this.previewing ? undefined : document);
+      }
       this.stopRender();
       this.stopReadiness();
       this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
@@ -558,7 +568,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (!liveOnly || this.readinessStatus !== 'ready' || !this.showsAllButLive()) {
       this.setReadiness(this.viewSource ? 'loading' : 'empty');
     }
-    admitViewTransition(this.admissionHost(), effective);
+    this.admissionDropped = !admitViewTransition(this.admissionHost(), effective);
+    if (this.admissionDropped) {
+      // The next update admits the inputs of now, together with what this one had to do.
+      for (const key of effective.keys()) this.pendingChanges.add(key);
+      return;
+    }
     if (effective.has('liveData')) {
       this.live.forgetCopies();
       this.clearFailedNodes(readsLiveOrItem);
@@ -613,9 +628,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       forgetLiveRefusals: () => self.live.forgetRefusals(),
       retryFailedQueries: () => self.queries.retryFailed(),
       definitionOf: node => self.definitionOf(node),
-      settleSuperseded: () => self.settle('superseded'),
+      announceSettled: details => self.announceSettled(details),
       emitWarning: (diagnostics, isolated) => self.emitWarning(diagnostics, isolated),
       rejectView: diagnostics => self.rejectView(diagnostics),
+      stillAdmitting: () => self.isConnected && !self.unadmitted,
     };
   }
 
@@ -660,8 +676,22 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.setReadiness(this.invalid ? 'error' : 'empty');
   }
 
+  /** Lit drops what a listener assigns while `willUpdate()` reports a refused or replaced view, so ask for it again. */
+  private async requestMissedInputs(): Promise<void> {
+    await Promise.resolve();
+    if (!this.isConnected || !this.unadmitted) return;
+    if (this.viewSource !== this.processedDocument) this.requestUpdate(this.previewing ? 'partial' : 'document', this.processedDocument);
+    this.requestUpdate('catalog', this.processedCatalog);
+    this.requestUpdate('bindingState', this.processedBindingState);
+    this.requestUpdate('limits', this.processedLimits);
+    this.requestUpdate('recovery', this.processedRecovery);
+    this.requestUpdate('legacy', this.processedLegacy);
+    this.requestUpdate('controlled', this.processedControlled);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.isConnected && this.unadmitted) void this.requestMissedInputs();
     const direction = this.effectiveDirection;
     const directionChanged = this.lastRenderedDirection !== undefined && this.lastRenderedDirection !== direction;
     this.lastRenderedDirection = direction;
@@ -675,7 +705,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, this.viewStyles, this.adoptedViewStyles);
     }
     const surface = this.renderRoot.querySelector<HTMLElement>('[part="surface"]');
-    if (!surface || !this.isConnected) return;
+    if (!surface || !this.isConnected || this.admissionDropped) return;
     this.containment.attach(surface);
     if (this.invalid || !this.accepted) {
       this.renderEmptyOrErrorSurface(surface);
@@ -954,7 +984,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       setReadiness: status => self.setReadiness(status),
       settle: outcome => self.settle(outcome),
       emitReady: detail => { self.emit('lr-gen-ready', detail); },
-      emitSettled: detail => { self.emit('lr-gen-settled', detail); },
+      announceSettled: details => self.announceSettled(details),
       report: (key, code) => self.report(key, code),
       requestUpdate: () => self.requestUpdate(),
     };
