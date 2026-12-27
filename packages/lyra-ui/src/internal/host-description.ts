@@ -104,7 +104,8 @@ export class HostDescription {
   pending(): Promise<void> | undefined {
     if (!this.missing) this.withdraw();
     if (Bridge || !this.missing) return undefined;
-    if ((this.host as { hasUpdated?: boolean }).hasUpdated) this.assign();
+    // A detached host is not observed, so a list assigned to it could outlive its description.
+    if (this.host.isConnected && (this.host as { hasUpdated?: boolean }).hasUpdated) this.assign();
     const description = [this.host.getAttribute('aria-describedby'), ...(this.host.ariaDescribedByElements ?? [])];
     const { attempted } = this;
     if (!loading && attempted?.length === description.length && description.every((part, index) => part === attempted[index])) return undefined;

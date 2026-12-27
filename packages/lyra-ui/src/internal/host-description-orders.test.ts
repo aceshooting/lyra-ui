@@ -1,5 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import '../components/lr-input.js';
+import '../components/lr-prompt-input.js';
 import { __setHostDescriptionLoaderForTesting } from './host-description.js';
 
 const reflects = Reflect.has(Element.prototype, 'ariaDescribedByElements');
@@ -125,6 +126,28 @@ async function setup(arrives: boolean) {
       expect(own).to.have.length(1);
     } finally { done(); }
   });
+
+  for (const arrives of [true, false]) for (const tag of ['lr-input', 'lr-prompt-input'] as const) {
+    it(`forgets a description that ${tag} had only while it was detached, when the code ${arrives ? 'loads' : 'fails to load'}`, async () => {
+      const { root, settle, done } = await setup(arrives);
+      const turn = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve); });
+      try {
+        const field = document.createElement(tag);
+        root.append(field);
+        await field.updateComplete;
+        const control = tag === 'lr-input' ? field.shadowRoot!.querySelector('input')!
+          : field.shadowRoot!.querySelector('lr-chat-composer')!.shadowRoot!.querySelector('textarea')!;
+        root.remove();
+        field.setAttribute('aria-describedby', 'b');
+        field.requestUpdate();
+        await turn();
+        field.removeAttribute('aria-describedby');
+        document.body.append(root);
+        for (let round = 0; round < 3; round += 1) { settle(); await turn(); }
+        expect(Array.from(control.ariaDescribedByElements ?? [], (el) => el.id), 'before any focus').to.deep.equal([]);
+      } finally { done(); }
+    });
+  }
 
   it('keeps a newer list of the control itself, also after a move', async () => {
     const { root, field, control, own, settle, done } = await setup(false);
