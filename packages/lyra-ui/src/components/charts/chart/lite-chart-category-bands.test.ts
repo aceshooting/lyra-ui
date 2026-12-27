@@ -176,22 +176,16 @@ it('ellipsizes a label wider than the plot and restores it when the chart grows'
   expect(root.querySelectorAll('[part="category-band-label"]').length).to.equal(1);
 });
 
-it('keeps complete emoji when fitting a category-band label without a segmenter', async () => {
-  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!;
+it('keeps complete emoji when fitting a category-band label', async () => {
   const label = '🙂'.repeat(48);
-  Object.defineProperty(Intl, 'Segmenter', { ...descriptor, value: undefined });
-  try {
-    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart style="inline-size:200px"
-      .labels=${['A', 'B']} .datasets=${[{ label: 'Visits', data: [1, 2] }]}
-      .categoryBands=${[{ start: 0, end: 1, label }]}></lr-lite-chart>`);
-    const root = chart.shadowRoot!;
-    const text = () => root.querySelector('[part="category-band-label"]')?.textContent;
-    await waitUntil(() => text()?.endsWith('…') === true);
-    expect(text()).to.match(/^(?:🙂)+…$/u);
-    expect(root.querySelector('[part="category-band"]')?.getAttribute('aria-label')).to.equal(label);
-  } finally {
-    Object.defineProperty(Intl, 'Segmenter', descriptor);
-  }
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart style="inline-size:200px"
+    .labels=${['A', 'B']} .datasets=${[{ label: 'Visits', data: [1, 2] }]}
+    .categoryBands=${[{ start: 0, end: 1, label }]}></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  const text = () => root.querySelector('[part="category-band-label"]')?.textContent;
+  await waitUntil(() => text()?.endsWith('…') === true);
+  expect(text()).to.match(/^(?:🙂)+…$/u);
+  expect(root.querySelector('[part="category-band"]')?.getAttribute('aria-label')).to.equal(label);
 });
 
 it('hides an unpaintable band label while preserving its name and restores it when the plot grows', async () => {

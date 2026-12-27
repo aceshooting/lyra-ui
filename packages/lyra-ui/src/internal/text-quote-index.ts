@@ -194,21 +194,8 @@ interface CaseMappingSegment {
 }
 
 function* caseMappingSegments(value: string, locale?: string): Generator<CaseMappingSegment> {
-  if (typeof Intl.Segmenter === 'function') {
-    for (const { segment, index } of segmenterFor(locale).segment(value)) {
-      yield {
-        text: segment,
-        rawStart: index,
-        rawEnd: index + segment.length,
-      };
-    }
-    return;
-  }
-
-  let rawStart = 0;
-  for (const text of value) {
-    yield { text, rawStart, rawEnd: rawStart + text.length };
-    rawStart += text.length;
+  for (const { segment, index } of segmenterFor(locale).segment(value)) {
+    yield { text: segment, rawStart: index, rawEnd: index + segment.length };
   }
 }
 

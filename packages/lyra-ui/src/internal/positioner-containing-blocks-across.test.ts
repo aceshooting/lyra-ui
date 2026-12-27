@@ -389,26 +389,6 @@ describe('fixed-position containing blocks', () => {
     });
   }
 
-  it('keeps positioning a polyfill-shaped open popover against its containing block', async () => {
-    const { anchor, popup } = await trapFixture('transform: translateY(40px)');
-    const originalSupports = CSS.supports;
-    const originalMatches = Element.prototype.matches;
-    CSS.supports = function (this: typeof CSS, ...args: unknown[]) {
-      if (args.length === 1 && args[0] === 'selector(:popover-open)') return false;
-      return (originalSupports as (...a: unknown[]) => boolean).apply(this, args);
-    } as typeof CSS.supports;
-    Element.prototype.matches = function (this: Element, selector: string) {
-      if (selector === ':popover-open' && this === popup) return true;
-      return originalMatches.call(this, selector);
-    } as typeof Element.prototype.matches;
-    try {
-      await expectUnderAnchor(anchor, popup, 'polyfill-shaped popover');
-    } finally {
-      CSS.supports = originalSupports;
-      Element.prototype.matches = originalMatches;
-    }
-  });
-
   it('positions a fixed-strategy popup directly under its anchor under a filter ancestor', async () => {
     const { anchor, popup } = await filteredAncestorFixture('filter');
     const stop = place(anchor, popup, { placement: 'bottom-start', strategy: 'fixed' });

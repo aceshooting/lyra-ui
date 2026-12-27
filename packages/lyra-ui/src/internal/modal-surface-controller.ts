@@ -2,7 +2,6 @@ import type { NativeModalCarrier } from './native-modal-carrier.js';
 import type { OverlayHandle } from './overlay-manager.js';
 import { isLibraryPromotedAndShowing, promoteToTopLayer, releaseTopLayer } from './top-layer-escape.js';
 import { observeOverlayStack } from './overlay-stack.js';
-import { nativePopoverSupported } from './native-popover.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,
@@ -231,8 +230,7 @@ export class ModalSurfaceController {
       }
       return;
     }
-    // A selector-patching polyfill emulates the popover with z-index and has no real top layer.
-    if (!nativePopoverSupported() || typeof this.host.showPopover !== 'function') return;
+    if (typeof this.host.showPopover !== 'function') return;
     this.previousHostPopover = this.host.getAttribute('popover');
     this.host.setAttribute('popover', 'manual');
     // The popover focusing steps would focus an [autofocus] descendant during showPopover(), even

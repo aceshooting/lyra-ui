@@ -85,12 +85,10 @@ it('refits after the rendered font grows in a fixed-size ring', async () => {
   expect(el.getAttribute('aria-label')).to.equal(name);
 });
 
-it('fits when grapheme segmentation is unavailable and falls back when SVG geometry is unavailable', async () => {
-  const segmentation = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!;
+it('falls back when SVG geometry is unavailable', async () => {
   const geometry = Object.getOwnPropertyDescriptor(SVGGraphicsElement.prototype, 'getBBox')!;
   const name = 'Übertragungsleistung';
   try {
-    Object.defineProperty(Intl, 'Segmenter', { ...segmentation, value: undefined });
     const el = await fixture<LyraGauge>(html`<lr-gauge shape="ring" .label=${name} without-value></lr-gauge>`);
     const caption = el.shadowRoot!.querySelector<SVGTextElement>('[part="label"]')!;
     await waitUntil(() => captionFits(caption));
@@ -100,6 +98,5 @@ it('fits when grapheme segmentation is unavailable and falls back when SVG geome
     expect(shimmed.getAttribute('aria-label')).to.equal(name);
   } finally {
     Object.defineProperty(SVGGraphicsElement.prototype, 'getBBox', geometry);
-    Object.defineProperty(Intl, 'Segmenter', segmentation);
   }
 });

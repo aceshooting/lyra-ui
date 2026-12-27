@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect } from '@open-wc/testing';
 import {
   applyLyraStyleScope,
   applyLyraThemeBootstrapForTesting,
@@ -590,51 +590,6 @@ describe('theme validation, canvas fallback, legacy ownership, and preset bounda
       expect(scope.getAttribute('data-lr-theme')).to.equal('dark');
       applyLyraStyleScope(scope, null);
       expect(scope.getAttribute('data-theme')).to.equal('application');
-    }
-  });
-
-  it('falls back to legacy MediaQueryList addListener/removeListener when addEventListener is absent', async () => {
-    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Legacy media query"></iframe>`);
-    const frameDoc = frame.contentDocument!;
-    const frameWin = frameDoc.defaultView!;
-    const listeners = new Set<(event: MediaQueryListEvent) => void>();
-    let matches = false;
-    let added = 0;
-    let removed = 0;
-    const legacyMedia = {
-      get matches() { return matches; },
-      media: '(prefers-color-scheme: dark)',
-      onchange: null,
-      addListener(listener: ((event: MediaQueryListEvent) => void) | null) {
-        if (listener) {
-          added += 1;
-          listeners.add(listener);
-        }
-      },
-      removeListener(listener: ((event: MediaQueryListEvent) => void) | null) {
-        if (listener) {
-          removed += 1;
-          listeners.delete(listener);
-        }
-      },
-      dispatchEvent() { return true; },
-    } as unknown as MediaQueryList;
-    const originalMatchMedia = frameWin.matchMedia;
-    frameWin.matchMedia = () => legacyMedia;
-    const scope = frameDoc.createElement('section');
-    frameDoc.body.append(scope);
-    try {
-      applyLyraStyleScope(scope, { mode: 'system' });
-      expect(added).to.equal(1);
-      expect(scope.getAttribute('data-lr-theme')).to.equal('light');
-      matches = true;
-      for (const listener of [...listeners]) listener({ matches: true, media: legacyMedia.media } as MediaQueryListEvent);
-      expect(scope.getAttribute('data-lr-theme')).to.equal('dark');
-      applyLyraStyleScope(scope, null);
-      expect(removed).to.equal(1);
-    } finally {
-      applyLyraStyleScope(scope, null);
-      frameWin.matchMedia = originalMatchMedia;
     }
   });
 

@@ -28,14 +28,10 @@ export function sampledPosition(sample: readonly number[], value: number): numbe
   return lo;
 }
 
-/** Keep the cut before the first incomplete grapheme (or code point without Segmenter). */
+/** Keep the cut before the first incomplete grapheme. */
 export function categoryBandLabelPrefix(label: string, end: number, locale: string | undefined): string {
-  if (typeof Intl.Segmenter === 'function') {
-    const cluster = getSegmenter(locale, { granularity: 'grapheme' }).segment(label).containing(end);
-    return label.slice(0, cluster?.index ?? end);
-  }
-  const final = label.charCodeAt(end - 1);
-  return label.slice(0, final >= 0xd800 && final <= 0xdbff ? end - 1 : end);
+  const cluster = getSegmenter(locale, { granularity: 'grapheme' }).segment(label).containing(end);
+  return label.slice(0, cluster?.index ?? end);
 }
 
 /** Clamps a centered label horizontal coordinate inside `[left, right]` given its `width`. */

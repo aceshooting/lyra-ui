@@ -142,26 +142,24 @@ function buildGlassSurfaceRules(
           --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--_lr-dark-on, oklch(from var(--lr-color-danger) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h)) var(--_lr-light-on, oklch(from var(--lr-color-danger) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)) calc(var(--_lr-glass-active) * 100%));
         }
       }
-      @supports (color: color-mix(in srgb, Canvas, CanvasText)) {
-        ${surface} {
-          /* Dark material needs a deeper fill at lower alpha to keep light text readable over bright backdrops.
-             The deepening anchor is the theme surface at 10% toward black, not pure black, so a lifted
-             dark palette lifts the glass with it. The share is capped by the 4.5:1 text contrast over
-             a white backdrop that the stock palettes are qualified for; opacity from 70% keeps the
-             fill's own colour. --lr-theme-surface-glass-dark-share is the public input for that share. */
-          --_lr-glass-dark-fill-weight: clamp(20%, calc(var(--_lr-glass-effective-opacity) * 800% - 460%), 100%);
-          --_lr-glass-fill: var(--_lr-dark-on, ${fill}) var(--_lr-light-on, color-mix(in srgb, ${fill} var(--_lr-glass-dark-fill-weight), color-mix(in srgb, var(--lr-color-surface, var(--_lr-glass-dark-anchor)) clamp(0%, var(--lr-theme-surface-glass-dark-share, 10%), 100%), var(--_lr-glass-dark-anchor))));
-          --_lr-glass-background: color-mix(
+      ${surface} {
+        /* Dark material needs a deeper fill at lower alpha to keep light text readable over bright backdrops.
+           The deepening anchor is the theme surface at 10% toward black, not pure black, so a lifted
+           dark palette lifts the glass with it. The share is capped by the 4.5:1 text contrast over
+           a white backdrop that the stock palettes are qualified for; opacity from 70% keeps the
+           fill's own colour. --lr-theme-surface-glass-dark-share is the public input for that share. */
+        --_lr-glass-dark-fill-weight: clamp(20%, calc(var(--_lr-glass-effective-opacity) * 800% - 460%), 100%);
+        --_lr-glass-fill: var(--_lr-dark-on, ${fill}) var(--_lr-light-on, color-mix(in srgb, ${fill} var(--_lr-glass-dark-fill-weight), color-mix(in srgb, var(--lr-color-surface, var(--_lr-glass-dark-anchor)) clamp(0%, var(--lr-theme-surface-glass-dark-share, 10%), 100%), var(--_lr-glass-dark-anchor))));
+        --_lr-glass-background: color-mix(
+          in srgb,
+          ${restingFill} calc((1 - var(--_lr-surface-enabled, 1) * (1 - var(--_lr-preference-glass-opacity, 0))) * 100%),
+          color-mix(
             in srgb,
-            ${restingFill} calc((1 - var(--_lr-surface-enabled, 1) * (1 - var(--_lr-preference-glass-opacity, 0))) * 100%),
-            color-mix(
-              in srgb,
-              var(--_lr-glass-fill) calc(var(--_lr-glass-effective-opacity) * 100%),
-              transparent
-            )
-          );
-          background: var(--_lr-glass-background, ${restingFill});
-        }
+            var(--_lr-glass-fill) calc(var(--_lr-glass-effective-opacity) * 100%),
+            transparent
+          )
+        );
+        background: var(--_lr-glass-background, ${restingFill});
       }
       ${layer} {
         content: var(--_lr-preference-glass-content, var(--_lr-surface-content, ''));

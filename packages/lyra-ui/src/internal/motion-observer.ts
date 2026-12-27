@@ -72,8 +72,7 @@ function addMedia(view: Window, subscription: Subscription): void {
     if (!query) return;
     const subscribers = new Set<Subscription>();
     const changed = (): void => { for (const item of [...subscribers]) item.refresh(); };
-    if (query.addEventListener) query.addEventListener('change', changed);
-    else query.addListener?.(changed);
+    query.addEventListener?.('change', changed);
     watch = { subscribers, query, changed };
     mediaWatches.set(view, watch);
   }
@@ -85,8 +84,7 @@ function removeMedia(view: Window, subscription: Subscription): void {
   if (!watch) return;
   watch.subscribers.delete(subscription);
   if (watch.subscribers.size) return;
-  if (watch.query.removeEventListener) watch.query.removeEventListener('change', watch.changed);
-  else watch.query.removeListener?.(watch.changed);
+  watch.query.removeEventListener?.('change', watch.changed);
   mediaWatches.delete(view);
 }
 

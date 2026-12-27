@@ -417,7 +417,6 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     `);
     const fast = new LiteChartCanvasFast(el);
     fast.clearThemeCache();
-    fast.clearPathCache();
     expect(typeof fast.hasThemeChanged()).to.equal('boolean');
 
     // Fake canvas with null 2D context returns false cleanly without throwing.

@@ -1,5 +1,4 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { nativePopoverSupported } from './native-popover.js';
 import {
   needsTopLayerEscape,
   hasTopLayerAncestor,
@@ -109,7 +108,6 @@ describe('top-layer style ownership boundaries', () => {
     const popup = doc.createElement('div');
     popup.style.setProperty('visibility', 'collapse', 'important');
     doc.body.append(popup);
-    expect(nativePopoverSupported()).to.equal(true);
     expect(popup.isConnected).to.equal(true);
     expect(typeof popup.showPopover).to.equal('function');
     try {

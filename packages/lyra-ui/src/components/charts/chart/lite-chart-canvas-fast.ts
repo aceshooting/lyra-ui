@@ -561,11 +561,6 @@ export class LiteChartCanvasFast {
     this.#streamStyle = undefined;
   }
 
-  clearPathCache(): void {
-    this.#pathCache.clear();
-    this.#scatterIndex = undefined;
-  }
-
   dispose(): void {
     this.#pathCache.clear();
     this.#scatterIndex = undefined;

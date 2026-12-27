@@ -1,5 +1,4 @@
 import { getActiveNativeModal, getNativeModalMountTarget } from './native-modal-context.js';
-import { nativePopoverSupported } from './native-popover.js';
 import { createElementFor, scopeOf } from './definition-registry.js';
 import { tag } from './prefix.js';
 import {
@@ -56,7 +55,7 @@ export function getToastRegion<T extends ToastRegionElement = ToastRegionElement
     }
     region = (scope ? createElementFor(host!, tag('toast')) : ownerDocument.createElement(tag('toast'))) as ToastRegionElement;
     region.placement = placement;
-    if (nativePopoverSupported() && typeof region.showPopover === 'function') region.popover = 'manual';
+    if (typeof region.showPopover === 'function') region.popover = 'manual';
     parent.appendChild(region);
     if (modal) {
       // A native modal leaves body content platform-inert, so this region lives inside it.

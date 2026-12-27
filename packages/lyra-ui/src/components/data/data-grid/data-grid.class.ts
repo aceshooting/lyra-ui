@@ -1338,11 +1338,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     await this.serverLoader.reload();
   }
 
-  /** @internal */
-  protected loadServerData(owner: Window): Promise<void> {
-    return this.serverLoader.load(owner);
-  }
-
   /** Restores column declaration order, widths, visibility, and pinning. */
   resetColumns(): void {
     this.columnOrder = [];

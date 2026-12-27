@@ -1,6 +1,5 @@
 import { assignedSlotOf } from './composed-tree.js';
 import { isElementNode, isHtmlElement, isShadowRootNode } from './dom-guards.js';
-import { nativePopoverSupported } from './native-popover.js';
 import { parentNodeOf } from './safe-dom-read.js';
 
 /**
@@ -91,16 +90,12 @@ export function establishesFixedContainingBlock(element: Element): boolean {
 }
 
 /** Mirrors `@floating-ui/utils/dom`'s own unexported `isTopLayer()`: a native top-layer element
- *  (an open popover, or a `<dialog>` shown modally) has no containing-block ancestor of its own.
- *  `:popover-open` is trusted only where the native Popover API exists: a selector-patching
- *  polyfill answers it for a z-index emulation that still resolves against its containing block. */
+ *  (an open popover, or a `<dialog>` shown modally) has no containing-block ancestor of its own. */
 export function isNativeTopLayerElement(element: Element): boolean {
-  if (nativePopoverSupported()) {
-    try {
-      if (element.matches(':popover-open')) return true;
-    } catch {
-      // Older engines may not support the :popover-open pseudo-class; fall through to :modal.
-    }
+  try {
+    if (element.matches(':popover-open')) return true;
+  } catch {
+    // A DOM emulator may not know the :popover-open pseudo-class; fall through to :modal.
   }
   try {
     return element.matches(':modal');

@@ -79,10 +79,6 @@ function truncateGraphemes(
   limit: number,
   locale: string
 ): { snippet: string; truncated: boolean } {
-  // A code-point fallback would split combining and ZWJ graphemes. Keep the complete label on
-  // legacy engines instead of manufacturing a broken close-name context.
-  if (typeof Intl.Segmenter !== 'function')
-    return { snippet: value, truncated: false };
   let segmenter: Intl.Segmenter;
   try {
     segmenter = getSegmenter(locale, { granularity: 'grapheme' });

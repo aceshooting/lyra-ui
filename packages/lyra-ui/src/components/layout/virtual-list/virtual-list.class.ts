@@ -16,7 +16,6 @@ export { VIRTUAL_LIST_ROW_ATTRIBUTE, VIRTUAL_LIST_STICKY_ATTRIBUTE } from './vir
 /** Largest accepted overscan on either side of the visible range. */
 export const MAX_OVERSCAN_ROWS = 100;
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { nativePopoverSupported } from '../../../internal/native-popover.js';
 import { clampIndex, finiteAdd, finiteCount, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
@@ -526,7 +525,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   @state() private stickyHeight = 0;
   @state() private stickyOffset = 0;
-  @state() private noTopLayer = false;
 
   #stickyResizeObserver?: ResizeObserver;
   readonly #scrollFrame = new OwnedFrame(this);
@@ -1028,11 +1026,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     super.firstUpdated(changed);
     this.#viewport.attach();
     if (this.isConnected) this.#firstJump?.();
-    if (!nativePopoverSupported()) {
-      queueMicrotask(() => {
-        if (this.isConnected) this.noTopLayer = true;
-      });
-    }
   }
 
   private contentRefreshPending = false;
@@ -1048,7 +1041,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.seedFirstRenderState(this.#releaseRowProjection);
     }
     this.#isFirstUpdate = !this.hasUpdated;
-    if (this.hasUpdated) this.noTopLayer = !nativePopoverSupported();
     const contentRefresh = this.contentRefreshPending;
     this.contentRefreshPending = false;
     if (contentRefresh) this.#activeIndexFor = undefined;
@@ -1684,7 +1676,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const description = group && this.#groups.groupLabel(group);
     const rowStyle: Record<string, string> = {
       transform: `translateY(${top}px)`,
-      '--_lr-virtual-list-row-offset': `${top}px`,
     };
     if (gridColumns) {
       const column = index % gridColumns;
@@ -1795,7 +1786,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         part="base"
         role=${transparent ? 'presentation' : isRowMode ? 'rowgroup' : 'list'}
         ?data-external-scroll=${isExternallyScrolled}
-        ?data-lr-no-top-layer=${this.noTopLayer}
         tabindex=${transparent || isExternallyScrolled ? nothing : '0'}
         style=${styleMap(stickyInset > 0 ? { 'scroll-padding-block-start': `${stickyInset}px` } : EMPTY_STYLE_MAP)}
         aria-label=${transparent ? nothing : this.getAttribute('aria-label') === '' ? '' : (resolveAccessibleName(this) ?? nothing)}

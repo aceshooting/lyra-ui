@@ -1,6 +1,5 @@
-import { css, unsafeCSS } from 'lit';
+import { css } from 'lit';
 import { themedScrollbar } from '../../../internal/themed-scrollbar.styles.js';
-import { tag } from '../../../internal/prefix.js';
 import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
@@ -121,18 +120,6 @@ export const styles = css`
      [part='group'] below rather than exceeding it, so both share a layer and DOM order decides:
      groups render first, so an active row wins. */
   ${raiseWhileOverlayOpen('[part="row"]', 'var(--lr-layer-content)')}
-  /* Engines without the native Popover API: a row holding an open dropdown stops being a
-     containing block, so its fixed menu lays out against the viewport and the scroller no longer
-     clips it. !important because the row offset is an inline transform, which outranks every
-     normal stylesheet declaration. The row stays a stacking context (position + z-index), so it is
-     raised to the popover layer: the menu now extends past the list, where later page content at a
-     positive z-index would otherwise paint over it and take its clicks. */
-  [part="base"][data-lr-no-top-layer] [part="row"]:has(${unsafeCSS(tag('dropdown'))}[open]) {
-    transform: none !important;
-    will-change: auto;
-    inset-block-start: var(--_lr-virtual-list-row-offset);
-    z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
-  }
   /* Callback content stamped into this shadow root can opt into these generic mark/link hooks. */
   [part="row"] [data-lr-virtual-list-mark] mark {
     background: var(

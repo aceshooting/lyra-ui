@@ -492,9 +492,7 @@ export class LyraGauge extends LyraElement {
         const shorten = (text: string): string => {
           if (fits(text)) return text;
           if (!fits('…')) return '';
-          const segments = typeof Intl.Segmenter === 'function'
-            ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(text), entry => entry.segment)
-            : Array.from(text);
+          const segments = Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(text), entry => entry.segment);
           let shortened = '…';
           // Zero kept segments is the bare ellipsis already measured above.
           let low = 1;

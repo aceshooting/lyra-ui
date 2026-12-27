@@ -134,37 +134,6 @@ describe('theme runtime', () => {
     }
   });
 
-  it('supports legacy MediaQueryList listeners and removes them when leaving auto', () => {
-    const originalMatchMedia = window.matchMedia;
-    const listeners = new Set<(event: MediaQueryListEvent) => void>();
-    const media: MediaQueryList = {
-      matches: false,
-      media: '(prefers-color-scheme: dark)',
-      onchange: null,
-      addEventListener(): void {},
-      removeEventListener(): void {},
-      addListener(listener: (event: MediaQueryListEvent) => void): void {
-        listeners.add(listener);
-      },
-      removeListener(listener: (event: MediaQueryListEvent) => void): void {
-        listeners.delete(listener);
-      },
-      dispatchEvent: () => true,
-    };
-    Object.defineProperties(media, {
-      addEventListener: { configurable: true, value: undefined },
-      removeEventListener: { configurable: true, value: undefined },
-    });
-    window.matchMedia = (() => media) as typeof window.matchMedia;
-    try {
-      setStyleForTest({ mode: 'auto' });
-      expect(listeners.size).to.equal(1);
-      setStyleForTest({ mode: 'dark' });
-      expect(listeners.size).to.equal(0);
-    } finally {
-      window.matchMedia = originalMatchMedia;
-    }
-  });
 
   it('uses mode="unset" for a genuine no-override state', () => {
     setStyleForTest({ mode: 'dark' });

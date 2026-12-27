@@ -1,5 +1,4 @@
 import { topLayerReset } from './top-layer.styles.js';
-import { nativePopoverSupported } from './native-popover.js';
 import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
@@ -14,7 +13,7 @@ import {
  * A `fixed` surface is *trapped* when an ancestor (flat tree, up to the nearest top-layer
  * ancestor) establishes its containing block -- a transform, filter, `contain`, `will-change`,
  * and so on. The ancestor then re-bases its coordinates and any scroller above it clips it, so
- * `fixed` stops meaning "the viewport". Where the native Popover API exists, a trapped surface is
+ * `fixed` stops meaning "the viewport". A trapped surface is
  * shown as a `popover="manual"` element: the browser top layer lays it out against the viewport
  * without moving a single DOM node, so shadow-scoped styles, slots, ARIA relationships and
  * composed event paths are untouched. Clip-only ancestors (`clip-path`, `mask`) re-base nothing
@@ -138,7 +137,7 @@ function removeOwnedAttributes(element: HTMLElement): void {
  *   bridge is released with its popup).
  */
 export function promoteToTopLayer(element: HTMLElement, owner: HTMLElement = element): boolean {
-  if (!nativePopoverSupported() || !element.isConnected) return false;
+  if (!element.isConnected) return false;
   if (element.hasAttribute('popover') && !isLibraryOwned(element)) return false;
   if (typeof element.showPopover !== 'function') return false;
   ensureTopLayerReset(element);

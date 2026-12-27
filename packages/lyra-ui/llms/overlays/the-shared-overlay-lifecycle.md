@@ -106,10 +106,7 @@ transformed while the overlay is open (a hover lift, an animation wrapper) is ha
 promoted instance no longer stacks at `--lr-overlay-stack-index`/`--lr-layer-popover` while open:
 it paints above everything outside the top layer, including toasts. A promoted overlay whose
 trigger scrolls out of its scroller is hidden until the trigger returns. An overlay that is not
-trapped keeps the z-index layering above. Promotion needs the native Popover API; a popover
-polyfill does not count, and without it (Firefox before 125 and Safari before 17, both outside the support window)
-such an ancestor still contains and clips the overlay, except inside `lr-virtual-list` rows (see
-`lr-virtual-list`). Overlays opened inside `lr-pan-zoom` content align with their trigger and render
+trapped keeps the z-index layering above. Overlays opened inside `lr-pan-zoom` content align with their trigger and render
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
 (`lr-command-palette`, `lr-lightbox`, the tool approval/result/select dialogs, a fullscreen
 `lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) still stack with

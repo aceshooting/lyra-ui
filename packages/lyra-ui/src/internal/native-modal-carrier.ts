@@ -4,7 +4,6 @@ import { nextId } from './a11y.js';
 import { OwnedTimeout } from './owned-timer.js';
 import { authoredOverlayInert } from './overlay-manager.js';
 import { composedContains } from './composed-tree.js';
-import { nativePopoverSupported } from './native-popover.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
 import { localNameOf, matchesOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
 
@@ -162,14 +161,12 @@ export class NativeModalCarrier {
     this.inheritedInert = false;
     carrier.inert = true;
     carrier.setAttribute('data-exiting', '');
-    if (nativePopoverSupported()) {
-      carrier.setAttribute('popover', 'manual');
-      try {
-        carrier.showPopover();
-        return;
-      } catch {
-        carrier.removeAttribute('popover');
-      }
+    carrier.setAttribute('popover', 'manual');
+    try {
+      carrier.showPopover();
+      return;
+    } catch {
+      carrier.removeAttribute('popover');
     }
     // Without a popover the surface can be painted below the modal it covered, but it still fades.
     carrier.show();

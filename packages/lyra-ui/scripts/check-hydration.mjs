@@ -1888,57 +1888,6 @@ try {
     );
   }
 
-  if (shouldAssertHydrationTag('lr-virtual-list')) {
-    // The pre-Popover row fallback marker is client-only state: the server never emits it, and a
-    // Popover-capable browser never adds it. Where the native Popover API is absent it must still
-    // reach the DOM after hydration, which primes attribute parts without committing them.
-    const virtualListEntry = entries.find(({ tag }) => tag === 'lr-virtual-list');
-    assert.ok(virtualListEntry, 'lr-virtual-list must be present in the SSR matrix');
-    assert.ok(
-      // Match the attribute on a tag, not the stylesheet selector that names it: the server
-      // output carries the component's <style>, whose fallback rule spells the same token.
-      !/<[a-z][^<>]*\sdata-lr-no-top-layer[\s=>]/iu.test(virtualListEntry.html),
-      'lr-virtual-list server output must not carry the pre-Popover fallback marker'
-    );
-    const readMarker = () =>
-      document
-        .querySelector('[data-fixture-tag="lr-virtual-list"] > *')
-        ?.shadowRoot?.querySelector('[part="base"]')
-        ?.hasAttribute('data-lr-no-top-layer') ?? null;
-    await page.evaluate(
-      () => new Promise((resolveFrame) => requestAnimationFrame(() => resolveFrame(undefined)))
-    );
-    assert.equal(
-      await page.evaluate(readMarker),
-      false,
-      'a Popover-capable browser must keep the fallback marker absent after hydration'
-    );
-    const fallbackPage = await browser.newPage();
-    try {
-      await fallbackPage.addInitScript(() => {
-        const supports = CSS.supports.bind(CSS);
-        CSS.supports = (...args) =>
-          args.length === 1 && args[0] === 'selector(:popover-open)' ? false : supports(...args);
-      });
-      await fallbackPage.goto(`http://127.0.0.1:${address.port}/`, {
-        waitUntil: 'domcontentloaded',
-        timeout: 60_000,
-      });
-      await fallbackPage.waitForFunction(() => globalThis.__lyraHydrationDone === true, undefined, {
-        timeout: 60_000,
-      });
-      await fallbackPage.waitForFunction(readMarker, undefined, { timeout: 10_000 });
-    } catch (error) {
-      throw new Error(
-        'lr-virtual-list must render the pre-Popover fallback marker after hydration where the ' +
-          'native Popover API is absent',
-        { cause: error }
-      );
-    } finally {
-      await fallbackPage.close();
-    }
-  }
-
   const failures = [...outcome.result.updateErrors, ...browserFindings];
   for (const result of outcome.result.components) {
     if (result.probeAttribute !== result.tag)

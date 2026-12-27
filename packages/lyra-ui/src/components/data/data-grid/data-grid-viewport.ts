@@ -1114,30 +1114,6 @@ export class DataGridViewport<Row> {
     };
   }
 
-  get virtualWindow(): {
-    items: DisplayItem<Row>[];
-    allItems: DisplayItem<Row>[];
-    start: number;
-    end: number;
-    virtualized: boolean;
-    totalHeight: number;
-    sizerHeight: number;
-    renderOffset: number;
-  } {
-    const range = this.virtualRange();
-    const allItems = this.model.displayItems;
-    return {
-      items: range.virtualized ? allItems.slice(range.start, range.end) : allItems,
-      allItems,
-      start: range.start,
-      end: range.end,
-      virtualized: range.virtualized,
-      totalHeight: range.totalHeight,
-      sizerHeight: range.sizerHeight,
-      renderOffset: range.renderOffset,
-    };
-  }
-
   /** Reads the authoritative body position after native scrolling or a layout-driven clamp. */
   #syncBodyScrollState(source: unknown = this.scroll.body, allowFastPath = false): void {
     const target = source as

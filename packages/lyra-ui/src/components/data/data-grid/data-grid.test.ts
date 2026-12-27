@@ -691,7 +691,7 @@ it("distributes extreme finite flex values without overflowing the total", async
   expect(element.getState().widths).to.deep.equal({ name: 200, team: 200 });
 });
 
-it("leaves loadServerData inert when the owner realm no longer matches", async () => {
+it("leaves a server load inert when the owner realm no longer matches", async () => {
   const element = await dataGrid(html`
     <lr-data-grid
       label="People"
@@ -702,10 +702,10 @@ it("leaves loadServerData inert when the owner realm no longer matches", async (
   `);
   const before = element.data;
   const internals = element as unknown as {
-    loadServerData(owner: Window): Promise<void>;
+    serverLoader: { load(owner: Window): Promise<void> };
   };
   const foreignWindow = { document } as unknown as Window;
-  await internals.loadServerData(foreignWindow);
+  await internals.serverLoader.load(foreignWindow);
   expect(
     element.data,
     "a mismatched owner window must not apply a response"

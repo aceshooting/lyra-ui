@@ -903,11 +903,7 @@ function attachStyleMode(element: Element, callback: (element: Element) => void)
   if (!group) {
     const query = view.matchMedia(COLOR_SCHEME_QUERY);
     const subscriptions = new Set<StyleModeSubscription>();
-    const modern = typeof query.addEventListener === 'function' && typeof query.removeEventListener === 'function';
-    const detach = (): void => {
-      if (modern) query.removeEventListener('change', listener);
-      else query.removeListener?.(listener);
-    };
+    const detach = (): void => query.removeEventListener?.('change', listener);
     const listener = (): void => {
       for (const subscription of subscriptions) {
         const node = subscription.element.deref();
@@ -921,8 +917,7 @@ function attachStyleMode(element: Element, callback: (element: Element) => void)
     };
     group = { query, subscriptions, detach };
     styleModeGroups.set(view, group);
-    if (modern) query.addEventListener('change', listener);
-    else query.addListener?.(listener);
+    query.addEventListener?.('change', listener);
   }
   const subscription = { element: new WeakRef(element), callback };
   group.subscriptions.add(subscription);

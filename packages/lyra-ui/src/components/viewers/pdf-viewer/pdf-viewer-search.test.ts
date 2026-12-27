@@ -259,33 +259,6 @@ describe("search", () => {
     }
   });
 
-  it("falls back to code-point segmentation when Intl.Segmenter is unavailable (defensive/older engines)", async () => {
-    const el = (await fixture(
-      html`<lr-pdf-viewer></lr-pdf-viewer>`
-    )) as LyraPdfViewer;
-    installFakeLoader(el, fakeDocument(1));
-    const restore = stubFetch();
-    const OriginalSegmenter = Intl.Segmenter;
-    try {
-      el.src = "https://example.test/report.pdf";
-      await waitFor(el, '[part="toolbar"]');
-      Object.defineProperty(Intl, "Segmenter", {
-        configurable: true,
-        value: undefined,
-      });
-      // Same locale-agnostic 'İ' expansion as above, but with no Segmenter constructor at all --
-      // normalizeForSearch() must fall back to plain code-point iteration instead of throwing.
-      const count = await el.search("İ");
-      expect(count).to.equal(0);
-    } finally {
-      Object.defineProperty(Intl, "Segmenter", {
-        configurable: true,
-        value: OriginalSegmenter,
-      });
-      restore();
-    }
-  });
-
   it("falls back to a whole-string refold when a segmenter cannot reconstruct the folded length from its own segments (defensive)", async () => {
     const el = (await fixture(
       html`<lr-pdf-viewer locale="lt"></lr-pdf-viewer>`

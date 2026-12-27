@@ -223,28 +223,6 @@ it('truncates contextual close labels at grapheme boundaries through a localized
   }
 });
 
-it('keeps the whole contextual label when grapheme segmentation is unavailable', async () => {
-  const originalSegmenter = Intl.Segmenter;
-  Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: undefined });
-  const message = `${'x'.repeat(39)}e\u0301y`;
-  try {
-    const el = (await fixture(html`
-      <lr-toast-item
-        duration="0"
-        .strings=${{
-          closeWithContext: 'Dismiss [{snippet}]',
-          closeWithTruncatedContext: 'Wrong truncated template [{snippet}]',
-        }}
-      >${message}</lr-toast-item>
-    `)) as LyraToastItem;
-    const button = el.shadowRoot?.querySelector<HTMLElement>('[part="close-button"]');
-    expect(button?.getAttribute('aria-label')).to.equal(`Dismiss [${message}]`);
-    el.remove();
-  } finally {
-    Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: originalSegmenter });
-  }
-});
-
 it('falls back to the default-locale segmenter when the effective-locale segmenter construction throws', async () => {
   const originalSegmenter = Intl.Segmenter;
   let calls = 0;

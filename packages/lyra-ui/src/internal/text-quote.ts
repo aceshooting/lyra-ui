@@ -221,35 +221,9 @@ function continuesPreviousGrapheme(
 }
 
 function* normalizationClusters(value: string): Generator<NormalizationCluster> {
-  if (typeof Intl.Segmenter === 'function') {
-    for (const { segment, index } of segmenterFor().segment(value)) {
-      yield { text: segment, rawStart: index, rawEnd: index + segment.length };
-    }
-    return;
+  for (const { segment, index } of segmenterFor().segment(value)) {
+    yield { text: segment, rawStart: index, rawEnd: index + segment.length };
   }
-  let cluster = '';
-  let rawStart = 0;
-  let rawEnd = 0;
-  let joinsNext = false;
-  let previousCharacter = '';
-  for (const char of value) {
-    const continuation = cluster !== '' && (
-      MARK_RE.test(char)
-      || char === '\ufe0f'
-      || joinsNext
-      || continuesHangulSyllable(previousCharacter, char)
-    );
-    if (!continuation && cluster) {
-      yield { text: cluster, rawStart, rawEnd };
-      cluster = '';
-      rawStart = rawEnd;
-    }
-    cluster += char;
-    rawEnd += char.length;
-    joinsNext = char === '\u200d';
-    previousCharacter = char;
-  }
-  if (cluster) yield { text: cluster, rawStart, rawEnd };
 }
 
 function normalizeScopeGlobally(scope: TextQuoteScope): TextQuoteScope {

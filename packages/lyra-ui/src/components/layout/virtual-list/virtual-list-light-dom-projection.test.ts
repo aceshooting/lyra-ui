@@ -717,13 +717,10 @@ describe("row overlays and the top layer", () => {
     expect(await resolvedRowStrategy("", true), "a ::part(row) value wins").to.equal("absolute");
   });
 
-  it("keeps the inline row transform and adds the private row offset", async () => {
+  it("keeps the inline row transform", async () => {
     const { el } = await mount();
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="row"]')];
     expect(rows[1]!.style.transform).to.equal("translateY(40px)");
-    expect(rows[1]!.style.getPropertyValue("--_lr-virtual-list-row-offset")).to.equal("40px");
-    const base = el.shadowRoot!.querySelector('[part="base"]')!;
-    expect(base.hasAttribute("data-lr-no-top-layer"), "native Popover engines render no fallback marker").to.equal(false);
   });
 
   it("lets a default-absolute tooltip in the last visible row escape the list", async () => {

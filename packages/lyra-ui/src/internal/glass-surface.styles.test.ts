@@ -93,18 +93,9 @@ describe('glass surface composition', () => {
     expect(getComputedStyle(outer, '::before').backdropFilter).to.equal('none');
   });
 
-  it('omits light-dark() and keeps the resting fill where color-mix() is unsupported', async () => {
-    const host = await fixture<HTMLDivElement>(html`<div></div>`);
-    const shadow = host.attachShadow({ mode: 'open' });
-    const sheet = new CSSStyleSheet();
-    const material = css`${tokens} .surface { min-block-size: 20px; } ${glassSurface('.surface', css`rgb(250 250 250)`)}`.cssText;
+  it('omits light-dark(), which the oldest supported browsers lack', () => {
+    const material = css`${tokens} ${glassSurface('.surface', css`rgb(250 250 250)`)}`.cssText;
     expect(material.includes('light-dark(')).to.equal(false);
-    sheet.replaceSync(material.replaceAll('color-mix(', 'unsupported-fn('));
-    shadow.adoptedStyleSheets = [sheet];
-    const surface = document.createElement('div');
-    surface.className = 'surface';
-    shadow.append(surface);
-    expect(backgroundPixel(surface)).to.deep.equal([250, 250, 250, 255]);
   });
 
   it('filters the decorative layer without capturing fixed descendants', async function () {

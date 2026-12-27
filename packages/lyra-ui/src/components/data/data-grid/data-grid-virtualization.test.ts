@@ -188,7 +188,7 @@ it("resolves sizing and virtualization styles through the adopted owner window",
     const internals = element as unknown as {
       viewport: {
         readonly resolvedRowHeight: number;
-        readonly virtualWindow: { items: unknown[] };
+        virtualRange(): unknown;
       };
       tracks: { estimatedColumnWidth(column: DataGridColumn<Person>, id: string): number };
     };
@@ -196,7 +196,7 @@ it("resolves sizing and virtualization styles through the adopted owner window",
     expect(internals.tracks.estimatedColumnWidth(sizingColumns[0]!, "name")).to.equal(
       112
     );
-    expect(() => internals.viewport.virtualWindow.items.length).to.not.throw();
+    expect(() => internals.viewport.virtualRange()).to.not.throw();
     expect(
       ambientStyleReads,
       "an ownerless grid must not borrow the ambient style realm"

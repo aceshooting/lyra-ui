@@ -397,9 +397,7 @@ describe('segmenter and case-fold defensive fallbacks', () => {
     }
   });
 
-  it('falls back to per-character iteration when Intl.Segmenter is unavailable', () => {
-    const OriginalSegmenter = Intl.Segmenter;
-    Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: undefined });
+  it('resolves expanding, decomposed and split Hangul text by grapheme', () => {
     const root = document.createElement('div');
     root.textContent = 'İ Foo';
     const hangulRoot = document.createElement('div');
@@ -428,7 +426,6 @@ describe('segmenter and case-fold defensive fallbacks', () => {
     } finally {
       root.remove();
       hangulRoot.remove();
-      Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: OriginalSegmenter });
     }
   });
 

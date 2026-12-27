@@ -49,28 +49,22 @@ describe('text quote public boundary contracts', () => {
     } finally { builder.disconnect(); }
   });
 
-  for (const segmenter of ['native', 'fallback'] as const) {
-    it(`collapses whitespace before an expanding grapheme with the ${segmenter} segmenter`, () => {
-      const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!;
-      if (segmenter === 'fallback') Object.defineProperty(Intl, 'Segmenter', { ...descriptor, value: undefined });
-      try {
-        const root = document.createElement('div');
-        const raw = 'Start|\u00a0 \u0344|End';
-        const normalized = 'Start| \u0308\u0301|End';
-        root.textContent = raw;
-        for (const limits of [undefined, { maxCorpusCodeUnits: normalized.length }]) {
-          const scope = scopeFromElement(root, limits);
-          expect(scope.text).to.equal(normalized);
-          expect(scope.truncated).to.equal(false);
-          const range = resolveTextQuote(scope, { quote: normalized });
-          expect(range?.toString()).to.equal(raw);
-          expect(range?.startOffset).to.equal(0);
-          expect(range?.endOffset).to.equal(raw.length);
-          expect(resolveTextQuote(scope, { quote: '\u0308\u0301' })?.toString()).to.equal(' \u0344');
-        }
-      } finally { Object.defineProperty(Intl, 'Segmenter', descriptor); }
-    });
-  }
+  it('collapses whitespace before an expanding grapheme', () => {
+    const root = document.createElement('div');
+    const raw = 'Start|\u00a0 \u0344|End';
+    const normalized = 'Start| \u0308\u0301|End';
+    root.textContent = raw;
+    for (const limits of [undefined, { maxCorpusCodeUnits: normalized.length }]) {
+      const scope = scopeFromElement(root, limits);
+      expect(scope.text).to.equal(normalized);
+      expect(scope.truncated).to.equal(false);
+      const range = resolveTextQuote(scope, { quote: normalized });
+      expect(range?.toString()).to.equal(raw);
+      expect(range?.startOffset).to.equal(0);
+      expect(range?.endOffset).to.equal(raw.length);
+      expect(resolveTextQuote(scope, { quote: '\u0308\u0301' })?.toString()).to.equal(' \u0344');
+    }
+  });
 
   it('applies the query ceiling after NFC expands a combining character', () => {
     const root = document.createElement('div');

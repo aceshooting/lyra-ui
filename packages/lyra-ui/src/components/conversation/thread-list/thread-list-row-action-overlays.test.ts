@@ -640,51 +640,6 @@ describe("row-action overlays escape the virtual viewport", () => {
     await waitUntil(() => !dropdown.open, "a second Escape closes the menu");
   });
 
-  it("falls back to an untransformed row where the native Popover API is absent", async () => {
-    const original = CSS.supports;
-    CSS.supports = function (this: typeof CSS, ...args: unknown[]) {
-      if (args.length === 1 && args[0] === "selector(:popover-open)") return false;
-      return (original as (...a: unknown[]) => boolean).apply(this, args);
-    } as typeof CSS.supports;
-    try {
-      const wrapper = await fixture<HTMLElement>(html`
-        <div>
-          <div style="block-size:100px; inline-size:320px; display:flex; flex-direction:column">
-            <lr-thread-list
-              grouping="none"
-              style="flex:1; min-block-size:0"
-              .threads=${rowThreads}
-              .renderActions=${renderRowActions()}
-            ></lr-thread-list>
-          </div>
-          <div id="later" style="position:relative; z-index:2; block-size:160px; background:white">Later content</div>
-        </div>
-      `);
-      const el = wrapper.querySelector("lr-thread-list") as LyraThreadList;
-      await el.updateComplete;
-      el.threads = [...rowThreads];
-      const base = viewportEl(el);
-      await waitUntil(() => base.hasAttribute("data-lr-no-top-layer"), "the fallback marker is rendered");
-      const { row, popup, items, dropdown } = rowMenu(el, "r0");
-      const rowElement = row.closest('[part="row"]') as HTMLElement;
-      const topBefore = rowElement.getBoundingClientRect().top;
-      await openRowMenu(el, "r0");
-      expect(popup.matches(":popover-open"), "no promotion without the native API").to.equal(false);
-      expect(popup.hasAttribute("popover")).to.equal(false);
-      expect(getComputedStyle(rowElement).transform).to.equal("none");
-      expect(rowElement.getBoundingClientRect().top).to.be.closeTo(topBefore, 0.5);
-      const later = wrapper.querySelector("#later")!.getBoundingClientRect();
-      const last = items[items.length - 1]!.getBoundingClientRect();
-      expect(last.top + last.height / 2).to.be.greaterThan(base.getBoundingClientRect().bottom);
-      expect(last.top, "the menu overlaps the later sibling").to.be.lessThan(later.bottom);
-      for (const item of items) expect(hits(item), `${item.textContent} paints above later content`).to.equal(true);
-      await dropdown.hide({ focusTrigger: false });
-      await waitUntil(() => getComputedStyle(rowElement).transform !== "none", "the row transform returns after close");
-    } finally {
-      CSS.supports = original;
-    }
-  });
-
   it("hides a promoted menu while its trigger is scrolled out of view", async () => {
     const width = await referenceMenuWidth();
     const { el } = await mountList();
