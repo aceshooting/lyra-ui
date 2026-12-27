@@ -52,8 +52,8 @@ export function deferClick(host: ClickHost, owner: Pick<ClickHost, 'hasUpdated' 
     }
     host.removeController(queue);
   };
-  // A failed first update has reported its own error.
+  // A failed first update has reported its own error, and without a render nothing is clicked.
   const ready = owner === host ? host.updateComplete : host.updateComplete.then(() => owner.updateComplete);
-  void ready.then(replay, queue.hostDisconnected);
+  void ready.then(replay, replay);
   return true;
 }

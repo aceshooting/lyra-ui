@@ -170,10 +170,10 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
     else super.blur();
   }
 
-  /** Activates the tab as a click on its rendered button does. */
+  /** Activates the tab as a click on its rendered button does: on a disabled tab nothing happens. */
   override click(): void {
     // The group renders the button, which a click on this element reaches through its slot.
-    if (!deferClick(this, this.owner)) super.click();
+    if (!this.disabled && !deferClick(this, this.owner)) super.click();
   }
 
   /** @internal Owning-group seam for the focused tab's `Delete` shortcut. */

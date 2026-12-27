@@ -3,6 +3,7 @@ import { COMPONENTS, createSample, settled, type SampleComponent } from '../../t
 import type { LyraButton } from '../components/lr-button.js';
 import type { LyraCheckbox } from '../components/lr-checkbox.js';
 import { confirm } from '../components/overlays/dialog/confirm.js';
+import { deferClick } from './deferred-click.js';
 import { ROOT_BARREL_TAGS } from './root-registration-allowlist.js';
 
 /** Opening a file chooser needs a user gesture, and its outcome cannot be observed from the page.
@@ -197,6 +198,52 @@ describe('click() before the first render', () => {
     el.append(tab, Object.assign(document.createElement('lr-tab-panel'), { name: 'b' }));
     tab.click();
     await waitUntil(() => el.active === 'b', 'the new tab is selected');
+  });
+
+  for (const moment of ['before', 'after'] as const) {
+    it(`sends no click event from a disabled lr-tab ${moment} the first render`, async () => {
+      const box = await fixture<HTMLElement>(html`<div></div>`);
+      const el = group(['a', 'b']);
+      const tab = Object.assign(el.querySelectorAll('lr-tab')[1]!, { disabled: true });
+      let clicks = 0;
+      tab.addEventListener('click', () => { clicks += 1; });
+      box.append(el);
+      if (moment === 'before') tab.click();
+      await settled(el as unknown as SampleComponent);
+      if (moment === 'after') tab.click();
+      await settled(el as unknown as SampleComponent);
+      expect([clicks, el.active]).to.deep.equal([0, 'a']);
+    });
+  }
+
+  it('forgets the calls whose render fails, and keeps those made since', async () => {
+    const box = await fixture<HTMLElement>(html`<div><lr-button>Save</lr-button></div>`);
+    const button = box.querySelector<LyraButton>('lr-button')!;
+    await button.updateComplete;
+    const counts = { added: 0, removed: 0, clicks: 0 };
+    const { addController, removeController } = button;
+    button.addController = (controller) => { counts.added += 1; addController.call(button, controller); };
+    button.removeController = (controller) => { counts.removed += 1; removeController.call(button, controller); };
+    button.addEventListener('click', () => { counts.clicks += 1; });
+    const owner = () => {
+      let settle!: { resolve(): void; reject(error: Error): void };
+      const updateComplete = new Promise<boolean>((resolve, reject) => { settle = { resolve: () => resolve(true), reject }; });
+      return { hasUpdated: false, updateComplete, ...settle };
+    };
+    const failing = owner();
+    const next = owner();
+    deferClick(button, failing);
+    button.remove();
+    box.append(button);
+    deferClick(button, next);
+    failing.reject(new Error('not loaded'));
+    await nextFrame();
+    expect(counts).to.deep.equal({ added: 2, removed: 1, clicks: 0 });
+    deferClick(button, next);
+    next.hasUpdated = true;
+    next.resolve();
+    await nextFrame();
+    expect(counts).to.deep.equal({ added: 2, removed: 2, clicks: 2 });
   });
 
   it('submits the form of an lr-button once', async () => {
