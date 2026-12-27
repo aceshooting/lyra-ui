@@ -169,6 +169,22 @@ describe('text entered before hydration', () => {
     expect([control.minLength, control.maxLength, control.title]).to.deep.equal([-1, -1, '']);
   });
 
+  for (const [tag, template] of [
+    ['lr-textarea', html`<form><lr-textarea name="f" value="aa" minlength="1" maxlength="2"></lr-textarea></form>`],
+    ['lr-chat-composer', html`<form><lr-chat-composer name="f" value="aa" minlength="1" maxlength="2"></lr-chat-composer></form>`],
+    ['lr-markdown-editor', html`<form><lr-markdown-editor name="f" value="aa" minlength="1" maxlength="2"></lr-markdown-editor></form>`],
+  ] as [string, Template][]) {
+    it(`${tag} hands changed and removed length limits to its native field`, async () => {
+      for (const [minlength, maxlength] of [[2.9, 8], [undefined, undefined]]) {
+        const form = await upgradeServed(template, () => {}, (page) => {
+          Object.assign(page.querySelector(tag)!, { minlength, maxlength });
+        });
+        const control = native(form, tag);
+        expect([control.minLength, control.maxLength]).to.deep.equal(minlength === undefined ? [-1, -1] : [2, 8]);
+      }
+    });
+  }
+
   it('leaves room for formatting added before hydration', async () => {
     const form = await upgradeServed(
       html`<form><lr-input name="f" value="aa" maxlength="2"></lr-input></form>`,

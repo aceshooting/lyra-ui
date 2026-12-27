@@ -1,5 +1,6 @@
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getPlainDateTimeFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { writeNativeLimit } from '../../../internal/length-constraints.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 
 /** One detached native input per document, so a probe never outlives (or crosses into) the realm
@@ -96,12 +97,6 @@ interface ConstrainedField {
   readonly title: string;
   readonly required: boolean;
   readonly value: string;
-}
-
-/** Mirrors a template binding that omits an absent limit. */
-export function writeNativeLimit(native: HTMLInputElement, name: string, limit: string | number | undefined): void {
-  if (limit == null) native.removeAttribute(name);
-  else native.setAttribute(name, String(limit));
 }
 
 /** Writes the limits that `field` has right now to `native`, which no render may have done yet. An

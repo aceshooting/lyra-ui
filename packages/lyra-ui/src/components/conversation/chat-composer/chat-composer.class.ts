@@ -28,7 +28,7 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './chat-composer.styles.js';
 import { ChipsTrayController } from './chips-tray.js';
@@ -605,6 +605,10 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   protected override updated(changed: PropertyValues): void {
     this.nativeText.rendered(this.textareaEl, this.value);
+    if (this.hydratingServerShadow && this.textareaEl) {
+      writeNativeLimit(this.textareaEl, 'minlength', normalizeLengthLimit(this.minlength));
+      writeNativeLimit(this.textareaEl, 'maxlength', normalizeLengthLimit(this.maxlength));
+    }
     super.updated(changed);
     this.hostDescription.sync();
     this.renderedToolbarInActions = this.toolbarInActions;

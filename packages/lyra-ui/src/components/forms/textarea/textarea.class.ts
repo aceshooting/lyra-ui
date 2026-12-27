@@ -22,7 +22,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import { styles } from './textarea.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
@@ -714,6 +714,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   protected override updated(changed: PropertyValues): void {
     this.nativeText.rendered(this.textareaEl, this.value);
+    if (this.hydratingServerShadow && this.textareaEl) {
+      writeNativeLimit(this.textareaEl, 'minlength', normalizeLengthLimit(this.minlength));
+      writeNativeLimit(this.textareaEl, 'maxlength', normalizeLengthLimit(this.maxlength));
+    }
     super.updated(changed);
     if (changed.has('debounce') && !this.isDebounced()) this.settledDebounce.cancel();
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)

@@ -21,7 +21,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import { labelDisplayConverter, labelPlacementConverter, type LyraLabelDisplay, type LyraLabelPlacement } from '../../../internal/variants.js';
 import type { LyraSelectionDirection, LyraTextWrap } from '../../../internal/shared-unions.js';
 import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
@@ -658,6 +658,10 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   protected override updated(changed: PropertyValues<this>): void {
     this.nativeText.rendered(this.textareaEl, this.value);
+    if (this.hydratingServerShadow && this.textareaEl) {
+      writeNativeLimit(this.textareaEl, 'minlength', normalizeLengthLimit(this.minlength));
+      writeNativeLimit(this.textareaEl, 'maxlength', normalizeLengthLimit(this.maxlength));
+    }
     super.updated(changed);
     // A mode change moves the validation anchor between the source and the mode switch.
     if (changed.has('mode')) this.updateValidity();

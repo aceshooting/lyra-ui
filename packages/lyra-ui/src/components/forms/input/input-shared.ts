@@ -14,7 +14,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthViolations, normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import {
   MatchConstraintController,
   type LyraMatchTarget,
@@ -24,7 +24,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
-import { boundConverter, constrainedProbe, formatNativeBound, formatNativeStep, nativeProbe, readTemporalValue, temporalValueText, writeNativeLimit, writeNativeLimits } from './native-input-probe.js';
+import { boundConverter, constrainedProbe, formatNativeBound, formatNativeStep, nativeProbe, readTemporalValue, temporalValueText, writeNativeLimits } from './native-input-probe.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';

@@ -29,6 +29,13 @@ export function normalizeLengthLimit(limit: unknown): number | undefined {
   return typeof limit === 'number' && Number.isFinite(limit) && limit >= 0 ? finiteCount(limit) : undefined;
 }
 
+/** Mirrors a template binding that omits an absent limit. Hydration keeps the server's attributes,
+ *  so the first update after it writes the limits that changed since. */
+export function writeNativeLimit(native: Element, name: string, limit: string | number | undefined): void {
+  if (limit == null) native.removeAttribute(name);
+  else native.setAttribute(name, String(limit));
+}
+
 /** Attribute converter for `minlength`/`maxlength`: a blank attribute means no limit, as natively. */
 export const lengthLimitConverter = {
   fromAttribute: (value: string | null): number | undefined => (value?.trim() ? Number(value) : undefined),
