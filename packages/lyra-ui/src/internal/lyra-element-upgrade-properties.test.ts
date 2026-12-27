@@ -243,8 +243,8 @@ describe('LyraElement hydration and deferred-locale helpers', () => {
 
     const previous = getLyraLocale();
     const upgraded: boolean[] = [];
-    const probe = { upgradeDeferredLocaleSubscription(fromActive: boolean) { upgraded.push(fromActive); } };
-    const removed = { upgradeDeferredLocaleSubscription() { upgraded.push(false); } };
+    const probe = { ownerDocument: document, upgradeDeferredLocaleSubscription(fromActive: boolean) { upgraded.push(fromActive); } };
+    const removed = { ownerDocument: document, upgradeDeferredLocaleSubscription() { upgraded.push(false); } };
     enrollDeferredLocaleHost(probe);
     enrollDeferredLocaleHost(removed);
     removeDeferredLocaleHost(removed);

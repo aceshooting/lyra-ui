@@ -32,6 +32,7 @@ Published components no longer carry the selector code of their forced-colors ru
 - When the code that follows external labels could not be loaded, only a change that can matter for a label asks for it again, not every change of the page.
 - Server rendering: `components/lr-agent-workspace-core.js` renders its messages, composer and panels on the server, like `components/lr-agent-workspace.js`.
 - `lr-color-picker`, `lr-combobox`, `lr-locale-picker`, `lr-gantt` and `lr-heatmap` no longer carry English texts that they never show.
+- The elements of a removed iframe no longer stay in memory when the page has loaded no translations.
 
 `createScopedRegistry()` accepts `LyraTreeItem` in TypeScript, and any subclass that overrides `emit()` with its own event names. Before, `lr-tree-item` was refused with a type error.
 - `lr-spreadsheet-viewer` shows a workbook with several sheets when the page registered only `lr-tab` before, instead of loading for ever. For the same reason, the menu of `lr-attachment-trigger` opens in another document, such as a same-origin frame.

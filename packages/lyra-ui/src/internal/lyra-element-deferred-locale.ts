@@ -9,10 +9,14 @@ import { attributeOf, isConnectedOf } from './safe-dom-read.js';
 
 /** Minimal contract for connected hosts enrolled in the deferred default-English locale fast path. */
 export interface DeferredLocaleHost {
+  readonly ownerDocument: Document;
   upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void;
 }
 
-let deferredLocaleHosts: Set<DeferredLocaleHost> | undefined;
+/** The enrolled hosts of each document. Removing an iframe disconnects none of its elements, so only
+ *  their own document keeps them alive. */
+let hostsByDocument: WeakMap<Document, Set<DeferredLocaleHost>> | undefined;
+const enrolledDocuments = new Set<WeakRef<Document>>();
 let sharedLocaleListenersInstalled = false;
 let localeRegistryHasActivity = false;
 
@@ -30,11 +34,23 @@ export function isDefaultLocaleRegistryIdle(): boolean {
   return !active;
 }
 
+/** The enrolled hosts of every document that still exists; forgets the others. */
+function liveDocumentHosts(): Set<DeferredLocaleHost>[] {
+  const live: Set<DeferredLocaleHost>[] = [];
+  for (const reference of enrolledDocuments) {
+    const doc = reference.deref();
+    const hosts = doc && hostsByDocument?.get(doc);
+    if (hosts) live.push(hosts);
+    else enrolledDocuments.delete(reference);
+  }
+  return live;
+}
+
 function onLocaleRegistryActivity(fromActiveLocale: boolean): void {
   localeRegistryHasActivity = true;
-  if (!deferredLocaleHosts || deferredLocaleHosts.size === 0) return;
-  const snapshot = [...deferredLocaleHosts];
-  deferredLocaleHosts.clear();
+  const snapshot = liveDocumentHosts().flatMap((hosts) => [...hosts]);
+  hostsByDocument = undefined;
+  enrolledDocuments.clear();
   for (const host of snapshot) {
     host.upgradeDeferredLocaleSubscription(fromActiveLocale);
   }
@@ -50,12 +66,23 @@ function ensureSharedLocaleListeners(): void {
 /** Registers a connected host on the shared default-English locale-activity listeners. */
 export function enrollDeferredLocaleHost(host: DeferredLocaleHost): void {
   ensureSharedLocaleListeners();
-  (deferredLocaleHosts ??= new Set()).add(host);
+  const doc = host.ownerDocument;
+  hostsByDocument ??= new WeakMap();
+  let hosts = hostsByDocument.get(doc);
+  if (!hosts) {
+    hostsByDocument.set(doc, (hosts = new Set()));
+    liveDocumentHosts();
+    enrolledDocuments.add(new WeakRef(doc));
+  }
+  hosts.add(host);
 }
 
 /** Unregisters a host when it disconnects, is adopted, or upgrades to full locale observation. */
 export function removeDeferredLocaleHost(host: DeferredLocaleHost): void {
-  deferredLocaleHosts?.delete(host);
+  // An adopted host is enrolled under the document it left.
+  if (!hostsByDocument?.get(host.ownerDocument)?.delete(host)) {
+    for (const hosts of liveDocumentHosts()) hosts.delete(host);
+  }
 }
 
 /**

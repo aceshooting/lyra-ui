@@ -287,3 +287,29 @@ describe('LyraElement when an on-demand chunk cannot be loaded', () => {
     });
   }
 });
+
+it('does not keep the elements of a removed iframe', async () => {
+  const enrolled = await inNewPage<string[]>(`
+    const collected = new Set();
+    const NativeWeakRef = WeakRef;
+    globalThis.WeakRef = class extends NativeWeakRef {
+      deref() { const target = super.deref(); return collected.has(target) ? undefined : target; }
+    };
+    ${PROBE}
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const kept = create('kept');
+    const framed = create('framed');
+    const moved = create('moved');
+    document.body.append(kept);
+    frame.contentDocument.body.append(framed, moved);
+    await settle(framed);
+    document.body.append(moved);
+    await settle(moved);
+    collected.add(frame.contentDocument);
+    frame.remove();
+    registerLyraLocale('fr', { close: 'Fermer' });
+    return upgraded;
+  `);
+  expect(enrolled).to.deep.equal(['kept', 'moved']);
+});
