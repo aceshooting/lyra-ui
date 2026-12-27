@@ -51,3 +51,5 @@
 - `lr-popover` and `lr-tooltip`: `showAt()` and `show({ returnFocusTo })` in a listener of `lr-show` set where the opening appears and where focus returns.
 - `lr-time-input` and `lr-date-input`: a listener of `lr-show` that moves the field to another document ends the opening.
 - `lr-chat-viewport`: adding a message to a long transcript no longer checks every earlier message again.
+- `lr-org-chart`: a zoom that a listener takes back is not announced, and neither is a disabled person whom a listener selects.
+- `lr-org-chart`: a branch that was closed during a search is shown for its match again after `collapsedKeys` has been set without it.

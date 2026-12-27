@@ -319,6 +319,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.collapsedControlled = true;
     const previous = this.collapsedKeys;
     this.collapsedSet = next;
+    // A branch closed during a search stays closed while the keys still list it, so a host can
+    // write back the keys it read. One that left the list is open, and a later search reveals it.
+    const closed = [...this.searchClosed].filter((key) => next.has(key));
+    if (closed.length < this.searchClosed.size) this.searchClosed = new Set(closed);
     this.requestUpdate('collapsedKeys', previous);
   }
 
@@ -346,6 +350,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private isMounting = true;
   private lastSearchAnnouncement = '';
   private pendingZoomEmit?: number;
+  /** The zoom before the change that has not been announced yet. */
+  private announcedZoom?: number | undefined;
   private pendingFocusKey: string | null = null;
   private focusGeneration = 0;
   /** The card that holds focus as a render starts, and the element in it that has it. */
@@ -477,6 +483,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.endPointerPan();
     this.viewportObserver.disconnect();
     this.pendingZoomEmit = undefined;
+    this.announcedZoom = undefined;
     this.pendingFocusKey = null;
     this.disarmPanClick?.();
     this.disarmPanClick = undefined;
@@ -579,13 +586,14 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
         'zoom',
         () => this.emit('lr-zoom-change', { zoom: zoomToEmit }),
         // A zoom that a listener asked for through a method has its own event, and is spoken then.
-        () => this.pendingZoomEmit === undefined
+        () => this.pendingZoomEmit === undefined && this.safeZoom !== this.announcedZoom
           ? this.localize('orgChartZoomAnnouncement', undefined, {
               percent: this.formatLocaleNumber(Math.round(this.safeZoom * 100)),
             })
           : undefined,
       );
     }
+    if (this.pendingZoomEmit === undefined) this.announcedZoom = undefined;
   }
 
   // ---- Public methods -------------------------------------------------------------------------
@@ -869,7 +877,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
     if (anchor !== null) this.anchorPan(current, next, anchor);
     this.panZoom = next;
-    if (this.isConnected) this.pendingZoomEmit = next;
+    if (this.isConnected) {
+      this.announcedZoom ??= current;
+      this.pendingZoomEmit = next;
+    }
     this.zoom = next;
   }
 
@@ -912,7 +923,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       () => this.emit('lr-select', { key: entry.id, node: entry.node }),
       () => {
         const selected = this.model.byId.get(this.selectedKey);
-        return selected && this.localize('orgChartNodeSelected', undefined, { name: selected.name });
+        return selected && !selected.disabled
+          ? this.localize('orgChartNodeSelected', undefined, { name: selected.name })
+          : undefined;
       },
     );
   }

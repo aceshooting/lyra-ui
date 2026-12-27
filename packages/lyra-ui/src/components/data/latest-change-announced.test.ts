@@ -155,4 +155,36 @@ describe('a change that its own listener replaces', () => {
     await settled();
     expect([heard('Selected Bob'), heard('Selected Cy')]).to.deep.equal([0, 1]);
   });
+
+  it('is not announced by lr-org-chart when the zoom ends where it began', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" zoom-step="0.25" .nodes=${[{ id: 'a', name: 'Ada' }]}
+      .strings=${{ orgChartZoomAnnouncement: 'Same zoom {percent}' }}></lr-org-chart>`);
+    await el.updateComplete;
+    const undoes: readonly (() => void)[] = [() => { el.zoom = 1; }, () => el.zoomOut()];
+    for (const undo of undoes) {
+      el.addEventListener('lr-zoom-change', undo, { once: true });
+      await captureReentrantUpdateWarning('lr-org-chart', async () => {
+        el.zoomIn();
+        await el.updateComplete;
+        await settled();
+      });
+      expect(el.zoom).to.equal(1);
+    }
+    expect(heard('Same zoom')).to.equal(0);
+    el.zoomIn();
+    await el.updateComplete;
+    await waitUntil(() => heard('Same zoom 125') === 1, 'a later zoom is announced');
+  });
+
+  it('is not announced by lr-org-chart for a disabled person', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"
+      .nodes=${[{ id: 'a', name: 'Ada' }, { id: 'b', parentId: 'a', name: 'Bob' }, { id: 'd', parentId: 'a', name: 'Dan', disabled: true }]}
+      .strings=${{ orgChartNodeSelected: 'Picked {name}' }}></lr-org-chart>`);
+    await el.updateComplete;
+    el.addEventListener('lr-select', () => { el.selectedKey = 'd'; }, { once: true });
+    el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="card"]')[1]!.click();
+    await settled();
+    expect(el.selectedKey).to.equal('d');
+    expect(heard('Picked')).to.equal(0);
+  });
 });
