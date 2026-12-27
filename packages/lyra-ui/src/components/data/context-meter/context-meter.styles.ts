@@ -395,6 +395,15 @@ export const styles = css`
     button[part~='segment-selected'] {
       box-shadow: inset 0 0 0 var(--lr-border-width-thick) Highlight;
     }
+    /* The band is CanvasText here, so its pointer outline is Canvas, inside the edge of that color. */
+    button[part~='segment']:where(:not(:disabled)):is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Canvas;
+      outline-offset: calc(-3 * var(--lr-border-width-thin));
+    }
+    button[part~='segment']:where(:not(:disabled)):active:not(:focus-visible) {
+      outline-width: var(--lr-border-width-medium);
+      outline-offset: calc(-4 * var(--lr-border-width-thin));
+    }
     button[part~='legend-item-selected']:where(:not(:disabled)) {
       forced-color-adjust: none;
       background-color: Highlight;

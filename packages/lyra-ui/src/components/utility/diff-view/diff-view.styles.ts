@@ -241,8 +241,8 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part='line-highlight-action']:where(:not(:disabled)):active:not(:focus-visible) { /* policy-allow(cross-root-part): row-projection="light" */
-      outline: var(--lr-border-width-medium) double Highlight;
-      outline-offset: calc(-1 * var(--lr-border-width-thin));
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

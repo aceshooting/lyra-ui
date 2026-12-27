@@ -363,7 +363,8 @@ export const styles: CSSResultGroup = [chartTokens, css`
       border-color: CanvasText;
     }
 
-    [part~='breadcrumb-item-current']:focus-visible {
+    [part~='breadcrumb-item-current']:focus-visible,
+    [part~='breadcrumb-item-current']:is(:hover, :active):not(:focus-visible) {
       outline-color: HighlightText;
     }
 

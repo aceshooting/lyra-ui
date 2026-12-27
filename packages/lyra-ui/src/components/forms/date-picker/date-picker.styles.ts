@@ -627,6 +627,10 @@ export const styles: CSSResultGroup = [
       background-image: none;
       color: HighlightText;
     }
+    :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"], [part~="view-item-selected"]):not(:disabled):not([part~="view-item-disabled"]):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) dashed HighlightText;
+      outline-offset: calc(-2 * var(--lr-border-width-thin));
+    }
     :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"], [part~="view-item-selected"]):not(:disabled):not([part~="view-item-disabled"]):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: var(--lr-border-width-thin);

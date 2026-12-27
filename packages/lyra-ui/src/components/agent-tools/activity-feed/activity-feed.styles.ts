@@ -198,5 +198,13 @@ export const styles: CSSResultGroup = [
       }
     }
   `,
-  forcedColorsPart("[part='header']:hover"),
+  forcedColorsPart("[part='header']:is(:hover, :active)"),
+  /* The shared header outline has the color of this fill. */
+  css`
+    @media (forced-colors: active) {
+      button[part='header']:not(:disabled):is(:hover, :active):not(:focus-visible) {
+        outline-color: HighlightText;
+      }
+    }
+  `,
 ];

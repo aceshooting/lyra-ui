@@ -359,7 +359,7 @@ export const styles: CSSResultGroup = [
     [part="annotate-toggle"]:hover:not(:disabled, :focus-visible),
     [part="previous-page"]:hover:not(:disabled, :focus-visible),
     [part="next-page"]:hover:not(:disabled, :focus-visible) {
-      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline: var(--lr-border-width-thin) dashed HighlightText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part="fit-control"]:active:not(:disabled, :focus-visible),
@@ -367,8 +367,8 @@ export const styles: CSSResultGroup = [
     [part="annotate-toggle"]:active:not(:disabled, :focus-visible),
     [part="previous-page"]:active:not(:disabled, :focus-visible),
     [part="next-page"]:active:not(:disabled, :focus-visible) {
-      outline-style: double;
-      outline-width: var(--lr-border-width-medium);
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     [part="fit-control"] option {
       background: Canvas;
@@ -378,7 +378,7 @@ export const styles: CSSResultGroup = [
       border-color: Highlight;
       border-style: double;
     }
-    [part="annotate-toggle"][aria-pressed="true"]:where(:not(:disabled)):active {
+    [part="annotate-toggle"][aria-pressed="true"]:where(:not(:disabled)):is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;

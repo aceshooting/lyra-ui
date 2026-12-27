@@ -236,6 +236,9 @@ export const styles: CSSResultGroup = [css`
       color: HighlightText;
       background: Highlight;
     }
+    [part~='granularity-pressed']:not(:disabled):hover:not(:focus-visible) {
+      outline-color: HighlightText;
+    }
     [part~='granularity-pressed']:not(:disabled):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: var(--lr-border-width-thin);
