@@ -680,7 +680,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     for (const name of ['dropdown', 'menu-item']) {
       if (!isDefinedForRoot(this.renderRoot, tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
     }
-    if (missingInScope(this.renderRoot, [tag('dropdown'), tag('menu-item')]).length > 0) {
+    if (missingInScope(this.renderRoot, [tag('dropdown'), tag('menu'), tag('menu-item')]).length > 0) {
       this.lazyParts.settle('menu', false, true);
       return false;
     }

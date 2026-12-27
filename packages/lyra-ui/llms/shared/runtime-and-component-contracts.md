@@ -641,7 +641,7 @@
   A tag whose component types the program includes gives that element type; any other tag gives `LyraElement`.
 
 - **`utilities-scoped-registry-contracts`** — `utilities/scoped-registry.js`.
-  Native, document-bound isolation with class-only definitions. Unsupported/SSR environments report false from feature detection and throw on creation; no polyfill or global fallback is installed. Same-constructor definitions are idempotent; conflicts, unknown template tags, and cross-document usage fail. See [native scoped registry composition](imports-and-registration.md#optional-native-scoped-registries) for parser, Lit creation-scope, and shadow-root usage.
+  Native, document-bound isolation with class-only definitions. Unsupported/SSR environments report false from feature detection and throw on creation; no polyfill or global fallback is installed. Same-constructor definitions are idempotent; conflicts, unknown tags in your own templates, and cross-document usage fail; a library component renders without an `lr-*` element that the scope lacks and reports it with `console.error`. See [native scoped registry composition](imports-and-registration.md#optional-native-scoped-registries) for parser, Lit creation-scope, and shadow-root usage.
 
   `createScopedRegistry<Definitions extends Readonly<Record<string, LyraScopedAcceptedConstructor>>>(definitions: Definitions, options?: {
     document?: Document | undefined;

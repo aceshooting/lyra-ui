@@ -467,7 +467,11 @@ root.append(review);
 Each handle owns `registry`, a Lit-compatible `creationScope`, `createElement(name)`,
 `attachShadow(host, options = { mode:'open' })`, and `define(name, class)` for late definitions.
 Per-scope subclasses retain `instanceof` the imported class. Nested Lit templates and shadow roots
-use that scope. Missing template definitions throw; they never consult the global registry.
+use that scope and never consult the global registry. Your own templates rendered with `creationScope`,
+the templates of your own components, and `createElement()` throw for a missing definition. A library
+component whose template needs an `lr-*` element that the scope lacks renders without it, shows its
+load error where it has one, and names the element once per scope with `console.error`. `define()`
+adds the element to components that are already rendered.
 `define` is idempotent for the same source class and rejects a conflicting class. It upgrades
 parser-created elements in the scope. Use it instead of calling `registry.define` directly.
 

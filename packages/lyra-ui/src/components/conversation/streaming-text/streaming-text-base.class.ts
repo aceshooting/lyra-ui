@@ -8,7 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
-import { registryForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
@@ -304,10 +304,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   /** Whether the Markdown element has no definition (yet), so it would show nothing. Server markup
    *  never carries the text beside it, and the render that adopts that markup must match. */
   private get markdownUnavailable(): boolean {
-    return !isServer && !this.hydratingRender &&
-      customElements.get(this.markdownTag) === undefined &&
-      // Lit renders through the global registry, unless the element belongs to a scoped one.
-      registryForRoot(this.renderRoot as ShadowRoot)?.get(this.markdownTag) === undefined;
+    return !isServer && !this.hydratingRender && !isDefinedForRoot(this.renderRoot as ShadowRoot, this.markdownTag);
   }
 
   /** Loads the Markdown element and renders again once that ends; a failure is retried once here,

@@ -133,9 +133,20 @@ export function createScopedElement(owner: Document, registry: CustomElementRegi
   return element;
 }
 
-/** `document.createElement()` with the definitions that `host` itself was created with. For a tag
- *  that its scope lacks, the element is the page's, which registers nothing. */
+/** The Lit render options of a component; a scope puts its own `importNode()` there. */
+interface ScopedHost {
+  readonly renderOptions?: { readonly creationScope?: { importNode<T extends Node>(node: T, deep?: boolean): T } };
+}
+
+/** `document.createElement()` with the definitions that `host` itself was created with. An element
+ *  that its scope lacks is treated like one in a template of `host`: undefined until it is added. */
 export function createElementFor(host: Element, name: string): HTMLElement {
+  const element = host.ownerDocument.createElement.bind(host.ownerDocument);
   const scope = scopeOf(host);
-  return scope?.get(name) ? createScopedElement(host.ownerDocument, scope, name) : host.ownerDocument.createElement(name);
+  if (!scope) return element(name);
+  if (scope.get(name)) return createScopedElement(host.ownerDocument, scope, name);
+  const template = element('template') as HTMLTemplateElement;
+  template.innerHTML = `<${name}></${name}>`;
+  const missing = template.content.firstElementChild as HTMLElement;
+  return (host as unknown as ScopedHost).renderOptions?.creationScope?.importNode(missing, true) ?? element(name);
 }

@@ -167,8 +167,10 @@ function lackingInScope(owner: string | LazyChildLoaders, root: ParentNode): Pro
   if (!missing.length) return undefined;
   const failed = failedChildren.get(root) ?? new Set<string>();
   failedChildren.set(root, failed);
+  // createScopedRegistry() reports the element itself; a plain registry reports nothing.
+  const { renderOptions } = ((root as Partial<ShadowRoot>).host ?? root) as { renderOptions?: { creationScope?: unknown } };
   for (const name of missing) {
-    if (DEV_DIAGNOSTICS && !failed.has(name)) devWarn(`Lyra: the scoped registry has no definition for <${name}>. Include its class in this registry.`);
+    if (DEV_DIAGNOSTICS && !renderOptions?.creationScope && !failed.has(name)) devWarn(`Lyra: the scoped registry has no definition for <${name}>. Include its class in this registry.`);
     failed.add(name);
   }
   return Promise.resolve(false);

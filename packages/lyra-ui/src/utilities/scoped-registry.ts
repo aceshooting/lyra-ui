@@ -1,4 +1,5 @@
 import { createScopedElement } from '../internal/definition-registry.js';
+import { tag } from '../internal/prefix.js';
 import type { LyraElement } from '../internal/lyra-element.js';
 
 /** Read by `isRegisteredLyraElement()` (internal/prefix.ts), which tells library roots from application ones. */
@@ -36,7 +37,7 @@ export interface LyraScopedRegistry<Definitions extends Readonly<Record<string, 
 }
 interface NativeScopedRegistry extends CustomElementRegistry { initialize(root: Node): void; }
 interface ScopedShadowOptions extends ShadowRootInit { customElementRegistry: CustomElementRegistry; }
-interface LitScopeHost { renderOptions: { creationScope?: LyraScopedCreationScope }; }
+interface LitScopeHost extends HTMLElement { renderOptions: { creationScope?: LyraScopedCreationScope }; requestUpdate(): void; }
 
 function nativeRegistry(): NativeScopedRegistry {
   return new CustomElementRegistry() as NativeScopedRegistry;
@@ -59,7 +60,10 @@ export function supportsScopedRegistries(): boolean {
  * `define()` also wraps late definitions, so parser-created elements upgrade with the same rule.
  * Do not call `registry.define()` directly for composed Lyra classes.
  *
- * Missing custom-element definitions in cloned templates throw before any fragment is inserted.
+ * A template that you render with `creationScope` throws for a missing custom-element definition
+ * before any fragment is inserted. A library component whose own template needs a missing `lr-*`
+ * element renders without it, as with the global registry, and reports it once per scope with
+ * `console.error`; `define()` adds the element to what is already rendered.
  * Caller-created DOM nodes retain their own construction provenance. Imperative global
  * `document.createElement()` calls by arbitrary third-party code are not redirected. Existing
  * roots, scoped SSR/hydration and adoption to another document are outside this factory's scope;
@@ -80,21 +84,49 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
   registry.initialize(scopeDocument);
   const sources = new Map<string, LyraScopedAcceptedConstructor>();
 
-  const creationScope: LyraScopedCreationScope = Object.freeze({
-    importNode<T extends Node>(node: T, deep = false): T {
-      const elements: Element[] = [];
-      if (node.nodeType === 1) elements.push(node as unknown as Element);
-      if (deep && 'querySelectorAll' in node) elements.push(...(node as unknown as ParentNode).querySelectorAll('*'));
-      for (const element of elements) {
-        if (element.localName.includes('-') && !registry.get(element.localName)) {
-          throw new Error(`Missing scoped definition for ${element.localName}. Include its class in this registry.`);
-        }
+  /** Clones a template into this scope. `onMissing` hears of an absent library element, which then
+   *  stays undefined; everything else that is absent throws. */
+  function cloneNode<T extends Node>(node: T, deep: boolean, onMissing?: (name: string) => void): T {
+    const elements: Element[] = [];
+    if (node.nodeType === 1) elements.push(node as unknown as Element);
+    if (deep && 'querySelectorAll' in node) elements.push(...(node as unknown as ParentNode).querySelectorAll('*'));
+    for (const { localName } of elements) {
+      if (!localName.includes('-') || registry.get(localName)) continue;
+      if (!onMissing || !localName.startsWith(tag(''))) {
+        throw new Error(`Missing scoped definition for ${localName}. Include its class in this registry.`);
       }
-      // A node of the page that a render puts into the clone would be adopted by the scope's document,
-      // where Firefox and WebKit take its registry away for good. So the clone moves first.
-      return owner.adoptNode(scopeDocument.importNode(node, deep));
-    },
+      onMissing(localName);
+    }
+    // A node of the page that a render puts into the clone would be adopted by the scope's document,
+    // where Firefox and WebKit take its registry away for good. So the clone moves first.
+    return owner.adoptNode(scopeDocument.importNode(node, deep));
+  }
+  const creationScope: LyraScopedCreationScope = Object.freeze({
+    importNode: <T extends Node>(node: T, deep = false): T => cloneNode(node, deep),
   });
+
+  /** For each absent library element, the components that rendered it. */
+  const waiting = new Map<string, Set<WeakRef<LitScopeHost>>>();
+  const reported = new Set<string>();
+
+  function awaitDefinition(name: string, host: LitScopeHost, ref: WeakRef<LitScopeHost>): void {
+    let hosts = waiting.get(name);
+    if (!hosts) waiting.set(name, hosts = new Set());
+    if (!hosts.has(ref)) {
+      for (const other of hosts) {
+        if (other.deref()) break;
+        hosts.delete(other);
+      }
+      hosts.add(ref);
+    }
+    if (reported.has(name)) return;
+    // Nothing loads into a scope by itself. A definition added right after the render still counts.
+    setTimeout(() => {
+      if (reported.has(name) || registry.get(name) || !host.isConnected || !(host.shadowRoot?.querySelector(name) ?? host.querySelector(name))) return;
+      reported.add(name);
+      console.error(`Lyra: <${host.localName}> needs <${name}>, which its scoped registry does not define. Add the class with define('${name}', ...) or list it in createScopedRegistry().`);
+    });
+  }
 
   function define(name: string, Base: LyraScopedAcceptedConstructor): void {
     const existing = sources.get(name);
@@ -108,7 +140,11 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
         super();
         const host = this as unknown as LitScopeHost;
         if (!host.renderOptions) throw new TypeError('Scoped definitions must extend LyraElement.');
-        host.renderOptions.creationScope = creationScope;
+        // Templates of an application's own components are held to the documented contract.
+        const library = name.startsWith(tag(''));
+        const ref = new WeakRef(host);
+        const onMissing = (missing: string): void => awaitDefinition(missing, host, ref);
+        host.renderOptions.creationScope = { importNode: (node, deep = false) => cloneNode(node, deep, library ? onMissing : undefined) };
       }
       override attachShadow(init: ShadowRootInit): ShadowRoot {
         if (this.ownerDocument !== owner) throw new Error('Create a scoped registry for the target document before constructing its elements.');
@@ -121,6 +157,9 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
     Object.defineProperty(ScopedElement, SCOPED_LYRA_DEFINITION, { value: true });
     registry.define(name, ScopedElement);
     sources.set(name, Base);
+    const hosts = waiting.get(name);
+    waiting.delete(name);
+    for (const ref of hosts ?? []) ref.deref()?.requestUpdate();
   }
 
   for (const [name, Base] of Object.entries(definitions)) define(name, Base);

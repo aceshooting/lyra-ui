@@ -320,3 +320,10 @@ describe('lr-tab-group closed-set accessors', () => {
     expect(el.placement).to.equal('top');
   });
 });
+
+it('can move to another document before its first render', () => {
+  const group = document.createElement('lr-tab-group');
+  document.implementation.createHTMLDocument('').adoptNode(group);
+  document.adoptNode(group);
+  expect(group.isConnected).to.equal(false);
+});

@@ -158,7 +158,7 @@ export class TabGroupOverflowController {
     };
     this.scrollOverflow = observeScrollOverflow(
       overflowHost,
-      () => this.host.renderRoot.querySelector('[part~="tablist"]'),
+      () => this.host.renderRoot?.querySelector('[part~="tablist"]'),
       () => this.measureTabScrollEdges(true),
       (measure) => {
         if (this.hasVisibleTabs()) this.queueOverflowMeasurement(measure);

@@ -15,6 +15,7 @@ import { LyraCombobox } from '../components/forms/combobox/combobox.class.js';
 import { LyraOption } from '../components/forms/combobox/option.class.js';
 import { LyraEmpty } from '../components/overlays/empty/empty.class.js';
 import { LyraSelect } from '../components/forms/select/select.class.js';
+import { LyraTable } from '../components/data/table/table.class.js';
 import { LyraTree } from '../components/data/tree/tree.class.js';
 import { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
 import { LyraToast } from '../components/overlays/toast/toast.class.js';
@@ -159,6 +160,31 @@ describe('parts that load on first use, in a scoped registry', () => {
       missing('lr-dropdown', 'lr-menu-item');
     }));
 
+    it('says that the attachment menu is missing when only its list is', () => inScope<LyraAttachmentTrigger>({
+      'lr-attachment-trigger': LyraAttachmentTrigger, 'lr-dropdown': LyraDropdown, 'lr-icon-button': LyraIconButton, 'lr-menu-item': LyraMenuItem,
+    }, 'lr-attachment-trigger', { capabilities: ['files', 'camera'] }, async (el) => {
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!.click();
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]'), 'the notice is shown');
+      missing('lr-menu');
+    }));
+
+    it('shows the text of a message part without the Markdown element', async () => {
+      const report = console.error;
+      const errors: string[] = [];
+      console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
+      try {
+        await inScope<LyraMessageParts>({ 'lr-message-parts': LyraMessageParts }, 'lr-message-parts', {
+          parts: [{ id: 'answer', type: 'text', text: 'Hello **world**' }],
+        }, async (el) => {
+          await waitUntil(() => el.shadowRoot!.textContent!.includes('Hello **world**'), 'the text is shown');
+          await waitUntil(() => errors.length > 0, 'the element is named');
+          expect(errors.join()).to.include('<lr-message-parts> needs <lr-markdown>');
+          missing('lr-markdown');
+        });
+      } finally { console.error = report; }
+    });
+
     it('reports a message part whose renderer is missing', async () => {
       const el = createScopedRegistry({ 'lr-message-parts': LyraMessageParts, 'lr-markdown': LyraMarkdown }).createElement('lr-message-parts');
       const errors: string[] = [];
@@ -172,6 +198,28 @@ describe('parts that load on first use, in a scoped registry', () => {
         expect(errors[0]).to.include('lr-thinking-panel');
         missing('lr-thinking-panel');
       } finally { el.remove(); }
+    });
+
+    it('shows the notice of an empty table until its message element is added', async () => {
+      const scope = createScopedRegistry({ 'lr-table': LyraTable });
+      const el = scope.createElement('lr-table');
+      Object.assign(el, { caption: 'Names', columns: [{ key: 'name', label: 'Name' }], rows: [] });
+      const report = console.error;
+      const errors: string[] = [];
+      console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
+      try {
+        document.body.append(el);
+        await waitUntil(() => el.shadowRoot!.querySelector('[part="load-error"]'), 'the notice is shown');
+        await waitUntil(() => errors.length > 0, 'the element is named');
+        expect(errors.join()).to.include('<lr-table> needs <lr-empty>');
+        scope.define('lr-empty', LyraEmpty);
+        await waitUntil(() => !el.shadowRoot!.querySelector('[part="load-error"]'), 'the notice goes');
+        expect(el.shadowRoot!.querySelector('lr-empty') instanceof LyraEmpty).to.equal(true);
+        missing('lr-table', 'lr-empty');
+      } finally {
+        console.error = report;
+        el.remove();
+      }
     });
   });
 });

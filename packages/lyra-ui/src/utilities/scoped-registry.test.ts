@@ -215,4 +215,71 @@ describe('optional scoped registries', () => {
     expect(() => scope.creationScope.importNode(template.content, true)).to.throw('scope-child');
     expect(() => scope.createElement('missing-tag')).to.throw('missing-tag');
   });
+
+  describe('a library component whose scope lacks an element', () => {
+    class Needy extends LyraElement { override render() { return litHtml`<p>Text</p><lr-scope-part .note=${'kept'}></lr-scope-part>`; } }
+    class Part extends LyraElement { declare note: string; override render() { return litHtml`<i>Part</i>`; } }
+    async function mounted(scope: ReturnType<typeof createScopedRegistry>, count: number, check: (hosts: LyraElement[], errors: string[]) => Promise<void>): Promise<void> {
+      const errors: string[] = [];
+      const report = console.error;
+      console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
+      const hosts = Array.from({ length: count }, () => scope.createElement('lr-scope-needy'));
+      try {
+        document.body.append(...hosts);
+        await Promise.all(hosts.map((host) => host.updateComplete));
+        await check(hosts, errors);
+      } finally {
+        console.error = report;
+        for (const host of hosts) host.remove();
+      }
+    }
+    const pause = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 20); });
+    before(function () { if (!supportsScopedRegistries()) this.skip(); });
+
+    it('renders without it, reports it once, and takes it once it is defined', async () => {
+      const scope = createScopedRegistry({ 'lr-scope-needy': Needy });
+      await mounted(scope, 2, async (hosts, errors) => {
+        const parts = hosts.map((host) => host.shadowRoot!.querySelector('lr-scope-part')!);
+        expect(hosts.map((host) => host.shadowRoot!.textContent)).to.deep.equal(['Text', 'Text']);
+        await pause();
+        expect(errors.length).to.equal(1);
+        expect(errors[0]).to.include('<lr-scope-needy> needs <lr-scope-part>').and.to.include("define('lr-scope-part'");
+        scope.define('lr-scope-part', Part);
+        for (const [i, part] of parts.entries()) {
+          expect(hosts[i]!.shadowRoot!.querySelector('lr-scope-part') === part, 'the same element').to.equal(true);
+          expect(part instanceof Part).to.equal(true);
+          await (part as Part).updateComplete;
+          expect(part.shadowRoot!.textContent).to.equal('Part');
+          expect((part as Part).note).to.equal('kept');
+        }
+        expect(customElements.get('lr-scope-part') === undefined).to.equal(true);
+      });
+    });
+
+    it('stays silent when the definition follows the render at once', async () => {
+      const scope = createScopedRegistry({ 'lr-scope-needy': Needy });
+      await mounted(scope, 1, async (_hosts, errors) => {
+        scope.define('lr-scope-part', Part);
+        await pause();
+        expect(errors).to.deep.equal([]);
+      });
+    });
+
+    it('still throws for a template and an element that the application makes itself', () => {
+      const scope = createScopedRegistry({ 'lr-scope-needy': Needy });
+      const template = document.createElement('template');
+      template.innerHTML = '<lr-scope-part></lr-scope-part>';
+      expect(() => scope.creationScope.importNode(template.content, true)).to.throw('lr-scope-part');
+      expect(() => scope.createElement('lr-scope-part')).to.throw('lr-scope-part');
+    });
+
+    it('still rejects the render of a component of the application', async () => {
+      const element = createScopedRegistry({ 'scope-needy': Needy }).createElement('scope-needy');
+      document.body.append(element);
+      try {
+        const failure = await element.updateComplete.then(() => '', String);
+        expect(failure).to.include('lr-scope-part');
+      } finally { element.remove(); }
+    });
+  });
 });
