@@ -7,11 +7,11 @@ import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../
 import { excludedFromAxisFit, fitChartScaleToIncludedDatasets } from './chart-axis-fit.js';
 import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
 import { tooltipIsolationHook } from './chart-bidi.js';
-import type { ChartJsModule } from './chart-core-loader.js';
 import { projectChartPlugins } from './chart-input-projection.js';
+import type { ChartRuntimeHostBridge, ChartRuntimeStateBridge } from './chart-runtime-bridge.js';
 import type { ChartInteraction } from './chart-interaction.js';
 import type { ChartLayout } from './chart-layout.js';
-import type { ChartModel, RuntimeChartConfiguration } from './chart-model.js';
+import type { ChartModel } from './chart-model.js';
 import type { ChartPaint } from './chart-paint.js';
 import type { ChartSnapshotController, LyraChartSnapshotOptions } from './chart-snapshot.js';
 import type { ChartSurface } from './chart-surface.js';
@@ -19,52 +19,26 @@ import { createCanvasChart, disposeChart, guardCanvasRenderer } from './chart-su
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
 import type { ChartText } from './chart-text.js';
 import type { ChartTokenCache } from './chart-token-cache.js';
-import type { LyraChartConfiguration, LyraChartInstance, LyraChartPlugin, RuntimeChart } from './chart-types.js';
+import type { LyraChartConfiguration, LyraChartPlugin, RuntimeChart } from './chart-types.js';
 import type { ChartFeatureController } from './chart-feature-controller.js';
 import type { ChartPreparedController } from './chart-prepared-controller.js';
 
-export interface ChartCanvasRenderHost {
-  readonly isConnected: boolean;
-  readonly updateComplete: Promise<boolean>;
-  readonly effectiveDirection: 'ltr' | 'rtl';
-  readonly effectiveLocale: string;
-  readonly usesChartJs: boolean;
-  readonly loading: boolean;
-  readonly loadFailed: boolean;
-  readonly withoutTooltip: boolean;
-  readonly withoutLegend: boolean;
-  readonly legendDisplay: string;
-  readonly hasLegendFormat: boolean;
-  readonly zoomable: boolean;
-  readonly syncGroup: string;
-  readonly dataTableToggle: boolean;
-  readonly dataTableVisible: boolean;
-  readonly viewport: unknown;
-  readonly zoomed: boolean;
-  readonly keyboardDatumAnnouncement: string;
-  readonly rendererReady?: Promise<void>;
-  readonly chartJsModule?: ChartJsModule;
-  canvasUnavailable: boolean;
-  chart?: LyraChartInstance;
-  preparedDataInput(): unknown;
-  setZoomed(value: boolean): void;
+export interface ChartRenderHooks {
   emitZoom(zoomed: boolean): void;
-  canvasElement(): HTMLCanvasElement | undefined;
-  effectiveConfig(): LyraChartConfiguration | undefined;
-  canonicalHiddenDatasets(): readonly number[] | undefined;
-  buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration;
-  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
   announceUnavailable(): void;
-  resetZoom(): void;
-  toggleDataTable(): void;
-  inputLimitMessage(): string;
-  renderSupplement(): TemplateResult | typeof nothing;
-  localize(key: 'chart' | 'chartMissingLibrary' | 'chartRenderUnavailable' | 'resetZoom' | 'chartSpatialDensityLegend' | 'loading' | 'chartPreparedUnavailable' | 'chartData'): string;
+}
+
+/** Whether the DOM legend prints values, so new data has to render it again. */
+export function legendShowsValues(host: ChartRuntimeHostBridge): boolean {
+  return !host.withoutLegend &&
+    host.legendDisplay !== 'label' &&
+    (host.legendDisplay !== 'auto' ||
+      host.formatter !== undefined || host.valueFormatter !== undefined || host.y2ValueFormatter !== undefined);
 }
 
 /** Whether the rendered Chart.js canvas has no pointer interactions enabled. */
 function isNonInteractiveChartCanvas(
-  host: Pick<ChartCanvasRenderHost, 'withoutTooltip' | 'zoomable' | 'syncGroup'>,
+  host: Pick<ChartRuntimeHostBridge, 'withoutTooltip' | 'zoomable' | 'syncGroup'>,
   config: LyraChartConfiguration | undefined,
 ): boolean {
   const options = isSafeNonArrayObject(config?.options) ? (config.options as Record<string, unknown>) : undefined;
@@ -110,7 +84,9 @@ export class ChartCanvasRenderer {
 
   constructor(
     owner: HTMLElement,
-    private readonly host: ChartCanvasRenderHost,
+    private readonly host: ChartRuntimeHostBridge,
+    private readonly state: ChartRuntimeStateBridge,
+    private readonly hooks: ChartRenderHooks,
     private readonly model: ChartModel,
     private readonly text: ChartText,
     private readonly paint: ChartPaint,
@@ -134,7 +110,7 @@ export class ChartCanvasRenderer {
         this.layout.applyZoomLimits(chart);
       },
       afterUpdate: (chart: RuntimeChart): void => this.layout.updateDoughnutOpening(chart),
-      beforeTooltipDraw: tooltipIsolationHook(() => this.host.effectiveDirection),
+      beforeTooltipDraw: tooltipIsolationHook(() => this.state.effectiveDirection),
       afterDataLimits: (chart, args): void => {
         const refit = fitChartScaleToIncludedDatasets(chart, args.scale);
         extendChartBandLimits(chart, args.scale, refit ? excludedFromAxisFit : undefined);
@@ -160,22 +136,22 @@ export class ChartCanvasRenderer {
     disposeChart(retiring);
     this.layout.resolvedChartArea = undefined;
     this.layout.doughnutOpening = undefined;
-    if (preserveZoom || !this.host.zoomed) return;
+    if (preserveZoom || !this.state.zoomed) return;
     this.layout.setCategoryWindow();
-    this.host.setZoomed(false);
-    if (announceZoomReset) this.host.emitZoom(false);
+    this.state.zoomed = false;
+    if (announceZoomReset) this.hooks.emitZoom(false);
   }
 
   setCanvasUnavailable(unavailable: boolean): void {
-    if (this.host.canvasUnavailable === unavailable) return;
-    this.host.canvasUnavailable = unavailable;
+    if (this.state.canvasUnavailable === unavailable) return;
+    this.state.canvasUnavailable = unavailable;
     this.surface.dataTableRows = undefined;
     this.surface.clearDeferredTable();
     // Defer fallback rendering when drawing from updated().
     queueMicrotask(() => {
       if (this.host.isConnected) this.host.requestUpdate('canvasPresentation', null);
     });
-    if (unavailable) this.host.announceUnavailable();
+    if (unavailable) this.hooks.announceUnavailable();
   }
 
   draw(): void {
@@ -219,17 +195,17 @@ export class ChartCanvasRenderer {
   /** Updates a live prepared line chart in place without scheduling a Lit shadow-DOM render. The first
    *  replacement draws at once; more of them before the next frame are drawn there, latest only. */
   tryDirectPreparedUpdate(eligible: boolean): boolean {
-    const { host, model } = this;
+    const { host, state, model } = this;
     if (
       !eligible ||
       !host.isConnected ||
-      !host.usesChartJs ||
+      !state.usesChartJs ||
       !host.chart ||
-      host.loading ||
-      host.loadFailed ||
-      host.canvasUnavailable ||
-      host.dataTableVisible ||
-      host.zoomed ||
+      state.loading ||
+      state.loadFailed ||
+      state.canvasUnavailable ||
+      state.dataTableVisible ||
+      state.zoomed ||
       model.spatialActive ||
       model.pending ||
       model.failed ||
@@ -240,12 +216,8 @@ export class ChartCanvasRenderer {
     ) {
       return false;
     }
-    const legendNeedsDom =
-      !host.withoutLegend &&
-      host.legendDisplay !== 'label' &&
-      (host.legendDisplay !== 'auto' || host.hasLegendFormat);
-    if (legendNeedsDom) return false;
-    const input = host.preparedDataInput();
+    if (legendShowsValues(host)) return false;
+    const input = state.preparedDataInput();
     if (input === null) return false;
     try {
       const kind = Object.getOwnPropertyDescriptor(input, 'kind');
@@ -269,14 +241,14 @@ export class ChartCanvasRenderer {
     this.withCanvasRenderer(() => {
       updated = this.#tryInPlacePreparedUpdate(host.chart as RuntimeChart, styleKey);
     });
-    if (!updated || host.canvasUnavailable) return false;
+    if (!updated || state.canvasUnavailable) return false;
     this.#directFrame.schedule(() => this.flushPreparedUpdate());
     this.#schedulePreparedSettle();
     return true;
   }
 
   #tryInPlacePreparedUpdate(chart: RuntimeChart, styleKey: string | undefined): boolean {
-    const { host, model } = this;
+    const { host, state, model } = this;
     const prepared = model.prepared;
     if (
       styleKey === undefined ||
@@ -285,7 +257,7 @@ export class ChartCanvasRenderer {
       prepared.kind !== 'series' ||
       this.builtType !== 'line' ||
       this.builtPlugins.length !== 0 ||
-      host.zoomed
+      state.zoomed
     ) {
       return false;
     }
@@ -367,7 +339,7 @@ export class ChartCanvasRenderer {
   }
 
   #drawCanvas(): void {
-    const { host, model } = this;
+    const { host, state, model } = this;
     const prepared = this.getPrepared();
     if (
       (prepared?.spatialImport && !model.spatialActive) ||
@@ -379,8 +351,8 @@ export class ChartCanvasRenderer {
       return;
     }
     if (model.spatialActive && model.spatial.loading && host.chart) return;
-    const canvasEl = host.canvasElement();
-    if (!host.chartJsModule || !canvasEl || !this.paint.ownerWindow) return;
+    const canvasEl = state.canvas();
+    if (!state.chartJsModule || !canvasEl || !this.paint.ownerWindow) return;
     if (!host.chart && !canvasEl.getContext('2d')) {
       this.setCanvasUnavailable(true);
       return;
@@ -393,7 +365,7 @@ export class ChartCanvasRenderer {
       return;
     }
     this.canvasTokens.beginThemeDraw();
-    const config = host.buildConfig();
+    const config = state.buildConfig();
     model.scaleExtremeSlices(config);
     const effectiveType = config.type;
     const nextPlugins = projectChartPlugins(config.plugins);
@@ -401,7 +373,7 @@ export class ChartCanvasRenderer {
       nextPlugins.length === this.builtPlugins.length &&
       nextPlugins.every((plugin, index) => plugin === this.builtPlugins[index]);
     if (host.chart && this.builtType === effectiveType && samePlugins) {
-      const zoomedBounds = host.zoomed ? host.chart.getZoomedScaleBounds?.() : undefined;
+      const zoomedBounds = state.zoomed ? host.chart.getZoomedScaleBounds?.() : undefined;
       host.chart.data = config.data;
       host.chart.options = config.options ?? {};
       model.builtPrepared = model.prepared;
@@ -419,7 +391,7 @@ export class ChartCanvasRenderer {
     this.discardChart(!model.spatialActive, model.spatialActive && host.viewport !== null);
     model.builtPrepared = model.prepared;
     const candidate = createCanvasChart(
-      host.chartJsModule.Chart,
+      state.chartJsModule.Chart,
       canvasEl,
       { ...config, plugins: [...nextPlugins, this.#chartAreaPlugin] } as never,
     ) as unknown as RuntimeChart;
@@ -439,7 +411,7 @@ export class ChartCanvasRenderer {
     this.builtPlugins = [...nextPlugins];
     this.#lastPreparedStyleKey = preparedStyleKey;
     // A new peer honors dataset.hidden. Only controlled visibility needs an extra draw.
-    const datasetsControlled = host.canonicalHiddenDatasets() !== undefined;
+    const datasetsControlled = state.canonicalHiddenDatasets() !== undefined;
     if (datasetsControlled) model.applyDatasetVisibility();
     if (model.applyDatumVisibility() || datasetsControlled) {
       host.chart.update('none');
@@ -450,7 +422,7 @@ export class ChartCanvasRenderer {
   }
 
   async snapshotPng(owner: HTMLElement, options: LyraChartSnapshotOptions): Promise<string> {
-    const { host, model } = this;
+    const { host, state, model } = this;
     if (!host.isConnected) {
       throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
     }
@@ -462,17 +434,17 @@ export class ChartCanvasRenderer {
     const snapshots = (this.#snapshots ??= new ChartSnapshotController());
     return snapshots.capture(owner, options, async () => {
       await host.updateComplete;
-      if (!host.usesChartJs) return undefined;
-      await host.rendererReady;
+      if (!state.usesChartJs) return undefined;
+      await state.rendererReady;
       await host.updateComplete;
       await this.getPrepared()?.awaitSpatialReady();
       await this.features.awaitFeaturePlugins();
       this.flushPreparedUpdate();
       await host.updateComplete;
-      if ((host.preparedDataInput() !== null && this.getPrepared()?.preparedInvalid !== false) || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
+      if ((state.preparedDataInput() !== null && this.getPrepared()?.preparedInvalid !== false) || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
         throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
       }
-      return host.usesChartJs && !host.loadFailed ? host.chartJsModule : undefined;
+      return state.usesChartJs && !state.loadFailed ? state.chartJsModule : undefined;
     }, (module, canvas, encode) => {
       this.canvasTokens.clear();
       // Offscreen data can change before redraw. Use the live chart's sampling and scale mappings.
@@ -481,12 +453,12 @@ export class ChartCanvasRenderer {
       const scaled = model.scaledSliceDatasets;
       model.scaledSliceDatasets = new Set();
       try {
-        const config = host.buildConfig(canvas);
+        const config = state.buildConfig(canvas);
         model.scaleExtremeSlices(config);
         const { afterLayout: _liveArea, afterUpdate: _liveOpening, ...paintPlugin } = this.#chartAreaPlugin;
         config.plugins = [...projectChartPlugins(config.plugins), paintPlugin];
         return renderChartPng(module, canvas, config, encode, chart => {
-          if (host.canonicalHiddenDatasets() !== undefined) model.applyDatasetVisibility(chart);
+          if (state.canonicalHiddenDatasets() !== undefined) model.applyDatasetVisibility(chart);
           model.applyDatumVisibility(chart);
         });
       } finally {
@@ -498,29 +470,29 @@ export class ChartCanvasRenderer {
   }
 
   renderCanvasChart(descriptionId: string, dataTableId: string): TemplateResult {
-    const { host, surface, layout, model } = this;
-    const unavailable = host.loadFailed || host.canvasUnavailable;
+    const { host, state, surface, layout, model } = this;
+    const unavailable = state.loadFailed || state.canvasUnavailable;
     const effective = model.effectiveData();
     const seriesLabels = model.dataTableSample(effective).semanticSeries.map((index) =>
       model.datasetLabel(effective.datasets[index]!, index)
     );
     const label = this.text.accessibleName(
       (seriesLabels.length
-        ? getListFormat(host.effectiveLocale, { type: 'conjunction' }).format(seriesLabels)
-        : '') || host.localize('chart')
+        ? getListFormat(state.effectiveLocale, { type: 'conjunction' }).format(seriesLabels)
+        : '') || state.localize('chart')
     );
     const description = surface.chartDescription();
     const hasCustomDataTable = surface.hasCustomDataTable();
-    const nonInteractive = isNonInteractiveChartCanvas(host, host.effectiveConfig());
+    const nonInteractive = isNonInteractiveChartCanvas(host, state.effectiveConfig());
     return html`
       ${unavailable
-        ? html`<div part="error">${host.localize(host.loadFailed ? 'chartMissingLibrary' : 'chartRenderUnavailable')}</div>`
+        ? html`<div part="error">${state.localize(state.loadFailed ? 'chartMissingLibrary' : 'chartRenderUnavailable')}</div>`
         : nothing}
-      ${host.loadFailed ? nothing : html`<div part="plot" ?hidden=${unavailable}>
+      ${state.loadFailed ? nothing : html`<div part="plot" ?hidden=${unavailable}>
         <canvas
           part="canvas"
           role="application"
-          aria-roledescription=${host.localize('chart')}
+          aria-roledescription=${state.localize('chart')}
           tabindex="0"
           aria-label=${label}
           aria-describedby=${descriptionId}
@@ -547,32 +519,32 @@ export class ChartCanvasRenderer {
         >
           <slot name="center" @slotchange=${() => host.requestUpdate('canvasPresentation', null)}></slot>
         </div>
-        ${host.zoomable && this.features.zoomFeatureState === 'available' && host.zoomed
-          ? html`<button part="reset-zoom-button" type="button" @click=${() => host.resetZoom()}>
-              ${host.localize('resetZoom')}
+        ${host.zoomable && this.features.zoomFeatureState === 'available' && state.zoomed
+          ? html`<button part="reset-zoom-button" type="button" @click=${() => state.resetZoom()}>
+              ${state.localize('resetZoom')}
             </button>`
           : nothing}
       </div>`}
       ${unavailable ? nothing : surface.renderLegend()}
       <p part="description" id=${descriptionId} class="sr-only">${description}</p>
-      <p class="sr-only" aria-hidden="true">${host.keyboardDatumAnnouncement}</p>
+      <p class="sr-only" aria-hidden="true">${state.keyboardDatumAnnouncement}</p>
       <div part="notices">
-        ${host.renderSupplement()}
-        ${model.spatialActive ? html`<p part="feature-warning">${host.localize('chartSpatialDensityLegend')}</p>` : nothing}
-        ${model.pending ? html`<p part="feature-warning">${host.localize('loading')}</p>` : nothing}
-        ${model.failed ? html`<p part="error">${host.localize('chartPreparedUnavailable')}</p>` : nothing}
-        ${host.inputLimitMessage() ? html`<p part="limit">${host.inputLimitMessage()}</p>` : nothing}
+        ${state.renderSupplement()}
+        ${model.spatialActive ? html`<p part="feature-warning">${state.localize('chartSpatialDensityLegend')}</p>` : nothing}
+        ${model.pending ? html`<p part="feature-warning">${state.localize('loading')}</p>` : nothing}
+        ${model.failed ? html`<p part="error">${state.localize('chartPreparedUnavailable')}</p>` : nothing}
+        ${state.inputLimitMessage() ? html`<p part="limit">${state.inputLimitMessage()}</p>` : nothing}
         ${this.features.featureWarningMessages().map(
           (warning) => html`<p part="feature-warning">${warning}</p>`
         )}
         ${renderChartDataTruncation(surface.dataTruncationMessage())}
       </div>
-      ${renderChartDataTableToggle(host.dataTableToggle && !unavailable, host.dataTableVisible,
-        dataTableId, host.dataTableToggle && !unavailable ? host.localize('chartData') : '', () => host.toggleDataTable())}
+      ${renderChartDataTableToggle(host.dataTableToggle && !unavailable, state.dataTableVisible,
+        dataTableId, host.dataTableToggle && !unavailable ? state.localize('chartData') : '', () => state.toggleDataTable())}
       <div
         id=${dataTableId}
         part="data-table"
-        ?data-visually-hidden=${!host.dataTableVisible && !unavailable}
+        ?data-visually-hidden=${!state.dataTableVisible && !unavailable}
       >
         <slot
           name="data-table"

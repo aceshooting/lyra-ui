@@ -1,7 +1,5 @@
-import type { TemplateResult, nothing } from 'lit';
+import type { TemplateResult } from 'lit';
 import type { LyraElement, LyraEmitArgs } from '../../../internal/lyra-element.js';
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import type { ChartJsModule } from './chart-core-loader.js';
 export { loadChartJs } from './chart-core-loader.js';
 import { ChartPaint } from './chart-paint.js';
 import { ChartLayout } from './chart-layout.js';
@@ -14,7 +12,6 @@ import {
   loadChartCoreWithZoom,
   loadChartDataLabelsFeature,
   loadChartZoomFeature,
-  type ChartFeatureHost,
   type ChartFeatureState,
 } from './chart-feature-controller.js';
 export {
@@ -24,101 +21,23 @@ export {
   loadChartZoomFeature,
   type ChartFeatureState,
 };
-import { ChartCanvasRenderer, type ChartCanvasRenderHost } from './chart-renderer.js';
+import { ChartCanvasRenderer, legendShowsValues } from './chart-renderer.js';
 import { ChartStreamBuffer, canUseChartStreamBuffer } from './chart-stream-buffer.js';
 export { ChartStreamBuffer, canUseChartStreamBuffer };
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import {
   proposeVisibilityToggle,
   type LyraChartDatumVisibilityChangeDetail,
-  type LyraChartLegendVisibilityChangeDetail,
 } from './chart-legend-visibility.js';
-import type { ChartHost, LyraChartEventMap, LyraChartLayoutPosition } from './chart-host.js';
+import type { LyraChartEventMap } from './chart-host.js';
+import type { ChartRuntimeHostBridge, ChartRuntimeStateBridge } from './chart-runtime-bridge.js';
 import type { ChartModel, RuntimeChartConfiguration } from './chart-model.js';
 import type { ChartText } from './chart-text.js';
 import type { ChartTokenCache } from './chart-token-cache.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
 import type { ChartSpatialPlot } from './chart-spatial-plot.js';
 import type { ChartPreparedController } from './chart-prepared-controller.js';
-import type { formatPreparedSeriesSummary, LyraChartPreparedData } from './chart-prepared-data.js';
-import type { LyraSpatialBounds } from '../../../utilities/data-spatial.js';
-import type {
-  LyraChartConfiguration,
-  LyraChartDatasetConfiguration,
-  LyraChartPlugin,
-  RuntimeChart,
-} from './chart-types.js';
-
-export interface ChartRuntimeHostBridge extends ChartHost {
-  readonly isConnected: boolean;
-  readonly updateComplete: Promise<boolean>;
-  readonly zoomable: boolean;
-  readonly dataLabels: boolean;
-  readonly stackTotals: boolean;
-  readonly withoutLegend: boolean;
-  readonly withoutTooltip: boolean;
-  readonly syncGroup: string;
-  readonly dataTableToggle: boolean;
-  readonly viewport: LyraSpatialBounds | null;
-  readonly maxRecords: number;
-  readonly sampling: 'auto' | 'none';
-  hiddenDatums: readonly number[];
-  hiddenDatumKeys?: readonly (string | number)[] | undefined;
-  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
-}
-
-export interface ChartRuntimeStateBridge {
-  readonly usesChartJs: boolean;
-  readonly effectiveDirection: 'ltr' | 'rtl';
-  readonly effectiveLocale: string;
-  readonly zoomed: boolean;
-  loading: boolean;
-  loadFailed: boolean;
-  canvasUnavailable: boolean;
-  chart: RuntimeChart | undefined;
-  chartJsModule: ChartJsModule | undefined;
-  rendererReady: Promise<void> | undefined;
-  readonly dataTableVisible: boolean;
-  readonly keyboardDatumAnnouncement: string;
-  readonly visible: boolean;
-  readonly samplingWidth: number;
-  readonly hasPointDetails: boolean;
-  readonly hidesRadialTickLabels: boolean;
-  localize(key: keyof LyraLocaleStrings): string;
-  updateBrowserDerivedState(fn: () => void): void;
-  setZoomed(value: boolean): void;
-  binColors(): readonly string[] | undefined;
-  decorate(dataset: LyraChartDatasetConfiguration, type: string, forced: boolean): LyraChartDatasetConfiguration;
-  palette(): string[];
-  scaleBounds(): { min?: number; max?: number };
-  activateBin(index: number): Record<string, unknown> | undefined;
-  selectSource(dataset: number, index: number): void;
-  announce(value: string): void;
-  canvas(): HTMLCanvasElement | undefined;
-  plugins(): readonly LyraChartPlugin[];
-  legendPosition(): LyraChartLayoutPosition;
-  legendLayoutPosition(): 'top' | 'right' | 'bottom' | 'left';
-  datasetVisibilityProposal(detail: LyraChartLegendVisibilityChangeDetail): LyraChartLegendVisibilityChangeDetail;
-  commitDatasetVisibility(detail: LyraChartLegendVisibilityChangeDetail): void;
-  summary(): string | undefined;
-  dependencies(): readonly unknown[];
-  loadLibrary(withZoom: boolean): Promise<ChartJsModule | null>;
-  loadZoomFeature(): ReturnType<typeof loadChartZoomFeature>;
-  loadDataLabelsFeature(): ReturnType<typeof loadChartDataLabelsFeature>;
-  loadAnnotationFeature(): ReturnType<typeof loadChartAnnotationFeature>;
-  drawIfVisible(): void;
-  measureWidth(): void;
-  preparedDataInput(): LyraChartPreparedData | null;
-  effectiveConfig(): LyraChartConfiguration | undefined;
-  canonicalHiddenDatasets(): readonly number[] | undefined;
-  buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration;
-  announceUnavailable(): void;
-  resetZoom(): void;
-  toggleDataTable(): void;
-  inputLimitMessage(): string;
-  renderSupplement(): TemplateResult | typeof nothing;
-  withStreamedTableUpdate(update: () => void): void;
-}
+import type { formatPreparedSeriesSummary } from './chart-prepared-data.js';
 
 export interface ChartCanvasRuntimeDeps {
   readonly element: LyraElement;
@@ -131,6 +50,9 @@ export interface ChartCanvasRuntimeDeps {
   readonly getSpatialPlot: () => ChartSpatialPlot | undefined;
   readonly getPrepared: () => ChartPreparedController | undefined;
   readonly formatPreparedSummary: () => typeof formatPreparedSeriesSummary | undefined;
+  readonly scaleBounds: () => { min?: number; max?: number };
+  readonly measureWidth: () => void;
+  readonly announceUnavailable: () => void;
   emit<K extends keyof LyraChartEventMap>(name: K, ...args: LyraEmitArgs<LyraChartEventMap, K>): Event;
 }
 
@@ -161,10 +83,10 @@ export class ChartCanvasRuntime {
       decorate: (dataset, type, forced) => state.decorate(dataset, type, forced),
       palette: () => state.palette(),
       hideRadialLabels: () => state.hidesRadialTickLabels,
-      scaleBounds: () => state.scaleBounds(),
+      scaleBounds: deps.scaleBounds,
     });
     this.layout = new ChartLayout(host, model, {
-      zoom: (value) => state.setZoomed(value),
+      zoom: (value) => { state.zoomed = value; },
       zoomed: () => state.zoomed,
       notify: (detail) => deps.emit('lr-zoom', detail),
       supportsZoom: () => this.features.zoomFeatureState !== 'unavailable',
@@ -173,7 +95,7 @@ export class ChartCanvasRuntime {
       emit: deps.emit as never,
       activateBin: (index) => state.activateBin(index) as never,
       selectSource: (dataset, index) => state.selectSource(dataset, index),
-      announce: (value) => state.announce(value),
+      announce: (value) => { state.keyboardDatumAnnouncement = value; },
       canvas: () => state.canvas(),
       sync: chartSync,
     });
@@ -194,79 +116,19 @@ export class ChartCanvasRuntime {
       dependencies: () => state.dependencies(),
       formatPreparedSummary,
     });
-    const featureHost: ChartFeatureHost = {
-      get isConnected() { return host.isConnected; },
-      get updateComplete() { return host.updateComplete; },
-      get zoomable() { return host.zoomable; },
-      get dataLabels() { return host.dataLabels; },
-      get stackTotals() { return host.stackTotals; },
-      get withoutLegend() { return host.withoutLegend; },
-      get usesChartJs() { return state.usesChartJs; },
-      get loading() { return state.loading; },
-      get loadFailed() { return state.loadFailed; },
-      get chart() { return state.chart; },
-      get chartJsModule() { return state.chartJsModule; },
-      set chartJsModule(value) { state.chartJsModule = value; },
-      get rendererReady() { return state.rendererReady; },
-      set rendererReady(value) { state.rendererReady = value; },
-      setLoading: (value) => { state.loading = value; },
-      setLoadFailed: (value) => { state.loadFailed = value; },
-      updateBrowserDerivedState: (resolve) => state.updateBrowserDerivedState(resolve),
-      requestUpdate: (name, oldValue) => host.requestUpdate(name, oldValue),
-      localize: state.localize,
-      loadLibrary: (withZoom) => state.loadLibrary(withZoom),
-      loadZoomFeature: () => state.loadZoomFeature(),
-      loadDataLabelsFeature: () => state.loadDataLabelsFeature(),
-      loadAnnotationFeature: () => state.loadAnnotationFeature(),
+    this.features = new ChartFeatureController(host, state, {
       discardChart: (announce, preserve) => this.canvasRenderer.discardChart(announce, preserve),
       discardForPlugin: () => this.canvasRenderer.discardForPlugin(),
-      drawIfVisible: () => state.drawIfVisible(),
-      measureWidth: () => state.measureWidth(),
-    };
-    const renderHost: ChartCanvasRenderHost = {
-      get isConnected() { return host.isConnected; },
-      get updateComplete() { return host.updateComplete; },
-      get effectiveDirection() { return state.effectiveDirection; },
-      get effectiveLocale() { return state.effectiveLocale; },
-      get usesChartJs() { return state.usesChartJs; },
-      get loading() { return state.loading; },
-      get loadFailed() { return state.loadFailed; },
-      get withoutTooltip() { return host.withoutTooltip; },
-      get withoutLegend() { return host.withoutLegend; },
-      get legendDisplay() { return host.legendDisplay; },
-      get hasLegendFormat() { return host.formatter !== undefined || host.valueFormatter !== undefined || host.y2ValueFormatter !== undefined; },
-      get zoomable() { return host.zoomable; },
-      get syncGroup() { return host.syncGroup; },
-      get dataTableToggle() { return host.dataTableToggle; },
-      get dataTableVisible() { return state.dataTableVisible; },
-      get viewport() { return host.viewport; },
-      get zoomed() { return state.zoomed; },
-      get keyboardDatumAnnouncement() { return state.keyboardDatumAnnouncement; },
-      get rendererReady() { return state.rendererReady; },
-      get chartJsModule() { return state.chartJsModule; },
-      get canvasUnavailable() { return state.canvasUnavailable; },
-      set canvasUnavailable(value) { state.canvasUnavailable = value; },
-      get chart() { return state.chart; },
-      set chart(value) { state.chart = value; },
-      preparedDataInput: () => state.preparedDataInput(),
-      setZoomed: (value) => state.setZoomed(value),
-      emitZoom: (zoomed) => { deps.emit('lr-zoom', { zoomed }); },
-      canvasElement: () => state.canvas(),
-      effectiveConfig: () => state.effectiveConfig(),
-      canonicalHiddenDatasets: () => state.canonicalHiddenDatasets(),
-      buildConfig: (snapshotCanvas) => state.buildConfig(snapshotCanvas),
-      requestUpdate: (name, oldValue) => host.requestUpdate(name, oldValue),
-      announceUnavailable: () => state.announceUnavailable(),
-      resetZoom: () => state.resetZoom(),
-      toggleDataTable: () => state.toggleDataTable(),
-      inputLimitMessage: () => state.inputLimitMessage(),
-      renderSupplement: () => state.renderSupplement(),
-      localize: state.localize,
-    };
-    this.features = new ChartFeatureController(featureHost, this.paint, this.canvas);
+      measureWidth: deps.measureWidth,
+    }, this.paint, this.canvas);
     this.canvasRenderer = new ChartCanvasRenderer(
       deps.element,
-      renderHost,
+      host,
+      state,
+      {
+        emitZoom: (zoomed) => { deps.emit('lr-zoom', { zoomed }); },
+        announceUnavailable: deps.announceUnavailable,
+      },
       model,
       text,
       this.paint,
@@ -310,7 +172,7 @@ export class ChartCanvasRuntime {
     const canSyncInPlace =
       state.visible &&
       state.usesChartJs &&
-      state.chart !== undefined &&
+      host.chart !== undefined &&
       !state.loading &&
       !state.loadFailed &&
       !state.canvasUnavailable &&
@@ -327,25 +189,19 @@ export class ChartCanvasRuntime {
     if (canSyncInPlace) {
       let synced = false;
       this.canvasRenderer.withCanvasRenderer(() => {
-        synced = buffer.syncToChart(state.chart!, {
+        synced = buffer.syncToChart(host.chart!, {
           maxRecords: normalizeChartRecordLimit(host.maxRecords),
           width: state.samplingWidth,
           allowAllMarks: this.#canStreamAllMarks(),
           model,
         });
         if (!synced) return;
-        state.chart!.update('none');
-        this.layout.updateChartArea(state.chart!);
+        host.chart!.update('none');
+        this.layout.updateChartArea(host.chart!);
       });
       if (synced) {
         const syncedGroup = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
-        const legendNeedsDom =
-          !host.withoutLegend &&
-          host.legendDisplay !== 'label' &&
-          (host.legendDisplay !== 'auto' ||
-            host.formatter !== undefined ||
-            host.valueFormatter !== undefined ||
-            host.y2ValueFormatter !== undefined);
+        const legendNeedsDom = legendShowsValues(host);
         model.legendDataGeneration = {};
         this.surface.descriptionMemo = undefined;
         this.surface.legendMemo = undefined;
@@ -375,12 +231,12 @@ export class ChartCanvasRuntime {
     const host = this.#host;
     const state = this.#state;
     const model = this.#model;
-    const chart = state.chart;
+    const chart = host.chart;
     const generation = model.legendDataGeneration;
     if (!chart) return;
     const datasetCount = model.effectiveData().datasets.length;
     if (datasetIndex < 0 || datasetIndex >= datasetCount) return;
-    const stale = () => !host.isConnected || state.chart !== chart || generation !== model.legendDataGeneration;
+    const stale = () => !host.isConnected || host.chart !== chart || generation !== model.legendDataGeneration;
     const toggle = proposeVisibilityToggle(
       datasetIndex,
       model.effectiveHiddenDatasetIndexes(),
@@ -404,14 +260,13 @@ export class ChartCanvasRuntime {
 
   toggleDatum(index: number): void {
     const host = this.#host;
-    const state = this.#state;
     const model = this.#model;
-    const chart = state.chart;
+    const chart = host.chart;
     const generation = model.legendDataGeneration;
     if (!chart || !model.isSliceChart()) return;
     const count = model.dataTableSample().rowCount;
     if (index < 0 || index >= count) return;
-    const stale = () => !host.isConnected || state.chart !== chart || generation !== model.legendDataGeneration;
+    const stale = () => !host.isConnected || host.chart !== chart || generation !== model.legendDataGeneration;
     const toggle = proposeVisibilityToggle(
       index,
       model.hiddenDatumIndexes(count),

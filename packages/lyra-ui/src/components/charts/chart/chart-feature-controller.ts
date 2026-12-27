@@ -8,8 +8,8 @@ import type {
   DataLabelsPlugin,
 } from './chart-feature-loader.js';
 import type { ChartCanvas } from './chart-canvas.js';
+import type { ChartRuntimeHostBridge, ChartRuntimeStateBridge } from './chart-runtime-bridge.js';
 import type { ChartPaint } from './chart-paint.js';
-import type { RuntimeChart } from './chart-types.js';
 
 export type ChartFeatureState = 'idle' | 'loading' | 'available' | 'unavailable';
 
@@ -51,31 +51,9 @@ export function loadChartAnnotationFeature(): Promise<ChartFeatureLoadResult<Ann
     : loadFeatures().then((mod) => mod.loadChartJsWithAnnotationResult(), withoutFeature);
 }
 
-export interface ChartFeatureHost {
-  readonly isConnected: boolean;
-  readonly updateComplete: Promise<boolean>;
-  readonly zoomable: boolean;
-  readonly dataLabels: boolean;
-  readonly stackTotals: boolean;
-  readonly withoutLegend: boolean;
-  readonly usesChartJs: boolean;
-  readonly loading: boolean;
-  readonly loadFailed: boolean;
-  readonly chart?: RuntimeChart;
-  chartJsModule?: ChartJsModule;
-  rendererReady?: Promise<void>;
-  setLoading(value: boolean): void;
-  setLoadFailed(value: boolean): void;
-  updateBrowserDerivedState(resolve: () => void): void;
-  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
-  localize(key: 'chartZoomUnavailable' | 'chartDataLabelsUnavailable' | 'chartStackTotalsUnavailable' | 'chartAnnotationsUnavailable'): string;
-  loadLibrary(withZoom: boolean): Promise<ChartJsModule | null>;
-  loadZoomFeature(): Promise<ChartFeatureLoadResult<ChartPluginCapability>>;
-  loadDataLabelsFeature(): Promise<ChartFeatureLoadResult<DataLabelsPlugin>>;
-  loadAnnotationFeature(): Promise<ChartFeatureLoadResult<AnnotationPlugin>>;
+export interface ChartFeatureHooks {
   discardChart(announceZoomReset: boolean, preserveZoom?: boolean): void;
   discardForPlugin(): void;
-  drawIfVisible(): void;
   /** Reads the width the first draw needs, before a resize delivery reports it. */
   measureWidth(): void;
 }
@@ -97,7 +75,9 @@ export class ChartFeatureController {
   #stopAnnotationRegistrationWatch?: () => void;
 
   constructor(
-    private readonly host: ChartFeatureHost,
+    private readonly host: ChartRuntimeHostBridge,
+    private readonly state: ChartRuntimeStateBridge,
+    private readonly hooks: ChartFeatureHooks,
     private readonly paint: ChartPaint,
     private readonly canvas: ChartCanvas,
   ) {}
@@ -126,7 +106,7 @@ export class ChartFeatureController {
     this.zoomFeatureState = 'idle';
     this.dataLabelsFeatureState = 'idle';
     this.annotationFeatureState = 'idle';
-    this.host.discardChart(false);
+    this.hooks.discardChart(false);
   }
 
   teardown(): void {
@@ -136,27 +116,27 @@ export class ChartFeatureController {
   }
 
   syncRenderer(): void {
-    const { host } = this;
-    if (this.#activeCanvasRenderer === host.usesChartJs) return;
-    this.#activeCanvasRenderer = host.usesChartJs;
-    host.setLoadFailed(false);
-    if (!host.usesChartJs) {
+    const { host, state, hooks } = this;
+    if (this.#activeCanvasRenderer === state.usesChartJs) return;
+    this.#activeCanvasRenderer = state.usesChartJs;
+    state.loadFailed = false;
+    if (!state.usesChartJs) {
       this.stopRenderer();
-      host.setLoading(false);
+      state.loading = false;
       return;
     }
-    host.setLoading(true);
+    state.loading = true;
     const generation = ++this.#loadGeneration;
     if (host.zoomable) this.requestZoomFeature();
-    const load = host.loadLibrary(host.zoomable);
-    host.rendererReady = load.then(async (mod) => {
+    const load = state.loadLibrary(host.zoomable);
+    state.rendererReady = load.then(async (mod) => {
       // Let hydration claim the loading branch before a cached peer replaces it.
       try {
         await host.updateComplete;
       } catch {
         return;
       }
-      await new Promise<void>((resolve) => host.updateBrowserDerivedState(resolve));
+      await new Promise<void>((resolve) => state.updateBrowserDerivedState(resolve));
       if (generation !== this.#loadGeneration || !host.isConnected) return;
       if (mod) {
         // A plugin attaches only to a new chart instance, so the first draw waits for the ones in use.
@@ -167,17 +147,17 @@ export class ChartFeatureController {
           this.paint.needsAnnotations && this.#annotationReady,
         ]);
         if (generation !== this.#loadGeneration || !host.isConnected) return;
-        host.measureWidth();
+        hooks.measureWidth();
       }
-      host.setLoading(false);
+      state.loading = false;
       if (!mod) {
-        host.setLoadFailed(true);
+        state.loadFailed = true;
         return;
       }
-      host.setLoadFailed(false);
-      host.chartJsModule = mod;
+      state.loadFailed = false;
+      state.chartJsModule = mod;
       this.#requestFeaturesAssignedWhileLoading();
-      host.drawIfVisible();
+      state.drawIfVisible();
     });
     if (this.paint.needsDataLabels) {
       this.requestDataLabelsFeature();
@@ -188,31 +168,31 @@ export class ChartFeatureController {
   }
 
   featureWarningMessages(): string[] {
-    const { host } = this;
-    if (host.loading || host.loadFailed) return [];
+    const { host, state } = this;
+    if (state.loading || state.loadFailed) return [];
     const messages: string[] = [];
     if (host.zoomable && this.zoomFeatureState === 'unavailable') {
-      messages.push(host.localize('chartZoomUnavailable'));
+      messages.push(state.localize('chartZoomUnavailable'));
     }
     if (this.dataLabelsFeatureState === 'unavailable') {
-      if (host.dataLabels) messages.push(host.localize('chartDataLabelsUnavailable'));
-      if (host.stackTotals) messages.push(host.localize('chartStackTotalsUnavailable'));
+      if (host.dataLabels) messages.push(state.localize('chartDataLabelsUnavailable'));
+      if (host.stackTotals) messages.push(state.localize('chartStackTotalsUnavailable'));
     }
     if (this.paint.needsAnnotations && this.annotationFeatureState === 'unavailable') {
-      messages.push(host.localize('chartAnnotationsUnavailable'));
+      messages.push(state.localize('chartAnnotationsUnavailable'));
     }
     return messages;
   }
 
   requestZoomFeature(): void {
-    const { host } = this;
+    const { host, state } = this;
     const generation = ++this.#zoomLoadGeneration;
     if (!host.zoomable) {
       this.zoomFeatureState = 'idle';
       return;
     }
     this.zoomFeatureState = 'loading';
-    this.#zoomReady = host.loadZoomFeature().then((result) => {
+    this.#zoomReady = state.loadZoomFeature().then((result) => {
       if (generation !== this.#zoomLoadGeneration || !host.isConnected) return;
       if (!host.zoomable) {
         this.zoomFeatureState = 'idle';
@@ -220,20 +200,20 @@ export class ChartFeatureController {
       }
       this.zoomFeatureState = result.kind === 'available' ? 'available' : 'unavailable';
       this.#retainCore(result);
-      host.drawIfVisible();
+      state.drawIfVisible();
       host.requestUpdate('canvasPresentation', null);
     });
   }
 
   requestAnnotationFeature(): void {
-    const { host } = this;
+    const { host, state } = this;
     const generation = ++this.#annotationLoadGeneration;
     if (!this.paint.needsAnnotations) {
       this.annotationFeatureState = 'idle';
       return;
     }
     this.annotationFeatureState = 'loading';
-    this.#annotationReady = host.loadAnnotationFeature().then((result) => {
+    this.#annotationReady = state.loadAnnotationFeature().then((result) => {
       if (generation !== this.#annotationLoadGeneration || !host.isConnected) {
         return;
       }
@@ -249,14 +229,14 @@ export class ChartFeatureController {
   }
 
   requestDataLabelsFeature(): void {
-    const { host } = this;
+    const { host, state } = this;
     const generation = ++this.#dataLabelsLoadGeneration;
     if (!this.paint.needsDataLabels) {
       this.dataLabelsFeatureState = 'idle';
       return;
     }
     this.dataLabelsFeatureState = 'loading';
-    this.#dataLabelsReady = host.loadDataLabelsFeature().then((result) => {
+    this.#dataLabelsReady = state.loadDataLabelsFeature().then((result) => {
       if (generation !== this.#dataLabelsLoadGeneration || !host.isConnected) {
         return;
       }
@@ -285,8 +265,8 @@ export class ChartFeatureController {
   }
 
   #retainCore(result: ChartFeatureLoadResult<ChartPluginCapability>): void {
-    if (result.kind !== 'core-unavailable' && !this.host.loading && !this.host.chartJsModule) {
-      this.host.chartJsModule = result.mod;
+    if (result.kind !== 'core-unavailable' && !this.state.loading && !this.state.chartJsModule) {
+      this.state.chartJsModule = result.mod;
     }
   }
 
@@ -294,10 +274,10 @@ export class ChartFeatureController {
     this.canvas.dataLabelsPlugin = plugin;
     let rebuilt = false;
     if (plugin && this.paint.needsDataLabels && this.host.chart) {
-      this.host.discardForPlugin();
+      this.hooks.discardForPlugin();
       rebuilt = true;
     }
-    this.host.drawIfVisible();
+    this.state.drawIfVisible();
     // Rebuilding resets visibility to configured defaults. Refresh aria-pressed after the asynchronous plugin load.
     if (rebuilt && !this.host.withoutLegend) this.host.requestUpdate('canvasPresentation', null);
   }
@@ -305,15 +285,15 @@ export class ChartFeatureController {
   #applyAnnotationPlugin(plugin: AnnotationPlugin | undefined): void {
     this.canvas.annotationPlugin = plugin;
     if (plugin && this.paint.needsAnnotations && this.host.chart) {
-      this.host.discardForPlugin();
+      this.hooks.discardForPlugin();
     }
-    this.host.drawIfVisible();
+    this.state.drawIfVisible();
   }
 
   // A sibling's global registration also requires per-chart initialization.
   #rebuildAfterAnnotationRegistration(): void {
     if (!this.host.chart || this.paint.needsAnnotations) return;
-    this.host.discardForPlugin();
-    this.host.drawIfVisible();
+    this.hooks.discardForPlugin();
+    this.state.drawIfVisible();
   }
 }
