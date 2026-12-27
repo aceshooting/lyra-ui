@@ -86,6 +86,17 @@ export function contractSuites({ id, mount, editor, part, textOf, field, cell, s
         assert.deepEqual(codes, { before: ['aborted', null], change: ['aborted', null], ready: ['aborted', null], canceled: ['aborted', null], nested: 'busy', last: true });
       });
 
+      await check('a file whose buffer is transferred while the application is asked still opens', async () => {
+        await mount(page, { fixture: null });
+        const seen = await editor(page).evaluate(async element => {
+          const { buffer } = window.__xlsxTest.fixture('editor').slice();
+          element.addEventListener('lr-before-open', () => { structuredClone(buffer, { transfer: [buffer] }); }, { once: true });
+          const result = await element.open({ size: buffer.byteLength, name: 'a.xlsx', arrayBuffer: async () => buffer });
+          return [result.ok, buffer.byteLength, element.snapshot()?.status];
+        });
+        assert.deepEqual(seen, [true, 0, 'ready']);
+      });
+
       await check('a downloaded workbook without a name is saved as an untitled one', async () => {
         await mount(page, { fixture: null, attributes: { 'file-actions': 'save download' } });
         const opened = await editor(page).evaluate(async element => {

@@ -244,12 +244,15 @@ export class EditorCells {
     const sheet = sheets.value[wanted]!, moved = this.view?.sheet.index !== wanted;
     const pinned = !this.width || !SheetView.tooWide(sheet, this.width, this.rem), key = [revision.documentId, wanted, this.host.locale, pinned].join(' ');
     if (key === this.viewKey && this.view) { this.view.extendRows(sheet); this.view.extendColumns(sheet); return; }
+    const shown = moved ? null : this.view!.end;
     this.view = new SheetView(session, sheet, this.limits, { rowLabel: () => this.host.text('xlsxEditorRow'), refusal: this.host.refusalText, rem: () => this.rem }, pinned);
     this.viewKey = key;
     if (moved) {
       this.active = this.places.get(wanted) ?? this.view.firstCell;
       this.range = this.draft = this.editError = null;
     }
+    // Undo can leave the active cell past the end of the sheet, so the new view reaches as far as the old one.
+    this.view.growTo(shown ?? this.active);
   }
   /** Frozen columns stay in place only while they leave room to scroll. */
   fit(width: number): void {

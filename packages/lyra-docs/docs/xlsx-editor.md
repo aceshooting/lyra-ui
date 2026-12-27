@@ -68,8 +68,11 @@ formula as `{ formula: 'SUM(A1:A3)' }` and a date as `{ date: '2026-01-31' }`. R
 count from zero.
 
 `open()` and `openUrl()` keep the current workbook, with its unsaved changes and undo history, until the new one has
-been read completely. A file that is refused changes nothing. If the current workbook is changed after
-`lr-before-open`, it stays open and the code is `stale-revision`.
+been read completely. A file that is refused changes nothing. If the current workbook is changed in an
+`lr-before-open` listener or after it, it stays open and the code is `stale-revision`. A request that is aborted before
+the new workbook is shown keeps the current one too, even after `lr-change` has announced `null`; a second `lr-change`
+then brings its snapshot back. While `lr-change` announces `null`, the editor answers as without a workbook: every
+method that needs one returns `not-ready`. `lr-ready` is sent once for each workbook that opens.
 
 ## Events
 

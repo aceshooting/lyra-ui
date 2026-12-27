@@ -505,6 +505,168 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       });
       assert.equal(await editor(page).evaluate(async element => { await element.updateComplete; return element.shadowRoot.querySelector('[part="error"]'); }), null, 'the reason of an earlier refusal is gone');
     });
+    await check('an edit that was accepted, or a request that was aborted, never costs the workbook that is open', async () => {
+      await mount(page);
+      const seen = await editor(page).evaluate(async element => {
+        const bytes = window.__xlsxTest.fixture('editor'), cell = { sheet: 0, startRow: 2, startColumn: 1, endRow: 2, endColumn: 1 };
+        const state = () => [element.snapshot()?.status, element.snapshot()?.dirty, element.readCells(cell).value?.cells[0].value, element.can('undo').enabled];
+        const set = value => element.setCells([{ sheet: 0, row: 2, column: 1, value }]).ok;
+        const result = {};
+        const run = async (name, type, act, next = () => {}) => {
+          const abort = new AbortController();
+          const listener = event => {
+            if (type === 'lr-change' && event.detail.snapshot) return;
+            element.removeEventListener(type, listener);
+            act(abort);
+          };
+          element.addEventListener(type, listener);
+          const pending = element.open(bytes, { signal: abort.signal });
+          next(abort);
+          const outcome = await pending;
+          element.removeEventListener(type, listener);
+          result[name] = [outcome.code ?? 'ok', ...state()];
+        };
+        set(9);
+        await run('editInEvent', 'lr-before-open', () => { set(10); });
+        await run('undoInEvent', 'lr-before-open', () => { element.undo(); });
+        element.redo();
+        await run('abortInEvent', 'lr-before-open', abort => { abort.abort(); });
+        await run('abortAfterCall', 'lr-before-open', () => {}, abort => { abort.abort(); });
+        await run('abortWhenCleared', 'lr-change', abort => { abort.abort(); });
+        let nested;
+        await run('damagedOpenWhenCleared', 'lr-change', () => { nested = element.open(new Uint8Array([1, 2, 3])); });
+        result.nested = [(await nested).code === undefined, ...state()];
+        const copy = await element.exportBytes();
+        result.exported = copy.ok;
+        await run('opened', 'none', () => {});
+        set(11);
+        let edited;
+        await run('editWhenCleared', 'lr-change', () => { edited = set(11); });
+        result.edited = edited;
+        set(12);
+        await run('closeWhenCleared', 'lr-change', () => { element.close(); });
+        return result;
+      });
+      assert.deepEqual(seen, {
+        editInEvent: ['stale-revision', 'ready', true, 10, true], undoInEvent: ['stale-revision', 'ready', true, 9, true],
+        abortInEvent: ['aborted', 'ready', true, 10, true], abortAfterCall: ['aborted', 'ready', true, 10, true],
+        abortWhenCleared: ['aborted', 'ready', true, 10, true], editWhenCleared: ['ok', 'ready', false, 1.005, false], edited: false,
+        damagedOpenWhenCleared: ['aborted', 'ready', true, 10, true], nested: [false, 'ready', true, 10, true], exported: true,
+        opened: ['ok', 'ready', false, 1.005, false], closeWhenCleared: ['aborted', undefined, undefined, undefined, false],
+      });
+      const draft = await editor(page).evaluate(async element => {
+        const bytes = window.__xlsxTest.fixture('editor');
+        await element.open(bytes);
+        await element.updateComplete;
+        element.selectRange({ sheet: 0, startRow: 2, startColumn: 1, endRow: 2, endColumn: 1 });
+        await element.updateComplete;
+        const field = element.shadowRoot.querySelector('[part="formula-input"]');
+        element.addEventListener('lr-before-open', () => {
+          field.value = '77';
+          field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        }, { once: true });
+        const result = await element.open(bytes);
+        return [result.code, element.readCells({ sheet: 0, startRow: 2, startColumn: 1, endRow: 2, endColumn: 1 }).value.cells[0].value];
+      });
+      assert.deepEqual(draft, ['stale-revision', 77], 'text that is still in the formula field counts as an edit');
+    });
+    await check('whatever a listener calls during a replacement, each workbook is announced once and never after it is gone', async () => {
+      await mount(page);
+      const wrong = await editor(page).evaluate(async first => {
+        const bytes = window.__xlsxTest.fixture('editor'), cell = { sheet: 0, startRow: 2, startColumn: 1, endRow: 2, endColumn: 1 }, found = [];
+        const settle = async () => { for (let count = 0; count < 3; count++) await new Promise(resolve => { setTimeout(resolve); }); };
+        const actions = {
+          nothing: () => {}, snapshot: el => el.snapshot(), sheets: el => el.sheets(), readCells: el => el.readCells(cell),
+          can: el => el.can('undo'), canCell: el => el.can({ sheet: 0, row: 2, column: 1 }),
+          setCells: el => el.setCells([{ sheet: 0, row: 2, column: 1, value: 10 }]), undo: el => el.undo(), redo: el => el.redo(),
+          exportBytes: el => { void el.exportBytes(); }, save: el => { void el.save(); },
+          acknowledge: async el => { const saved = await el.save(); if (saved.ok) el.acknowledgeSaved(saved.value); },
+          selectRange: el => el.selectRange(cell), focusEditor: el => el.focusEditor(),
+          readonly: el => { el.readonly = true; }, readonlyCan: el => { el.readonly = true; el.can('undo'); },
+          readonlyEdit: el => { el.readonly = true; el.setCells([{ sheet: 0, row: 2, column: 1, value: 10 }]); },
+          locale: el => { el.locale = 'fr'; }, activeSheet: el => { el.activeSheet = 1; }, limits: el => { el.maxRows = 5000; el.maxColumns = 100; },
+          fileActions: el => { el.fileActions = 'open download'; }, render: el => { el.requestUpdate(); void el.updateComplete; },
+          twice: el => { void el.exportBytes(); el.readonly = true; el.can('undo'); el.undo(); el.focusEditor(); },
+          abort: (_, abort) => { abort.abort(); }, close: el => el.close(), remove: el => el.remove(),
+          move: el => { const { parentNode } = el; el.remove(); parentNode.append(el); },
+          open: (el, _, more) => { more.push(el.open(bytes)); }, openTwice: (el, _, more) => { more.push(el.open(bytes), el.open(bytes)); }, damaged: (el, _, more) => { more.push(el.open(new Uint8Array([1, 2, 3]))); },
+          openUrl: (el, _, more) => { more.push(el.openUrl('ftp://example.test/a.xlsx')); },
+        };
+        const ends = ['close', 'remove', 'move'], starts = ['open', 'openTwice', 'damaged', 'openUrl', 'abort'];
+        for (const when of ['before', 'null', 'new', 'ready']) for (const [action, act] of Object.entries(actions)) {
+          const el = document.createElement('lr-xlsx-editor');
+          first.parentNode.append(el);
+          await el.updateComplete;
+          const start = (await el.open(bytes)).value, old = start.documentId, abort = new AbortController(), more = [], ready = [], changes = [];
+          el.setCells([{ sheet: 0, row: 2, column: 1, value: 9 }]);
+          let done = false;
+          const listen = (type, name, matches = () => true) => {
+            el.addEventListener(type, event => { if (when === name && !done && matches(event.detail)) { done = true; act(el, abort, more); } });
+          };
+          el.addEventListener('lr-change', ({ detail: { snapshot } }) => { changes.push(snapshot); });
+          el.addEventListener('lr-ready', ({ detail: { revision } }) => { ready.push(revision.documentId); });
+          listen('lr-before-open', 'before');
+          listen('lr-change', 'null', ({ snapshot }) => snapshot === null);
+          listen('lr-change', 'new', ({ snapshot }) => snapshot && snapshot.revision && snapshot.revision.documentId !== old);
+          listen('lr-ready', 'ready');
+          const result = await el.open(bytes, { signal: abort.signal }), others = await Promise.all(more);
+          await settle();
+          const problems = [], opened = [result, ...others].filter(({ ok }) => ok).length, snapshot = el.snapshot(), late = when === 'new' || when === 'ready';
+          const expected = when === 'before' && ['setCells', 'undo'].includes(action) ? 'stale-revision'
+            : ends.includes(action) || (!late && starts.includes(action)) ? 'aborted' : 'ok';
+          if (!done) problems.push('no event');
+          if (action !== 'abort' || !late) { if ((result.code ?? 'ok') !== expected) problems.push(`result ${result.code}`); }
+          if (ready.includes(old)) problems.push('the old workbook is ready again');
+          if (new Set(ready).size !== ready.length) problems.push('ready twice');
+          if (action !== 'abort' && ready.length !== opened + (when === 'ready' && ends.includes(action) ? 1 : 0)) problems.push(`ready ${ready.length} of ${opened}`);
+          if (changes.length > 0 && changes.at(-1) !== snapshot) problems.push('the last change is not the state');
+          const gone = changes.indexOf(null);
+          if (result.ok && gone >= 0 && changes.slice(gone).some(state => state?.revision?.documentId === old)) problems.push('the old workbook after it was gone');
+          if (!ends.includes(action) && !snapshot) problems.push('no workbook');
+          if (!result.ok && opened === 0 && snapshot && snapshot.revision.documentId === old && !snapshot.dirty) problems.push('changes lost');
+          if (snapshot && !(await el.exportBytes()).ok) problems.push('no export');
+          // The same file again, after a reconnection without a change of data.
+          el.remove();
+          first.parentNode.append(el);
+          await el.updateComplete;
+          el.readonly = false;
+          ready.length = 0;
+          const again = await el.open(bytes);
+          await settle();
+          if (!again.ok || ready.join() !== again.value.documentId || el.readCells(cell).value?.cells[0].value !== 1.005) problems.push(`again ${again.code} ${ready.length}`);
+          if (el.setCells([{ sheet: 0, row: 2, column: 1, value: 3 }], { expectedRevision: start }).ok) problems.push('an old revision was accepted');
+          if (problems.length) found.push([when, action, ...problems]);
+          el.remove();
+        }
+        return found;
+      });
+      assert.deepEqual(wrong, []);
+      const first = await editor(page).evaluate(async other => {
+        const bytes = window.__xlsxTest.fixture('editor'), told = {};
+        const actions = {
+          nothing: () => {}, lock: el => { el.readonly = true; el.can('undo'); }, lockTwice: el => { el.readonly = true; el.can('undo'); el.readonly = false; el.can('undo'); },
+          edit: el => { el.setCells([{ sheet: 0, row: 2, column: 1, value: 10 }]); }, exportBytes: el => { void el.exportBytes(); }, focusEditor: el => { el.focusEditor(); },
+        };
+        for (const status of ['opening', 'ready', 'error']) for (const [action, act] of Object.entries(actions)) {
+          const el = document.createElement('lr-xlsx-editor'), events = [];
+          if (status === 'error') el.maxRows = 1;
+          other.parentNode.append(el);
+          await el.updateComplete;
+          el.addEventListener('lr-ready', () => { events.push('ready'); });
+          el.addEventListener('lr-error', ({ detail }) => { events.push(detail.code); });
+          let done = false;
+          el.addEventListener('lr-change', ({ detail }) => { if (!done && detail.snapshot?.status === status) { done = true; act(el); } });
+          const result = await el.open(bytes);
+          await el.updateComplete;
+          told[`${status} ${action}`] = [done, result.code ?? 'ok', events.join(), el.shadowRoot.querySelector('[part="error"]') !== null];
+          el.remove();
+        }
+        return told;
+      });
+      for (const [name, told] of Object.entries(first)) {
+        assert.deepEqual(told, name.startsWith('error') ? [true, 'resource-limit', 'resource-limit', true] : [true, 'ok', 'ready', false], name);
+      }
+    });
     await check('readonly applies to the next call and to a request that is being answered', async () => {
       await mount(page);
       const codes = await editor(page).evaluate(element => {
@@ -638,6 +800,36 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       assert.deepEqual(room, { inside: true, uncovered: [true, true] }, 'a cell after the frozen columns scrolls into full view');
       await assertNoAxeViolations(page, id);
       await picture(page, 'xlsx-narrow');
+    });
+    await check('the active cell stays in the grid after an undo when the width, the locale or the sheet changes', async () => {
+      const seen = {};
+      for (const kind of ['nothing', 'narrow', 'locale', 'sheet']) {
+        await mount(page);
+        seen[kind] = await editor(page).evaluate(async (element, kind) => {
+          const paint = async () => { for (let count = 0; count < 6; count++) await new Promise(resolve => { requestAnimationFrame(resolve); }); };
+          const root = element.shadowRoot, grid = () => root.querySelector('[part="grid"]');
+          const used = element.sheets().value[0].columnCount, last = Math.max(26, used + 5) - 1;
+          const ok = [element.setCells([{ sheet: 0, row: 0, column: last, value: 1 }]).ok];
+          await element.updateComplete;
+          ok.push(element.selectRange({ sheet: 0, startRow: 0, endRow: 0, startColumn: last + 3, endColumn: last + 3 }).ok);
+          await paint();
+          ok.push(element.undo().ok);
+          await paint();
+          const address = root.querySelector('[part="cell-address"]').textContent.trim();
+          if (kind === 'narrow') element.style.width = '320px';
+          if (kind === 'locale') element.locale = 'fr';
+          if (kind === 'sheet') { element.activeSheet = 1; await paint(); element.activeSheet = 0; }
+          await paint();
+          ok.push(element.focusEditor().ok);
+          // The grid numbers its columns from the row headings on, without the hidden ones.
+          const hidden = element.sheets().value[0].columns.reduce((sum, { start, end, hidden }) => sum + (hidden ? end - start + 1 : 0), 0);
+          const focused = () => Number(grid().shadowRoot.activeElement?.closest('[role="gridcell"]')?.getAttribute('aria-colindex')) === last + 5 - hidden;
+          for (let turn = 0; turn < 20 && !focused(); turn++) await paint();
+          return { ok, same: root.querySelector('[part="cell-address"]').textContent.trim() === address, focused: focused() };
+        }, kind);
+      }
+      const kept = { ok: [true, true, true, true], same: true, focused: true };
+      assert.deepEqual(seen, { nothing: kept, narrow: kept, locale: kept, sheet: kept });
     });
     await check('right-to-left: columns run from the right, arrows follow the layout and undo is mirrored', async () => {
       await mount(page, { dir: 'rtl' });

@@ -138,6 +138,10 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   @state() private confirming = false;
 
   private session: XlsxSession | null = null;
+  /** The session of the workbook that `lr-change` announces as gone, until its replacement is certain. */
+  private leaving: XlsxSession | null = null;
+  /** The session status that the application was last told with its own event. */
+  private told: XlsxSnapshot['status'] | null = null;
   private unsubscribe: (() => void) | null = null;
   private sourceReads = 0;
   private remoteLoad: AbortController | null = null;
@@ -201,7 +205,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.boundView = null;
     this.resizes?.disconnect();
     this.resizes = null;
-    this.wasDisconnected = this.session !== null || this.wasDisconnected;
+    this.wasDisconnected = this.session !== null || this.leaving !== null || this.wasDisconnected;
     const had = this.disposeSession(false);
     this.opening = this.confirming = false;
     this.localError = null;
@@ -243,7 +247,8 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.session?.destroy();
-    this.session = this.currentSnapshot = null;
+    this.leaving?.destroy();
+    this.session = this.leaving = this.currentSnapshot = this.told = null;
     this.cells?.reset();
     if (had && notify) this.emit('lr-change', { snapshot: null });
     return had;
@@ -258,16 +263,20 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     const current = () => this.isConnected && this.session === session && this.currentSnapshot === next;
     if (previous && (next.locale !== previous.locale || next.readOnly !== previous.readOnly || next.activity !== previous.activity)) this.cells?.refresh();
     this.emit('lr-change', { snapshot: next });
+    // A listener that changed the state again has had the rest told for the newer state.
     if (!current()) return;
-    if (next.status === 'opening' && previous?.status !== 'opening') this.say('xlsxEditorOpening');
+    const { told } = this;
+    this.told = next.status;
+    if (next.status === 'opening' && told !== 'opening') this.say('xlsxEditorOpening');
     if (next.activity === 'saving' && previous?.activity !== 'saving') this.say('xlsxEditorSaving');
-    if (next.status === 'ready' && previous?.status !== 'ready' && next.revision) {
+    if (next.status === 'ready' && told !== 'ready' && next.revision) {
       this.emit('lr-ready', { revision: next.revision });
-      if (!current()) return;
+      if (!this.isConnected || this.session !== session) return;
       this.say('xlsxEditorReady');
+      if (!current()) return;
     }
     if (next.dirty && !previous?.dirty) this.say('xlsxEditorUnsaved');
-    if (next.status === 'error' && previous?.status !== 'error' && next.error && next.error.code !== 'aborted') this.reportError(next.error.code);
+    if (next.status === 'error' && told !== 'error' && next.error && next.error.code !== 'aborted') this.reportError(next.error.code);
   }
 
   private say(key: Parameters<Localize>[0], values?: Parameters<Localize>[1]): void {
@@ -324,7 +333,8 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
       const buffer: unknown = await (read as () => Promise<unknown>).call(input);
       if (!isArrayBuffer(buffer)) return refused('open-failed');
       if (buffer.byteLength > limits.bytes) return refused('resource-limit');
-      return { ok: true, value: { bytes: new Uint8Array(buffer), name: checked.name ?? (typeof name === 'string' ? name : '') } };
+      // Copied: the source may still hold the buffer, and transfer it in an `lr-before-open` listener.
+      return { ok: true, value: { bytes: new Uint8Array(new Uint8Array(buffer)), name: checked.name ?? (typeof name === 'string' ? name : '') } };
     });
   }
 
@@ -378,12 +388,16 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
       if (!info.ok) return this.failed(info.code);
       if (!controlsLoaded.every(Boolean)) return this.failed('open-failed');
       const { kind, hasMacros } = info.value;
+      // Text in an open cell or formula field belongs to the workbook that the application is asked about.
+      this.cells?.settle();
+      if (!current()) return refused('aborted');
+      const kept = this.currentSnapshot?.status === 'ready' ? this.session : null, approved = kept?.snapshot().revision ?? null;
       const event = this.emit('lr-before-open', { kind, hasMacros, currentRevision: this.currentSnapshot?.revision ?? null }, { cancelable: true });
       if (event.defaultPrevented || !current()) return refused('aborted');
       const latestLimits = this.nextLimits;
       if (!latestLimits) return this.failed('invalid-option');
       if (source.value.bytes.byteLength > latestLimits.bytes) return this.failed('resource-limit');
-      return await this.replace(createXlsxSession, EditorCells, source.value, latestLimits, controller.signal, current);
+      return await this.replace(createXlsxSession, EditorCells, source.value, latestLimits, controller.signal, current, kept, approved);
     } catch {
       return current() ? this.failed('open-failed') : refused('aborted');
     } finally {
@@ -399,8 +413,17 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     limits: SessionLimits,
     signal: AbortSignal,
     current: () => boolean,
+    kept: XlsxSession | null,
+    approved: XlsxRevision | null,
   ): Promise<XlsxResult<XlsxRevision>> {
-    const again = this.session !== null, kept = this.currentSnapshot?.status === 'ready' ? this.session : null, approved = kept?.snapshot().revision;
+    const again = this.session !== null;
+    // The application approved the loss of what it was asked about, not of a later change.
+    const changed = () => {
+      this.cells?.settle();
+      return kept !== null && this.session === kept && kept.snapshot().revision !== approved;
+    };
+    if (changed()) return this.failed('stale-revision');
+    if (!current()) return refused('aborted');
     const created = createXlsxSession({ readOnly: this.readonly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes });
     if (!created.ok) return this.failed('invalid-option');
     const session = created.value;
@@ -409,15 +432,32 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (kept) {
       this.say('xlsxEditorOpening');
       result = await session.open(bytes, { signal });
-      const refusal = !current() ? 'aborted' : !result.ok ? result.code : kept.snapshot().revision !== approved ? 'stale-revision' : null;
-      if (refusal) {
+      let code = !current() ? 'aborted' : !result.ok ? result.code : changed() ? 'stale-revision' : !current() ? 'aborted' : null;
+      if (!code && this.session === kept) {
+        // A listener can still cancel or open another file when it is told that the workbook goes away. Until it returns,
+        // the editor answers as without a workbook, so nothing can change or publish the one that may have to come back.
+        this.leaving = kept;
+        this.session = this.currentSnapshot = null;
+        this.emit('lr-change', { snapshot: null });
+        if (!current()) {
+          code = 'aborted';
+          // Null when the listener closed the workbook or removed the editor.
+          if (this.leaving === kept) {
+            this.leaving = null;
+            this.session = kept;
+            this.currentSnapshot = kept.snapshot();
+            this.emit('lr-change', { snapshot: this.currentSnapshot });
+          }
+        }
+      }
+      if (code) {
         session.destroy();
-        return refusal === 'aborted' ? refused(refusal) : this.failed(refusal);
+        return code === 'aborted' ? refused(code) : this.failed(code);
       }
       session.setReadOnly(this.readonly);
       session.setLocale(this.effectiveLocale);
     }
-    this.disposeSession();
+    this.disposeSession(!kept);
     if (!current()) { session.destroy(); return refused('aborted'); }
     this.session = session;
     const cells = this.cells ??= this.createCells(Cells);
@@ -527,7 +567,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
 
   /** Move focus to the active cell, or to the first button while no workbook is open. */
   focusEditor(): XlsxResult<void> {
-    if (this.cells?.view) { void this.cells.show(true); return Object.freeze({ ok: true, value: undefined }); }
+    if (this.session && this.cells?.view) { void this.cells.show(true); return Object.freeze({ ok: true, value: undefined }); }
     this.focusToolbar();
     return refused('not-ready');
   }

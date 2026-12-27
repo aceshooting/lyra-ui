@@ -143,6 +143,14 @@ export class SheetView {
     if (columnEnd > this.columnEnd) this.addColumns(columnEnd);
     return true;
   }
+  /** Show at least the cells up to this one, within the limits of the session. */
+  growTo({ row, column }: GridPosition): void {
+    const rowEnd = Math.min(this.limits.rows, row + 1), columnEnd = Math.min(this.limits.columns, column + 1);
+    if (rowEnd > this.rowEnd) this.addRows(rowEnd);
+    if (columnEnd > this.columnEnd) this.addColumns(columnEnd);
+  }
+  /** The last cell within the bounds, hidden or not. */
+  get end(): GridPosition { return { row: this.rowEnd - 1, column: this.columnEnd - 1 }; }
   /** Show a cell within the bounds that `isVisible()` allows for the current `sheet`, growing to it. False for any other cell. */
   include(sheet: XlsxSheet, { row, column }: GridPosition): boolean {
     if (this.shows(row, column)) return true;
