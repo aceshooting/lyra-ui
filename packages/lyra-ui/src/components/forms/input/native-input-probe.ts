@@ -1,6 +1,6 @@
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getPlainDateTimeFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
-import { writeNativeLimit } from '../../../internal/length-constraints.js';
+import { normalizeLengthLimit, writeNativeLimit } from '../../../internal/length-constraints.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 
 /** One detached native input per document, so a probe never outlives (or crosses into) the realm
@@ -30,6 +30,15 @@ export function readTemporalValue(doc: Document, type: string, value: string): D
   return Number.isNaN(probe.valueAsNumber) ? null : new Date(probe.valueAsNumber);
 }
 
+/** The date whose local fields read like the UTC fields of `utc`; a `time` falls on today's date. */
+export function localDateAtFields(utc: Date | null, type: string): Date | null {
+  if (!utc) return null;
+  const local = new Date();
+  if (type !== 'time') local.setFullYear(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
+  local.setHours(utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds(), utc.getUTCMilliseconds());
+  return local;
+}
+
 /** The value text of `next` at UTC fields, `''` for no valid date; `undefined` for another type. */
 export function temporalValueText(doc: Document, type: string, next: Date | null): string | undefined {
   const probe = temporalProbeFor(doc, type);
@@ -42,7 +51,7 @@ export function temporalValueText(doc: Document, type: string, next: Date | null
 }
 
 /** A bound as the user reads it. Native date and time numbers encode wall-clock fields on the UTC timeline. */
-export function formatNativeBound(doc: Document, locale: string, type: string, value: string): string {
+function formatNativeBound(doc: Document, locale: string, type: string, value: string): string {
   const probe = nativeProbe(doc, type);
   probe.value = value;
   const number = probe.valueAsNumber;
@@ -74,7 +83,7 @@ export const boundConverter = {
 };
 
 /** The step of `native` as text for a message: a plain number, or a length of time with its unit. */
-export function formatNativeStep(doc: Document, locale: string, native: HTMLInputElement): string {
+function formatNativeStep(doc: Document, locale: string, native: HTMLInputElement): string {
   const unit = native.type === 'date' ? 'day' : native.type === 'number' ? undefined : 'second';
   const fallback = unit === 'second' ? 60 : 1;
   const probe = nativeProbe(doc, 'number');
@@ -115,4 +124,55 @@ export function constrainedProbe(field: ConstrainedField, probe?: HTMLInputEleme
   native.required = field.required;
   native.value = field.value;
   return native;
+}
+
+/** The control whose validity counts for `field`: `native` with the current states, or a copy when it
+ *  shows text the field has not seen. That text stays, and the copy judges the value of the field. */
+export function judgedControl(
+  native: HTMLInputElement,
+  field: { readonly effectiveDisabled: boolean; readonly readonly: boolean; readonly required: boolean; readonly value: string },
+): HTMLInputElement {
+  if (native.disabled !== field.effectiveDisabled) native.disabled = field.effectiveDisabled;
+  if (native.readOnly !== field.readonly) native.readOnly = field.readonly;
+  if (native.required !== field.required) native.required = field.required;
+  if (native.value === field.value) return native;
+  const copy = native.cloneNode(false) as HTMLInputElement;
+  copy.value = field.value;
+  return copy;
+}
+
+/** The message for the first violated constraint in `flags`, or `''` when none has its own. Bounds,
+ *  step and pattern hint are read from `native`, the control that was judged. */
+export function constraintMessage(
+  field: { readonly ownerDocument: Document; readonly minlength?: number; readonly maxlength?: number },
+  flags: ValidityStateFlags,
+  native: HTMLInputElement | null,
+  locale: string,
+  localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string,
+): string {
+  if (flags.valueMissing) return localize('fieldRequired');
+  if (flags.typeMismatch && native) {
+    if (native.type === 'email') return localize('inputEmailMismatch');
+    if (native.type === 'url') return localize('inputUrlMismatch');
+  }
+  const count = (limit: number): string => getPlainNumberFormat(locale).format(limit);
+  const min = flags.tooShort ? normalizeLengthLimit(field.minlength) : undefined;
+  if (min !== undefined) return localize('inputTooShort', undefined, { min: count(min), pluralCount: min });
+  const max = flags.tooLong ? normalizeLengthLimit(field.maxlength) : undefined;
+  if (max !== undefined) return localize('inputTooLong', undefined, { max: count(max), pluralCount: max });
+  if (!native) return '';
+  const bound = (text: string): string => formatNativeBound(field.ownerDocument, locale, native.type, text);
+  if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
+    return localize('timeInputRangeMessage', undefined, { min: bound(native.min), max: bound(native.max) });
+  }
+  if (flags.rangeUnderflow) return localize('inputMinimum', undefined, { min: bound(native.min) });
+  if (flags.rangeOverflow) return localize('inputMaximum', undefined, { max: bound(native.max) });
+  if (flags.stepMismatch) {
+    return localize('inputStepMismatch', undefined, { step: formatNativeStep(field.ownerDocument, locale, native) });
+  }
+  if (flags.patternMismatch) {
+    const title = native.title.trim();
+    return title ? localize('inputPatternHint', undefined, { title }) : localize('inputPatternMismatch');
+  }
+  return '';
 }

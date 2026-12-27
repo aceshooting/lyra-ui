@@ -24,7 +24,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
-import { boundConverter, constrainedProbe, formatNativeBound, formatNativeStep, nativeProbe, readTemporalValue, temporalValueText, writeNativeLimits } from './native-input-probe.js';
+import { boundConverter, constrainedProbe, constraintMessage, judgedControl, localDateAtFields, nativeProbe, readTemporalValue, temporalValueText, writeNativeLimits } from './native-input-probe.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -825,12 +825,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   /** A date/time value at local fields (a `time` on today's date), like `lr-date-input`. Silent. */
   get valueAsLocalDate(): Date | null {
-    const utc = this.valueAsUTCDate;
-    if (!utc) return null;
-    const local = new Date();
-    if (this.type !== 'time') local.setFullYear(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
-    local.setHours(utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds(), utc.getUTCMilliseconds());
-    return local;
+    return localDateAtFields(this.valueAsUTCDate, this.type);
   }
 
   set valueAsLocalDate(next: Date | null) {
@@ -1031,16 +1026,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     // A form can read this field before its first render, when the native control is missing or, in
     // server markup, still has the server's constraints.
     if (!this.hasUpdated) native = isServer || this.#isPlainText ? null : this.constraintProbe;
-    if (native) {
-      if (native.disabled !== this.effectiveDisabled) native.disabled = this.effectiveDisabled;
-      if (native.readOnly !== this.readonly) native.readOnly = this.readonly;
-      if (native.required !== this.required) native.required = this.required;
-      if (native.value !== this.value) {
-        // Text the host has not seen stays in the field; a copy judges the host value instead.
-        native = native.cloneNode(false) as HTMLInputElement;
-        native.value = this.value;
-      }
-    }
+    if (native) native = judgedControl(native, this);
     const sanitizedAway = this.value !== '' && native?.value === '';
     const missing = this.required && this.value === '';
     const v: Partial<ValidityState> = native?.validity ?? { valid: !missing, valueMissing: missing };
@@ -1068,7 +1054,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       patternMismatch: v.patternMismatch,
       badInput: v.badInput,
     };
-    setValidity(flags, () => this.#validationText(this.#constraintMessage(native, flags)));
+    // Resolved again on locale changes, from the flags that ElementInternals holds.
+    setValidity(flags, () => this.#validationText(constraintMessage(
+      this, flags, native, this.effectiveLocale, (key, fallback, values) => this.localize(key, fallback, values),
+    )));
   }
 
   /** ElementInternals requires a nonempty message for any failing flag. A blank override
@@ -1082,48 +1071,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     );
     if (registered.trim()) return registered;
     return LYRA_DEFAULT_valueInvalid as string;
-  }
-
-  /** Resolve again on locale changes, using the same flag snapshot as ElementInternals. */
-  #constraintMessage(native: HTMLInputElement | null, flags: ValidityStateFlags): string {
-    if (flags.valueMissing) return this.localize('fieldRequired');
-    if (flags.typeMismatch && native) {
-      if (native.type === 'email') return this.localize('inputEmailMismatch');
-      if (native.type === 'url') return this.localize('inputUrlMismatch');
-    }
-    if (flags.tooShort) {
-      const min = normalizeLengthLimit(this.minlength);
-      if (min !== undefined) {
-        return this.localize('inputTooShort', undefined, {
-          min: this.formatLocaleNumber(min),
-          pluralCount: min,
-        });
-      }
-    }
-    if (flags.tooLong) {
-      const max = normalizeLengthLimit(this.maxlength);
-      if (max !== undefined) {
-        return this.localize('inputTooLong', undefined, {
-          max: this.formatLocaleNumber(max),
-          pluralCount: max,
-        });
-      }
-    }
-    if (!native) return '';
-    const fmt = (val: string): string => formatNativeBound(this.ownerDocument, this.effectiveLocale, native.type, val);
-    if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
-      return this.localize('timeInputRangeMessage', undefined, { min: fmt(native.min), max: fmt(native.max) });
-    }
-    if (flags.rangeUnderflow) return this.localize('inputMinimum', undefined, { min: fmt(native.min) });
-    if (flags.rangeOverflow) return this.localize('inputMaximum', undefined, { max: fmt(native.max) });
-    if (flags.stepMismatch) {
-      return this.localize('inputStepMismatch', undefined, { step: formatNativeStep(this.ownerDocument, this.effectiveLocale, native) });
-    }
-    if (flags.patternMismatch) {
-      const title = native.title.trim();
-      return title ? this.localize('inputPatternHint', undefined, { title }) : this.localize('inputPatternMismatch');
-    }
-    return '';
   }
 
   /** Whether `match` is set, currently resolves to a live element, and that element's own value
