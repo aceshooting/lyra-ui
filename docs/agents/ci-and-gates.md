@@ -61,13 +61,14 @@ both are also root scripts, and a finding fails `lint`:
   hidden-input `.value` order, the documented `currentTime` and `value=` bindings). The plugins
   check only tagged templates named `html`; `svg` and `staticHtml` templates are not analysed.
 - `check:architecture` (`pnpm check:architecture`, about 16 s) runs dependency-cruiser with
-  `packages/lyra-ui/.dependency-cruiser.cjs` over `src`. Errors: a static or type-only import cycle (the
-  contract of `check:cycles`, which stays), a shipped module importing a test, story, fixture or
-  `src/testing`, and a shipped module reaching an optional peer through a static edge. Warnings: a
-  component directory importing another component's private module, `src/internal` importing a
-  component, and an orphaned module. The warnings that exist today are frozen in
-  `.dependency-cruiser-known-violations.json`, so a run prints only new ones: fix the import (move the
-  shared code to `src/internal`) instead of adding an entry, delete an entry when you remove its
+  `packages/lyra-ui/.dependency-cruiser.cjs` over `src`. Every rule is an error: a static or type-only
+  import cycle (the contract of `check:cycles`, which stays), a shipped module importing a test, story,
+  fixture or `src/testing`, a shipped module reaching an optional peer through a static edge, a component
+  directory importing another component's private module, a component family importing a shared helper of
+  another family, `src/internal` importing a component or its types, and an orphaned module. The
+  cross-family and internal type imports that remain are recorded in
+  `.dependency-cruiser-known-violations.json`, so a run fails only for new ones: fix the import (move
+  the shared code to `src/internal`) instead of adding an entry, delete an entry when you remove its
   violation, and refresh the file with `pnpm --filter @aceshooting/lyra-ui run architecture:baseline`.
   The legacy parser misses a few literal `import()` calls in default-parameter initialisers, so peer
   laziness is proven by the esbuild bundle budgets (`bundle-exclusion-claims.json`), not here.

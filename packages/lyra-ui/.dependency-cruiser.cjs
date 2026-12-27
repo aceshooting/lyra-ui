@@ -1,9 +1,9 @@
 // Architecture rules for packages/lyra-ui, checked by `pnpm run check:architecture` (a lint-lane gate).
-// Errors fail the gate; grandfathered edges recorded in .dependency-cruiser-known-violations.json
-// are ignored by `--ignore-known` while any brand-new error fails CI immediately. A `warn` rule only reports, new
-// violations included, until its remaining edges are gone and it can become an error. When you
-// remove a grandfathered edge, delete its entry (or regenerate with `pnpm run architecture:baseline`);
-// never add one by hand to silence a new import -- move the shared code to src/internal instead.
+// Every rule is an error. Grandfathered edges recorded in .dependency-cruiser-known-violations.json are
+// ignored by `--ignore-known`, and any new one fails CI. Do not add a `warn` rule: it also passes with new
+// violations. When you remove a grandfathered edge, delete its entry (or regenerate with
+// `pnpm run architecture:baseline`); never add one by hand to silence a new import -- move the shared code
+// to src/internal instead.
 //
 // dependency-cruiser parses TypeScript through the legacy compiler API, so it runs on its own
 // typescript@6 (pnpm-workspace.yaml `packageExtensions`); the workspace keeps typescript@7.
@@ -63,7 +63,7 @@ module.exports = {
     {
       name: 'internal-types-not-to-components',
       comment: 'A type that src/internal needs belongs in src/internal, and the component imports it from there.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         path: '^src/internal/',
         pathNot: [NOT_SHIPPED, '^src/internal/(component|locale)-loaders\\.generated\\.ts$'],
@@ -91,7 +91,7 @@ module.exports = {
       name: 'no-cross-family-helper-imports',
       comment:
         'A component family must not import a 1-level shared helper belonging to another component family. Move multi-family helpers into src/internal.',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^src/components/([^/]+)/', pathNot: NOT_SHIPPED },
       to: {
         path: '^src/components/[^/]+/[^/]+\\.ts$',

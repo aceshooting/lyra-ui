@@ -1,1 +1,219 @@
-[]
+[
+  {
+    "type": "dependency",
+    "from": "src/internal/document-renderer-registry.ts",
+    "to": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+    "unresolvedTo": "../components/viewers/pdf-viewer/pdf-viewer.class.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/hierarchy-source-controller.ts",
+    "to": "src/components/layout/virtual-list/virtual-list.class.ts",
+    "unresolvedTo": "../components/layout/virtual-list/virtual-list.class.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/hierarchy-source-view.ts",
+    "to": "src/components/layout/virtual-list/virtual-list.class.ts",
+    "unresolvedTo": "../components/layout/virtual-list/virtual-list.class.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/map-custom-layer-attachment.ts",
+    "to": "src/components/media/map/map-scene-types.ts",
+    "unresolvedTo": "../components/media/map/map-scene-types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/map-custom-layer-types.ts",
+    "to": "src/components/media/map/map-scene-types.ts",
+    "unresolvedTo": "../components/media/map/map-scene-types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/source-window-controller.ts",
+    "to": "src/components/layout/virtual-list/virtual-list.class.ts",
+    "unresolvedTo": "../components/layout/virtual-list/virtual-list.class.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/internal/tool-param-schema.ts",
+    "to": "src/components/agent-tools/tool-param-form/tool-param-types.ts",
+    "unresolvedTo": "../components/agent-tools/tool-param-form/tool-param-types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "internal-types-not-to-components"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/conversation/message-parts/message-parts.class.ts",
+    "to": "src/components/agent-tools/tool-redaction.ts",
+    "unresolvedTo": "../../agent-tools/tool-redaction.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/conversation/message-parts/message-parts.class.ts",
+    "to": "src/components/agent-tools/tool-status.ts",
+    "unresolvedTo": "../../agent-tools/tool-status.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/conversation/message-parts/message-parts.class.ts",
+    "to": "src/components/retrieval/retrieval-identity.ts",
+    "unresolvedTo": "../../retrieval/retrieval-identity.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/conversation/prompt-input/prompt-input.class.ts",
+    "to": "src/components/retrieval/retrieval-identity.ts",
+    "unresolvedTo": "../../retrieval/retrieval-identity.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/forms/rubric-form/rubric-form.class.ts",
+    "to": "src/components/agent-tools/agent-action-button.styles.ts",
+    "unresolvedTo": "../../agent-tools/agent-action-button.styles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/overlays/rating/rating.class.ts",
+    "to": "src/components/forms/form-validator.ts",
+    "unresolvedTo": "../../forms/form-validator.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/utility/diff-view/diff-view.class.ts",
+    "to": "src/components/viewers/viewer-search-limits.ts",
+    "unresolvedTo": "../../viewers/viewer-search-limits.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/components/utility/known-date/known-date.class.ts",
+    "to": "src/components/forms/form-validator.ts",
+    "unresolvedTo": "../../forms/form-validator.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-family-helper-imports"
+    }
+  }
+]
