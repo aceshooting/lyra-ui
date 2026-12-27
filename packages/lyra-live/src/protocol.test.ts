@@ -72,7 +72,7 @@ function requestBody(step: Step, events: Map<string, Obj[]>): Json | undefined {
 const routePath = (step: Step) => str(step.request['path']).split('?')[0] ?? '';
 function requestSchema(step: Step): string | undefined {
   if (step.request['method'] !== 'POST') return undefined;
-  return ({ '/chat': 'chat-request.schema.json', '/tools': 'tool-request.schema.json', '/dashboard-result': 'dashboard-result.schema.json', '/history': 'history-record.schema.json' } as Record<string, string>)[routePath(step)];
+  return ({ '/chat': 'chat-request.schema.json', '/tools': 'tool-request.schema.json', '/dashboard-result': 'dashboard-result.schema.json', '/approval-decision': 'approval-decision.schema.json', '/history': 'history-record.schema.json' } as Record<string, string>)[routePath(step)];
 }
 
 function checkResponseBody(step: Step, what: string): void {
@@ -93,11 +93,19 @@ const validationOf = (f: Fixture) => (f.server['dashboardValidation'] === 'clien
 
 test('every schema uses only the supported keyword subset and every $ref resolves', () => {
   assert.deepEqual(schemaFiles, [
-    'chat-request.schema.json', 'common.schema.json', 'config.schema.json', 'dashboard-result.schema.json', 'error.schema.json',
+    'approval-decision.schema.json', 'chat-request.schema.json', 'common.schema.json', 'config.schema.json', 'dashboard-result.schema.json', 'error.schema.json',
     'event.schema.json', 'history-record.schema.json', 'history-summary.schema.json', 'tool-request.schema.json', 'tool-response.schema.json',
   ]);
   assert.deepEqual(schemaFiles, PROTOCOL_SCHEMA_KINDS.map(kind => `${kind}.schema.json`), 'PROTOCOL_SCHEMA_KINDS lists every shipped schema');
   assert.deepEqual(protocolSchemaErrors(schemas), []);
+});
+
+test('the approval-decision schema takes exactly what the route takes', () => {
+  const body = { turnId: 'turn-0001-fixture', callId: 'call-1', approved: false };
+  assert.deepEqual(violations(body, 'approval-decision.schema.json'), []);
+  for (const wrong of [{ turnId: 'short' }, { callId: '' }, { callId: 'x'.repeat(201) }, { approved: 'yes' }, { approved: undefined }, { args: {} }]) {
+    assert.notDeepEqual(violations(JSON.parse(JSON.stringify({ ...body, ...wrong })), 'approval-decision.schema.json'), [], JSON.stringify(wrong));
+  }
 });
 
 test('the event schema covers exactly the LiveWireEvent types', () => {

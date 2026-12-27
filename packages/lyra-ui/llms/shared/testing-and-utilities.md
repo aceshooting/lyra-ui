@@ -394,12 +394,11 @@ For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (
 `{ entries: [{ tag, entry, registrationModule, distModule, registers, lazyRegisters, unregistered?, localeKeys }],
 integrations: [{ entry, registrationModule, distModule, registers, lazyRegisters, localeKeys }] }`. Every
 `entries` row describes the stable per-tag alias above and always carries `tag`. `integrations`
-lists the published integration-bridge specifiers, which install an integration — an optional-peer
-resolver, a lazy document-format registrar — without being any single component's own alias, so
-they carry no `tag`: `components/media/flag/flag-peer.js`,
-`components/viewers/archive-viewer/archive-viewer-register.js` and
-`components/viewers/ebook-viewer/ebook-viewer-register.js`, the three imports a per-tag alias cannot
-stand in for. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
+lists every other published module below a component directory that registers elements — an
+optional-peer resolver such as `components/media/flag/flag-peer.js`, a document-format registrar such
+as `components/viewers/archive-viewer/archive-viewer-register.js`, or a separate registration module
+such as `components/conversation/agent-workspace/agent-workspace-core-register.js`. None is a
+component's own alias, so they carry no `tag`. They are a separate array rather than tag-less rows mixed into `entries`, so a reader
 that keys `entries` by `tag` keeps working; `integrations`, `distModule`, `lazyRegisters` and
 `localeKeys` are all additive, which is why the schema version is unchanged. `registrationModule` is the `src/` path used
 internally; `distModule` is a retained published specifier and equals the stable `entry` for per-tag

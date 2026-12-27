@@ -65,6 +65,22 @@ test('client validation: a candidate waits for one verdict; malformed, repeated 
   assert.equal(h.store.records[0]!.dashboards[0]!.title, 'Weather');
 });
 
+test('client validation: the boards of one reply follow one another, and only an accepted one takes a revision', async () => {
+  const input = (title: string) => ({ title, board: goodBoard });
+  const h = harness([toolRound(['A', 'B', 'C'].map(title => ({ id: `call-${title}`, name: 'render_dashboard', input: input(title) }))), textRound('Done.')], { dashboardValidation: 'client' });
+  const reader = readStream(await h.handler(post('/chat', chat())));
+  const seen: unknown[] = [];
+  for (const ok of [true, false, true]) {
+    const { turnId, callId, revision } = await reader.until('dashboard-candidate');
+    seen.push([callId, revision]);
+    const view = { version: '1', catalog: { id: 'lyra-reviewed+dashboard/live', version: '1' }, surfaceId: 'live', revision, root: goodBoard };
+    assert.equal((await h.handler(post('/dashboard-result', { turnId, callId, ...(ok ? { ok, view } : { ok, repairMessage: 'Fix it.' }) }))).status, 204);
+  }
+  assert.equal((await reader.rest()).at(-1)!['type'], 'done');
+  assert.deepEqual(seen, [['call-A', 1], ['call-B', 2], ['call-C', 2]]);
+  assert.deepEqual(h.store.records[0]!.dashboards.map(({ title }) => title), ['A', 'C']);
+});
+
 test('client validation: no verdict times out into an error result and the turn continues', async () => {
   const h = harness([toolRound([{ id: 'call-1', name: 'render_dashboard', input: { title: 'Weather', board: goodBoard } }]), textRound('Sorry.')], {
     dashboardValidation: 'client', limits: { toolTimeoutMs: 300 },

@@ -1,5 +1,6 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { ref } from 'lit/directives/ref.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
@@ -351,4 +352,29 @@ it('gives a row with its own key new content instead of the state of a row that 
     expect(el.shadowRoot!.querySelectorAll('[data-id="id-100"]').length).to.equal(1);
     expect(el.shadowRoot!.querySelectorAll('details[open]').length).to.equal(0);
   }
+});
+
+it('unsets the refs of a row with its own key when the row leaves the window', async () => {
+  const mounted = new Set<number>();
+  const callbacks = Array.from({ length: 200 }, (_, index) => (element?: Element) => {
+    if (element) mounted.add(index);
+    else mounted.delete(index);
+  });
+  const el = await fixture<LyraVirtualList<number>>(html`
+    <lr-virtual-list
+      row-height="40"
+      style="--lr-virtual-list-height: 200px"
+      .items=${callbacks.map((_, index) => index)}
+      .keyFunction=${(item: number) => `row-${item}`}
+      .renderItem=${(item: number) => html`<span ${ref(callbacks[item])}>${item}</span>`}
+    ></lr-virtual-list>
+  `);
+  await settle(el);
+  expect(mounted.has(0)).to.equal(true);
+  el.scrollContainer!.scrollTop = 4000;
+  el.scrollContainer!.dispatchEvent(new Event('scroll'));
+  await settle(el);
+  expect(mounted.has(0)).to.equal(false);
+  expect(mounted.has(100)).to.equal(true);
+  expect(mounted.size).to.equal(el.renderedRows.length);
 });

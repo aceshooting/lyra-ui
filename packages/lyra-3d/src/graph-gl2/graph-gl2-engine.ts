@@ -72,6 +72,7 @@ import {
   compileGl2EdgeProgram,
   compileGl2NodePickProgram,
   compileGl2NodeProgram,
+  EDGE_CURVE_SEGMENTS,
   type BoundGl2Program,
   type Gl2EdgeLineUniforms,
   type Gl2EdgePickUniforms,
@@ -117,7 +118,6 @@ export interface GraphGl2Engine extends Lyra3dEngine<GraphGl2Data, Lyra3dOrbitCa
 
 const CLICK_SLOP_PX = 5;
 const ORBIT_RADIANS_PER_PIXEL = 0.008;
-const EDGE_CURVE_SEGMENTS = 8;
 const BATCH_THRESHOLD = 64;
 const EDGE_PICK_THRESHOLD = 1024;
 const NODE_BATCH_SIZE = 512;

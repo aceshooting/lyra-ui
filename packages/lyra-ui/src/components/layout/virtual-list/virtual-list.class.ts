@@ -4,9 +4,9 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { VirtualListCompositionController } from '../../../internal/virtual-list-composition.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
+import { keyedContent } from '../../../internal/keyed-content.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -1604,7 +1604,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         style=${styleMap(rowStyle)}
       >${projectionActive
           ? html`<slot ?data-gallery-cell=${gridColumns > 0} name=${this.#projection.rowSlotName(identity)}></slot>`
-          : this.#keyedContent ? keyed(identity, this.renderItem?.(item, index)) : this.renderItem?.(item, index)}</div>`;
+          : this.#keyedContent ? keyedContent(identity, this.renderItem?.(item, index)) : this.renderItem?.(item, index)}</div>`;
   }
 
   override render(): TemplateResult {

@@ -23,6 +23,7 @@ import {
   checkRegistrationGraph,
   deriveRegistrationGraph,
   generateRegistrationGraph,
+  publishedSideEffectModules,
   renderRegistrationGraph,
 } from './generate-registration-graph.mjs';
 
@@ -162,10 +163,15 @@ for (const entry of allRows) {
   }
 }
 
-// The three published, non-per-tag registration specifiers a consumer previously had to walk dist
-// to resolve. Each is validated against the real transitive import closure of its own module, not
-// inferred from its file name.
-assert.equal(bridgeEntries.length, 3, 'exactly the three known published integration-bridge specifiers');
+// Every published module with side effects below a component directory has a row, or a consumer
+// would have to walk dist to learn what importing it registers.
+const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+assert.deepEqual(
+  bridgeEntries.map((entry) => entry.registrationModule).sort(),
+  publishedSideEffectModules(packageJson, new Map(inventory.components.map((component) => [component.registrationModule, component.tag]))),
+  'no published module with side effects is missing',
+);
+assert.ok(bridgeEntries.length >= 30, `sanity: only ${bridgeEntries.length} integration entries`);
 assert.deepEqual(
   bridgeEntries.map((entry) => entry.entry),
   [...bridgeEntries.map((entry) => entry.entry)].sort(),
@@ -201,7 +207,6 @@ assert.deepEqual(ebookViewerRegister.registers, ['lr-ebook-viewer']);
 
 // Every entry's distModule/entry must be a real, currently-published package.json#exports key --
 // a consumer resolving either field against the tarball must never dead-end.
-const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
 assert.equal(packageJson.exports['./components/data/table/table.js'], undefined);
 for (const entry of allRows) {
   const label = entry.tag ?? entry.entry;
@@ -225,7 +230,7 @@ assert.deepEqual(parsed.integrations, integrations);
 // generateRegistrationGraph()/checkRegistrationGraph() round-trip against a real filesystem: no
 // artifact yet -> stale; write it -> fresh; re-run generation -> byte-identical (idempotent).
 // The round trip uses lr-badge plus the bridge-registered tags, so each derivation takes seconds.
-const roundTripTags = new Set(['lr-badge', ...integrations.flatMap((integration) => integration.registers)]);
+const roundTripTags = new Set(['lr-badge', ...[flagPeer, archiveViewerRegister, ebookViewerRegister].flatMap((integration) => integration.registers)]);
 const roundTripInventory = {
   ...inventory,
   components: inventory.components.filter((component) => roundTripTags.has(component.tag)),

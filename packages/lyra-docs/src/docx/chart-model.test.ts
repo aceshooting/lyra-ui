@@ -35,8 +35,10 @@ test('unsupported kinds, malformed XML, DTDs and empty data are not painted', ()
 });
 
 test('series, points and text are bounded', () => {
-  const many = chartXml('column').replace(/<c:ser>[\s\S]*<\/c:ser>/, match => match.repeat(20));
-  assert.equal(parseDocxChart(many)!.series.length, 16);
+  // `chartXml` has two series. A chart over a limit keeps the placeholder instead of losing data.
+  const many = (times: number) => chartXml('column').replace(/<c:ser>[\s\S]*<\/c:ser>/, match => match.repeat(times));
+  assert.equal(parseDocxChart(many(32))!.series.length, 64);
+  assert.equal(parseDocxChart(many(33)), null);
   const long = chartXml('column').replace('Quarterly column', 'x'.repeat(1000));
   assert.equal(parseDocxChart(long)!.title.length, 256);
   // The bound never divides a surrogate pair, and text delivered in many chunks stays bounded.
@@ -45,7 +47,7 @@ test('series, points and text are bounded', () => {
   const entities = chartXml('column').replace('Quarterly column', '&amp;'.repeat(5000));
   assert.equal(parseDocxChart(entities)!.title, '&'.repeat(256));
   const far = chartXml('column').replace('<c:pt idx="2"><c:v>9</c:v></c:pt>', '<c:pt idx="2"><c:v>9</c:v></c:pt><c:pt idx="99999"><c:v>1</c:v></c:pt>');
-  assert.equal(parseDocxChart(far)!.labels.length, 3);
+  assert.equal(parseDocxChart(far), null);
 });
 
 test('chart placements skip chart-free documents, parse each chart part once and isolate a broken part', () => {

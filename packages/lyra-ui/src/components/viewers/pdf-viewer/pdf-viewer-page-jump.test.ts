@@ -150,7 +150,13 @@ describe('lr-pdf-viewer page jumps in a document of uneven pages', () => {
       await still(el);
       expect(el.page).to.equal(topPage(el));
       expect(el.page).to.be.lessThan(TARGET);
-      expect(new Set(changes).size, `each page once: ${changes.join()}`).to.equal(changes.length);
+      expect(changes.filter((page) => page === TARGET).length, `no return to the jump: ${changes.join()}`).to.equal(1);
+      expect(changes.at(-1)).to.equal(el.page);
+      // The browser animates the Home key. Pages that mount above the reader meanwhile take their
+      // real height, so a page can really come into view a second time on the way.
+      if (name !== 'the keyboard') {
+        expect(new Set(changes).size, `each page once: ${changes.join()}`).to.equal(changes.length);
+      }
     });
   }
 
@@ -175,9 +181,9 @@ describe('lr-pdf-viewer page jumps in a document of uneven pages', () => {
     void el.goToPage(TARGET);
     await waitUntil(() => drawn(el, TARGET), 'target page drawn');
     await still(el);
-    const before = scroller(el).scrollTop;
     await reader['the wheel']!(el);
-    await waitUntil(() => scroller(el).scrollTop < before - 300, 'the reader scrolled');
+    // Not the offset: it grows again when pages above the reader take their real height.
+    await waitUntil(() => topPage(el) < TARGET, 'the reader scrolled');
     await still(el);
     expect(el.page).to.equal(topPage(el));
     expect(el.page).to.be.lessThan(TARGET);

@@ -25,9 +25,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-time-input-fill-default: var(--_lr-form-control-fill);
     --_lr-time-input-color-default: var(--lr-color-text);
     --_lr-time-input-control-min-height-default: var(--lr-form-control-height);
-    --_lr-time-input-action-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
-    --_lr-time-input-action-color: var(--lr-time-input-action-color, var(--lr-color-text-quiet));
-    --_lr-time-input-column-item-height: var(--column-item-height, calc(var(--lr-size-1em) * 2.25));
     /* --lr-time-input-control-height is deliberately NOT declared here: it is read only through
        the two var() fallbacks on [part~='time-input'] below, and declaring any value (even 'auto')
        would make those arms unreachable, turning --lr-time-input-control-min-height into dead
@@ -164,7 +161,7 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-time-input-segment-focus-bg, var(--lr-time-input-segment-hover-bg, var(--lr-color-brand-quiet)));
   }
   [part='segment'][data-empty] {
-    color: var(--lr-time-input-placeholder-color, var(--_lr-time-input-action-color));
+    color: var(--lr-time-input-placeholder-color, var(--lr-time-input-action-color, var(--lr-color-text-quiet)));
   }
   :host(:disabled) [part='segment'] {
     cursor: not-allowed;
@@ -178,13 +175,13 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    min-inline-size: var(--_lr-time-input-action-inline-size);
+    min-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-2xs);
     border: none;
     border-radius: var(--lr-form-control-radius);
     background: transparent;
-    color: var(--_lr-time-input-action-color);
+    color: var(--lr-time-input-action-color, var(--lr-color-text-quiet));
     cursor: pointer;
     font: inherit;
     ${interactiveTransition}
@@ -193,7 +190,7 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     min-inline-size: var(
       --lr-time-input-expand-button-size,
-      var(--_lr-time-input-action-inline-size)
+      var(--lr-time-input-action-inline-size, var(--lr-icon-button-size))
     );
     min-block-size: var(--lr-time-input-expand-button-size, var(--lr-icon-button-size));
   }
@@ -282,7 +279,7 @@ export const styles: CSSResultGroup = [css`
     flex-direction: column;
     flex: none;
     inline-size: var(--column-width, calc(var(--lr-size-1em) * 3));
-    max-block-size: calc(var(--_lr-time-input-column-item-height) * 6);
+    max-block-size: calc(var(--column-item-height, calc(var(--lr-size-1em) * 2.25)) * 6);
     overflow-block: auto;
     overflow-inline: hidden;
     overscroll-behavior: contain;

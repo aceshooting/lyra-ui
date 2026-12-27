@@ -3,6 +3,7 @@ import '../lr-checkbox.js';
 import '../lr-checkbox-group.js';
 import '../lr-combobox.js';
 import '../lr-input.js';
+import '../lr-known-date.js';
 import '../lr-markdown-editor.js';
 import '../lr-otp-input.js';
 import '../lr-phone-input.js';
@@ -26,7 +27,7 @@ for (const name of ['lr-textarea', 'lr-markdown-editor', 'lr-rich-text-editor', 
   });
 }
 
-for (const name of ['lr-textarea', 'lr-rich-text-editor', 'lr-input']) {
+for (const name of ['lr-textarea', 'lr-rich-text-editor', 'lr-input', 'lr-known-date']) {
   it(`${name} drops its invalid look in the same task as a form reset`, async () => {
     const form = await fixture<HTMLFormElement>(`<form><${name} label="Notes" required></${name}></form>`);
     const el = form.firstElementChild as Control;

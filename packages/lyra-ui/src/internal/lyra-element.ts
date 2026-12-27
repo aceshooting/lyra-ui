@@ -852,6 +852,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   _lf = 0;
   /** @internal */
   _stopLoc?: () => void;
+  /** The load of `beginAbortableLoad()`; `null` after a disconnect aborted it. */
+  private _abortableLoad?: AbortController | null;
   /** @internal */
   _stopCtx?: () => void;
   /** @internal */
@@ -1078,6 +1080,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       this.deferredAfterUpdate = undefined;
       for (const [key, callback] of deferred) this.scheduleAfterUpdate(callback, key);
     }
+    if (this._abortableLoad === null) {
+      this._abortableLoad = undefined;
+      this.resumeInterruptedLoad();
+    }
     if (this.hasUpdated && this.hydratingServerShadow === true) {
       hydrationMod?.scheduleHydrationDrain(this as unknown as HydrationHost);
     }
@@ -1158,6 +1164,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // A focus queued before the first render belongs to this connection only.
     if (deferredFocusStates?.has(this)) cancelDeferredFocus(this);
     hydrationMod?.handleHydratedDisconnect(this as unknown as HydrationHost);
+    const load = this._abortableLoad;
+    if (load) {
+      this._abortableLoad = null;
+      load.abort();
+    }
     // While connected the locale subscription re-renders on catalog changes; from here on only a
     // reconnect can notice one, against the catalogs this element last rendered with.
     if ((this._lf & FLAG_DEFERRED_LOCALE) !== 0) {
@@ -1539,6 +1550,35 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   /**
+   * Starts a load that a disconnect or the next call aborts.
+   * @deprecated Removed no earlier than 41.0.0. Manage an `AbortController` of your own.
+   */
+  protected beginAbortableLoad(): AbortSignal | undefined {
+    // An abort listener may start another load; this call replaces that one too.
+    for (let load = this._abortableLoad; load; load = this._abortableLoad) {
+      this._abortableLoad = undefined;
+      load.abort();
+    }
+    const Controller = this.ownerDocument?.defaultView?.AbortController;
+    this._abortableLoad = Controller && new Controller();
+    return this._abortableLoad?.signal;
+  }
+
+  /**
+   * Marks the load behind `signal` as finished, so a later disconnect does not interrupt it.
+   * @deprecated Removed no earlier than 41.0.0. Manage an `AbortController` of your own.
+   */
+  protected endAbortableLoad(signal: AbortSignal | undefined): void {
+    if (signal && this._abortableLoad?.signal === signal) this._abortableLoad = undefined;
+  }
+
+  /**
+   * Called on reconnect after a disconnect aborted an unfinished `beginAbortableLoad()`.
+   * @deprecated Removed no earlier than 41.0.0. Restart the load in `connectedCallback()`.
+   */
+  protected resumeInterruptedLoad(): void {}
+
+  /**
    * Runs callbacks once, after the current update completes, coalesced **per `key`**.
    *
    * Repeated schedules under the same key collapse to the first one — that is the whole point for
@@ -1663,6 +1703,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** The canonical, structurally valid locale used for locale-sensitive platform APIs. */
   protected get effectiveLocale(): string {
     return resolveIntlLocale(hydratingRenderLocale(this, this.effectiveMessageLocale));
+  }
+
+  /** @deprecated Removed no earlier than 41.0.0. Use `effectiveLocale`. */
+  protected get effectiveIntlLocale(): string {
+    return this.effectiveLocale;
   }
 
   /** Formats `value` in the effective locale through the shared formatter cache; non-finite prints as 0.

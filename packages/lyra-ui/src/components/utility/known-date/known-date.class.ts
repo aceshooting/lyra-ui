@@ -819,23 +819,34 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // case.
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
-    const barred = isBarredFromValidation(this, this.internals);
     // Unconditional for the same reason: disablement, custom validity and partial field edits
     // change validity without changing any one tracked property.
-    this.toggleAttribute('data-invalid', !barred && this.touched && !this.internals.validity.valid);
+    this.syncInvalidAttribute();
     this.syncErrorTextObserver();
     this.announceVisibleError();
   }
 
+  protected override publishCustomStates(): void {
+    super.publishCustomStates();
+    this.syncInvalidAttribute();
+  }
+
+  /** Also after every validity change, so a form reset drops the invalid look in the same task. */
+  private syncInvalidAttribute(): void {
+    // The base constructor publishes before this class's fields exist, and a new element must not have attributes.
+    const invalid = Boolean(this.touched) && !this.internals.validity.valid && !isBarredFromValidation(this, this.internals);
+    if (this.hasAttribute('data-invalid') !== invalid) this.toggleAttribute('data-invalid', invalid);
+  }
+
   override formResetCallback(): void {
     this.partsSource = undefined;
+    this.touched = false;
     this.resetting = true;
     try {
       super.formResetCallback();
     } finally {
       this.resetting = false;
     }
-    this.touched = false;
   }
 
   override formStateRestoreCallback(

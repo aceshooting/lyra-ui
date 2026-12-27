@@ -8,14 +8,6 @@ export const styles = css`
     /* Mirrors wa-animated-image/sl-animated-image's --control-box-size and --icon-size,
        component-prefixed per this library's convention. Both chain through the existing
        --lr-icon-button-size, so the toggle reads at lr-sequence-playback's play/pause scale. */
-    --_lr-animated-image-control-box-size: var(
-      --control-box-size,
-      var(--lr-icon-button-size)
-    );
-    --_lr-animated-image-icon-size: var(
-      --icon-size,
-      calc(var(--lr-icon-button-size) * 0.35)
-    );
     /* Same purpose and default as --lr-media-card-max-height: caps the rendered media's
        block-size so one oversized animated image can't blow out a layout. */
     --_lr-animated-image-max-height: var(--lr-size-20rem);
@@ -69,11 +61,11 @@ export const styles = css`
     inset-inline-end: var(--lr-space-s);
     inline-size: var(
       --lr-animated-image-control-box-size,
-      var(--_lr-animated-image-control-box-size)
+      var(--control-box-size, var(--lr-icon-button-size))
     );
     block-size: var(
       --lr-animated-image-control-box-size,
-      var(--_lr-animated-image-control-box-size)
+      var(--control-box-size, var(--lr-icon-button-size))
     );
     display: inline-grid;
     place-items: center;
@@ -100,7 +92,7 @@ export const styles = css`
     justify-content: center;
     font-size: var(
       --lr-animated-image-icon-size,
-      var(--_lr-animated-image-icon-size)
+      var(--icon-size, calc(var(--lr-icon-button-size) * 0.35))
     );
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}
@@ -130,7 +122,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font-size: var(
       --lr-animated-image-icon-size,
-      var(--_lr-animated-image-icon-size)
+      var(--icon-size, calc(var(--lr-icon-button-size) * 0.35))
     );
     line-height: var(--lr-line-height-none);
     pointer-events: none;

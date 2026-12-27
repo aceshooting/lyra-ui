@@ -56,3 +56,39 @@ describe('text entered before hydration when a module cannot be loaded', () => {
     });
   }
 });
+
+describe('masked text entered before the first component of a page hydrates', () => {
+  const masked = html`<form>
+    <lr-input name="typed" label="Typed" mask="999-999" value="123456"></lr-input>
+    <lr-input name="cleared" label="Cleared" mask="999-999" value="123456"></lr-input>
+    <lr-input name="untouched" label="Untouched" mask="999-999" value="123456"></lr-input>
+  </form>`;
+  for (const blocked of [[], ['components/forms/input/input-staged-keypad-runtime'], [EDITS], [HYDRATION]]) {
+    it(`is kept without ${blocked[0]?.split('/').at(-1) ?? 'a missing module'}`, async () => {
+      const served = await ssrStaticDocument(masked);
+      const markup = served.body.getHTML({
+        serializableShadowRoots: true,
+        shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
+      });
+      const result = await inNewPage<Record<string, unknown>>(`
+        const page = Document.parseHTMLUnsafe(${JSON.stringify(`<!doctype html><body>${markup}`)});
+        const form = document.adoptNode(page.querySelector('form'));
+        document.body.append(form);
+        const native = (field) => field.shadowRoot.querySelector('input');
+        native(form.children[0]).value = '654321';
+        native(form.children[1]).value = '';
+        await load('hydration.ts');
+        await load('components/lr-input.ts');
+        for (const field of form.children) await settle(field);
+        return {
+          submitted: Object.fromEntries(new FormData(form)),
+          shown: [...form.children].map((field) => native(field).value.replace('-', '')),
+        };
+      `, { blocked });
+      expect(result).to.deep.equal({
+        submitted: { typed: '654321', cleared: '', untouched: '123456' },
+        shown: ['654321', '', '123456'],
+      });
+    });
+  }
+});

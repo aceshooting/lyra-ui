@@ -393,7 +393,11 @@ export interface FormAssociatedInterface<TValue = string, TName extends string |
   setFormValue(next: TValue): void;
 }
 
-/** `internals` of a control that omits members: for its own class only. */
+/**
+ * `internals` of a control that omits members: for its own class only.
+ *
+ * @public Exported because the declarations of those controls must be able to name it (TS4094).
+ */
 export declare class FormAssociatedProtectedInternals {
   protected internals: ElementInternals;
 }

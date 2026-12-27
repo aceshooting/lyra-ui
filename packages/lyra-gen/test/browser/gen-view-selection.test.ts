@@ -28,7 +28,7 @@ const fire = (target: HTMLElement, name: string, detail: unknown): void => { tar
 
 describe('generated selection bindings', () => {
   it('writes a bar-list pick to owned state that another node shows by', async () => {
-    const element = await mounted({ id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }, { key: 'us', label: 'Americas', value: 2 }] }, bindings: { selected: '/picked' } });
+    const element = await mounted({ id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }, { key: 'us', label: 'Americas', value: 2 }] }, bindings: { selected: '/picked' } }, echo);
     expect(node(element, 'echo').hidden).to.equal(true);
     const bars = node<Updating & { selectedKey: string }>(element, 'bars');
     bars.selectedKey = 'eu';
@@ -118,7 +118,7 @@ describe('generated selection bindings', () => {
   });
 
   it('turns a controlled heatmap cell activation into its selected cell, toggling it off again', async () => {
-    const element = await mounted({ id: 'heat', type: 'heatmap', props: { label: 'Load', data: { kind: 'matrix', rowLabels: ['Mon', 'Tue'], colLabels: ['Day', 'Night'], values: [[1, 2], [3, 4]] } }, bindings: { selectedCell: '/picked' } });
+    const element = await mounted({ id: 'heat', type: 'heatmap', props: { label: 'Load', data: { kind: 'matrix', rowLabels: ['Mon', 'Tue'], colLabels: ['Day', 'Night'], values: [[1, 2], [3, 4]] } }, bindings: { selectedCell: '/picked' } }, echo);
     const heat = node<Updating & { selectedCell: unknown }>(element, 'heat');
     expect(await picked(element, () => fire(heat, 'lr-cell-activate', { row: 1, col: 0, value: 3 }))).to.deep.equal({ row: 1, col: 0 });
     expect(heat.selectedCell).to.deep.equal({ row: 1, col: 0 });

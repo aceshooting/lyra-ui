@@ -9,8 +9,6 @@ export const styles = css`
     content-visibility: var(--_lr-timeline-item-cv, visible);
     contain-intrinsic-block-size: auto var(--lr-size-4rem);
     --_lr-timeline-marker-color-default: var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet));
-    --_lr-timeline-rail-width: var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium)));
-    --_lr-timeline-rail-color: var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle)));
   }
   :host([variant='brand']) {
     --_lr-timeline-marker-color-default: var(--lr-timeline-marker-brand-color, var(--lr-color-brand));
@@ -123,11 +121,11 @@ export const styles = css`
     flex: 1 1 auto;
     position: var(--_lr-timeline-item-rail-position, static);
     inset: 0;
-    inline-size: var(--_lr-timeline-item-rail-inline, var(--_lr-timeline-rail-width));
-    block-size: var(--_lr-timeline-item-rail-block, var(--_lr-timeline-rail-width));
+    inline-size: var(--_lr-timeline-item-rail-inline, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
+    block-size: var(--_lr-timeline-item-rail-block, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
     margin-block: var(--_lr-timeline-item-rail-gap-block, var(--_lr-ti-connector-gap));
     margin-inline: var(--_lr-timeline-item-rail-gap-inline, 0);
-    background: var(--_lr-timeline-item-rail-bg, var(--_lr-timeline-rail-color));
+    background: var(--_lr-timeline-item-rail-bg, var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle))));
     /* Suppressed for the last item by <lr-timeline>'s own ::slotted(:last-child) rule; visibility,
        not display, keeps the layout box every other item's track has, so marker alignment stays
        consistent down the list. */
@@ -143,8 +141,8 @@ export const styles = css`
     position: absolute;
     inset-inline: 0;
     margin-inline: auto;
-    inline-size: var(--_lr-timeline-rail-width);
-    background: var(--_lr-timeline-rail-color);
+    inline-size: var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium)));
+    background: var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle)));
   }
   [part~='rail']::before {
     inset-block-start: 0;

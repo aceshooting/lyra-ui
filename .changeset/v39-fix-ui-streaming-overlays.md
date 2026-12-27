@@ -10,6 +10,7 @@
 - `lr-markdown`: changing options during streaming no longer shows old blocks above the new ones. Fence renderers whose module did not load report `lr-render-error` and are tried again with new content or renderers.
 - `lr-message-parts`: a part renderer that did not load is tried again when a new part arrives, and server-rendered parts stay in place during hydration.
 - `lr-virtual-list`: a row with its own key no longer takes over the content elements of a row that scrolled away, so an open `<details>` or a typed value cannot appear in another row.
+- `lr-virtual-list`: a `ref()` or async directive in a row with its own key is told when the row scrolls away. `lr-page-rail` releases the thumbnail of such a page again.
 - `lr-stepper`: hidden steps no longer count in the total after a step change.
 - `lr-help`: the `open` attribute matches `open` after a refused change.
 - `lr-message-actions`: the reveal has no transition with reduced motion.

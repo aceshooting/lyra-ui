@@ -9,6 +9,7 @@ it('canonicalizes the shipped primary aliases and Norwegian macro-language while
   expect(canonicalizeLocaleTag('no-NO')).to.equal('nb-NO');
   expect(canonicalizeLocaleTag('no-Latn-NO-u-nu-latn')).to.equal('nb-Latn-NO-u-nu-latn');
   expect(canonicalizeLocaleTag('nn-NO')).to.equal('nn-NO');
+  expect(canonicalizeLocaleTag('nb-x-general')).to.equal('nb-x-general');
   expect(canonicalizeLocaleTag('fil-PH')).to.equal('fil-PH');
   expect(canonicalizeLocaleTag('lah-PK')).to.equal('lah-PK');
   expect(canonicalizeLocaleTag('pt-BR')).to.equal('pt-BR');

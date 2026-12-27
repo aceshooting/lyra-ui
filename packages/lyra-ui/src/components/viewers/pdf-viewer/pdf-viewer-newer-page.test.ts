@@ -4,11 +4,13 @@ import { deferred, fakeDocumentWithText, installFakeLoader, stubFetch, waitFor }
 import '../../lr-pdf-viewer.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 
-const PAGES = ['one', 'two', 'three', 'four', 'needle five'];
+const PAGES = [...Array.from({ length: 11 }, (_, index) => `text ${index + 1}`), 'needle twelve'];
+/** Never mounted before the scan reaches it. */
+const HELD = 9;
 
-/** A viewer whose scans wait at page 1 until `release()`. */
+/** A viewer whose scans wait at page `HELD` until `release()`. */
 async function heldViewer() {
-  const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+  const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="300px"></lr-pdf-viewer>`);
   installFakeLoader(el, fakeDocumentWithText(PAGES) as never);
   el.src = 'https://example.test/report.pdf';
   await waitFor(el, '[part="toolbar"]');
@@ -17,11 +19,11 @@ async function heldViewer() {
   const held = el as unknown as { getPageText(page: number): Promise<string> };
   const original = held.getPageText.bind(el);
   held.getPageText = (page) => {
-    if (page !== 2) return original(page);
+    if (page !== HELD) return original(page);
     waiting = true;
     return gate.promise;
   };
-  return { el, release: () => gate.resolve(PAGES[1]!), reached: () => waitUntil(() => waiting, 'the scan waits for page text') };
+  return { el, release: () => gate.resolve(PAGES[HELD - 1]!), reached: () => waitUntil(() => waiting, 'the scan waits for page text') };
 }
 
 const pageChanges: Record<string, (el: LyraPdfViewer) => unknown> = {
@@ -38,7 +40,7 @@ describe('lr-pdf-viewer page changes newer than a running scan', () => {
   for (const [name, change] of Object.entries(pageChanges)) {
     it(`${name} wins over a pending text-quote jump`, async () => {
       const { el, release, reached } = await heldViewer();
-      const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'needle five' });
+      const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'needle twelve' });
       await reached();
       change(el);
       const page = el.page;
@@ -63,13 +65,13 @@ describe('lr-pdf-viewer page changes newer than a running scan', () => {
       expect(el.page).to.equal(page);
       // A step is newer than the page change and moves again.
       expect(await el.searchNext()).to.equal(true);
-      expect(el.page).to.equal(5);
+      expect(el.page).to.equal(PAGES.length);
     });
   }
 
   it('a page change before the text code has loaded wins as well', async () => {
     const { el, release } = await heldViewer();
-    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'needle five' });
+    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'needle twelve' });
     el.page = 3;
     release();
     expect(await jump).to.equal(false);
@@ -80,11 +82,11 @@ describe('lr-pdf-viewer page changes newer than a running scan', () => {
     const { el, release } = await heldViewer();
     release();
     el.page = 3;
-    el.anchor = { kind: 'text-quote', quote: 'needle five' };
-    await waitUntil(() => el.page === 5, 'the anchor assigned with the page is applied');
+    el.anchor = { kind: 'text-quote', quote: 'needle twelve' };
+    await waitUntil(() => el.page === PAGES.length, 'the anchor assigned with the page is applied');
     el.page = 1;
     await el.updateComplete;
     expect(await el.search('needle')).to.equal(1);
-    expect(el.page).to.equal(5);
+    expect(el.page).to.equal(PAGES.length);
   });
 });

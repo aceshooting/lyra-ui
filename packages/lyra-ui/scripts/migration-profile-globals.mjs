@@ -138,12 +138,12 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
     }
   }
 
-  const retiredMembers = entries.filter((entry) => entry.kind === 'retired-member');
-  if (retiredMembers.length && /\bLyraElement\b/.test(text)) {
-    for (const entry of retiredMembers) {
+  const members = entries.filter((entry) => entry.kind === 'retired-member' || entry.kind === 'deprecated-member');
+  if (members.length && /\bLyraElement\b/.test(text)) {
+    for (const entry of members) {
       for (const match of text.matchAll(new RegExp(`(?<![$\\w])${regexEscape(entry.from)}(?![$\\w])`, 'g'))) {
         if (inComment(match.index)) continue;
-        review(match.index, entry, entry.from, `LyraElement no longer defines ${entry.from}: ${entry.summary}`);
+        review(match.index, entry, entry.from, `${entry.kind === 'deprecated-member' ? `LyraElement keeps ${entry.from} only for now` : `LyraElement no longer defines ${entry.from}`}: ${entry.summary}`);
       }
     }
   }

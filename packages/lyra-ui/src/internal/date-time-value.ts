@@ -4,6 +4,10 @@ import { offsetReader } from './zoned-calendar-day.js';
 /** Read the current localized text draft without committing a standalone date input. */
 export const DATE_INPUT_DRAFT = Symbol('date-input-draft');
 
+/** Key of the method with which a date and time field tells its clock where the steps of a day
+ *  start, in milliseconds after midnight; `null` leaves the clock its own rule. */
+export const SET_TIME_STEP_ORIGIN: unique symbol = Symbol('time-step-origin');
+
 interface DateTimeValue {
   date: string;
   time: string;

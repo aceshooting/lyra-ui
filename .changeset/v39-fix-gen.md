@@ -19,7 +19,7 @@
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
 - `moveChatSurface()` and `restoreGenSnapshotElement()` no longer freeze the page near a form that has a control named `parentNode`.
 - No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time. Nested repetition is still refused.
-- An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container.
+- An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container, and validating it again reports no extra warning for them.
 - `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
 - `exportDisplayedView()` keeps `slot` and `a11y`, and gives repeated nodes ids that `validateView()` accepts (`row:a` instead of `row@a`).
 - `exportLyraTemplate()` accepts a view whose component takes its accessible name from an ancestor, such as a heatmap in a panel.

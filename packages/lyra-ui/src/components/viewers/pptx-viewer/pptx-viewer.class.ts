@@ -620,10 +620,12 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       && changed.get('page') !== this.page
       && this.page - 1 === this.currentSlideIndex
     ) this.emit('lr-page-change', { page: this.page, pageCount: this.slideCount });
-    if (changed.has('page') && this.viewer && this.page - 1 !== this.currentSlideIndex) {
-      const page = this.page;
+    const assigned = this.assignedPage;
+    if (assigned) {
+      this.assignedPage = undefined;
       this.scheduleAfterUpdate(() => {
-        if (this.page === page) void this.navigateToSlide(page - 1);
+        // A search or slide requested since the assignment is newer.
+        if (assigned.intent === this.slideIntent) void this.navigateToSlide(this.page - 1);
       }, 'page-navigation');
     }
     const retryNotes = changed.has('currentSlideIndex') && this.notesStatus === 'unavailable' && !this.notesTask && this.notesSource;
@@ -669,10 +671,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       || (this.data == null && changed.has('src') && changed.get('src'))
     ) this.cancelPendingAnchor();
     // A page the application assigns is newer than a pending jump; an anchor assigned with it stays.
-    if (changed.has('page') && this.viewer && this.page - 1 !== this.currentSlideIndex) {
-      this.slideIntent++;
-      this.cancelPendingAnchor();
-    }
+    this.noteAssignedPage();
     super.willUpdate(changed);
     this.focusedPagerPart = captureFocusedButtonPart(this);
     if (changed.has('zoom')) this.zoom = finiteRange(this.zoom, 1, MIN_PPTX_ZOOM, MAX_PPTX_ZOOM);
@@ -681,7 +680,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.resetPptxSearchState();
     }
     if (changed.has('page') || changed.has('slideCount')) {
-      this.page = finiteInteger(this.page, 1, 1, Math.max(1, this.slideCount));
+      this.setOwnPage(this.clampedPage());
     }
   }
 
@@ -740,7 +739,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.opening = false;
     this.slideCount = 0;
     this.currentSlideIndex = 0;
-    this.page = 1;
+    this.setOwnPage(1);
     this.pageViewerState.reset();
   }
 
@@ -823,12 +822,45 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   async goToSlide(index: number): Promise<void> {
     const viewer = this.currentViewer();
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return;
+    this.noteAssignedPage();
     this.cancelPendingAnchor();
     await this.navigateToSlide(index);
   }
 
+  override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    this.noteAssignedPage(); // assigned before this jump, so it must not cancel it later
+    return super.scrollToAnchor(target);
+  }
+
+  /** The last `page` this viewer set itself or has taken in from the application. */
+  private notedPage = 1;
+  /** An application `page` whose navigation starts after the coming update. */
+  private assignedPage?: { readonly intent: number };
+
+  /** Takes in a `page` the application assigned: it retires jumps and searches that started earlier. */
+  private noteAssignedPage(): void {
+    const page = this.clampedPage();
+    if (page === this.notedPage) return;
+    this.notedPage = page;
+    const shown = this.requestedSlide?.viewer === this.viewer ? this.requestedSlide!.index : this.currentSlideIndex;
+    if (!this.viewer || (page - 1 === shown && !this.assignedPage)) return;
+    this.requestedSlide = undefined;
+    this.assignedPage = { intent: ++this.slideIntent };
+    this.cancelPendingAnchor();
+  }
+
+  private clampedPage(): number {
+    return finiteInteger(this.page, 1, 1, Math.max(1, this.slideCount));
+  }
+
+  private setOwnPage(page: number): void {
+    this.page = this.notedPage = page;
+  }
+
   /** Changes with every requested slide, whoever asks for it. */
   private slideIntent = 0;
+  /** The slide the renderer is still moving to. */
+  private requestedSlide?: { readonly viewer: PptxViewerAdapter; readonly index: number };
   /** The last requested slide the renderer has already shown. */
   private settledSlide?: { readonly intent: number; readonly index: number };
 
@@ -836,7 +868,12 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
    *  renderer that shows the older slide last is sent back to the newer one. */
   private async driveSlide(viewer: PptxViewerAdapter, index: number): Promise<boolean> {
     const intent = ++this.slideIntent;
-    await viewer.goToSlide(index, this.slideScrollOptions());
+    const requested = this.requestedSlide = { viewer, index };
+    try {
+      await viewer.goToSlide(index, this.slideScrollOptions());
+    } finally {
+      if (this.requestedSlide === requested) this.requestedSlide = undefined;
+    }
     if (intent === this.slideIntent) {
       this.settledSlide = { intent, index };
       return true;
@@ -870,7 +907,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.phase = 'error';
       this.slideCount = 0;
       this.currentSlideIndex = 0;
-      this.page = 1;
+      this.setOwnPage(1);
       this.errorMessage = this.renderErrorMessage;
       this.publishPageViewerSnapshot('error', 0);
       this.emit('lr-render-error', { error });
@@ -1195,7 +1232,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     // A requested `page` already equals the target, so updated() sees no page change to announce.
     const requested = changed && this.page === index + 1;
     this.currentSlideIndex = index;
-    this.page = index + 1;
+    this.setOwnPage(index + 1);
     this.publishPageViewerSnapshot('ready', this.slideCount);
     if (!changed) return;
     if (requested && this.phase === 'mounted') this.emit('lr-page-change', { page: this.page, pageCount: this.slideCount });
@@ -1361,7 +1398,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.phase = 'error';
     this.slideCount = 0;
     this.currentSlideIndex = 0;
-    this.page = 1;
+    this.setOwnPage(1);
     this.errorMessage = this.renderErrorMessage;
     this.publishPageViewerSnapshot('error', 0);
     this.emit('lr-render-error', { error: cause });
@@ -1375,7 +1412,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.pageViewerState.advance();
     this.slideCount = 0;
     this.currentSlideIndex = 0;
-    this.page = 1;
+    this.setOwnPage(1);
     if (!src) {
       this.phase = 'idle';
       this.publishPageViewerSnapshot('idle', 0);
@@ -1510,7 +1547,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.slideCount = viewer.slideCount;
       if (this.isValidSlideIndex(viewer.currentSlideIndex)) {
         this.currentSlideIndex = viewer.currentSlideIndex;
-        this.page = viewer.currentSlideIndex + 1;
+        this.setOwnPage(viewer.currentSlideIndex + 1);
       }
       this.opening = false;
       // Renderer-mounted slides can overflow without any host update; coalesce the layout read.

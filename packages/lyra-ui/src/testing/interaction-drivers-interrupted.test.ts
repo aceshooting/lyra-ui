@@ -14,6 +14,7 @@ import type { LyraNumberInput } from '../components/lr-number-input.js';
 import type { LyraPopover } from '../components/lr-popover.js';
 import type { LyraSelect } from '../components/lr-select.js';
 import type { LyraSwatchPicker } from '../components/lr-swatch-picker.js';
+import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { chooseCurrency, chooseFiles, chooseOption, chooseSwatch, closePopover, openPopover, typeIntoControl } from './index.js';
 
 const failure = (work: Promise<unknown>): Promise<string> => work.then(() => 'resolved', (error: unknown) => (error as Error).message);
@@ -77,6 +78,8 @@ describe('interaction drivers interrupted while they wait for rendering', () => 
     expect(el.value).to.equal('2026-03-05T13:45');
   });
 
+  expectLocaleFallback('sv-SE', ['chooseDate', 'clear', 'date', 'openCalendar', 'timeInputDayPeriod', 'timeInputEmptySegment',
+    'timeInputHour', 'timeInputLabel', 'timeInputMinute', 'timeInputNow', 'timeInputOpen', 'timeInputPopup', 'timeInputSecond']);
   // In the first three the date already reads as it is typed, so only the time is edited.
   for (const lang of ['sv-SE', 'en-CA', 'fr-CA', 'en-US', 'ja-JP']) {
     it(`leaves the time alone when a listener refuses the edit or writes a value first (${lang})`, async () => {

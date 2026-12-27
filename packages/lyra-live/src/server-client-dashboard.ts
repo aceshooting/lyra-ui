@@ -67,6 +67,8 @@ function parseBoard(text: string): unknown {
  */
 export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): LiveTool {
   const waitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
+  // The boards of one reply are sent one after another: the revision of the next depends on the verdict before it.
+  let last: Promise<void> = Promise.resolve();
   return defineTool({
     ...RENDER_DASHBOARD_SPEC,
     async run(input, ctx) {
@@ -78,20 +80,28 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
       }
       const board = typeof input['board'] === 'string' ? parseBoard(input['board']) : input['board'];
       if (!isRecord(board)) throw new LiveToolError('board must be an object with id, type "board" and children.');
-      const revision = turn.nextRevision();
-      const candidateEvent: LiveWireEvent = { type: 'dashboard-candidate', turnId: turn.turnId, callId, title, board: board as JsonValue, revision };
-      if (encodeNdjson(candidateEvent).byteLength - 1 > DEFAULT_MAX_LINE_BYTES) {
-        throw new LiveToolError('dashboard is too large to send');
-      }
       const id = key(turn.turnId, callId);
+      const previous = last;
+      let release!: (value: void | Promise<void>) => void;
+      last = new Promise<void>(resolve => { release = resolve; });
       let timer: ReturnType<typeof setTimeout> | undefined;
       let onAbort: (() => void) | undefined;
+      const ended = new Promise<'ended'>(resolve => {
+        timer = setTimeout(() => resolve('ended'), waitMs);
+        onAbort = () => resolve('ended');
+        if (ctx.signal.aborted) onAbort();
+        else ctx.signal.addEventListener('abort', onAbort, { once: true });
+      });
       try {
+        if (await Promise.race([previous, ended]) === 'ended') throw new LiveToolError(TIMED_OUT);
+        const revision = turn.nextRevision();
+        const candidateEvent: LiveWireEvent = { type: 'dashboard-candidate', turnId: turn.turnId, callId, title, board: board as JsonValue, revision };
+        if (encodeNdjson(candidateEvent).byteLength - 1 > DEFAULT_MAX_LINE_BYTES) {
+          throw new LiveToolError('dashboard is too large to send');
+        }
         const verdict = await new Promise<DashboardVerdict | undefined>(resolve => {
           settings.verdicts.set(id, { resolve, owner: ctx.owner });
-          timer = setTimeout(() => resolve(undefined), waitMs);
-          onAbort = () => resolve(undefined);
-          ctx.signal.addEventListener('abort', onAbort, { once: true });
+          void ended.then(() => resolve(undefined));
           turn.emit(candidateEvent);
         });
         if (!verdict) throw new LiveToolError(TIMED_OUT);
@@ -103,6 +113,8 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
         settings.verdicts.delete(id);
         clearTimeout(timer);
         if (onAbort) ctx.signal.removeEventListener('abort', onAbort);
+        // One that gave up in the queue leaves the boards before it to finish.
+        release(previous);
       }
     },
   });

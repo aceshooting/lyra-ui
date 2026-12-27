@@ -143,8 +143,8 @@ describe('lr-responsive-panel overlay lifecycle', () => {
     container.setHTMLUnsafe('<lr-responsive-panel label="Filters"><template shadowrootmode="open"></template>Body</lr-responsive-panel>');
     const el = container.firstElementChild as LyraResponsivePanel;
     let first: string | undefined;
-    // Read in the first update itself: the measurement after it may finish before a promise does.
-    el.addController({ hostUpdated: () => { first ??= el.effectiveMode; } });
+    // Read before the first render: the measurement right after it may finish before a promise does.
+    el.addController({ hostUpdate: () => { first ??= el.effectiveMode; } });
     await waitUntil(() => el.effectiveMode === 'overlay', 'the browser allocation applies after hydration');
     expect(first).to.equal('inline');
   });

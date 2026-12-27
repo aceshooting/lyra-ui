@@ -3,7 +3,7 @@ import { checkPublishedCompatibilitySync } from './check-published-compatibility
 import { compatibilityKey } from './published-compatibility.mjs';
 import { compareVersions, parseVersion } from './component-metadata.mjs';
 import { wildcardCapture } from './lib/package-exports.mjs';
-import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
+import { ssrComponentRegistration, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
 
 // Replaces the broad component/AI wildcard package exports with the exact supported public
 // routes. Component registration/class entries and stable lr-* aliases come from the authoritative
@@ -390,7 +390,14 @@ export function deriveExplicitComponentExports(
   for (const sourceModule of helperModules) {
     const [exportPath, target] = exportedModule(sourceModule);
     assertSourceExists(packageDir, sourceModule);
-    addRoute(routes, exportPath, target, 'curated public helper');
+    const variant = Object.keys(VARIANT_ENTRIES).find((name) => sourceModule === `src/components/${name}.ts`);
+    const serverModule = variant && ssrComponentRegistration(variant, packageDir);
+    if (serverModule) assertSourceExists(packageDir, serverModule);
+    addRoute(routes, exportPath, serverModule ? {
+      types: target.replace(/\.js$/, '.d.ts'),
+      node: `./${serverModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`,
+      default: target,
+    } : target, 'curated public helper');
   }
 
   return Object.fromEntries(

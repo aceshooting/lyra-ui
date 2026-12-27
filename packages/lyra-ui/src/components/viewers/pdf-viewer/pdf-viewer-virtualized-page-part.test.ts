@@ -116,6 +116,23 @@ describe("styling", () => {
     }
   });
 
+  it('takes --lr-pdf-viewer-toolbar-bg from ::part(toolbar)', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <style>.themed::part(toolbar) { --lr-pdf-viewer-toolbar-bg: rgb(7, 8, 9); }</style>
+      <lr-pdf-viewer class="themed"></lr-pdf-viewer>
+    </div>`);
+    const el = root.querySelector('lr-pdf-viewer') as LyraPdfViewer;
+    installFakeLoader(el, fakeDocument(3));
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/report.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      expect(getComputedStyle(el.shadowRoot!.querySelector('[part="toolbar"]')!).backgroundColor).to.equal('rgb(7, 8, 9)');
+    } finally {
+      restore();
+    }
+  });
+
   it('honors the composite focus-ring shorthand on rendered toolbar buttons', async () => {
     const el = await fixture<LyraPdfViewer>(html`
       <lr-pdf-viewer style="--lr-focus-ring: 5px dashed rgb(1, 2, 3)"></lr-pdf-viewer>

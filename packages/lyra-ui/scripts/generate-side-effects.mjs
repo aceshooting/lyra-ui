@@ -1,4 +1,4 @@
-import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
+import { ssrComponentRegistration, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
 import { isMainModule } from './is-main-module.mjs';
 
 // Regenerates package.json#sideEffects from the same required-entries derivation
@@ -280,8 +280,8 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
     required.add(distTarget);
   }
 
-  for (const component of inventory.components) {
-    const wrapper = ssrComponentRegistration(component.tag, packageDir);
+  for (const name of [...inventory.components.map((component) => component.tag), ...Object.keys(VARIANT_ENTRIES)]) {
+    const wrapper = ssrComponentRegistration(name, packageDir);
     if (!wrapper) continue;
     required.add(`./${wrapper}`);
     required.add(`./${wrapper.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`);

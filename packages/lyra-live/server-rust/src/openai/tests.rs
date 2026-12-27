@@ -181,7 +181,8 @@ async fn missing_or_malformed_usage_is_estimated() {
 
 #[tokio::test]
 async fn usage_is_reported_once_even_when_the_reply_breaks_off() {
-    let spent = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5}}\n\n";
+    let spent =
+        "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5}}\n\n";
     let (code, seen) = failure(&spent.repeat(2)).await;
     assert_eq!(code, ErrorCode::ProviderStream);
     assert_eq!(seen, vec![StreamEvent::Usage(usage(12, 5))]);

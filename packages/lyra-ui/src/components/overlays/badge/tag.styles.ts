@@ -12,7 +12,6 @@ export const styles = css`
   :host {
     /* Matched to the pill's own corner so retuning one retunes both -- mirrors <lr-chip>'s
        identical --lr-chip-radius reuse on its remove button. */
-    --_lr-tag-remove-radius: var(--lr-badge-radius, var(--_lr-badge-radius));
     --_lr-tag-remove-hover-background: color-mix(in srgb, currentColor 16%, transparent);
   }
 
@@ -39,7 +38,7 @@ export const styles = css`
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: var(--lr-tag-remove-radius, var(--_lr-tag-remove-radius));
+    border-radius: var(--lr-tag-remove-radius, var(--lr-badge-radius, var(--_lr-badge-radius)));
     background: transparent;
     color: inherit;
     font: inherit;

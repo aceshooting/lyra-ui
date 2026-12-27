@@ -27,8 +27,10 @@ import { isMainModule } from './is-main-module.mjs';
 //    tag-shaped entry is the tag's only registration module), `registers`, `localeKeys`.
 //  - Published integration-bridge entries, for a registration specifier that installs an
 //    integration (an optional-peer resolver, a lazy document-format registrar) without being any
-//    single component's own per-tag alias -- `flag-peer.js`, `archive-viewer-register.js`,
-//    `ebook-viewer-register.js`. These have no owning `tag` (the field is omitted, not defined to
+//    single component's own per-tag alias -- `flag-peer.js`, every document format's
+//    `*-viewer-register.js` and the lean or deep `*-register.js` modules. The list is not kept by
+//    hand: it is every module below a component directory that `package.json` both publishes and
+//    names in `sideEffects`, and that registers a tag. These have no owning `tag` (the field is omitted, not defined to
 //    `lr-` prefix rules for tags), and `entry`/`distModule` both hold the one published specifier
 //    that names them, since there is no separate alias to distinguish from the underlying module.
 //    Their `registers`/`localeKeys` are derived from the real transitive import closure of that
@@ -68,15 +70,17 @@ function invariant(condition, message) {
 }
 
 /**
- * Published registration specifiers that are not per-tag component aliases. Each is validated
- * below against the real `package.json#exports` map and the real shipped source tree -- this list
- * only says WHICH modules to read; it never stands in for reading them.
+ * Published modules with side effects that are not per-tag component aliases: below a component
+ * directory, named in `package.json#sideEffects` and exported. `components/index`-style family
+ * entries only re-export the per-tag aliases, so they are not listed.
  */
-const PUBLISHED_INTEGRATION_MODULES = [
-  'src/components/media/flag/flag-peer.ts',
-  'src/components/viewers/archive-viewer/archive-viewer-register.ts',
-  'src/components/viewers/ebook-viewer/ebook-viewer-register.ts',
-].sort();
+export function publishedSideEffectModules(packageJson, registrationByModule = new Map()) {
+  return packageJson.sideEffects
+    .filter((path) => /^\.\/src\/components\/[^/]+\/[^/]+\/[^/]+\.ts$/u.test(path))
+    .map((path) => path.slice(2))
+    .filter((path) => !registrationByModule.has(path) && packageJson.exports[publishedSpecifierFor(path)])
+    .sort(compareCodeUnits);
+}
 
 /** `src/components/<rest>.ts` -> `./components/<rest>.js`, the published specifier an
  *  integration-bridge module ships under in `package.json#exports`. */
@@ -274,16 +278,12 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   );
 
   const integrationEntries = await Promise.all(
-    PUBLISHED_INTEGRATION_MODULES.map(async (registrationModule) => {
-      invariant(
-        !registrationByModule.has(registrationModule),
-        `${registrationModule}: already a per-tag registrationModule, not an integration bridge`,
-      );
+    publishedSideEffectModules(packageJson, registrationByModule).map(async (registrationModule) => {
       invariant(files.has(registrationModule), `${registrationModule}: missing from the shipped source tree`);
       const distModule = publishedSpecifierFor(registrationModule);
       assertPublished(distModule);
       const registers = registeredTagsFrom(registrationModule, { files, registrationByModule, knownTags, scans });
-      invariant(registers.length > 0, `${registrationModule}: registers nothing -- confirm it is really a registration bridge`);
+      if (registers.length === 0) return null;
       const localeKeys = await localeKeysForRegisters(registers);
       return {
         entry: distModule,
@@ -295,13 +295,14 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
       };
     }),
   );
-  integrationEntries.sort((left, right) => compareCodeUnits(left.entry, right.entry));
+  const integrations = integrationEntries.filter((entry) => entry !== null);
+  integrations.sort((left, right) => compareCodeUnits(left.entry, right.entry));
 
   // Integration bridges are kept OUT of `entries`. Every `entries` member has always carried a
   // `tag`, and a reader written against the first shape of this artifact keys by it; mixing in
   // tag-less rows would silently hand such a reader `undefined`. A separate array is additive, so
   // the schema stays at version 1.
-  return { entries, integrations: integrationEntries, findings };
+  return { entries, integrations, findings };
 }
 
 /** Compact single-line JSON, trailing newline -- same shape as `custom-elements.json`. */

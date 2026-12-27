@@ -359,6 +359,10 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
         if (typeof surface.baseElementSource === 'string' && hasName(surface.baseElementSource, entry.from)) {
           errors.push(`${label}: ${entry.from} is still present on LyraElement`);
         }
+      } else if (entry.kind === 'deprecated-member') {
+        if (typeof surface.baseElementSource === 'string' && !hasName(surface.baseElementSource, entry.from)) {
+          errors.push(`${label}: ${entry.from} is no longer present on LyraElement`);
+        }
       } else if (entry.kind === 'locale-key') {
         // A tag-scoped entry records one component that stopped reading a key others still use.
         if (!entry.tag && surface.stringKeys.has(entry.from)) errors.push(`${label}: the key still exists in the default strings`);

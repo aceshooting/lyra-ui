@@ -19,10 +19,6 @@ export const styles: CSSResultGroup = [css`
     display: inline-block;
     min-inline-size: 0;
     max-inline-size: 100%;
-    --_lr-period-picker-radius: var(--lr-period-picker-radius, var(--lr-radius));
-    --_lr-period-picker-hover-bg: var(--lr-period-picker-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-period-picker-pressed-bg: var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet));
-    --_lr-period-picker-pressed-color: var(--lr-period-picker-pressed-color, var(--lr-color-brand));
   }
 
   [part='base'] {
@@ -41,7 +37,7 @@ export const styles: CSSResultGroup = [css`
     align-items: center;
     ${iconHitTarget}
     border: none;
-    border-radius: var(--_lr-period-picker-radius);
+    border-radius: var(--lr-period-picker-radius, var(--lr-radius));
     background: none;
     color: var(--lr-color-text);
     font: inherit;
@@ -107,10 +103,10 @@ export const styles: CSSResultGroup = [css`
   }
 
   :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled) {
-    background: var(--_lr-period-picker-hover-bg);
+    background: var(--lr-period-picker-hover-bg, var(--lr-color-brand-quiet));
   }
   :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):active:not(:disabled) {
-    background: ${activeFill('var(--_lr-period-picker-hover-bg)')};
+    background: ${activeFill('var(--lr-period-picker-hover-bg, var(--lr-color-brand-quiet))')};
   }
   [part='previous']:focus-visible,
   [part='next']:focus-visible,
@@ -173,15 +169,15 @@ export const styles: CSSResultGroup = [css`
   }
 
   [part~='granularity-pressed'] {
-    background: var(--_lr-period-picker-pressed-bg);
-    color: var(--_lr-period-picker-pressed-color);
+    background: var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet));
+    color: var(--lr-period-picker-pressed-color, var(--lr-color-brand));
     font-weight: var(--lr-font-weight-semibold);
   }
   :where([part~='granularity-pressed']):hover {
-    background: var(--lr-period-picker-hover-bg, ${hoverFill('var(--_lr-period-picker-pressed-bg)')});
+    background: var(--lr-period-picker-hover-bg, ${hoverFill('var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet))')});
   }
   :where([part~='granularity-pressed']):active {
-    background: ${activeFill('var(--lr-period-picker-hover-bg, var(--_lr-period-picker-pressed-bg))')};
+    background: ${activeFill('var(--lr-period-picker-hover-bg, var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet)))')};
   }
 
   [part='panel'] {

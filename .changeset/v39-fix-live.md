@@ -43,3 +43,5 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - A public `POST /history` for a hosted conversation whose first turn is not stored yet answers 409 `conflict`.
 - `protocolStreamErrors()` reports a tool that ends with `done` after its call was denied.
 - The Rust file store deletes the oldest conversation only after the new one is written, so a refused one costs no stored conversation.
+- Dashboards that the browser validates get their own revision each when a model renders several in one reply: the server sends the next one after the verdict on the one before.
+- `protocol/approval-decision.schema.json` describes the body of `POST /approval-decision`; `PROTOCOL_SCHEMA_KINDS` lists it.

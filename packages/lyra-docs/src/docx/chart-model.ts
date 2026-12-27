@@ -2,7 +2,7 @@ import { SaxesParser } from 'saxes';
 import { CHART_NS as C, DRAWING_MAIN_NS as A } from '../shared/ooxml.js';
 import { clipText } from './text-clip.js';
 
-const LIMITS = { bytes: 2 * 1024 * 1024, nodes: 50_000, depth: 64, series: 16, points: 500, text: 256 };
+const LIMITS = { bytes: 2 * 1024 * 1024, nodes: 50_000, depth: 64, series: 64, points: 2_000, text: 256 };
 const BAR = new Set(['barChart', 'bar3DChart']);
 const LINE = new Set(['lineChart', 'line3DChart', 'areaChart', 'area3DChart']);
 
@@ -73,7 +73,7 @@ function points(reference: Node | undefined): Map<number, string> {
     if (!/^\d{1,9}$/.test(declared)) continue;
     const index = Number(declared);
     const value = child(point, C, 'v');
-    if (Number.isSafeInteger(index) && index >= 0 && index < LIMITS.points && value) values.set(index, value.text);
+    if (value) values.set(index, value.text);
   }
   return values;
 }
@@ -85,8 +85,9 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
   const chart = child(root, C, 'chart'), plot = child(chart, C, 'plotArea');
   const group = plot?.children.find(entry => entry.uri === C && (BAR.has(entry.name) || LINE.has(entry.name)));
   if (!group) return null;
-  const series = children(group, C, 'ser').slice(0, LIMITS.series);
-  if (!series.length) return null;
+  const series = children(group, C, 'ser');
+  // A chart over a limit keeps the placeholder: a part of its data would look like the whole.
+  if (!series.length || series.length > LIMITS.series) return null;
   let count = 0;
   const parsed = series.map((entry, index) => {
     const label = clip(descendants(child(entry, C, 'tx'), C, 'v')[0]?.text ?? '') || String(index + 1);
@@ -95,7 +96,7 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
     for (const key of [...categories.keys(), ...values.keys()]) count = Math.max(count, key + 1);
     return { label, categories, values };
   });
-  if (!count) return null;
+  if (!count || count > LIMITS.points) return null;
   const labels = Array.from({ length: count }, (_, index) =>
     clip(parsed.find(entry => entry.categories.has(index))?.categories.get(index) ?? String(index + 1)));
   const data = parsed.map(entry => Object.freeze({ label: entry.label, data: Object.freeze(Array.from({ length: count }, (_, index) => {

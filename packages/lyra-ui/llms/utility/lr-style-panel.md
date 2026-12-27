@@ -78,9 +78,11 @@ control edits the same accent as the gemstone picker and offers a no-accent acti
 picker registers on the first client render that uses it.
 
 The panel loads its button, segmented, select, option, slider and swatch-picker controls on the first
-client render. Import `lr-button.js`, `lr-segmented.js`, `lr-select.js`, `lr-option.js`, `lr-slider.js`
-and `lr-swatch-picker.js` before you render the panel on a server, and `lr-color-picker.js` when the
-`custom-accent` axis is present; otherwise the server HTML contains those controls empty.
+client render. In Node, `@aceshooting/lyra-ui/components/lr-style-panel.js` resolves to an entry that
+registers all of them, the color picker included, so server rendering needs no other import. Only a
+server or bundler that ignores the `node` export condition has to import `lr-button.js`,
+`lr-segmented.js`, `lr-select.js`, `lr-option.js`, `lr-slider.js` and `lr-swatch-picker.js` itself, and
+`lr-color-picker.js` for the `custom-accent` axis; otherwise its HTML contains those controls empty.
 
 **Properties:**
 

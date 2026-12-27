@@ -60,7 +60,7 @@ try {
     base: './',
     logLevel: 'warn',
     worker: { format: 'es' },
-    resolve: coverage ? { alias: Object.fromEntries(['core', 'graph', 'points', 'panorama', 'model']
+    resolve: coverage ? { alias: Object.fromEntries(['core', 'graph', 'graph-gl2', 'points', 'panorama', 'model']
       .map((name) => [`@aceshooting/lyra-3d/${name}`, resolve(root, 'src', name, 'index.ts')])) } : {},
     build: {
       outDir: output,

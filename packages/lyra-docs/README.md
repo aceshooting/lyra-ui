@@ -240,8 +240,9 @@ values with Lyra's `<lr-lite-chart>`, in Office's default series colors, over th
 chart placeholder (`[part="chart"]`, with `data-chart-type`). The painting follows scroll
 and zoom, is decorative (inert and hidden from assistive technology, like the placeholder
 it covers), and never edits the chart: chart parts are preserved on save. Pie, scatter,
-and other chart kinds keep the placeholder. At most 32 charts, 16 series and 500 points
-per chart are read; chart parts over 2 MiB are not painted.
+and other chart kinds keep the placeholder. At most 32 charts are painted. A
+chart with more than 64 series or 2,000 points, or a chart part over 2 MiB, keeps the
+placeholder, so a painted chart always shows all of its data (above 1,000 records, a sample).
 
 Selecting an editable image paints a frame with eight resize handles over it. Drag a
 corner to scale proportionally or an edge to change one axis; hold Shift to invert that

@@ -2,7 +2,8 @@ import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect } from '@open-wc/testing';
 import type { LyraDataView } from '../../src/components/lr-data-view.js';
 
-it('serves the table shell and switches the hydrated dataset to a chart', async () => {
+it('serves the table shell and switches the hydrated dataset to a chart', async function () {
+  this.timeout(20_000); // The first case also loads the component graph.
   const template = html`<lr-data-view without-export label="Quarterly totals" .columns=${[{ id: 'region' }, { id: 'total' }]}
     .rows=${[{ region: 'North', total: 3 }]}></lr-data-view>`;
   const server = await ssrStaticDocument(template);

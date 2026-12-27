@@ -337,7 +337,8 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
       let refused = 0;
       await offline.route(/eigenpal-batch/u, route => { refused++; return route.abort(); });
       await offline.goto(page.url());
-      await offline.waitForFunction(() => window.__docxTest !== undefined);
+      await offline.waitForFunction(() => window.__docxTest?.ready === true);
+      await offline.evaluate(() => window.__docxTest.loadEditor());
       const id = 'contracts-offline-batch';
       await createEditor(offline, id);
       await offline.locator(`#${id} .docx-pages`).click();

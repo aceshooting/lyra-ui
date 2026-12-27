@@ -1377,7 +1377,11 @@ describe("lr-pptx-viewer", () => {
     const fake = fakeModule(1, [match]);
     const highlight = deferred<{ dispose(): void }>();
     let disposals = 0;
-    fake.viewer.highlightSearchResult = async () => highlight.promise;
+    let requested = false;
+    fake.viewer.highlightSearchResult = async () => {
+      requested = true;
+      return highlight.promise;
+    };
     const restore = stubFetch();
     try {
       const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
@@ -1385,7 +1389,7 @@ describe("lr-pptx-viewer", () => {
       el.src = 'https://example.test/deck.pptx';
       await oneEvent(el, 'lr-load');
       const pending = el.search('x');
-      await waitUntil(() => fake.calls.goToSlide === 1);
+      await waitUntil(() => requested, 'the highlight is requested');
 
       el.clearSearch();
       highlight.resolve({ dispose: () => disposals++ });

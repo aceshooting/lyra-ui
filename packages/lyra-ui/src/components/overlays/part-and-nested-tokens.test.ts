@@ -20,6 +20,7 @@ import '../lr-rating.js';
 import '../lr-sheet.js';
 import '../lr-slider.js';
 import '../lr-switch.js';
+import '../lr-tag.js';
 import '../lr-task-list.js';
 import '../lr-thinking-panel.js';
 import '../lr-timeline.js';
@@ -53,6 +54,10 @@ describe('public size tokens set on a part', () => {
     ['<lr-divider></lr-divider>', 'base', '--width: 5px', 'border-top-width', '5px'],
     ['<lr-rating value="2"></lr-rating>', 'star', '--lr-rating-size: 41px', 'font-size', '41px'],
     ['<lr-badge dot aria-label="Online"></lr-badge>', 'dot', '--lr-badge-dot-size: 21px', 'width', '21px'],
+    ['<lr-badge dot attention="pulse" aria-label="Online"></lr-badge>', 'dot', '--lr-badge-attention-duration: 3s', 'animation-duration', '3s'],
+    ['<lr-badge attention="pulse">New</lr-badge>', 'base', '--lr-badge-attention-easing: linear', 'animation-timing-function', 'linear'],
+    ['<lr-badge attention="bounce">New</lr-badge>', 'base', '--lr-badge-attention-duration: 3s', 'animation-duration', '3s'],
+    ['<lr-tag attention="pulse">New</lr-tag>', 'base', '--lr-badge-attention-duration: 3s', 'animation-duration', '3s'],
     ['<lr-editable value="Text"></lr-editable>', 'preview', '--lr-editable-padding: 13px', 'padding-top', '13px'],
     ['<lr-date-input></lr-date-input>', 'input-wrapper', '--lr-date-input-radius: 13px', 'border-top-left-radius', '13px'],
     ['<lr-thinking-panel></lr-thinking-panel>', 'base', '--lr-thinking-panel-radius: 13px', 'border-top-left-radius', '13px'],

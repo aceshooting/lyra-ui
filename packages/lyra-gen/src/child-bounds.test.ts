@@ -68,6 +68,20 @@ test('invalid bounds fail closed and a subset drops limits of removed optional c
   assert.equal(subset.value.components['board']!.maxChildren, 3);
 });
 
+test('an isolated child is reported for its own problem only, not again when the view is validated again', () => {
+  const root = board({ id: 'bad', type: 'panel', reads: { title: '/nowhere' }, children: [stat('b')] } as LyraGenNode, panel('good'));
+  const first = validateView(view(root), catalog, { recovery: 'isolate' });
+  assert.ok(first.ok);
+  const again = validateView(first.value, catalog, { recovery: 'isolate' });
+  assert.ok(again.ok);
+  assert.ok(first.diagnostics.length > 0 && first.diagnostics.every(item => item.path.startsWith('/root/children/0/reads') && item.severity === 'warning'), JSON.stringify(first.diagnostics));
+  assert.deepEqual(again.diagnostics, [], 'the marker type is not reported as a child type that is not allowed');
+  assert.deepEqual(again.value, first.value);
+  const places = (result: { readonly isolated?: typeof first.isolated }) => result.isolated?.map(item => [item.nodeId, item.path]);
+  assert.deepEqual(places(first), [['bad', '/root/children/0']]);
+  assert.deepEqual(places(again), places(first));
+});
+
 test('a view with isolated children under a typed parent stays valid and patchable', () => {
   const damaged = view(board({ id: 'bad', type: 'panel', props: { nope: 1 }, children: [stat('b')] } as LyraGenNode, { id: 'm', type: 'metrics', children: [stat('m1'), stat('m2')] }));
   const isolated = validateView(damaged, catalog, { recovery: 'isolate' });

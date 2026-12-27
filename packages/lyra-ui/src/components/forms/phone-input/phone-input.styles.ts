@@ -24,8 +24,6 @@ export const styles: CSSResultGroup = [
     --_lr-phone-input-glyph-size-default: var(--lr-font-size-md-sm);
     --_lr-phone-input-gap-default: var(--lr-space-xs);
     --_lr-phone-input-radius-default: var(--lr-form-control-radius);
-    --_lr-pi-font: var(--lr-phone-input-font-size, var(--_lr-field-font-size, var(--_lr-phone-input-font-size-default)));
-    --_lr-pi-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
     /* The floor's six values come from the ONE shared form-control ladder
        (internal/sizes.styles.ts), not a private copy, so retuning
        --lr-theme-form-control-height-* moves this control and every sibling field together. The
@@ -99,12 +97,12 @@ export const styles: CSSResultGroup = [
     inline-size: 100%;
     min-block-size: var(--lr-phone-input-control-height, var(--lr-phone-input-control-min-height, var(--_lr-phone-input-control-min-height-default)));
     block-size: var(--lr-phone-input-control-height, auto);
-    font-size: var(--_lr-pi-font);
+    font-size: var(--lr-phone-input-font-size, var(--_lr-field-font-size, var(--_lr-phone-input-font-size-default)));
     /* Resting edge and fill as inline var() fallbacks, never :host declarations, so an ancestor or
        :root value still wins -- the same quartet lr-input/lr-textarea already publish. */
     border: var(--lr-border-width-thin) solid
       var(--lr-phone-input-border-color, var(--_lr-phone-input-border-color-default));
-    border-radius: var(--_lr-pi-radius);
+    border-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
     background: var(--lr-phone-input-fill, var(--_lr-phone-input-fill-default));
     color: var(--lr-color-text);
   }
@@ -177,8 +175,8 @@ export const styles: CSSResultGroup = [
     align-items: center;
     gap: var(--lr-phone-input-gap, var(--_lr-phone-input-gap-default));
     padding-inline: var(--lr-space-s);
-    border-start-start-radius: var(--_lr-pi-radius);
-    border-end-start-radius: var(--_lr-pi-radius);
+    border-start-start-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
+    border-end-start-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
     ${interactiveTransition}
   }
 
@@ -205,7 +203,7 @@ export const styles: CSSResultGroup = [
   }
 
   [part='country-code'] {
-    font-size: var(--_lr-pi-font);
+    font-size: var(--lr-phone-input-font-size, var(--_lr-field-font-size, var(--_lr-phone-input-font-size-default)));
     font-weight: var(--lr-font-weight-semibold);
   }
 
@@ -247,7 +245,7 @@ export const styles: CSSResultGroup = [
     padding-inline-start: var(--lr-space-s);
     color: var(--lr-color-text-quiet);
     direction: ltr;
-    font-size: var(--_lr-pi-font);
+    font-size: var(--lr-phone-input-font-size, var(--_lr-field-font-size, var(--_lr-phone-input-font-size-default)));
     unicode-bidi: isolate;
   }
 

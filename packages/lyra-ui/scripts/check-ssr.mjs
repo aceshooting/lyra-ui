@@ -11,7 +11,7 @@ import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { stripCssComments } from './generate-reservation-styles.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
-import { serverPreloadTags } from './lib/ssr-component-registration.mjs';
+import { serverPreloadTags, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
 import {
   currencyPickerSsrTemplate,
   enumeratePublicSsrStateCases,
@@ -383,6 +383,7 @@ const deferringTags = readdirSync(join(packageDir, 'src', 'components'))
 assert.ok(deferringTags.length >= 60, 'the deferring registration entries must be found');
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let tag = deferringTags.pop(); tag; tag = deferringTags.pop()) {
+    const element = VARIANT_ENTRIES[tag] ?? tag;
     const source = `
       import assert from 'node:assert/strict';
       import { LitElementRenderer, render } from '@lit-labs/ssr';
@@ -390,9 +391,9 @@ await Promise.all(Array.from({ length: 6 }, async () => {
       import { html } from 'lit';
       import { getLyraSsrMode, lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
       await import('@aceshooting/lyra-ui/components/${tag}.js');
-      assert.equal(getLyraSsrMode('${tag}'), 'render-and-hydrate');
+      assert.equal(getLyraSsrMode('${element}'), 'render-and-hydrate');
       for (const child of ${JSON.stringify(serverPreloadTags(tag))}) assert.ok(customElements.get(child), child + ' is not registered');
-      const result = await collectResult(render(html\`<${tag}></${tag}>\`, {
+      const result = await collectResult(render(html\`<${element}></${element}>\`, {
         elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
       }));
       assert.ok(result.includes('shadowrootmode="open"'));

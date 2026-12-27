@@ -16,7 +16,7 @@ it('reservations.css keeps the height of the empty state for a tree without chil
     const wide = await fixture<HTMLElement>(html`<div>
       <div style="inline-size: 320px"><lr-tree label="Files"></lr-tree><p>after</p></div>
       <div style="inline-size: 600px"><lr-tree label="Files"></lr-tree><p>after</p></div>
-      <div style="inline-size: 600px"><lr-tree label="Own" class="own"><lr-tree-item value="a">A</lr-tree-item></lr-tree></div>
+      <div style="inline-size: 600px"><lr-tree label="Own" class="own"><lr-tree-item>A</lr-tree-item></lr-tree></div>
     </div>`);
     expect(customElements.get('lr-tree')).to.equal(undefined);
     const heights = (): number[] => [...wide.querySelectorAll('lr-tree')].map((tree) => tree.getBoundingClientRect().height);

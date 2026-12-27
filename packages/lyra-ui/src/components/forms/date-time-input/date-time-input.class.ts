@@ -7,7 +7,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
+import { DATE_INPUT_DRAFT, readDateTime, SET_TIME_STEP_ORIGIN } from '../../../internal/date-time-value.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
@@ -30,7 +30,6 @@ import {
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { LyraDateInput } from '../date-picker/date-input.class.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
-import { SET_TIME_STEP_ORIGIN, timeValueFromMilliseconds } from '../input/time-input-shared.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import { styles } from './date-time-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -430,15 +429,17 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   /** The first allowed clock time of the edited day. Steps count from one date and time, so an
    *  offset such as 09:30 with an hourly step is unknown to a clock that sees only its own day. */
-  private stepOriginOfDay(): string {
-    if (this.step === 'any') return '';
+  private stepOriginOfDay(): number | null {
+    if (this.step === 'any') return null;
     const wall = (value: { date: string; time: string }): number => Date.parse(`${value.date}T${value.time}Z`);
     const base = readDateTime(this.min, this.timeZone) ?? readDateTime(this.defaultValue, this.timeZone);
     const day = this.dateField?.value || base?.date;
-    if (!day) return '';
+    if (!day) return null;
     const step = this.step * 1000;
     const offset = (base ? wall(base) : 0) - wall({ date: day, time: '00:00' });
-    return timeValueFromMilliseconds(((offset % step) + step) % step) || (base?.time ?? '');
+    const origin = ((offset % step) + step) % step;
+    // A step of more than a day can skip this one; the clock then keeps the time it starts from.
+    return origin < 86_400_000 || !base ? origin : wall({ date: '1970-01-01', time: base.time });
   }
 
   protected override interactionChanged(): void {

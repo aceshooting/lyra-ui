@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 POST {base}/approval-decision request body",
+  "description": "The user's answer to one approval-request event. approved true lets the tool run with the arguments of that event; false ends the call with an error result. Answered 204.",
+  "type": "object",
+  "required": ["turnId", "callId", "approved"],
+  "properties": {
+    "turnId": { "$ref": "common.schema.json#/$defs/id" },
+    "callId": { "$ref": "common.schema.json#/$defs/callId" },
+    "approved": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}

@@ -6,6 +6,9 @@
  *   Map lookups and bind immutable texture unit / focal-length uniforms once.
  */
 
+/** @internal Segments of a curved edge ribbon; even, because the shader can split the ribbon in the middle. */
+export const EDGE_CURVE_SEGMENTS = 8;
+
 const COMMON_UNPACK_GLSL = `
 vec4 fetchTexel(sampler2D tex, int index, int sub) {
   int col = (index & 1023) * 2 + sub;
@@ -272,7 +275,8 @@ uniform vec4 uAccent;
 uniform float uDimmedOpacity;
 uniform int uHoverIndex;
 
-out float vAlongPx;
+// Times w, so that the fragment shader gets a length that is linear on the screen.
+out float vAlongW;
 out float vCross;
 flat out float vEdgeLenPx;
 flat out vec2 vDash;
@@ -294,6 +298,44 @@ vec3 curveControl(vec3 a, vec3 b, float curvature) {
   vec3 refAxis = abs(dir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 normal = normalize(cross(dir, refAxis));
   return (a + b) * 0.5 + normal * (len * curvature * 0.5);
+}
+
+vec4 curvePoint(vec4 a, vec4 c, vec4 b, float t) {
+  return mix(mix(a, c, t), mix(c, b, t), t);
+}
+
+// Positive in front of a plane just behind the near plane, where w is still positive: a ribbon cut there
+// is finite, and the hardware clips the short rest.
+float nearSide(vec4 clip) {
+  return clip.z + 1.5 * clip.w;
+}
+
+// Maps the ribbon parameter u to the parts of the curve in front of the camera, -1 when there are none.
+// ga, gc and gb are the nearSide() values of the start, control and end points.
+float frontParameter(float u, float ga, float gc, float gb, out vec2 range) {
+  range = vec2(0.0, 1.0);
+  if (ga >= 0.0 && gb >= 0.0 && gc >= 0.0) return u;
+  float curve = ga - 2.0 * gc + gb;
+  float slope = gc - ga;
+  float disc = slope * slope - curve * ga;
+  bool bothHidden = ga < 0.0 && gb < 0.0;
+  if (disc <= 0.0 || (bothHidden && gc <= 0.0)) return bothHidden ? -1.0 : u;
+  float q = -(slope + (slope < 0.0 ? -sqrt(disc) : sqrt(disc)));
+  float first = q == 0.0 ? 0.0 : ga / q;
+  float second = curve == 0.0 ? -1.0 : q / curve;
+  vec2 roots = clamp(vec2(min(first, second), max(first, second)), 0.0, 1.0);
+  if (bothHidden) range = roots;
+  else if (ga >= 0.0 && gb >= 0.0) {
+    // The middle is behind the camera: the segment between the two parts lies behind the near plane.
+    float column = floor(u * ${EDGE_CURVE_SEGMENTS}.0 + 0.5);
+    return column < ${EDGE_CURVE_SEGMENTS / 2}.0
+      ? roots.x * column / ${EDGE_CURVE_SEGMENTS / 2 - 1}.0
+      : mix(roots.y, 1.0, (column - ${EDGE_CURVE_SEGMENTS / 2}.0) / ${EDGE_CURVE_SEGMENTS / 2}.0);
+  } else {
+    float cut = first >= 0.0 && first <= 1.0 ? first : clamp(second, 0.0, 1.0);
+    if (ga < 0.0) range.x = cut; else range.y = cut;
+  }
+  return mix(range.x, range.y, u);
 }
 
 void main() {
@@ -332,50 +374,35 @@ void main() {
   vec3 b = dangling ? (a + vec3(14.0, 14.0, 0.0)) : nTgt.xyz;
   float curvature = (dangling || srcIdx == tgtIdx) ? 0.0 : e1.z;
 
-  float t = aRib.x;
   float side = aRib.y;
+  // A quadratic curve keeps its form in clip space, and so does a straight edge with its midpoint as control.
   vec4 clipA = uViewProj * vec4(a, 1.0);
   vec4 clipB = uViewProj * vec4(b, 1.0);
-  if (clipA.w <= 0.0 || clipB.w <= 0.0) {
+  vec4 clipC = abs(curvature) > 1e-4 ? uViewProj * vec4(curveControl(a, b, curvature), 1.0) : (clipA + clipB) * 0.5;
+  if (
+    (clipA.x < -clipA.w * 1.1 && clipB.x < -clipB.w * 1.1 && clipC.x < -clipC.w * 1.1) ||
+    (clipA.x > clipA.w * 1.1 && clipB.x > clipB.w * 1.1 && clipC.x > clipC.w * 1.1) ||
+    (clipA.y < -clipA.w * 1.1 && clipB.y < -clipB.w * 1.1 && clipC.y < -clipC.w * 1.1) ||
+    (clipA.y > clipA.w * 1.1 && clipB.y > clipB.w * 1.1 && clipC.y > clipC.w * 1.1)
+  ) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
-  vec4 clipP;
-  vec2 screenA = (clipA.xy / clipA.w) * uViewport * 0.5;
-  vec2 screenB = (clipB.xy / clipB.w) * uViewport * 0.5;
-  vec2 tangent;
-
-  if (abs(curvature) > 1e-4) {
-    vec3 ctrl = curveControl(a, b, curvature);
-    float omt = 1.0 - t;
-    vec3 worldPos = omt * omt * a + 2.0 * omt * t * ctrl + t * t * b;
-    float t2 = clamp(t + (t < 0.99 ? 0.01 : -0.01), 0.0, 1.0);
-    float omt2 = 1.0 - t2;
-    vec3 samplePos = omt2 * omt2 * a + 2.0 * omt2 * t2 * ctrl + t2 * t2 * b;
-    vec3 worldNext = t < 0.99 ? samplePos : (worldPos + (worldPos - samplePos));
-    clipP = uViewProj * vec4(worldPos, 1.0);
-    vec4 clipN = uViewProj * vec4(worldNext, 1.0);
-    if (clipP.w <= 0.0 || clipN.w <= 0.0) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
-    }
-    vec2 screenP = (clipP.xy / clipP.w) * uViewport * 0.5;
-    vec2 screenN = (clipN.xy / clipN.w) * uViewport * 0.5;
-    tangent = screenN - screenP;
-  } else {
-    if (
-      (clipA.x < -clipA.w * 1.1 && clipB.x < -clipB.w * 1.1) ||
-      (clipA.x > clipA.w * 1.1 && clipB.x > clipB.w * 1.1) ||
-      (clipA.y < -clipA.w * 1.1 && clipB.y < -clipB.w * 1.1) ||
-      (clipA.y > clipA.w * 1.1 && clipB.y > clipB.w * 1.1)
-    ) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
-    }
-    clipP = mix(clipA, clipB, t);
-    tangent = screenB - screenA;
+  vec2 range;
+  float t = frontParameter(aRib.x, nearSide(clipA), nearSide(clipC), nearSide(clipB), range);
+  if (t < 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
   }
+  vec4 clipP = curvePoint(clipA, clipC, clipB, t);
+  vec4 clipD = mix(clipC - clipA, clipB - clipC, t);
+  vec4 clipStart = curvePoint(clipA, clipC, clipB, range.x);
+  vec4 clipEnd = curvePoint(clipA, clipC, clipB, range.y);
+  vec2 screenA = (clipStart.xy / clipStart.w) * uViewport * 0.5;
+  vec2 screenB = (clipEnd.xy / clipEnd.w) * uViewport * 0.5;
+  // The derivative of xy / w, times a positive factor.
+  vec2 tangent = (clipD.xy * clipP.w - clipP.xy * clipD.w) * uViewport / (clipP.w * clipP.w);
 
   float tanLen = length(tangent);
   if (tanLen <= 1e-4) {
@@ -404,21 +431,22 @@ void main() {
   float tgtRadiusPx = uSizeMode == 1
     ? (max(nTgt.w, 0.0) * uViewport.y * 0.5 * uFocalLength) / clipB.w
     : max(nTgt.w, 0.0);
-  float effectiveLenPx = directed && !dangling ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
+  bool arrow = directed && !dangling && range.y == 1.0;
+  float effectiveLenPx = arrow ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
 
   float strokePx = selected ? max(widthPx, 3.0) : widthPx;
-  float arrowLenPx = directed && !dangling ? max(7.0, strokePx * 3.0) : 0.0;
-  float halfWidthPx = max(strokePx * 0.5, directed && !dangling ? arrowLenPx * 0.45 : 0.75);
+  float arrowLenPx = arrow ? max(7.0, strokePx * 3.0) : 0.0;
+  float halfWidthPx = max(strokePx * 0.5, arrow ? arrowLenPx * 0.45 : 0.75);
 
   vec2 ndcOffset = (perp * side * halfWidthPx * 2.0) / max(uViewport, vec2(1.0));
   gl_Position = vec4(clipP.xy + ndcOffset * clipP.w, clipP.z + 0.0002 * clipP.w, clipP.w);
 
-  vAlongPx = t * edgeLenPx;
+  vAlongW = (t - range.x) / max(range.y - range.x, 1e-6) * edgeLenPx * clipP.w;
   vEdgeLenPx = effectiveLenPx;
   vCross = side * halfWidthPx;
   vHalfWidthPx = max(strokePx * 0.5, 0.5);
   vArrowLenPx = arrowLenPx;
-  vDirected = (directed && !dangling) ? 1.0 : 0.0;
+  vDirected = arrow ? 1.0 : 0.0;
   vDash = dangling ? vec2(4.0, 3.0) : vec2(dashOn, dashOff);
 
   #ifdef FORCED_COLORS
@@ -445,7 +473,7 @@ void main() {
   fragColor = vec4(vPickColor, 1.0);
 }
 #else
-in float vAlongPx;
+in float vAlongW;
 in float vCross;
 flat in float vEdgeLenPx;
 flat in vec2 vDash;
@@ -457,16 +485,17 @@ flat in vec4 vColor;
 out vec4 fragColor;
 
 void main() {
-  if (vAlongPx > vEdgeLenPx) discard;
+  float alongPx = vAlongW * gl_FragCoord.w;
+  if (alongPx > vEdgeLenPx) discard;
   float dist = abs(vCross);
   float limit = vHalfWidthPx;
-  bool inArrow = vDirected > 0.5 && vAlongPx >= (vEdgeLenPx - vArrowLenPx);
+  bool inArrow = vDirected > 0.5 && alongPx >= (vEdgeLenPx - vArrowLenPx);
   if (inArrow) {
-    float frac = clamp((vEdgeLenPx - vAlongPx) / max(vArrowLenPx, 1.0), 0.0, 1.0);
+    float frac = clamp((vEdgeLenPx - alongPx) / max(vArrowLenPx, 1.0), 0.0, 1.0);
     limit = max(limit, frac * vArrowLenPx * 0.42);
   } else if (vDash.x > 0.0 && vDash.y > 0.0) {
     float period = vDash.x + vDash.y;
-    if (mod(vAlongPx, period) > vDash.x) discard;
+    if (mod(alongPx, period) > vDash.x) discard;
   }
   float aa = 0.75;
   float alpha = (1.0 - smoothstep(limit - aa, limit + aa, dist)) * vColor.a;

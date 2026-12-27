@@ -39,12 +39,12 @@ test('refuses a chart without series or without a usable cached point', () => {
   const xml = chartXml('column');
   assert.equal(parseDocxChart(xml.replace(/<c:ser>[\s\S]*<\/c:ser>/, '')), null);
   assert.equal(parseDocxChart(xml.replace(/<c:pt idx=\x22\d+\x22><c:v>[^<]*<\/c:v><\/c:pt>/g, '')), null);
-  for (const index of ['x', '-1', '1.5', '500']) {
+  for (const index of ['x', '-1', '1.5', '2000']) {
     assert.equal(parseDocxChart(xml.replace(/idx=\x22\d+\x22/g, `idx="${index}"`)), null, index);
   }
-  // Index 499 is the last cached point a chart may carry.
-  const last = parseDocxChart(xml.replace(/<c:pt idx=\x22\d+\x22>/g, '<c:pt idx="499">'));
-  assert.equal(last?.labels.length, 500);
+  // Index 1999 is the last cached point a chart may carry.
+  const last = parseDocxChart(xml.replace(/<c:pt idx=\x22\d+\x22>/g, '<c:pt idx="1999">'));
+  assert.equal(last?.labels.length, 2000);
 });
 
 test('names an unnamed series by its position and numbers categories a chart does not cache', () => {

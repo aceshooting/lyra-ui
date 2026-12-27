@@ -425,7 +425,11 @@
       "types": "./dist/components/lr-agent-trace.d.ts",
       "default": "./dist/components/lr-agent-trace.js"
     },
-    "./components/lr-agent-workspace-core.js": "./dist/components/lr-agent-workspace-core.js",
+    "./components/lr-agent-workspace-core.js": {
+      "types": "./dist/components/lr-agent-workspace-core.d.ts",
+      "node": "./dist/ssr/agent-workspace-core.js",
+      "default": "./dist/components/lr-agent-workspace-core.js"
+    },
     "./components/lr-agent-workspace.js": {
       "types": "./dist/components/lr-agent-workspace.d.ts",
       "node": "./dist/ssr/agent-workspace.js",

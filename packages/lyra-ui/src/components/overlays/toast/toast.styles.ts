@@ -21,8 +21,6 @@ export const styles: CSSResultGroup = [
     inset-inline-end: max(var(--lr-toast-inset-inline, var(--lr-space-l)), var(--lr-safe-area-inline-end));
     z-index: var(--lr-layer-toast);
     display: grid;
-    --_lr-toast-gap: var(--gap, var(--lr-space-s));
-    --_lr-toast-width: var(--width, var(--lr-size-28rem));
     pointer-events: none;
   }
   :host([popover]) {
@@ -42,8 +40,8 @@ export const styles: CSSResultGroup = [
   [part="stack"] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-toast-gap, var(--_lr-toast-gap));
-    inline-size: min(var(--lr-toast-width, var(--_lr-toast-width)), 100%);
+    gap: var(--lr-toast-gap, var(--gap, var(--lr-space-s)));
+    inline-size: min(var(--lr-toast-width, var(--width, var(--lr-size-28rem))), 100%);
     max-inline-size: 100%;
     min-block-size: 0;
     max-block-size: 100%;

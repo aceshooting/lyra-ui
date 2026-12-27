@@ -4,20 +4,6 @@ import {
   DOCUMENT_TOKEN_SCOPE_SELECTOR,
   DOCUMENT_TOKEN_SENTINEL,
 } from './document-tokens.generated.js';
-import {
-  adoptSheets,
-  declaresSentinel,
-  documentOf,
-  isChromiumView,
-  mediaApplies,
-  onRootChange,
-  resolvedSentinel,
-  rootKeyCss,
-  sheetApplies,
-  sheetText,
-  staticSheetApplies,
-  tailDeclaresSentinel,
-} from './document-tokens-shared.js';
 import { DEV_DIAGNOSTICS } from './dev-warning.js';
 import { isRegisteredLyraElement } from './prefix.js';
 import { isShadowRootNode } from './dom-guards.js';
@@ -80,6 +66,14 @@ const LAYER_NAME = 'lr-theme';
 /** Slot hops followed from one connecting element (nested slot forwarding). */
 const MAX_SLOT_HOPS = 8;
 /**
+ * `var()` references to the live theme inputs and mode/preference/motion switches the document
+ * layer reads (see {@link rootKeySheet}). Excludes static `--lr-theme-size-*`, specialist
+ * `--lr-theme-terminal-*`/`--lr-theme-graph-*`, and private theme-resolver intermediates so
+ * `--_lr-root-inputs` stays compact and avoids hashing hundreds of private slots per toggle.
+ */
+const INPUT_REFERENCE = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr-(?:dark-on|light-on|subtle-mix|preference-[\w-]+|motion-[\w-]+))/g;
+
+/**
  * The layer for application shadow roots: the same declarations without cascade layers, without the
  * `:root` selectors that never match there, every selector list wrapped in `:where()`, and the
  * sentinel last (so another copy's tail look recognises it). Derived once per document from the
@@ -118,6 +112,10 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   const mediaLists = new WeakMap<Window, Map<string, MediaQueryList>>();
   const filledKeys = new WeakSet<CSSStyleSheet>();
 
+  function documentOf(root: Document | ShadowRoot): Document {
+    return root.nodeType === 9 ? (root as Document) : (root as ShadowRoot).ownerDocument;
+  }
+
   function fill(sheet: CSSStyleSheet, derive: (css: string) => string, css: string): void {
     try {
       sheet.replaceSync(derive(css));
@@ -133,6 +131,19 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     }
     unfilled.push([sheet, derive]);
     void store.requestLayerCss();
+  }
+
+  function styleDeclaresSentinel(rule: CSSRule | undefined): boolean {
+    const style = (rule as CSSStyleRule | undefined)?.style;
+    return !!style && style.getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() === DOCUMENT_TOKEN_LAYER_ID;
+  }
+
+  function declaresSentinel(rule: CSSRule, anywhere = false): boolean {
+    const nested = (rule as CSSGroupingRule).cssRules;
+    if (!nested) return styleDeclaresSentinel(rule);
+    const count = anywhere ? nested.length : Math.min(1, nested.length);
+    for (let index = 0; index < count; index++) if (styleDeclaresSentinel(nested[index])) return true;
+    return false;
   }
 
   function containsLayerBlock(rules: CSSRuleList, depth: number): boolean {
@@ -152,11 +163,27 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     return list.matches;
   }
 
+  function mediaApplies(mediaText: string, view: Window | null | undefined): boolean {
+    const media = mediaText.trim();
+    if (media === '' || media === 'all') return true;
+    return view && typeof view.matchMedia === 'function'
+      ? mediaMatches(view, media)
+      : /\bscreen\b/.test(media);
+  }
+
   function importApplies(rule: CSSImportRule, view: Window): boolean {
-    if (!mediaApplies(rule.media.mediaText, view, mediaMatches)) return false;
+    if (!mediaApplies(rule.media.mediaText, view)) return false;
     if (!rule.supportsText) return true;
     const css = (view as Window & typeof globalThis).CSS;
     return typeof css?.supports !== 'function' || css.supports(`(${rule.supportsText})`);
+  }
+
+  function staticSheetApplies(sheet: CSSStyleSheet): boolean {
+    if (sheet.disabled) return false;
+    const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
+    if (!owner || !owner.isConnected) return false;
+    if ('sheet' in owner && owner.sheet !== sheet) return false;
+    return mediaApplies(sheet.media.mediaText, owner.ownerDocument?.defaultView);
   }
 
   function providerApplies(scope: Document | ShadowRoot, provider: CSSStyleSheet): boolean {
@@ -167,7 +194,8 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
       if (current.disabled || !importApplies(current.ownerRule as CSSImportRule, view)) return false;
       current = current.parentStyleSheet;
     }
-    return sheetApplies(scope, current, mediaMatches);
+    const top = current;
+    return top.ownerNode ? staticSheetApplies(top) : !top.disabled && scope.adoptedStyleSheets.includes(top) && mediaApplies(top.media.mediaText, view);
   }
 
   function layerProvider(sheet: CSSStyleSheet, view: Window, thorough: boolean, depth = 0, refresh = false): CSSStyleSheet | undefined {
@@ -181,7 +209,12 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     } catch {
       return undefined;
     }
-    let found = known !== 'tail' && tailDeclaresSentinel(rules);
+    let found = false;
+    if (known !== 'tail') {
+      for (let index = rules.length - 1; !found && index >= Math.max(0, rules.length - 3); index--) {
+        found = declaresSentinel(rules[index]!);
+      }
+    }
     let hasImports = false;
     for (let index = 0; !found && depth < 3 && index < rules.length; index++) {
       const rule = rules[index] as CSSImportRule;
@@ -209,7 +242,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     const scan = (sheets: ArrayLike<StyleSheet>, isStatic: boolean): CSSStyleSheet | undefined => {
       for (let index = sheets.length - 1; index >= 0; index--) {
         const sheet = sheets[index] as CSSStyleSheet;
-        if (isStatic ? staticSheetApplies(sheet, mediaMatches) : sheet !== own) {
+        if (isStatic ? staticSheetApplies(sheet) : sheet !== own && mediaApplies(sheet.media.mediaText, view)) {
           const provider = layerProvider(sheet, view, thorough, 0, refresh);
           if (provider) return provider;
         }
@@ -217,6 +250,14 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
       return undefined;
     };
     return scan(scope.styleSheets, true) ?? scan(scope.adoptedStyleSheets, false);
+  }
+
+  function resolvedSentinel(doc: Document): string {
+    try {
+      return doc.documentElement ? doc.defaultView!.getComputedStyle(doc.documentElement).getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() : '';
+    } catch {
+      return '';
+    }
   }
 
   function layerState(doc: Document): DocumentLayerState | undefined {
@@ -259,6 +300,12 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     return sheet;
   }
 
+  function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
+    const sheets = root.adoptedStyleSheets;
+    const missing = add.filter((sheet) => !sheets.includes(sheet));
+    if (missing.length) root.adoptedStyleSheets = [...sheets, ...missing];
+  }
+
   function withdraw(root: Document | ShadowRoot, sheet: CSSStyleSheet | undefined): boolean {
     if (!sheet) return false;
     const sheets = root.adoptedStyleSheets;
@@ -267,28 +314,68 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     return true;
   }
 
+  function rootKeyCss(text: string): string {
+    const names = new Set(Array.from(text.matchAll(INPUT_REFERENCE), (match) => match[1]));
+    return `:root{--_lr-root-inputs:${Array.from(names, (name) => `var(${name},0)`).join('')}}`;
+  }
+
+  function sheetText(sheet: CSSStyleSheet, depth = 0): string | undefined {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      return undefined;
+    }
+    let text = '';
+    for (let index = 0; index < rules.length; index++) {
+      const rule = rules[index]!;
+      const imported = (rule as CSSImportRule).styleSheet;
+      if (imported) {
+        if (depth < 3) text += sheetText(imported, depth + 1) ?? '';
+        continue;
+      }
+      const layerName = (rule as { name?: string }).name;
+      if (typeof layerName === 'string' && (layerName === 'lr-base' || layerName.startsWith('lr-theme-preset'))) {
+        continue;
+      }
+      text += rule.cssText;
+    }
+    return text;
+  }
+
   function fillRootKey(state: DocumentLayerState, key: CSSStyleSheet): void {
     if (filledKeys.has(key) || key.cssRules.length > 0 || unfilled.some(([sheet]) => sheet === key)) return;
     filledKeys.add(key);
-    const text = state.provider && sheetText(state.provider, 0);
+    const text = state.provider && sheetText(state.provider);
     if (text) fill(key, rootKeyCss, text);
     else fillFromLayer(key, rootKeyCss);
   }
 
   function awaitRootChange(doc: Document, state: DocumentLayerState, key: CSSStyleSheet): void {
-    const observed = onRootChange(doc, () => {
+    const view = doc.defaultView!;
+    const root = doc.documentElement;
+    if (!root || typeof view.MutationObserver !== 'function') {
+      state.rootKeyLive = true;
+      return;
+    }
+    const hasVar = () => (root.getAttribute('style') ?? '').includes('--');
+    const hadCustomProp = hasVar();
+    const observer = new view.MutationObserver((records) => {
+      if (!hadCustomProp && records.every((r) => r.attributeName === 'style') && !hasVar()) return;
+      observer.disconnect();
       if (state.rootKeyLive) return;
       state.rootKeyLive = true;
       fillRootKey(state, key);
-      adoptSheets(doc, key);
+      adopt(doc, key);
     });
-    if (!observed) state.rootKeyLive = true;
+    observer.observe(root, { attributes: true });
   }
 
   function rootKeySheet(doc: Document, state: DocumentLayerState): CSSStyleSheet | null {
     if (state.rootKey === undefined) {
       const view = doc.defaultView!;
-      state.rootKey = isChromiumView(view) ? new view.CSSStyleSheet() : null;
+      const brands = (view.navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } }).userAgentData?.brands;
+      state.rootKey = brands?.some((entry) => entry.brand === 'Chromium') ? new view.CSSStyleSheet() : null;
       if (state.rootKey && (state.provider || state.unreadableProvider)) awaitRootChange(doc, state, state.rootKey);
     }
     return state.rootKey;
@@ -300,7 +387,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     const adoptKey = (): void => {
       if (key && state.rootKeyLive && check !== 'connect') {
         fillRootKey(state, key);
-        adoptSheets(doc, key);
+        adopt(doc, key);
       }
     };
     if (check === 'explicit') state.provider = undefined;
@@ -323,7 +410,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
       state.rootKeyLive = true;
       fillRootKey(state, key);
     }
-    adoptSheets(doc, layerSheet(doc, state), ...(key ? [key] : []));
+    adopt(doc, layerSheet(doc, state), ...(key ? [key] : []));
   }
 
   function verifyRoot(root: ShadowRoot, doc: Document, state: DocumentLayerState, refresh = false): void {
@@ -332,7 +419,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     if (refresh || (local.provider && !providerApplies(root, local.provider))) local.provider = undefined;
     if (!local.provider) local.provider = findProvider(root, state.rootSheet, true, refresh);
     if (local.provider) withdraw(root, state.rootSheet);
-    else adoptSheets(root, rootLayerSheet(doc, state));
+    else adopt(root, rootLayerSheet(doc, state));
   }
 
   function isLibraryRoot(root: ShadowRoot): boolean {

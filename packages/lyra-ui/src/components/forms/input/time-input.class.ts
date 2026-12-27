@@ -48,6 +48,7 @@ import {
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { SET_TIME_STEP_ORIGIN } from '../../../internal/date-time-value.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   appearanceConverter,
@@ -61,7 +62,6 @@ import {
 } from '../../../internal/variants.js';
 import {
   hasTimeStepMismatch,
-  SET_TIME_STEP_ORIGIN,
   isTimeInRange,
   normalizeTimeValue,
   parseTimeValue,
@@ -631,7 +631,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private stepOrigin = '';
 
   /** @internal The step base a composing date and time field counts from, in place of `defaultValue`. */
-  [SET_TIME_STEP_ORIGIN](origin: string): void {
+  [SET_TIME_STEP_ORIGIN](milliseconds: number | null): void {
+    const origin = milliseconds === null ? '' : timeValueFromMilliseconds(milliseconds);
     if (origin === this.stepOrigin) return;
     this.stepOrigin = origin;
     this.updateValidity();

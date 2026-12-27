@@ -42,12 +42,7 @@ export const styles = css`
     --_lr-badge-stroke: var(--lr-badge-edge, var(--_lr-badge-edge));
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
 
-    /* --- Attention: the opt-in attention-seeking animation. ----------------------------------
-       Duration and easing are separate custom properties, not one compound transition token, so the
-       'animation' shorthand below expands to exactly one timing function. */
-    --_lr-badge-attention-duration: var(--lr-badge-attention-duration, var(--lr-duration-ambient));
-    --_lr-badge-attention-easing: var(--lr-badge-attention-easing, var(--lr-easing-emphasized));
-    --_lr-badge-pulse-anim: var(--_lr-motion-animation, lr-badge-pulse var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
+    /* --- Attention: the opt-in attention-seeking animation. ---------------------------------- */
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
     --_lr-badge-bounce-distance: var(--lr-size-0-1875rem);
     /* The status dot uses quiet text for neutral so a passive status indicator reads softly rather
@@ -60,6 +55,14 @@ export const styles = css`
   :host,
   [part~="dot"] {
     --_lr-badge-dot-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
+  }
+  /* Duration and easing are separate, so the 'animation' shorthand expands to one timing function. */
+  :host,
+  [part~="base"],
+  [part~="dot"] {
+    --_lr-badge-attention-duration: var(--lr-badge-attention-duration, var(--lr-duration-ambient));
+    --_lr-badge-attention-easing: var(--lr-badge-attention-easing, var(--lr-easing-emphasized));
+    --_lr-badge-pulse-anim: var(--_lr-motion-animation, lr-badge-pulse var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
   }
 
   :host([pill]) {

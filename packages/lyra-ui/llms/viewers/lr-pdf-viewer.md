@@ -252,7 +252,9 @@ PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
 `documentPreviewResourceTooLarge` message.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
-prevents stale page/text/region work from scrolling or reporting success.
+prevents stale page/text/region work from scrolling or reporting success. A page change by the reader
+or the application does the same. A search that is still running then keeps the newer page on screen
+and still reports its matches; `searchNext()` and `searchPrevious()` move again.
 
 ### Annotations and AcroForm fields
 

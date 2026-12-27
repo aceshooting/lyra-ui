@@ -5,7 +5,7 @@ import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
 import type { PptxTextSearchResult } from './pptx-loader.js';
 
-const quote = { slideIndex: 3, text: 'needle four', matchStart: 0, matchEnd: 6 } as PptxTextSearchResult;
+const quote = { slideIndex: 3, nodeId: 'title', text: 'needle four', matchStart: 0, matchEnd: 6 } as PptxTextSearchResult;
 
 /** A five-slide deck whose navigation to slide four waits until `release()`. */
 async function heldDeck() {
@@ -57,6 +57,32 @@ describe('lr-pptx-viewer slide changes newer than a jump or search', () => {
       });
     }
   }
+
+  it('a page set back to the shown slide wins over the slide still being opened', async () => {
+    const { el, deck, release, reached } = await heldDeck();
+    el.page = 4;
+    await reached();
+    el.page = 1;
+    await el.updateComplete;
+    release();
+    await waitUntil(() => deck.calls.goToSlide >= 3, 'the older slide landed and was replaced');
+    expect(deck.viewer.currentSlideIndex).to.equal(0);
+    expect(el.page).to.equal(1);
+  });
+
+  it('a jump and a search requested after a page in the same task win over it', async () => {
+    const { el, deck, release } = await heldDeck();
+    release();
+    el.page = 2;
+    expect(await el.scrollToAnchor({ kind: 'page', page: 3 })).to.equal(true);
+    expect(el.page).to.equal(3);
+    el.page = 2;
+    expect(await el.search('needle')).to.equal(1);
+    await el.updateComplete;
+    await nextFrame();
+    expect(deck.viewer.currentSlideIndex).to.equal(3);
+    expect(el.page).to.equal(4);
+  });
 
   it('an older navigation that lands last gives way to the newer slide', async () => {
     const { el, deck, release, reached } = await heldDeck();

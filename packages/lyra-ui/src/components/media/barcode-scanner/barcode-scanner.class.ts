@@ -302,7 +302,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   size: LyraSize = 'm';
 
   /** Accessible region label override. When omitted, uses the localized default label. */
-  @property() label?: string;
+  @property({ converter: { fromAttribute: (value) => value ?? undefined } }) label?: string;
 
   /** Optional pluggable barcode decoder callback taking priority over native `BarcodeDetector`. */
   @property({ attribute: false }) decoder?: LyraBarcodeScannerDecoder;

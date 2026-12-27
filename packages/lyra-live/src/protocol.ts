@@ -9,6 +9,7 @@
 
 /** The schema files shipped under `protocol/`, by their base name. */
 export const PROTOCOL_SCHEMA_KINDS = [
+  'approval-decision',
   'chat-request',
   'common',
   'config',

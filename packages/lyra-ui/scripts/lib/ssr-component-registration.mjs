@@ -14,6 +14,10 @@ const COMPONENTS = 'src/components';
 const CHILD_RECORD_MODULES = {
   'lr-agent-question': ['agent-tools/agent-question/agent-question-children.ts'],
   'lr-agent-workspace': ['conversation/agent-workspace/agent-workspace-panels.ts'],
+  'lr-agent-workspace-core': [
+    'conversation/agent-workspace/agent-workspace-core-register.ts',
+    'conversation/agent-workspace/agent-workspace-panels.ts',
+  ],
   'lr-data-grid': ['data/data-grid/data-grid-shell.ts'],
   'lr-diff-view': ['utility/diff-view/diff-view.class.ts'],
   'lr-drilldown-panel': ['layout/drilldown-panel/drilldown-panel.class.ts'],
@@ -37,6 +41,8 @@ const CHILD_RECORD_MODULES = {
   'lr-tool-timeline': ['agent-tools/tool-timeline/tool-timeline.class.ts'],
   'lr-xml-viewer': ['viewers/xml-viewer/xml-viewer.class.ts'],
 };
+/** Second registration entries of a tag, by the name of their entry module: they need a wrapper of their own. */
+export const VARIANT_ENTRIES = { 'lr-agent-workspace-core': 'lr-agent-workspace' };
 const CHART_RECORDS = 'charts/chart/chart-lazy-children.ts';
 
 function sourceOf(packageDir, module) {
@@ -116,7 +122,8 @@ export function ssrRegistrationSpecifier(component, packageDir = defaultPackageD
 /** Path -> source of every wrapper that only registers deferred children. Hand-written wrappers are checked. */
 function renderServerWrappers(tags, packageDir = defaultPackageDir) {
   const wrappers = new Map();
-  for (const tag of tags) {
+  const variants = Object.keys(VARIANT_ENTRIES).filter((name) => tags.includes(VARIANT_ENTRIES[name]));
+  for (const tag of [...tags, ...variants]) {
     const wrapper = ssrComponentRegistration(tag, packageDir);
     if (!wrapper) continue;
     const children = wrapperImports(tag, packageDir).map((child) =>

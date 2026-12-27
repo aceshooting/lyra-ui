@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::Request;
+use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use futures::StreamExt;
 use lyra_live_server::{
@@ -716,7 +716,10 @@ async fn a_done_event_that_would_not_fit_one_line_ends_the_turn_with_too_large()
 
 #[tokio::test]
 async fn turns_left_is_0_once_the_history_no_longer_fits_in_another_question() {
-    for (results, left, next) in [(2, 9, StatusCode::OK), (3, 0, StatusCode::PAYLOAD_TOO_LARGE)] {
+    for (results, left, next) in [
+        (2, 9, StatusCode::OK),
+        (3, 0, StatusCode::PAYLOAD_TOO_LARGE),
+    ] {
         let script = || scripted(vec![asks(&vec!["big"; results]), answer(), answer()]);
         let server = with(script()).tool(tool("big", big)).build().unwrap();
         let sent = events(ask(&server, None, json!({})).await).await;
@@ -731,7 +734,11 @@ async fn turns_left_is_0_once_the_history_no_longer_fits_in_another_question() {
             .build()
             .unwrap();
         let sent = events(ask(&stateful, None, json!({})).await).await;
-        assert_eq!(sent.last().unwrap()["turnsLeft"], json!(9), "the server keeps the history");
+        assert_eq!(
+            sent.last().unwrap()["turnsLeft"],
+            json!(9),
+            "the server keeps the history"
+        );
     }
 }
 

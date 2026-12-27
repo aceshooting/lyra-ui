@@ -44,3 +44,5 @@
 - `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
 - `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.
 - `lr-icon` and `lr-image-viewer`: the error page of a failed request is no longer downloaded.
+- `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
+- `lr-pdf-viewer` and `lr-pptx-viewer`: a page or slide change by the reader or the application is no longer undone by an older anchor jump or search that finishes later.

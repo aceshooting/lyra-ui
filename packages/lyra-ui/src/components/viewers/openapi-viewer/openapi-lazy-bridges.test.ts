@@ -145,6 +145,7 @@ describe('OpenAPI lazy bridges', () => {
     viewer.withNavigation = false;
     await waitUntil(() => !viewer.isUpdatePending);
     fail(new Error('offline'));
+    // wait-reason: an unwanted notice or announcement would arrive late, on a timer.
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(viewer.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
     expect(sinkTexts('assertive').filter((text) => text.includes('could not be loaded'))).to.deep.equal([]);

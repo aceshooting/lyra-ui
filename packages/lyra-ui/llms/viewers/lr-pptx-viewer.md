@@ -128,7 +128,9 @@ later resolves `false` and disposes its own preview without touching the newer o
 at most 10,000 validated results, navigates the matching slide, and paints a renderer-owned node
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
-results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+results. `scrollToAnchor()` remains available for renderer output that exposes DOM text. The newest
+request decides the slide: a slide opened by the reader, `goToSlide()` or `page` ends an older jump,
+which resolves `false`, and stays on screen when an older search finishes.
 Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
 change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
 viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events. Wait for `lr-load`:

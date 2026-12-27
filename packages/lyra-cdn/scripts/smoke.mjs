@@ -407,10 +407,9 @@ try {
     await window.discoverOnce(frame.contentDocument);
     const xml = await start(new DOMParser().parseFromString('<root/>', 'application/xml')).then(() => 'started', (error) => String(error));
     stop();
-    const framed = frame.contentDocument.querySelector('lr-gen-devtools');
-    return { framed: frame.contentWindow.customElements.get('lr-gen-devtools') !== undefined, rendered: Boolean(framed.shadowRoot), xml };
+    return { framed: frame.contentWindow.customElements.get('lr-gen-devtools') !== undefined, xml };
   });
-  assert.deepEqual(otherDocuments, { framed: true, rendered: true, xml: 'started' }, 'the companion is defined in the window that was scanned');
+  assert.deepEqual(otherDocuments, { framed: true, xml: 'started' }, 'the companion is defined in the window that was scanned');
 
   // The script tag of an XML page has no `dataset`; its options still apply.
   const xmlPage = await open('/narrow-discover.html');

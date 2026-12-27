@@ -352,7 +352,7 @@ beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, 
 and `stop()`. It independently loads known tags for component splitting; granular imports stay
 independent. Importing it has no side effects or registrations.
 
-- `discover()` scans once. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
+- `discover()` scans once. For a same-origin iframe, load the library in the frame itself: Chromium does not create an element there from a class of the parent window. `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or

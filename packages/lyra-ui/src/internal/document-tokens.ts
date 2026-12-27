@@ -2,18 +2,8 @@ import { shadowRootOf } from './safe-dom-read.js';
 import {
   DOCUMENT_TOKEN_LAYER_ID,
   DOCUMENT_TOKEN_SCOPE_SELECTOR,
+  DOCUMENT_TOKEN_SENTINEL,
 } from './document-tokens.generated.js';
-import {
-  adoptSheets,
-  documentOf,
-  isChromiumView,
-  onRootChange,
-  resolvedSentinel,
-  rootKeyCss,
-  sheetApplies,
-  sheetText,
-  tailDeclaresSentinel,
-} from './document-tokens-shared.js';
 import { DEV_DIAGNOSTICS } from './dev-warning.js';
 import { isRegisteredLyraElement } from './prefix.js';
 import { isShadowRootNode } from './dom-guards.js';
@@ -118,33 +108,90 @@ export function lyraTokenLayerPending(): Promise<void> | undefined {
   return store.layerCss === undefined ? store.layerCssLoad : undefined;
 }
 
+function documentOf(root: Document | ShadowRoot): Document {
+  return root.nodeType === 9 ? (root as Document) : (root as ShadowRoot).ownerDocument;
+}
+
+function styleHasSentinel(rule: CSSRule | undefined): boolean {
+  const style = (rule as CSSStyleRule | undefined)?.style;
+  return !!style && style.getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() === DOCUMENT_TOKEN_LAYER_ID;
+}
+
+function mediaAppliesFast(mediaText: string, view: Window): boolean {
+  const media = mediaText.trim();
+  return media === '' || media === 'all' || (typeof view.matchMedia === 'function' ? view.matchMedia(media).matches : /\bscreen\b/.test(media));
+}
+
 function fastProviderApplies(doc: Document, sheet: CSSStyleSheet): boolean {
-  return !!doc.defaultView && sheetApplies(doc, sheet);
+  const view = doc.defaultView;
+  if (!view || sheet.disabled) return false;
+  const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
+  if (owner ? !owner.isConnected || ('sheet' in owner && owner.sheet !== sheet) : !doc.adoptedStyleSheets.includes(sheet)) return false;
+  return mediaAppliesFast(sheet.media.mediaText, view);
 }
 
 function fastFindProvider(doc: Document): CSSStyleSheet | undefined {
-  const scan = (sheet: CSSStyleSheet, isStatic: boolean): boolean => {
-    if (sheet.disabled || (isStatic && !fastProviderApplies(doc, sheet))) return false;
+  const scan = (sheet: CSSStyleSheet): boolean => {
+    if (!fastProviderApplies(doc, sheet)) return false;
+    let rules: CSSRuleList;
     try {
-      return tailDeclaresSentinel(sheet.cssRules);
+      rules = sheet.cssRules;
     } catch {
       return false;
     }
+    for (let index = rules.length - 1; index >= Math.max(0, rules.length - 3); index--) {
+      const rule = rules[index] as CSSGroupingRule;
+      if (rule.cssRules ? styleHasSentinel(rule.cssRules[0]) : styleHasSentinel(rule)) return true;
+    }
+    return false;
   };
   for (let index = doc.styleSheets.length - 1; index >= 0; index--) {
     const sheet = doc.styleSheets[index] as CSSStyleSheet;
-    if (scan(sheet, true)) return sheet;
+    if (scan(sheet)) return sheet;
   }
   for (let index = doc.adoptedStyleSheets.length - 1; index >= 0; index--) {
     const sheet = doc.adoptedStyleSheets[index]!;
-    if (scan(sheet, false)) return sheet;
+    if (scan(sheet)) return sheet;
   }
   return undefined;
 }
 
+function resolvedSentinel(doc: Document): string {
+  try {
+    return doc.documentElement ? doc.defaultView!.getComputedStyle(doc.documentElement).getPropertyValue(DOCUMENT_TOKEN_SENTINEL).trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+const ROOT_KEY_INPUTS = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr-(?:dark-on|light-on|subtle-mix|preference-[\w-]+|motion-[\w-]+))/g;
+
+function fastProviderText(sheet: CSSStyleSheet): string | undefined {
+  let rules: CSSRuleList;
+  try {
+    rules = sheet.cssRules;
+  } catch {
+    return undefined;
+  }
+  let text = '';
+  for (let index = 0; index < rules.length; index++) {
+    const rule = rules[index]!;
+    if ((rule as CSSImportRule).styleSheet) return undefined;
+    const layerName = (rule as { name?: string }).name;
+    if (typeof layerName === 'string' && (layerName === 'lr-base' || layerName.startsWith('lr-theme-preset'))) continue;
+    text += rule.cssText;
+  }
+  return text;
+}
+
+function buildRootKeyCss(text: string): string {
+  const names = new Set(Array.from(text.matchAll(ROOT_KEY_INPUTS), (match) => match[1]));
+  return `:root{--_lr-root-inputs:${Array.from(names, (name) => `var(${name},0)`).join('')}}`;
+}
+
 function activateRootKeyFast(doc: Document, state: DocumentLayerState): void {
   if (!doc.defaultView || state.rootKeyLive) return;
-  const text = state.provider && sheetText(state.provider);
+  const text = state.provider && fastProviderText(state.provider);
   if (!text) {
     void loadFallback((rt) => {
       state.rootKeyLive = true;
@@ -153,9 +200,14 @@ function activateRootKeyFast(doc: Document, state: DocumentLayerState): void {
     return;
   }
   const key = (state.rootKey ??= new doc.defaultView.CSSStyleSheet());
-  key.replaceSync(rootKeyCss(text));
+  key.replaceSync(buildRootKeyCss(text));
   state.rootKeyLive = true;
-  adoptSheets(doc, key);
+  if (!doc.adoptedStyleSheets.includes(key)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, key];
+}
+
+function isChromiumView(view: Window): boolean {
+  const brands = (view.navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } }).userAgentData?.brands;
+  return !!brands?.some((entry) => entry.brand === 'Chromium');
 }
 
 function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void {
@@ -166,8 +218,19 @@ function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void
     return;
   }
   rootKeyWatched.add(doc);
-  const activate = (): void => activateRootKeyFast(doc, state);
-  if (!onRootChange(doc, activate)) activate();
+  const root = doc.documentElement;
+  if (!root || typeof view.MutationObserver !== 'function') {
+    activateRootKeyFast(doc, state);
+    return;
+  }
+  const hasVar = () => (root.getAttribute('style') ?? '').includes('--');
+  const hadCustomProp = hasVar();
+  const observer = new view.MutationObserver((records) => {
+    if (!hadCustomProp && records.every((record) => record.attributeName === 'style') && !hasVar()) return;
+    observer.disconnect();
+    activateRootKeyFast(doc, state);
+  });
+  observer.observe(root, { attributes: true });
 }
 
 function adoptFastFallbackSheet(doc: Document, state: DocumentLayerState): void {
@@ -180,14 +243,16 @@ function adoptFastFallbackSheet(doc: Document, state: DocumentLayerState): void 
   if (state.rootKey === undefined) {
     if (isChromiumView(view)) {
       const key = new view.CSSStyleSheet();
-      unfilled.push([key, rootKeyCss]);
+      unfilled.push([key, buildRootKeyCss]);
       state.rootKey = key;
       state.rootKeyLive = true;
     } else {
       state.rootKey = null;
     }
   }
-  adoptSheets(doc, state.sheet, ...(state.rootKey ? [state.rootKey] : []));
+  const add = state.rootKey ? [state.sheet, state.rootKey] : [state.sheet];
+  const missing = add.filter((sheet) => !doc.adoptedStyleSheets.includes(sheet));
+  if (missing.length) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, ...missing];
   schedulePending(true, (rt) => rt.verifyDocument(doc, state, 'connect'));
 }
 

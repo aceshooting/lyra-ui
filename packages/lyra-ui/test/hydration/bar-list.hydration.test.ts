@@ -2,6 +2,8 @@ import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect } from '@open-wc/testing';
 import type { LyraBarList } from '../../src/components/lr-bar-list.js';
 
+const hintCode = '/dist/components/data/bar-list/bar-list-hints.js';
+
 it('serves selected rows, marker geometry, secondary text and hints, then hydrates selection', async () => {
   const template = html`<lr-bar-list selectable selected-key="alpha" .items=${[
     { key: 'alpha', label: 'Alpha', value: 10, color: '#247', markerValue: 2, secondary: 'Two provisional', hint: 'Reviewed monthly' },
@@ -27,6 +29,9 @@ it('serves a keyed label and tooltip hint and preserves independent controls aft
   const root = served.querySelector('lr-bar-list')!.shadowRoot!;
   expect(root.querySelector('slot[name=label-alpha]')?.textContent).to.equal('Alpha');
   expect(root.querySelector('[role="tooltip"]')?.textContent).to.equal('Reviewed monthly');
+  // The hint code removes the label's own tab stop. Loaded late, it can reach one of the two compared
+  // lists and not yet the other.
+  await import(hintCode);
   const list = await ssrFixture<LyraBarList>(template);
   const label = list.querySelector('button')!;
   expect(label.assignedSlot?.name).to.equal('label-alpha');

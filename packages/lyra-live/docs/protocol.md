@@ -43,6 +43,7 @@ bodies are UTF-8 JSON with `content-type: application/json`, except the chat str
 | `POST {base}/chat` | authorize, rate limit (`chat`) | [`chat-request.schema.json`](../protocol/chat-request.schema.json) | 200 NDJSON of [`event.schema.json`](../protocol/event.schema.json) |
 | `POST {base}/tools` | authorize (a server MAY make it public), rate limit (`tool`) | [`tool-request.schema.json`](../protocol/tool-request.schema.json) | 200 [`tool-response.schema.json`](../protocol/tool-response.schema.json) |
 | `POST {base}/dashboard-result` | authorize | [`dashboard-result.schema.json`](../protocol/dashboard-result.schema.json) | 204 |
+| `POST {base}/approval-decision` (servers with tools that need approval) | authorize | [`approval-decision.schema.json`](../protocol/approval-decision.schema.json) | 204 |
 | `GET {base}/history?limit&offset&mode` | authorize | — | 200 array of [`history-summary.schema.json`](../protocol/history-summary.schema.json) |
 | `GET {base}/history/:id` | authorize | — | 200 array of [`history-record.schema.json`](../protocol/history-record.schema.json) |
 | `GET {base}/history/:id/export` | authorize | — | 200 download (below) |
@@ -82,7 +83,9 @@ request never consumes one of the caller's turns (the reference handler does).
   `runTool()`) but no chat turn, omits `defaultProvider` and answers `POST {base}/chat` with 400
   `request`.
 - `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
-  `defaultModel` is one of the provider's `models`. `tags` (optional, at most 8 codes matching
+  `models` has at most 200 entries: the reference servers send the first 200 of a longer list and keep
+  `defaultModel` among them, so name the models to offer when a provider has more. `defaultModel` is one of the
+  provider's `models`. `tags` (optional, at most 8 codes matching
   `^[a-z][a-z0-9-]{0,31}$`) are short labels such as `fast`, `recommended` or `vision`; the element
   localizes the tags it knows and hides the others.
 - `dataLeavesHost` is `true` when prompts and tool results leave the server's machine (a hosted
@@ -155,6 +158,11 @@ serve it without authorization (rate-limited only) so anonymous browser-mode pag
 The element's verdict on a `dashboard-candidate` event; see
 [Dashboard validation](#dashboard-validation). Answers 204, or 404 `request` when the turn or call is
 unknown, finished, already answered or timed out.
+
+### `POST {base}/approval-decision`
+
+The user's answer to an [`approval-request`](#approval-request) event. Answers 204, or 404 `request`
+when the turn or call is unknown, finished, already answered or timed out.
 
 ### History routes
 
@@ -316,7 +324,8 @@ lyra-gen and emits `dashboard` for an accepted board. Use it when the backend ca
 1. The model calls `render_dashboard` with `{title, board}`. The server emits `tool` (`running`) and
    `dashboard-candidate` with the turn's `turnId`, the call id, the title, the board as the model sent
    it, and the `revision` the board gets if accepted (the server's counter for this conversation; a
-   rejected board does not consume a revision). The server then waits, keeping the stream open.
+   rejected board does not consume a revision, so a server sends the boards of one reply one after
+   another, each once the verdict before it is in). The server then waits, keeping the stream open.
 2. The element validates with `validateDashboardInput(catalog, {title, board}, {surfaceId, revision})`
    against its own catalog. It accepts and renders the board when the result is `ok` and isolates no
    component, layout warnings (`layout.last-row`) included. This matches the server-side tool with

@@ -1228,7 +1228,7 @@ export class LiteChartCanvasFast {
   /**
    * Resolves the nearest visible datum at `(svgX, svgY)`: one category for categorical series, or a
    * binary search plus the points not farther in x than the best hit for scatter series (all points
-   * when they share one x). Moves only the crosshair overlay (zero canvas redraw).
+   * when they share one x or the pointer is far from all of them). Moves only the crosshair overlay (zero canvas redraw).
    */
   hoverAt(
     svgX: number,

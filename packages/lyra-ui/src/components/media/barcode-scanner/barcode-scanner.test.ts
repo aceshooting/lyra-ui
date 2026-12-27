@@ -192,6 +192,16 @@ describe('lr-barcode-scanner', () => {
     );
   });
 
+  it('is without a label again after its attribute is removed', async () => {
+    const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner label="Tickets"></lr-barcode-scanner>`);
+    const region = () => el.shadowRoot!.querySelector('[role="region"]')!.getAttribute('aria-label');
+    expect([el.label, region()]).to.deep.equal(['Tickets', 'Tickets']);
+    el.removeAttribute('label');
+    await el.updateComplete;
+    expect(el.label === undefined, 'as when it was never set').to.equal(true);
+    expect(region()).to.not.equal('Tickets');
+  });
+
   it('starts, pauses, resumes, stops live camera sessions and cleans up every MediaStreamTrack on pause, stop, and disconnect', async () => {
     const tracks: MockTrackRecord[] = [];
     const restoreMedia = stubMediaDevices({

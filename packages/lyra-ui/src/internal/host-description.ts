@@ -49,8 +49,11 @@ export class HostDescription {
   }
 
   sync(): void {
+    if (!this.host.isConnected || !this.missing) return;
     // Registering with a connected, rendered host forwards the description at once.
-    if (Bridge && this.host.isConnected && this.missing) this.bridge = new Bridge(this.host, this.target);
+    if (Bridge) this.bridge = new Bridge(this.host, this.target);
+    // The description arrived while the update already waited for something else.
+    else void this.pending()?.then(() => { if (Bridge) this.sync(); });
   }
 
   adopted(): void {

@@ -10,6 +10,10 @@
 
 `npx lyra-ui check-usage --check-imports` knows what a family import such as `components/forms` registers. `all.js` no longer hides a missing import of another package, such as `<lr-live-chat>`, and `autoloader.js` counts only when `start()` or `discover()` is imported from it.
 
-`registrations.json` no longer says that `lr-menu-item.js` registers `<lr-menu>`; the new optional field `unregistered` names such tags.
+`registrations.json` no longer says that `lr-menu-item.js` registers `<lr-menu>`; the new optional field `unregistered` names such tags. `integrations` now lists every published module that registers elements without being a component's own entry, not only three of them.
 
 `lyra-ui-migrate` reports a removed `::part()` name at its own column when the selector names several parts.
+
+`lyra-ui-migrate --origin=lyra-v38` reports every place where a request of `lr-data-grid` now counts pages from 1: `dataSource`, `lr-request` and `request` listeners, also with a named handler.
+
+`lr-map`: a coordinate menu that could not be loaded no longer leaves an error on the map after `coordinate-menu` is turned off.

@@ -1,5 +1,5 @@
 import { createEngine } from '@aceshooting/lyra-3d/graph';
-import { DEFAULT_LYRA_3D_STYLE, DEFAULT_ORBIT_CAMERA } from '@aceshooting/lyra-3d/core';
+import { DEFAULT_LYRA_3D_STYLE, DEFAULT_ORBIT_CAMERA, projectOrbitPoint } from '@aceshooting/lyra-3d/core';
 
 const WIDTH = 640;
 const HEIGHT = 480;
@@ -91,7 +91,78 @@ function findArrowPick(record) {
   return null;
 }
 
+/** Draws one wide edge with graph-gl2 and compares it with the projected curve, sampled in the world. */
+async function gl2EdgeBehindCamera(ends, curvature) {
+  cleanupGraph();
+  const container = document.createElement('div');
+  container.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
+  document.body.replaceChildren(container);
+  const engine = (await import('@aceshooting/lyra-3d/graph-gl2')).createEngine();
+  active = { engine, container };
+  const lost = [];
+  const camera = { yaw: 0, pitch: 0, distance: 100, target: { x: 0, y: 0, z: 0 } };
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#000000', foreground: '#ffffff', muted: '#ffffff',
+    palette: ['#00ff00'], reducedMotion: true, devicePixelRatio: 1, pointSize: 1, lineWidth: 6 });
+  engine.setCamera(camera);
+  await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost: (...reason) => lost.push(reason) });
+  engine.setData({ nodeCount: 2, positions: new Float32Array(ends.flat()), source: new Uint32Array([0]), target: new Uint32Array([1]),
+    spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([curvature]) } }, 1);
+  const gl = container.querySelector('canvas').getContext('webgl2');
+  engine.resize(WIDTH, HEIGHT);
+  await nextFrame();
+  engine.setCamera({ ...camera, target: { ...camera.target } });
+  const buffer = await new Promise((resolve) => requestAnimationFrame(() => {
+    const result = new Uint8Array(WIDTH * HEIGHT * 4);
+    gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, result);
+    resolve(result);
+  }));
+  const [a, b] = ends, length = Math.hypot(...b.map((value, axis) => value - a[axis]));
+  const direction = b.map((value, axis) => (value - a[axis]) / length);
+  // direction x up, as the shader bends an edge that is not vertical.
+  const across = Math.hypot(direction[2], direction[0]), normal = [-direction[2] / across, 0, direction[0] / across];
+  const control = a.map((value, axis) => (value + b[axis]) / 2 + normal[axis] * length * curvature / 2);
+  const viewport = { width: WIDTH, height: HEIGHT }, reference = [];
+  for (let step = 0; step <= 4000; step += 1) {
+    const t = step / 4000, u = 1 - t;
+    const [x, y, z] = a.map((value, axis) => u * u * value + 2 * u * t * control[axis] + t * t * b[axis]);
+    const point = projectOrbitPoint({ x, y, z }, camera, viewport);
+    if (point) reference.push({ ...point, slack: 5 + point.scale });
+  }
+  const lit = (x, y) => buffer[((HEIGHT - 1 - y) * WIDTH + x) * 4 + 2] > 30;
+  const close = (x, y, extra = 0) => reference.some((point) => Math.hypot(point.x - x, point.y - y) <= point.slack + extra);
+  let drawn = 0, stray = 0, missing = 0, checked = 0;
+  for (let y = 0; y < HEIGHT; y += 2) for (let x = 0; x < WIDTH; x += 2) if (lit(x, y)) { drawn += 1; if (!close(x, y)) stray += 1; }
+  for (const point of reference.filter((_, index) => index % 40 === 0)) {
+    const x = Math.round(point.x), y = Math.round(point.y), reach = Math.ceil(point.slack);
+    if (reach > 14 || x < reach || y < reach || x >= WIDTH - reach || y >= HEIGHT - reach) continue;
+    checked += 1;
+    let found = false;
+    for (let dy = -reach; dy <= reach && !found; dy += 1) for (let dx = -reach; dx <= reach && !found; dx += 1) found = lit(x + dx, y + dy);
+    if (!found) missing += 1;
+  }
+  return { drawn, stray, missing, checked, hidden: [engine.project(0) === null, engine.project(1) === null], error: gl.getError(), lost };
+}
+
 export const graphCases = {
+  async 'graph-gl2-edges-behind-the-camera'() {
+    // The camera stands at z = 100 and looks toward negative z.
+    const front = [-10, -5, -60], behind = [30, 20, 160], swap = [front, behind], back = [behind, front];
+    const cases = {};
+    for (const [name, ends, curvature] of [['straight', swap, 0], ['straight-back', back, 0], ['curved', swap, 0.6], ['curved-other-side', swap, -0.6], ['curved-back', back, 0.6]]) {
+      const result = await gl2EdgeBehindCamera(ends, curvature);
+      cases[name] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && result.hidden.filter(Boolean).length === 1 };
+    }
+    // Both ends behind the camera and the middle in front of it, then the opposite.
+    const wide = [[-200, 10, 120], [200, 10, 120]], arches = [];
+    for (const curvature of [1, -1]) arches.push(await gl2EdgeBehindCamera(wide, curvature));
+    arches.sort((left, right) => right.checked - left.checked);
+    cases.arch = { ...arches[0], passed: arches[0].checked > 5 && arches[0].missing === 0 && arches[0].stray === 0 && arches[0].hidden.every(Boolean) };
+    cases.away = { ...arches[1], passed: arches[1].drawn === 0 };
+    const hollow = [[-100, 0, 90], [100, 0, 90]], results = [];
+    for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(hollow, curvature));
+    cases.hollow = { results, passed: results.every((result) => result.stray === 0 && result.missing === 0) };
+    return { passed: Object.values(cases).every((entry) => entry.passed), cases };
+  },
   async 'graph-render-label-arrow-pick'() {
     const record = await mount();
     const baseline = await pixels(record);
