@@ -46,6 +46,32 @@ export function omitSharedAttributeDescriptions(manifest) {
   return manifest;
 }
 
+/**
+ * Every element of a maturity profile carries the same two policy notes. They are shipped once, in the
+ * manifest's `maturityProfiles`, and an element resolves them through its `maturity.profile`. A
+ * profile whose elements differ keeps its notes on each of them.
+ */
+export function shareMaturityNotes(manifest) {
+  const byProfile = new Map();
+  for (const { maturity } of manifest.modules.flatMap((module) => module.declarations ?? [])) {
+    if (!maturity?.profile) continue;
+    const entries = byProfile.get(maturity.profile) ?? [];
+    entries.push(maturity);
+    byProfile.set(maturity.profile, entries);
+  }
+  const maturityProfiles = {};
+  for (const [profile, entries] of byProfile) {
+    const [{ rationale, graduationCriteria }] = entries;
+    if (!entries.every((entry) => entry.rationale === rationale && entry.graduationCriteria === graduationCriteria)) continue;
+    maturityProfiles[profile] = { rationale, graduationCriteria };
+    for (const entry of entries) {
+      delete entry.rationale;
+      delete entry.graduationCriteria;
+    }
+  }
+  return { ...manifest, maturityProfiles };
+}
+
 const sourceModulePath = (value) => String(value ?? '').replace(/^\.?\//u, '').replace(/^dist\//u, 'src/').replace(/(?:\.d)?\.[jt]s$/u, '.ts');
 
 function selectedModule(module, names) {
@@ -186,7 +212,7 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   }));
   const { exports: packageExports } = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8'));
   const manifest = omitPrivateModules(data.get('custom-elements.json'), packageExports);
-  const merged = omitSharedAttributeDescriptions(mergeManifests(manifest, companions));
+  const merged = shareMaturityNotes(omitSharedAttributeDescriptions(mergeManifests(manifest, companions)));
   const outputs = IDE_DATA_FILES.map((file) => [
     file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : readFileSync(join(from, file)),
   ]);

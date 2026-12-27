@@ -40,7 +40,8 @@ import manifest from '@aceshooting/lyra-ide/custom-elements.json' with { type: '
 
 This is the full manifest, with descriptions, status, deprecations and the companion packages' tags.
 An attribute description that repeats its property's text may be stored once, on the property
-named by `fieldName`. The manifest keeps public modules, custom elements and the declarations they
+named by `fieldName`. The notes of a maturity profile (`rationale`, `graduationCriteria`) are stored
+once, in `maturityProfiles` under the element's `maturity.profile`. The manifest keeps public modules, custom elements and the declarations they
 reference. It omits unreachable internal helpers, including private controller classes.
 `@aceshooting/lyra-ui` itself points its `customElements` field at a slim, prose-free manifest
 (`custom-elements.slim.json`), so tools that only discover tags and their attributes, properties,

@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
-import { IDE_DATA_FILES, omitPrivateModules, omitSharedAttributeDescriptions, syncIdeData } from './sync.mjs';
+import { IDE_DATA_FILES, omitPrivateModules, omitSharedAttributeDescriptions, shareMaturityNotes, syncIdeData } from './sync.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -206,6 +206,58 @@ test('resolves an attribute through its instance field, never a static member of
     }] }],
   });
   assert.deepEqual(manifest.modules[0].declarations[0].attributes.map((attribute) => attribute.description), [shared, shared]);
+});
+
+test('stores the maturity notes of a profile once', () => {
+  const notes = { rationale: 'Published before.', graduationCriteria: 'Already stable.' };
+  const declaration = (tagName, maturity) => ({ tagName, maturity });
+  const manifest = shareMaturityNotes({ modules: [{ declarations: [
+    declaration('lr-a', { status: 'stable', profile: 'published', since: '1.0.0', ...notes }),
+    declaration('lr-b', { status: 'stable', profile: 'published', ...notes }),
+    declaration('lr-c', { status: 'experimental', profile: 'mixed', ...notes }),
+    declaration('lr-d', { status: 'experimental', profile: 'mixed', ...notes, rationale: 'Another reason.' }),
+    declaration('lr-e', { status: 'stable', ...notes }),
+    { name: 'helper' },
+  ] }, { path: 'src/empty.ts' }] });
+  assert.deepEqual(manifest.maturityProfiles, { published: notes });
+  assert.deepEqual(manifest.modules[0].declarations.map(({ maturity }) => maturity), [
+    { status: 'stable', profile: 'published', since: '1.0.0' },
+    { status: 'stable', profile: 'published' },
+    { status: 'experimental', profile: 'mixed', ...notes },
+    { status: 'experimental', profile: 'mixed', ...notes, rationale: 'Another reason.' },
+    { status: 'stable', ...notes },
+    undefined,
+  ], 'notes that differ inside a profile, or have no profile, stay on the element');
+});
+
+test('the published manifest keeps every tag with its whole API and every maturity note', (context) => {
+  const to = mkdtempSync(join(tmpdir(), 'lyra-ide-real-'));
+  context.after(() => rmSync(to, { recursive: true, force: true }));
+  const packages = dirname(packageDir);
+  const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(join(to, 'package.json'), readFileSync(join(packageDir, 'package.json')));
+  syncIdeData({ from: join(packages, 'lyra-ui'), to });
+  const elements = (manifest) => new Map(manifest.modules.flatMap((module) => module.declarations ?? [])
+    .filter((entry) => entry.tagName).map((entry) => [entry.tagName, entry]));
+  const published = read(join(to, 'custom-elements.json'));
+  const actual = elements(published);
+  const sources = ['lyra-ui', 'lyra-docs', 'lyra-gen', 'lyra-live']
+    .flatMap((name) => [...elements(read(join(packages, name, 'custom-elements.json')))]);
+  assert.ok(sources.length > 300);
+  assert.deepEqual([...actual.keys()].sort(), sources.map(([tag]) => tag).sort());
+  for (const [tag, source] of sources) {
+    const element = actual.get(tag);
+    const fields = new Map((element.members ?? []).filter((member) => (member.kind ?? 'field') === 'field' && !member.static)
+      .map((member) => [member.name, member]));
+    const attributes = element.attributes?.map((attribute) =>
+      ({ ...attribute, description: attribute.description ?? fields.get(attribute.fieldName)?.description }));
+    assert.deepEqual(attributes, source.attributes?.map((attribute) => ({ ...attribute, description: attribute.description })), `${tag}: attributes`);
+    for (const kind of ['members', 'events', 'slots', 'cssParts', 'cssProperties', 'cssStates', 'deprecations', 'description', 'deprecated']) {
+      assert.deepEqual(element[kind], source[kind], `${tag}: ${kind}`);
+    }
+    const maturity = element.maturity && { ...published.maturityProfiles[element.maturity.profile], ...element.maturity };
+    assert.deepEqual(maturity, source.maturity, `${tag}: maturity`);
+  }
 });
 
 test('resolves the relative specifiers real companion manifests carry', () => {
