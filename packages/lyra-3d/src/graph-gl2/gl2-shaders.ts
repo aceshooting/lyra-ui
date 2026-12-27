@@ -396,16 +396,26 @@ void main() {
     return;
   }
 
+  // A cut curve is measured from the end closer to the camera plane: seen from an end far away, the cut
+  // is so close to 1 that 32 bits round it to the other end, and nothing would be left to draw.
+  float sideA = nearSide(clipA);
+  float sideC = nearSide(clipC);
+  float sideB = nearSide(clipB);
+  bool turned = min(sideA, min(sideC, sideB)) < 0.0 && abs(sideA) > abs(sideB);
+  vec4 from = turned ? clipB : clipA;
+  vec4 to = turned ? clipA : clipB;
+  float sideFrom = turned ? sideB : sideA;
+  float sideTo = turned ? sideA : sideB;
   vec2 range;
-  float t = frontParameter(aRib.x, nearSide(clipA), nearSide(clipC), nearSide(clipB), range);
+  float t = frontParameter(turned ? 1.0 - aRib.x : aRib.x, sideFrom, sideC, sideTo, range);
   if (t < 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  vec4 clipP = curvePoint(clipA, clipC, clipB, t);
-  vec4 clipD = mix(clipC - clipA, clipB - clipC, t);
-  vec4 clipStart = curvePoint(clipA, clipC, clipB, range.x);
-  vec4 clipEnd = curvePoint(clipA, clipC, clipB, range.y);
+  vec4 clipP = curvePoint(from, clipC, to, t);
+  vec4 clipD = mix(clipC - from, to - clipC, t) * (turned ? -1.0 : 1.0);
+  vec4 clipStart = curvePoint(from, clipC, to, turned ? range.y : range.x);
+  vec4 clipEnd = curvePoint(from, clipC, to, turned ? range.x : range.y);
   vec2 screenA = toScreen(clipStart);
   vec2 screenB = toScreen(clipEnd);
   // The derivative of xy / w, times a positive factor.
@@ -439,21 +449,21 @@ void main() {
   float alongPx = length(toScreen(clipP) - screenA);
   if (abs(curvature) > 1e-4) {
     edgeLenPx = alongPx = 0.0;
-    vec2 from = screenA;
+    vec2 last = screenA;
     vec2 unused;
     for (int column = 1; column <= ${EDGE_CURVE_SEGMENTS}; column++) {
       float u = float(column) / ${EDGE_CURVE_SEGMENTS}.0;
-      vec2 to = toScreen(curvePoint(clipA, clipC, clipB, frontParameter(u, nearSide(clipA), nearSide(clipC), nearSide(clipB), unused)));
-      edgeLenPx += length(to - from);
+      vec2 next = toScreen(curvePoint(from, clipC, to, frontParameter(turned ? 1.0 - u : u, sideFrom, sideC, sideTo, unused)));
+      edgeLenPx += length(next - last);
       if (u <= aRib.x + 1e-3) alongPx = edgeLenPx;
-      from = to;
+      last = next;
     }
   }
   edgeLenPx = max(edgeLenPx, 1.0);
   float tgtRadiusPx = uSizeMode == 1
     ? (max(nTgt.w, 0.0) * uViewport.y * 0.5 * uFocalLength) / clipB.w
     : max(nTgt.w, 0.0);
-  bool arrow = directed && !dangling && range.y == 1.0;
+  bool arrow = directed && !dangling && (turned ? range.x == 0.0 : range.y == 1.0);
   float effectiveLenPx = arrow ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
 
   float strokePx = selected ? max(widthPx, 3.0) : widthPx;

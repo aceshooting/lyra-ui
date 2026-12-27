@@ -152,6 +152,39 @@ async function gl2EdgeBehindCamera(ends, curvature) {
   return { drawn, stray, missing, checked, behind: 4001 - reference.length, hidden: [engine.project(0) === null, engine.project(1) === null], error, lost };
 }
 
+/**
+ * Draws an edge between a point just in front of the camera and one far behind it, and compares the lit columns
+ * with the exact curve. The edge lies in the plane y = 0, so it is a horizontal line. `turned` starts at the visible
+ * end; `bend` is the same curve for both directions.
+ */
+async function gl2DistantEdge(far, bend, width, turned, directed = false) {
+  const visible = [0, 0, Math.fround(99.8)], hidden = [Math.fround(far - 100), 0, Math.fround(far)];
+  const { engine, camera, lit, error } = await drawGl2({ nodeCount: 2, positions: new Float32Array(turned ? [...visible, ...hidden] : [...hidden, ...visible]),
+    source: new Uint32Array([0]), target: new Uint32Array([1]), directed: new Uint8Array([directed ? 1 : 0]),
+    spatialAppearance: { edgeWidths: new Float32Array([width]), edgeCurvatures: new Float32Array([turned ? -bend : bend]) } }, 1);
+  const length = Math.hypot(hidden[0], hidden[2] - visible[2]), toEnd = [hidden[0] / length, 0, (hidden[2] - visible[2]) / length];
+  // The shader bends to cross(direction, up); from the hidden end the direction is the opposite one.
+  const normal = [toEnd[2], 0, -toEnd[0]], control = visible.map((value, axis) => (value + hidden[axis]) / 2 + normal[axis] * length * bend / 2);
+  const columns = new Set(), middle = WIDTH / 2;
+  for (let step = 0; step <= 12000; step += 1) {
+    const t = 10 ** (step / 1000 - 12), u = 1 - t;
+    const [x, y, z] = visible.map((value, axis) => u * u * value + 2 * u * t * control[axis] + t * t * hidden[axis]);
+    const point = projectOrbitPoint({ x, y, z }, camera, { width: WIDTH, height: HEIGHT });
+    if (point && point.x >= 0 && point.x < WIDTH) columns.add(Math.floor(point.x));
+  }
+  const rows = (x) => { let count = 0; for (let y = 0; y < HEIGHT; y += 1) if (lit(x, y)) count += 1; return count; };
+  const counts = Array.from({ length: WIDTH }, (_, x) => rows(x));
+  // The node covers the middle, and the ends of a wide ribbon reach a little further than the curve.
+  const reach = 3 + width, outside = (x) => Math.abs(x - middle) > 10 + width;
+  const near = (list, x) => { for (let dx = -reach; dx <= reach; dx += 1) if (list(x + dx)) return true; return false; };
+  const checked = [...columns].filter(outside);
+  const missing = checked.filter((x) => counts[x] === 0).length;
+  const stray = counts.filter((count, x) => count > 0 && outside(x) && !near((at) => columns.has(at), x)).length;
+  const thickest = Math.max(...counts.slice(middle + 8, middle + 30));
+  return { far, bend, width, turned, expected: checked.length, missing, stray, thickest, error, hidden: engine.project(turned ? 1 : 0) === null,
+    passed: missing === 0 && stray === 0 && error === 0 };
+}
+
 export const graphCases = {
   async 'graph-gl2-edges-behind-the-camera'() {
     // The camera stands at z = 100 and looks toward negative z.
@@ -177,18 +210,18 @@ export const graphCases = {
     for (const ends of [hollow, [...hollow].reverse()]) for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(ends, curvature));
     cases.hollow = { results, passed: results.filter((result) => result.behind > 0).length === 2 &&
       results.every((result) => result.checked > 5 && result.drawn > 0 && result.stray === 0 && result.missing === 0 && result.error === 0 && !result.hidden.includes(true)) };
-    // An end just in front of the camera and one very far behind it: the curve leaves the picture to the right.
+    // An end just in front of the camera and one very far behind it, in every direction, bend and width.
     const distant = [];
-    for (const far of [2e6, 4e6, 8e6]) for (const turned of [false, true]) {
-      const ends = [[far - 100, 0, far], [0, 0, 99.8]];
-      const { lit, error } = await drawGl2({ nodeCount: 2, positions: new Float32Array((turned ? ends.reverse() : ends).flat()),
-        source: new Uint32Array([0]), target: new Uint32Array([1]),
-        spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([turned ? -1 : 1]) } }, 1);
-      let columns = 0;
-      for (let x = WIDTH / 2 + 10; x < WIDTH; x += 1) for (let y = HEIGHT / 2 - 12; y <= HEIGHT / 2 + 12; y += 1) if (lit(x, y)) { columns += 1; break; }
-      distant.push({ far, turned, columns, error });
+    for (const far of [2e3, 2e6, 4e6, 8e6]) for (const bend of [0, 0.3, -0.3, 1, -1]) for (const width of [1, 6, 16]) for (const turned of [false, true]) {
+      distant.push(await gl2DistantEdge(far, bend, width, turned));
     }
-    cases.distant = { distant, passed: distant.every(({ columns, error }) => columns > WIDTH / 2 - 20 && error === 0) };
+    // All but the strongest bends cross most of the right half of the picture, so there is something to compare.
+    cases.distant = { distant: distant.filter((result) => !result.passed), passed: distant.every((result) => result.passed) &&
+      distant.filter((result) => Math.abs(result.bend) < 1).every((result) => result.expected > WIDTH / 2 - 60) };
+    // The arrow stands at the target, so only an edge toward the visible end shows one.
+    const arrows = [];
+    for (const far of [2e3, 8e6]) for (const bend of [0, 0.3, -0.3]) for (const turned of [false, true]) arrows.push(await gl2DistantEdge(far, bend, 4, turned, true));
+    cases['distant-arrow'] = { arrows, passed: arrows.every((result) => result.error === 0 && (result.turned ? result.thickest <= 6 : result.thickest >= 8)) };
     return { passed: Object.values(cases).every((entry) => entry.passed), cases };
   },
   async 'graph-gl2-lengths-on-the-screen'() {
