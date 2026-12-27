@@ -241,14 +241,18 @@ impl Connector for ManyModelsConnector {
 
 #[tokio::test]
 async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or_bad_model_ids() {
-    let models: Vec<ModelInfo> = (0..250)
+    use lyra_live_server::Effort::{High, Low, Max, Medium, Xhigh};
+
+    let mut models: Vec<ModelInfo> = (0..250)
         .map(|i| ModelInfo::new(format!("model-{i:03}"), format!("{}-{i}", "L".repeat(280))))
         .collect();
+    models[0].efforts = vec![High, Low, High, Xhigh, Max, Low, Medium];
     let connector = Arc::new(ManyModelsConnector { models });
     let server = LiveServer::builder(OpenHost)
         .provider(
             ProviderConfig::new("many", connector)
                 .label("P".repeat(300))
+                .efforts(vec![Max, Low, Medium, Low, Xhigh, High])
                 .default_model("model-240"),
         )
         .build()
@@ -269,6 +273,13 @@ async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or
     let provider = &body["providers"][0];
     let listed = provider["models"].as_array().unwrap();
     assert_eq!(listed.len(), 200);
+    let inherited = json!(["max", "low", "medium", "xhigh", "high"]);
+    assert_eq!(provider["efforts"], inherited);
+    assert_eq!(listed[1]["efforts"], inherited);
+    assert_eq!(
+        listed[0]["efforts"],
+        json!(["high", "low", "xhigh", "max", "medium"])
+    );
     assert_eq!(listed[199]["id"], "model-240");
     assert_eq!(provider["modelsTruncated"], true);
     // A model left out of the list still answers.

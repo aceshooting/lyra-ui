@@ -129,7 +129,7 @@ export interface LiveHandlerLimits extends LiveLimits {
 export interface LiveHandlerOptions {
   /** Server-held providers by id. Requests name one of these ids. Empty (with `tools`) makes a tools-only server: `/config` lists no provider and `/chat` answers 400. */
   providers: Record<string, LiveServerProvider>;
-  /** Provider used when a request names none; defaults to the first entry. */
+  /** Provider used when a request names none. Defaults to the first usable provider with a valid static model or a model listing. */
   defaultProvider?: string;
   /** Host tools offered to the model and served by `POST {base}/tools`. The dashboard tools are added for the model only. */
   tools?: LiveTool[];
@@ -239,7 +239,7 @@ export interface ResolvedProvider {
 export interface HandlerSettings {
   options: LiveHandlerOptions;
   providers: Map<string, ResolvedProvider>;
-  /** Undefined only for a tools-only server. */
+  /** Undefined when no provider can be named, including a tools-only server. */
   defaultProvider: string | undefined;
   tools: Map<string, LiveTool>;
   docsTool: LiveTool;
@@ -278,7 +278,7 @@ function bounded(raw: unknown, fallback: number, min: number, max: number): numb
 }
 
 function efforts(list: readonly unknown[] | undefined): LiveEffort[] {
-  return (list ?? []).filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort));
+  return [...new Set((list ?? []).filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)))];
 }
 
 function disclosure(entry: LiveServerProvider): boolean {
@@ -325,10 +325,12 @@ export function turnMessages(limits: { maxRounds: number }): number {
 export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   const providers = new Map<string, ResolvedProvider>();
   for (const [id, entry] of Object.entries(options.providers ?? {})) providers.set(id, resolveProvider(id, entry));
-  const first = providers.keys().next();
   // Without providers the handler only serves tools (and history), so it needs at least one tool.
-  if (first.done && !(options.tools ?? []).length) throw new TypeError('createLiveChatHandler needs at least one provider or tool.');
-  const defaultProvider = options.defaultProvider ?? (first.done ? undefined : first.value);
+  if (!providers.size && !(options.tools ?? []).length) throw new TypeError('createLiveChatHandler needs at least one provider or tool.');
+  // Skip only permanent configuration errors. A temporary listing failure must never redirect prompts to another provider.
+  const defaultProvider = options.defaultProvider ?? [...providers.values()].find(({ id, models }) =>
+    isUsableId(id) && (!models || models.some(model => isUsableId(model.id))),
+  )?.id;
   if (defaultProvider !== undefined && !providers.has(defaultProvider)) throw new TypeError('defaultProvider is not a configured provider.');
   if (typeof options.authorize !== 'function') throw new TypeError('createLiveChatHandler needs an authorize function.');
   if ((options.store || options.transcripts) && typeof options.identify !== 'function' && options.sharedHistory !== true) {

@@ -164,8 +164,8 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
         await sweep();
         const stored = await load(record.conversationId);
         if (stored && !sameOwner(stored.owner, owner)) throw new LiveHistoryConflictError();
-        // The server checks this too, but another turn may have been stored since.
-        if (record.mode === 'byok' && stored?.records.some(({ mode }) => mode === 'hosted')) throw new LiveHistoryConflictError();
+        // Check both directions inside the serialized write, since another turn may have arrived.
+        if (stored?.records.some(({ mode }) => mode !== record.mode)) throw new LiveHistoryConflictError();
         // Only a new conversation needs room. The others are listed first, so nothing is written to a
         // folder whose size cannot be checked.
         const others = stored ? [] : (await fileEntries()).map(({ id }) => id).filter(id => id !== record.conversationId);

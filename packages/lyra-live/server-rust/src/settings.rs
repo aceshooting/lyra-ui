@@ -127,7 +127,7 @@ impl ProviderConfig {
     /// Efforts for models that list none of their own.
     #[must_use]
     pub fn efforts(mut self, efforts: Vec<Effort>) -> Self {
-        self.efforts = efforts;
+        self.efforts = distinct_efforts(&efforts);
         self
     }
 
@@ -331,9 +331,20 @@ impl Provider {
         if model.efforts.is_empty() {
             self.config.efforts.clone()
         } else {
-            model.efforts.clone()
+            distinct_efforts(&model.efforts)
         }
     }
+}
+
+/// Keep picker order and emit each protocol effort at most once.
+fn distinct_efforts(efforts: &[Effort]) -> Vec<Effort> {
+    let mut distinct = Vec::with_capacity(efforts.len().min(Effort::ALL.len()));
+    for &effort in efforts {
+        if !distinct.contains(&effort) {
+            distinct.push(effort);
+        }
+    }
+    distinct
 }
 
 /// A model's tags reduced to the protocol shape: at most 8 distinct lowercase codes.

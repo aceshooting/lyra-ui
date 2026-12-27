@@ -1,6 +1,6 @@
 {
   "description": "/config may name a provider's defaultModel and defaultEffort and tag models; it reports non-default bounds such as maxContextBytes, and a context over that bound answers 413 context-too-large before any model call.",
-  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A", "tags": ["fast"] }, { "id": "model-b", "label": "Model B", "tags": ["recommended"] }], "efforts": ["low", "high"], "defaultModel": "model-b", "defaultEffort": "high", "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" }, "limits": { "maxContextBytes": 1024 } },
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "", "models": [{ "id": "model-a", "label": "Model A", "tags": ["fast"] }, { "id": "model-b", "label": "Model B", "efforts": ["high", "low", "high", "low", "high", "low"], "tags": ["recommended"] }], "efforts": ["low", "high", "low", "medium", "xhigh", "max"], "defaultModel": "model-b", "defaultEffort": "high", "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" }, "limits": { "maxContextBytes": 1024 } },
   "model": [],
   "volatile": [],
   "steps": [
@@ -10,7 +10,7 @@
       "response": {
         "status": 200,
         "headers": { "content-type": "application/json", "cache-control": "no-store" },
-        "body": { "protocol": "lyra-live/1", "stateful": false, "dashboardValidation": "server", "history": false, "defaultProvider": "fixture", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A", "efforts": ["low", "high"], "tags": ["fast"] }, { "id": "model-b", "label": "Model B", "efforts": ["low", "high"], "tags": ["recommended"] }], "efforts": ["low", "high"], "defaultModel": "model-b", "defaultEffort": "high", "dataLeavesHost": true }], "limits": { "maxContextBytes": 1024 } }
+        "body": { "protocol": "lyra-live/1", "stateful": false, "dashboardValidation": "server", "history": false, "defaultProvider": "fixture", "providers": [{ "id": "fixture", "label": "fixture", "models": [{ "id": "model-a", "label": "Model A", "efforts": ["low", "high", "medium", "xhigh", "max"], "tags": ["fast"] }, { "id": "model-b", "label": "Model B", "efforts": ["high", "low"], "tags": ["recommended"] }], "efforts": ["low", "high", "medium", "xhigh", "max"], "defaultModel": "model-b", "defaultEffort": "high", "dataLeavesHost": true }], "limits": { "maxContextBytes": 1024 } }
       }
     },
     {

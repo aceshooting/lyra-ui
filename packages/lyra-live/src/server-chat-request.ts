@@ -137,8 +137,8 @@ async function transcript(settings: HandlerSettings, conversationId: string, sco
 /** Validate a parsed chat body; throws a `Refusal` carrying the response for the first failure. */
 export async function parseChatRequest(settings: HandlerSettings, body: unknown, scope?: LiveOwnerScope): Promise<ChatRequest> {
   if (!isRecord(body)) return bad();
-  const providerId = body['provider'] === undefined ? settings.defaultProvider : label(body['provider']);
-  const provider = providerId === undefined ? undefined : settings.providers.get(providerId);
+  const providerId = label(body['provider'] === undefined ? settings.defaultProvider : body['provider']);
+  const provider = settings.providers.get(providerId);
   if (!provider) return bad();
   const modelId = label(body['model']);
   const prompt = body['prompt'];

@@ -444,3 +444,44 @@ test('/config leaves out a provider or model whose id no chat request could name
   assert.equal(config.defaultProvider, longest);
   assert.deepEqual(config.providers.map(({ id, models, modelsTruncated }) => [id, models.map(model => model.id), modelsTruncated]), [[longest, [longest], undefined]]);
 });
+
+test('/chat without a provider uses the first provider with a usable id and model', async () => {
+  const long = 'x'.repeat(201);
+  for (const [id, models] of [['', ['m']], [long, ['m']], ['empty', ['', long]]] as const) {
+    const skipped = fakeConnector([]);
+    const offered = fakeConnector([textRound('Hello')]);
+    const h = harness([], { providers: { [id]: { connector: skipped, models: [...models] }, good: { connector: offered, models: ['m'] } } });
+    const config = await (await h.handler(get('/config'))).json() as { defaultProvider: string };
+    assert.equal(config.defaultProvider, 'good');
+    const events = await lines(await h.handler(post('/chat', { model: 'm', prompt: 'Hi' })));
+    assert.equal(events.at(-1)?.['type'], 'done');
+    assert.deepEqual([skipped.calls, offered.calls], [0, 1]);
+  }
+});
+
+test('/chat refuses an unusable provider id even as the only or explicit default', async () => {
+  for (const id of ['', 'x'.repeat(201)]) {
+    const connector = fakeConnector([]);
+    const provider = { connector, models: ['m'] };
+    const only = harness([], { providers: { [id]: provider } });
+    assert.equal((await only.handler(get('/config'))).status, 502);
+    const explicit = harness([], { providers: { good: provider, [id]: provider }, defaultProvider: id });
+    for (const h of [only, explicit]) {
+      const body = { model: 'm', prompt: 'Hi' };
+      assert.equal((await h.handler(post('/chat', body))).status, 400);
+      assert.equal((await h.handler(post('/chat', { ...body, provider: id }))).status, 400);
+    }
+    assert.equal(connector.calls, 0);
+  }
+});
+
+test('a failed model listing never redirects an unnamed chat to another provider', async () => {
+  const fallback = fakeConnector([]);
+  const listed = { ...fakeConnector([]), listModels: async () => { throw new Error('offline'); } };
+  const h = harness([], { providers: { first: { connector: listed, models: 'list' }, other: { connector: fallback, models: ['m'] } } });
+  const config = await (await h.handler(get('/config'))).json() as { defaultProvider: string };
+  assert.equal(config.defaultProvider, 'other');
+  const response = await h.handler(post('/chat', { model: 'm', prompt: 'Hi' }));
+  assert.equal(response.status, 502);
+  assert.equal(fallback.calls, 0);
+});

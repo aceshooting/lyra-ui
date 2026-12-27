@@ -78,7 +78,7 @@ async function configProvider(provider: ResolvedProvider) {
   const listed = boundedConfig(models, MAX_CONFIG_MODELS, provider.defaultModel);
   return [{
     id: provider.id,
-    label: cutText(provider.label, MAX_LABEL_LENGTH),
+    label: cutText(provider.label || provider.id, MAX_LABEL_LENGTH),
     models: listed.map(model => {
       const efforts = modelEfforts(provider, model);
       const tags = modelTags(model.tags);
