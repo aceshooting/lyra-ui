@@ -931,7 +931,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   override click(): void {
-    if (isLiveDisabled(this) || deferClick(this)) return;
+    if (isLiveDisabled(this) || deferClick(this, this, true)) return;
     if (this.inline) {
       (this.renderRoot?.querySelector('[part~="input"]') as HTMLInputElement | null)?.click();
     } else {

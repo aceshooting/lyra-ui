@@ -587,7 +587,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   override click(): void {
-    if (this.disabled || deferClick(this)) return;
+    if (this.disabled || deferClick(this, this, true)) return;
     this.composer?.click();
   }
 

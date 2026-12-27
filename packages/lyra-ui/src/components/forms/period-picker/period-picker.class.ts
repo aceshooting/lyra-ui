@@ -513,7 +513,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   /** Activates the period trigger while enabled. */
   override click(): void {
-    if (!this.disabled && !deferClick(this)) this.triggerElement?.click();
+    if (!this.disabled && !deferClick(this, this, true)) this.triggerElement?.click();
   }
 
   constructor() {

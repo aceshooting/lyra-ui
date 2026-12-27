@@ -629,7 +629,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   /** Forwards host clicks to the internal combobox input; synchronous no-op while disabled. */
   override click(): void {
-    if (isLiveDisabled(this) || deferClick(this)) return;
+    if (isLiveDisabled(this) || deferClick(this, this, true)) return;
     if (this.inputEl) {
       this.inputEl.focus();
       this.inputEl.click();

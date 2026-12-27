@@ -51,10 +51,13 @@ describe('click() before the first render', () => {
     });
   }
 
-  // Their click() only moves the focus.
-  for (const tag of ['lr-chat-composer', 'lr-graph-query-builder', 'lr-rubric-form', 'lr-signature-pad', 'lr-time-input',
-    'lr-token-input', 'lr-tool-param-form', 'lr-transfer-list']) {
-    it(`focuses ${tag} once it renders, unless the focus moved meanwhile`, async () => {
+  // These open a popup, which takes the focus in some of them.
+  const popups = ['lr-color-picker', 'lr-combobox', 'lr-help', 'lr-locale-picker', 'lr-model-select', 'lr-period-picker', 'lr-select',
+    'lr-tree-select', 'lr-voice-picker'];
+  // The click() of the others moves the focus into the component.
+  for (const tag of [...popups, 'lr-chat-composer', 'lr-graph-query-builder', 'lr-otp-input', 'lr-prompt-input', 'lr-rubric-form',
+    'lr-search-query-input', 'lr-signature-pad', 'lr-time-input', 'lr-token-input', 'lr-tool-param-form', 'lr-transfer-list']) {
+    it(`focuses or opens ${tag} once it renders, unless the focus moved meanwhile`, async () => {
       for (const moved of [false, true]) {
         const box = await fixture<HTMLElement>(html`<div style="inline-size:600px"><button>Other</button></div>`);
         const el = create(tag);
@@ -67,11 +70,30 @@ describe('click() before the first render', () => {
         if (moved) box.querySelector('button')!.focus();
         await settled(el);
         await nextFrame();
-        expect(document.activeElement?.localName, `moved: ${moved}`).to.equal(moved ? 'button' : tag);
+        if (moved || !popups.includes(tag)) expect(document.activeElement?.localName, `moved: ${moved}`).to.equal(moved ? 'button' : tag);
+        if (popups.includes(tag)) expect(Reflect.get(el, 'open'), `open, moved: ${moved}`).to.equal(!moved);
         el.remove();
       }
     });
   }
+
+  it('only replays the clicks since focus moved to another field', async () => {
+    for (const moved of [false, true]) {
+      const box = await fixture<HTMLElement>(html`<div><label>Other<input></label></div>`);
+      const select = create('lr-select');
+      let clicks = 0;
+      select.addEventListener('click', () => { clicks += 1; });
+      box.append(select);
+      select.click();
+      if (moved) box.querySelector('label')!.click();
+      select.click();
+      await settled(select);
+      await nextFrame();
+      expect(clicks, `moved: ${moved}`).to.equal(moved ? 1 : 2);
+      expect(Reflect.get(select, 'open'), `moved: ${moved}`).to.equal(moved);
+      select.remove();
+    }
+  });
 
   for (const tag of ['lr-button', 'lr-icon-button']) {
     it(`reaches ${tag} listeners once for each call`, async () => {

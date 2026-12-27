@@ -1,4 +1,4 @@
-import { activeFocusFromHost, hasOwnAutofocusAccessor } from './active-element.js';
+import { activeFocusFromHost, focusMovedFrom, hasOwnAutofocusAccessor } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
@@ -1223,8 +1223,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         cancelDeferredFocus(this);
         if (!pending) return;
         // Focus that moved elsewhere after the request is a newer intent; never steal it back.
-        const active = activeFocusFromHost(this);
-        if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
+        if (focusMovedFrom(this, origin)) return;
         // Replayed once: an update that never renders (`shouldUpdate()` false) must not requeue.
         state.replaying = true;
         try {

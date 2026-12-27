@@ -336,7 +336,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   }
 
   override click(): void {
-    if (this._disabled || deferClick(this)) return;
+    if (this._disabled || deferClick(this, this, true)) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="trigger"]')?.click();
   }
 

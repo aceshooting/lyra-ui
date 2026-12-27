@@ -1014,7 +1014,7 @@ export class LyraCombobox<
    *  utility, or automation script calling `.click()` on `<lr-combobox>` directly (rather than on
    *  its shadow-internal parts) would otherwise silently do nothing. */
   override click(): void {
-    if (isLiveDisabled(this) || deferClick(this)) return;
+    if (isLiveDisabled(this) || deferClick(this, this, true)) return;
     this.inputEl?.focus();
     void this.show();
   }

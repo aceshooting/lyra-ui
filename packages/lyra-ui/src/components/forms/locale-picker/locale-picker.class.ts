@@ -569,7 +569,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
    *  no native click semantics is otherwise a silent no-op. Mirrors `<lr-select>`'s identical
    *  `click()`. */
   override click(): void {
-    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this, this, true)) this.triggerElement?.click();
   }
 
   /** Native filter input when searchable, otherwise null. After editing its value directly,

@@ -125,6 +125,12 @@ export function activeFocusFromHost(host: Element, read: typeof safeDeepActiveEl
   return read(host.ownerDocument);
 }
 
+/** Whether another element than `origin` took the focus since: a newer intent, never to be undone. */
+export function focusMovedFrom(host: Element, origin: Element | null | undefined): boolean {
+  const active = activeFocusFromHost(host);
+  return active !== origin && active !== null && active !== host.ownerDocument.body;
+}
+
 /** True while focus is still on `origin` (inside `host`), or has dropped to no target / `body` /
  *  `documentElement` / `host` without moving to a different control — works inside nested shadow roots. */
 export function mayRestoreHostFocus(host: Element, origin?: Element | null): boolean {

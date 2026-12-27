@@ -625,7 +625,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
 
   /** Forwards host clicks to the internal trigger unless disabled. */
   override click(): void {
-    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this, this, true)) this.triggerElement?.click();
   }
 
   override connectedCallback(): void {

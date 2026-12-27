@@ -816,7 +816,7 @@ export class LyraSelect<
    *  form-submit helper or automation script calling `.click()` on the host would silently do
    *  nothing without this forwarding override. Mirrors `<lr-button>`'s identical `click()`. */
   override click(): void {
-    if (!isLiveDisabled(this) && !deferClick(this)) this.triggerElement?.click();
+    if (!isLiveDisabled(this) && !deferClick(this, this, true)) this.triggerElement?.click();
   }
 
   constructor() {

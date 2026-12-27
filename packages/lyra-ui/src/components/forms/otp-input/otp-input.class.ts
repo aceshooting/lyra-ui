@@ -716,7 +716,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.control?.blur();
   }
   override click(): void {
-    if (!isLiveDisabled(this) && !deferClick(this)) this.control?.click();
+    if (!isLiveDisabled(this) && !deferClick(this, this, true)) this.control?.click();
   }
   /** Selects the whole compact code. Fixed-cell typing or deletion honors the selected range. */
   select(): void {

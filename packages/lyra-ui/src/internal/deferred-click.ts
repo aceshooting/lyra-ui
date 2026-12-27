@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { activeFocusFromHost, focusMovedFrom } from './active-element.js';
 
 interface ClickHost extends HTMLElement, ReactiveControllerHost {
   readonly disabled?: boolean | undefined;
@@ -6,7 +7,7 @@ interface ClickHost extends HTMLElement, ReactiveControllerHost {
 }
 
 /** The `click()` calls that wait for the first render of each host. */
-const waiting = /* @__PURE__ */ new WeakMap<ClickHost, ReactiveController & { calls: number }>();
+const waiting = /* @__PURE__ */ new WeakMap<ClickHost, ReactiveController & { calls: number; origin: Element | null }>();
 
 /**
  * Keeps a `click()` that arrives before the first render, when the control that a `click()` override
@@ -20,18 +21,30 @@ const waiting = /* @__PURE__ */ new WeakMap<ClickHost, ReactiveController & { ca
  * that is disabled already. After the first render, or while disconnected, it returns `false`.
  *
  * `owner` is the element that renders the control, for a host that only describes it.
+ * `focuses` is for a `click()` that moves the focus into the component: the calls are dropped when
+ * the focus has moved elsewhere since they were queued.
  */
-export function deferClick(host: ClickHost, owner: Pick<ClickHost, 'hasUpdated' | 'updateComplete'> = host): boolean {
+export function deferClick(
+  host: ClickHost,
+  owner: Pick<ClickHost, 'hasUpdated' | 'updateComplete'> = host,
+  focuses = false,
+): boolean {
   const rendered = (): boolean => Boolean(host.hasUpdated && owner.hasUpdated);
   if (rendered() || !host.isConnected) return false;
   if (host.disabled || host.matches(':disabled')) return true;
   const queued = waiting.get(host);
   if (queued) {
+    if (focuses) {
+      // A new call does not revive clicks from before a change of focus.
+      if (focusMovedFrom(host, queued.origin)) queued.calls = 0;
+      queued.origin = activeFocusFromHost(host);
+    }
     queued.calls += 1;
     return true;
   }
   const queue = {
     calls: 1,
+    origin: focuses ? activeFocusFromHost(host) : null,
     hostDisconnected(): void {
       queue.calls = 0;
       waiting.delete(host);
@@ -42,6 +55,7 @@ export function deferClick(host: ClickHost, owner: Pick<ClickHost, 'hasUpdated' 
   const replay = (): void => {
     // A removal has emptied this queue, and a new one may wait since.
     if (queue.calls > 0) waiting.delete(host);
+    if (focuses && focusMovedFrom(host, queue.origin)) queue.calls = 0;
     for (; queue.calls > 0 && rendered(); queue.calls -= 1) {
       try {
         host.click();

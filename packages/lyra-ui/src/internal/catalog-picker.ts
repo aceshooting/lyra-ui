@@ -908,7 +908,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   click(): void {
-    if (isLiveDisabled(this.host) || deferClick(this.host)) return;
+    if (isLiveDisabled(this.host) || deferClick(this.host, this.host, true)) return;
     const trigger = this.host.renderRoot?.querySelector<HTMLButtonElement>('[part="trigger"]');
     if (trigger) {
       trigger.click();
