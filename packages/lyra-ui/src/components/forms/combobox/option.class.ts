@@ -5,7 +5,7 @@ import {
   subscribeInheritedAttributes,
 } from '../../../internal/inherited-attribute-hub.js';
 import { composedParentElement } from '../../../internal/active-element.js';
-import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -34,7 +34,8 @@ import {
 } from './option-content-observer.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { getRootNodeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { getRootNodeOf, localNameOf, matchesOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { tag } from '../../../internal/prefix.js';
 
 /** Removing one of these string attributes restores `''`, never Lit's `null` fallback. */
 const EMPTY_STRING_DEFAULT = declaredDefaultConverter('');
@@ -177,10 +178,6 @@ function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabi
  * `selectedRows` and the owning `lr-select`'s `selectedData`, and in both controls' `lr-input`/
  * `lr-change` event details.
  *
- * `lr-select` and `lr-combobox` never display an option, only the rows they build from it. A
- * text-only option in one of them therefore renders without its parts; they appear when it moves to
- * another parent or receives an element.
- *
  * @customElement lr-option
  * @slot - The option's visible label.
  * @slot start - WA-compatible leading adornment.
@@ -216,10 +213,13 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
   static override styles = [LyraElement.styles, styles];
 
   #slotPresence?: SlotPresenceController;
-  /** Whether this option has its own anatomy, listeners and label observer. A text-only option of
-   *  `lr-select` or `lr-combobox` starts without them: the field shows its own rows and never
-   *  displays the option. Once an option has them, it keeps them. */
-  #complete = false;
+  /** Whether this option has its own listeners, slot tracking and label observer. A text-only
+   *  option of `lr-select` or `lr-combobox` starts without them: the field shows its own rows and
+   *  never displays the option. Once an option has them, it keeps them. It renders the same tree
+   *  either way, because the server cannot know the parent. */
+  #independent = false;
+  /** A render is due that a metadata-only update must not skip. */
+  #renderDue = false;
   #content?: OptionContentObserver;
   private readonly optionInternals = attachInternalsSafely(this);
   #hasHover = false;
@@ -484,14 +484,18 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
     this.#availabilityBucket = registerOptionAvailability(this);
   }
 
-  /** The field that only reads this option, when text is all the option holds. */
+  /** The field that only reads this option, when text is all the option holds. On a page whose
+   *  markup is older than its definitions, options upgrade before their field. */
   #dataField(): Element | undefined {
     const parent = parentElementOf(this);
-    return parent && OPTION_DATA_OWNER in parent && this.firstElementChild === null ? parent : undefined;
+    if (!parent || this.firstElementChild !== null) return undefined;
+    if (OPTION_DATA_OWNER in parent) return parent;
+    const name = localNameOf(parent);
+    return (name === tag('select') || name === tag('combobox')) && !matchesOf(parent, ':defined') ? parent : undefined;
   }
 
-  #createAnatomyControllers(): SlotPresenceController {
-    this.#complete = true;
+  #createControllers(): SlotPresenceController {
+    this.#independent = true;
     const presence = (this.#slotPresence ??= new SlotPresenceController(this, { namedOnly: true }));
     this.labelTextObserver ??= new AccessibleTextController(
       this, [], (records) => this.#handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
@@ -522,24 +526,30 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
   [OPTION_CONTENT_CHANGED](records: MutationRecord[]): void {
     if (this.firstElementChild !== null) {
       this.#leaveField();
-      this.#createAnatomyControllers();
+      this.#createControllers();
       this.#listen();
+      this.#renderDue = true;
       this.requestUpdate();
     }
     this.#handleLabelRecords(records);
   }
 
   override connectedCallback(): void {
-    // Server markup holds the whole anatomy, which the first render has to repeat.
-    const serverRendered = this.hydratingServerShadow ?? this.shadowRoot !== null;
-    const field = this.#complete || serverRendered ? undefined : this.#dataField();
-    if (!field && !this.#complete) {
-      this.#createAnatomyControllers();
-      if (this.hasUpdated) this.requestUpdate();
+    const field = this.#independent ? undefined : this.#dataField();
+    if (!field && !this.#independent) {
+      this.#createControllers();
+      if (this.hasUpdated) {
+        this.#renderDue = true;
+        this.requestUpdate();
+      }
+    } else if (this.hydratingServerShadow ?? this.shadowRoot !== null) {
+      // Server markup shows its named slots until the slot tracking has resolved them.
+      this.#slotPresence ??= new SlotPresenceController(this, { namedOnly: true });
     }
     super.connectedCallback();
     if (field) this.#content = OptionContentObserver.join(field, this);
-    else this.#listen();
+    // A field that is not defined yet still displays its options.
+    if (!field || !(OPTION_DATA_OWNER in field)) this.#listen();
     this.#syncOptionState();
     this.#cachedDefaultLabel = undefined;
     this.#observedDefaultLabel = this.#label.trim() ? undefined : this.defaultLabel;
@@ -600,7 +610,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
   /** @internal */
   protected override shouldUpdate(changed: PropertyValues): boolean {
     // After mounting, metadata changes only affect the owner. Skip rendering this option.
-    if (this.hasUpdated && changed.size > 0 &&
+    if (this.hasUpdated && !this.#renderDue && changed.size > 0 &&
         [...changed.keys()].every((key) => PICKER_METADATA_PROPERTIES.has(key)) &&
         !this.labelTextObserver?.hasDrainedRecords()) {
       // Wait for Lit to clear pending changes so a listener can safely request another update.
@@ -621,6 +631,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.#renderDue = false;
     if (changed.has('disabled') && this.disabled) this.#hasCurrent = false;
     this.#syncOptionState();
     const ownerRead = this.#ownerRead;
@@ -679,11 +690,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
   }
 
   override render(): TemplateResult {
-    // The slot keeps computed styles available for elements added before the next render.
-    if (!this.#complete && this.#content) return html`<slot></slot>`;
-    const presence = this.#slotPresence ?? this.#createAnatomyControllers();
-    const hasStart = presence.has('start') || presence.has('prefix');
-    const hasEnd = presence.has('end') || presence.has('suffix');
+    // A text-only option of a field needs no slot tracking; the server knows no field and shows all slots.
+    const presence = this.#slotPresence ?? (this.#content ? undefined : this.#createControllers());
+    const hasStart = Boolean(presence?.has('start') || presence?.has('prefix'));
+    const hasEnd = Boolean(presence?.has('end') || presence?.has('suffix'));
     return html`
       <div part="base">
         <span part="checked-icon" aria-hidden="true" inert ?hidden=${!this.selected}>
@@ -692,7 +702,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> implements Obser
         <span part="start prefix" aria-hidden="true" inert ?hidden=${!hasStart}>
           <slot name="start"></slot><slot name="prefix"></slot>
         </span>
-        <span part="label"><slot @slotchange=${this.#handleLabelSlotChange}></slot></span>
+        <span part="label"><slot @slotchange=${this.#independent ? this.#handleLabelSlotChange : nothing}></slot></span>
         <span part="end suffix" aria-hidden="true" inert ?hidden=${!hasEnd}>
           <slot name="end"></slot><slot name="suffix"></slot>
         </span>

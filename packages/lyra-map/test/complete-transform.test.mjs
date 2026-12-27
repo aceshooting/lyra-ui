@@ -250,6 +250,35 @@ test('a style diff commits its URL only when that diff was admitted', async () =
   assert.equal(map._localIdeographFontFamily, 'latest');
 });
 
+test('a setStyle() call made inside transformStyle or a validation error wins over the call around it', async () => {
+  const rewritten = await drive();
+  const method = (file, head) => { const { code } = rewritten.get(file), start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
+  const isAbortError = (error) => error.name === 'AbortError';
+  for (const from of ['transform', 'invalid transform', 'validation']) {
+    const errors = [], prepared = [];
+    const Style = new Function('snapshotStyle', 'validateStyleAndEmit', 'beginPreparation', 'prepareTransaction', 'derefLayers', 'diffStyles', 'MapStyleLoadEvent', `return ${strip(`(class {${method('style/style.ts', 'async setState(')}})`)}`)(
+      (value) => structuredClone(value),
+      (style, next) => { if (next.invalid) errors.push(next.name); if (next.nested) style.map.setStyle({ name: 'B', layers: [] }); return Boolean(next.invalid); },
+      (style) => { style.preparation?.abort(); return style.preparation = new AbortController(); },
+      async (_style, next, { signal }) => { prepared.push(next.name); await new Promise((resolve) => setImmediate(resolve)); signal.throwIfAborted(); },
+      (layers) => layers, () => [], class {});
+    const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: '];
+    const Target = new Function('isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', `return ${strip(`(class {${heads.map((head) => method('ui/map.ts', head)).join('\n')}})`)}`)(
+      isAbortError, (message) => assert.fail(message), class { constructor(error) { this.error = error; } }, (error) => error);
+    const style = Object.assign(new Style(), { _checkLoaded() {}, fire() {}, serialize: () => ({}), _getOperationsToPerform: () => ({ operations: [() => {}], unimplemented: [] }) });
+    const map = Object.assign(new Target(), { style, _styleUrl: 'start', _localIdeographFontFamily: 'serif', _update() {}, fire: (event) => errors.push(event.error), _updateStyle: () => assert.fail('rebuilt') });
+    style.map = map;
+    map.setStyle({ name: 'A', layers: [], nested: from === 'validation' }, from === 'validation' ? {} : { transformStyle: (_previous, next) => {
+      map.setStyle({ name: 'B', layers: [] });
+      return { ...next, invalid: from === 'invalid transform' };
+    } });
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(prepared, ['B'], from);
+    assert.equal(style.stylesheet.name, 'B', from);
+    assert.deepEqual(errors, [], from);
+  }
+});
+
 test('only the last setStyle() call wins when style URLs settle out of order', async () => {
   const { code } = (await drive()).get('ui/map.ts');
   const method = (head) => { const start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };

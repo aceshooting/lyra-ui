@@ -522,3 +522,51 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
     });
   }
 });
+
+describe('<lr-scheduler> slot cursor and a shorter range', () => {
+  const active = (el: LyraScheduler) => (root(el).activeElement as HTMLElement | null)?.dataset['slot'];
+  const state = (el: LyraScheduler) => {
+    const stop = tabStops(el, '[part~="slot"]').map(slot => slot.dataset['slot']);
+    const selected = [...root(el).querySelectorAll<HTMLElement>('[role="gridcell"][aria-selected="true"]')].map(slot => slot.dataset['slot']);
+    return { stop, selected };
+  };
+  async function range(el: LyraScheduler, end: number) { el.dayEndHour = end; await el.updateComplete; }
+  async function atLastSlot() {
+    const el = await mount([], { editable: true });
+    el.dayStartHour = 9;
+    await range(el, 11);
+    await focusByKeyboard(tabStops(el, '[part~="slot"]')[0]!);
+    for (let step = 0; step < 3; step += 1) await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(active(el)).to.equal('3');
+    return el;
+  }
+
+  it('keeps the slot that took focus when the range grows again', async () => {
+    const el = await atLastSlot();
+    (root(el).activeElement as HTMLElement).blur();
+    await range(el, 10);
+    await focusByKeyboard(tabStops(el, '[part~="slot"]')[0]!);
+    expect(active(el)).to.equal('1');
+    await range(el, 11);
+    expect([active(el), state(el)]).to.deep.equal(['1', { stop: ['1'], selected: ['1'] }]);
+  });
+
+  it('keeps focus, tab stop and selection together when the range shrinks under the focus', async () => {
+    const el = await atLastSlot();
+    await range(el, 10);
+    expect(state(el)).to.deep.equal({ stop: ['1'], selected: ['1'] });
+    await range(el, 11);
+    const focused = active(el);
+    expect(state(el)).to.deep.equal({ stop: ['1'], selected: ['1'] });
+    expect([undefined, '1']).to.include(focused);
+  });
+
+  it('returns to the chosen slot when no slot took focus meanwhile', async () => {
+    const el = await atLastSlot();
+    (root(el).activeElement as HTMLElement).blur();
+    await range(el, 10);
+    await range(el, 11);
+    expect(state(el)).to.deep.equal({ stop: ['3'], selected: ['3'] });
+  });
+});

@@ -179,8 +179,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
   /** Read-only: whether the latest `items` assignment lost highlights or rectangles to a limit: more
    *  than 10,000 items, more than 1,000 `rects` positions in one item, or more than 50,000 values in
-   *  total. Also true when an item could not be copied. Records with an invalid ID or coordinates
-   *  do not count. */
+   *  total. Also true when an item could not be copied. Records dropped for an invalid ID or
+   *  coordinates do not set it by themselves, but the limits count positions before invalid records
+   *  are dropped: an invalid rectangle after 1,000 valid ones still sets it. */
   get itemsTruncated(): boolean {
     return this.limitReached || publicCollectionTruncation(this, 'items') !== undefined;
   }

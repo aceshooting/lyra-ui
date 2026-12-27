@@ -569,6 +569,16 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       this.cursor = undefined;
       if (this.preview) this.cancelPreview(false);
     }
+    // Under the focus, a cursor moved into the shorter range stays there. Otherwise a range that
+    // grows again brings back the slot the user chose.
+    if (this.cursor && this.shadowRoot?.activeElement?.getAttribute('role') === 'gridcell') this.cursor = this.shownCursor();
+  }
+
+  /** The slot cursor as the visible days and hours show it. */
+  private shownCursor(): SchedulerCursor {
+    const [rangeStart, rangeEnd] = this.range;
+    const days = this.visibleDays();
+    return this.slotCursor(days, this.shownDay(days), Math.ceil((rangeEnd - rangeStart) / this.gridMinutes));
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -945,11 +955,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const day = Number((target as HTMLElement).dataset['day']);
     const slot = Number((target as HTMLElement).dataset['slot']);
     if (!Number.isInteger(day) || !Number.isInteger(slot)) return;
-    const [rangeStart, rangeEnd] = this.range;
-    const days = this.visibleDays();
-    // Focus repair after a render lands on the tab stop, which already is the cursor.
-    const cursor = this.slotCursor(days, this.shownDay(days), Math.ceil((rangeEnd - rangeStart) / this.gridMinutes));
+    const cursor = this.shownCursor();
     if (cursor.day !== day || cursor.slot !== slot) this.cursor = { day, slot, anchor: slot };
+    // Focus on the tab stop chooses it. A stored cursor that already is it stays the same object, so
+    // focus repair after a render asks for no update.
+    else if (this.cursor) this.cursor = cursor;
   };
 
   private onEventFocusOut(): void {

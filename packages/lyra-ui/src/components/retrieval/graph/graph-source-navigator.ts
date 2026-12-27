@@ -17,6 +17,11 @@ import type { GraphSourceRuntime } from './graph-source-runtime.js';
 
 export type { GraphSourceOptions };
 
+/** Whether a value can name a source record. */
+export function isSourceRecordKey(key: unknown): key is string {
+  return typeof key === 'string' && key.length <= 65_536 && /^(node|edge):.+/s.test(key);
+}
+
 const EMPTY_MODEL: NormalizedGraphModel = Object.freeze({
   nodes: Object.freeze([]),
   links: Object.freeze([]),
@@ -83,8 +88,10 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     },
     async key => {
       if (!this.sourceMode || this.#sourceComposition.profile?.empty) return undefined;
+      if (this.#runtime) return this.#runtime.focusComposition(key);
+      const current = this.#navigate();
       const runtime = await this.#ensureRuntime();
-      return runtime?.focusComposition(key);
+      return current() ? runtime?.focusComposition(key) : undefined;
     },
   );
 
@@ -193,20 +200,28 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
   }
 
   #page = '';
-  #pageIntent = 0;
+  #intent = 0;
+  /** Page size of the last update that waited for the runtime. */
+  #pageSize?: number;
   #pageKey(): string {
     return `${this.host.sourcePageNumber}/${this.host.sourcePageSize}`;
   }
 
-  revealSourceRecord(key: string, focus: boolean): Promise<boolean> {
-    if (!this.sourceMode) return Promise.resolve(false);
-    if (this.#runtime) return this.#runtime.revealSourceRecord(key, focus);
+  /** The loaded runtime counts reveals and page assignments as newer navigation; until then they are
+   *  counted here. The result tells whether this navigation is still the newest. */
+  #navigate(): () => boolean {
     const current = this.sourceAuthority();
-    // The loaded runtime counts a page assignment as newer navigation; until then it is counted here.
     this.#page = this.#pageKey();
-    const intent = this.#pageIntent;
+    const intent = ++this.#intent;
+    return () => current() && intent === this.#intent;
+  }
+
+  revealSourceRecord(key: string, focus: boolean): Promise<boolean> {
+    if (!this.sourceMode || !isSourceRecordKey(key)) return Promise.resolve(false);
+    if (this.#runtime) return this.#runtime.revealSourceRecord(key, focus);
+    const current = this.#navigate();
     return this.#ensureRuntime().then((runtime) =>
-      runtime && current() && intent === this.#pageIntent ? runtime.revealSourceRecord(key, focus) : false,
+      runtime && current() ? runtime.revealSourceRecord(key, focus) : false,
     );
   }
 
@@ -261,6 +276,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
   disconnect(): void {
     this.sourceRestoreFocus = null;
     this.#preBound = undefined;
+    this.#pageSize = undefined;
     this.sourceNavigation++;
     this.sourceEpoch++;
     this.sourceInputs = undefined;
@@ -288,7 +304,12 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       const page = this.#pageKey();
       if (page !== this.#page) {
         this.#page = page;
-        this.#pageIntent++;
+        this.#intent++;
+      }
+      const size = this.options.pageSize();
+      if (this.#pageSize !== undefined && this.#pageSize !== size) {
+        this.#pageSize = size;
+        this.host.sourcePageNumber = 1;
       }
       this.#preBindCurrentSource();
       void this.#ensureRuntime();
@@ -299,6 +320,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
 
   prepare(changed: PropertyValues, announcements: AnnouncementSinkController): boolean {
     if (this.#runtime) return this.#runtime.prepare(changed, announcements);
+    this.#pageSize = this.sourceMode ? this.options.pageSize() : undefined;
     if (!this.sourceMode) return false;
     // The update that shows a failure does not fetch again, or an offline page would never settle.
     if (!this.#runtimeFailed || !changed.has('sourceState')) void this.#ensureRuntime();

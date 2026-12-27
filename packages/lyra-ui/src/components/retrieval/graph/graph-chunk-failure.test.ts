@@ -111,32 +111,68 @@ it('shows a failed source chunk with a retry button and settles pending lookups'
   await graph.updateComplete;
 });
 
+/** A list of four records, one per page, whose source code loads only after `release()`. */
+async function waitingSourceGraph(page = 1) {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  graphChunks.source = async () => { await held; return original.source(); };
+  const record = (index: number) => ({ key: `node:${index}`, order: index, value: { kind: 'node' as const, value: { id: String(index), label: `Node ${index}` } } });
+  const summary = { nodes: 4, edges: 0 };
+  const parent = await fixture<HTMLElement>(html`<div></div>`);
+  const graph = document.createElement('lr-graph');
+  graph.view = 'list';
+  graph.sourcePageNumber = page;
+  graph.sourcePageSize = 1;
+  graph.graphSource = { revision: 1, records: { revision: 1,
+    query: async ({ pageNumber, pageSize }) => ({ rows: [0, 1, 2, 3].slice((pageNumber - 1) * pageSize, pageNumber * pageSize).map(record), total: 4, summary }),
+    lookup: async keys => keys.map(key => record(Number(key.slice(5)))), locate: async key => Number(key.slice(5)) },
+    scene: async () => ({ nodes: [], edges: [], total: summary, coverage: 'complete', worldBounds: null }) };
+  parent.append(graph);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const shows = (key: string) => waitUntil(() => graph.shadowRoot!.querySelector(`[data-source-key="${key}"]`), `${key} is shown`);
+  return { graph, release, shows };
+}
+
 for (const action of ['page', 'size', 'none'] as const) {
   it(`a reveal that waits for the source code yields to a later paging assignment (${action})`, async () => {
-    let release!: () => void;
-    const held = new Promise<void>(resolve => { release = resolve; });
-    graphChunks.source = async () => { await held; return original.source(); };
-    const record = (index: number) => ({ key: `node:${index}`, order: index, value: { kind: 'node' as const, value: { id: String(index), label: `Node ${index}` } } });
-    const summary = { nodes: 4, edges: 0 };
-    const parent = await fixture<HTMLElement>(html`<div></div>`);
-    const graph = document.createElement('lr-graph');
-    graph.view = 'list';
-    graph.sourcePageSize = 1;
-    graph.graphSource = { revision: 1, records: { revision: 1,
-      query: async ({ pageNumber, pageSize }) => ({ rows: [0, 1, 2, 3].slice((pageNumber - 1) * pageSize, pageNumber * pageSize).map(record), total: 4, summary }),
-      lookup: async keys => keys.map(key => record(Number(key.slice(5)))), locate: async key => Number(key.slice(5)) },
-      scene: async () => ({ nodes: [], edges: [], total: summary, coverage: 'complete', worldBounds: null }) };
-    parent.append(graph);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    const { graph, release, shows } = await waitingSourceGraph();
     const revealed = graph.revealSourceKey('node:3');
     if (action === 'page') graph.sourcePageNumber = 2;
     else if (action === 'size') graph.sourcePageSize = 2;
     release();
     expect(await revealed).to.equal(action === 'none');
-    const shown = action === 'none' ? 'node:3' : action === 'page' ? 'node:1' : 'node:0';
-    await waitUntil(() => graph.shadowRoot!.querySelector(`[data-source-key="${shown}"]`), 'the requested page is shown');
+    await shows(action === 'none' ? 'node:3' : action === 'page' ? 'node:1' : 'node:0');
     await graph.updateComplete;
     expect(graph.sourcePageNumber).to.equal(action === 'none' ? 4 : action === 'page' ? 2 : 1);
     expect(graph.shadowRoot!.activeElement?.getAttribute('data-source-key') ?? null).to.equal(action === 'none' ? 'node:3' : null);
   });
 }
+
+it('the newest of several reveals that wait for the source code wins, and an invalid one does not count', async () => {
+  const { graph, release, shows } = await waitingSourceGraph();
+  const older = graph.revealSourceKey('node:3'), newer = graph.revealSourceKey('node:1'), invalid = graph.revealSourceKey('nothing');
+  release();
+  expect(await Promise.all([older, newer, invalid])).to.deep.equal([false, true, false]);
+  await shows('node:1');
+  expect(graph.sourcePageNumber).to.equal(2);
+});
+
+it('a page size assigned while the source code loads starts again at the first page', async () => {
+  const { graph, release, shows } = await waitingSourceGraph(2);
+  expect(graph.sourcePageNumber, 'the first page size keeps the first page number').to.equal(2);
+  graph.sourcePageSize = 2;
+  release();
+  await shows('node:0');
+  await graph.updateComplete;
+  expect(graph.sourcePageNumber).to.equal(1);
+});
+
+it('a page number assigned after a new page size is kept while the source code loads', async () => {
+  const { graph, release, shows } = await waitingSourceGraph(3);
+  graph.sourcePageSize = 2;
+  graph.sourcePageNumber = 2;
+  release();
+  await shows('node:2');
+  await graph.updateComplete;
+  expect(graph.sourcePageNumber).to.equal(2);
+});

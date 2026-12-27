@@ -24,7 +24,9 @@ accessible name, or controls. If every rectangle is invalid, no shadow subtree i
 
 **Getters:** `itemsTruncated: boolean` (read-only, JS-only) — true when the latest `items` assignment
 lost highlights or rectangles to one of the limits above, or when an item could not be copied. Records
-with an invalid ID or invalid coordinates do not count. Read it after the assignment, for example to
+dropped for an invalid ID or invalid coordinates do not set it by themselves, but the limits count
+input positions before invalid records are dropped: an invalid rectangle after 1,000 valid ones
+still sets it. Read it after the assignment, for example to
 say beside the document that not all highlights are shown.
 
 **Methods:** `flash(id)` briefly re-triggers the flash styling for an already-rendered rect (e.g. a

@@ -19,10 +19,12 @@ const observers = /* @__PURE__ */ new WeakMap<Element, OptionContentObserver>();
 /** One mutation observer for all text-only options of a field, instead of one for each option. */
 export class OptionContentObserver {
   readonly #options = new Set<ObservedOption>();
+  readonly #realm: typeof MutationObserver | undefined;
   readonly #observer?: MutationObserver;
   #pending = new Map<ObservedOption, MutationRecord[]>();
 
-  private constructor(private readonly field: Element, private readonly realm: typeof MutationObserver | undefined) {
+  private constructor(private readonly field: Element, realm: typeof MutationObserver | undefined) {
+    this.#realm = realm;
     if (!realm) return;
     this.#observer = new realm((records) => {
       this.#collect(records);
@@ -38,7 +40,7 @@ export class OptionContentObserver {
     const realm = option.ownerDocument.defaultView?.MutationObserver;
     let shared = observers.get(field);
     // Adoption moves options one by one: the first one opens the observer of the new realm.
-    if (!shared || shared.realm !== realm) observers.set(field, (shared = new OptionContentObserver(field, realm)));
+    if (!shared || shared.#realm !== realm) observers.set(field, (shared = new OptionContentObserver(field, realm)));
     shared.#options.add(option);
     return shared;
   }

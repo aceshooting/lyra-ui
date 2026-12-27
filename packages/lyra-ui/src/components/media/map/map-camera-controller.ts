@@ -439,8 +439,7 @@ export class MapCameraController {
     if (this.session.map && !this.host.isConnected) return false;
     if (!this.session.lease.interrupt('external', true)) return false;
     this.clusterZoomToken += 1;
-    if (this.#deferUntilSettled(() => this.#executeFit(fit))) return true;
-    return this.#executeFit(fit);
+    return this.#runInOrder(() => this.#executeFit(fit));
   }
 
   #executeFit(fit: MapFitRequest): boolean {
@@ -458,24 +457,35 @@ export class MapCameraController {
     return this.#applyFit(map, fit, fit.animate && !prefersReducedMotion(this.host));
   }
 
-  /** Defer commands until pending center and zoom assignments reach the peer, or they would undo the
-   * newer command. */
-  #deferUntilSettled(run: () => void): boolean {
-    if (!this.updatePending) {
-      if (this.deferredWork.length === 0) return false;
-      // The assignments have reached the peer, but the queue still waits, for example for optional code
-      // of the same update. It runs now, so an older command cannot land on top of this one.
-      if (!this.session.updating) {
-        this.#runDeferred(this.deferredWork);
-        return false;
-      }
-    }
+  /** The queue that is running now. */
+  #running?: Array<() => void>;
+
+  /** Runs a command after all older ones. It waits until pending center and zoom assignments reach the
+   * peer, or they would undo the newer command. Returns the result of the command, true while it waits. */
+  #runInOrder(run: () => boolean): boolean {
+    let result = true;
     // A disconnect retires the queue, and a `center`/`zoom` assigned after the call is the newer
     // intent, exactly as for a command queued before construction.
     const epoch = this.deferredEpoch, revision = this.authoredRevision;
-    this.deferredWork.push(() => {
-      if (epoch === this.deferredEpoch && revision === this.authoredRevision) run();
-    });
+    const task = (): void => {
+      if (epoch === this.deferredEpoch && revision === this.authoredRevision) result = run();
+    };
+    if (!this.updatePending) {
+      // A listener of an older command called this one: the commands queued before it go first.
+      if (this.#running) {
+        this.#running.push(task);
+        return true;
+      }
+      if (this.deferredWork.length === 0) return run();
+      // The assignments have reached the peer, but the queue still waits, for example for optional code
+      // of the same update. It runs now, so an older command cannot land on top of this one.
+      if (!this.session.updating) {
+        this.deferredWork.push(task);
+        this.#runDeferred(this.deferredWork);
+        return result;
+      }
+    }
+    this.deferredWork.push(task);
     if (this.deferredWork.length === 1) {
       const batch = this.deferredWork;
       // A rejected update still drains, so the queue (and `cameraSessionReady()`) never wedges.
@@ -488,7 +498,12 @@ export class MapCameraController {
   #runDeferred(batch: Array<() => void>): void {
     if (this.deferredWork !== batch) return;
     this.deferredWork = [];
-    for (const task of batch) task();
+    this.#running = batch;
+    try {
+      for (const task of batch) task();
+    } finally {
+      this.#running = undefined;
+    }
   }
 
   runCommand(kind: MapCommandKind, options: LyraMapCameraOptions): boolean {
@@ -504,8 +519,7 @@ export class MapCameraController {
     if (this.session.map && !this.host.isConnected) return false;
     if (!this.session.lease.interrupt('external', true)) return false;
     this.clusterZoomToken += 1;
-    if (this.#deferUntilSettled(() => this.#executeCommand(kind, target))) return true;
-    return this.#executeCommand(kind, target);
+    return this.#runInOrder(() => this.#executeCommand(kind, target));
   }
 
   #executeCommand(kind: MapCommandKind, target: MapCameraTarget): boolean {

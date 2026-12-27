@@ -22,6 +22,7 @@ import { canonicalIdentityList } from '../retrieval-identity.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { type GraphSourceValue, type GraphSourceRecord, graphSourceField, graphSourceRows } from './graph-source-rows.js';
 import type { GraphHost, GraphMessages, GraphSource } from './graph-host.js';
+import { isSourceRecordKey } from './graph-source-navigator.js';
 import type {
   GraphSourceBridgeState,
   GraphSourceCompositionProfile,
@@ -328,7 +329,7 @@ export class GraphSourceRuntime {
   }
 
   async revealSourceRecord(key: string, focus: boolean): Promise<boolean> {
-    if (!this.sourceMode || typeof key !== 'string' || key.length > 65_536 || !/^(node|edge):.+/s.test(key)) return false;
+    if (!this.sourceMode || !isSourceRecordKey(key)) return false;
     this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: key.startsWith('node:') ? 'nodes' : 'edges' });
     const current = this.bridge.sourceAuthority();
     await this.#sourcePagePromise;

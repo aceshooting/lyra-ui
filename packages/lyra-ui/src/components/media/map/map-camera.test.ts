@@ -653,6 +653,28 @@ describe('map camera', () => {
       expect(engine.commandCalls).to.have.length(2);
       expect(engine.center, 'the last command wins').to.deep.equal({ lng: 3, lat: 3 });
     });
+
+    it('runs a command from a listener of a waiting command after the newer one', async () => {
+      const { el, engine } = await liveScriptedMap();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      (el as unknown as { session: { trackUiLoad(load: Promise<unknown>): void } }).session.trackUiLoad(held);
+      el.center = [50, 51];
+      expect(el.jumpTo({ center: [1, 1] })).to.equal(true);
+      await waitUntil(() => engine.setCenterCalls.length === 1, 'the assigned center reached the engine');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const visited: unknown[] = [];
+      el.addEventListener('lr-map-view-change', (event) => {
+        visited.push((event as CustomEvent<{ center: unknown }>).detail.center);
+        if (visited.length === 1) expect(el.jumpTo({ center: [3, 3] })).to.equal(true);
+      });
+      expect(el.jumpTo({ center: [2, 2] })).to.equal(true);
+      release();
+      await el.updateComplete;
+      await waitUntil(() => visited.length >= 3, 'every command ran');
+      expect(visited).to.deep.equal([[1, 1], [2, 2], [3, 3]]);
+      expect(engine.center).to.deep.equal({ lng: 3, lat: 3 });
+    });
   });
 
   describe('fitBounds ordering', () => {

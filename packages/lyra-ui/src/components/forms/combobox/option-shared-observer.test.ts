@@ -44,12 +44,13 @@ for (const kind of ['select', 'combobox'] as const) {
       expect(await observersFor(kind, 120)).to.equal(await observersFor(kind, 3));
     });
 
-    it('render none of the anatomy that the field never shows', async () => {
-      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 20));
+    it('render the same tree as an option outside a field, as the server does', async () => {
+      const tree = (option: Element): string => option.shadowRoot!.innerHTML.replace(/<!--.*?-->/g, '');
+      const alone = await fixture<LyraOption>(html`<lr-option value="v0">Option 0</lr-option>`);
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 1));
       await settle(field);
-      for (const option of field.querySelectorAll('lr-option')) {
-        expect(option.shadowRoot!.querySelectorAll('*').length).to.equal(1);
-      }
+      await alone.updateComplete;
+      expect(tree(field.querySelector('lr-option')!)).to.equal(tree(alone));
     });
 
     it('follow text, availability and removal through the shared observer', async () => {
@@ -76,7 +77,7 @@ for (const kind of ['select', 'combobox'] as const) {
       await waitUntil(() => rows(field)[0] === 'Still followed', 'the others stay observed');
     });
 
-    it('complete themselves when they receive an element', async () => {
+    it('follow the elements they receive', async () => {
       const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
       await settle(field);
       field.open = true;
@@ -89,10 +90,26 @@ for (const kind of ['select', 'combobox'] as const) {
         return span;
       }));
       expect(option.label, 'hidden text is no label, also in the same task').to.equal('Shown');
-      await waitUntil(() => option.shadowRoot!.querySelector('[part~="base"]') !== null, 'the anatomy');
       await waitUntil(() => rows(field)[0] === 'Shown', 'the row');
       option.querySelector('span')!.textContent = 'Changed';
       await waitUntil(() => rows(field)[0] === 'Changed', 'nested text stays observed');
+    });
+
+    it('show an adornment that arrives together with a metadata write, also when they leave the field', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 2));
+      const box = await fixture<HTMLDivElement>(html`<div></div>`);
+      await settle(field);
+      for (const option of [...field.querySelectorAll<LyraOption>('lr-option')]) {
+        const badge = document.createElement('span');
+        badge.slot = 'start';
+        badge.textContent = 'Badge';
+        if (option.value === 'v1') box.append(option);
+        option.append(badge);
+        option.title = 'New title';
+        const start = option.shadowRoot!.querySelector<HTMLElement>('[part~="start"]')!;
+        await waitUntil(() => !start.hidden, `the adornment of ${option.value}`);
+        expect(badge.assignedSlot).to.not.equal(null);
+      }
     });
 
     it('render their anatomy outside the field and are followed in the next one', async () => {
