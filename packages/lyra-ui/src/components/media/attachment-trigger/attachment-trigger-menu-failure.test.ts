@@ -16,6 +16,8 @@ it('keeps a working trigger, says that the menu failed to load, and opens it wit
   const notice = (): string | undefined => el.shadowRoot!.querySelector('[part="error"]')?.textContent ?? undefined;
   await captureConsoleWarnings(async () => {
     trigger().click();
+    // The menu asks for both elements and answers once both are settled.
+    await import('../../lr-menu-item.js');
     await waitUntil(() => notice() !== undefined, 'the failure is shown');
     await waitUntil(() => sinkTexts('assertive').length === 1, 'the failure is announced');
     expect(el.shadowRoot!.querySelector('lr-dropdown') === null, 'the working trigger stays').to.equal(true);
@@ -30,6 +32,7 @@ it('keeps a working trigger, says that the menu failed to load, and opens it wit
   });
   trigger().focus();
   trigger().click();
+  await import('../../lr-dropdown.js');
   await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-dropdown')?.open === true, 'the menu opens');
   await el.updateComplete;
   expect(notice()).to.equal(undefined);

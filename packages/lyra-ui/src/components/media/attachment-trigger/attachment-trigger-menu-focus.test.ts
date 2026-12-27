@@ -2,8 +2,10 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-attachment-trigger.js';
 import type { LyraAttachmentTrigger } from './attachment-trigger.class.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 
-it('leaves the focus in the field the user moved to while the menu was loading', async () => {
+it('leaves the focus in the field the user moved to while the menu was loading', async function () {
+  oncePerPage(this);
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   defineLazyChildren('attachment-trigger', {
@@ -22,6 +24,7 @@ it('leaves the focus in the field the user moved to while the menu was loading',
   let taken = 0;
   el.addEventListener('focusin', () => { taken += 1; });
   release();
+  await Promise.all([import('../../lr-dropdown.js'), import('../../lr-menu-item.js')]);
   await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-dropdown')?.open === true, 'the menu opens');
   await el.updateComplete;
   expect(taken).to.equal(0);
