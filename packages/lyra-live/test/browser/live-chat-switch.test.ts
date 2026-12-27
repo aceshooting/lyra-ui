@@ -200,7 +200,7 @@ describe('lr-live-chat switching', () => {
     press('tool-0');
     press('tool-0');
     press('tool-1');
-    await settle(3);
+    await waitUntil(() => runs.length >= 2, 'both distinct tools have started', { timeout: 5000 });
     expect(runs).to.deep.equal([{ city: 'Byblos' }, { city: 'Tyre' }]);
     hold.open();
     await waitFor(element, '[part~="data"]');

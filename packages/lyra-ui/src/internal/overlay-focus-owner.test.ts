@@ -1,4 +1,5 @@
-import { aTimeout, expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../test/frames.js';
 import { cancelDeferredFocusReturn, recordOpenerSurroundings, scheduleDeferredFocusReturn } from './deferred-focus-return.js';
 import { acquireOverlayRoutingSuspension, activateOverlayStack, type OverlayStackHandle } from './overlay-stack.js';
 import '../components/lr-tooltip.js';
@@ -6,10 +7,6 @@ import '../components/lr-tooltip.js';
 const handles: OverlayStackHandle[] = [];
 const focused = (): string => document.activeElement?.id || document.activeElement!.localName;
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
-const twoFrames = async (): Promise<void> => {
-  for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  await aTimeout(20);
-};
 
 /** A trigger, the control after it, and the panel it opens. */
 const popup = (id: string, autofocus = true) => html`<button id="${id}-trigger">Open</button><button id="${id}-next">Next</button>
