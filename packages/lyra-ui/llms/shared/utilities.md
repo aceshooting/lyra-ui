@@ -509,9 +509,12 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   elsewhere, such as a field the user moved to while a hover panel was open, stays put.
   `auxiliaryRoots` resolves additional component-owned roots to include in a modal's interactive
   allowance and focus traversal; initial focus still targets the primary panel.
+  `preferredInitialFocus(markAvailable)` returns the element that gets the first focus. Call
+  `markAvailable(target)` with the element you return when you have just found it focusable; the
+  manager then does not check that again.
   Exact records are `OverlayActivationOptions { host: HTMLElement; panel: () => HTMLElement |
 null; modalRoot?: (() => HTMLElement | null) | undefined; auxiliaryRoots?: (() => readonly HTMLElement[]) | undefined; onEscape: () => void; onBackdrop?: (() => void) | undefined;
-preferredInitialFocus?: (() => HTMLElement | null) | undefined; beforeInitialFocus?: (() => boolean) | undefined;
+preferredInitialFocus?: ((markAvailable: (target: HTMLElement) => void) => HTMLElement | null) | undefined; beforeInitialFocus?: (() => boolean) | undefined;
 restoreFocusTo?: OverlayRestoreFocusTarget | undefined; modal?: boolean | undefined; trapFocus?: boolean | undefined; onTab?: (() =>
 void) | undefined; suspendWhenUnrendered?: boolean | undefined; lockScroll?: boolean | undefined; scrollbarWidth?: number | undefined; deferredReturn?: (() =>
 DeferredFocusReturnPass | undefined) | undefined }`, `OverlayDeactivateOptions {
