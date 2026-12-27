@@ -786,6 +786,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       if (base && !this.textSelectionCleanup) this.bindTextSelection(base);
       if (this.#documentSource && (!moved || this.#pendingTransport !== undefined)) {
         this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
+      } else if (this.page > 1 && this.loadState.kind === 'ready' && !this.#viewportWasHidden) {
+        // The browser scrolls a moved list back to its top.
+        this.#handleViewportReveal();
       }
     }
   }

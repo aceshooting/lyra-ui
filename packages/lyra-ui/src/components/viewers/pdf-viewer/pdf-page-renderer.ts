@@ -6,6 +6,7 @@ import { isPdfRenderCancellation } from '../../../internal/resource-loader.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { boundedPdfTextLayerSource } from './pdf-text-layer-source.js';
 import type { PdfDocumentApi, PdfJsApi, PdfPageApi, PdfViewportApi } from './pdf-loader.js';
+import { PdfPageRefs } from './pdf-page-refs.js';
 
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 4;
@@ -113,10 +114,8 @@ export class PdfPageRenderer {
   #fitViewport?: HTMLElement | null;
   fittedZoom?: number;
   readonly #tasks = new Map<number, { cancel(): void }>();
-  readonly #pageCanvasRefs = new Map<number, (canvas: Element | undefined) => void>();
   private readonly versions = new Map<number, number>();
   #generation = 0;
-  readonly #textRefs = new Map<number, (element: Element | undefined) => void>();
   readonly #textLayers = new Map<number, { cancel(): void }>();
   private readonly fallbacks = new Map<number, HTMLElement>();
   /** Page numbers whose current-document failure has already been announced. */
@@ -515,7 +514,12 @@ export class PdfPageRenderer {
     version: number,
   ): Promise<void> {
     const container = this.pages.layers.get(pageNumber);
-    if (!container || !page.streamTextContent || this.pages.loadState.kind !== 'ready') return;
+    if (!container || this.pages.loadState.kind !== 'ready') return;
+    if (!page.streamTextContent) {
+      // A scanned page has no text to wait for, but its highlights still wait for this.
+      this.layers.textLayerReady(pageNumber);
+      return;
+    }
     const doc = this.pages.loadState.doc;
     const pdfjsLib = await this.hooks.loadLibrary();
     if (
@@ -566,58 +570,54 @@ export class PdfPageRenderer {
     }
   }
 
+  readonly #pageCanvasRefs = new PdfPageRefs(
+    (pageNumber, element) => {
+      this.pages.canvases.set(pageNumber, element as HTMLCanvasElement);
+      void this.renderPage(pageNumber, element as HTMLCanvasElement);
+    },
+    (pageNumber) => {
+      // Global render generations make deletion itself an invalidation: a later remount can
+      // never reuse an old call's token, so this per-page map need not retain every seen page.
+      this.versions.delete(pageNumber);
+      const canvas = this.pages.canvases.get(pageNumber);
+      this.pages.canvases.delete(pageNumber);
+      this.hooks.cancelDrawing(pageNumber);
+      this.fallbacks.delete(pageNumber);
+      this.#tasks.get(pageNumber)?.cancel();
+      this.#tasks.delete(pageNumber);
+      this.#renderedCanvasPages.delete(pageNumber);
+      this.#evictedPages.delete(pageNumber);
+      if (canvas) {
+        this.#renderedPages.delete(canvas);
+        releaseCanvasBackingStore(canvas);
+      }
+      this.layers.releaseHighlights(pageNumber);
+      // A moved viewer has its page back by then, and keeps the controls the reader is using.
+      queueMicrotask(() => {
+        if (!this.pages.canvases.has(pageNumber)) this.hooks.releaseAnnotations(pageNumber);
+      });
+    },
+  );
+
   pageCanvasRef(pageNumber: number): (element: Element | undefined) => void {
-    let callback = this.#pageCanvasRefs.get(pageNumber);
-    if (!callback) {
-      callback = (element: Element | undefined): void => {
-        if (!element) {
-          // Global render generations make deletion itself an invalidation: a later remount can
-          // never reuse an old call's token, so this per-page map need not retain every seen page.
-          this.versions.delete(pageNumber);
-          const canvas = this.pages.canvases.get(pageNumber);
-          this.pages.canvases.delete(pageNumber);
-          this.hooks.cancelDrawing(pageNumber);
-          this.fallbacks.delete(pageNumber);
-          this.#tasks.get(pageNumber)?.cancel();
-          this.#tasks.delete(pageNumber);
-          this.#renderedCanvasPages.delete(pageNumber);
-          this.#evictedPages.delete(pageNumber);
-          if (canvas) {
-            this.#renderedPages.delete(canvas);
-            releaseCanvasBackingStore(canvas);
-          }
-          this.layers.releaseHighlights(pageNumber);
-          this.hooks.releaseAnnotations(pageNumber);
-          // After a release the page may already have a newer callback, which must stay.
-          if (this.#pageCanvasRefs.get(pageNumber) === callback) this.#pageCanvasRefs.delete(pageNumber);
-          return;
-        }
-        this.pages.canvases.set(pageNumber, element as HTMLCanvasElement);
-        void this.renderPage(pageNumber, element as HTMLCanvasElement);
-      };
-      this.#pageCanvasRefs.set(pageNumber, callback);
-    }
-    return callback;
+    return this.#pageCanvasRefs.for(pageNumber);
   }
 
+  readonly #textRefs = new PdfPageRefs(
+    (pageNumber, element) => {
+      this.pages.layers.set(pageNumber, element as HTMLElement);
+    },
+    (pageNumber) => {
+      this.pages.layers.delete(pageNumber);
+      this.layers.invalidateTextLayer(pageNumber);
+      this.#textLayers.get(pageNumber)?.cancel();
+      this.#textLayers.delete(pageNumber);
+      this.pages.ready.delete(pageNumber);
+      this.layers.releaseHighlights(pageNumber);
+    },
+  );
+
   textLayerContainerRef(pageNumber: number): (element: Element | undefined) => void {
-    let callback = this.#textRefs.get(pageNumber);
-    if (!callback) {
-      callback = (element: Element | undefined): void => {
-        if (!element) {
-          this.pages.layers.delete(pageNumber);
-          this.layers.invalidateTextLayer(pageNumber);
-          this.#textLayers.get(pageNumber)?.cancel();
-          this.#textLayers.delete(pageNumber);
-          this.pages.ready.delete(pageNumber);
-          this.layers.releaseHighlights(pageNumber);
-          if (this.#textRefs.get(pageNumber) === callback) this.#textRefs.delete(pageNumber);
-          return;
-        }
-        this.pages.layers.set(pageNumber, element as HTMLElement);
-      };
-      this.#textRefs.set(pageNumber, callback);
-    }
-    return callback;
+    return this.#textRefs.for(pageNumber);
   }
 }

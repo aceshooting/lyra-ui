@@ -26,6 +26,7 @@ import type { PdfDocumentApi, PdfPageApi, PdfViewportApi } from './pdf-loader.js
 import type { PdfPages } from './pdf-page-renderer.js';
 import type { PdfPageText } from './pdf-page-text.js';
 import type { PdfSearch, PdfSearchMatch } from './pdf-search.js';
+import { PdfPageRefs } from './pdf-page-refs.js';
 
 type PdfSearchModules = {
   readonly text: typeof import('./pdf-page-text.js');
@@ -122,7 +123,6 @@ export class PdfSearchBridge {
   #anchorGeneration = 0;
   #searchGeneration = 0;
   readonly #layers = new Map<number, LyraHighlightLayer>();
-  readonly #layerRefs = new Map<number, (element: Element | undefined) => void>();
 
   constructor(
     private readonly host: PdfSearchBridgeHost,
@@ -337,37 +337,34 @@ export class PdfSearchBridge {
     return this.#search?.hitTest(pageNumber, canvas, event);
   }
 
+  readonly #layerRefs = new PdfPageRefs(
+    (pageNumber, element) => {
+      const layer = element as LyraHighlightLayer;
+      this.#layers.set(pageNumber, layer);
+      this.onHighlightLayerMounted();
+      if (this.#search) {
+        this.#search.highlightLayerRef(pageNumber)(element);
+        return;
+      }
+      layer.items = [];
+      layer.activeHighlightId = this.host.activeHighlightId;
+      const canvas = this.pages.canvases.get(pageNumber);
+      if (canvas?.style.width) {
+        layer.style.width = canvas.style.width;
+        layer.style.height = canvas.style.height;
+      }
+      if (this.host.highlights.length > 0) {
+        trackLazyChildLoad(this.host, this.#ensureLoaded());
+      }
+    },
+    (pageNumber) => {
+      this.#layers.delete(pageNumber);
+      this.#search?.highlightLayerRef(pageNumber)(undefined);
+    },
+  );
+
   highlightLayerRef(pageNumber: number): (element: Element | undefined) => void {
-    let callback = this.#layerRefs.get(pageNumber);
-    if (!callback) {
-      callback = (element) => {
-        if (!element) {
-          this.#layers.delete(pageNumber);
-          if (this.#layerRefs.get(pageNumber) === callback) this.#layerRefs.delete(pageNumber);
-          this.#search?.highlightLayerRef(pageNumber)(undefined);
-          return;
-        }
-        const layer = element as LyraHighlightLayer;
-        this.#layers.set(pageNumber, layer);
-        this.onHighlightLayerMounted();
-        if (this.#search) {
-          this.#search.highlightLayerRef(pageNumber)(element);
-          return;
-        }
-        layer.items = [];
-        layer.activeHighlightId = this.host.activeHighlightId;
-        const canvas = this.pages.canvases.get(pageNumber);
-        if (canvas?.style.width) {
-          layer.style.width = canvas.style.width;
-          layer.style.height = canvas.style.height;
-        }
-        if (this.host.highlights.length > 0) {
-          trackLazyChildLoad(this.host, this.#ensureLoaded());
-        }
-      };
-      this.#layerRefs.set(pageNumber, callback);
-    }
-    return callback;
+    return this.#layerRefs.for(pageNumber);
   }
 }
 
@@ -727,7 +724,7 @@ export class PdfAnnotationsBridge {
       this.#controller.disconnect();
       return;
     }
-    this.#signatureRequest = undefined;
+    this.signatureRequest = undefined;
     this.#signatureDrawn = false;
   }
 

@@ -349,7 +349,8 @@ export class PdfAnnotationsController implements ReactiveController {
   disconnect(): void {
     // An in-progress stroke cannot survive losing its pointer capture and listeners.
     this.drawingController?.reset();
-    this.#signatureRequest = undefined;
+    // Through the setter, which renders: a viewer that is only moved keeps its dialog element.
+    this.signatureRequest = undefined;
     this.#signatureDrawn = false;
     cancelDeferredFocusReturn(this.host);
   }

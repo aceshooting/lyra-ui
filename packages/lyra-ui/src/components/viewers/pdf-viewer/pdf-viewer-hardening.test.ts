@@ -5,7 +5,7 @@ import type { LyraPdfAnnotation, LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
-import { twoFrames } from '../../../../test/frames.js';
+import { nextFrame, twoFrames } from '../../../../test/frames.js';
 
 const PAGE_TEXTS = ['alpha beta alpha', 'gamma alpha delta'];
 
@@ -610,5 +610,92 @@ describe('lr-pdf-viewer hardening', () => {
     await twoFrames();
     expect(drawn).to.be.within(1, 20);
     expect(internals(el).pageCanvases.size).to.equal(2);
+  });
+
+  describe('moved within the document', () => {
+    /** Pages and form fields arrive a frame late, as from a worker. */
+    async function movable(template: ReturnType<typeof html>, options: DocOptions & { text?: boolean } = {}) {
+      const from = await fixture<HTMLElement>(html`<div>${template}</div>`);
+      const to = await fixture<HTMLElement>(html`<div></div>`);
+      const el = from.firstElementChild as LyraPdfViewer;
+      const calls = { page: 0, render: 0, cancel: 0 };
+      const doc = fakeDocument(options);
+      install(el, [{
+        ...doc,
+        getPage: async (number: number) => {
+          calls.page++;
+          await nextFrame();
+          const { streamTextContent, ...page } = doc.page(number);
+          return {
+            ...page,
+            ...(options.text === false ? {} : { streamTextContent }),
+            render: () => { calls.render++; return { promise: Promise.resolve(), cancel: () => { calls.cancel++; } }; },
+          };
+        },
+      }]);
+      el.data = new ArrayBuffer(8);
+      await waitUntil(() => internals(el).pageCanvases.size > 0 && calls.render >= internals(el).pageCanvases.size, 'pages drawn');
+      return {
+        el, calls,
+        async move() {
+          Object.assign(calls, { page: 0, render: 0, cancel: 0 });
+          to.append(el);
+          await waitUntil(() => calls.render >= internals(el).pageCanvases.size, 'pages drawn again');
+          for (let frame = 0; frame < 6; frame++) await nextFrame();
+        },
+      };
+    }
+
+    it('draws each page once and keeps its form fields', async () => {
+      const widgets = async () => {
+        await nextFrame();
+        return [{ annotationType: 20, fieldType: 'Tx', fieldName: 'name', fieldValue: '', rect: [10, 260, 110, 280] }];
+      };
+      const { el, calls, move } = await movable(html`<lr-pdf-viewer forms annotate .annotations=${sample}></lr-pdf-viewer>`, { widgets });
+      const field = () => rows(el).querySelector('[part~="form-field-text"]');
+      await waitUntil(field, 'form field');
+      const before = field();
+      await move();
+      expect(calls).to.deep.equal({ page: 2, render: 2, cancel: 0 });
+      expect(field() === before, 'the same field').to.equal(true);
+      el.strings = { pdfViewerPageHighlights: 'Marks' };
+      await el.updateComplete;
+      await twoFrames();
+      expect(calls.render, 'after an unrelated update').to.equal(2);
+    });
+
+    it('closes its signature dialog', async () => {
+      const { el, move } = await movable(html`<lr-pdf-viewer annotate></lr-pdf-viewer>`);
+      internals(el).openSignatureDialog(1, [10, 10, 100, 50], undefined);
+      await waitUntil(() => (el.shadowRoot!.querySelector('lr-dialog') as { open?: boolean } | null)?.open === true, 'dialog open');
+      await move();
+      expect(el.shadowRoot!.querySelector('lr-dialog') === null).to.equal(true);
+    });
+
+    it('keeps the highlights of a scanned page', async () => {
+      const highlights = [
+        { id: 'page', anchor: { kind: 'page', page: 1 } },
+        { id: 'region', anchor: { kind: 'region', page: 1, rect: { x: 10, y: 10, width: 20, height: 20 } } },
+      ];
+      const { el, move } = await movable(html`<lr-pdf-viewer .highlights=${highlights}></lr-pdf-viewer>`, { text: false });
+      const items = () => rows(el).querySelector('lr-highlight-layer')!.items.length;
+      await waitUntil(() => items() === 2, 'highlights shown');
+      await move();
+      expect(items()).to.equal(2);
+    });
+
+    it('keeps its page and reports no page change', async () => {
+      const { el, move } = await movable(html`<lr-pdf-viewer style="width: 500px; height: 350px"></lr-pdf-viewer>`, { pages: ['1', '2', '3', '4', '5'] });
+      expect(await el.goToPage(3)).to.equal(true);
+      for (let frame = 0; frame < 12; frame++) await nextFrame();
+      const changes: number[] = [];
+      el.addEventListener('lr-page-change', (event) => changes.push(event.detail.page));
+      await move();
+      expect(el.page).to.equal(3);
+      expect(changes).to.deep.equal([]);
+      const scroller = rows(el).querySelector('[part="base"]')!.getBoundingClientRect();
+      const page = internals(el).pageCanvases.get(3)!.getBoundingClientRect();
+      expect(page.top < scroller.bottom && page.bottom > scroller.top, 'page 3 is in view').to.equal(true);
+    });
   });
 });

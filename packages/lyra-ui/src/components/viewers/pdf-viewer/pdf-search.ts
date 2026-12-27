@@ -13,6 +13,7 @@ import { wrapTextRangeInMarks, unwrapTextMark, type TextMarkPaintBudget } from '
 import type { PdfDocumentApi } from './pdf-loader.js';
 import type { PdfPageText, PdfPageTextIndex } from './pdf-page-text.js';
 import { virtualListScrollContainer, type PdfPages } from './pdf-page-renderer.js';
+import { PdfPageRefs } from './pdf-page-refs.js';
 
 const MAX_PAINTED_SEARCH_MATCHES = 200;
 const MAX_PAINTED_SEARCH_MARKS = 200;
@@ -59,7 +60,6 @@ export class PdfSearch {
 
   readonly highlights = new Map<number, HighlightLayerItem[]>();
   readonly #layers = new Map<number, LyraHighlightLayer>();
-  readonly #layerRefs = new Map<number, (element: Element | undefined) => void>();
   #generation = 0;
   private anchorGeneration = 0;
 
@@ -724,28 +724,25 @@ export class PdfSearch {
     return undefined;
   }
 
+  readonly #layerRefs = new PdfPageRefs(
+    (pageNumber, element) => {
+      const layer = element as LyraHighlightLayer;
+      this.#layers.set(pageNumber, layer);
+      layer.items = this.highlights.get(pageNumber) ?? [];
+      layer.activeHighlightId = this.host.activeHighlightId;
+      const canvas = this.pages.canvases.get(pageNumber);
+      if (canvas?.style.width) {
+        layer.style.width = canvas.style.width;
+        layer.style.height = canvas.style.height;
+      }
+    },
+    (pageNumber) => {
+      this.#layers.delete(pageNumber);
+      this.highlights.delete(pageNumber);
+    },
+  );
+
   highlightLayerRef(pageNumber: number): (element: Element | undefined) => void {
-    let callback = this.#layerRefs.get(pageNumber);
-    if (!callback) {
-      callback = (element) => {
-        if (!element) {
-          this.#layers.delete(pageNumber);
-          this.highlights.delete(pageNumber);
-          if (this.#layerRefs.get(pageNumber) === callback) this.#layerRefs.delete(pageNumber);
-          return;
-        }
-        const layer = element as LyraHighlightLayer;
-        this.#layers.set(pageNumber, layer);
-        layer.items = this.highlights.get(pageNumber) ?? [];
-        layer.activeHighlightId = this.host.activeHighlightId;
-        const canvas = this.pages.canvases.get(pageNumber);
-        if (canvas?.style.width) {
-          layer.style.width = canvas.style.width;
-          layer.style.height = canvas.style.height;
-        }
-      };
-      this.#layerRefs.set(pageNumber, callback);
-    }
-    return callback;
+    return this.#layerRefs.for(pageNumber);
   }
 }
