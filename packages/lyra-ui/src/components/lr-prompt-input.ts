@@ -29,6 +29,7 @@ defineLazyChildren('prompt-input', {
   'voice-picker': () => import('./lr-voice-picker.js'),
   'source-picker': () => import('./lr-source-picker.js'),
   'prompt-queue': () => import('./lr-prompt-queue.js'),
-  'mention-popover': () => import('./lr-mention-popover.js'),
+  // Discard the module namespace so bundlers drop unused mention-trigger helpers.
+  'mention-popover': () => import('./lr-mention-popover.js').then(() => {}),
 });
 defineElement('prompt-input', LyraPromptInput);

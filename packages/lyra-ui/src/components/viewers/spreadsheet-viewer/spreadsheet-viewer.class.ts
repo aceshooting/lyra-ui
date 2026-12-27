@@ -560,9 +560,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const maxXmlNodes = this.limits.rows > 10_000
       ? Math.min(4_000_000, this.limits.rows * 40)
       : undefined;
-    const [{ assertXlsxArchiveWithinLimits, requiresSheetJsZipReader }, { readableSpreadsheetSource }] = await Promise.all([
-      import('./xlsx-resource-guard.js'), import('./spreadsheet-text-guard.js'),
-    ]);
+    const { assertXlsxArchiveWithinLimits, readableSpreadsheetSource, requiresSheetJsZipReader } =
+      await import('./xlsx-resource-guard.js');
     if (this.transport.isStale(token)) return;
     const source = readableSpreadsheetSource(received);
     await assertXlsxArchiveWithinLimits(source, undefined, maxUncompressedBytes, {

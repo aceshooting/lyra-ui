@@ -13,6 +13,8 @@ import {
   isTextBehindMarkup,
 } from './spreadsheet-text-guard.js';
 
+export { readableSpreadsheetSource } from './spreadsheet-text-guard.js';
+
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
 const DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const DEFAULT_MAX_XLSX_XML_NODES = 1_000_000;

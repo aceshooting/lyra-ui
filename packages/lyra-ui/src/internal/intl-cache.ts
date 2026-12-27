@@ -8,8 +8,9 @@
  *
  * The lean cache core (`intl-cache-core.ts`) and option-bag inspector (`intl-cache-options.ts`)
  * are split out so callers that only need `resolveIntlLocale`, `getPlainNumberFormat`,
- * `getPlainDateTimeFormat`, `getMessageNumberFormat`, or `getDefaultPluralRules` tree-shake the
- * full option vocabularies and unused formatter families cleanly.
+ * `getPlainDateTimeFormat`, `getPlainListFormat`, `getMessageNumberFormat`, or
+ * `getDefaultPluralRules` tree-shake the full option vocabularies and unused formatter families
+ * cleanly.
  */
 import {
   createFormatterCache,
