@@ -1066,3 +1066,22 @@ describe('roving stop, focus continuity and source states', () => {
     }
   });
 });
+
+it('brings its last row into view on End when the rows of a long list differ in height', async () => {
+  const many = Array.from({ length: 500 }, (_, index): LyraNeighborRow => ({
+    node: { id: String(index), label: `Node ${index} `.repeat(index % 3 ? 40 : 1) }, relation: 'knows', direction: 'out',
+  }));
+  const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list style="inline-size:240px" .virtualizeAt=${0} .rows=${many}></lr-neighbor-list>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  const row = (index: number): HTMLElement | null => list.shadowRoot!.querySelector(`button[data-row="${index}"]`);
+  await waitUntil(() => row(0), 'the first row');
+  await focusByKeyboard(row(0)!);
+  await sendKeys({ press: 'End' });
+  const view = list.shadowRoot!.querySelector('[part="base"]')!;
+  await waitUntil(() => {
+    const box = row(499)?.getBoundingClientRect();
+    const port = view.getBoundingClientRect();
+    return box && box.bottom > port.top + 1 && box.top < port.bottom - 1;
+  }, 'the last row is in view');
+  expect(list.shadowRoot!.activeElement === row(499)).to.equal(true);
+});

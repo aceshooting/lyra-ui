@@ -1392,7 +1392,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #onUserScrollIntent = (event: Event): void => {
-    if (event.type === 'keydown' && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
+    // A key that a row handled itself, for example to move the focus, scrolls nothing.
+    if (event.type === 'keydown' && (event.defaultPrevented || !SCROLL_KEYS.has((event as KeyboardEvent).key))) return;
     this.#waitForSmoothScroll();
     const held = holdsActiveItem(this);
     this.#endJump();
