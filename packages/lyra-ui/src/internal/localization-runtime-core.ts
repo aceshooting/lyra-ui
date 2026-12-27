@@ -1,4 +1,5 @@
 import { browserRegistry, sharedBrowserRegistry } from './browser-registry.js';
+import { MAX_CACHEABLE_LOCALE_LENGTH, cacheBounded, getBounded } from './bounded-cache.js';
 import { canonicalizeLocaleTag } from './locale-tag.js';
 import { domParentElement, flattenedParentElement, ownerView } from './composed-tree.js';
 import { attributeOf, isConnectedOf, ownerDocumentOf } from './safe-dom-read.js';
@@ -76,8 +77,6 @@ export const MAX_LOCALE_CANDIDATES = 64;
 export const MAX_LOCALE_PARENT_DEPTH = 32;
 const MAX_LOCALE_SUBTAGS = 32;
 const MAX_LOCALE_TAG_LENGTH = 255;
-const MAX_LOCALE_CACHE_ENTRIES = 256;
-export const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 const LEGACY_LOCALE_PATTERN = /^[a-z0-9]{1,32}(?:-[a-z0-9]{1,32})*$/;
 
 const registryKey = /* @__PURE__ */ Symbol.for('@aceshooting/lyra-ui.locale-registry.v1');
@@ -190,27 +189,6 @@ const EMPTY_LOCALE_IDENTITY: LocaleIdentity = /* @__PURE__ */ Object.freeze({
   storable: false,
 });
 export const ENGLISH_ONLY_CANDIDATES: readonly string[] = /* @__PURE__ */ Object.freeze(['en']);
-
-/** Reads a bounded LRU cache entry and refreshes recency at capacity without churn below it. */
-export function getBounded<K, V>(cache: Map<K, V>, key: K): V | undefined {
-  const value = cache.get(key);
-  if (value !== undefined && cache.size >= MAX_LOCALE_CACHE_ENTRIES) {
-    cache.delete(key);
-    cache.set(key, value);
-  }
-  return value;
-}
-
-/** Stores a bounded LRU cache entry, evicting only the single oldest key when at capacity. */
-export function cacheBounded<K, V>(cache: Map<K, V>, key: K, value: V): void {
-  if (cache.has(key)) {
-    cache.delete(key);
-  } else if (cache.size >= MAX_LOCALE_CACHE_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  cache.set(key, value);
-}
 
 function subtagCountWithinBounds(tag: string): boolean {
   return tag.length <= MAX_LOCALE_TAG_LENGTH && tag.split('-').length <= MAX_LOCALE_SUBTAGS;

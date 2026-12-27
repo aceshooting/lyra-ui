@@ -1,9 +1,5 @@
+import { MAX_CACHEABLE_LOCALE_LENGTH, cacheBounded, getBounded } from './bounded-cache.js';
 import { canonicalizeLocaleTag } from './locale-tag.js';
-
-/** Maximum entries kept per cached Intl formatter kind and resolved-locale table. */
-const MAX_ENTRIES_PER_KIND = 256;
-/** Longer author input still resolves, but is not retained as a cache key. */
-const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 
 /** Whether a canonical locale is short enough to keep as (part of) a cache key. */
 export function isCacheableLocale(locale: string): boolean {
@@ -36,14 +32,8 @@ const resolvedLocaleCache = /* @__PURE__ */ new Map<string, string>();
  */
 export function resolveIntlLocale(locale: string | undefined): string {
   const raw = locale?.trim() ?? '';
-  const cached = resolvedLocaleCache.get(raw);
-  if (cached !== undefined) {
-    if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) {
-      resolvedLocaleCache.delete(raw);
-      resolvedLocaleCache.set(raw, cached);
-    }
-    return cached;
-  }
+  const cached = getBounded(resolvedLocaleCache, raw);
+  if (cached !== undefined) return cached;
 
   const normalized = raw.replaceAll('_', '-');
   let resolved = 'en';
@@ -56,12 +46,7 @@ export function resolveIntlLocale(locale: string | undefined): string {
     }
   }
 
-  if (!isCacheableLocale(raw)) return resolved;
-  if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) {
-    const oldest = resolvedLocaleCache.keys().next().value;
-    if (oldest !== undefined) resolvedLocaleCache.delete(oldest);
-  }
-  resolvedLocaleCache.set(raw, resolved);
+  if (isCacheableLocale(raw)) cacheBounded(resolvedLocaleCache, raw, resolved);
   return resolved;
 }
 
@@ -109,24 +94,16 @@ export function plainCacheKey(locale: string, options?: object): string {
 export function getCached<T>(cache: FormatterCache<T>, key: string, create: () => T): T {
   if (cache.lastKey === key) return cache.lastValue!;
   const { entries } = cache;
-  const existing = entries.get(key);
+  const existing = getBounded(entries, key);
   if (existing !== undefined) {
-    if (entries.size >= MAX_ENTRIES_PER_KIND) {
-      entries.delete(key);
-      entries.set(key, existing);
-    }
     cache.lastKey = key;
     cache.lastValue = existing;
     return existing;
   }
   // Every key starts with its locale; only an unusually long key is worth splitting to measure it.
   if (key.length > MAX_CACHEABLE_LOCALE_LENGTH && !isCacheableLocale(key.split('\u0000', 1)[0]!)) return create();
-  if (entries.size >= MAX_ENTRIES_PER_KIND) {
-    const oldest = entries.keys().next().value;
-    if (oldest !== undefined) entries.delete(oldest);
-  }
   const created = create();
-  entries.set(key, created);
+  cacheBounded(entries, key, created);
   cache.lastKey = key;
   cache.lastValue = created;
   return created;

@@ -1,3 +1,4 @@
+import { MAX_CACHEABLE_LOCALE_LENGTH, cacheBounded, getBounded } from './bounded-cache.js';
 import { warnLocaleFallback } from './dev-warning.js';
 import { DEV_DIAGNOSTICS } from './dev-mode-attribute-warning.js';
 import { getDefaultPluralRules, getMessageNumberFormat } from './intl-cache.js';
@@ -11,13 +12,10 @@ import type {
 import { requestContextUpdate } from './context-update.js';
 import {
   ENGLISH_ONLY_CANDIDATES,
-  MAX_CACHEABLE_LOCALE_LENGTH,
   MAX_LOCALE_CANDIDATES,
   MAX_LOCALE_PARENT_DEPTH,
-  cacheBounded,
   deliverLocaleListeners,
   ensureLocaleRegistry,
-  getBounded,
   inheritedLocale,
   invalidateLyraLocaleCache,
   isPrefixOf,

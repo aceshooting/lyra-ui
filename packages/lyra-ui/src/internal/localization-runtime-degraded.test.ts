@@ -5,8 +5,8 @@ import {
   resolveLyraStringWithLocale,
   setLyraLocale,
 } from './localization-runtime.js';
+import { cacheBounded } from './bounded-cache.js';
 import {
-  cacheBounded,
   inheritedLocale,
   liveHostLocaleSubscriptions,
   resolveActiveOrExplicitLocale,
