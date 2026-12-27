@@ -38,7 +38,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
-import { attributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, childNodesOf, localNameOf, matchesOf, querySelectorAllOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/layout.generated.js';
@@ -52,14 +52,14 @@ const isSlot = (node: Node): node is HTMLSlotElement => localNameOf(node as Elem
 /** The nodes that `node` shows: a wrapper's forwarding slot shows what is assigned to it. */
 function shownNodes(node: Node): readonly Node[] {
   const assigned = isSlot(node) ? node.assignedNodes() : [];
-  return assigned.length > 0 ? assigned : [...node.childNodes];
+  return assigned.length > 0 ? assigned : [...childNodesOf(node)];
 }
 
 /** The first heading that neither it nor a node around it, up to `nodes`, hides. */
 function exposedHeading(nodes: readonly Node[]): Element | undefined {
   for (const node of nodes) {
     if (!isElementNode(node)) continue;
-    const heading = node.matches(HEADING_SELECTOR) ? node : exposedHeading(shownNodes(node));
+    const heading = matchesOf(node, HEADING_SELECTOR) ? node : exposedHeading(shownNodes(node));
     if (heading && !isAccessibilitySubtreeExcluded(node)) return heading;
   }
   return undefined;
@@ -69,7 +69,7 @@ function exposedHeading(nodes: readonly Node[]): Element | undefined {
 function withForwardedNodes(nodes: readonly Node[]): Node[] {
   return nodes.flatMap((node) => {
     if (!isElementNode(node)) return [node];
-    const slots = [node, ...node.querySelectorAll('slot')].filter(isSlot);
+    const slots = [node, ...querySelectorAllOf(node, 'slot')!].filter(isSlot);
     return [node, ...slots.flatMap((slot) => withForwardedNodes(slot.assignedNodes()))];
   });
 }

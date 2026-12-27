@@ -111,7 +111,10 @@ describe('ancestor walks from inside a form whose controls are named after DOM p
       target.append(document.createElement('slot'));
       return host.labelForwardingSlots().length === 1;
     },
-    'lr-responsive-panel': (host, target) => !host.excludedWithinHeader(target, []),
+    'lr-responsive-panel': (host, target) => {
+      target.append(Object.assign(document.createElement('h2'), { textContent: 'Title' }));
+      return host.headerText([host.firstElementChild]).text === 'Title';
+    },
   };
   for (const [name, walk] of Object.entries(walks)) {
     it(`ends the walk of ${name}`, () => inShadowingForm((host, target) => {
@@ -212,6 +215,20 @@ describe('reads of a form whose controls are named after DOM properties', () => 
     overlay.deactivate();
     expect(button.inert).to.equal(false);
     form.remove();
+  });
+
+  it('names a responsive panel after the heading in such a form', async () => {
+    const panel = Object.assign(document.createElement('lr-responsive-panel'), { mode: 'overlay', open: true });
+    const { form } = formNaming('childNodes', 'matches', 'querySelectorAll');
+    form.slot = 'header';
+    form.append(Object.assign(document.createElement('h2'), { textContent: 'Title' }));
+    panel.append(form);
+    document.body.append(panel);
+    try {
+      await waitUntil(() => panel.shadowRoot!.querySelector('[aria-label="Title"]'), 'the heading names the panel');
+    } finally {
+      panel.remove();
+    }
   });
 
   it('makes a form behind a modal overlay inert, and restores it', () => {
