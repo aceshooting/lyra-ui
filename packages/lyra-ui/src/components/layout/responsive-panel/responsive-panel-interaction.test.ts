@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-responsive-panel.js';
@@ -142,6 +142,14 @@ describe('lr-responsive-panel overlay lifecycle', () => {
     const container = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div style="inline-size: 320px"></div>`);
     container.setHTMLUnsafe('<lr-responsive-panel label="Filters"><template shadowrootmode="open"></template>Body</lr-responsive-panel>');
     const el = container.firstElementChild as LyraResponsivePanel;
+    // The hydration code loads late, so the observer and its animation frame run before the first render.
+    const host = el as unknown as { scheduleUpdate: () => void | Promise<void> };
+    const inherited = host.scheduleUpdate;
+    host.scheduleUpdate = async () => {
+      host.scheduleUpdate = inherited;
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      await inherited.call(el);
+    };
     let first: string | undefined;
     // Read before the first render: the measurement right after it may finish before a promise does.
     el.addController({ hostUpdate: () => { first ??= el.effectiveMode; } });

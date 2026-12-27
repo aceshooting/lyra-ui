@@ -44,3 +44,8 @@
 - `lr-accordion-item`, `lr-animated-image`, `lr-app-rail-item`, `lr-audio-waveform`, `lr-badge`, `lr-calendar`, `lr-callout`, `lr-context-meter`, `lr-copy-button`, `lr-data-grid`, `lr-date-picker`, `lr-dialog`, `lr-diff-view`, `lr-dock-panel`, `lr-gantt`, `lr-lightbox`, `lr-markdown`, `lr-media-card`, `lr-org-chart`, `lr-pagination`, `lr-pdf-viewer`, `lr-period-picker`, `lr-phone-input`, `lr-pivot-table`, `lr-reorder-item`, `lr-scheduler`, `lr-scroller`, `lr-sparkline`, `lr-subagent-panel`, `lr-tab-group`, `lr-table` (cell editor), `lr-tag`, `lr-time-input`, `lr-timeline-item`, `lr-toast`, `lr-tree-item`, `lr-video`, `lr-xml-viewer`: a documented token set with `::part()` counts on that part. Before, only the value on the element itself counted.
 - `lr-known-date`: a form reset removes `data-invalid` at once, not only after the next update.
 - `lr-responsive-panel`: a server-rendered panel in a narrow place keeps the presentation of the server for its first render also when the browser reports its size before that render.
+- `lr-dashboard-grid`: a cell no longer follows the pointer after the mouse button was released over content that stops the release event.
+- `lr-responsive-panel`: a server-rendered panel that gets wider while it hydrates no longer stays modal.
+- `lr-tab-group`: when a listener removes a link tab while it is being selected, its link is not followed.
+- `lr-flow-canvas`: a node or connection drag ends when the content of a node stops the release event, or when the mouse moves with no button pressed.
+- Rows with a `NaN` key keep their elements when the list around them renders again.

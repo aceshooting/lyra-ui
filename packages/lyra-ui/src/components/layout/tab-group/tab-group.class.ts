@@ -720,8 +720,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       });
       if (request.defaultPrevented || this.active !== tab.slotName) return false;
     }
-    if (!this.projection.isNavigable(tab)) return false;
-    if (this.isCurrentTab(tab)) this.emit('lr-activate', { value: tab.slotName });
+    // A listener may have removed the tab since: its click must not follow its link either.
+    if (!this.projection.isNavigable(tab) || !this.isCurrentTab(tab)) return false;
+    this.emit('lr-activate', { value: tab.slotName });
     return true;
   }
 

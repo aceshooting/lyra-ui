@@ -28,6 +28,11 @@ export function isCaptureHandover(event: PointerEvent, el: Element): boolean {
   return event.type === 'lostpointercapture' && el.hasPointerCapture?.(event.pointerId) === true;
 }
 
+/** Whether a mouse moves with no button pressed: its release was never delivered to this gesture. */
+export function isReleasedMouse(event: PointerEvent): boolean {
+  return event.pointerType === 'mouse' && event.buttons === 0;
+}
+
 /** Releases capture of `id` on `el` when held. Never throws. */
 export function releasePointer(el: Element, id: number): void {
   try {

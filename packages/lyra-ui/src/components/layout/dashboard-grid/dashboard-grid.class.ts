@@ -62,7 +62,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { armClickSuppression, capturePointer, consumeSuppressedClick, isCaptureHandover, isDragDistance, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, isCaptureHandover, isDragDistance, isReleasedMouse, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dashboardCellCollisionRejected, LYRA_DEFAULT_dashboardCellMoved, LYRA_DEFAULT_dashboardCellResized, LYRA_DEFAULT_dashboardGridLabel } from '../../../internal/default-strings/layout.generated.js';
@@ -1149,6 +1149,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       wrapper,
       previewFrame: new OwnedFrame(this),
       releaseListeners: listenUntilPointerEnd(ownerWindow, this.onCellPointerUp, {
+        // Slotted content may stop the release from bubbling.
+        capture: true,
         lostCapture: true,
         extra: { pointermove: (event) => this.onCellPointerMove(event as PointerEvent) },
       }),
@@ -1164,7 +1166,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   private onCellPointerMove = (e: PointerEvent): void => {
     const drag = this.cellDrag;
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (!this.canDragCell(drag.cellId)) {
+    if (isReleasedMouse(e) || !this.canDragCell(drag.cellId)) {
       this.cancelCellDrag();
       return;
     }
@@ -1295,6 +1297,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       captureTarget,
       previewFrame: new OwnedFrame(this),
       releaseListeners: listenUntilPointerEnd(ownerWindow, this.onResizeHandlePointerUp, {
+        // Slotted content may stop the release from bubbling.
+        capture: true,
         lostCapture: true,
         extra: { pointermove: (event) => this.onResizeHandlePointerMove(event as PointerEvent) },
       }),
@@ -1311,7 +1315,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   private onResizeHandlePointerMove = (e: PointerEvent): void => {
     const resize = this.cellResize;
     if (!resize || e.pointerId !== resize.pointerId) return;
-    if (!this.canResizeCell(resize.cellId)) {
+    if (isReleasedMouse(e) || !this.canResizeCell(resize.cellId)) {
       this.cancelCellResize();
       return;
     }

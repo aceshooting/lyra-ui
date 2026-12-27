@@ -151,3 +151,20 @@ describe('link tabs', () => {
     expect(canceled).to.deep.equal([false, true, false]);
   });
 });
+
+it('does not follow the link of a tab that a listener removed during the selection', async () => {
+  const group = await fixture<LyraTabGroup>(html`<lr-tab-group>
+    <lr-tab panel="a">A</lr-tab><lr-tab panel="b" href="#removed-tab">B</lr-tab>
+    <div slot="a">A</div><div slot="b">B</div></lr-tab-group>`);
+  const control = (): HTMLElement => group.shadowRoot!.querySelector<HTMLElement>('[part~="tab"][data-slot="b"]')!;
+  const click = (): MouseEvent => {
+    const event = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    control().dispatchEvent(event);
+    return event;
+  };
+  const activated: string[] = [];
+  group.addEventListener('lr-activate', (event) => activated.push((event as CustomEvent<{ value: string }>).detail.value));
+  group.addEventListener('lr-tab-hide', () => group.querySelector('lr-tab[panel="b"]')!.remove(), { once: true });
+  expect(click().defaultPrevented).to.equal(true);
+  expect(activated).to.deep.equal([]);
+});

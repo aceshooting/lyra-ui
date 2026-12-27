@@ -3,7 +3,7 @@ import { isRtl } from '../../../internal/rtl.js';
 import { isPlainRecord } from '../../../internal/object-guards.js';
 import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { nextId } from '../../../internal/a11y.js';
-import { armClickSuppression, consumeSuppressedClick, isCaptureHandover, isDragDistance, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, consumeSuppressedClick, isCaptureHandover, isDragDistance, isReleasedMouse, releasePointer } from '../../../internal/pointer-capture.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { isHtmlElement, isElementNode } from '../../../internal/dom-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
@@ -223,7 +223,7 @@ export class FlowEditing {
     const e = event as PointerEvent;
     const drag = this.#drag;
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (!this.#nodesDraggable) {
+    if (!this.#nodesDraggable || isReleasedMouse(e)) {
       this.endNodeDrag(false);
       return;
     }
@@ -342,6 +342,7 @@ export class FlowEditing {
         if (event.type === 'pointerup') this.onConnectPointerUp(event);
         else this.cancelConnect();
       }, {
+        capture: true,
         lostCapture: true,
         extra: {
           pointermove: this.#moveConnect,
@@ -366,7 +367,7 @@ export class FlowEditing {
   #moveConnect = (event: Event): void => {
     const e = event as PointerEvent;
     if (!this.#connection || this.#connection.pointerId !== e.pointerId) return;
-    if (!this.#connectable) {
+    if (!this.#connectable || isReleasedMouse(e)) {
       this.cancelConnect();
       return;
     }

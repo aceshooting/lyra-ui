@@ -288,6 +288,8 @@ export class FlowViewport {
   ): (() => void) | undefined {
     const captured = capture && capturePointer(target, pointerId);
     return this.view && listenUntilPointerEnd(this.view, onEnd, {
+      // Slotted content may stop the release from bubbling.
+      capture: true,
       lostCapture: true,
       extra: { pointermove: onMove, ...(captured ? {} : { blur: this.#onUncapturedBlur }) },
     });

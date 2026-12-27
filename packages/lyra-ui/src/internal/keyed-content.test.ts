@@ -31,6 +31,14 @@ describe('keyedContent', () => {
     expect(host.textContent!.trim()).to.equal('three');
   });
 
+  it('keeps the elements of a NaN key', () => {
+    const show = () => render(html`${keyedContent(Number.NaN, html`<p>row</p>`)}`, host);
+    show();
+    const first = host.querySelector('p')!;
+    show();
+    expect(host.querySelector('p') === first).to.equal(true);
+  });
+
   it('tells refs and async directives of the old content that it is gone, once', () => {
     const refs = new Map(['a', 'b'].map(key => [key, (element?: Element) => { log.push(`${key} ${element ? 'set' : 'unset'}`); }]));
     const show = (key: string) => render(html`${keyedContent(key, html`<p ${ref(refs.get(key))}>${tracked(key)}</p>`)}`, host);

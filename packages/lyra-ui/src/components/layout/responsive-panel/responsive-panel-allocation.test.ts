@@ -32,3 +32,25 @@ it('follows viewport, root and own-font breakpoints and releases each measuremen
   await nextFrame();
   expect(el.isConnected).to.equal(false);
 });
+
+it('drops a measurement that a newer one replaced while hydration held it back', async () => {
+  const wrapper = await mount('400px');
+  const el = panel(wrapper);
+  await waitUntil(() => el.effectiveMode === 'inline', 'the wide panel is inline');
+  await nextFrame();
+  const held: Array<() => void> = [];
+  // What the base class does until the hydrating render has finished.
+  const queue = el as unknown as { updateBrowserDerivedState?: (update: () => void) => void };
+  queue.updateBrowserDerivedState = (update) => { held.push(update); };
+  el.style.width = '320px';
+  await waitUntil(() => held.length > 0, 'the narrow size is held back');
+  el.style.width = '600px';
+  el.overlayBreakpoint = '401px';
+  await el.updateComplete;
+  await nextFrame();
+  await nextFrame();
+  delete queue.updateBrowserDerivedState;
+  for (const update of held) update();
+  await el.updateComplete;
+  expect(el.effectiveMode).to.equal('inline');
+});

@@ -13,7 +13,8 @@ class KeyedContent extends Directive {
   }
 
   override update(part: ChildPart, [key, content]: DirectiveParameters<this>): unknown {
-    if (key !== this.key) {
+    // A `NaN` key is the same key again.
+    if (!Object.is(key, this.key)) {
       // This directive as the parent: with the part itself, Lit would disconnect and replace it.
       setChildPartValue(part, nothing, this);
       this.key = key;

@@ -342,7 +342,7 @@ describe('dashboard-grid focus, gesture and naming hardening', () => {
       const start = a!.getBoundingClientRect();
       const pitch = (b!.getBoundingClientRect().left - start.left) / 2;
       pointer(a!, 'pointerdown', 41, { pointerType: 'mouse', clientX: start.left + 8, clientY: start.top + 8 });
-      pointer(window, 'pointermove', 41, { pointerType: 'mouse', clientX: start.left + 8 + pitch, clientY: start.top + 8 });
+      pointer(window, 'pointermove', 41, { pointerType: 'mouse', buttons: 1, clientX: start.left + 8 + pitch, clientY: start.top + 8 });
       await waitUntil(() => a!.hasAttribute('data-collision'), 'the drag preview collides');
       const focused = getComputedStyle(a!);
       expect([focused.outlineStyle, focused.outlineColor]).to.deep.equal(['dashed', highlight]);
