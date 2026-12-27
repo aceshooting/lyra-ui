@@ -60,6 +60,7 @@ submit button emits `lr-search`.
 `LyraSearchQuerySearchDetail extends LyraSearchQueryEventDetail {
   readonly query: string;
   readonly value: string; // deprecated, repeats query
+  readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
 **Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`. The deprecated slot
