@@ -1065,7 +1065,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       }
     }
     this.hasDirectHeading = heading !== undefined;
-    const headingLabel = heading?.getAttribute('aria-label') ?? '';
+    const headingLabel = heading ? (attributeOf(heading, 'aria-label') ?? '') : '';
     if (!heading || isTextExcluded(heading)) this.headingText = undefined;
     else this.headingText = headingLabel.trim() ? headingLabel : headingText(heading) || undefined;
     this.hasLabelSlot = hasLabelSlot;
@@ -1414,8 +1414,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const explicitName = hasHostName ? hostName : this.headingText;
     const hasExplicitName = hasHostName || Boolean(explicitName);
     const useHeadingForName = !hasExplicitName && renderHeading;
-    const showHeader =
-      !suppressHeader && (renderHeading || this.hasHeaderActionsSlot || !this.withoutClose);
+    // On the server and during hydration the actions slot may be the only header content.
+    const renderActions = this.renderSlotPresence(this.hasHeaderActionsSlot);
+    const showHeader = !suppressHeader && (renderHeading || renderActions || !this.withoutClose);
     this.slottedLabelHeading = renderHeading && this.hasLabelSlot && slotHoldsHeading(this, 'label');
     // A heading element slotted into `label` owns the semantics; a second heading would nest them.
     const headingLevel = this.slottedLabelHeading ? undefined : resolveHeadingLevel(this.headingLevel);
@@ -1434,7 +1435,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                         role=${headingLevel ? 'heading' : nothing}
                         aria-level=${headingLevel ?? nothing}
                         ><slot name="label" @slotchange=${this.onLabelSlotChange}>${this.label || this.heading}</slot></div>`
-                    : nothing}${this.hasHeaderActionsSlot
+                    : nothing}${renderActions
                     ? html`<span part="header-actions"><slot name="header-actions"></slot></span>`
                     : nothing}${!this.withoutClose
                     ? html`<button

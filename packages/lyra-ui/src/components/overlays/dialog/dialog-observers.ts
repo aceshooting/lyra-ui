@@ -96,7 +96,7 @@ export class DialogHeadingObserver {
     });
     const { ids, elements } = labelledByReferences(heading);
     if (ids.size > 0 || elements.length > 0) {
-      const roots = new Set<Node>([heading.getRootNode()]);
+      const roots = new Set<Node>([getRootNodeOf(heading)]);
       for (const element of elements) roots.add(getRootNodeOf(element));
       this.references = new OwnedMutationObserver(this.host, (records) => {
         if (idReferenceRecordsMatter(records, ids, new Set(elements), roots)) this.handleMutation();

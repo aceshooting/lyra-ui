@@ -1,13 +1,13 @@
 import { isServer } from 'lit';
-import { attributeOf } from './safe-dom-read.js';
+import { attributeOf, localNameOf } from './safe-dom-read.js';
 
 /**
  * Whether an element carries its own heading semantics: a native `h1`-`h6`, or an explicit
  * `role="heading"` as the first (effective) role token.
  */
 export function hasHeadingSemantics(element: Element): boolean {
-  if (/^h[1-6]$/.test(element.localName)) return true;
-  return (element.getAttribute('role') ?? '').trim().split(/\s+/)[0]?.toLowerCase() === 'heading';
+  if (/^h[1-6]$/.test(localNameOf(element))) return true;
+  return (attributeOf(element, 'role') ?? '').trim().split(/\s+/)[0]?.toLowerCase() === 'heading';
 }
 
 /**

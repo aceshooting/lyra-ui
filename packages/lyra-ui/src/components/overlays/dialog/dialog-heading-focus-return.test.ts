@@ -71,6 +71,41 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
       }
     });
 
+    it('uses the accessible name of a form heading even with controls named after element methods', async () => {
+      const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}">
+        <form role="heading" aria-label="Settings" aria-labelledby="dialog-name">
+          <input name="getAttribute" /><input name="getRootNode" />
+          <span id="dialog-name">Profile</span>
+        </form>
+      </${tag}>`);
+      try {
+        const panel = el.shadowRoot!.querySelector('[part~="panel"]')!;
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Settings');
+        el.querySelector('form')!.removeAttribute('aria-label');
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Profile');
+        el.querySelector('#dialog-name')!.textContent = 'Notifications';
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Notifications');
+      } finally {
+        await el.hide();
+      }
+    });
+
+    it('respects a form heading in the label slot when controls have the names of element members', async () => {
+      const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}">
+        <form slot="label" role="heading" aria-level="2">
+          Settings<input name="getAttribute" /><input name="localName" />
+        </form>
+      </${tag}>`);
+      try {
+        const wrapper = headingWrapper(el);
+        expect(wrapper.hasAttribute('role')).to.equal(false);
+        expect(wrapper.hasAttribute('aria-level')).to.equal(false);
+        expect(el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('aria-labelledby')).to.equal(wrapper.id);
+      } finally {
+        await el.hide();
+      }
+    });
+
     it('re-derives the wrapper semantics when the label content is swapped', async () => {
       const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}"><span slot="label">Plain</span></${tag}>`);
       try {
