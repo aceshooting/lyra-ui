@@ -957,7 +957,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
             </select>
             <span part="country-trigger" aria-hidden="true">
               ${this.flags && country
-                ? staticHtml`<${flagTag} part="flag" country=${country} fidelity="compact" .strings=${this.strings} aria-label=""></${flagTag}>`
+                ? staticHtml`<${flagTag} part="flag" data-decorative country=${country} fidelity="compact" .strings=${this.strings} aria-label=""></${flagTag}>`
                 : nothing}
               <span part="country-code" ?data-placeholder=${!country}>${
                 country || this.effectiveCountryLabel

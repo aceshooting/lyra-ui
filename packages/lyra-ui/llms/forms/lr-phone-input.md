@@ -102,7 +102,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   _artwork_ still follows the standalone `<lr-flag>` contract: install the optional
   `@aceshooting/lyra-flags` peer and import
   `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once; without that registration the
-  trigger simply omits the image. The open popup list stays text-only — a native `<option>` cannot
+  trigger simply omits the flag, without error text or a gap, as it does for a code without a flag. The open popup list stays text-only — a native `<option>` cannot
   contain elements.
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, so both `2xs`/`xs`/`s`/`m`/`l`/`xl`
   and `small`/`medium`/`large` are accepted; scales input padding, font size, and wrapper

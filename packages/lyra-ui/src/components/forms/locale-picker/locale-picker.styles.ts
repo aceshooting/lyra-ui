@@ -128,6 +128,17 @@ export const styles: CSSResultGroup = [
       justify-content: center;
       padding: var(--lr-locale-picker-trigger-padding, 0);
     }
+    /* Without its flag the square would be blank, so the label shows. */
+    [part='trigger'].flag-only:where(:has(> :is([data-error], [data-unresolved]))) {
+      inline-size: auto;
+      padding-inline: var(--lr-space-s);
+    }
+    [part='trigger-flag']:where([data-error], [data-unresolved]) + .sr-only {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      clip-path: none;
+    }
     :where([part='trigger']):hover:where(:not(:disabled)) {
       background: var(--lr-locale-picker-trigger-hover-bg, var(--lr-color-brand-quiet));
       border-color: var(

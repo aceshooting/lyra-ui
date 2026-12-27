@@ -440,6 +440,13 @@ export class LyraFlag extends LyraElement {
     this.requestUpdate();
   }
 
+  /** Our components mark a flag beside a name with `data-decorative`: when it is missing, the name says
+   *  it all, so there is no error text. In a list the value is `row`, and a single missing flag keeps
+   *  its empty box there, so that the names stay in line. */
+  private get decorative(): boolean {
+    return this.hasAttribute('data-decorative');
+  }
+
   private announceLoadError(): void {
     announceAfterMount(this, this.announcements, () => this.localize(FLAG_LOAD_ERROR_KEY), () => this.sourceState.status === 'error');
   }
@@ -451,11 +458,11 @@ export class LyraFlag extends LyraElement {
     // (a historical state in a dataset) differently from "the resolver failed" (a real fault).
     this.toggleAttribute('data-unresolved', this.unresolved);
     this.syncBusy();
-    if (announceError && this.isConnected) this.announceLoadError();
+    if (announceError && this.isConnected && !this.decorative) this.announceLoadError();
   }
 
-  private failSource(identity: string, announce = true): void {
-    this.setSourceState({ status: 'error', identity }, announce);
+  private failSource(identity: string, announce = true, withoutResolver = false): void {
+    this.setSourceState({ status: this.decorative && !withoutResolver ? 'unresolved' : 'error', identity }, announce);
   }
 
   /** Whether `image` is still the rendered image of the load this event or check belongs to. */
@@ -548,6 +555,10 @@ export class LyraFlag extends LyraElement {
     const code = this.code;
     if (!code) {
       this.setSourceState({ status: 'idle', identity: 'idle' });
+      // Without a resolver the flags of the other rows take no space, so this one takes none either.
+      if (this.decorative) void loadFlagUrlResolver().then((resolve) => {
+        if (token === this.resolveToken && this.isConnected && typeof resolve !== 'function') this.failSource('idle', false, true);
+      }, () => {});
       return;
     }
     const fidelity = this.fidelity;
@@ -565,7 +576,7 @@ export class LyraFlag extends LyraElement {
         if (superseded()) return;
         if (typeof resolve !== 'function') {
           warnMissingFlagResolver(code);
-          this.failSource(identity);
+          this.failSource(identity, true, true);
           return;
         }
         const candidate = await sharedFlagUrl(resolve, code, fidelity, generation);

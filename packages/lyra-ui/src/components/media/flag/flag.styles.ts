@@ -67,6 +67,11 @@ export const styles = css`
     line-height: var(--lr-line-height-normal);
     vertical-align: baseline;
   }
+  /* A flag beside a name shows nothing in its place; one missing flag in a list keeps its box. */
+  :host([data-decorative][data-error]),
+  :host([data-decorative='']:where([data-unresolved])) {
+    display: none;
+  }
   /* :not([data-error]) keeps the error-state auto sizing above from being clipped back down to a
      fixed circle box -- the two rules are otherwise equal specificity, so this later one would win
      and clip the error text. */

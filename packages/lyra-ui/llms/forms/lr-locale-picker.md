@@ -104,7 +104,7 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   a square and hides the visible label and chevron. The `trigger-label` remains available to
   assistive technology and describes the trigger's current language; its accessible name still
   follows `label`/the host `aria-label`. The square uses the shared/scoped trigger height with a
-  24px floor. `withoutFlags` retains visible text in every mode. Selection, keyboard navigation,
+  24px floor; when there is no flag to show, the label shows in its place. `withoutFlags` retains visible text in every mode. Selection, keyboard navigation,
   form values and the uncommitted effective-locale preview keep their usual behavior.
 - `optionDisplay: LyraLocaleOptionDisplay = 'label-tag'` (attribute `option-display`) —
   `'label' | 'label-tag'`. The default renders each option row as the locale's label above its raw
@@ -294,9 +294,10 @@ change every unset locale picker beneath it.
 More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
 height of the field label.
 
-**Optional peer deps:** none directly — each row's `<lr-flag>` degrades to an empty render (no
-peer warning duplication; `lr-flag` itself already logs one) when the optional
-`@aceshooting/lyra-flags` package isn't installed and `withoutFlags` is left off.
+**Optional peer deps:** none directly. Without a registered flag resolver (the optional
+`@aceshooting/lyra-flags` package) the rows and the trigger show their names alone, without error text
+or a gap, and `lr-flag` logs one warning in development builds. When only some flags are missing, their
+rows keep an empty box so that the names stay in line.
 
 A compact header can set `trigger-display="flag"` and
 `--lr-locale-picker-trigger-height: 2.25rem` for a 36px square at the usual 16px root size.

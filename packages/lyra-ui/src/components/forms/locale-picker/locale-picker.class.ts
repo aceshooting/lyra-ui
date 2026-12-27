@@ -401,7 +401,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
 
   /** Trigger content. The default flag-label preserves the label, optional flag and chevron.
    * Flag mode centers the flag in a square based on the trigger height, with a 24px minimum,
-   * and keeps the current language accessible while hiding the visible label and chevron.
+   * and keeps the current language accessible while hiding the visible label and chevron; the label
+   * shows when there is no flag.
    * Label mode omits only the trigger flag. withoutFlags always keeps the visible label.
    * Option labels/endonyms and selection behavior are unchanged. */
   @property({ attribute: 'trigger-display', converter: declaredDefaultConverter('flag-label') })
@@ -1287,8 +1288,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
       >
         ${!this.withoutFlags
           ? entry.country
-            ? html`<lr-flag part="option-flag" country=${entry.country} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
-            : html`<lr-flag part="option-flag" language=${entry.tag} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
+            ? html`<lr-flag part="option-flag" data-decorative="row" country=${entry.country} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
+            : html`<lr-flag part="option-flag" data-decorative="row" language=${entry.tag} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
           : ''}
         <span part="option-label">
           <span>${bdi(entry.label)}</span>
@@ -1349,8 +1350,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
           @blur=${this.onTriggerBlur}
           >${!this.withoutFlags && this.triggerDisplay !== 'label'
             ? previewEntry?.country
-              ? html`<lr-flag part="trigger-flag" country=${previewEntry.country} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
-              : html`<lr-flag part="trigger-flag" language=${previewTag} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
+              ? html`<lr-flag part="trigger-flag" data-decorative country=${previewEntry.country} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
+              : html`<lr-flag part="trigger-flag" data-decorative language=${previewTag} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
             : ''
           }<span id="locale-picker-value" part="trigger-label" class=${flagOnly ? 'trigger-label sr-only' : 'trigger-label'}>${bdi(this.labelFor(previewTag))}</span
           >${flagOnly ? nothing : html`<span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>`
