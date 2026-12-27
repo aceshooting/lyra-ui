@@ -59,3 +59,5 @@
 - `lr-pdf-viewer`: a viewer with annotations or forms no longer freezes the browser tab when it is moved in the document while its pages are shown.
 - `lr-docx-viewer`, `lr-ebook-viewer`, `lr-email-viewer`, `lr-html-viewer` and `lr-openapi-viewer`: when a listener of `lr-link-activate` replaces the document, the link of the old document no longer opens.
 - `lr-pdf-viewer`: a viewer that is moved in the document keeps its page, its form fields and the highlights of scanned pages, closes an open signature dialog and draws each page only once.
+- `lr-pdf-viewer`: when page changes, anchor jumps and searches overlap, the one started last decides the page, however long each takes. Scrolling by the reader counts too, also with the scrollbar or assistive technology, and so does a page chosen in an `lr-search-change` listener. A search that is still running when another document replaces its own resolves with 0, not with the matches of the new document.
+- `lr-pdf-viewer`: a jump to a quote also finds it when the text of its page arrives after the jump has started, and a jump to a quote or region stays there while the pages above it take their real height.

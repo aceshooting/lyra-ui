@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { NavigationIntent } from '../../../internal/navigation-intent.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import '../../lr-pdf-viewer.js';
@@ -121,10 +122,11 @@ function createDirectPages(
     canvases: new Map(),
     layers,
     ready: new Map(),
+    heightsSettled: async () => {},
     get loadState() { return active ?? { kind: 'idle' }; },
     currentDocument: currentDocumentOverride ?? (() => active),
     locale: () => 'en',
-    pageRevision: () => 0,
+    navigation: new NavigationIntent(() => active),
     showPage: async () => true,
   };
   return {

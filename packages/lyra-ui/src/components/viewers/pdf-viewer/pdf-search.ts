@@ -1,3 +1,4 @@
+import type { NavigationRequest } from '../../../internal/navigation-intent.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { sanitizePercentRect } from '../../../internal/safe-css.js';
@@ -67,7 +68,7 @@ export class PdfSearch {
     this.anchorGeneration++;
   }
 
-  async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+  async applyAnchor(anchor: LyraAnchor, request = this.pages.navigation.begin()): Promise<boolean> {
     const ready = this.host.isConnected ? this.pages.currentDocument() : undefined;
     if (!ready) return false;
     const doc = ready.doc;
@@ -78,28 +79,28 @@ export class PdfSearch {
           !Number.isInteger(anchor.page)
           || anchor.page < 1
           || anchor.page > ready.pageCount
-          || !this.#isCurrentAnchor(operation, doc)
+          || !this.#isCurrentAnchor(operation, doc, request)
+          || !request.claim()
         ) return false;
         if (this.host.page !== anchor.page) this.navigate(anchor.page);
         await this.host.updateComplete;
-        return this.#isCurrentAnchor(operation, doc) && this.pages.canvases.has(anchor.page);
+        return this.#isCurrentAnchor(operation, doc, request) && this.pages.canvases.has(anchor.page);
       }
       case 'text-quote':
-        return this.applyTextQuoteAnchor(anchor, operation, doc, ready.pageCount);
+        return this.applyTextQuoteAnchor(anchor, operation, doc, ready.pageCount, request);
       case 'region':
-        return this.#applyRegionAnchor(anchor, operation, doc);
+        return this.#applyRegionAnchor(anchor, operation, doc, request);
       default:
         return false;
     }
   }
 
-  #isCurrentAnchor(operation: number, doc: PdfDocumentApi): boolean {
+  #isCurrentAnchor(operation: number, doc: PdfDocumentApi, request: NavigationRequest): boolean {
     // The current source, not merely a ready state: a source assigned in this task has retired
-    // `doc` before the update that starts its replacement runs. Likewise a page changed since the
-    // last update: reading its revision retires the anchor.
-    this.pages.pageRevision();
+    // `doc` before the update that starts its replacement runs.
     return (
-      operation === this.anchorGeneration
+      request.current
+      && operation === this.anchorGeneration
       && this.host.isConnected
       && this.pages.currentDocument()?.doc === doc
     );
@@ -123,6 +124,7 @@ export class PdfSearch {
     operation: number,
     doc: PdfDocumentApi,
     pageCount: number,
+    request = this.pages.navigation.begin(),
   ): Promise<boolean> {
     if (
       anchor.quote.length > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
@@ -153,9 +155,10 @@ export class PdfSearch {
         try {
           text = await this.host.getPageText(pageNumber);
         } catch {
+          if (!this.#isCurrentAnchor(operation, doc, request)) return false;
           continue;
         }
-        if (!this.#isCurrentAnchor(operation, doc)) return false;
+        if (!this.#isCurrentAnchor(operation, doc, request)) return false;
         pageIndex = this.text.rawIndex(
           pageNumber,
           text,
@@ -165,20 +168,21 @@ export class PdfSearch {
         remainingCorpus -= pageIndex.scope.text.length;
         remainingNormalizationWork -= pageIndex.sourceWorkCodeUnits;
       }
-      if (!this.#isCurrentAnchor(operation, doc)) return false;
+      if (!this.#isCurrentAnchor(operation, doc, request)) return false;
       if (pageIndex.index.resolve(anchor, workBudget)) {
         matchedPage = pageNumber;
         break;
       }
       if (pageIndex.scope.truncated) break;
     }
-    if (matchedPage == null) return false;
+    if (matchedPage == null || !request.claim()) return false;
 
     if (this.host.page !== matchedPage) this.navigate(matchedPage);
     await this.host.updateComplete;
-    if (!this.#isCurrentAnchor(operation, doc) || !this.pages.canvases.has(matchedPage)) return false;
+    if (!this.#isCurrentAnchor(operation, doc, request) || !this.pages.canvases.has(matchedPage)) return false;
     await this.pages.ready.get(matchedPage);
-    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    await this.pages.heightsSettled();
+    if (!this.#isCurrentAnchor(operation, doc, request)) return false;
 
     const range = this.#resolveQuoteRangeOnPage(matchedPage, anchor);
     if (!range) return false;
@@ -201,6 +205,7 @@ export class PdfSearch {
     anchor: Extract<LyraAnchor, { kind: 'region' }>,
     operation: number,
     doc: PdfDocumentApi,
+    request: NavigationRequest,
   ): Promise<boolean> {
     const rect = sanitizePercentRect(anchor.rect);
     if (
@@ -211,11 +216,14 @@ export class PdfSearch {
       || !Number.isInteger(anchor.page)
       || anchor.page < 1
       || anchor.page > this.pages.loadState.pageCount
-      || !this.#isCurrentAnchor(operation, doc)
+      || !this.#isCurrentAnchor(operation, doc, request)
+      || !request.claim()
     ) return false;
     if (this.host.page !== anchor.page) this.navigate(anchor.page);
     await this.host.updateComplete;
-    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    if (!this.#isCurrentAnchor(operation, doc, request) || !this.pages.canvases.has(anchor.page)) return false;
+    await this.pages.heightsSettled();
+    if (!this.#isCurrentAnchor(operation, doc, request)) return false;
     const canvas = this.pages.canvases.get(anchor.page);
     if (!canvas) return false;
     const viewport = virtualListScrollContainer(this.host);
@@ -235,8 +243,8 @@ export class PdfSearch {
     });
   }
 
-  /** `pageRevision` is the page state the search started from: a newer page stays on screen. */
-  async search(query: string, pageRevision = this.pages.pageRevision()): Promise<number> {
+  /** `request` ranks the search by its start: a page requested since stays on screen. */
+  async search(query: string, request = this.pages.navigation.begin()): Promise<number> {
     // `lang` can change without a Lit property update; validate against a fresh effective locale
     // before the unloaded/empty branches so locale-fold expansion still reports inexact rejection.
     invalidateLyraLocaleCache(this.host);
@@ -267,8 +275,8 @@ export class PdfSearch {
     const inspectedPages = Math.min(pageCount, MAX_SEARCH_PAGES);
     if (pageCount > inspectedPages) matchCountExact = false;
     for (let page = 1; page <= inspectedPages; page++) {
-      if (generation !== this.#generation) return this.state.matches.length;
       if (stale()) return 0;
+      if (generation !== this.#generation) return this.state.matches.length;
       if (remainingCorpus <= 0 || remainingNormalizationWork <= 0 || searchBudget.remainingCodeUnits <= 0) {
         matchCountExact = false;
         break;
@@ -296,8 +304,8 @@ export class PdfSearch {
           this.text.corpusLength += raw.length;
         }
       }
-      if (generation !== this.#generation) return this.state.matches.length;
       if (stale()) return 0;
+      if (generation !== this.#generation) return this.state.matches.length;
       const fullPageFits = raw.length <= remainingNormalizationWork;
       const pageIndex = this.text.rawIndex(
         page,
@@ -332,20 +340,20 @@ export class PdfSearch {
         break;
       }
     }
-    if (generation !== this.#generation) return this.state.matches.length;
     if (stale()) return 0;
+    if (generation !== this.#generation) return this.state.matches.length;
     if (!this.state.publish(matches, matchCountExact)) return 0;
     if (this.state.activeIndex >= 0) {
-      if (pageRevision === this.pages.pageRevision()) await this.focusSearchMatch(this.state.activeIndex);
-      else this.#repaintMountedSearchPages(this.state.matches[this.state.activeIndex]!.page);
+      await this.focusSearchMatch(this.state.activeIndex, request);
     }
     return matches.length;
   }
 
   async stepSearch(direction: 1 | -1): Promise<boolean> {
     const ready = this.pages.currentDocument();
+    const request = this.pages.navigation.begin();
     if (!ready || !this.state.step(direction)) return false;
-    await this.focusSearchMatch(this.state.activeIndex);
+    await this.focusSearchMatch(this.state.activeIndex, request);
     return this.pages.currentDocument() === ready;
   }
 
@@ -362,9 +370,14 @@ export class PdfSearch {
     this.#matchPagesCache = undefined;
   }
 
-  private async focusSearchMatch(index: number): Promise<void> {
+  private async focusSearchMatch(index: number, request: NavigationRequest): Promise<void> {
     const match = this.state.matches[index];
     if (!match) return;
+    if (!request.claim()) {
+      // A page chosen since the search started, also by a listener of its event, stays on screen.
+      if (request.owned) this.#repaintMountedSearchPages(match.page);
+      return;
+    }
     const generation = this.#generation;
     const ready = this.pages.currentDocument();
     const current = (): boolean => generation === this.#generation && this.pages.currentDocument() === ready;
@@ -473,6 +486,8 @@ export class PdfSearch {
   }
 
   textLayerReady(pageNumber: number): void {
+    // A jump may have read the layer while it was still empty.
+    this.text.invalidate(pageNumber);
     this.#scheduleMountedHighlightResolution();
     // Layers may finish in any order. The active page reclaims the shared budget when ready.
     if (pageNumber === this.#activeSearchPage()) this.#repaintMountedSearchPages(pageNumber);

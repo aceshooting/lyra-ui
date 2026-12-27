@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { NavigationIntent } from '../../../internal/navigation-intent.js';
 import { nothing, type ReactiveController } from 'lit';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
 import { ViewerSearchState } from '../../../internal/viewer-search.js';
@@ -59,10 +60,11 @@ async function createSearchHarness() {
     canvases,
     layers,
     ready,
+    heightsSettled: async () => {},
     loadState,
     currentDocument: () => loadState,
     locale: () => 'en',
-    pageRevision: () => 0,
+    navigation: new NavigationIntent(() => loadState),
     showPage: async () => true,
   };
   const state = new ViewerSearchState<PdfSearchMatch[]>(() => [], () => {}, () => {});

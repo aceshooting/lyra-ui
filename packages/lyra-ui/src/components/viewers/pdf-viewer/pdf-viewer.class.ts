@@ -31,6 +31,8 @@ import { hasExpandedTextSelection } from '../../../internal/text-selection-obser
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ViewerSourceHostController, type ViewerSourceErrorPayload } from '../../../internal/viewer-source-host.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { onScrollInput } from '../../../internal/scroll-input.js';
+import { NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -449,13 +451,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   readonly #pageViewerState = new PageViewerSnapshotController();
   @state() private scrollDrivenPage = false;
   #firstVisiblePage = 1;
+  #visiblePages = { start: 1, end: 1 };
   /** The last `page` this viewer took in, from an update or from scrolling. Any other value is a jump. */
   #knownPage = 1;
-  /** The last `page` counted in `#pageRevision`, or set by this viewer itself. */
+  /** The last `page` taken into `#navigation`, or set by this viewer itself. */
   #countedPage = 1;
-  #pageRevision = 0;
+  #anchorRequest?: NavigationRequest;
   /** Whether the reader has used a scroll input since this viewer last moved by itself. */
-  #readerScrolls = false;
+  #scrollInput = false;
+  /** Whether the page this viewer last moved to has come into view. Until then its animated scroll
+   *  passes other pages; any later scrolling is the reader's, also without an input event. */
+  #arrived = true;
+  readonly #navigation = new NavigationIntent<Extract<PdfLoadState, { kind: 'ready' }>>(
+    () => this.#currentDocument(), () => this.#noteAssignedPage(),
+  );
   /** Set from a jump until the first range change that the list no longer holds the jump against. */
   #jumpHeld = false;
   #viewportWasHidden = false;
@@ -508,10 +517,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       canvases: this.pageCanvases,
       layers: this.textLayerContainers,
       ready: new Map(),
+      heightsSettled: () => this.renderer.heightsSettled(),
       get loadState() { return viewer.loadState; },
       currentDocument: this.#currentDocument.bind(this),
       locale: () => this.effectiveLocale,
-      pageRevision: () => this.#currentPageRevision(),
+      navigation: this.#navigation,
       showPage: (page) => this.#showPage(page),
     };
   }
@@ -631,7 +641,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     super.willUpdate(changed);
     this.#focusedToolbarPart = captureFocusedButtonPart(this);
     // An anchor assigned in this same update has already counted the page and stays.
-    this.#currentPageRevision();
+    this.#noteAssignedPage();
     if (changed.has('page')) this.#setOwnPage(this.#clampPage(this.page));
     if (this.page !== this.#knownPage) this.scrollDrivenPage = false;
     this.#knownPage = this.page;
@@ -899,6 +909,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#sourceHost.loadedSource = src;
     this.#sourceHost.cancel();
     this.#firstVisiblePage = 1;
+    this.#visiblePages = { start: 1, end: 1 };
     this.#resetViewportVisibility();
     this.#retirePendingDocument();
     this.#retireDocumentWork();
@@ -1047,9 +1058,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   /** Advances to the next page; the page stays clamped to the last page. */
-  nextPage(): void { this.#claimPage(); this.scrollDrivenPage = false; this.#setPage(this.page + 1); }
+  nextPage(): void { this.#navigation.begin().claim(); this.scrollDrivenPage = false; this.#setPage(this.page + 1); }
   /** Goes back to the previous page; the page stays clamped to the first page. */
-  previousPage(): void { this.#claimPage(); this.scrollDrivenPage = false; this.#setPage(this.page - 1); }
+  previousPage(): void { this.#navigation.begin().claim(); this.scrollDrivenPage = false; this.#setPage(this.page - 1); }
   /** Increases `zoom` by one step (0.25), clamped to the maximum zoom of 4. */
   zoomIn(): void { this.#setZoom(this.zoom + ZOOM_STEP); }
   /** Decreases `zoom` by one step (0.25), clamped to the minimum zoom of 0.25. */
@@ -1060,44 +1071,32 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const ready = this.#currentDocument();
     if (!ready) return false;
     if (!Number.isInteger(page) || page < 1 || page > ready.pageCount) return false;
-    this.#claimPage();
+    this.#navigation.begin().claim();
     return this.#showPage(page);
   }
 
   constructor() {
     super();
-    const note = (): void => { this.#readerScrolls = true; };
-    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-      this.addEventListener(type, note, { capture: true, passive: true });
-    }
+    onScrollInput(this, () => { this.#scrollInput = true; });
   }
 
-  /** Counts a page the reader or the application moved to since the last look. */
-  #currentPageRevision(): number {
-    if (this.page !== this.#countedPage) {
-      this.#countedPage = this.page;
-      // A page set before a document is there is replaced by its first page and moves nothing.
-      if (this.loadState.kind === 'ready') this.#retireOlderNavigation();
-    }
-    return this.#pageRevision;
+  #isInView(page: number): boolean {
+    return page >= this.#visiblePages.start && page <= this.#visiblePages.end;
   }
 
-  /** Records an explicit page request, also for the page already shown: older jumps and searches yield to it. */
-  #claimPage(): void {
-    this.#currentPageRevision();
-    this.#retireOlderNavigation();
-  }
-
-  #retireOlderNavigation(): void {
-    this.#pageRevision += 1;
-    this.finder.cancelAnchor();
-    this.cancelPendingAnchor();
+  /** Takes in a page the reader or the application moved to since the last look. */
+  #noteAssignedPage(): void {
+    if (Object.is(this.page, this.#countedPage)) return;
+    this.#countedPage = this.page;
+    // A page set before a document is there is replaced by its first page and moves nothing.
+    if (this.loadState.kind === 'ready') this.#navigation.begin().claim();
   }
 
   /** Sets a page nobody outside asked for by number: a jump, a search match, a clamp or a new document. */
   #setOwnPage(page: number): void {
-    this.#currentPageRevision();
-    this.#readerScrolls = false;
+    this.#noteAssignedPage();
+    this.#scrollInput = false;
+    this.#arrived = this.#isInView(page);
     this.page = this.#countedPage = page;
   }
 
@@ -1134,14 +1133,16 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   override async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.#currentPageRevision();
-    this.#readerScrolls = false;
     this.finder.cancelAnchor();
+    this.#anchorRequest = this.#navigation.begin(() => {
+      this.finder.cancelAnchor();
+      this.cancelPendingAnchor();
+    });
     return super.scrollToAnchor(target);
   }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    return this.finder.applyAnchor(anchor);
+    return this.finder.applyAnchor(anchor, this.#anchorRequest);
   }
 
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
@@ -1424,6 +1425,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const next = this.#clampPage(event.detail.start + 1);
     const end = this.#clampPage(event.detail.end + 1);
     this.renderer.setVisibleRange(next, end);
+    this.#visiblePages = { start: next, end };
+    const arrived = this.#arrived;
+    this.#arrived ||= this.#isInView(this.page);
     if (this.#pendingRevealPage !== null) {
       this.#lastObservedVisibleStart = next;
       return;
@@ -1438,12 +1442,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#jumpHeld = false;
     if (!released && next === this.#firstVisiblePage) return;
     this.#firstVisiblePage = next;
-    // A jump may stop with its page below the first visible one; it stays current while shown.
-    if (next === this.page || (released && this.page >= next && this.page <= end)) return;
+    // A jump may stop with its page below the first visible one, and the pages around it may still
+    // settle; it stays current while shown, until the reader scrolls.
+    const requested = released || (!this.scrollDrivenPage && !this.#scrollInput);
+    if (next === this.page || (requested && this.#isInView(this.page))) return;
     this.scrollDrivenPage = true;
     this.page = this.#knownPage = next;
-    // Without a scroll input the pages moved under the reader, for example while a jump settles.
-    if (this.#readerScrolls) this.#currentPageRevision();
+    if (arrived || this.#scrollInput) this.#noteAssignedPage();
     else this.#countedPage = next;
   };
 

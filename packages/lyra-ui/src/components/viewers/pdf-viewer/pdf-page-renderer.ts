@@ -1,3 +1,6 @@
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
+import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
+import type { NavigationIntent } from '../../../internal/navigation-intent.js';
 import { tag } from '../../../internal/prefix.js';
 import { resolveBoundedCanvasAllocation, type BoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -72,13 +75,15 @@ export interface PdfPages {
   readonly loadState: PdfLoadState;
   currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined;
   locale(): string;
-  /** Changes when the reader or the application moves to a page, never through a jump or a search. */
-  pageRevision(): number;
+  /** Orders the page property, methods, controls, jumps, searches and the reader's scrolling. */
+  readonly navigation: NavigationIntent<Extract<PdfLoadState, { kind: 'ready' }>>;
   /** Shows a page for a jump or a search; resolves whether it mounted. */
   showPage(page: number): Promise<boolean>;
   readonly canvases: Map<number, HTMLCanvasElement>;
   readonly layers: Map<number, HTMLElement>;
   readonly ready: Map<number, Promise<void>>;
+  /** See `PdfPageRenderer.heightsSettled()`. */
+  heightsSettled(): Promise<void>;
 }
 
 interface PageLayers {
@@ -103,6 +108,10 @@ interface PageRenderHooks {
 
 /** Owns pending paints, backing stores and the fit observer for the virtualized page list. */
 export class PdfPageRenderer {
+  /** Mounted pages that still have their estimated size. */
+  readonly #sizing = new Set<Promise<unknown>>();
+  /** Counts pages that got their real size. */
+  #sized = 0;
   readonly #renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
   readonly #renderedCanvasPages = new Map<number, HTMLCanvasElement>();
   readonly #evictedPages = new Set<number>();
@@ -427,6 +436,42 @@ export class PdfPageRenderer {
       && this.pages.canvases.get(page) === canvas;
   }
 
+  /**
+   * Resolves once the mounted pages have their real height and the list has corrected its position
+   * for that, or after half a second. A jump must not scroll within its page before: any scroll ends
+   * the correction, and the page would move away when the pages above it grow.
+   */
+  async heightsSettled(): Promise<void> {
+    const { ownerDocument } = this.host;
+    const view = ownerDocument.defaultView;
+    if (!view) return;
+    let late = false;
+    let timer: number | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = view.setTimeout(() => { late = true; resolve(); }, 500);
+    });
+    let sized: number;
+    do {
+      sized = this.#sized;
+      await Promise.race([Promise.allSettled(this.#sizing), limit]);
+      // The list corrects its position with the heights it takes in, which can mount more pages.
+      await afterFrameOrHidden(ownerDocument);
+      await afterFrameOrHidden(ownerDocument);
+    } while ((this.#sizing.size > 0 || sized !== this.#sized || !this.#listKnowsHeights()) && !late);
+    view.clearTimeout(timer);
+  }
+
+  /** The list can take in a new row height a frame later than the row has it. */
+  #listKnowsHeights(): boolean {
+    const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    if (typeof list?.offsetForIndex !== 'function') return true;
+    for (const [page, canvas] of this.pages.canvases) {
+      const height = canvas.closest<HTMLElement>('[data-row-index]')?.offsetHeight;
+      if (height && Math.abs(list.offsetForIndex(page) - list.offsetForIndex(page - 1) - height) > 1) return false;
+    }
+    return true;
+  }
+
   async renderPage(pageNumber: number, canvas: HTMLCanvasElement): Promise<void> {
     if (this.pages.loadState.kind !== 'ready') return;
     if (!this.#admitCanvasToPool(pageNumber, canvas)) return;
@@ -441,7 +486,9 @@ export class PdfPageRenderer {
     this.#textLayers.get(pageNumber)?.cancel();
     this.#textLayers.delete(pageNumber);
     try {
-      const page = await doc.getPage(pageNumber);
+      const loading = doc.getPage(pageNumber);
+      this.#sizing.add(loading);
+      const page = await loading.finally(() => this.#sizing.delete(loading));
       if (!this.#ownsCanvas(pageNumber, version, doc, canvas)) return;
       this.#renderedPages.set(canvas, page);
       if (this.host.fit !== 'none' && pageNumber === this.host.page) {
@@ -450,6 +497,7 @@ export class PdfPageRenderer {
       }
       const viewport = page.getViewport({ scale: zoom });
       const allocation = sizeCanvas(canvas, viewport);
+      this.#sized++;
       const container = this.pages.layers.get(pageNumber);
       if (container) {
         container.style.width = `${viewport.width}px`;

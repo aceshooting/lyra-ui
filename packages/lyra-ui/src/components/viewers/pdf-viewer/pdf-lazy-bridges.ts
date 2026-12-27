@@ -233,19 +233,18 @@ export class PdfSearchBridge {
     this.#search?.cancelAnchor();
   }
 
-  async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+  async applyAnchor(anchor: LyraAnchor, request = this.pages.navigation.begin()): Promise<boolean> {
     const generation = this.#anchorGeneration;
     await this.#ensureLoaded(true);
-    this.pages.pageRevision(); // a page changed since the last update retires the anchor here
-    if (generation !== this.#anchorGeneration || !this.#search) return false;
-    return this.#search.applyAnchor(anchor);
+    if (!request.current || generation !== this.#anchorGeneration || !this.#search) return false;
+    return this.#search.applyAnchor(anchor, request);
   }
 
   async search(query: string): Promise<number> {
     const generation = this.#searchGeneration;
-    const pageRevision = this.pages.pageRevision();
+    const request = this.pages.navigation.begin();
     await this.#ensureLoaded(true);
-    return this.#search && generation === this.#searchGeneration ? this.#search.search(query, pageRevision) : 0;
+    return this.#search && generation === this.#searchGeneration ? this.#search.search(query, request) : 0;
   }
 
   async stepSearch(direction: 1 | -1): Promise<boolean> {

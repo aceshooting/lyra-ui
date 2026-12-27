@@ -3,6 +3,7 @@ import { nextFrame } from '../../../../test/frames.js';
 import { deferred, fakeDocumentWithText, installFakeLoader, stubFetch, waitFor } from '../../../../test/pdf-viewer-fixtures.js';
 import '../../lr-pdf-viewer.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
+import { setPdfLazyBridgeLoadersForTest } from './pdf-lazy-bridges.js';
 
 const PAGES = [...Array.from({ length: 11 }, (_, index) => `text ${index + 1}`), 'needle twelve'];
 /** Far from the pages the changes below move to. */
@@ -40,7 +41,10 @@ const pageChanges: Record<string, (el: LyraPdfViewer) => unknown> = {
 describe('lr-pdf-viewer page changes newer than a running scan', () => {
   let restore: () => void;
   beforeEach(() => { restore = stubFetch(); });
-  afterEach(() => { restore(); });
+  afterEach(() => {
+    restore();
+    setPdfLazyBridgeLoadersForTest();
+  });
 
   for (const [name, change] of Object.entries(pageChanges)) {
     it(`${name} wins over a pending text-quote jump`, async () => {
@@ -74,14 +78,30 @@ describe('lr-pdf-viewer page changes newer than a running scan', () => {
     });
   }
 
-  it('a page change before the text code has loaded wins as well', async () => {
-    const { el, release } = await heldViewer();
-    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'needle twelve' });
-    el.page = 3;
-    release();
-    expect(await jump).to.equal(false);
-    expect(el.page).to.equal(3);
-  });
+  for (const action of ['jump', 'search'] as const) {
+    it(`a page change while the text code of a ${action} is still loading wins as well`, async () => {
+      const gate = deferred<void>();
+      let requested = false;
+      setPdfLazyBridgeLoadersForTest({
+        text: async () => { requested = true; await gate.promise; return import('./pdf-page-text.js'); },
+      });
+      const { el, release } = await heldViewer();
+      release();
+      const running = action === 'search'
+        ? el.search('needle')
+        : el.scrollToAnchor({ kind: 'text-quote', quote: 'needle twelve' });
+      await waitUntil(() => requested, 'the text code is requested');
+      el.page = 3;
+      await el.updateComplete;
+      await nextFrame();
+      expect(el.page).to.equal(3);
+      gate.resolve();
+      expect(await running).to.equal(action === 'search' ? 1 : false);
+      await el.updateComplete;
+      await nextFrame();
+      expect(el.page).to.equal(3);
+    });
+  }
 
   it('an anchor assigned together with a page still wins, and an undisturbed scan navigates', async () => {
     const { el, release } = await heldViewer();
