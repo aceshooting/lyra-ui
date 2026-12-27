@@ -212,12 +212,14 @@ export class LegacyVirtualListHost implements ReactiveController {
 
   /** Awaits any pending `<lr-virtual-list>` chunk registration and mounted list render. */
   async settled(complete: () => Promise<boolean>): Promise<boolean> {
+    // The host can switch from a provider to inline rows before this same update renders.
     const result = await complete();
     // The list is wanted only once the height is measured, and one that fails asks for a render without it.
-    while (this.#load || this.host.isUpdatePending) {
+    while (this.options.isLegacyMode() && (this.#load || this.host.isUpdatePending)) {
       await this.#load;
       await complete();
     }
+    if (!this.options.isLegacyMode()) return result;
     await this.#following;
     if (this.#list?.updateComplete) {
       await this.#list.updateComplete;

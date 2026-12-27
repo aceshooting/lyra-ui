@@ -107,6 +107,39 @@ describe('LegacyVirtualListHost', () => {
       legacy = false;
       expect(await helper.settled(() => Promise.resolve(true))).to.equal(true);
       expect(settledCalls).to.equal(1);
+
+      const toInline = helper.settled(() => Promise.resolve(true));
+      legacy = true;
+      await toInline;
+      expect(settledCalls).to.equal(2);
+
+      const toProvider = helper.settled(() => Promise.resolve(true));
+      legacy = false;
+      await toProvider;
+      expect(settledCalls).to.equal(2);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('does not loop on host.isUpdatePending in settled() outside legacy mode', async () => {
+    const { host, cleanup } = createHost();
+    try {
+      let pending = true;
+      Object.defineProperty(host, 'isUpdatePending', { configurable: true, get: () => pending });
+      const helper = new LegacyVirtualListHost(host, {
+        registerElement: () => Promise.resolve(),
+        isLegacyMode: () => false,
+        onVisibleRangeChange: () => {},
+      });
+      let calls = 0;
+      const result = await helper.settled(() => {
+        calls += 1;
+        if (calls > 1) pending = false;
+        return Promise.resolve(true);
+      });
+      expect(result).to.equal(true);
+      expect(calls).to.equal(1);
     } finally {
       cleanup();
     }
