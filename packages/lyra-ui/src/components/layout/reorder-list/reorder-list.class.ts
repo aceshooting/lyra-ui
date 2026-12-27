@@ -21,7 +21,7 @@ import {
   updateReorderOwnerState,
 } from './reorder-owner.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { styles } from './reorder-list.styles.js';
@@ -665,7 +665,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  unknown-length sequence, and otherwise totalled by the mounted count. */
   private movedAnnouncement(localIndex: number, mountedCount: number): string {
     const window = this.window;
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const index = number.format(window.start + localIndex + 1);
     if (window.total !== null) {
       return this.localize('reorderItemMoved', undefined, { index, total: number.format(window.total) });

@@ -38,7 +38,7 @@ import { styles } from './mention-popover.styles.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
-import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_noMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -685,7 +685,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private announceResultState(): void {
     if (!this.open) return;
     const rows = this.filteredItems;
-    const numbers = getNumberFormat(this.effectiveLocale);
+    const numbers = getPlainNumberFormat(this.effectiveLocale);
     const resultState = rows.length === 0
       ? this.localize('noMatches')
       : this.localize('mentionResultCount', undefined, { count: numbers.format(rows.length), pluralCount: rows.length });
@@ -1393,7 +1393,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
           : rows.map((item, i) => this.renderRow(item, i, activeId))}
         ${!this.listboxHidden && remaining > 0 ? html`<div part="more-results" id=${`${this._listId}-more`} role="option" aria-selected="false" aria-disabled="true">
           ${this.localize('mentionMoreResults', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(remaining),
+            count: getPlainNumberFormat(this.effectiveLocale).format(remaining),
             pluralCount: remaining,
           })}
         </div>` : nothing}

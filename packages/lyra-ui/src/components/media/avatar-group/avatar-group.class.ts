@@ -5,7 +5,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
@@ -504,7 +504,7 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
     const accessibleLabel = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? nothing;
     // Formatted only while the badge renders it.
     const localizedHiddenCount = overflowing
-      ? getNumberFormat(this.effectiveLocale).format(hiddenCount)
+      ? getPlainNumberFormat(this.effectiveLocale).format(hiddenCount)
       : '';
     // The visible "+N" leads the accessible name so speech users can say what they see.
     const collapsedText = overflowing

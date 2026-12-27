@@ -32,7 +32,7 @@ import {
   isOptionElement as isLyraOptionElement,
   normalizeSelectionValues,
 } from '../../../internal/option-selection.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat } from '../../../internal/intl-cache.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import type {
   ComboboxSource,
@@ -661,7 +661,7 @@ export class ComboboxOptionCatalog {
     return this.#memo.get('selectedLabels', [
       this.selected, this.bindings.options(), this.bindings.rows(), this.host.source, this.bindings.settled(), this.bindings.observed(),
       this.host.getUnknownLabel, this.host.resolveSelectedLabel, this.selectedOptionsEpoch, this.host.loading, this.effectiveLocale, this.host.strings, this.epoch,
-    ], () => getListFormat(this.effectiveLocale, { type: 'unit' }).format(this.selected.map((value, index) => this.labelFor(value, index))));
+    ], () => getPlainListFormat(this.effectiveLocale, { type: 'unit' }).format(this.selected.map((value, index) => this.labelFor(value, index))));
   }
 
   get optionIndex() {

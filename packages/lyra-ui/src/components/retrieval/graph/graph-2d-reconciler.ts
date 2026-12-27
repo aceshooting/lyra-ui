@@ -1,7 +1,7 @@
 import type { PropertyValues } from 'lit';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import { hasD3Force } from './graph-loader.js';
 import { Graph2dActions } from './graph-2d-actions.js';
@@ -153,7 +153,7 @@ export class Graph2dReconciler {
     );
     if ((selectedNodeIdsChanged || selectedLinkIdsChanged) && !wasMounting) {
       this.hooks.setGraphLiveText(this.messages.localize('graphSelectionCount', undefined, {
-        count: getNumberFormat(this.messages.locale()).format(
+        count: getPlainNumberFormat(this.messages.locale()).format(
           canonicalIdentityList(this.host.selectedNodeIds).length
           + canonicalIdentityList(this.host.selectedEdgeIds).length,
         ),

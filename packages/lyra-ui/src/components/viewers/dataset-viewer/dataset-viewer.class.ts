@@ -47,7 +47,7 @@ import {
 } from '../../../internal/anchor-target-base.js';
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import { styles } from './dataset-viewer.styles.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -415,7 +415,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     emitSearch: detail => this.emit('lr-search-change', detail),
     label: (rows) => {
       const name = normalizeLabel(this.name);
-      const count = getNumberFormat(this.effectiveLocale).format(rows);
+      const count = getPlainNumberFormat(this.effectiveLocale).format(rows);
       return name
         ? this.localize('datasetViewerCaptionNamed', undefined, { name, count, pluralCount: rows })
         : this.localize('datasetViewerCaption', undefined, { count, pluralCount: rows });
@@ -757,7 +757,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       case 'loaded': {
         const { fields, rows } = this.fetchState.table;
         const window = this.tableController.columnWindow(this.fetchState, fields.length);
-        const localizedCount = getNumberFormat(this.effectiveLocale).format(
+        const localizedCount = getPlainNumberFormat(this.effectiveLocale).format(
           rows.length
         );
         const name = normalizeLabel(this.name);

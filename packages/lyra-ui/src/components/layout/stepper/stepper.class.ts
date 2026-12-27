@@ -34,7 +34,7 @@ import {
 } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { styles } from './stepper.styles.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { collectComposedFocusTargets, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -1241,7 +1241,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       if (!this.isConnected || this.stepChangeVersion !== committedVersion ||
           this.active !== name || this.currentChildStep !== target ||
           target === renderedPreviousStep || !canCommit(visible)) return;
-      const format = getNumberFormat(this.effectiveLocale);
+      const format = getPlainNumberFormat(this.effectiveLocale);
       const announcement = this.localize('stepperStepPosition', undefined, {
         current: format.format(visible.indexOf(target) + 1),
         total: format.format(visible.length),
@@ -1336,7 +1336,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   };
 
   private renderChildren(): TemplateResult {
-    const format = getNumberFormat(this.effectiveLocale);
+    const format = getPlainNumberFormat(this.effectiveLocale);
     const name = resolveAccessibleName(this, this.label, this.localize('stepperSteps'))!;
     // Bound flush: under an inherited white-space: pre* the template's own line breaks would render.
     const body = html`${this.childCount > 0 ? html`<span part="summary" class="visually-hidden"
@@ -1425,7 +1425,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       : currentIndex >= 0 && !this.steps[currentIndex]!.disabled
       ? currentIndex
       : this.steps.findIndex((step) => !step.disabled);
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     /** Non-colour state cue: completed, error and pending read as text, and a locked step says so
      *  instead of leaving it to `aria-disabled` plus a tooltip. The current step is already
      *  announced through `aria-current`, so it adds nothing. */
@@ -1437,7 +1437,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       if (step.disabled && !this.readonly) parts.push(this.localize('stepperStateLocked'));
       return parts.length === 0
         ? nothing
-        : html`<span class="visually-hidden">${parts.length === 1 ? parts[0] : getListFormat(this.effectiveLocale, { type: 'unit' }).format(parts)}</span>`;
+        : html`<span class="visually-hidden">${parts.length === 1 ? parts[0] : getPlainListFormat(this.effectiveLocale, { type: 'unit' }).format(parts)}</span>`;
     };
     /** The topic icon and state glyph, identical in both branches below, because `readonly`
      *  changes what a step *is*, never what progress it reports. The `step-label` span stays

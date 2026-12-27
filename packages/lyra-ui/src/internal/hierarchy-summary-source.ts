@@ -2,7 +2,7 @@ import type {
   LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraHierarchyView,
   LyraSourceRangeRequest, LyraTraceSourceSummary,
 } from '../data-sources.js';
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 import { hierarchyField } from './hierarchy-source-controller.js';
 
 /** Locale-formatted counts for a projected hierarchy, ready for the host's summary message. */
@@ -11,7 +11,7 @@ export function hierarchySourceSummary(
   locale: string,
 ): { visible: string; total: string; pluralCount: number } | undefined {
   if (!projection) return undefined;
-  const formatter = getNumberFormat(locale);
+  const formatter = getPlainNumberFormat(locale);
   return { visible: formatter.format(projection.rows.count), total: formatter.format(projection.total), pluralCount: projection.total };
 }
 

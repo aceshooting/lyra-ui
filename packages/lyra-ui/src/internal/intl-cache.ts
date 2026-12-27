@@ -201,6 +201,15 @@ export function getListFormat(locale: string | undefined, options?: Intl.ListFor
   );
 }
 
+/**
+ * {@link getListFormat} for plain option literals the library writes itself: the same cache entry,
+ * without the option inspection a caller-owned bag needs.
+ */
+export function getPlainListFormat(locale: string, options?: Readonly<Intl.ListFormatOptions>): Intl.ListFormat {
+  const safeLocale = resolveIntlLocale(locale);
+  return getCached(listFormatCache, plainCacheKey(safeLocale, options), () => new Intl.ListFormat(safeLocale, options));
+}
+
 /** A shared `Intl.RelativeTimeFormat` for the given locale and options. */
 export function getRelativeTimeFormat(
   locale: string | undefined,

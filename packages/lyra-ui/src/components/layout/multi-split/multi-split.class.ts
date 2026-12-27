@@ -33,7 +33,7 @@ import { html, nothing, type TemplateResult, type PropertyDeclaration, type Prop
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
@@ -894,7 +894,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const dividers: TemplateResult[] = [];
     const bounds = this.#sizing.renderConstraintBounds;
     const collapsed = this.#sizing.collapsedIndexes();
-    const formatter = getNumberFormat(this.effectiveLocale);
+    const formatter = getPlainNumberFormat(this.effectiveLocale);
     for (let i = 0; i < this.panelCount - 1; i++) {
       const pair = this.#sizing.dividerPair(i, collapsed);
       // Both panels bound the range. Keep max >= min even for inconsistent initial sizes.

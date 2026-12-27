@@ -7,7 +7,7 @@ import {
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveCatalogListboxRenderState } from '../../../internal/list-navigation.js';
 import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -326,7 +326,7 @@ function renderSelectListboxContent(
   }
   const overflow = sel.optionWindow.overflow;
   return html`${renderSelectRows(options, ctx)}${overflow > 0
-    ? html`<div part="option-overflow">${view.localize('selectSelectedOverflow', undefined, { n: getNumberFormat(view.effectiveLocale).format(overflow) })}</div>`
+    ? html`<div part="option-overflow">${view.localize('selectSelectedOverflow', undefined, { n: getPlainNumberFormat(view.effectiveLocale).format(overflow) })}</div>`
     : nothing}`;
 }
 
@@ -449,7 +449,7 @@ export function renderSelectTemplate(
                     aria-hidden="true"
                     ><span part="tag__content" aria-hidden="true"
                       >${view.localize('selectSelectedOverflow', undefined, {
-                        n: getNumberFormat(view.effectiveLocale).format(overflow),
+                        n: getPlainNumberFormat(view.effectiveLocale).format(overflow),
                       })}</span
                     ></span
                   >`

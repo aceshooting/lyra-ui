@@ -1,5 +1,5 @@
 import type { Announcer } from './announcer.js';
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 import type { LyraSearchChangeDetail } from './text-viewer-target.js';
 
 type LocalizeFn = (key: string, fallback?: string, values?: Record<string, string | number>) => string;
@@ -16,7 +16,7 @@ export function announceSearchResult(
     announcer.announce(localize('viewerSearchNoMatches'));
     return;
   }
-  const numberFormat = getNumberFormat(effectiveLocale);
+  const numberFormat = getPlainNumberFormat(effectiveLocale);
   if (activeIndex < 0) {
     announcer.announce(localize('viewerSearchMatchCount', undefined, {
       count: numberFormat.format(matchCount),

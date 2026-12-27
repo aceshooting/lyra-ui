@@ -11,7 +11,7 @@ import { progressPercent, formatProgressPercent } from '../../../internal/progre
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -201,7 +201,7 @@ export class LyraResearchProgress extends LyraElement {
     const groupLabel = retrievalSemanticLabel(this, visibleLabel);
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const formattedPercent = formatProgressPercent(this.effectiveLocale, percent);
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     // The notice also discloses steps the shared collection boundary dropped on assignment.
     const limited = count > MAX_RENDERED_STEPS || publicCollectionTruncation(this, 'steps') !== undefined;
     return html`

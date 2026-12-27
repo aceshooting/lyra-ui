@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -644,7 +644,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       (this.contentNamed ? nothing : this.localize('iconButtonLabel'));
     const count = finiteCount(this.badge);
     const max = positiveInteger(this.badgeMax, 99);
-    const format = count ? getNumberFormat(this.effectiveLocale) : undefined;
+    const format = count ? getPlainNumberFormat(this.effectiveLocale) : undefined;
     const fullCount = format?.format(count);
     const badge = format ? html`
       <span id="badge-count" hidden>${fullCount}</span>

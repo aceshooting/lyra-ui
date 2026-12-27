@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../internal/style-map.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
-import { getNumberFormat } from '../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../internal/intl-cache.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../internal/key-guards.js';
 import type { RegionRect } from '../../internal/region-hit-targets.js';
@@ -78,7 +78,7 @@ export function regionHighlightLabel(
 ): string {
   const label = normalizeLabel(highlight.label);
   if (label !== undefined) return localize('highlightWithLabel', { label });
-  const numberFormat = getNumberFormat(locale);
+  const numberFormat = getPlainNumberFormat(locale);
   return localize('highlightOfTotal', { index: numberFormat.format(index + 1), total: numberFormat.format(total) });
 }
 

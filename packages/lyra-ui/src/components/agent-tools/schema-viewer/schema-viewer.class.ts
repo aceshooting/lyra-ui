@@ -6,7 +6,7 @@ import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -414,13 +414,13 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
               names: ltrIsolate(omitted.keywords.join(', ')),
             })}${omitted.overflow > 0
               ? html` ${this.localize('showMoreCollapsed', undefined, {
-                  count: getNumberFormat(this.effectiveLocale).format(omitted.overflow),
+                  count: getPlainNumberFormat(this.effectiveLocale).format(omitted.overflow),
                 })}`
               : nothing}</p>`
           : nothing}
         ${hiddenNames.length > 0
           ? html`<p part="depth-limit" role="note">${this.localize('schemaViewerDepthLimit', undefined, {
-              depth: getNumberFormat(this.effectiveLocale).format(maxDepth),
+              depth: getPlainNumberFormat(this.effectiveLocale).format(maxDepth),
               names: ltrIsolate(hiddenNames.join(', ')),
             })}</p>`
           : nothing}
@@ -505,12 +505,12 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
           pathIssues.map((issue) => this.renderIssue(issue, typeof path === 'string' ? path : undefined)))}
         ${budget.truncated
           ? html`<p part="limit" role="note">${this.localize('schemaViewerLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_NODES),
+                count: getPlainNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_NODES),
               })}</p>`
           : nothing}
         ${issueList.length > MAX_RENDERED_SCHEMA_ISSUES
           ? html`<p part="issue-limit" role="note">${this.localize('schemaViewerIssueLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_ISSUES),
+                count: getPlainNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_ISSUES),
               })}</p>`
           : nothing}
         ${incomplete}

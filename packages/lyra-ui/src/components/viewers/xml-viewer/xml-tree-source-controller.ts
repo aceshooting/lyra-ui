@@ -6,7 +6,7 @@ import type { LyraAnchor, LyraHighlight } from '../../../internal/document-ancho
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import type { HierarchySourceCopyController, HierarchySourceSearchController } from '../../../internal/hierarchy-source-search.js';
 import type { HierarchySourceEffectSnapshot } from '../../../internal/hierarchy-summary-source.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -379,7 +379,7 @@ export class XmlTreeSourceController implements ReactiveController {
             ? this.hooks.localize('sourceSearchUnavailable')
             : this.hooks.localize('viewerSearchMatchCount', undefined, {
               count: this.hooks.localize('countAtLeast', undefined, {
-                count: getNumberFormat(this.hooks.locale()).format(count),
+                count: getPlainNumberFormat(this.hooks.locale()).format(count),
               }),
               pluralCount: count,
             })}</div>`

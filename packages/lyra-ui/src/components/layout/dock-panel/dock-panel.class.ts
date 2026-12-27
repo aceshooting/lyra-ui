@@ -11,7 +11,7 @@ import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { styles } from './dock-panel.styles.js';
 import { layoutAxisExtent, layoutScale } from '../../../internal/layout-scale.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate } from '../../../internal/separator-drag.js';
@@ -527,7 +527,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   private resizeValueText(sizePx: number): string {
     return this.localize('resizeValuePixels', undefined, {
-      value: getNumberFormat(this.effectiveLocale).format(Math.round(sizePx)),
+      value: getPlainNumberFormat(this.effectiveLocale).format(Math.round(sizePx)),
     });
   }
 

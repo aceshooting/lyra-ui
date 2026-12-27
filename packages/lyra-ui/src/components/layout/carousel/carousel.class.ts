@@ -30,7 +30,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import {
   horizontalOrientationConverter,
   type LyraOrientation,
@@ -699,7 +699,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     if (slides.length === 0) return;
     const current = this.normalizedIndex(slides.length);
     const visible = this.visibleIndices(slides.length, current);
-    const format = getNumberFormat(this.effectiveLocale);
+    const format = getPlainNumberFormat(this.effectiveLocale);
     const messages = slides.flatMap((slide, index) => {
       if (!visible.has(index)) return [];
       if (isAccessibilitySubtreeExcluded(slide)) return [];
@@ -828,7 +828,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     if (clampActive) this.currentSlide = current;
     const visible = this.visibleIndices(slides.length, current);
     this.repairFocusBeforeSlideExclusion(slides, visible);
-    const format = getNumberFormat(this.effectiveLocale);
+    const format = getPlainNumberFormat(this.effectiveLocale);
 
     slides.forEach((slide, slideIndex) => {
       // Moving focus above can run a listener that removes the carousel, which restores its slides.
@@ -1539,7 +1539,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     // A whitespace-only host label counts as absent; an explicitly empty one stays empty.
     const authoredLabel = this.hostAccessibleLabel === null ? null : hostAriaLabel(this);
     const label = authoredLabel ?? this.localize('carouselLabel');
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const orientation = this.effectiveOrientation();
     const perPage = this.pageSize(count);
 

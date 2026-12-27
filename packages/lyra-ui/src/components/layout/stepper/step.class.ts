@@ -4,7 +4,7 @@ import { checkIcon, spinnerIcon } from '../../../internal/icons.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -314,7 +314,7 @@ export class LyraStep extends LyraElement {
   private markerContent(owner: StepOwnerView): TemplateResult | string | typeof nothing {
     if (this.loading) return html`<span part="spinner" class="spinner" aria-hidden="true">${spinnerIcon()}</span>`;
     if (this.completed) return html`<span class="check" aria-hidden="true">${checkIcon()}</span>`;
-    return owner.position > 0 ? getNumberFormat(this.effectiveLocale).format(owner.position) : nothing;
+    return owner.position > 0 ? getPlainNumberFormat(this.effectiveLocale).format(owner.position) : nothing;
   }
 
   override render(): TemplateResult {

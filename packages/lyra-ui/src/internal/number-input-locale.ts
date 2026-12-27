@@ -12,7 +12,7 @@
  * `en`, where `10,24` is rejected rather than read as one thousand and twenty-four.
  */
 
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 import { unicodeDigitValue } from './unicode-digits.js';
 
 /** Separators and digits a locale uses, derived from `Intl.NumberFormat`. */
@@ -64,14 +64,14 @@ export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
     symbolCache.set(locale, cached);
     return cached;
   }
-  const formatter = getNumberFormat(locale, { useGrouping: true });
+  const formatter = getPlainNumberFormat(locale, { useGrouping: true });
   const decimal = formatter.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
   const group = formatter.formatToParts(1234567).find((part) => part.type === 'group')?.value ?? ',';
   const groups = new Set<string>([group]);
   if (SPACE_GROUPS.includes(group)) for (const space of SPACE_GROUPS) groups.add(space);
   if (APOSTROPHE_GROUPS.includes(group)) for (const mark of APOSTROPHE_GROUPS) groups.add(mark);
   const { primary, secondary } = groupSizes(formatter);
-  const plain = getNumberFormat(locale, { useGrouping: false });
+  const plain = getPlainNumberFormat(locale, { useGrouping: false });
   const digits = new Map<string, string>();
   const localDigits = new Map<string, string>();
   for (let digit = 0; digit <= 9; digit += 1) {
@@ -164,7 +164,7 @@ export function formatLocaleNumber(value: string, locale: string): string {
   if (!match || (match[2] === '' && !match[3])) return value;
   const [, sign, integer, fraction] = match;
   const symbols = localeNumberSymbols(locale);
-  const formatter = getNumberFormat(locale, { useGrouping: true, maximumFractionDigits: 0 });
+  const formatter = getPlainNumberFormat(locale, { useGrouping: true, maximumFractionDigits: 0 });
   const wholeText = formatter.format(BigInt(integer || '0'));
   let fractionText = '';
   if (fraction) {

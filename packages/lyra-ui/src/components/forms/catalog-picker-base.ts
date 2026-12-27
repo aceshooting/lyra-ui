@@ -23,7 +23,7 @@ import { SlotPresenceController } from '../../internal/slot-presence-controller.
 import { tag } from '../../internal/prefix.js';
 import { positioningStrategyConverter, resolveEffectivePositioningStrategy } from '../../internal/positioning-strategy.js';
 import { hasCustomState } from '../../internal/custom-states.js';
-import { getListFormat } from '../../internal/intl-cache.js';
+import { getPlainListFormat } from '../../internal/intl-cache.js';
 import { normalizeSelectionValue, selectionCatalogTruncation, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../internal/selection-catalog.js';
 import type { PlaceStrategy } from '../../internal/positioner.js';
 import {
@@ -188,7 +188,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     // A single part needs no list pattern; most catalogs only ever have the code.
     return {
       label: row.label,
-      sub: parts.length <= 1 ? parts[0] ?? '' : getListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(parts),
+      sub: parts.length <= 1 ? parts[0] ?? '' : getPlainListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(parts),
     };
   }
   private renderStart(row: SelectionCatalogRow): TemplateResult | typeof nothing {

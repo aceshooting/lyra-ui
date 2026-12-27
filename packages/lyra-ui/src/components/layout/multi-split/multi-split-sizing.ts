@@ -1,5 +1,5 @@
 import type { PropertyValues } from 'lit';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { writePersistedState } from '../../../internal/persisted-state.js';
@@ -503,7 +503,7 @@ export class MultiSplitSizingEngine {
   dividerName(
     index: number,
     pair: [number, number] | null = this.dividerPair(index),
-    formatter: Intl.NumberFormat = getNumberFormat(this.hooks.effectiveLocale()),
+    formatter: Intl.NumberFormat = getPlainNumberFormat(this.hooks.effectiveLocale()),
   ): string {
     let label: unknown;
     try {

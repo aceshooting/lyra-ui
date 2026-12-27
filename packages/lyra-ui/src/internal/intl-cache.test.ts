@@ -10,6 +10,7 @@ import {
   getMessageNumberFormat,
   getNumberFormat,
   getPlainDateTimeFormat,
+  getPlainListFormat,
   getPlainNumberFormat,
   getPluralRules,
   getRelativeTimeFormat,
@@ -507,6 +508,24 @@ it('shares one formatter between the plain and the inspecting lookup', () => {
     getPlainDateTimeFormat('de-CH', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }) ===
       getDateTimeFormat('de-CH', { minute: '2-digit', hour: 'numeric', timeZone: 'UTC' }),
   ).to.equal(true);
+});
+
+it('shares list formatters between both lookups and writes each locale with its own words and digits', () => {
+  const items = ['A', 'B', 'C'];
+  const lists = [{ type: 'unit' }, { type: 'conjunction' }, { type: 'disjunction', style: 'long' }] as const;
+  for (const locale of ['ar-EG', 'fa', 'hi', 'ja', 'de-CH', 'en_US', 'not_a_locale@', '']) {
+    const safeLocale = resolveIntlLocale(locale);
+    for (const options of lists) {
+      const plain = getPlainListFormat(locale, options);
+      expect(plain === getListFormat(locale, { ...options }), locale).to.equal(true);
+      expect(plain.format(items)).to.equal(new Intl.ListFormat(safeLocale, options).format(items));
+    }
+    expect(getPlainListFormat(locale) === getListFormat(locale), locale).to.equal(true);
+    expect(getPlainNumberFormat(locale) === getNumberFormat(locale), locale).to.equal(true);
+    expect(getPlainNumberFormat(locale).format(12_345)).to.equal(new Intl.NumberFormat(safeLocale).format(12_345));
+  }
+  expect(getPlainNumberFormat('ar-EG').format(12)).to.equal('\u0661\u0662');
+  expect(getPlainNumberFormat('fa').format(12)).to.equal('\u06f1\u06f2');
 });
 
 describe('high-cardinality and multi-column cache resilience', () => {

@@ -12,7 +12,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { contextualActionName, normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { styles } from './change-review.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -198,7 +198,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   private renderHunk(file: ChangeReviewFile, hunk: ChangeReviewHunk, index: number, multipleFiles: boolean): TemplateResult {
     const decision = this.decision(hunk);
     const authored = normalizeLabel(hunk.label);
-    const ordinal = getNumberFormat(this.effectiveLocale).format(index + 1);
+    const ordinal = getPlainNumberFormat(this.effectiveLocale).format(index + 1);
     const visibleLabel = authored ?? this.localize('changeReviewHunk', undefined, { index: ordinal });
     // With several files, a generated hunk name also carries its file so the regions and their
     // decision buttons stay distinguishable across files.
@@ -255,7 +255,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
           ${repeat(hunks, (hunk) => hunk.id, (hunk, index) => this.renderHunk(file, hunk, index, visible.length > 1))}
         </details>`;
       })}
-      ${limited ? html`<p part="limit" role="note">${this.localize('changeReviewLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(MAX_CHANGES) })}</p>` : nothing}
+      ${limited ? html`<p part="limit" role="note">${this.localize('changeReviewLimit', undefined, { count: getPlainNumberFormat(this.effectiveLocale).format(MAX_CHANGES) })}</p>` : nothing}
     </div>`;
   }
 }

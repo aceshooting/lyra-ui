@@ -33,7 +33,7 @@ import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../int
 import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './image-viewer.styles.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { Announcer, AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -763,7 +763,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       this.tiffPageUrl = url;
       this.tiffObjectUrlApi = view?.URL;
       this.loadState = { kind: 'loading' };
-      const formatter = getNumberFormat(this.effectiveLocale);
+      const formatter = getPlainNumberFormat(this.effectiveLocale);
       this.politeAnnouncer.announce(this.localize('paginationApplied', undefined, {
         page: formatter.format(nextIndex + 1),
         totalPages: formatter.format(doc.pages.length),
@@ -935,7 +935,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   };
 
   private announceDraftPosition(draft: AnnotationDraft): void {
-    const formatter = getNumberFormat(this.effectiveLocale, {
+    const formatter = getPlainNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
       useGrouping: false,
     });
@@ -1111,7 +1111,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (total === this.reportedHighlightTotal) return;
     this.reportedHighlightTotal = total;
     if (!total) return;
-    const formatter = getNumberFormat(this.effectiveLocale);
+    const formatter = getPlainNumberFormat(this.effectiveLocale);
     this.politeAnnouncer.announce(this.localize('imageViewerHighlightsLimited', undefined, {
       shown: formatter.format(IMAGE_VIEWER_HIGHLIGHT_LIMIT),
       total: formatter.format(total),
@@ -1150,7 +1150,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (!this.hasOperableContent) return nothing;
     const { all: regionHighlights, visible } = this.boundedRegionHighlights();
     if (!regionHighlights.length) return nothing;
-    const formatter = getNumberFormat(this.effectiveLocale, {
+    const formatter = getPlainNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
       useGrouping: false,
     });
@@ -1314,8 +1314,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         ${this.tiffPageCount > 1 ? html`
           <button part="previous-page" type="button" ?disabled=${!operable || this.tiffPageIndex <= 0} aria-label=${this.localize('previous')} @click=${this.previousTiffPage}><span class="page-chevron page-chevron-previous" aria-hidden="true">${chevronIcon()}</span></button>
           <span part="page-count">${this.localize('paginationApplied', undefined, {
-            page: getNumberFormat(this.effectiveLocale).format(this.tiffPageIndex + 1),
-            totalPages: getNumberFormat(this.effectiveLocale).format(this.tiffPageCount),
+            page: getPlainNumberFormat(this.effectiveLocale).format(this.tiffPageIndex + 1),
+            totalPages: getPlainNumberFormat(this.effectiveLocale).format(this.tiffPageCount),
           })}</span>
           <button part="next-page" type="button" ?disabled=${!operable || this.tiffPageIndex >= this.tiffPageCount - 1} aria-label=${this.localize('next')} @click=${this.nextTiffPage}><span class="page-chevron page-chevron-next" aria-hidden="true">${chevronIcon()}</span></button>
         ` : nothing}

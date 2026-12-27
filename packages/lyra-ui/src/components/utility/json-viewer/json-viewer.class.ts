@@ -28,7 +28,7 @@ import {
   shouldIgnoreNavigationKey,
 } from '../../../internal/key-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { RovingTreeFocus } from '../../../internal/roving-tree-focus.js';
@@ -695,7 +695,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         name: node => node.name, content: node => this.renderSourceNode(node), select: () => {},
       })}
       ${partial ? html`<div part="search-status">${search.unavailable ? this.localize('sourceSearchUnavailable') :
-        this.localize('viewerSearchMatchCount', undefined, { count: this.localize('countAtLeast', undefined, { count: getNumberFormat(this.effectiveLocale).format(count) }), pluralCount: count })}</div>` : nothing}
+        this.localize('viewerSearchMatchCount', undefined, { count: this.localize('countAtLeast', undefined, { count: getPlainNumberFormat(this.effectiveLocale).format(count) }), pluralCount: count })}</div>` : nothing}
     </div>`;
   }
 
@@ -862,7 +862,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private previewText(type: 'object' | 'array', count: number, exact = true): string {
-    const formattedCount = getNumberFormat(this.effectiveLocale).format(count);
+    const formattedCount = getPlainNumberFormat(this.effectiveLocale).format(count);
     const localizedCount = exact ? formattedCount : this.localize('countAtLeast', undefined, { count: formattedCount });
     if (type === 'array') {
       return this.localize('jsonItemCount', undefined, {
@@ -1287,7 +1287,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private activeSearchAnnouncement(): string {
     const total = this.searchState.orderedMatches.length;
     if (this.activeSearchIndex < 0 || total === 0) return '';
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return this.localize('viewerSearchActiveMatch', undefined, {
       current: numberFormat.format(this.activeSearchIndex + 1),
       total: this.searchState.truncated ? this.localize('countAtLeast', undefined, { count: numberFormat.format(total) }) : numberFormat.format(total),
@@ -1648,8 +1648,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
           @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown} data-layout=${JSON_VIEWER_LAYOUT.normalize(this.layout)} aria-label=${virtualized ? nothing : (hostAriaLabel(this) ?? nothing)}>${tree}</div>
         ${limited
           ? html`<p part="limit">${this.localize('jsonViewerLimit', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(this.effectiveMaxNodes),
-              depth: getNumberFormat(this.effectiveLocale).format(MAX_JSON_DEPTH),
+              count: getPlainNumberFormat(this.effectiveLocale).format(this.effectiveMaxNodes),
+              depth: getPlainNumberFormat(this.effectiveLocale).format(MAX_JSON_DEPTH),
             })}</p>`
           : nothing}
         <span class="sr-only" aria-hidden="true">${this.activeSearchAnnouncement()}</span>

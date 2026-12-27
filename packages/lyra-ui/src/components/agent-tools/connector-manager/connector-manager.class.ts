@@ -6,7 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { isolateText } from '../../../internal/bidi.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
@@ -244,7 +244,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
   private limitText(): string {
     return this.normalizedConnectors.length > MAX_RENDERED_CONNECTORS
       ? this.localize('connectorManagerLimit', undefined, {
-          count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_CONNECTORS),
+          count: getPlainNumberFormat(this.effectiveLocale).format(MAX_RENDERED_CONNECTORS),
         })
       : '';
   }

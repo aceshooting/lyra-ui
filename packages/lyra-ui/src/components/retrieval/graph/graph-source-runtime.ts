@@ -16,7 +16,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { normalizeSourcePageNumber, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isSourceRecordKey, normalizeGraphModel, type NormalizedGraphModel } from './graph-model.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
@@ -495,7 +495,7 @@ export class GraphSourceRuntime {
     const active = rows.some(row => row.key === this.#sourceRovingKey) ? this.#sourceRovingKey : rows[0]?.key;
     const summary = state.result?.summary;
     const scene = this.sourceScene.state.scene;
-    const format = (value: number) => getNumberFormat(this.messages.locale(), { useGrouping: false }).format(value);
+    const format = (value: number) => getPlainNumberFormat(this.messages.locale(), { useGrouping: false }).format(value);
     const countText = summary
       ? graphSourceCountText(
           (key, values) => this.messages.localize(key, undefined, values),

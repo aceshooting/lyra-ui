@@ -35,7 +35,7 @@ import { AccessibleTextController } from '../../../internal/accessible-text-cont
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -889,7 +889,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
 
   private commentCountText(): string {
-    const format = getNumberFormat(this.effectiveLocale);
+    const format = getPlainNumberFormat(this.effectiveLocale);
     const max = this.effectiveCommentMaxLength;
     if (max !== undefined) {
       const remaining = Math.max(0, max - this.commentDraft.length);

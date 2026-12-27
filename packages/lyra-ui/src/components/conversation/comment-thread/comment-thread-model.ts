@@ -7,7 +7,7 @@ import {
   readOwnArrayLength,
   readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
-import { getDateTimeFormat } from '../../../internal/intl-cache.js';
+import { getPlainDateTimeFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { safeMediaSrc, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
@@ -361,7 +361,7 @@ export function buildCommentTree(
 
 /** Formats a comment timestamp using the shared `Intl.DateTimeFormat` cache. */
 export function formatCommentTimestamp(date: Date, locale: string): string {
-  return getDateTimeFormat(locale, {
+  return getPlainDateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);

@@ -17,7 +17,7 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import {
@@ -230,7 +230,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     const groupRole = list ? null : retrievalSemanticRole(this, 'group');
     const hiddenTypes = new Set(canonicalIdentityList(this.hiddenTypes));
     const counts = this.counts;
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     // Flush bindings: a preserving inherited `white-space` would render template indentation.
     return html`<div
         part="base"

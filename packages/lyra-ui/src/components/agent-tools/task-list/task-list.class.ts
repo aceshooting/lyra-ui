@@ -29,7 +29,7 @@ import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { composedParentElement, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 
@@ -711,7 +711,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     }
     if (!wasMounting && this.renderedTasksTruncated && !this.previouslyTruncated) {
       this.limitAnnouncements.announcePolite(this.localize('taskListLimit', undefined, {
-        count: getNumberFormat(this.effectiveLocale).format(this.effectiveMaxNodes),
+        count: getPlainNumberFormat(this.effectiveLocale).format(this.effectiveMaxNodes),
       }));
     }
     this.previouslyTruncated = this.renderedTasksTruncated;
@@ -946,8 +946,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     this.politeLiveRegion?.announce(
       this.localize('treeNodeMoved', undefined, {
         label: moved.label,
-        index: getNumberFormat(this.effectiveLocale).format(pending.toIndex + 1),
-        total: getNumberFormat(this.effectiveLocale).format(siblings.length),
+        index: getPlainNumberFormat(this.effectiveLocale).format(pending.toIndex + 1),
+        total: getPlainNumberFormat(this.effectiveLocale).format(siblings.length),
       }),
       { force: true },
     );
@@ -1176,7 +1176,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const completed = sourceMode ? sourceSummary?.completed : model!.completed;
     const renderedItems = sourceMode ? [] : this.visibleTaskItems();
     const canReorder = this.canReorderItems();
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const statusLabels: Partial<Record<TaskStatus, string>> = {};
     const summary = total === undefined || completed === undefined ? '' : this.localize('taskListCompletedOfTotal', undefined, {
       completed: number.format(completed),

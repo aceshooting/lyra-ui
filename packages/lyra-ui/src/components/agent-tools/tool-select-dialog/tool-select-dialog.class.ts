@@ -36,7 +36,7 @@ import { styles } from './tool-select-dialog.styles.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { trueDefaultSpellcheckConverter as spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -993,7 +993,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     const searchAccessibleName = searchPlaceholder.trim().length > 0
       ? searchPlaceholder
       : this.localize('searchToolsPlaceholder');
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const hostLabel = this.getAttribute('aria-label');
     const explicitLabel = hostLabel?.trim()
       ? hostLabel

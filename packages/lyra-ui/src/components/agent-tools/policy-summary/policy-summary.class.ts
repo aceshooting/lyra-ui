@@ -9,7 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import { styles } from './policy-summary.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
@@ -222,7 +222,7 @@ export class LyraPolicySummary extends LyraElement {
     }
     const truncated = decisions.length > MAX_RENDERED_DECISIONS;
     const visibleDecisions = truncated ? decisions.slice(0, MAX_RENDERED_DECISIONS) : decisions;
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const counts: Record<PolicyDecisionState, number> = { allow: 0, deny: 0, 'needs-review': 0 };
     for (const decision of decisions) counts[decision.state] += 1;
     return html`

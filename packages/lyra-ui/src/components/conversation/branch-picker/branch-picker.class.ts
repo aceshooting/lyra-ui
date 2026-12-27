@@ -9,7 +9,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './branch-picker.styles.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
@@ -207,7 +207,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
       // navigation like this one is a single, deliberate event, not a burst of streaming updates
       // to throttle, and a delayed/dropped announcement here would read as the control silently
       // failing. Same reasoning as `<lr-chat-message>`'s own forced status-change announcements.
-      const formatter = getNumberFormat(this.effectiveLocale);
+      const formatter = getPlainNumberFormat(this.effectiveLocale);
       const message = this.formatPosition(formatter);
       const defer = newlyMounted || this.deferredAnnouncement.pending;
       this.deferredAnnouncement.cancel();
@@ -258,7 +258,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     this.nextToolbarAction.releaseTabIndex?.();
   }
 
-  private formatPosition(formatter = getNumberFormat(this.effectiveLocale)): string {
+  private formatPosition(formatter = getPlainNumberFormat(this.effectiveLocale)): string {
     return this.localize('branchPosition', undefined, {
       index: formatter.format(this.normalizedIndex + 1),
       total: formatter.format(this.normalizedCount),
@@ -280,7 +280,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     const index = this.normalizedIndex;
     const label = hostAriaLabel(this) ?? this.label;
     const ariaLabel = label === '' ? '' : normalizeLabel(label) ?? this.localize('branchPickerLabel');
-    const formatter = getNumberFormat(this.effectiveLocale);
+    const formatter = getPlainNumberFormat(this.effectiveLocale);
     return html`
       <div part="base" role="group" aria-label=${ariaLabel}>
         <button

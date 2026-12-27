@@ -1,4 +1,4 @@
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 import type { DropSessionController, DropSessionState } from './drop-session-controller.js';
 import type { FileIntakeRejected, FileIntakeResult } from './file-accept.js';
 export {
@@ -110,7 +110,7 @@ const rejectionKeys = {
 export function rejectionMessages(rejected: readonly FileIntakeRejected[], locale: string, localize: IntakeMessage): string[] {
   const shown = rejected.slice(0, MAX_RENDERED_REJECTIONS).map(({ reason, file }) => localize(rejectionKeys[reason], { filename: file.name }));
   const hidden = rejected.length - shown.length;
-  if (hidden) shown.push(localize('fileInputRejectionsMore', { count: getNumberFormat(locale).format(hidden), pluralCount: hidden }));
+  if (hidden) shown.push(localize('fileInputRejectionsMore', { count: getPlainNumberFormat(locale).format(hidden), pluralCount: hidden }));
   return shown;
 }
 
@@ -119,7 +119,7 @@ export function selectionMessage(
   acceptedMessage?: string, rejectedMessage?: string,
 ): string {
   const messages: string[] = [];
-  const format = getNumberFormat(locale);
+  const format = getPlainNumberFormat(locale);
   if (files.length) {
     const count = format.format(files.length);
     const text = outcomeText(acceptedMessage, () => localize('fileInputAccepted', { count, pluralCount: files.length }), count);

@@ -13,7 +13,7 @@ import {
   separatorArrowDirection,
   separatorDelta,
 } from '../../../internal/separator-drag.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraAppRailMode } from './app-rail-mode.js';
 
 interface AppRailResizeDetail {
@@ -134,7 +134,7 @@ export class AppRailResizerController {
 
   private valueText(widthPx: number): string {
     return this.deps.localizeResizeValuePixels(
-      getNumberFormat(this.deps.effectiveLocale()).format(Math.round(widthPx)),
+      getPlainNumberFormat(this.deps.effectiveLocale()).format(Math.round(widthPx)),
     );
   }
 

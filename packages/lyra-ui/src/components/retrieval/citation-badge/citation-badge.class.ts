@@ -9,7 +9,7 @@ import { createPreviewDisclosure } from '../../../internal/preview-disclosure-co
 import { nextId } from '../../../internal/a11y.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './citation-badge.styles.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -288,7 +288,7 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
   }
 
   override render(): TemplateResult {
-    const formattedIndex = getNumberFormat(this.effectiveLocale).format(
+    const formattedIndex = getPlainNumberFormat(this.effectiveLocale).format(
       this.index
     );
     return html`

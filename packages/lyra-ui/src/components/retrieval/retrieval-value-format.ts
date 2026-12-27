@@ -1,5 +1,5 @@
 import { autoIsolate } from '../../internal/bidi.js';
-import { getListFormat, getNumberFormat } from '../../internal/intl-cache.js';
+import { getPlainListFormat, getPlainNumberFormat } from '../../internal/intl-cache.js';
 import { finiteNumber } from '../../internal/numbers.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../internal/data-descriptors.js';
 
@@ -47,8 +47,8 @@ function formatValue(
   const maxEntries = options.maxEntries ?? 32;
   const maxValues = options.maxValues ?? 128;
   const maxStringLength = options.maxStringLength ?? 256;
-  const numberFormat = getNumberFormat(options.locale);
-  const listFormat = getListFormat(options.locale, { type: 'conjunction' });
+  const numberFormat = getPlainNumberFormat(options.locale);
+  const listFormat = getPlainListFormat(options.locale, { type: 'conjunction' });
   const seen = new WeakSet<object>();
   let remaining = maxValues;
 

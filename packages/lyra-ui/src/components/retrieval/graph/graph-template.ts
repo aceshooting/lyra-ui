@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { CollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { GraphCanvasSurface } from './graph-canvas-surface.js';
@@ -53,13 +53,13 @@ export function renderGraphTemplate(input: GraphRenderInput): TemplateResult {
     ? html`<p part="glow-notice">${messages.localize('graphGlowUnavailable')}</p>`
     : nothing}${nodeLimit
     ? html`<p part="limit" role="note">${messages.localize('graphNodeLimit', undefined, {
-        shown: getNumberFormat(messages.locale()).format(nodeLimit.retained),
-        total: getNumberFormat(messages.locale()).format(nodeLimit.source),
+        shown: getPlainNumberFormat(messages.locale()).format(nodeLimit.retained),
+        total: getPlainNumberFormat(messages.locale()).format(nodeLimit.source),
       })}</p>`
     : nothing}${edgeLimit
     ? html`<p part="limit" role="note">${messages.localize('graphEdgeLimit', undefined, {
-        shown: getNumberFormat(messages.locale()).format(edgeLimit.retained),
-        total: getNumberFormat(messages.locale()).format(edgeLimit.source),
+        shown: getPlainNumberFormat(messages.locale()).format(edgeLimit.retained),
+        total: getPlainNumberFormat(messages.locale()).format(edgeLimit.source),
       })}</p>`
     : nothing}`;
   if (input.view !== '2d') {

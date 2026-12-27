@@ -18,7 +18,7 @@ import {
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { normalizeLabel, labelWithVisibleText } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -659,7 +659,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
         ${ordered.truncated
           ? html`<p part="limit" role="note">${ordered.rows.length > 0
               ? this.localize('subagentPanelLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(ordered.rows.length),
+                count: getPlainNumberFormat(this.effectiveLocale).format(ordered.rows.length),
               })
               : this.localize('subagentPanelLimitAllOmitted')}</p>`
           : nothing}

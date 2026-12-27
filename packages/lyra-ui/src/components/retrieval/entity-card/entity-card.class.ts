@@ -25,7 +25,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './entity-card.styles.js';
 import { formatBoundedRetrievalValue } from '../retrieval-value-format.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -267,7 +267,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     const badgeLabel = isNonBlankIdentity(resolved?.label) ? resolved.label : type;
     const { rows: properties, more: moreProperties } = boundedProperties(entity.properties, MAX_RENDERED_PROPERTIES);
     const communityId = isNonBlankIdentity(entity.communityId) ? entity.communityId : undefined;
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
 
     // The degree/community rows route their localized labels through `lr-result-field`'s

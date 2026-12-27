@@ -1,9 +1,9 @@
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 
 const signatures = new WeakMap<Intl.NumberFormat, string>();
 
 function numberSignature(locale: string): string {
-  const format = getNumberFormat(locale);
+  const format = getPlainNumberFormat(locale);
   const known = signatures.get(format);
   if (known !== undefined) return known;
   const signature = format.format(-123456.7);

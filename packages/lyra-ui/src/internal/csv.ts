@@ -1,5 +1,5 @@
 import { isoDateText } from './dom-guards.js';
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 
 /**
  * Guard every common ASCII and fullwidth formula sigil, plus leading whitespace and NUL bytes.
@@ -41,7 +41,7 @@ export function formatCsvNumber(value: number, decimal: LyraCsvDecimal = '.'): s
 /** The decimal mark `locale` writes: `','` when its decimal separator is a comma, else `'.'`. */
 export function localeDecimalMark(locale: string): LyraCsvDecimal {
   try {
-    const decimal = getNumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal');
+    const decimal = getPlainNumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal');
     return decimal?.value === ',' ? ',' : '.';
   } catch {
     return '.';

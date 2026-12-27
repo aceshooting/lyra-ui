@@ -10,7 +10,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import {
   activateOverlay,
@@ -1231,7 +1231,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
   private formatProgressNumber(value: number): string {
     try {
-      return getNumberFormat(this.effectiveLocale).format(value);
+      return getPlainNumberFormat(this.effectiveLocale).format(value);
     } catch {
       return String(value);
     }

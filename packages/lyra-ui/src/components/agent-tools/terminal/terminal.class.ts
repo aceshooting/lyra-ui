@@ -15,7 +15,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { ansiSegmentStyle, createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
   getOwnDataDescriptor,
@@ -1074,7 +1074,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       const lineLabel =
         plainTextOfLine(line).trim() ||
         this.localize('terminalHighlightLine', undefined, {
-          line: getNumberFormat(this.effectiveLocale).format(line.number),
+          line: getPlainNumberFormat(this.effectiveLocale).format(line.number),
         });
       highlightLabel = highlightOwner.label
         ? [

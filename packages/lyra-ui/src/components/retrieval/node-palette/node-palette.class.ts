@@ -16,7 +16,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { FLOW_PALETTE_MIME_TYPE } from '../../../internal/flow-palette-mime.js';
 import { styles } from './node-palette.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -557,7 +557,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     this.isMounting = false;
     if (!wasMounting && (changed.has('queryText') || changed.has('items'))) {
       const count = this.filtered.length;
-      const countText = getNumberFormat(this.effectiveLocale).format(count);
+      const countText = getPlainNumberFormat(this.effectiveLocale).format(count);
       const text = this.localize('nodePaletteResultCount', undefined, {
         count: countText,
         pluralCount: count,
@@ -728,7 +728,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
       pending.neighborOccurrence
     );
     if (position < 0 || neighborPosition < 0 || (position < neighborPosition) === pending.wasBefore) return;
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const text = this.localize('reorderItemMoved', undefined, {
       index: numberFormat.format(position + 1),
       total: numberFormat.format(group.length),

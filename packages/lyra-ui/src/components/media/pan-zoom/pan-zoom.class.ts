@@ -10,7 +10,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -455,7 +455,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
         <button part="zoom-out" type="button" aria-label=${this.localize('zoomOut')} ?disabled=${zoom <= this.safeMinZoom} @click=${() => this.zoomOut()}>${minusIcon()}</button>
         <button part="reset" type="button" @click=${() => this.resetZoom()}>
           <span class="sr-only">${this.localize('resetZoom')} </span><span>${this.localize('pdfViewerCurrentZoom', undefined, {
-            percent: getNumberFormat(this.effectiveLocale).format(Math.round(zoom * 100)),
+            percent: getPlainNumberFormat(this.effectiveLocale).format(Math.round(zoom * 100)),
           })}</span>
         </button>
         <button part="zoom-in" type="button" aria-label=${this.localize('zoomIn')} ?disabled=${zoom >= this.safeMaxZoom} @click=${() => this.zoomIn()}>${plusIcon()}</button>

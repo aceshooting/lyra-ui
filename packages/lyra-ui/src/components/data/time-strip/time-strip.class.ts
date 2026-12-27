@@ -10,7 +10,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { forcedColorEncoding, type ForcedColorEncodingName } from '../../../internal/forced-color-chart.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -511,7 +511,7 @@ export class LyraTimeStrip extends LyraElement {
   private project() {
     const min = finiteNumber(this.min, this.max);
     const max = finiteNumber(this.max, min);
-    const format = getNumberFormat(this.effectiveLocale);
+    const format = getPlainNumberFormat(this.effectiveLocale);
     const kinds = new Map<string, LyraTimeStripKind>();
     for (const kind of entries(this.kinds)) {
       if (typeof kind?.kind === 'string') kinds.set(kind.kind, kind);

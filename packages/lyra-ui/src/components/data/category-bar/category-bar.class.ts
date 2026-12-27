@@ -12,7 +12,7 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat } from '../../../internal/intl-cache.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -263,7 +263,7 @@ export class LyraCategoryBar extends LyraElement {
     const comparisons = this.comparisonMarkers(drawn);
     const descriptions = comparisons.map(point => point.description);
     if (marker !== null) descriptions.unshift(this.markerDescription(drawn, marker, this.formatValue(marker, 'marker')));
-    const description = getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(
+    const description = getPlainListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(
       descriptions.length ? descriptions : drawn.map(range => this.rangeText(range)),
     );
     return html`<div part="base" role="group" aria-label=${name}>

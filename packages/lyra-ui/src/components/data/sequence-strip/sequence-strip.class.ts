@@ -10,7 +10,7 @@ import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { AllocationObserverController } from '../../../internal/owned-observer.js';
@@ -712,7 +712,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const key = [cells, this._categories, this.markerLabel, locale, messageLocale, this.strings, lyraLocaleCatalogVersion(messageLocale)];
     if (!this.view || key.some((part, index) => part !== this.viewKey[index])) {
       const categories = this.categoryMap();
-      const number = getNumberFormat(locale);
+      const number = getPlainNumberFormat(locale);
       this.viewKey = key;
       const overview = this.bucketSummary();
       this.view = {
@@ -755,7 +755,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     }
     if (counts.size === 0) return this.localize('sequenceStripEmpty');
     const locale = this.effectiveLocale;
-    const number = getNumberFormat(locale);
+    const number = getPlainNumberFormat(locale);
     const clauses = [...counts.entries()].map(([categoryId, count]) => {
       const label = this.categoryLabel(categoryId, categories);
       return this.localize('sequenceStripCategoryCount', undefined, {
@@ -782,7 +782,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     // It is a clause of the same summary rather than a second live region: `[part="bucket-summary"]`
     // repeats it visually and is `aria-hidden` for exactly that reason.
     if (overview !== undefined) clauses.push(overview);
-    return getListFormat(locale, { style: 'long', type: 'unit' }).format(clauses);
+    return getPlainListFormat(locale, { style: 'long', type: 'unit' }).format(clauses);
   }
 
   /** The localized "N items in M ranges" disclosure, or `undefined` while every item has its own
@@ -790,7 +790,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private bucketSummary(): string | undefined {
     const cells = this.cells();
     if (cells.length === 0 || cells.length >= this.items.length) return undefined;
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     return this.bucketSummaryText(number, this.items.length, cells.length);
   }
 
@@ -933,7 +933,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private renderLegend(): TemplateResult | typeof nothing {
     const renderedCategories = this.categories.slice(0, MAX_RENDERED_CATEGORIES);
     const categoryMap = this.categoryMap();
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const markerLabel = normalizeLabel(this.markerLabel);
     if (renderedCategories.length === 0 && markerLabel === undefined) return nothing;
     return html`
@@ -997,7 +997,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const owner = this.ownerDocument;
     const current = () => this.isConnected && this.ownerDocument === owner && this.source === source && controller.requests.epoch === epoch && controller.snapshot === snapshot;
     const categories = this.categoryMap();
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const ranges = snapshot?.ranges ?? [];
     const categoryRanks = new Map(this.categories.map((category, index) => [category.id, index]));
     const clauses = snapshot ? [...snapshot.counts].map(([id, count]) => this.localize('sequenceStripCategoryCount', undefined, {
@@ -1009,7 +1009,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     }));
     const overview = snapshot && controller.length ? this.bucketSummaryText(number, controller.length, ranges.length) : undefined;
     if (overview) clauses.push(overview);
-    const summary = snapshot ? clauses.length ? getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(clauses) : this.localize('sequenceStripEmpty') : this.localize(controller.error ? 'sequenceStripSourceError' : 'loading');
+    const summary = snapshot ? clauses.length ? getPlainListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(clauses) : this.localize('sequenceStripEmpty') : this.localize(controller.error ? 'sequenceStripSourceError' : 'loading');
     const exact = controller.exact;
     const unavailableLabel = this.localize(controller.exactPending ? 'loading' : 'sequenceStripSourceItemUnavailable');
     const inspectedIndex = exact?.index ?? this.sourceCursor;

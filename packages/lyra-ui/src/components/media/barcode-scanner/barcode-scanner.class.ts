@@ -9,7 +9,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { iconFrame, pauseIcon, playIcon, regenerateIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -1259,7 +1259,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
               value=${device.deviceId}
               ?selected=${device.deviceId === this.currentDeviceId}
             >${device.label || this.localize('barcodeScannerCameraFallbackName', undefined, {
-              index: getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(index + 1),
+              index: getPlainNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(index + 1),
             })}</option>`,
           )}</select>`
         : nothing}${!this.withoutTorch && this.isTorchSupported

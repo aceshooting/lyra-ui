@@ -3,7 +3,7 @@ import {
   engine3dFallbackNotice,
   type Engine3dFallbackDetail,
 } from '../../../internal/engine-3d.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { graphLinkIdentity, ownGraphText } from './graph-model.js';
 import { selectedIds } from './graph-spatial-camera.js';
 import type { GraphSpatialOptions, SpatialListItem } from './graph-spatial-columns.js';
@@ -60,7 +60,7 @@ export interface GraphSpatialRenderInput {
 export function renderGraphSpatial(input: GraphSpatialRenderInput): TemplateResult {
   const { options, list } = input;
   const messages = options.messages();
-  const number = getNumberFormat(options.locale());
+  const number = getPlainNumberFormat(options.locale());
   const selectedNodes = selectedIds(input.selectedNodeIds);
   const selectedEdges = selectedIds(input.selectedEdgeIds);
   const button = (action: string, label: string, callback: () => void) =>

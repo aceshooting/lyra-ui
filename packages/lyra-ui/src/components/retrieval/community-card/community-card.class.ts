@@ -17,7 +17,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 export type { LyraEntity } from '../entity-card/entity-card.class.js';
 import { styles } from './community-card.styles.js';
@@ -180,7 +180,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
     );
     const visibleMembers = members.slice(0, this.effectiveMaxMembers);
     const overflowCount = Math.max(0, memberCount - visibleMembers.length);
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
 
     return html`<div part="base">

@@ -51,7 +51,7 @@ import type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormValue } f
 export type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormPropertyType, ToolParamFormPrimitive, ToolParamFormValue, ToolParamStringFormat, ToolParamEnumOption, ToolParamEnumItems } from './tool-param-types.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import {
   FormAssociated,
   isLiveDisabled,
@@ -830,8 +830,8 @@ export class LyraToolParamForm extends FormAssociated(
     }
     if (this.schemaInputExceededLimits || this.schemaRefExceededLimits) {
       return this.localize('toolParamSchemaLimit', undefined, {
-        fields: getNumberFormat(this.effectiveLocale).format(MAX_SCHEMA_FIELDS),
-        options: getNumberFormat(this.effectiveLocale).format(MAX_ENUM_OPTIONS),
+        fields: getPlainNumberFormat(this.effectiveLocale).format(MAX_SCHEMA_FIELDS),
+        options: getPlainNumberFormat(this.effectiveLocale).format(MAX_ENUM_OPTIONS),
       });
     }
     return '';
@@ -1389,7 +1389,7 @@ export class LyraToolParamForm extends FormAssociated(
       const itemBaseLabel = normalizeLabel(itemProp.title) ?? this.localize('item');
       const addLabel = this.localize('comboboxCreate', undefined, { value: itemBaseLabel });
       const atMax = prop.maxItems !== undefined && rows.length >= prop.maxItems;
-      const numberFormat = getNumberFormat(this.effectiveLocale);
+      const numberFormat = getPlainNumberFormat(this.effectiveLocale);
       return html`
         <div
           part="field"

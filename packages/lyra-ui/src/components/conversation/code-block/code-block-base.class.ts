@@ -12,7 +12,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { nextId } from '../../../internal/a11y.js';
 import { dedent, stripLeadingNewline } from './dedent.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -521,7 +521,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected tokenize(hl: ShikiHighlighter, lang: string): string | null {
     if (this.highlightLimited) return null;
-    const formatLine = getNumberFormat(this.effectiveLocale);
+    const formatLine = getPlainNumberFormat(this.effectiveLocale);
     return tokenizeCodeBlock(hl, {
       code: this.sourceCode,
       lang,
@@ -538,7 +538,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   }
 
   protected renderPlainCode(): TemplateResult {
-    const formatLine = getNumberFormat(this.effectiveLocale);
+    const formatLine = getPlainNumberFormat(this.effectiveLocale);
     return renderCodeBlockPlainCode({
       code: this.sourceCode,
       lineNumbers: this.lineNumbers,

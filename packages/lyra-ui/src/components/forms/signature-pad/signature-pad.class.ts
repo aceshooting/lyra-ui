@@ -8,7 +8,7 @@ import {
   type LyraLabelPlacement,
 } from '../../../internal/variants.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -780,7 +780,7 @@ export class LyraSignaturePad extends FormAssociated(
         <span id="instructions" hidden>${this.localize('signaturePadInstructions')}</span>
         <span id="status" hidden>${count
           ? this.localize('signaturePadSigned', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(count),
+              count: getPlainNumberFormat(this.effectiveLocale).format(count),
               pluralCount: count,
             })
           : this.localize('signaturePadEmpty')}</span>

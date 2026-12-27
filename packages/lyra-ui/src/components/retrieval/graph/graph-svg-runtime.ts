@@ -3,7 +3,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { hullPathD, hullCentroidX, hullTopY } from './graph-hull.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { admittedLinkDash, EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, ownGraphText, sanitizeNodeColor, shapeHalfSide } from './graph-model.js';
 import { hasD3Force, type D3Modules } from './graph-loader.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
@@ -407,10 +407,10 @@ export class GraphSvgRuntime {
             : this.host.label ??
               this.host.accessibleLabel ??
               this.messages.localize('graphDiagram', undefined, {
-                nodeCount: getNumberFormat(this.messages.locale()).format(
+                nodeCount: getPlainNumberFormat(this.messages.locale()).format(
                   this.scene.simNodes.length
                 ),
-                linkCount: getNumberFormat(this.messages.locale()).format(
+                linkCount: getPlainNumberFormat(this.messages.locale()).format(
                   this.scene.simLinks.length
                 ),
               })}
@@ -444,7 +444,7 @@ export class GraphSvgRuntime {
               const fill = sanitizeNodeColor(entry.community.color);
               const label = this.messages.localize('graphCommunity', undefined, {
                 label: this.scene.communityText(entry.community),
-                count: getNumberFormat(this.messages.locale()).format(
+                count: getPlainNumberFormat(this.messages.locale()).format(
                   entry.members.length
                 ),
               });

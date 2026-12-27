@@ -22,7 +22,7 @@ import { closeIcon, chevronIcon, minusIcon, playIcon, plusIcon } from '../../../
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import type { LyraLightboxItem } from './lightbox-item.class.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraImageFit } from '../../../internal/image-view.js';
@@ -827,7 +827,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   private updateLiveRegion(): void {
     const count = this.imageCount();
-    const formatter = getNumberFormat(this.effectiveLocale, {
+    const formatter = getPlainNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
       useGrouping: false,
     });
@@ -1237,7 +1237,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (!this.withThumbnails || count < 2) return nothing;
     const sourceMode = this.imageSource !== undefined;
     const [start, end] = this.thumbnailRange(count, current);
-    const formatter = getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0, useGrouping: false });
+    const formatter = getPlainNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0, useGrouping: false });
     const thumbs: TemplateResult[] = [];
     for (let i = start; i < end; i++) {
       // Source mode reads the strip window's descriptors; one still loading shows its number.
@@ -1285,7 +1285,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       ? this.accessibleLabel
       : (this.label ?? '').trim() ? this.label : this.localize('lightboxLabel');
     const hasCaption = Boolean(image?.caption);
-    const formatter = getNumberFormat(this.effectiveLocale, {
+    const formatter = getPlainNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
       useGrouping: false,
     });

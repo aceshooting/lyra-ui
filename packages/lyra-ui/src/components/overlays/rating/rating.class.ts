@@ -18,7 +18,7 @@ import {
   finiteNumber,
   finiteRange,
 } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
 import {
   FormAssociated,
@@ -912,7 +912,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
       write('aria-valuemin', '0');
       write('aria-valuemax', String(safeMax));
       write('aria-valuenow', String(safeValue));
-      write('aria-valuetext', getNumberFormat(this.effectiveLocale).format(safeValue));
+      write('aria-valuetext', getPlainNumberFormat(this.effectiveLocale).format(safeValue));
       write('aria-disabled', this.effectiveDisabled ? 'true' : 'false');
       write('aria-readonly', this.readonly ? 'true' : 'false');
       write('aria-invalid', this.hasInteracted && !this.internals.validity.valid && !this.validationBarred ? 'true' : 'false');

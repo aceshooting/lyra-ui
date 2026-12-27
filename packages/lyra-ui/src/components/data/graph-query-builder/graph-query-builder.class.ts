@@ -21,7 +21,7 @@ import { LyraFormControlElement } from '../../../internal/form-control-element.j
 import { closeIcon } from '../../../internal/icons.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { bdi } from '../../../internal/bidi.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -1254,7 +1254,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     // No `help-text` compatibility slot is rendered, so content assigned to it must not reveal an empty hint.
     const supporting = { idPrefix: this.supportingId, presence: this.slotPresence, hint: this.hint, errorText: this.errorText, helpTextSlot: false };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const hopNumber = getNumberFormat(this.effectiveLocale);
+    const hopNumber = getPlainNumberFormat(this.effectiveLocale);
     const savedHeadingLevel = resolveHeadingLevel(this.headingLevel);
 
     return html`<div

@@ -20,7 +20,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { advanceViewerSearchIndex, announceSearchResult, viewerSearchDetail } from '../../../internal/viewer-search.js';
 import { isAsciiLowerSafeLocale, isAsciiText } from '../../../internal/ascii-text.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -813,7 +813,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private foldMarker(count: number): TemplateResult {
     const text = this.localize('diffViewHiddenLines', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(count),
+      count: getPlainNumberFormat(this.effectiveLocale).format(count),
       pluralCount: count,
     });
     return html`<div part="line" data-type="fold">${text}</div>`;
@@ -954,7 +954,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  the host supplied one, otherwise its position in the resolved set. Mirrors `<lr-xml-viewer>`. */
   private highlightActionLabel(highlight: LyraHighlight, index: number, total: number): string {
     if (highlight.label) return this.localize('highlightWithLabel', undefined, { label: highlight.label });
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return this.localize('highlightOfTotal', undefined, {
       index: numberFormat.format(index + 1),
       total: numberFormat.format(total),

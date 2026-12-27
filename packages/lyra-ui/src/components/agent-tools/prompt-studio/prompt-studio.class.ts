@@ -12,7 +12,7 @@ import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
@@ -844,7 +844,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const versions = this.uniqueVersions();
     const size = messages.length + variables.length + versions.length;
     const previews = this.resolvePreviews(messages, variables);
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return html`<section part="base" tabindex="-1" aria-label=${overallSemanticLabel(this, label) ?? nothing}>
         <header part="toolbar">
           ${this.renderHeading(heading)}

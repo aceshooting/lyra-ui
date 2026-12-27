@@ -28,7 +28,7 @@ import {
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat } from '../../../internal/intl-cache.js';
 import { LyraElement, noteWrite } from '../../../internal/lyra-element.js';
 import {
   acquireNativeControlDescription,
@@ -1357,7 +1357,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const entries = this.selectedTagEntries();
     const joinedSelectedLabels =
       entries.length > 0
-        ? getListFormat(this.effectiveLocale, { type: 'unit' }).format(
+        ? getPlainListFormat(this.effectiveLocale, { type: 'unit' }).format(
             entries.map((entry) => entry.label),
           )
         : '';

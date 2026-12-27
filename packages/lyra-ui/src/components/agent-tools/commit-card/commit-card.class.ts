@@ -12,7 +12,7 @@ import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { styles } from './commit-card.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { GIT_STATUS_KEY, GIT_STATUS_LETTER, GIT_STATUSES, type GitStatus } from '../../../internal/git-status.js';
-import { getDateTimeFormat } from '../../../internal/intl-cache.js';
+import { getPlainDateTimeFormat } from '../../../internal/intl-cache.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -339,7 +339,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
           ${timestamp !== undefined
             ? html`<span part="time"
                 ><time datetime=${new Date(timestamp).toISOString()}
-                  >${getDateTimeFormat(this.effectiveLocale, {
+                  >${getPlainDateTimeFormat(this.effectiveLocale, {
                     dateStyle: 'medium',
                     timeStyle: 'short',
                   }).format(new Date(timestamp))}</time

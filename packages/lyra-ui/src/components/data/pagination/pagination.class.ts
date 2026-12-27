@@ -5,7 +5,7 @@ import { missingNoticeStyles, renderMissingNotice } from '../../../internal/miss
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -899,7 +899,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.normalizedSiblingCount,
       this.normalizedBoundaryCount
     );
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
 
     return html`<ul part="pages" role="list">
       ${items.map((item) =>

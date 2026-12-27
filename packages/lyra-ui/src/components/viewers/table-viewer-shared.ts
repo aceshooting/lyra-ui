@@ -21,7 +21,7 @@ import type { LyraSearchChangeDetail } from '../../internal/text-viewer-target.j
 import { ViewerSearchState } from '../../internal/viewer-search.js';
 import { DeferredTeardown } from '../../internal/deferred-teardown.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
-import { getNumberFormat } from '../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from './viewer-announcements.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from './viewer-search-limits.js';
 import { readOwnDataValue } from '../../internal/data-descriptors.js';
@@ -719,7 +719,7 @@ type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }
 export function formatTabularSourceCell(value: LyraSourceCell, locale: string): string {
   if (value == null) return '';
   if (typeof value === 'number' && Number.isFinite(value)) {
-    return getNumberFormat(locale, { maximumFractionDigits: 20 }).format(value);
+    return getPlainNumberFormat(locale, { maximumFractionDigits: 20 }).format(value);
   }
   return String(value);
 }

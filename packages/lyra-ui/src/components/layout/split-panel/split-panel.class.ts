@@ -3,7 +3,7 @@ import { html, type ComplexAttributeConverter, type PropertyValues, type Templat
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import {
@@ -1253,7 +1253,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   private get separatorLabel(): string {
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     return resolveAccessibleName(this, this.localize('resizeDivider', undefined, {
       a: number.format(1),
       b: number.format(2),
@@ -1262,7 +1262,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   private resizeValueText(position: number): string {
     return this.localize('resizeValuePercent', undefined, {
-      value: getNumberFormat(this.effectiveLocale).format(Math.round(position)),
+      value: getPlainNumberFormat(this.effectiveLocale).format(Math.round(position)),
     });
   }
 

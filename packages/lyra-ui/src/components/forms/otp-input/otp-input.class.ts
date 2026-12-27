@@ -15,7 +15,7 @@ import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { toAsciiDigits } from '../../../internal/unicode-digits.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import { submitFormImplicitly, submitOnEnter } from '../../../internal/submit-on-enter.js';
@@ -916,7 +916,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     }
     if (filled > 0 && !complete) {
       this[SET_ANCHORED_VALIDITY]({ tooShort: true }, () =>
-        this.localize('otpInputIncomplete', undefined, { total: getNumberFormat(this.effectiveLocale).format(total) }));
+        this.localize('otpInputIncomplete', undefined, { total: getPlainNumberFormat(this.effectiveLocale).format(total) }));
       return;
     }
     this[SET_ANCHORED_VALIDITY]({});

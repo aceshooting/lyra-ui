@@ -10,7 +10,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { FlowRunDecoration, FlowRunDecorations } from '../../../internal/flow-types.js';
 import { flowStatusVariantPaint, snapshotFlowDecorations } from '../../../internal/flow-model.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -261,7 +261,7 @@ export class LyraFlowRunStatus extends LyraElement {
     if (changed.length === 0) return;
     if (changed.length > MAX_LISTED_TRANSITIONS) {
       const { done, total } = this.summary();
-      const number = getNumberFormat(this.effectiveLocale);
+      const number = getPlainNumberFormat(this.effectiveLocale);
       this.announce(
         this.localize('flowRunSummary', undefined, { done: number.format(done), total: number.format(total), pluralCount: total }),
       );
@@ -271,7 +271,7 @@ export class LyraFlowRunStatus extends LyraElement {
     const messages = changed.map(([id, decoration]) =>
       this.localize('flowRunStepStatus', undefined, { label: labels.get(id) ?? id, status: this.decorationLabel(decoration) }),
     );
-    this.announce(getListFormat(this.effectiveLocale, { type: 'conjunction', style: 'long' }).format(messages));
+    this.announce(getPlainListFormat(this.effectiveLocale, { type: 'conjunction', style: 'long' }).format(messages));
   }
 
   /** Names each changed step like the canvas does (non-blank accessible label, then non-blank
@@ -340,7 +340,7 @@ export class LyraFlowRunStatus extends LyraElement {
 
   private renderSummary(): TemplateResult {
     const { done, total, groups } = this.summary();
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     return html`
       <div part="summary">${this.localize('flowRunSummary', undefined, {
         done: number.format(done),

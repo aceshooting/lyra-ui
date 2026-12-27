@@ -26,7 +26,7 @@ import {
   minusIcon,
   plusIcon,
 } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -714,7 +714,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     const activeIndex = enabledFlags[this.activeToolbarIndex]
       ? this.activeToolbarIndex
       : enabledFlags.findIndex(Boolean);
-    const formattedPercent = getNumberFormat(this.effectiveLocale, {
+    const formattedPercent = getPlainNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
     }).format(Math.round(zoom * 100));
     const copyStatus = this.copyFeedback.status;

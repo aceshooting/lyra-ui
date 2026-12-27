@@ -2,7 +2,7 @@ export type {} from '../../layout/scroller/scroller.class.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -340,7 +340,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
         <div part="empty">${this.localize('noData')}</div>
       </div>`;
     }
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const total = numberFormat.format(path.length);
     // Entries the collection boundary dropped on assignment are part of the disclosed total too.
     const loss = publicCollectionTruncation(this, 'path');

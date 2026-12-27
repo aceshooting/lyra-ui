@@ -3,7 +3,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { clampIndex, extent } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { layeredLayout } from '../../../internal/layered-layout.js';
 import { convexHull, type HullPoint } from './graph-hull.js';
 import { hasD3Force, type D3ForceLink, type D3ForceManyBody, type D3Simulation } from './graph-loader.js';
@@ -94,8 +94,8 @@ export class Graph2dScene {
         aria-label=${this.messages.localize('graphDataList')}
         >${dataItems.map((text) => html`<li>${text}</li>`)}</ul
       >${dataCount > shownCount ? html`<p class="sr-only" role="note">${this.messages.localize('graphDataListLimit', undefined, {
-        shown: getNumberFormat(this.messages.locale()).format(shownCount),
-        total: getNumberFormat(this.messages.locale()).format(dataCount),
+        shown: getPlainNumberFormat(this.messages.locale()).format(shownCount),
+        total: getPlainNumberFormat(this.messages.locale()).format(dataCount),
       })}</p>` : nothing}`;
   }
 
@@ -480,8 +480,8 @@ export class Graph2dScene {
       (hiddenNodeCount > 0 || this.#lastHiddenNodeCount > 0)
     ) {
       this.options.announce(this.messages.localize('graphNodesHidden', undefined, {
-        hidden: getNumberFormat(this.messages.locale()).format(hiddenNodeCount),
-        total: getNumberFormat(this.messages.locale()).format(totalNodeCount),
+        hidden: getPlainNumberFormat(this.messages.locale()).format(hiddenNodeCount),
+        total: getPlainNumberFormat(this.messages.locale()).format(totalNodeCount),
       }));
     }
     this.#lastHiddenNodeCount = hiddenNodeCount;
@@ -770,7 +770,7 @@ export class Graph2dScene {
     return entry
       ? this.messages.localize('graphCommunity', undefined, {
           label: this.communityText(entry.community),
-          count: getNumberFormat(this.messages.locale()).format(
+          count: getPlainNumberFormat(this.messages.locale()).format(
             entry.members.length
           ),
         })
@@ -780,8 +780,8 @@ export class Graph2dScene {
   graphItemAnnouncement(index: number): string {
     return this.messages.localize('graphItemAnnouncement', undefined, {
       item: this.graphItemText(index),
-      index: getNumberFormat(this.messages.locale()).format(index + 1),
-      total: getNumberFormat(this.messages.locale()).format(
+      index: getPlainNumberFormat(this.messages.locale()).format(index + 1),
+      total: getPlainNumberFormat(this.messages.locale()).format(
         this.graphItemCount()
       ),
     });

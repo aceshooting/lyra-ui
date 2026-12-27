@@ -34,7 +34,7 @@ import type { LyraInspectionNode } from '../../../data-sources.js';
 import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { styles } from './xml-viewer.styles.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -1068,13 +1068,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
           >&lt;<span part="tag" ?data-match=${this.searchState.tagMatches.has(pathKey)}>${el.tagName}</span
           >${this.renderElementAttributes(el, pathKey)}${el.attributes.length > MAX_RENDERED_ATTRIBUTES
             ? html` <span part="attribute-more">${this.localize('showMoreCollapsed', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(el.attributes.length - MAX_RENDERED_ATTRIBUTES),
+                count: getPlainNumberFormat(this.effectiveLocale).format(el.attributes.length - MAX_RENDERED_ATTRIBUTES),
               })}</span>`
             : nothing}&gt;</span
         >
         ${!expanded && hasChildren
           ? html`<span class="preview">${this.localize('xmlViewerChildCount', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(childCount),
+              count: getPlainNumberFormat(this.effectiveLocale).format(childCount),
               pluralCount: childCount,
             })}</span>`
           : nothing}
@@ -1187,7 +1187,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
               ${ref(this.legacyVirtual.bindList)}
             ></lr-virtual-list></div>${cached.truncated
             ? html`<p part="limit">${this.localize('xmlViewerLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(maxRows),
+                count: getPlainNumberFormat(this.effectiveLocale).format(maxRows),
               })}</p>`
             : nothing}`,
         };
@@ -1203,7 +1203,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       template: html`<div part="tree" ${ref((element) => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
         @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown}>${tree}</div>${budget.truncated
         ? html`<p part="limit">${this.localize('xmlViewerLimit', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(maxRows),
+            count: getPlainNumberFormat(this.effectiveLocale).format(maxRows),
           })}</p>`
         : nothing}`,
     };

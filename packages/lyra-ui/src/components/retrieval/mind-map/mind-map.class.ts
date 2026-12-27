@@ -21,7 +21,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -642,7 +642,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
 
   private announce(node: PlacedTopic): void {
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     this.setAnnouncement(
       node.hasChildren
         ? this.localize('mindMapTopicStatus', undefined, {
@@ -800,7 +800,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     const control = this.sourceControl;
     if (!control) return this.sourceHost.loadNotice(this.localize('treeSourceError'), this.localize('retry'));
     const projection = control.projection;
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return html`${this.sourceHost.renderView({
       label: this.label ?? this.localize('mindMapLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),

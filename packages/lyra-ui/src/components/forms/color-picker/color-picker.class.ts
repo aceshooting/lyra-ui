@@ -35,7 +35,7 @@ import {
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { activeFocusFromHost, captureOpeningFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
@@ -1361,7 +1361,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   // -------------------------------------------------------------------------
 
   private formatNumber(value: number): string {
-    return getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(value);
+    return getPlainNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(value);
   }
 
   private surfaceRenderOptions(): RenderColorSurfaceOptions {

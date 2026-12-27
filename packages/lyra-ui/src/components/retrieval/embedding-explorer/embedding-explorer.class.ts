@@ -31,7 +31,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import { extent, finiteCount } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { styles } from './embedding-explorer.styles.js';
@@ -680,7 +680,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private announceLabel(point: EmbeddingPoint, index: number, label = pointLabel(point)): string {
     return this.localize('embeddingExplorerPoint', undefined, {
       label,
-      index: getNumberFormat(this.effectiveLocale).format(index + 1),
+      index: getPlainNumberFormat(this.effectiveLocale).format(index + 1),
     });
   }
 
@@ -827,7 +827,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private renderSpatial(): TemplateResult {
     const model = this.spatial, binding = model.binding, view = model.view;
     const label = this.plotName();
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const formatBounds = (bounds: LyraSpatialBounds | null | undefined): string => bounds ?
       this.localize('embeddingExplorerSpatialBounds', undefined, { minX: number.format(bounds.minX), maxX: number.format(bounds.maxX), minY: number.format(bounds.minY), maxY: number.format(bounds.maxY) }) : this.localize('embeddingExplorerEmpty');
     const summary = this.localize('embeddingExplorerSpatialSummary', undefined, { total: number.format(binding?.count ?? 0), matched: number.format(model.result?.matchedCount ?? 0), global: formatBounds(binding?.bounds), viewport: formatBounds(view) });
@@ -868,7 +868,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   }
 
   private columnError(): string {
-    const message = typedColumnIssueMessage(this.columnIssue!, 'pointColumns', value => getNumberFormat(this.effectiveLocale).format(value));
+    const message = typedColumnIssueMessage(this.columnIssue!, 'pointColumns', value => getPlainNumberFormat(this.effectiveLocale).format(value));
     return this.localize(message.key === 'largeDataLimit' ? 'largeDataLimit' : 'largeDataInvalid', undefined, message.values);
   }
 
@@ -901,7 +901,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const rows = this.rows;
     const label = this.plotName();
     const page = largeDataPage(rows?.count ?? 0, Math.floor(this.activeIndex / LARGE_DATA_PAGE_SIZE));
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     const clusterIndices = this.projectedClusters;
     const scope = [rows, clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.ownerDocument];
     const textOnly = this.renderer.ready || this.renderer.selection.renderer === 'list';
@@ -956,7 +956,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const clusterIndices = this.clusterIndices;
     const locale = this.effectiveLocale;
     const localeVersion = lyraLocaleCatalogVersion(this.renderMessageLocale);
-    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return html`<div part="base" aria-busy=${this.pointScan ? 'true' : 'false'}>
       <svg
         part="plot"

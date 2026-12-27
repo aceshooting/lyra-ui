@@ -4,7 +4,7 @@ import { capturePointer, releasePointer } from '../../../internal/pointer-captur
 import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { hullPathD } from './graph-hull.js';
 import {
@@ -1126,10 +1126,10 @@ export class GraphCanvasRuntime {
             : this.host.label
               ?? this.host.accessibleLabel
               ?? this.messages.localize('graphDiagram', undefined, {
-                nodeCount: getNumberFormat(this.messages.locale()).format(
+                nodeCount: getPlainNumberFormat(this.messages.locale()).format(
                   this.scene.simNodes.length,
                 ),
-                linkCount: getNumberFormat(this.messages.locale()).format(
+                linkCount: getPlainNumberFormat(this.messages.locale()).format(
                   this.scene.simLinks.length,
                 ),
               })}

@@ -1,4 +1,4 @@
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import {
   isChoiceArrayProperty,
   isNestedObjectProperty,
@@ -548,7 +548,7 @@ function selectionMessage(
     return localize('toolParamInvalidSelection');
   }
   return localize('fieldMustBeOneOf', undefined, {
-    values: getListFormat(effectiveLocale, { style: 'long', type: 'disjunction' }).format(
+    values: getPlainListFormat(effectiveLocale, { style: 'long', type: 'disjunction' }).format(
       choices.map((choice) => choice.label),
     ),
   });
@@ -560,7 +560,7 @@ function constraintMessage(
   effectiveLocale: string,
   localize: ToolParamLocalizeFn,
 ): string {
-  const number = getNumberFormat(effectiveLocale);
+  const number = getPlainNumberFormat(effectiveLocale);
   switch (constraint) {
     case 'minLength':
       return localize('toolParamMinLength', undefined, { count: number.format(prop.minLength!), pluralCount: prop.minLength! });

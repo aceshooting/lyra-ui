@@ -33,8 +33,8 @@ import { readOwnSourceField, SourcePageController, type SourcePageState } from '
 import { finiteCount } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import {
-  getListFormat,
-  getNumberFormat,
+  getPlainListFormat,
+  getPlainNumberFormat,
 } from '../../../internal/intl-cache.js';
 import { closeIcon, retryIcon } from '../../../internal/icons.js';
 import type {
@@ -532,7 +532,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   private inputLimitText(): string {
     const truncation = publicCollectionTruncation(this, 'items');
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     return truncation ? this.localize('ingestionQueueInputLimit', undefined, {
       count: number.format(truncation.retained), total: number.format(truncation.source),
     }) : '';
@@ -735,7 +735,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
    *  both the mount-time `announce` opt-in and every later `items` write share. */
   private announceFailures(freshErrors: readonly string[]): void {
     this.failureLiveText = freshErrors.length
-      ? getListFormat(this.effectiveLocale, { type: 'conjunction' }).format(
+      ? getPlainListFormat(this.effectiveLocale, { type: 'conjunction' }).format(
           freshErrors
         )
       : '';
@@ -906,7 +906,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const showProgress = stage === 'custom' ? item.customStage!.showProgress === true : ACTIVE_STAGES.includes(stage as IngestionStage);
     const actions = this.rowActions(item);
     const attempts = this.normalizedAttempts(item);
-    const number = getNumberFormat(this.effectiveLocale);
+    const number = getPlainNumberFormat(this.effectiveLocale);
     // The embedding status needs chunkCount too, so embeddedChunkCount alone renders no meta text.
     const hasMeta = item.chunkCount !== undefined || attempts > 0;
     // A nonstring failure detail resolves its localized fallback at render time, so a strings

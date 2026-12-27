@@ -10,7 +10,7 @@ import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -899,7 +899,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const choices = new Map<string, string>();
     const ratios: readonly unknown[] = isRuntimeArray(this.cropRatios) ? this.cropRatios : defaultRatios;
     const length = Math.min(readOwnArrayLength(ratios) ?? 0, choiceLimit);
-    const fmt = getNumberFormat(this.effectiveLocale, { useGrouping: false });
+    const fmt = getPlainNumberFormat(this.effectiveLocale, { useGrouping: false });
     for (let index = 0; index < length; index++) {
       const ratio = readOwnDataValue(ratios, index);
       if (ratio === 'original') choices.set('0', this.localize('imageEditorOriginal'));

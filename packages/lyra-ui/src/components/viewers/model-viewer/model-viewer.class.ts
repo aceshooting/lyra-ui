@@ -11,7 +11,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveEngineStyle, watchEngineStyle, type EngineStyle } from '../../../internal/engine-style.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -619,7 +619,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     if (this.status === 'empty') return this.localize('modelViewerEmpty');
     if (this.status === 'loading') {
       if (this.total === null) return this.localize('loadingDocument');
-      const number = getNumberFormat(this.effectiveLocale);
+      const number = getPlainNumberFormat(this.effectiveLocale);
       return this.localize('modelViewerProgress', undefined, { loaded: number.format(this.loaded), total: number.format(this.total) });
     }
     return this.localize('documentPreviewEmpty', undefined, { type: this.localize('modelViewerLabel') });

@@ -45,7 +45,7 @@ import {
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { closeIcon, searchIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -683,7 +683,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       const resultText = this.remotePending ? this.remoteStatus : count === 0
         ? this.localize('commandPaletteEmpty')
         : this.localize('commandPaletteResultCount', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(count),
+            count: getPlainNumberFormat(this.effectiveLocale).format(count),
             pluralCount: count,
           });
       if (this.completedInitialUpdate && resultText !== this.announcedResultText) {

@@ -17,7 +17,7 @@ import {
 } from '../../../internal/resource-loader.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './document-preview.styles.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { RegionHitTargetsController } from '../../../internal/region-hit-targets.js';
@@ -654,7 +654,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       // finiteRange() clamps it into the documented 0-100 contract instead.
       const clamped = finiteRange(progressValue, 0, 0, 100);
       const rounded = Math.round(clamped);
-      const formatted = getNumberFormat(this.effectiveLocale, {
+      const formatted = getPlainNumberFormat(this.effectiveLocale, {
         style: 'percent',
         maximumFractionDigits: 0,
       }).format(clamped / 100);
